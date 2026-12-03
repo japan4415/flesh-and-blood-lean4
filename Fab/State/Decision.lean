@@ -446,8 +446,8 @@ structure DeckSearchChoice where
   drawOnSelection : Nat := 0
   /-- Defense reward bound to the source when a selected arsenal card is bottomed. -/
   arsenalBottomDefense : Option (ObjId × Int) := none
-  /-- Source and token to create only after a selected card actually changes zones. -/
-  tokenOnSelection : Option (ObjId × CardId) := none
+  /-- Source, recipient, and token to create only after a selected card moves to the destination. -/
+  tokenOnSelection : Option (ObjId × PlayerId × CardId) := none
   /-- Controller and source of a draw triggered by this selection. -/
   drawSource : Option (PlayerId × ObjId) := none
   /-- Controller and parameters of a shield that still needs its damage source. -/

@@ -2817,8 +2817,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .prim (.banishedCardEffect (.matchDeckTopInHand (.seated p)))
   | .prim (.inspectAndDiscardFromHand .defendingHero filter draw) =>
     .prim (.inspectAndDiscardFromHand (.seated p) filter draw)
-  | .prim (.inspectAndBottomHandCardThenDraw .defendingHero) =>
-    .prim (.inspectAndBottomHandCardThenDraw (.seated p))
+  | .prim (.inspectAndBottomHandCard .defendingHero filter reward) =>
+    .prim (.inspectAndBottomHandCard (.seated p) filter reward)
   | .prim (.revealDeckTop (.rewardCount count filter (.damageHeroOrAlly .defendingHero multiplier))) =>
     .prim (.revealDeckTop (.rewardCount count filter (.damageHeroOrAlly (.seated p) multiplier)))
   | .prim (.revealDeckTop (.rewardCount count filter (.weakenEquipment .defendingHero))) =>
@@ -4788,6 +4788,14 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
     (s.combat.bind CombatChain.activeLink?).any fun link => matchingActiveAttack s link spec == some id
   | .attackAboveBasePower =>
     (attacksAboveBasePower s).contains id && (spec.filter == .any || matchesAttackOnChainOrQueue s id spec.filter)
+  | .attackMatching filters sourceFilters =>
+    let sourceMatches := (s.obj? id).any fun object =>
+      match object.kind with
+      | .attackProxy origin _ =>
+        sourceFilters.any (fun filter => matchesPublicCombatCard s filter origin (includeTokens := true))
+      | _ => false
+    filters.any (matchesAttackOnChainOrQueue s id) ||
+      (matchesAttackOnChainOrQueue s id .any && sourceMatches)
   | .attackAction => ((activationTargetZones s).flatMap s.zone).contains id && matchesFace .action (some .attack)
   | .actionCard => ((activationTargetZones s).flatMap s.zone).contains id && matchesFace .action none
   | .weapon holder =>
@@ -5122,6 +5130,20 @@ def activationPermanentTapChoices (s : GameState) (p : PlayerId) (filter : CardF
     (tapped : Bool) : List ObjId :=
   (permanentDestructionChoices s p filter).filter (canPayActivationTapCost s p tapped)
 
+/-- Collect discounts on a player's first paid hero activation of their turn. -/
+def firstHeroActivationDiscount (s : GameState) (p : PlayerId) (source : ObjId) : Nat :=
+  if s.active != some p || s.heroAbilityActivatedThisTurn.contains p ||
+      !(s.characteristics source).any (·.types.contains .hero) then 0 else
+  ((activationArenaZones s).flatMap s.zone).foldl (fun total provider =>
+    if !(s.obj? provider).any (!·.faceDown) ||
+        !(s.characteristics provider).any (fun card => card.controller == p && !card.abilitiesLost) then total else
+    let abilities := ((s.objectFace? provider).map (·.abilities)).getD []
+    total + (abilities.filterMap fun
+      | .static_ none .self_ (.discountFirstHeroActivationAfterSoulEntry phrase amount) =>
+        if s.soulEntryNamesThisTurn.any (fun (player, name) =>
+            player == p && (CardFace.containsNameWords { name } phrase)) then some amount else none
+      | _ => none).sum) 0
+
 /-- Read the announced ability and its payable costs from a supported activation zone (CR 1.7.4, 5.2.2). -/
 def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat)
     (target : Option ObjId) (secondTarget : Option ObjId := none) : Option ActivationPlan := do
@@ -5314,6 +5336,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
   let cost := if isAction then
       { cost with actionPoints := max cost.actionPoints 1, resources := cost.resources + nextActionSurcharge s p }
     else cost
+  let cost := { cost with resources := cost.resources - firstHeroActivationDiscount s p source }
   let pool := s.poolOf p
   let reserved := if fromHand then some source else none
   let canPitch := if handDestination.isSome then
@@ -5579,19 +5602,21 @@ def EffectList.bindArsenalCostFace (face : Option CardFace) : EffectList → Eff
 
 end
 
-/-- Finish an activation after paying its assets and effect-costs (CR 5.2.2b). -/
-def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
-    (payment : ActivationPayment) (rest : List Frame) : Option (GameState × List Event) := do
-  let (cardsPaid, cardEvents) ← payActivationCards s p layerId payment
-  let (paidSource, sourceEvents) ← payActivationSource cardsPaid payment
-  let (committed, destroyedEvents) ← payActivationPermanents paidSource p layerId payment
+/-- Record the activation in the turn histories once its costs have been paid. -/
+def recordPaidActivationUse (s committed : GameState) (p : PlayerId) (payment : ActivationPayment) : GameState :=
   let newUses := payment.extraBowUse.toList.map fun (grant, index) => (payment.source, grant, index)
   let cannon := (s.characteristics payment.source).any (·.subtypes.contains .cannon)
-  let paid := {
+  {
     committed with
+    heroAbilityActivatedThisTurn := if (s.characteristics payment.source).any (·.types.contains .hero) then
+      insertUnique p committed.heroAbilityActivatedThisTurn else committed.heroAbilityActivatedThisTurn
     extraBowActivationsUsed := newUses ++ committed.extraBowActivationsUsed
     cannonActivatedThisTurn := if cannon then insertUnique p committed.cannonActivatedThisTurn
       else committed.cannonActivatedThisTurn }
+
+/-- Complete payment bookkeeping and put the ability or attack on the stack. -/
+def finalizePaidActivation (s paidSource paid : GameState) (p : PlayerId) (layerId : ObjId)
+    (payment : ActivationPayment) (rest : List Frame) : GameState :=
   let info := paid.layerMeta.getD layerId.n { controller := p }
   let uses := if payment.tracksTurnUsage then (payment.source, payment.index) :: paid.activatedThisTurn
     else paid.activatedThisTurn
@@ -5599,7 +5624,7 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
     match layer.kind with
     | .attackProxy _ _ => true
     | _ => false
-  let finished := if isAttackProxy && info.triggerEffect == some (.prim .allyAttack) then
+  if isAttackProxy && info.triggerEffect == some (.prim .allyAttack) then
       let attack := finishPaidPlay { paid with activatedThisTurn := uses } p layerId false none
         (dropPendingClose rest)
       if info.goAgain then
@@ -5630,6 +5655,15 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
                     goAgain := info.goAgain || fromNextAction }
         playRollback := none
         pending := flush ++ (.priority p 0 :: rest) }
+
+/-- Finish an activation after paying its assets and effect-costs (CR 5.2.2b). -/
+def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
+    (payment : ActivationPayment) (rest : List Frame) : Option (GameState × List Event) := do
+  let (cardsPaid, cardEvents) ← payActivationCards s p layerId payment
+  let (paidSource, sourceEvents) ← payActivationSource cardsPaid payment
+  let (committed, destroyedEvents) ← payActivationPermanents paidSource p layerId payment
+  let paid := recordPaidActivationUse s committed p payment
+  let finished := finalizePaidActivation s paidSource paid p layerId payment rest
   return (finished, cardEvents ++ sourceEvents ++ destroyedEvents)
 
 /-- Announce an activation and enter the normal asset payment procedure (CR 5.2.2). -/
@@ -5961,9 +5995,13 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     (search.bind (·.arsenalBottomDefense)).toList.map fun (source, amount) =>
       Frame.run p source false [] [.grant .self_ (.addDefense (.const amount)) .thisTurn]
     else []
-  let token := if events.isEmpty then [] else
-    (search.bind (·.tokenOnSelection)).toList.map fun (source, card) =>
-      Frame.run p source false [] [.prim (.createToken .controller card 1)]
+  let token := search.toList.flatMap fun instruction =>
+    let moved := events.any fun
+      | .moved id _ _ (.player _ .deck) => selected.contains id
+      | _ => false
+    if !moved then [] else
+      instruction.tokenOnSelection.toList.map fun (source, recipient, card) =>
+        Frame.run p source false [] [.prim (.createToken (.seated recipient) card 1)]
   let revealHand := (search.bind (·.revealHandChoice)).toList.map fun choice =>
     Frame.run choice.controller choice.source false [] [
       .prim (.finishHandReveal choice.owner selected.reverse choice.followUp) ]
@@ -7369,13 +7407,14 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         some ({ s with pending := [] }, [])
     | some ts' =>
       let tp := turnPlayerAt s.turnOrder s.turn
-      some ({ s with
-                turn := s.turn + 1
-                active := some tp
-                phase := .startPhase
-                tournament := ts'
-                pending := turnFrames tp ++ [.beginTurn] ++ rest },
-            [])
+      let starting := { s with turn := s.turn + 1, active := some tp, phase := .startPhase, tournament := ts' }
+      let opening := if s.turn == 0 then
+          s.turnOrder.flatMap fun player => (s.zone (.player player .permanent)).flatMap
+            (controlledPermanentEntryTriggers starting)
+        else []
+      let queued := queueCardTriggers starting opening
+      let entryFrames := if opening.isEmpty then [] else [Frame.flushTriggers, .resolveStack]
+      some ({ queued with pending := entryFrames ++ turnFrames tp ++ [.beginTurn] ++ rest }, [])
   | .startPhaseWork tp :: rest =>
     let (selected, waiting) := s.delayedTriggers.partition fun trigger =>
       match trigger.watch with
@@ -7772,6 +7811,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       cardsEnteredBanishedThisTurn := []
       cardsEnteredSoulThisTurn := []
       colorsEnteredSoulThisTurn := []
+      soulEntryNamesThisTurn := []
       colorsEnteredGraveyardThisTurn := []
       playedWateryGraveFromGraveyardThisTurn := []
       alliesEnteredGraveyardThisTurn := []
@@ -7808,6 +7848,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       crowdResponsesThisTurn := []
       dieResultsThisTurn := []
       activatedThisTurn := []
+      heroAbilityActivatedThisTurn := []
       extraBowActivationsUsed := []
       weaponHitsThisTurn := []
       weaponAttacksThisTurn := []

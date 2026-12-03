@@ -688,11 +688,14 @@ def IAR_252_B : CardDef :=
   { WTR.draftCard IAR_252_B_meta [.triggered .onAttack false none none {
       body := .destroyPermanentChoice .controller ponder true reward .nop }] with status := .full }
 
-/-- Repentance equipment can be destroyed to conceal a Blood Debt card. -/
-def repentance (base : CardDef) : CardDef :=
+/-- Pay the equipment's printed cost to conceal a Blood Debt card in the controller's banished zone. -/
+def repentance (base : CardDef) (cost : ExtraCost := .destroySelf) : CardDef :=
   let choice : PublicConcealChoice := { scope := .banished .controller, filter := { keywords := [.bloodDebt] } }
-  WTR.draftCard base [.activated .instant false {} [{ cost := .destroySelf }] none false {
+  WTR.draftCard base [.activated .instant false {} [{ cost }] none false {
     body := .prim (.concealPublicCards (.choose choice)) }]
+
+/-- Hex Gauntlet can be banished to conceal a Blood Debt card, including itself. -/
+def IAR_004 : CardDef := { repentance IAR_004_meta .banishSelf with status := .full }
 
 /-- Grille of Repentance. -/
 def IAR_161 : CardDef := { repentance IAR_161_meta with status := .full }
@@ -1085,6 +1088,7 @@ def IAR_173_B : CardDef := { rallyShadowHorde IAR_173_B_meta with status := .ful
 
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
+  IAR_004,
   IAR_171_R, IAR_172_Y, IAR_173_B,
   IAR_056,
   IAR_258_Y,

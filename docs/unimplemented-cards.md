@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **706 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **699 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -120,8 +120,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `DTD_003` | DTD003 | Luminaris, Celestial Fury | `todo` |
-| `DTD_004` | DTD004 | Empyrean Rapture | `todo` |
 | `DTD_047` | DTD047 | Soulbond Resolve | `todo` |
 | `DTD_051_R` | DTD051 | Beckoning Light | `todo` |
 | `DTD_052_R` | DTD052 | Spirit of War | `todo` |
@@ -130,7 +128,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_081_Y` | DTD081 | Radiant Forcefield | `todo` |
 | `DTD_106` | DTD106 | Spoiled Skull | `todo` |
 | `DTD_107_B` | DTD107 | Diabolic Offering | `todo` |
-| `DTD_108_Y` | DTD108 | Shaden Death Hydra | `todo` |
 | `DTD_110_B` | DTD110 | Expendable Limbs | `todo` |
 | `DTD_111_B` | DTD111 | Blood Dripping Frenzy | `todo` |
 | `DTD_133` | DTD133 | Vynnset, Iron Maiden | `todo` |
@@ -149,7 +146,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_209_B` | DTD209 | Morlock Hill | `todo` |
 | `DTD_215_Y` | DTD215 | Alluring Inducement | `todo` |
 | `DTD_216` | DTD216 | Reality Refractor | `todo` |
-| `DTD_219_R` | DTD219 | Lost in Thought | `todo` |
 | `DTD_229_Y` | DTD229 | Hack to Reality | `todo` |
 | `DTD_230_B` | DTD230 | Warmonger's Diplomacy | `todo` |
 | `DTD_231_B` | DTD231 | Poison the Well | `todo` |
@@ -177,7 +173,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 |---|---|---|---|
 | `EVO_001` | EVO001 | Dash I/O | `todo` |
 | `EVO_002` | EVO002 | Dash, Database | `todo` |
-| `EVO_003` | EVO003 | Symbiosis Shot | `todo` |
 | `EVO_007` | EVO007 | Teklovossen, Esteemed Magnate | `todo` |
 | `EVO_008` | EVO008 | Teklovossen | `todo` |
 | `EVO_010_R` | EVO010 | Singularity | `todo` |
@@ -581,7 +576,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_180` | PEN180 | Solray Plating | `todo` |
 | `PEN_191` | PEN191 | Vestige of Flagellation | `todo` |
 | `PEN_192` | PEN192 | Embraforged Gauntlet | `todo` |
-| `PEN_215` | PEN215 | Crown of Everbloom | `todo` |
 | `PEN_239` | PEN239 | Stormweaver's Aegis | `todo` |
 | `PEN_252` | PEN252 | Dynastic Diadem | `todo` |
 | `PEN_253` | PEN253 | Smoldering Scales | `todo` |
@@ -763,7 +757,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `IAR_004` | IAR004 | Hex Gauntlet | `todo` |
 | `IAR_053` | IAR053 | Malice, Domina of the Dead | `todo` |
 | `IAR_054` | IAR054 | Malice | `todo` |
 | `IAR_055` | IAR055 | Vox Necropolis | `todo` |

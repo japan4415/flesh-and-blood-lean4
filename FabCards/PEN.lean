@@ -1102,10 +1102,18 @@ def PEN_317 : CardDef :=
   { WTR.draftCard PEN_317_meta [
     .static_ (some (.handCountEq 0)) .self_ (.addDefense (.const 3)) ] with status := .full }
 
+/-- Crown of Everbloom trades an arsenal card for a draw and a Spellbane Aegis. -/
+def PEN_215 : CardDef :=
+  { WTR.draftCard PEN_215_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] none false {
+      body := .prim (.putSelectedCardOnDeckBottom .controller (.arsenalForDrawAndToken DYN.DYN_246.id)) } ]
+    with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
   PEN_113_R, PEN_317,
+  PEN_215,
   PEN_227, PEN_299,
   PEN_242_Y, PEN_267_B, PEN_285_B, PEN_286_Y,
   PEN_294_R, PEN_295_Y, PEN_296_B,

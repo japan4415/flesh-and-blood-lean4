@@ -291,7 +291,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     | .finishPrefixPitch .. | .buryPrefix .. => false
     | _ => true
   | .lookAtHand player => player.wfBool numSlots
-  | .inspectAndBottomHandCardThenDraw player => player.wfBool numSlots
+  | .inspectAndBottomHandCard player _ _ => player.wfBool numSlots
   | .putHandCardIntoSoul _ _ => true
   | .revealActionPairsForArcane target _ => hasX && target.wfBool numSlots
   | .discardInspectedCard _ _ _ _ | .finishHandReveal _ _ _ => false
@@ -500,6 +500,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .firstAttackActionOfSupertypePower _ _ | .denyNonAttackActionGoAgain
   | .denyAttackGainedGoAgain | .endPhaseDamageFromControlledPermanents _ _ => true
   | .discountFirstCardWithPositiveCost amount => decide (0 < amount)
+  | .discountFirstHeroActivationAfterSoulEntry name amount => !name.isEmpty && decide (0 < amount)
 
 end
 

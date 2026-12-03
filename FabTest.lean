@@ -517,10 +517,13 @@ public import FabTest.PrintedAttackModifiers
 public import FabTest.ArsenalAndHitSimulations
 
 import FabTest.OwnedDaggerHit
+import FabTest.SteamAndBloodDebtEffects
 import FabTest.FirstKeywordAttacks
 import FabTest.PenConditionalCardEffects
 import FabTest.SupGraveyardAndReactions
+import FabTest.BottomDeckRewards
 import FabTest.FigmentAwakening
+import FabTest.PrismGearSimulations
 import FabTest.BanishActivationCosts
 import FabTest.DtdSoulRewards
 import FabTest.RedGraveyardMaintenance

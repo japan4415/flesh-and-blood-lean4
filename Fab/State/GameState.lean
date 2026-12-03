@@ -358,6 +358,8 @@ structure BoardSnapshot where
   cardsEnteredSoulThisTurn : List PlayerId := []
   /-- Public colors of cards put into each hero's soul this turn. -/
   colorsEnteredSoulThisTurn : List (PlayerId × ColorStrip) := []
+  /-- Public names of cards put into each hero's Soul during the current turn. -/
+  soulEntryNamesThisTurn : List (PlayerId × String) := []
   /-- Colors of cards that actually entered each player's graveyard face up this turn. -/
   colorsEnteredGraveyardThisTurn : List (PlayerId × ColorStrip) := []
   /-- Players who already paid for a Watery Grave card from their graveyard this turn. -/
@@ -406,6 +408,8 @@ structure BoardSnapshot where
   dieResultsThisTurn : List (PlayerId × Nat) := []
   /-- Saved once-per-turn activated ability usages `(objId, abilityIdx)`. -/
   activatedThisTurn : List (ObjId × Nat) := []
+  /-- Players who completed the activation of a hero ability during this turn. -/
+  heroAbilityActivatedThisTurn : List PlayerId := []
   /-- Extra bow activations already used, keyed by bow, grant, and original ability index. -/
   extraBowActivationsUsed : List (ObjId × Nat × Nat) := []
   /-- Saved weapon hit history, one entry for each successful hit. -/
@@ -558,6 +562,8 @@ structure GameState where
   cardsEnteredSoulThisTurn : List PlayerId := []
   /-- Public colors of cards put into each hero's soul this turn. -/
   colorsEnteredSoulThisTurn : List (PlayerId × ColorStrip) := []
+  /-- Public names of cards put into each hero's Soul during the current turn. -/
+  soulEntryNamesThisTurn : List (PlayerId × String) := []
   /-- Colors of cards that actually entered each player's graveyard face up this turn. -/
   colorsEnteredGraveyardThisTurn : List (PlayerId × ColorStrip) := []
   /-- Players who already paid for a Watery Grave card from their graveyard this turn. -/
@@ -606,6 +612,8 @@ structure GameState where
   dieResultsThisTurn : List (PlayerId × Nat) := []
   /-- Once-per-turn activated abilities already used this turn (CR 5.2). -/
   activatedThisTurn : List (ObjId × Nat) := []
+  /-- Players who completed the activation of a hero ability during this turn. -/
+  heroAbilityActivatedThisTurn : List PlayerId := []
   /-- Extra bow activations already used, keyed by bow, grant, and original ability index. -/
   extraBowActivationsUsed : List (ObjId × Nat × Nat) := []
   /-- Weapon objects that have hit this turn, one entry per hit (CR 7.5.3). -/
@@ -1163,6 +1171,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
     cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
     colorsEnteredSoulThisTurn := s.colorsEnteredSoulThisTurn
+    soulEntryNamesThisTurn := s.soulEntryNamesThisTurn
     colorsEnteredGraveyardThisTurn := s.colorsEnteredGraveyardThisTurn
     playedWateryGraveFromGraveyardThisTurn := s.playedWateryGraveFromGraveyardThisTurn
     alliesEnteredGraveyardThisTurn := s.alliesEnteredGraveyardThisTurn
@@ -1187,6 +1196,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     crowdResponsesThisTurn := s.crowdResponsesThisTurn
     dieResultsThisTurn := s.dieResultsThisTurn
     activatedThisTurn := s.activatedThisTurn
+    heroAbilityActivatedThisTurn := s.heroAbilityActivatedThisTurn
     extraBowActivationsUsed := s.extraBowActivationsUsed
     weaponHitsThisTurn := s.weaponHitsThisTurn
     weaponAttacksThisTurn := s.weaponAttacksThisTurn
@@ -1256,6 +1266,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     cardsEnteredBanishedThisTurn := snap.cardsEnteredBanishedThisTurn
     cardsEnteredSoulThisTurn := snap.cardsEnteredSoulThisTurn
     colorsEnteredSoulThisTurn := snap.colorsEnteredSoulThisTurn
+    soulEntryNamesThisTurn := snap.soulEntryNamesThisTurn
     colorsEnteredGraveyardThisTurn := snap.colorsEnteredGraveyardThisTurn
     playedWateryGraveFromGraveyardThisTurn := snap.playedWateryGraveFromGraveyardThisTurn
     alliesEnteredGraveyardThisTurn := snap.alliesEnteredGraveyardThisTurn
@@ -1280,6 +1291,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     crowdResponsesThisTurn := snap.crowdResponsesThisTurn
     dieResultsThisTurn := snap.dieResultsThisTurn
     activatedThisTurn := snap.activatedThisTurn
+    heroAbilityActivatedThisTurn := snap.heroAbilityActivatedThisTurn
     extraBowActivationsUsed := snap.extraBowActivationsUsed
     weaponHitsThisTurn := snap.weaponHitsThisTurn
     weaponAttacksThisTurn := snap.weaponAttacksThisTurn
