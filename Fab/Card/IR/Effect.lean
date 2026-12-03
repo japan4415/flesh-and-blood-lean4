@@ -1349,6 +1349,7 @@ inductive Prim where
   | destroyCards (p : PlayerRef) (selection : CardDestruction)
   /-- The effect's controller chooses and destroys one card in the specified hero's arsenal. -/
   | destroyOneArsenal (p : PlayerRef) (publicFilter : Option CardFilter := none)
+      (tokenOnDestroy : Option CardId := none)
   /-- Choose an arsenal card to turn face-up, keeping the existing object identity. -/
   | chooseArsenalToTurnFaceUp (p : PlayerRef) (mayDecline : Bool) (selected : Option ObjId := none)
   /-- Destroy all controlled Runechants, optionally adding one counter per actual destruction to the source. -/
@@ -2561,8 +2562,8 @@ where
     if index == slot then some (.draw (.seated hero) amount) else none
   | .destroyFrozenArsenal (.ownerOfSlot index) =>
     if index == slot then some (.destroyFrozenArsenal (.seated hero)) else none
-  | .destroyOneArsenal (.ownerOfSlot index) filter =>
-    if index == slot then some (.destroyOneArsenal (.seated hero) filter) else none
+  | .destroyOneArsenal (.ownerOfSlot index) filter reward =>
+    if index == slot then some (.destroyOneArsenal (.seated hero) filter reward) else none
   | .banishOneArsenal (.ownerOfSlot index) filter =>
     if index == slot then some (.banishOneArsenal (.seated hero) filter) else none
   | .chooseArsenalToTurnFaceUp (.ownerOfSlot index) mayDecline selected =>

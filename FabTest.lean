@@ -559,6 +559,7 @@ import FabTest.RandomPitch
 import FabTest.SwinglineAndAlpha
 import FabTest.LeapFrogDefense
 import FabTest.DefenderRewards
+import FabTest.TalentFightsAndPirateLoot
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments

@@ -1211,8 +1211,25 @@ def SEA_211_B : CardDef := { WTR.draftCard SEA_211_B_meta [] (some {
   body := .seqL [.prim (.tapCards (.selected (.slot 0) true)),
     .prim (.tapCards (.selected (.slot 1) false))] }) with status := .full }
 
-/-- High Seas definitions with native effects. -/
-def overrides : List CardDef := [SEA_211_B,
+/-- Prepare the next Pirate ally attack to take one card and reward the successful loot. -/
+def pirateAllyLoot (base : CardDef) (reward : Effect) : CardDef :=
+  WTR.draftCard base [] (some {
+    body := .grant (.nextAttack { supertypes := [.class_ .pirate], subtypes := [.ally] })
+      (.grantTrigger .onHitHero none reward) .thisTurn })
+
+/-- Loot the Arsenal makes Gold only when the chosen arsenal card is destroyed. -/
+def AGB_027_B : CardDef :=
+  { pirateAllyLoot AGB_027_B_meta (.prim (.destroyOneArsenal .defendingHero none (some DYN.DYN_243.id)))
+    with status := .full }
+
+/-- Loot the Hold makes Gold only when the hit hero discards a card. -/
+def AGB_028_B : CardDef :=
+  let gold := Effect.prim (.createToken .controller DYN.DYN_243.id 1)
+  { pirateAllyLoot AGB_028_B_meta (.discardChosen .defendingHero .any .any gold .nop)
+    with status := .full }
+
+/-- Supported High Seas and Armory Deck behavior overrides. -/
+def overrides : List CardDef := [AGB_027_B, AGB_028_B, SEA_211_B,
   AGB_004,
   SEA_247, SEA_144_B, SEA_151_Y, SEA_155_R, SEA_156_R, SEA_157_R, SEA_158_R,
   SEA_172_R, SEA_173_R, SEA_174_Y, SEA_175_B,
