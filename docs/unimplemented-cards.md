@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **777 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **775 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -549,7 +549,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_012_R` | SUP012 | Cries of Encore | `todo` |
 | `SUP_013_Y` | SUP013 | Thespian Charm | `todo` |
 | `SUP_021_R` | SUP021 | A Good Clean Fight | `todo` |
-| `SUP_025_B` | SUP025 | Renounce Violence | `todo` |
 | `SUP_026_Y` | SUP026 | Never Give Up | `todo` |
 | `SUP_033_R` | SUP033 | Fight Fair | `todo` |
 | `SUP_034_R` | SUP034 | Shining Courage | `todo` |
@@ -564,7 +563,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_082_Y` | SUP082 | Fix the Match | `todo` |
 | `SUP_083_Y` | SUP083 | Battered, Beaten, and Broken | `todo` |
 | `SUP_087_B` | SUP087 | The Old Switcheroo | `todo` |
-| `SUP_088_B` | SUP088 | Rip Up Their Virtues | `todo` |
 | `SUP_089_R` | SUP089 | Fight Dirty | `todo` |
 | `SUP_093_B` | SUP093 | Overturn the Results | `todo` |
 | `SUP_094_Y` | SUP094 | Cheap Shot | `todo` |

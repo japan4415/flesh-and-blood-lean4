@@ -5454,17 +5454,21 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         op := .scaleBasePower numerator denominator, duration := .thisTurn
         timestamp := ⟨s.nextTimestamp⟩ : ContinuousEffect }
     ({ s with activeEffects := s.activeEffects ++ effects, nextTimestamp := s.nextTimestamp + effects.length }, [], [])
-  | .choosePermanentsToDestroy filter limit selected =>
+  | .choosePermanentsToDestroy filter limit selected reward =>
     let remaining := (evalNumExpr s ctrl env limit).toNat
     let eligible := destructionCandidates s filter
     let unselected := eligible.filter (!selected.contains ·)
     if remaining == 0 || unselected.isEmpty then
-      let (after, events) := destroyManyObjs s (selected.filter eligible.contains)
-      (after, events, [])
+      let chosen := selected.filter eligible.contains
+      let (after, events) := destroyManyObjs s chosen
+      let destroyed := chosen.countP fun id => events.contains (.destroyed id)
+      let create := reward.filter (fun _ => 0 < destroyed) |>.toList.map fun token =>
+        Frame.run ctrl src false env [.prim (.createToken .controller token destroyed)]
+      (after, events, create)
     else
-      let finish := Effect.prim (.choosePermanentsToDestroy filter (.const 0) selected)
+      let finish := Effect.prim (.choosePermanentsToDestroy filter (.const 0) selected reward)
       let choices := unselected.map fun id =>
-        Effect.prim (.choosePermanentsToDestroy filter (.const (Int.ofNat (remaining - 1))) (selected ++ [id]))
+        Effect.prim (.choosePermanentsToDestroy filter (.const (Int.ofNat (remaining - 1))) (selected ++ [id]) reward)
       (s, [], [.chooseModal ctrl src false env (finish :: choices)])
   | .cure scope award =>
     (s, [], [cureSelectionFrame s ctrl src scope award []])
@@ -7274,7 +7278,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | destroySelfAtEndPhase | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | choosePermanentsToDestroy filter _ selected =>
+  | choosePermanentsToDestroy filter _ selected _ =>
     unfold execPrim
     dsimp only
     split
@@ -8542,7 +8546,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | closeCombatChain | reactionPhantasm _ | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
   | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ _ =>
     exact ⟨rfl, rfl, id⟩
-  | choosePermanentsToDestroy filter _ selected =>
+  | choosePermanentsToDestroy filter _ selected _ =>
     unfold execPrim
     dsimp only
     split
