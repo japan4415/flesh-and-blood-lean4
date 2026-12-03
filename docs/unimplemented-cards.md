@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **960 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **952 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -280,7 +280,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_105_Y` | HVY105 | Raise an Army | `todo` |
 | `HVY_136_B` | HVY136 | Talk a Big Game | `todo` |
 | `HVY_142_R` | HVY142 | Wall of Meat and Muscle | `todo` |
-| `HVY_161_R` | HVY161 | Run into Trouble | `todo` |
 | `HVY_195` | HVY195 | Balance of Justice | `todo` |
 | `HVY_199` | HVY199 | Confront Adversity | `todo` |
 | `HVY_200` | HVY200 | Embrace Adversity | `todo` |
@@ -411,7 +410,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_057_R` | HNT057 | Blood Runs Deep | `todo` |
 | `HNT_058_R` | HNT058 | Ignite | `todo` |
 | `HNT_073_B` | HNT073 | Prowess of Agility | `todo` |
-| `HNT_075_R` | HNT075 | Art of the Dragon: Fire | `todo` |
 | `HNT_076_R` | HNT076 | Art of the Dragon: Scale | `todo` |
 | `HNT_098` | HNT098 | Fang, Dracai of Blades | `todo` |
 | `HNT_099` | HNT099 | Fang | `todo` |
@@ -712,7 +710,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_136_Y` | SUP136 | Strongest Survive | `todo` |
 | `SUP_137_B` | SUP137 | Strongest Survive | `todo` |
 | `SUP_139_B` | SUP139 | Visit the Boneyard | `todo` |
-| `SUP_142_R` | SUP142 | Familiar Stench | `todo` |
 | `SUP_167_R` | SUP167 | Bark Obscenities | `todo` |
 | `SUP_170_Y` | SUP170 | No Tall Tales | `todo` |
 | `SUP_176_B` | SUP176 | Turn Heads | `todo` |
@@ -720,7 +717,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_181_R` | SUP181 | Story Beats | `todo` |
 | `SUP_182_Y` | SUP182 | Story Beats | `todo` |
 | `SUP_183_B` | SUP183 | Story Beats | `todo` |
-| `SUP_185_R` | SUP185 | Familiar Story | `todo` |
 | `SUP_198_R` | SUP198 | Dramatic Pause | `todo` |
 | `SUP_199_Y` | SUP199 | Dramatic Pause | `todo` |
 | `SUP_200_B` | SUP200 | Dramatic Pause | `todo` |
@@ -882,7 +878,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_285_B` | PEN285 | Tough as a Rok | `todo` |
 | `PEN_286_Y` | PEN286 | Energy of the Audience | `todo` |
 | `PEN_289_B` | PEN289 | By the Book | `todo` |
-| `PEN_290_Y` | PEN290 | Emboldened by the Crowd | `todo` |
 | `PEN_294_R` | PEN294 | Stadium Security | `todo` |
 | `PEN_295_Y` | PEN295 | Stadium Security | `todo` |
 | `PEN_296_B` | PEN296 | Stadium Security | `todo` |
@@ -916,8 +911,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_248` | OMN248 | Starfield Veil | `todo` |
 | `OMN_249` | OMN249 | Starfield Carapace | `todo` |
 | `OMN_250` | OMN250 | Starfield Touch | `todo` |
-| `OMN_036_B` | OMN036 | Crackle from Afar | `todo` |
-| `OMN_037_B` | OMN037 | Fleeing Starbreeze | `todo` |
 | `OMN_040_B` | OMN040 | Fractal Creation | `todo` |
 | `OMN_052_B` | OMN052 | Arcanic Reproach | `todo` |
 | `OMN_059_R` | OMN059 | Mercurial Skies | `todo` |
@@ -1011,7 +1004,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPW_131_Y` | MPW131 | Swordmaster's Path | `todo` |
 | `MPW_132_B` | MPW132 | Swordmaster's Path | `todo` |
 | `MPW_144_R` | MPW144 | Peaceful Sanctuary | `todo` |
-| `MPW_145_Y` | MPW145 | Thwart | `todo` |
 
 ## IAR
 

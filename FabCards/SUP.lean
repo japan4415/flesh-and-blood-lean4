@@ -901,10 +901,23 @@ def SUP_165_Y : CardDef := { smashupClash SUP_165_Y_meta TCC.TCC_107 with status
 /-- Vigorous Smashup, blue. -/
 def SUP_166_B : CardDef := { smashupClash SUP_166_B_meta TCC.TCC_107 with status := .full }
 
+/-- Create one token for each group of cards of the given class that joins the attack's defense. -/
+def familiarDefenseReward (base token : CardDef) (cardClass : ClassType) : CardDef :=
+  let filter : CardFilter := { supertypes := [.class_ cardClass] }
+  WTR.draftCard base [.triggered (.onDefendedBy filter) false none none {
+    body := .prim (.createToken .controller token.id 1) }]
+
+/-- Familiar Stench rewards a batch of Brute defenders with Vigor. -/
+def SUP_142_R : CardDef := { familiarDefenseReward SUP_142_R_meta TCC.TCC_107 .brute with status := .full }
+
+/-- Familiar Story rewards a batch of Guardian defenders with Confidence. -/
+def SUP_185_R : CardDef := { familiarDefenseReward SUP_185_R_meta SUP_239 .guardian with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
   SUP_046_R, SUP_047_Y, SUP_048_B, SUP_164_R, SUP_165_Y, SUP_166_B,
+  SUP_142_R, SUP_185_R,
   SUP_015_B, SUP_030_Y, SUP_031_R, SUP_032_B, SUP_035_B, SUP_097_B, SUP_210_R,
   SUP_128_R, SUP_172_Y, SUP_173_Y, SUP_174_Y, SUP_192_Y, SUP_193_Y, SUP_194_Y, SUP_246_Y,
   SUP_005_R, SUP_014_B, SUP_018, SUP_019_Y, SUP_024_R, SUP_061_Y, SUP_080, SUP_123_Y,

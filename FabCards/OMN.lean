@@ -833,9 +833,22 @@ def OMN_235_R : CardDef :=
   { WTR.draftCard OMN_235_R_meta [.triggered .onHit false none none {
     body := .may search .nop }] with status := .full }
 
+/-- Let an entering Ward aura modify zero or one declared attack. -/
+def wardAttackModifier (base : CardDef) (modifier : ContinuousMod) : CardDef :=
+  WTR.draftCard base [.triggered .onEnterArena false none none {
+    targets := [{ kind := .attackOnChainOrQueue, minCount := 0 }]
+    body := .grant (.obj (.slot 0)) modifier .thisChainLink }]
+
+/-- Crackle from Afar can strengthen an attack when it enters. -/
+def OMN_036_B : CardDef := { wardAttackModifier OMN_036_B_meta (.addPower (.const 1)) with status := .full }
+
+/-- Fleeing Starbreeze can give an attack Go Again when it enters. -/
+def OMN_037_B : CardDef := { wardAttackModifier OMN_037_B_meta (.grantKeyword .goAgain) with status := .full }
+
 /-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
+  OMN_036_B, OMN_037_B,
   OMN_098_R, OMN_151_R, OMN_235_R,
   OMN_091_R, OMN_092_R, OMN_093_R,
   OMN_245_R,

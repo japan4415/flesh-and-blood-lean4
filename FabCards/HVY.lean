@@ -877,9 +877,16 @@ def HVY_050 : CardDef :=
       .triggered .onHitHero false none none { body := .prim (.clash .defendingHero .grindstone) } ]
     with status := .full }
 
+/-- Run into Trouble deals damage if its defender controls an Agility when the trigger resolves. -/
+def HVY_161_R : CardDef :=
+  { WTR.draftCard HVY_161_R_meta [.triggered .onDefend false none none {
+    body := .ifThen (WTR.controlsNamedToken ["Agility"])
+      (.prim (.dealDamage .physical .attackingHero (.const 1))) .nop }] with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
   HVY_050,
+  HVY_161_R,
   HVY_247_B,
   HVY_068_R, HVY_069_Y, HVY_070_B,
   HVY_007, HVY_045, HVY_046, HVY_055, HVY_096, HVY_098,

@@ -3753,6 +3753,14 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         ({ trigger with effect }, once)
       | .prim (.loseLife .attackingHero amount), some attack =>
         ({ trigger with effect := .prim (.loseLife (.seated attack.attacker) amount) }, once)
+      | .ifThen condition (.prim (.dealDamage kind .attackingHero amount)) .nop, some attack =>
+        let effect := Effect.ifThen condition
+          (.prim (.dealDamage kind (.seated attack.attacker) amount)) .nop
+        ({ trigger with effect }, once)
+      | .prim (.removeAllCounters .triggerAttackSource kind), some attack =>
+        let effect := (attack.attackSource.or attack.attack).map fun card =>
+          Effect.prim (.removeAllCounters (.declared card) kind)
+        ({ trigger with effect := effect.getD .nop }, once)
       | .prim (.transferPermanent .attackingHero next filter draw chosen), some attack =>
         ({ trigger with effect := .prim (.transferPermanent (.seated attack.attacker) next filter draw chosen) }, once)
       | .prim (.clash .attackingHero award mayBottom), some attack =>
