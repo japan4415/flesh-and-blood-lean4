@@ -73,6 +73,29 @@ def HNT_171 : CardDef := { leapFrogEquipment HNT_171_meta with status := .full }
 /-- Leap Frog Leggings. -/
 def HNT_172 : CardDef := { leapFrogEquipment HNT_172_meta with status := .full }
 
+/-- Danger Digits sacrifices itself to flick a controlled Dagger outside the active chain link. -/
+def HNT_173 : CardDef :=
+  { WTR.draftCard HNT_173_meta [
+      .activated .attackReaction false {} [{ cost := .destroySelf }] none false {
+        targets := [{ kind := .dagger .controller true }]
+        body := .prim (.flickDagger (.slot 0) .defendingHero) } ]
+    with status := .full }
+
+/-- Pain in the Backside causes a second hit from the chosen Dagger when it hits a hero. -/
+def HNT_174_R : CardDef :=
+  { WTR.draftCard HNT_174_R_meta [
+      .triggered .onHitHero false none none {
+        targets := [{ kind := .dagger .controller false }]
+        body := .prim (.flickDagger (.slot 0) .defendingHero false .keep) } ]
+    with status := .full }
+
+/-- Throw Dagger draws when the selected Dagger actually deals damage, then destroys it. -/
+def HNT_175_B : CardDef :=
+  { WTR.draftCard HNT_175_B_meta [] (some {
+      targets := [{ kind := .dagger .controller true }]
+      body := .prim (.flickDagger (.slot 0) .defendingHero true .drawAndDestroy) })
+    with status := .full }
+
 /-- Mark the Prey, red. -/
 def HNT_038_R : CardDef := { markingAttack HNT_038_R_meta with status := .full }
 
@@ -1256,7 +1279,8 @@ def overrides : List CardDef := [
   HNT_009, HNT_010, HNT_012_R, HNT_038_R, HNT_039_Y, HNT_040_B,
   HNT_041_R, HNT_042_Y, HNT_043_B, HNT_047_R, HNT_048_Y, HNT_049_B,
   HNT_092_R, HNT_093_Y, HNT_094_B, HNT_095_R, HNT_096_Y, HNT_097_B,
-  HNT_128_R, HNT_129_Y, HNT_130_B, HNT_166_R, HNT_169, HNT_170, HNT_171, HNT_172, HNT_224_R, HNT_225_R,
+  HNT_128_R, HNT_129_Y, HNT_130_B, HNT_166_R, HNT_169, HNT_170, HNT_171, HNT_172,
+  HNT_173, HNT_174_R, HNT_175_B, HNT_224_R, HNT_225_R,
   HNT_105_R, HNT_126_R, HNT_197_Y, HNT_211_R, HNT_212_Y, HNT_213_B, HNT_237_B,
   HNT_101_R, HNT_252]
 

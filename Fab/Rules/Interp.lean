@@ -2475,28 +2475,93 @@ def recordFlickHit (s : GameState) (controller victim : PlayerId) (dagger : ObjI
     markedPlayers := if hit && controller != victim then s.markedPlayers.filter (· != victim)
       else s.markedPlayers }
 
+/-- Drawing one card preserves the turn, tournament, and result. -/
+theorem drawOne_turn_tournament_result (s : GameState) (player : PlayerId) :
+    (drawOne s player).1.turn = s.turn ∧ (drawOne s player).1.tournament = s.tournament ∧
+      (drawOne s player).1.result = s.result := by
+  unfold drawOne
+  split
+  · exact ⟨rfl, rfl, rfl⟩
+  · cases s.zone (.player player .deck) with
+    | nil => exact ⟨rfl, rfl, rfl⟩
+    | cons id _ =>
+      dsimp only
+      cases hm : moveObj s id (.player player .hand) .top false with
+      | none => exact ⟨rfl, rfl, rfl⟩
+      | some res =>
+        obtain ⟨next, _⟩ := res
+        exact moveObj_ttr_core (s' := next) hm
+
+/-- Preserve a dagger whose flick does not instruct its destruction. -/
+def destroyFlickedDagger (s : GameState) (dagger : ObjId) (outcome : DaggerFlickOutcome) :
+    GameState × List Event :=
+  if outcome == .keep then (s, []) else destroyManyObjs s [dagger]
+
+/-- Draw only when the flick dealt damage and the printed effect rewards the hit. -/
+def drawForFlick (s : GameState) (controller : PlayerId) (amount : Nat) (outcome : DaggerFlickOutcome) :
+    GameState × List Event :=
+  if outcome == .drawAndDestroy && amount > 0 && s.result.isNone then drawOne s controller else (s, [])
+
 /-- Finish a flick after prevention has established the actual damage. -/
 def finishFlickDamage (s : GameState) (controller victim : PlayerId) (dagger : ObjId)
-    (amount : Nat) : GameState × List Event :=
+    (amount : Nat) (outcome : DaggerFlickOutcome) : GameState × List Event :=
   let recorded := recordFlickHit s controller victim dagger amount
-  let result := destroyManyObjs recorded [dagger]
+  let drawn := drawForFlick recorded controller amount outcome
+  let destroyed := destroyFlickedDagger drawn.1 dagger outcome
   let hits := if amount = 0 then [] else
     let attack := (recorded.combat.bind CombatChain.activeLink?).bind (·.attack)
     .flickedDaggerHit controller victim dagger :: attack.toList.map (.heroHitOnLink controller victim)
-  (result.1, hits ++ result.2)
+  (destroyed.1, hits ++ drawn.2 ++ destroyed.2)
 
 /-- Commit actual damage, including the hit and destruction effects of a flicked dagger. -/
 def settleDamage (s : GameState) (target : PlayerId) (kind : DamageKind) (result : ReplacementState) :
     GameState × List Event :=
   let dealt := settleHeroDamage s target kind result
-  if !result.daggerFlick then dealt else
-    match result.damageSource with
-    | none => dealt
-    | some (controller, dagger) =>
-      let finished := finishFlickDamage dealt.1 controller target dagger (remainingDamage result.event)
-      (finished.1, dealt.2 ++ finished.2)
+  match result.daggerFlick, result.damageSource with
+  | some outcome, some (controller, dagger) =>
+    let finished := finishFlickDamage dealt.1 controller target dagger (remainingDamage result.event) outcome
+    (finished.1, dealt.2 ++ finished.2)
+  | _, _ => dealt
 
-/-- Settling damage and any mandatory dagger destruction preserves structural invariants. -/
+private theorem destroyFlickedDagger_inv {s : GameState} (dagger : ObjId) (outcome : DaggerFlickOutcome)
+    (hwf : s.WF) (hok : s.OwnerOk) :
+    let next := (destroyFlickedDagger s dagger outcome).1
+    next.WF ∧ next.OwnerOk ∧ next.physIds.Perm s.physIds ∧ next.config = s.config ∧
+      next.playRollback = s.playRollback := by
+  unfold destroyFlickedDagger
+  split
+  · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  · exact destroyManyObjs_inv [dagger] hwf hok
+
+private theorem destroyFlickedDagger_ttr (s : GameState) (dagger : ObjId) (outcome : DaggerFlickOutcome) :
+    let next := (destroyFlickedDagger s dagger outcome).1
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
+  unfold destroyFlickedDagger
+  split
+  · exact ⟨rfl, rfl, rfl⟩
+  · exact destroyManyObjs_ttr [dagger] s
+
+private theorem drawForFlick_inv {s : GameState} (controller : PlayerId) (amount : Nat)
+    (outcome : DaggerFlickOutcome) (hwf : s.WF) (hok : s.OwnerOk) :
+    let next := (drawForFlick s controller amount outcome).1
+    next.WF ∧ next.OwnerOk ∧ next.physIds.Perm s.physIds ∧ next.config = s.config ∧
+      next.playRollback = s.playRollback := by
+  unfold drawForFlick
+  split
+  · have fields := drawOne_meta s controller
+    exact ⟨drawOne_wf hwf, drawOne_ownerOk hwf hok, drawOne_physIds hwf, fields.1, fields.2⟩
+  · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+
+private theorem drawForFlick_ttr (s : GameState) (controller : PlayerId) (amount : Nat)
+    (outcome : DaggerFlickOutcome) :
+    let next := (drawForFlick s controller amount outcome).1
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
+  unfold drawForFlick
+  split
+  · exact drawOne_turn_tournament_result s controller
+  · exact ⟨rfl, rfl, rfl⟩
+
+/-- Settling damage and the dagger's follow-up preserves structural invariants. -/
 theorem settleDamage_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (p : PlayerId)
     (kind : DamageKind) (damage : ReplacementState) :
     (settleDamage s p kind damage).1.WF ∧
@@ -2506,17 +2571,25 @@ theorem settleDamage_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (p : Pla
     (settleDamage s p kind damage).1.playRollback = s.playRollback := by
   let settled := (settleHeroDamage s p kind damage).1
   obtain ⟨hw, ho, hp, hc, hr⟩ := settleHeroDamage_inv hwf hok p kind damage
-  unfold settleDamage
-  dsimp only
-  split
-  · exact ⟨hw, ho, hp, hc, hr⟩
-  · split
-    · exact ⟨hw, ho, hp, hc, hr⟩
-    · rename_i controller dagger _
-      let recorded := recordFlickHit settled controller p dagger (remainingDamage damage.event)
-      obtain ⟨hw', ho', hp', hc', hr'⟩ := destroyManyObjs_inv [dagger] (s := recorded)
-        (GameState.WF.congr hw rfl rfl rfl rfl) (GameState.OwnerOk.congr ho rfl rfl)
-      exact ⟨hw', ho', hp'.trans hp, hc'.trans hc, hr'.trans hr⟩
+  cases mode : damage.daggerFlick with
+  | none =>
+    simp only [settleDamage, mode]
+    exact ⟨hw, ho, hp, hc, hr⟩
+  | some outcome =>
+    cases origin : damage.damageSource with
+    | none =>
+      simp only [settleDamage, mode, origin]
+      exact ⟨hw, ho, hp, hc, hr⟩
+    | some source =>
+      obtain ⟨controller, dagger⟩ := source
+      simp only [settleDamage, mode, origin]
+      let amount := remainingDamage damage.event
+      let recorded := recordFlickHit settled controller p dagger amount
+      let drawn := (drawForFlick recorded controller amount outcome).1
+      obtain ⟨dw, do', dp, dc, dr⟩ := drawForFlick_inv controller amount outcome
+        (s := recorded) (GameState.WF.congr hw rfl rfl rfl rfl) (GameState.OwnerOk.congr ho rfl rfl)
+      obtain ⟨fw, fo, fp, fc, fr⟩ := destroyFlickedDagger_inv (s := drawn) dagger outcome dw do'
+      exact ⟨fw, fo, fp.trans (dp.trans hp), fc.trans (dc.trans hc), fr.trans (dr.trans hr)⟩
 
 /-- Damage and its attached flick effect preserve turn and tournament state. -/
 theorem settleDamage_ttr (s : GameState) (p : PlayerId) (kind : DamageKind) (damage : ReplacementState) :
@@ -2525,16 +2598,24 @@ theorem settleDamage_ttr (s : GameState) (p : PlayerId) (kind : DamageKind) (dam
     ((settleDamage s p kind damage).1.result = none → s.result = none) := by
   let settled := (settleHeroDamage s p kind damage).1
   obtain ⟨ht, htn, hr⟩ := settleHeroDamage_ttr s p kind damage
-  unfold settleDamage
-  dsimp only
-  split
-  · exact ⟨ht, htn, hr⟩
-  · split
-    · exact ⟨ht, htn, hr⟩
-    · rename_i controller dagger _
-      let recorded := recordFlickHit settled controller p dagger (remainingDamage damage.event)
-      obtain ⟨ht', htn', hr'⟩ := destroyManyObjs_ttr [dagger] recorded
-      exact ⟨ht'.trans ht, htn'.trans htn, fun empty => hr (hr'.symm.trans empty)⟩
+  cases mode : damage.daggerFlick with
+  | none =>
+    simp only [settleDamage, mode]
+    exact ⟨ht, htn, hr⟩
+  | some outcome =>
+    cases origin : damage.damageSource with
+    | none =>
+      simp only [settleDamage, mode, origin]
+      exact ⟨ht, htn, hr⟩
+    | some source =>
+      obtain ⟨controller, dagger⟩ := source
+      simp only [settleDamage, mode, origin]
+      let amount := remainingDamage damage.event
+      let recorded := recordFlickHit settled controller p dagger amount
+      let drawn := (drawForFlick recorded controller amount outcome).1
+      obtain ⟨dt, dn, dr⟩ := drawForFlick_ttr recorded controller amount outcome
+      obtain ⟨ft, fn, fr⟩ := destroyFlickedDagger_ttr drawn dagger outcome
+      exact ⟨ft.trans (dt.trans ht), fn.trans (dn.trans htn), fun empty => hr (dr.symm.trans (fr.symm.trans empty))⟩
 
 /-- Printed prevention from public permanents controlled by the affected player. -/
 def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind := .physical)
@@ -2608,7 +2689,7 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
 (CR 6.4, 6.5, 7.5). -/
 def applyDamageWithPrevention (s : GameState) (target : PlayerId) (kind : DamageKind) (amt : Nat)
     (origin : Option (PlayerId × ObjId) := none) (preventable : Bool := true)
-    (daggerFlick : Bool := false) : GameState × List Event :=
+    (daggerFlick : Option DaggerFlickOutcome := none) : GameState × List Event :=
   if amt = 0 then (s, [])
   else settleDamage s target kind (applyReplacementPipeline [] (activeDamageReplacements s target kind origin)
     { event := .damage target kind amt, availResources := (s.poolOf target).resources,
@@ -2725,7 +2806,7 @@ def applyArcaneBatch (s : GameState) (batch : ArcaneDamageBatch) : GameState × 
 /-- Automatic damage preserves the structural and rollback invariants. -/
 theorem applyDamageWithPrevention_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (target : PlayerId) (kind : DamageKind) (amt : Nat) (origin : Option (PlayerId × ObjId) := none)
-    (preventable : Bool := true) (daggerFlick : Bool := false) :
+    (preventable : Bool := true) (daggerFlick : Option DaggerFlickOutcome := none) :
     (applyDamageWithPrevention s target kind amt origin preventable daggerFlick).1.WF ∧
     (applyDamageWithPrevention s target kind amt origin preventable daggerFlick).1.OwnerOk ∧
     (applyDamageWithPrevention s target kind amt origin preventable daggerFlick).1.physIds.Perm s.physIds ∧
@@ -2739,7 +2820,7 @@ theorem applyDamageWithPrevention_inv {s : GameState} (hwf : s.WF) (hok : s.Owne
 /-- Automatic damage preserves turn and tournament state, and never reopens a finished game. -/
 theorem applyDamageWithPrevention_ttr (s : GameState) (target : PlayerId)
     (kind : DamageKind) (amt : Nat) (origin : Option (PlayerId × ObjId) := none)
-    (preventable : Bool := true) (daggerFlick : Bool := false) :
+    (preventable : Bool := true) (daggerFlick : Option DaggerFlickOutcome := none) :
     (applyDamageWithPrevention s target kind amt origin preventable daggerFlick).1.turn = s.turn ∧
     (applyDamageWithPrevention s target kind amt origin preventable daggerFlick).1.tournament = s.tournament ∧
     ((applyDamageWithPrevention s target kind amt origin preventable daggerFlick).1.result = none → s.result = none) := by
@@ -2827,7 +2908,7 @@ with another eligible effect (CR 6.4.10, 6.5.1). -/
 def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (amount : Nat)
     (attack : Option ObjId := none) (origin : Option (PlayerId × ObjId) := none)
     (batch : Option ArcaneDamageBatch := none) (preventable : Bool := true)
-    (daggerFlick : Bool := false) : Option Frame :=
+    (daggerFlick : Option DaggerFlickOutcome := none) : Option Frame :=
   if amount = 0 then none
   else
     let replacements := activeDamageReplacements s p kind origin
@@ -4366,28 +4447,36 @@ def controlsDagger (s : GameState) (controller : PlayerId) (dagger : ObjId) (off
 def canFlickDagger (s : GameState) (controller : PlayerId) (dagger : ObjId) : Bool :=
   controlsDagger s controller dagger true
 
-/-- Propose physical damage from the exact dagger and destroy it after the outcome. -/
-def flickDagger (s : GameState) (controller : PlayerId) (dagger : Option ObjId) (target : PlayerId)
-    (offLink : Bool) :
-    GameState × List Event × List Frame :=
+/-- A defending hero exists only when the active attack actually targets a hero. -/
+def daggerFlickRecipient (s : GameState) (controller : PlayerId) (target : PlayerRef) : Option PlayerId :=
+  if target == .defendingHero then
+    ((s.combat.bind CombatChain.activeLink?).filter (·.targetsHero)).map (·.defender)
+  else some (evalPlayerRef s controller target)
+
+/-- Propose damage from the exact dagger and carry its follow-up through prevention. -/
+def flickDagger (s : GameState) (controller : PlayerId) (dagger : Option ObjId) (target : Option PlayerId)
+    (offLink : Bool) (outcome : DaggerFlickOutcome) : GameState × List Event × List Frame :=
   match dagger with
   | none => (s, [], [])
   | some id =>
     if !controlsDagger s controller id offLink then (s, [], [])
-    else if !s.turnOrder.contains target then
-      let destroyed := destroyManyObjs s [id]
-      (destroyed.1, destroyed.2, [])
     else
-      let origin := some (controller, id)
-      match damagePreventionFrame? s target .physical 1 (origin := origin) (daggerFlick := true) with
-      | some frame => (s, [], [frame])
+      match target.filter (fun player => s.turnOrder.contains player && 0 < s.lifeOf player) with
       | none =>
-        let dealt := applyDamageWithPrevention s target .physical 1 origin (daggerFlick := true)
-        (dealt.1, dealt.2, [])
+        let destroyed := destroyFlickedDagger s id outcome
+        (destroyed.1, destroyed.2, [])
+      | some victim =>
+        let origin := some (controller, id)
+        match damagePreventionFrame? s victim .physical 1 (origin := origin) (daggerFlick := some outcome) with
+        | some frame => (s, [], [frame])
+        | none =>
+          let dealt := applyDamageWithPrevention s victim .physical 1 origin (daggerFlick := some outcome)
+          (dealt.1, dealt.2, [])
 
 private theorem flickDagger_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
-    (controller : PlayerId) (dagger : Option ObjId) (target : PlayerId) (offLink : Bool) :
-    let next := (flickDagger s controller dagger target offLink).1
+    (controller : PlayerId) (dagger : Option ObjId) (target : Option PlayerId) (offLink : Bool)
+    (outcome : DaggerFlickOutcome) :
+    let next := (flickDagger s controller dagger target offLink outcome).1
     next.WF ∧ next.OwnerOk ∧ next.physIds.Perm s.physIds ∧ next.config = s.config ∧
       next.playRollback = s.playRollback := by
   cases dagger with
@@ -4397,29 +4486,31 @@ private theorem flickDagger_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · split
-      · exact destroyManyObjs_inv [id] hwf hok
-      · split
+      · exact destroyFlickedDagger_inv id outcome hwf hok
+      · rename_i victim _
+        split
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-        · exact applyDamageWithPrevention_inv hwf hok target .physical 1
-            (some (controller, id)) (daggerFlick := true)
+        · exact applyDamageWithPrevention_inv hwf hok victim .physical 1
+            (some (controller, id)) (daggerFlick := some outcome)
 
 private theorem flickDagger_ttr (s : GameState) (controller : PlayerId) (dagger : Option ObjId)
-    (target : PlayerId) (offLink : Bool) :
-    let next := (flickDagger s controller dagger target offLink).1
+    (target : Option PlayerId) (offLink : Bool) (outcome : DaggerFlickOutcome) :
+    let next := (flickDagger s controller dagger target offLink outcome).1
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
   cases dagger with
-  | none => exact ⟨rfl, rfl, id⟩
+  | none => exact ⟨rfl, rfl, fun h => h⟩
   | some id =>
     simp only [flickDagger]
     split
     · exact ⟨rfl, rfl, fun h => h⟩
     · split
-      · obtain ⟨ht, htn, hr⟩ := destroyManyObjs_ttr [id] s
+      · obtain ⟨ht, htn, hr⟩ := destroyFlickedDagger_ttr s id outcome
         exact ⟨ht, htn, fun h => hr.symm.trans h⟩
-      · split
+      · rename_i victim _
+        split
         · exact ⟨rfl, rfl, fun h => h⟩
-        · exact applyDamageWithPrevention_ttr s target .physical 1
-            (some (controller, id)) (daggerFlick := true)
+        · exact applyDamageWithPrevention_ttr s victim .physical 1
+            (some (controller, id)) (daggerFlick := some outcome)
 
 /-- Find the one living hero strictly above or below every other living hero. -/
 def uniqueLifeExtreme? (s : GameState) (highest : Bool) : Option PlayerId :=
@@ -4551,23 +4642,6 @@ private theorem drawEffectCards_inv (player : PlayerId) (count : Nat) {s : GameS
     · exact ⟨wf, owner, physical, fields.1, fields.2⟩
     · obtain ⟨w, o, p, c, r⟩ := ih (s := first.1) wf owner
       exact ⟨w, o, p.trans physical, c.trans fields.1, r.trans fields.2⟩
-
-/-- Drawing one card preserves the turn, tournament, and result. -/
-theorem drawOne_turn_tournament_result (s : GameState) (player : PlayerId) :
-    (drawOne s player).1.turn = s.turn ∧ (drawOne s player).1.tournament = s.tournament ∧
-      (drawOne s player).1.result = s.result := by
-  unfold drawOne
-  split
-  · exact ⟨rfl, rfl, rfl⟩
-  · cases s.zone (.player player .deck) with
-    | nil => exact ⟨rfl, rfl, rfl⟩
-    | cons id _ =>
-      dsimp only
-      cases hm : moveObj s id (.player player .hand) .top false with
-      | none => exact ⟨rfl, rfl, rfl⟩
-      | some res =>
-        obtain ⟨next, _⟩ := res
-        exact moveObj_ttr_core (s' := next) hm
 
 private theorem drawEffectCards_ttr (s : GameState) (player : PlayerId) (count : Nat) :
     (drawEffectCards s player count).1.turn = s.turn ∧
@@ -5438,9 +5512,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let follow := found.toList.map fun card =>
       Frame.run ctrl src false env [.prim (.moveCard (.declared card) .hand .top false)]
     (checkHeroDefeat paid, events, follow)
-  | .flickDagger dagger target offLink =>
+  | .flickDagger dagger target offLink outcome =>
     let (next, events, frames) := flickDagger s ctrl (evalObjRef src dagger)
-      (evalPlayerRef s ctrl target) offLink
+      (daggerFlickRecipient s ctrl target) offLink outcome
     (next, events, frames)
   | .substituteAttack attack payment =>
     let (next, events) := resolveAttackSubstitution s ctrl (evalObjRef src attack) payment
@@ -7826,8 +7900,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     (execPrim s ctrl src env p).1.config = s.config ∧
     (execPrim s ctrl src env p).1.playRollback = s.playRollback := by
   cases p with
-  | flickDagger dagger target offLink =>
-    exact flickDagger_inv hwf hok ctrl (evalObjRef src dagger) (evalPlayerRef s ctrl target) offLink
+  | flickDagger dagger target offLink outcome =>
+    exact flickDagger_inv hwf hok ctrl (evalObjRef src dagger) (daggerFlickRecipient s ctrl target) offLink outcome
   | substituteAttack attack payment =>
     exact resolveAttackSubstitution_inv hwf hok ctrl (evalObjRef src attack) payment
   | banishNamedOpposingGraveyardCards name =>
@@ -9156,8 +9230,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (execPrim s ctrl src env p).1.tournament = s.tournament ∧
     ((execPrim s ctrl src env p).1.result = none → s.result = none) := by
   cases p with
-  | flickDagger dagger target offLink =>
-    exact flickDagger_ttr s ctrl (evalObjRef src dagger) (evalPlayerRef s ctrl target) offLink
+  | flickDagger dagger target offLink outcome =>
+    exact flickDagger_ttr s ctrl (evalObjRef src dagger) (daggerFlickRecipient s ctrl target) offLink outcome
   | substituteAttack attack payment =>
     obtain ⟨turn, tournament, result⟩ :=
       resolveAttackSubstitution_ttr s ctrl (evalObjRef src attack) payment

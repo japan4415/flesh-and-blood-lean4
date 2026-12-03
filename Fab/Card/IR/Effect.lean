@@ -1815,6 +1815,7 @@ inductive Prim where
   | substituteAttack (oldAttack : ObjRef) (paidCard : Option ObjId := none)
   /-- A controlled Dagger deals damage, may hit, and is then destroyed. -/
   | flickDagger (dagger : ObjRef) (target : PlayerRef) (offLink : Bool := true)
+      (outcome : DaggerFlickOutcome := .destroy)
   /-- Permit the controller to play the declared banished action this turn. -/
   | permitBanishedAction (card : ObjRef) (duration : Duration := .thisTurn) (rebanishOnGraveyard : Bool := false)
   /-- Banish the chosen card face up and allow play of the resulting object this turn. -/

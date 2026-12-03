@@ -462,25 +462,29 @@ def attackReactionCanTarget (s : GameState) (p : PlayerId) (card : CardDef) : Bo
 def cardWeaponTargetChoices (s : GameState) (p : PlayerId) (card : CardDef) : Option (List ObjId) := do
   let effect ← card.front.playEffect
   let [spec] := effect.targets | none
-  let controller ← match spec.kind with
-    | .weapon who => some (some (evalPlayerRef s p who))
-    | .anyWeapon | .anyDagger => some none
-    | _ => none
-  let arena := (activationArenaZones s).flatMap s.zone
-  let candidates := if spec.kind == .anyDagger then s.zone .stack ++ arena else arena
-  if spec.minCount != 1 || spec.maxCount != some 1 then none else
-    some (candidates.filter fun id =>
-      (s.obj? id).any (fun obj => !obj.faceDown) &&
-        match s.objectFace? id, s.characteristics id with
-        | some face, some chars =>
-          let matchesKind := if spec.kind == .anyDagger then
-            chars.subtypes.contains .dagger && (s.obj? id).any (·.kind.cardId?.isSome)
-            else chars.types.contains .weapon
-          controller.all (· == chars.controller) && matchesKind &&
-            cardFaceMatches spec.filter { face with
-              types := chars.types, subtypes := chars.subtypes, keywords := chars.keywords,
-              cost := chars.baseCost }
-        | _, _ => false)
+  if let .dagger who offLink := spec.kind then
+    if spec.minCount != 1 || spec.maxCount != some 1 || spec.filter != .any then none else
+      some (((activationArenaZones s).flatMap s.zone).filter (controlsDagger s (evalPlayerRef s p who) · offLink))
+  else
+    let controller ← match spec.kind with
+      | .weapon who => some (some (evalPlayerRef s p who))
+      | .anyWeapon | .anyDagger => some none
+      | _ => none
+    let arena := (activationArenaZones s).flatMap s.zone
+    let candidates := if spec.kind == .anyDagger then s.zone .stack ++ arena else arena
+    if spec.minCount != 1 || spec.maxCount != some 1 then none else
+      some (candidates.filter fun id =>
+        (s.obj? id).any (fun obj => !obj.faceDown) &&
+          match s.objectFace? id, s.characteristics id with
+          | some face, some chars =>
+            let matchesKind := if spec.kind == .anyDagger then
+              chars.subtypes.contains .dagger && (s.obj? id).any (·.kind.cardId?.isSome)
+              else chars.types.contains .weapon
+            controller.all (· == chars.controller) && matchesKind &&
+              cardFaceMatches spec.filter { face with
+                types := chars.types, subtypes := chars.subtypes, keywords := chars.keywords,
+                cost := chars.baseCost }
+          | _, _ => false)
 
 /-- Public banished objects may be played by another hero if an effect grants that permission. -/
 def banishedPlayCandidates (s : GameState) : List ObjId :=
@@ -1690,6 +1694,8 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
     if melded && targets.isEmpty then effect
     else if info.weaponTarget.any (fun id => !(cardWeaponTargetChoices s info.controller card).any (·.contains id)) then
       .nop
+    else if let .prim (.flickDagger (.slot 0) target offLink outcome) := effect then
+      (info.weaponTarget.map fun id => Effect.prim (.flickDagger (.declared id) target offLink outcome)).getD .nop
     else if let some (first, second) := pairedLivingTargetSpecs targets then
       let binding (spec : TargetSpec) (index : Nat) :=
         let allowed := livingTargetChoices s info.controller spec
@@ -1981,13 +1987,14 @@ def defendingTriggerFilter? (effect : EffectDef) : Option CardFilter := do
     | .grant (.obj (.slot 0)) (.addDefense _) .thisChainLink => some filter
     | _ => none
 
-/-- Check the Dagger declaration for an optional flick followed by mandatory destruction. -/
+/-- Check Dagger declarations for direct flicks and optional flicks that destroy their target. -/
 def daggerTriggerTarget? (effect : EffectDef) : Option Bool := do
   let [{ kind := .dagger .controller offLink, minCount := 1, maxCount := some 1, filter := filter, .. }] :=
     effect.targets | none
   if filter != .any then none else
     match effect.body with
-    | .seq (.cons (.may (.prim (.flickDagger (.slot 0) _ restrict)) .nop)
+    | .prim (.flickDagger (.slot 0) _ restrict _)
+    | .seq (.cons (.may (.prim (.flickDagger (.slot 0) _ restrict _)) .nop)
         (.cons (.prim (.destroy (.slot 0))) .nil)) =>
       if restrict == offLink then some offLink else none
     | _ => none
@@ -2873,7 +2880,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.banishNamedDeckTop .defendingHero token name) =>
     .prim (.banishNamedDeckTop (.seated p) token name)
   | .prim (.draw .defendingHero count) => .prim (.draw (.seated p) count)
-  | .prim (.flickDagger dagger .defendingHero offLink) => .prim (.flickDagger dagger (.seated p) offLink)
+  | .prim (.flickDagger dagger .defendingHero offLink outcome) =>
+    .prim (.flickDagger dagger (.seated p) offLink outcome)
   | .prim (.markHero .defendingHero) => .prim (.markHero (.seated p))
   | .prim (.createToken .defendingHero token count counters) =>
     .prim (.createToken (.seated p) token count counters)
@@ -5156,6 +5164,9 @@ def activationGraveyardResolution (s : GameState) (p : PlayerId)
 
 /-- Bind the attack or weapon referenced in a supported activated modifier. -/
 def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Option Effect
+  | .prim (.flickDagger (.slot 0) target offLink outcome) =>
+    if spec.kind == .dagger .controller offLink then some (.prim (.flickDagger (.declared id) target offLink outcome))
+    else none
   | .prim (.wager (.slot 0) prize) =>
     if spec.kind == .weaponAttack then some (.prim (.wager (.declared id) prize)) else none
   | .grant (.obj (.slot 0)) modifier@(.grantTrigger .onHitHero _ _ _) .thisTurn =>
@@ -6045,7 +6056,7 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
           !plan.payment.destroySource || id != source
         .choosePermanentCost p layerId false none plan.cost count candidates []
   let additionalTargets := match plan.body with
-    | .prim (.flickDagger _ (.seated target) _) => [Event.targetedHero layerId target]
+    | .prim (.flickDagger _ (.seated target) _ _) => [Event.targetedHero layerId target]
     | _ => []
   some ({ stacked with
     layerMeta := stacked.layerMeta.insert layerId.n info

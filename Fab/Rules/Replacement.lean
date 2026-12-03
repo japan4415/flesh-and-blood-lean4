@@ -183,8 +183,8 @@ structure ReplacementState where
   lifeGained : Nat := 0
   /-- Controller and source object of a proposed damage event, preserved through prevention. -/
   damageSource : Option (PlayerId × ObjId) := none
-  /-- The damage source is a dagger flicked by an effect, with destruction after the outcome. -/
-  daggerFlick : Bool := false
+  /-- An independently flicked dagger and its printed follow-up, carried through prevention. -/
+  daggerFlick : Option DaggerFlickOutcome := none
   /-- Whether prevention can reduce this event's damage (CR 6.4.10h). -/
   damagePreventable : Bool := true
   /-- Deferred life changes when this is part of simultaneous arcane damage. -/
