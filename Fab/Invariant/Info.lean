@@ -896,6 +896,16 @@ private theorem HiddenEquiv.canTakeAction_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.canTakeAction p = s2.canTakeAction p := by
   simp only [GameState.canTakeAction, GameState.hasActionPhaseEffect, h.phase, h.active, h.activeEffects]
 
+private theorem HiddenEquiv.livingPermanent_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : livingPermanent? s1 = livingPermanent? s2 := by
+  have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
+  have hpermanent (player : PlayerId) :
+      s1.zone (.player player .permanent) = s2.zone (.player player .permanent) :=
+    h.visibleZones _ rfl
+  have hchain : s1.zone .combatChain = s2.zone .combatChain := h.visibleZones _ rfl
+  funext target
+  simp only [livingPermanent?, h.playerCount, hpermanent, hchain, hobj, h.characteristics_eq]
+
 private theorem HiddenEquiv.livingCardChoices_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (controller : PlayerId) (opposingOnly : Bool) :
     livingCardChoices s1 controller opposingOnly = livingCardChoices s2 controller opposingOnly := by
@@ -908,12 +918,8 @@ private theorem HiddenEquiv.livingCardChoices_eq {p : PlayerId} {s1 s2 : GameSta
     h.visibleZones _ rfl
   have hlife : s1.lifeOf = s2.lifeOf := funext (fun _ => by simp [GameState.lifeOf, h.heroLife])
   have hchain : s1.zone .combatChain = s2.zone .combatChain := h.visibleZones _ rfl
-  have hpermanentLife : livingPermanent? s1 = livingPermanent? s2 := by
-    funext target
-    unfold livingPermanent?
-    simp only [h.playerCount, hpermanent, hchain, hobj, h.characteristics_eq]
   unfold livingCardChoices
-  simp only [h.playerCount, hpermanent, hchain, hhero, hobj, hlife, hpermanentLife]
+  simp only [h.playerCount, hpermanent, hchain, hhero, hobj, hlife, h.livingPermanent_eq]
 
 private theorem HiddenEquiv.livingTargetChoices_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (controller : PlayerId) (spec : TargetSpec) :
@@ -1387,7 +1393,9 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have hrepeated : heroRepeatedCardName s1 = heroRepeatedCardName s2 := by
       funext hero
       simp only [heroRepeatedCardName, h.cardNamesPlayedThisTurn]
-    simp only [matchesActivationTarget, hrepeated,
+    have hfrozenAlly : isFrozenAlly s1 id = isFrozenAlly s2 id := by
+      simp only [isFrozenAlly, h.isFrozen_eq, h.livingPermanent_eq, h.characteristics_eq]
+    simp only [matchesActivationTarget, hrepeated, hfrozenAlly,
       h.combat, h.matchingActiveAttack_eq, hcardTarget,
       htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id,
       h.controlsDagger_eq, hdestruction, h.destructionCandidates_eq, h.livingTargetChoices_eq,
