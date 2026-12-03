@@ -1115,8 +1115,29 @@ def HNT_168 : CardDef :=
       .triggered (.onControlledWeaponHitMatching { subtypes := [.dagger] }) false none none { body } ]
     with status := .full }
 
+/-- Vow of Vengeance marks a living Arakni hero after sacrificing the equipment. -/
+def HNT_144 : CardDef :=
+  { WTR.draftCard HNT_144_meta [
+      .activated .attackReaction false {} [{ cost := .destroySelf }] none false {
+        targets := [{ kind := .heroWithName "Arakni" }]
+        body := .prim (.markHero (.ownerOfSlot 0)) } ] with status := .full }
+
+/-- A Vengeance reaction improves the chosen attack against a hero named Arakni. -/
+def vengeanceReaction (card : CardDef) (modifier : ContinuousMod) : CardDef :=
+  WTR.draftCard card [
+    .activated .attackReaction false {} [{ cost := .destroySelf }] none false {
+      targets := [{ kind := .attackTargetingHeroName "Arakni" }]
+      body := .grant (.obj (.slot 0)) modifier .thisChainLink } ]
+
+/-- Hand of Vengeance increases the attack's power. -/
+def HNT_146 : CardDef := { vengeanceReaction HNT_146_meta (.addPower (.const 1)) with status := .full }
+
+/-- Path of Vengeance grants Go Again for the active chain link. -/
+def HNT_147 : CardDef := { vengeanceReaction HNT_147_meta (.grantKeyword .goAgain) with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_144, HNT_146, HNT_147,
   HNT_098, HNT_099, HNT_168,
   HNT_261,
   HNT_051_R,

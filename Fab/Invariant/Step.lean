@@ -370,33 +370,37 @@ private theorem payActivationSourceCosts_preserves {s paid : GameState}
               exact moved.trans (queueRuleEventTriggers_preserves moved.wf moved.ownerOk moved.rollbackOk movedFromHand.2
                 (before := some s))
           · split at h
-            · split at h
-              · split at h
-                · cases h
-                  exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
-                · rename_i kind n _
-                  cases h
-                  let add := fun obj : Object => obj.addCounterVal kind n
-                  have hw := updateSingleObject_wf hwf payment.source add
-                  have ho := updateSingleObject_ownerOk hok payment.source (Object.addCounterVal_owner · kind n)
-                  have hp := updateSingleObject_physIds s payment.source (Object.addCounterVal_kind · kind n)
-                  have hm := updateSingleObject_meta s payment.source add
-                  have hperm : (updateSingleObject s payment.source add).physIds.Perm s.physIds := by rw [hp]
-                  exact ⟨hw, ho, GameState.RollbackOk.preserve hrb hm.1 hm.2 hperm, hperm, hm.1⟩
-              · rename_i id kind n _
+            · cases hrem : payment.counterRemoval with
+              | none =>
+                simp only [hrem] at h
                 split at h
-                · cases h
-                  let f := fun o : Object => o.removeCounterVal kind n
-                  have hw := updateSingleObject_wf hwf id f
-                  have ho := updateSingleObject_ownerOk hok id (Object.removeCounterVal_owner · kind n)
-                  have hp := updateSingleObject_physIds s id (Object.removeCounterVal_kind · kind n)
-                  have hm := updateSingleObject_meta s id f
-                  have hperm : (updateSingleObject s id f).physIds.Perm s.physIds := by rw [hp]
-                  have updated : StepPreserves s (updateSingleObject s id f) :=
-                    ⟨hw, ho, GameState.RollbackOk.preserve hrb hm.1 hm.2 hperm, hperm, hm.1⟩
-                  exact updated.trans (queueRuleEventTriggers_preserves updated.wf updated.ownerOk
-                    updated.rollbackOk (counterRemovalEvents s id kind n))
-                · cases h
+                  · cases h
+                    exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+                  · rename_i kind n _
+                    cases h
+                    let add := fun obj : Object => obj.addCounterVal kind n
+                    have hw := updateSingleObject_wf hwf payment.source add
+                    have ho := updateSingleObject_ownerOk hok payment.source (Object.addCounterVal_owner · kind n)
+                    have hp := updateSingleObject_physIds s payment.source (Object.addCounterVal_kind · kind n)
+                    have hm := updateSingleObject_meta s payment.source add
+                    have hperm : (updateSingleObject s payment.source add).physIds.Perm s.physIds := by rw [hp]
+                    exact ⟨hw, ho, GameState.RollbackOk.preserve hrb hm.1 hm.2 hperm, hperm, hm.1⟩
+              | some removal =>
+                obtain ⟨id, kind, n⟩ := removal
+                simp only [hrem] at h
+                  split at h
+                  · cases h
+                    let f := fun o : Object => o.removeCounterVal kind n
+                    have hw := updateSingleObject_wf hwf id f
+                    have ho := updateSingleObject_ownerOk hok id (Object.removeCounterVal_owner · kind n)
+                    have hp := updateSingleObject_physIds s id (Object.removeCounterVal_kind · kind n)
+                    have hm := updateSingleObject_meta s id f
+                    have hperm : (updateSingleObject s id f).physIds.Perm s.physIds := by rw [hp]
+                    have updated : StepPreserves s (updateSingleObject s id f) :=
+                      ⟨hw, ho, GameState.RollbackOk.preserve hrb hm.1 hm.2 hperm, hperm, hm.1⟩
+                    exact updated.trans (queueRuleEventTriggers_preserves updated.wf updated.ownerOk
+                      updated.rollbackOk (counterRemovalEvents s id kind n))
+                  · cases h
             · obtain ⟨⟨moved, spent⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
               cases h
               have hp := moveObj_preserves hwf hok hrb hm

@@ -647,23 +647,27 @@ private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameSt
               have queued := queueRuleEventTriggers_fields movedFromHand.1 movedFromHand.2 (before := some s)
               exact ⟨queued.1.trans hpaid.1, queued.2.1.trans hpaid.2.1, queued.2.2.trans hpaid.2.2⟩
           · split at h
-            · split at h
-              · split at h
-                · cases h
-                  exact ⟨rfl, rfl, rfl⟩
-                · rename_i kind n _
-                  cases h
-                  exact updateSingleObject_turn_tournament_result s payment.source (·.addCounterVal kind n)
-              · rename_i id kind n _
+            · cases hrem : payment.counterRemoval with
+              | none =>
+                simp only [hrem] at h
                 split at h
-                · cases h
-                  let remove := fun obj : Object => obj.removeCounterVal kind n
-                  let paid := updateSingleObject s id remove
-                  have counted := updateSingleObject_turn_tournament_result s id remove
-                  have queued := queueRuleEventTriggers_fields paid (counterRemovalEvents s id kind n)
-                  exact ⟨queued.1.trans counted.1, queued.2.1.trans counted.2.1,
-                    queued.2.2.trans counted.2.2⟩
-                · cases h
+                  · cases h
+                    exact ⟨rfl, rfl, rfl⟩
+                  · rename_i kind n _
+                    cases h
+                    exact updateSingleObject_turn_tournament_result s payment.source (·.addCounterVal kind n)
+              | some removal =>
+                obtain ⟨id, kind, n⟩ := removal
+                simp only [hrem] at h
+                  split at h
+                  · cases h
+                    let remove := fun obj : Object => obj.removeCounterVal kind n
+                    let paid := updateSingleObject s id remove
+                    have counted := updateSingleObject_turn_tournament_result s id remove
+                    have queued := queueRuleEventTriggers_fields paid (counterRemovalEvents s id kind n)
+                    exact ⟨queued.1.trans counted.1, queued.2.1.trans counted.2.1,
+                      queued.2.2.trans counted.2.2⟩
+                  · cases h
             · obtain ⟨⟨moved, spent⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
               cases h
               have fields := moveObj_turn_tournament_result hm
