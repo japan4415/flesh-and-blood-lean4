@@ -543,6 +543,7 @@ import FabTest.StrongestSurvive
 import FabTest.EquipmentJoinsDefense
 import FabTest.ArsenalRevealAndEnergyGold
 import FabTest.WageredAttackReactions
+import FabTest.HuntedMarkHistory
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments

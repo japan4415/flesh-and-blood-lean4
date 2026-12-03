@@ -1027,6 +1027,15 @@ def threeSmallShields : Effect :=
 def HNT_222_R : CardDef :=
   { WTR.draftCard HNT_222_R_meta [.discardFromHand { body := threeSmallShields }] with status := .full }
 
+/-- Relentless Pursuit returns to the deck if its controller already attacked the target this turn. -/
+def HNT_229_B : CardDef :=
+  { WTR.draftCard HNT_229_B_meta [] (some {
+    targets := [{ kind := .opposingHero }]
+    body := .seqL [
+      .prim (.markHero (.ownerOfSlot 0)),
+      .ifThen (.attackedHeroThisTurn (.ownerOfSlot 0)) (.prim (.moveCard .self_ .deck .bottom true)) .nop ]
+  }) with status := .full }
+
 /-- Calming Breeze sets up the same three shields when played. -/
 def HNT_230_R : CardDef :=
   { WTR.draftCard HNT_230_R_meta [] (some { body := threeSmallShields }) with status := .full }
@@ -1042,6 +1051,13 @@ def HNT_235_R : CardDef :=
   let card := WTR.draftCard base [.static_ (some .attackingMarkedHero) .self_ (.addPower (.const 1))]
   { card with front := { card.front with playRequirement := some .unmarked }, status := .full }
 
+/-- Lay Low weakens a marked hero's next attack and requires an unmarked defender to be played. -/
+def HNT_236_Y : CardDef :=
+  let reaction := WTR.draftCard HNT_236_Y_meta [] (some {
+    body := .ifThen .activeAttackerMarked
+      (.grant .nextAttackByActiveAttacker (.addPower (.const (-1))) .thisTurn) .nop })
+  { reaction with status := .full, front := { reaction.front with playRequirement := some .unmarked } }
+
 /-- Exposed strengthens the selected attack and marks its defending hero. -/
 def HNT_237_B : CardDef :=
   let card := WTR.draftCard HNT_237_B_meta [] (some {
@@ -1055,6 +1071,9 @@ def HNT_237_B : CardDef :=
 def HNT_238_B : CardDef :=
   { WTR.draftCard HNT_238_B_meta [.static_ none .self_ (.onlyDefendAttackBasePowerAtMost 3)]
     with status := .full }
+
+/-- Marked is a reminder for the hero status stored in the rules state. -/
+def HNT_244 : CardDef := { HNT_244_meta with status := .full }
 
 /-- Nip at the Heels targets the active attack using its base power. -/
 def HNT_239_B : CardDef :=
@@ -1174,8 +1193,8 @@ def overrides : List CardDef := [
   HNT_051_R,
   HNT_013_B,
   HNT_075_R,
-  HNT_235_R, HNT_238_B, HNT_239_B,
-  HNT_222_R, HNT_230_R, HNT_256_Y,
+  HNT_235_R, HNT_236_Y, HNT_238_B, HNT_239_B, HNT_244,
+  HNT_222_R, HNT_229_B, HNT_230_R, HNT_256_Y,
   HNT_052_R, HNT_161_R, HNT_162_R, HNT_165_R, HNT_191_R, HNT_214_R,
   HNT_163_R,
   HNT_072_R, HNT_154_R,

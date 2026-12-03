@@ -522,6 +522,8 @@ inductive ModScope where
   | nextAttackCardFromArsenal (filter : CardFilter)
   /-- The next attack matching `f` made by controller during the duration. -/
   | nextAttack (f : CardFilter)
+  /-- Modify the current attacker's next attack this turn. -/
+  | nextAttackByActiveAttacker
   /-- The next `count` matching attacks made by the controller within the duration. -/
   | nextAttacks (f : CardFilter) (count : Nat)
   /-- A cost modification for the next `count` matching card plays by the controller. -/
@@ -2444,6 +2446,10 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) (slot : Nat := 0) 
   | .ifThen (.zoneCountGe (.ownerOfSlot index) zone filter count) yes no =>
     if index != slot then none else
     some (.ifThen (.zoneCountGe (.seated hero) zone filter count)
+      ((yes.bindHeroTarget hero slot).getD yes) ((no.bindHeroTarget hero slot).getD no))
+  | .ifThen (.attackedHeroThisTurn (.ownerOfSlot index)) yes no =>
+    if index != slot then none else
+    some (.ifThen (.attackedHeroThisTurn (.seated hero))
       ((yes.bindHeroTarget hero slot).getD yes) ((no.bindHeroTarget hero slot).getD no))
   | .ifThen (.heroRefNamed (.ownerOfSlot index) moniker) yes no =>
     if index != slot then none else

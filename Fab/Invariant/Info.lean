@@ -405,6 +405,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   itemsDestroyedThisTurn : s1.itemsDestroyedThisTurn = s2.itemsDestroyedThisTurn
   /-- The number of attacks aimed at each hero depends only on public declarations. -/
   attackRecipientsThisTurn : s1.attackRecipientsThisTurn = s2.attackRecipientsThisTurn
+  /-- Public attacker and target history survives closure of the combat chain. -/
+  heroAttacksThisTurn : s1.heroAttacksThisTurn = s2.heroAttacksThisTurn
   /-- Pitched card faces have already been made public. -/
   pitchedCardFacesThisTurn : s1.pitchedCardFacesThisTurn = s2.pitchedCardFacesThisTurn
   /-- Same heroes have the public Marked condition. -/
@@ -1993,7 +1995,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       activeEffects := rfl,
       boostsThisTurn := rfl, boostCardsPlayedThisTurn := rfl, crankedThisTurn := rfl, crankEventsThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
-      discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
+      discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, heroAttacksThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
       cardPlaysThisTurn := rfl,
       supertypesPlayedThisTurn := rfl,
@@ -2119,7 +2121,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       activeEffects := rfl,
       boostsThisTurn := rfl, boostCardsPlayedThisTurn := rfl, crankedThisTurn := rfl, crankEventsThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
-      discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
+      discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, heroAttacksThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
       cardPlaysThisTurn := rfl,
       supertypesPlayedThisTurn := rfl,

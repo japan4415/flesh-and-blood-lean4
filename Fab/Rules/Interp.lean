@@ -610,6 +610,10 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       declaredAttackStillMatches s src link && linkDefendedByMatching s link filter
   | .activeDefenderMarked =>
     (s.combat.bind CombatChain.activeLink?).any (fun link => isPlayerMarked s link.defender)
+  | .activeAttackerMarked =>
+    (s.combat.bind CombatChain.activeLink?).any (fun link => isPlayerMarked s link.attacker)
+  | .attackedHeroThisTurn hero =>
+    s.heroAttacksThisTurn.contains (ctrl, evalPlayerRef s ctrl hero)
   | .defendingHeroNamed name =>
     (s.combat.bind CombatChain.activeLink?).any fun link => link.targetsHero && heroNamed s link.defender name
   | .sourceDefendedByHandCard =>
@@ -3410,7 +3414,7 @@ def handArsenalFrames (s : GameState) (player : PlayerId) (source : ObjId)
 def knownCardNames (s : GameState) : List String :=
   (s.cards.cards.flatMap fun card =>
     (card.front :: card.back.toList ++ card.splitRight.toList).filterMap fun face =>
-      if face.hasType .macro then none else some face.name)
+      if face.hasType .macro || face.hasType .placeholder then none else some face.name)
     |>.filter (fun name => !name.isEmpty)
     |>.eraseDups
 
@@ -10572,6 +10576,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | some op =>
       let target : EffectTarget := match scope, op with
         | .nextCardPlayed filter, .addCostPerRunechant _ => .cardPlaysBy ctrl filter true
+        | .nextAttackByActiveAttacker, .addPower _ =>
+          ((s.combat.bind CombatChain.activeLink?).map fun link => EffectTarget.nextAttackBy link.attacker)
+            |>.getD (.objects [])
         | .nextCardPlayed filter, .addPower _
         | .nextCardPlayed filter, .addCostRes _
         | .nextCardPlayed filter, .subCostRes _
