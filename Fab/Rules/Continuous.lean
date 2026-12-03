@@ -604,6 +604,8 @@ structure ContinuousEffect where
   op : EffectOp
   /-- How long this effect remains active. -/
   duration : Duration := .thisTurn
+  /-- Override whose next turn removes an effect expiring at the start of a turn. -/
+  turnStartExpiry : Option PlayerId := none
   /-- On a turn after creation, expire at the specified player's turn end. -/
   endAfterTurnOf : Option (PlayerId × Nat) := none
   /-- Wait until the beginning of the same future turn, rather than applying immediately. -/

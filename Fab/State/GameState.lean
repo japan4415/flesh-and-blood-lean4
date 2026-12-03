@@ -2468,7 +2468,8 @@ def currentTokenControllers (s : GameState) : List (PlayerId × CardId) :=
 
 /-- Start effects waiting for this player's next turn, before start-of-turn triggers (CR 4.2.2). -/
 def startTurnEffects (s : GameState) : GameState :=
-  let expires := fun (e : ContinuousEffect) => e.duration == .untilStartOfNextTurn && s.active == some e.controller
+  let expires := fun (e : ContinuousEffect) =>
+    e.duration == .untilStartOfNextTurn && s.active == some (e.turnStartExpiry.getD e.controller)
   let activeEffects := s.activeEffects.filterMap fun e =>
     if expires e then none else
     some (if e.waitsForNextTurn && s.isScheduledEffectTurn e then { e with waitsForNextTurn := false } else e)

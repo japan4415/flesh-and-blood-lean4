@@ -1004,9 +1004,23 @@ def SUP_020_Y : CardDef :=
     .static_ (some toughness) .self_ (.addDefense (.const 3)),
     .static_ (some toughness) .self_ (.grantKeyword .ambush) ] with status := .full }
 
+/-- Trade the specified attacking hero's token for the defender's reward. -/
+def crowdTrap (base : CardDef) (talent : Talent) (input : String) (output : CardId) : CardDef :=
+  let token : CardFilter := { types := [.token], nameIn := [input] }
+  WTR.draftCard base [.triggered .onDefend false none (some (.activeAttackerSupertype (.talent talent))) {
+    body := .destroyPermanentChoice .controller token false
+      (.prim (.createToken .controller output 1)) .nop (some .attackingHero) }]
+
+/-- Not So Mighty trades a Reviled attacker's Might for a Toughness. -/
+def SUP_062_B : CardDef := { crowdTrap SUP_062_B_meta .reviled "Might" SUP_241.id with status := .full }
+
+/-- Not So Tuff trades a Revered attacker's Toughness for a Might. -/
+def SUP_124_B : CardDef := { crowdTrap SUP_124_B_meta .revered "Toughness" TCC.TCC_105.id with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_062_B, SUP_124_B,
   SUP_020_Y,
   SUP_198_R, SUP_199_Y, SUP_200_B,
   SUP_272,

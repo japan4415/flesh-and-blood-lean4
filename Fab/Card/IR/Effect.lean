@@ -1076,6 +1076,14 @@ inductive CounterRemovalReward where
   | defenseThisLink (amount : Nat)
 deriving DecidableEq, Repr
 
+/-- Who is frozen and whose next turn ends the freeze. -/
+inductive HeroFreezeScope where
+  /-- Freeze the hero and their equipment until the effect controller's next turn. -/
+  | heroAndEquipment
+  /-- Freeze only the hero until the start of their own next turn. -/
+  | heroUntilOwnTurn
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Put or remove gold counters on the shared macro if it is in play. -/
@@ -1297,8 +1305,8 @@ inductive Prim where
   /-- Choose one matching card from the controller's graveyard and return it to their hand. -/
   | recoverGraveyardCard (filter : CardFilter) (mayDecline : Bool)
       (keywordOnRecovery : Option KeywordInst := none) (maxCostExclusive : Option NumExpr := none)
-  /-- Freeze the specified hero and the equipment they control until the caster's next turn. -/
-  | freezeHeroAndEquipment (p : PlayerRef)
+  /-- Freeze the specified hero with the indicated duration and scope. -/
+  | freezeHero (p : PlayerRef) (scope : HeroFreezeScope)
   /-- Choose a card to freeze until the effect controller's next turn (CR 8.5.34). -/
   | freezeChosenCard (p : PlayerRef) (choices : FreezeChoices) (mayDecline : Bool := false)
   /-- Resolve a freeze against the exact object chosen by the effect's controller. -/
@@ -1616,6 +1624,9 @@ inductive Prim where
 deriving DecidableEq, Repr
 
 namespace Prim
+
+/-- Freeze the hero and their equipment through the beginning of the caster's next turn. -/
+abbrev freezeHeroAndEquipment (p : PlayerRef) : Prim := .freezeHero p .heroAndEquipment
 
 /-- Banish cards and lose life until the power threshold is met or the hero is defeated. -/
 abbrev banishUntilPowerOrDefeat (minimum : Int) : Prim :=
@@ -2292,8 +2303,8 @@ where
     if index == slot then some (.banishOneArsenal (.seated hero) filter) else none
   | .chooseArsenalToTurnFaceUp (.ownerOfSlot index) mayDecline selected =>
     if index == slot then some (.chooseArsenalToTurnFaceUp (.seated hero) mayDecline selected) else none
-  | .freezeHeroAndEquipment (.ownerOfSlot index) =>
-    if index == slot then some (.freezeHeroAndEquipment (.seated hero)) else none
+  | .freezeHero (.ownerOfSlot index) scope =>
+    if index == slot then some (.freezeHero (.seated hero) scope) else none
   | .freezeChosenCard (.ownerOfSlot index) choices mayDecline =>
     if index == slot then some (.freezeChosenCard (.seated hero) choices mayDecline) else none
   | .loseLife (.ownerOfSlot index) amount =>

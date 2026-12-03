@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **751 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **747 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -539,7 +539,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_033_R` | SUP033 | Fight Fair | `todo` |
 | `SUP_034_R` | SUP034 | Shining Courage | `todo` |
 | `SUP_056_Y` | SUP056 | Heroic Grit | `todo` |
-| `SUP_062_B` | SUP062 | Not So Mighty | `todo` |
 | `SUP_066_B` | SUP066 | Outside Interference | `todo` |
 | `SUP_067_R` | SUP067 | Big Bully | `todo` |
 | `SUP_068_Y` | SUP068 | Cheater's Charm | `todo` |
@@ -555,7 +554,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_096_B` | SUP096 | Arrogant Showboating | `todo` |
 | `SUP_104_B` | SUP104 | Goon Battery | `todo` |
 | `SUP_106_B` | SUP106 | Goon Tactics | `todo` |
-| `SUP_124_B` | SUP124 | Not So Tuff | `todo` |
 | `SUP_127_R` | SUP127 | Reckless Stampede | `todo` |
 | `SUP_129_Y` | SUP129 | Challenge the Alpha | `todo` |
 | `SUP_130_R` | SUP130 | Disturb the Peace | `todo` |
@@ -621,7 +619,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_191` | PEN191 | Vestige of Flagellation | `todo` |
 | `PEN_192` | PEN192 | Embraforged Gauntlet | `todo` |
 | `PEN_215` | PEN215 | Crown of Everbloom | `todo` |
-| `PEN_227` | PEN227 | Crown of Frozen Thoughts | `todo` |
 | `PEN_239` | PEN239 | Stormweaver's Aegis | `todo` |
 | `PEN_252` | PEN252 | Dynastic Diadem | `todo` |
 | `PEN_253` | PEN253 | Smoldering Scales | `todo` |
@@ -629,7 +626,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_276` | PEN276 | Topsy Turvy | `todo` |
 | `PEN_287` | PEN287 | Glory Plate | `todo` |
 | `PEN_288` | PEN288 | Comeback Kicks | `todo` |
-| `PEN_299` | PEN299 | Two-Faced | `todo` |
 | `PEN_300` | PEN300 | Line Crossers | `todo` |
 | `PEN_314` | PEN314 | Helm of Safe Haven | `todo` |
 | `PEN_315` | PEN315 | Myrkhellir Helm | `todo` |
