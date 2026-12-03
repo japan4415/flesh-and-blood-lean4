@@ -898,7 +898,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
       let basePower := if registered.splitRight.isSome then c.front.power
         else (s.characteristics id).bind (·.basePower)
       let restrictedPower := c.front.hasType .action && c.front.hasSubtype .attack &&
-        basePower.any (s.prohibitsAttackActionPower p)
+        (basePower.any (s.prohibitsAttackActionPower p) || s.prohibitsAttacksAtPower p basePower)
       let restrictedCost := c.front.cost.any (s.prohibitsPitchOrPlayCost p)
       let restrictedActionCards := c.front.hasType .action &&
         (s.actionCardKindLimitReached p (c.front.hasSubtype .attack) ||
@@ -3912,6 +3912,10 @@ def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigge
       | .prim (.attackHitReward (.gainLife player)) =>
         let recipient := if player == .defendingHero then .seated link.defender else player
         { trigger with effect := .prim (.gainLife recipient (.const link.damageDealt)) }
+      | .prim (.attackHitReward .restrictNextTurnAttacks) =>
+        let restriction := Effect.grant (.player (.seated link.defender))
+          (.prohibitAttacksBasePowerLE link.damageDealt) .untilEndOfNextTurn
+        { trigger with effect := restriction }
       | .prim (.attackHitReward (.damageAllAllies _)) =>
         { trigger with effect := .prim (.attackHitReward (.damageAllAllies (some (link.defender, link.damageDealt)))) }
       | .prim (.attackHitReward .banishTopDeck) =>
@@ -5852,7 +5856,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
           turnEquipmentFaceUp || counterPayment.isSome) ||
         !(effect.modes.isEmpty && effect.extraCosts.isEmpty) ||
         effect.body == .prim .weaponAttack ||
-        (arenaAttack.any (fun subtype => !origin.isArena || speed != .action || !chars.subtypes.contains subtype)) ||
+        (arenaAttack.any (fun subtype => !origin.isArena || speed != .action || !chars.subtypes.contains subtype ||
+          s.prohibitsAttacksAtPower p chars.basePower)) ||
         (scheduleDestruction && arenaAttack.isNone) then none else
     let effect := { effect with targets := effect.targets.map fun spec =>
       match spec.kind with

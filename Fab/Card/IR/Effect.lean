@@ -1050,6 +1050,8 @@ inductive AttackHitReward where
   | banishTopDeck
   /-- Let the hit hero reveal a card with more power than the damage dealt or discard. -/
   | discardUnlessRevealStronger
+  /-- Next turn, the hit hero may only initiate attacks with base power above the actual hit damage. -/
+  | restrictNextTurnAttacks
   /-- Deal the actual hit damage to an optional different ally of the hit controller. -/
   | damageAnotherAlly (hit : Option (PlayerId × Option ObjId × Nat) := none)
   /-- Deal the actual hit damage simultaneously to all Allies controlled by the hit hero. -/
@@ -2480,6 +2482,8 @@ inductive ContinuousMod where
   | cantPlayFromBanished
   /-- The affected player cannot play attack action cards with this much base power or less. -/
   | prohibitAttackActionBasePowerLE (limit : Int)
+  /-- Prohibit initiating attacks whose base power is absent or no higher than this limit. -/
+  | prohibitAttacksBasePowerLE (limit : Nat)
   /-- Limit how many actions the affected player may play or activate. -/
   | limitActions (count : Nat)
   /-- The hero may play at most this many attack and this many non-attack action cards. -/

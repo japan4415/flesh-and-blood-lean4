@@ -1189,6 +1189,7 @@ def canAttackWithWeapon (s : GameState) (p : PlayerId) (weaponId : ObjId) : Bool
   !(s.activeEffects.any fun effect => effect.op == .forbidOpponentWeaponAttacks &&
     (match effect.target with | .player protector => protector != p | _ => false)) &&
   (weaponId ∈ weaponAttackCandidateIds s p) &&
+  !s.prohibitsAttacksAtPower p ((s.characteristics weaponId).bind (·.basePower)) &&
   !s.isFrozen weaponId &&
   !(s.characteristics weaponId).any (s.equipmentActivationsDisabled weaponId) &&
   match weaponAttackCardDef? s weaponId with

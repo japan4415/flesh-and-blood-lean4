@@ -1802,6 +1802,14 @@ def prohibitsAttackActionPower (s : GameState) (p : PlayerId) (basePower : Int) 
       | .prohibitAttackActionBasePowerLE limit => decide (basePower ≤ limit)
       | _ => false
 
+/-- Whether an attack's base power, including its absence, fails a current attack restriction. -/
+def prohibitsAttacksAtPower (s : GameState) (p : PlayerId) (basePower : Option Int) : Bool :=
+  s.active == some p && s.activeEffects.any fun effect =>
+    effect.target == .player p && !effect.waitsForNextTurn &&
+      match effect.op with
+      | .prohibitAttacksBasePowerLE limit => basePower.all (fun power => decide (power ≤ Int.ofNat limit))
+      | _ => false
+
 /-- The declared play origin of a card on the public stack (CR 5.1). -/
 def stackPlayFromArsenal (s : GameState) (id : ObjId) : Bool :=
   (s.zone .stack).contains id && (s.layerMeta.get? id.n).any (·.fromArsenal)
