@@ -31,9 +31,9 @@ def MON_001 : CardDef := { prism MON_001_meta with status := .full }
 def MON_002 : CardDef := { prism MON_002_meta with status := .full }
 
 /-- Illusionist auras can attack independently of the weapon granting that ability. -/
-def illusionistAuraWeapons (power : Int) (resources : Nat) (goAgain : Bool) : Ability :=
+def illusionistAuraWeapons (power : Int) (resources : Nat) (goAgain : Bool) (always : Bool := false) : Ability :=
   .static_ none (.allMatching .controller { subtypes := [.aura], supertypes := [.class_ .illusionist] })
-    (.aurasAsWeapons power resources goAgain)
+    (.aurasAsWeapons power resources goAgain always)
 
 /-- Luminaris lets Illusionist auras attack for free and yellow pitch grants Illusionist attacks Go Again. -/
 def MON_003 : CardDef :=

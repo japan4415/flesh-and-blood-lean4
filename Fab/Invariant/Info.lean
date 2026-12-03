@@ -1369,7 +1369,7 @@ theorem HiddenEquiv.weaponAttackCandidateIds_eq {p : PlayerId} {s1 s2 : GameStat
     (h : HiddenEquiv p s1 s2) : weaponAttackCandidateIds s1 p = weaponAttackCandidateIds s2 p := by
   unfold weaponAttackCandidateIds
   rw [h.combat, h.visibleZones (.player p .weapon) rfl, h.visibleZones .combatChain rfl,
-    h.active, h.arenaContents_eq, h.auraWeaponGrant_eq]
+    h.active, h.arenaContents_eq, h.auraWeaponGrant_eq, funext h.characteristics_eq]
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canAttackWithWeapon s p wid`. -/
 theorem HiddenEquiv.canAttackWithWeapon_eq {p : PlayerId} {s1 s2 : GameState}
