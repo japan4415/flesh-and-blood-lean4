@@ -493,7 +493,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .cantGainGoAgain | .cantGainAttackActionPower | .cantGainOwnOrReactionPower
   | .prohibitAttackActionBasePowerLE _
   | .limitActions _ | .limitNonAttackActionCards _ | .limitEachActionCardKind _ | .cantPitchColor _ => true
-  | .cantDrawCards | .cantGainLife | .preventLifeGain _ | .onlyPlayFromArsenal | .cantPlayFromBanished
+  | .cantDrawCards | .cantGainLife | .preventLifeGain _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantPlayFromBanished
   | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => true
   | .additionalWeaponAttack | .allowSecondWeaponAttack | .addPowerPerNonEquipmentDefender _
   | .addPowerPerEquipmentDefender _ | .addPowerPerDefenderWithPower _ _

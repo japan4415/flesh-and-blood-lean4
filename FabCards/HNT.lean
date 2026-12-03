@@ -1135,9 +1135,24 @@ def HNT_146 : CardDef := { vengeanceReaction HNT_146_meta (.addPower (.const 1))
 /-- Path of Vengeance grants Go Again for the active chain link. -/
 def HNT_147 : CardDef := { vengeanceReaction HNT_147_meta (.grantKeyword .goAgain) with status := .full }
 
+/-- Schism of Chaos shuffles each hero's deck before loading any empty arsenals. -/
+def HNT_000_B : CardDef :=
+  { WTR.draftCard HNT_000_B_meta [
+      .triggered .onPitch false none none {
+        body := .prim (.arsenalEffect (.loadForEachHero .shuffledDeckTop)) } ] with status := .full }
+
+/-- Coat of Allegiance gains a resource and restricts card plays for the rest of the turn. -/
+def HNT_148 : CardDef :=
+  { WTR.draftCard HNT_148_meta [
+      .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none true {
+        body := .seqL [
+          .prim (.gainResource .controller (.const 1)),
+          .grant (.player .controller) (.onlyPlayWithSupertype (.talent .draconic)) .thisTurn ] } ]
+    with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
-  HNT_144, HNT_146, HNT_147,
+  HNT_000_B, HNT_144, HNT_146, HNT_147, HNT_148,
   HNT_098, HNT_099, HNT_168,
   HNT_261,
   HNT_051_R,

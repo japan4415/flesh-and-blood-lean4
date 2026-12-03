@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **663 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **661 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -315,7 +315,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `HNT_000_B` | HNT000 | Schism of Chaos | `todo` |
 | `HNT_001` | HNT001 | Arakni, Marionette | `todo` |
 | `HNT_002` | HNT002 | Arakni, Web of Deceit | `todo` |
 | `HNT_003` | HNT003 | Arakni, Black Widow | `todo` |
@@ -343,7 +342,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_118_Y` | HNT118 | Sharpened Senses | `todo` |
 | `HNT_143` | HNT143 | Dragonscaler Flight Path | `todo` |
 | `HNT_145` | HNT145 | Heart of Vengeance | `todo` |
-| `HNT_148` | HNT148 | Coat of Allegiance | `todo` |
 | `HNT_149_R` | HNT149 | Oath of Loyalty | `todo` |
 | `HNT_169` | HNT169 | Leap Frog Vocal Sac | `todo` |
 | `HNT_170` | HNT170 | Leap Frog Slime Skin | `todo` |
