@@ -1150,6 +1150,8 @@ def canAttackWithWeapon (s : GameState) (p : PlayerId) (weaponId : ObjId) : Bool
   chainReady &&
   1 ≤ (s.poolOf p).actionPoints &&
   s.canTakeAction p &&
+  !(s.activeEffects.any fun effect => effect.op == .forbidOpponentWeaponAttacks &&
+    (match effect.target with | .player protector => protector != p | _ => false)) &&
   (weaponId ∈ weaponAttackCandidateIds s p) &&
   !s.isFrozen weaponId &&
   !(s.characteristics weaponId).any (s.equipmentActivationsDisabled weaponId) &&

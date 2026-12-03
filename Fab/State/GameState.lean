@@ -1954,6 +1954,11 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
   | .not_ (.zoneEmpty .controller .arsenal) =>
     ((s.zone .stack).contains id || s.isSourceAttacking id) &&
       decide (0 < (s.zone (.player base.controller .arsenal)).length)
+  | .zoneEmpty .controller .deck =>
+    s.isSourceAttacking id && (s.zone (.player base.controller .deck)).length == 0
+  | .defendedByCardCountGe minimum =>
+    s.combat.any fun chain => chain.links.any fun link =>
+      link.attack == some id && minimum ≤ link.defending.countP (s.zone .combatChain).contains
   | .controlledPermanentCountGe filter count =>
     decide (count ≤ s.visibleControlledPermanentCount base.controller filter) &&
       ((s.zone .stack).contains id || ((activationArenaZones s).flatMap s.zone).contains id)
@@ -2083,6 +2088,9 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (Condition.lessLifeThanOpponent, EffectOp.grantKeyword keyword)
     | .static_ (some .playedFromArsenal) .self_ (.grantKeyword keyword) =>
       some (Condition.playedFromArsenal, EffectOp.grantKeyword keyword)
+    | .static_ (some (condition@(.defendedByCardCountGe _))) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
+    | .static_ (some (condition@(.zoneEmpty .controller .deck))) .self_ (.addPower (.const amount))
     | .static_ (some (condition@(.not_ (.zoneEmpty .controller .arsenal)))) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
     | .static_ (some .playedFromArsenal) .self_ (.addPower (.const amount)) =>

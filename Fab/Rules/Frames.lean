@@ -3060,6 +3060,7 @@ def grantedAttackAbilities (s : GameState) (source : ObjId) : List Ability :=
   s.activeEffects.filterMap fun effect =>
     match effect.target, effect.op with
     | .obj id, .grantAttackAbility ability => if id == source then some ability else none
+    | .objects ids, .grantAttackAbility ability => if ids.contains source then some ability else none
     | .matchingCard _ _, .grantAttackAbility ability =>
       if (s.characteristics source).any (fun chars => effect.appliesTo chars source) then some ability else none
     | _, _ => none

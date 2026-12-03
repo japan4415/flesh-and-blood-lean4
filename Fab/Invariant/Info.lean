@@ -437,8 +437,13 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   faceUpArsenal : ∀ owner, faceUpArsenalContents s1 owner = faceUpArsenalContents s2 owner
   /-- Same public face-up cards in each hero's banished zone. -/
   faceUpBanished : ∀ owner, s1.faceUpBanishedContents owner = s2.faceUpBanishedContents owner
-  /-- Same deck length for `p` (deck order/contents remain completely secret!). -/
-  ownDeckLen : (s1.zone (.player p .deck)).length = (s2.zone (.player p .deck)).length
+  /-- The number of cards in each deck is public even when their identities and order are hidden. -/
+  deckSizes : ∀ owner, (s1.zone (.player owner .deck)).length = (s2.zone (.player owner .deck)).length
+
+/-- The observing player's deck size agrees under public equivalence. -/
+theorem HiddenEquiv.ownDeckLen {p : PlayerId} {s1 s2 : GameState} (h : HiddenEquiv p s1 s2) :
+    (s1.zone (.player p .deck)).length = (s2.zone (.player p .deck)).length :=
+  h.deckSizes p
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `playerCount`. -/
 theorem HiddenEquiv.playerCount {p : PlayerId} {s1 s2 : GameState} (h : HiddenEquiv p s1 s2) :
@@ -817,7 +822,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         h.cardsEnteredBanishedThisTurn, h.drewCardThisTurn, h.auraActivityThisTurn, h.crowdResponsesThisTurn,
         h.alliesEnteredGraveyardThisTurn,
         hpreceding, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl, hpitch, hgrave, hface, hinstant, houtside,
-        h.handSizes,
+        h.handSizes, h.deckSizes,
         GameState.faceUpGraveyardContents, GameState.obj?, h.objects,
         h.effectCostBanishedForCard, hpitchHistory, hotherColor, hmarked, h.intimidatedOpponentsThisTurn, harcane, hdamaged,
         GameState.isSourceAttacking, GameState.isSourceDefending, hbanishEntries, h.countMatchingEquippedCards_eq,
@@ -2044,13 +2049,13 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
         unfold GameState.faceUpBanishedContents GameState.reorder
         rw [GameState.zone_setZone_ne s (show Zone.player owner .banished ≠ .player q .deck from by
           intro he; cases he) l] <;> rfl,
-      ownDeckLen := by
-        by_cases hqp : p = q
+      deckSizes := fun owner => by
+        by_cases hqp : owner = q
         · subst hqp
           unfold GameState.reorder
           rw [GameState.zone_setZone_self]
           exact hlen
-        · have hne : Zone.player p .deck ≠ Zone.player q .deck := by
+        · have hne : Zone.player owner .deck ≠ Zone.player q .deck := by
             intro he; cases he; exact hqp rfl
           unfold GameState.reorder
           rw [GameState.zone_setZone_ne s hne l] }
@@ -2171,8 +2176,8 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
         unfold GameState.faceUpBanishedContents
         rw [GameState.zone_setZone_ne s (show Zone.player owner .banished ≠ .player q .hand from by
           intro he; cases he) l] <;> rfl,
-      ownDeckLen := by
-        have hnez : Zone.player p .deck ≠ Zone.player q .hand := by intro he; cases he
+      deckSizes := fun owner => by
+        have hnez : Zone.player owner .deck ≠ Zone.player q .hand := by intro he; cases he
         rw [GameState.zone_setZone_ne s hnez l] }
 
 end Fab

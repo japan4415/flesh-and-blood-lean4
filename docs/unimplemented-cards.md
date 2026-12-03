@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **638 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **634 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -331,7 +331,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_073_B` | HNT073 | Prowess of Agility | `todo` |
 | `HNT_100` | HNT100 | Obsidian Fire Vein | `todo` |
 | `HNT_102_R` | HNT102 | Long Whisker Loyalty | `todo` |
-| `HNT_115` | HNT115 | Kabuto of Imperial Authority | `todo` |
 | `HNT_117_B` | HNT117 | Provoke | `todo` |
 | `HNT_118_Y` | HNT118 | Sharpened Senses | `todo` |
 | `HNT_143` | HNT143 | Dragonscaler Flight Path | `todo` |
@@ -495,8 +494,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_215_R` | SUP215 | Cutting Retort | `todo` |
 | `SUP_216_B` | SUP216 | Overcrowded | `todo` |
 | `SUP_217_Y` | SUP217 | Kick the Hornet's Nest | `todo` |
-| `SUP_218_R` | SUP218 | Unwavering Resolve | `todo` |
-| `SUP_219_B` | SUP219 | Beat the Same Drum | `todo` |
 | `SUP_245_B` | SUP245 | Hunter or Hunted? | `todo` |
 | `SUP_251_B` | SUP251 | Beat of the Ironsong | `todo` |
 | `SUP_255_B` | SUP255 | Hit the Gas | `todo` |
@@ -660,7 +657,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_237_R` | OMN237 | Settle the Bill | `todo` |
 | `OMN_238_B` | OMN238 | Beckon Steel | `todo` |
 | `OMN_239_Y` | OMN239 | Crash Site Salvage | `todo` |
-| `OMN_243_R` | OMN243 | A Bit off the Side | `todo` |
 | `OMN_246_Y` | OMN246 | Induce Panic | `todo` |
 
 ## MPW
