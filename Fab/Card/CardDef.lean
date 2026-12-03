@@ -173,6 +173,10 @@ def CardFace.hasContract (face : CardFace) : Bool :=
     | .triggered .onCompleteDiseaseCreationContract _ _ _ _ => true
     | _ => false
 
+/-- Check Gold identity from the effective name and functional text presented to the rule. -/
+def CardFace.isGold (face : CardFace) : Bool :=
+  face.name == "Gold" || face.abilities.contains (.static_ none .self_ .countsAsGold)
+
 /-- Test whether a `CardFace` matches a syntactic `CardFilter`. -/
 def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
   f.supertypes.all (face.supertypes.contains ·) &&
@@ -189,6 +193,7 @@ def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
     | _ => false)) &&
   (!f.requiresContract || face.hasContract) &&
   (f.nameIn.isEmpty || face.names.any f.nameIn.contains) &&
+  (!f.goldObject || face.isGold) &&
   f.nameContains.all face.containsNameWords &&
   (!f.missingBaseDefense || face.defense.isNone) &&
   f.exactDefense.all (fun value => face.defense == some value) &&

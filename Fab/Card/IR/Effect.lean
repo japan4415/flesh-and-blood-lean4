@@ -1590,6 +1590,8 @@ inductive ContinuousMod where
   | discountPlayAttackingInfectedHero (filter : CardFilter) (amount : Nat)
   /-- A face-up arena object counts as a Runechant without changing name or other properties. -/
   | countsAsRunechant
+  /-- A face-up arena object counts as Gold without gaining that name or type. -/
+  | countsAsGold
   /-- The opponent must select this permanent when it is a legal attack-target. -/
   | mustBeAttackTarget
   /-- Increase a nonempty creation of the given token by this amount. -/

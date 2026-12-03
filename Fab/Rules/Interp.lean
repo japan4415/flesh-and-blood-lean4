@@ -302,7 +302,8 @@ def permanentDestructionChoices (s : GameState) (player : PlayerId) (filter : Ca
         filter.exactBasePower.all (fun value => chars.basePower == some value) &&
         cardFaceMatches { filter with exactDefense := none, exactBasePower := none } { face with
           name := chars.name, types := chars.types, subtypes := chars.subtypes,
-          supertypes := chars.supertypes, keywords := chars.keywords, power := chars.power }
+          supertypes := chars.supertypes, keywords := chars.keywords, power := chars.power
+          abilities := if filter.goldObject && chars.abilitiesLost then [] else face.abilities }
     | _, _, _ => false
 
 /-- The face-up permanents with a movable control zone that this hero may transfer. -/
@@ -440,6 +441,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       link.attacker == ctrl && decide (minimum ≤ link.attackReactionCount))
   | .opposingTurn => s.active.any (· != ctrl)
   | .lessLifeThanOpponent => s.lessLifeThanOpponent ctrl
+  | .lessGoldThanOpponent => s.lessGoldThanOpponent ctrl
   | .moreLifeThanOpponentWithTalent talent =>
     s.turnOrder.any fun player => player != ctrl && s.heroHasTalent player talent &&
       0 < s.lifeOf player && s.lifeOf player < s.lifeOf ctrl

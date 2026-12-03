@@ -477,6 +477,13 @@ private theorem HiddenEquiv.arenaContents_eq {p : PlayerId} {s1 s2 : GameState}
   | cons z zs ih =>
     simp only [List.flatMap_cons, hvisible z (by simp), ih (fun a ha => hvisible a (by simp [ha]))]
 
+private theorem HiddenEquiv.lessGoldThanOpponent_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.lessGoldThanOpponent = s2.lessGoldThanOpponent := by
+  funext player
+  have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
+  simp only [GameState.lessGoldThanOpponent, GameState.controlledGoldCount, h.playerCount,
+    h.arenaContents_eq, GameState.obj?, h.objects, hfaces, h.activeEffects, GameState.lifeOf, h.heroLife]
+
 private theorem HiddenEquiv.controlsNamedArenaObject_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) :
     s1.controlsNamedArenaObject = s2.controlsNamedArenaObject := by
@@ -731,6 +738,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         s1.conditionalSelfStaticApplies id obj base = s2.conditionalSelfStaticApplies id obj base := by
       funext condition
       simp only [GameState.conditionalSelfStaticApplies, GameState.defendsAttackActionCost,
+        h.lessGoldThanOpponent_eq,
         hcontrolled, h.controlledChainLinkCount_eq, h.publicBanishedSupertypeCount_eq,
         h.additionalCostPaidForCard, hinfected, h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat,
         h.nonAttackActionsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.itemsDestroyedThisTurn,

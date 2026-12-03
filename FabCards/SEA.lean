@@ -633,6 +633,27 @@ def SEA_084 : CardDef :=
         .grant arrow (.conditionalKeyword harpoon .overpower) .thisTurn ] }
     ] with status := .full }
 
+/-- Gold Hunter Lightsail checks the opponent's Gold when its attack trigger resolves. -/
+def SEA_162_Y : CardDef :=
+  { WTR.draftCard SEA_162_Y_meta [.triggered .onAttack false none none {
+      body := .ifThen .lessGoldThanOpponent (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) .nop }]
+    with status := .full }
+
+/-- Gold Hunter Longboat gets two power while an opponent controls more Gold. -/
+def SEA_163_Y : CardDef :=
+  { WTR.draftCard SEA_163_Y_meta [
+      .static_ (some .lessGoldThanOpponent) .self_ (.addPower (.const 2)) ] with status := .full }
+
+/-- Gold Hunter Marauder gets Overpower while an opponent controls more Gold. -/
+def SEA_164_Y : CardDef :=
+  { WTR.draftCard SEA_164_Y_meta [
+      .static_ (some .lessGoldThanOpponent) .self_ (.grantKeyword .overpower) ] with status := .full }
+
+/-- Gold Hunter Ketch pays two fewer resources when an opponent controls more Gold. -/
+def SEA_165_Y : CardDef :=
+  { WTR.draftCard SEA_165_Y_meta [
+      .static_ (some .lessGoldThanOpponent) .self_ (.modifyCost (-2)) ] with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
   SEA_084, SEA_206_R, SEA_207_Y, SEA_208_B,
@@ -656,7 +677,8 @@ def overrides : List CardDef := [
   SEA_010, SEA_022_B, SEA_039_R, SEA_040_R, SEA_041_R, SEA_101_R, SEA_210_B,
     SEA_120_R, SEA_121_Y, SEA_122_B,
   SEA_220_R, SEA_221_Y, SEA_222_B,
-  SEA_159_R, SEA_160_Y, SEA_161_B, SEA_169_R, SEA_170_Y, SEA_171_B,
+  SEA_159_R, SEA_160_Y, SEA_161_B, SEA_162_Y, SEA_163_Y, SEA_164_Y, SEA_165_Y,
+  SEA_169_R, SEA_170_Y, SEA_171_B,
   SEA_004_Y, SEA_008, SEA_042, SEA_096,
   SEA_030_R, SEA_031_Y, SEA_032_B, SEA_033_R, SEA_034_Y, SEA_035_B, SEA_036_R, SEA_037_Y, SEA_038_B,
   SEA_185, SEA_094, SEA_097, SEA_182,

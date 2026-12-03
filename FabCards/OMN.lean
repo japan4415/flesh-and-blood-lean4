@@ -777,12 +777,16 @@ def OMN_236_B : CardDef :=
     body := .prim (.createToken .controller DYN.DYN_246.id 1)
     }] (some { body := .prim (.equipEvo .arms) }) with status := .full }
 
-/-- Logical cards first printed in Omens of the Third Age. -/
+/-- Golden Skull counts as Gold while it is a face-up item. -/
+def OMN_240_Y : CardDef :=
+  { WTR.draftCard OMN_240_Y_meta [.static_ none .self_ .countsAsGold] with status := .full }
+
+/-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
   OMN_051_R, OMN_053_Y, OMN_054_Y, OMN_055_Y, OMN_071_R, OMN_072_Y, OMN_073_B, OMN_074_R, OMN_075_Y, OMN_076_B,
   OMN_127_R, OMN_128_Y, OMN_129_B, OMN_130_Y, OMN_131_Y, OMN_132_Y,
-  OMN_236_B,
+  OMN_236_B, OMN_240_Y,
   OMN_005_B, OMN_006_R, OMN_012_R, OMN_013_Y, OMN_014_B, OMN_027_R, OMN_028_Y, OMN_029_B, OMN_030_R, OMN_031_Y, OMN_032_B,
   OMN_142, OMN_143, OMN_144, OMN_169_R, OMN_170_Y, OMN_171_B, OMN_184_R, OMN_185_Y, OMN_186_B,
   OMN_041_R, OMN_042_Y, OMN_043_B,

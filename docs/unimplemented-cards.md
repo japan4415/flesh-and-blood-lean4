@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,256 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,243 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -317,7 +317,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_047` | HVY047 | Victor Goldmane, High and Mighty | `todo` |
 | `HVY_048` | HVY048 | Victor Goldmane | `todo` |
 | `HVY_050` | HVY050 | Miller's Grindstone | `todo` |
-| `HVY_051` | HVY051 | Aurum Aegis | `todo` |
 | `HVY_053` | HVY053 | Gauntlets of Iron Will | `todo` |
 | `HVY_058_R` | HVY058 | Primed to Fight | `todo` |
 | `HVY_059_Y` | HVY059 | The Golden Son | `todo` |
@@ -718,10 +717,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_156_R` | SEA156 | Expedition to Blackwater Strait | `todo` |
 | `SEA_157_R` | SEA157 | Expedition to Dreadfall Reach | `todo` |
 | `SEA_158_R` | SEA158 | Expedition to Horizon's Mantle | `todo` |
-| `SEA_162_Y` | SEA162 | Gold Hunter Lightsail | `todo` |
-| `SEA_163_Y` | SEA163 | Gold Hunter Longboat | `todo` |
-| `SEA_164_Y` | SEA164 | Gold Hunter Marauder | `todo` |
-| `SEA_165_Y` | SEA165 | Gold Hunter Ketch | `todo` |
 | `SEA_172_R` | SEA172 | Thiev'n Varmints | `todo` |
 | `SEA_173_R` | SEA173 | Chart a Course | `todo` |
 | `SEA_174_Y` | SEA174 | Chart a Course | `todo` |
@@ -858,10 +853,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_080` | SUP080 | Mightybone Knuckles | `todo` |
 | `SUP_168` | SUP168 | Ironfist Revelation | `todo` |
 | `SUP_211` | SUP211 | Helm of Hindsight | `todo` |
-| `SUP_247` | SUP247 | Golden Galea | `todo` |
-| `SUP_248` | SUP248 | Golden Heart Plate | `todo` |
-| `SUP_249` | SUP249 | Golden Gauntlets | `todo` |
-| `SUP_250` | SUP250 | Golden Gait | `todo` |
 | `SUP_253` | SUP253 | Adaptive Alpha Mold | `todo` |
 | `SUP_259` | SUP259 | Bait | `todo` |
 | `SUP_272` | SUP272 | Tiara of Suspense | `todo` |
@@ -1241,7 +1232,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_237_R` | OMN237 | Settle the Bill | `todo` |
 | `OMN_238_B` | OMN238 | Beckon Steel | `todo` |
 | `OMN_239_Y` | OMN239 | Crash Site Salvage | `todo` |
-| `OMN_240_Y` | OMN240 | Golden Skull | `todo` |
 | `OMN_241_B` | OMN241 | Red Lure Harpoon | `todo` |
 | `OMN_243_R` | OMN243 | A Bit off the Side | `todo` |
 | `OMN_244_Y` | OMN244 | Blessing of Aegis | `todo` |
@@ -1284,9 +1274,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPW_046_B` | MPW046 | Olé | `todo` |
 | `MPW_047_B` | MPW047 | Quicksilver Dance | `todo` |
 | `MPW_052_B` | MPW052 | Shove Off | `todo` |
-| `MPW_053_R` | MPW053 | Golden Company | `todo` |
-| `MPW_054_Y` | MPW054 | Golden Company | `todo` |
-| `MPW_055_B` | MPW055 | Golden Company | `todo` |
 | `MPW_059_R` | MPW059 | Below the Belt | `todo` |
 | `MPW_063_Y` | MPW063 | Blade Rush | `todo` |
 | `MPW_066_B` | MPW066 | Off Beat | `todo` |

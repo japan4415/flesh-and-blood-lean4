@@ -426,7 +426,7 @@ private def treasureDrawScenario (option : Option Nat) (tax : Nat := 0) : Option
   let goldOnly ← runActions scarce [play]
   let onlyGoldOffered := match goldOnly.pending with
     | .chooseOptionalPlayCost _ _ _ _ _ (.permanentsInsteadOfResources _ filter 1 []) :: _ =>
-      filter.nameIn == ["Gold"]
+      filter == .gold
     | _ => false
   let (paid, spent) ← match option with
     | none => do
