@@ -1125,6 +1125,7 @@ private theorem closeWithInvalidAttack_ttr {s : GameState} {deadline : Nat} (att
     (final.2.1.trans (projected.2.1.trans fields.2.1))
     (fun h => fields.2.2.symm.trans (projected.2.2.symm.trans (final.2.2.symm.trans h)))
 
+set_option maxHeartbeats 1000000 in
 private theorem runEffectWithTriggers_preserves_timeLimit {deadline : Nat} {s : GameState}
     (hb : TimeLimitBounded deadline s) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
     (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) :
