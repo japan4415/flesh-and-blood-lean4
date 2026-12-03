@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,122 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,118 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -315,7 +315,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_000` | MST000 | Mistcloak Gully | `todo` |
 | `MST_004` | MST004 | Mask of Recurring Nightmares | `todo` |
 | `MST_005` | MST005 | Heirloom of Snake Hide | `todo` |
-| `MST_008_Y` | MST008 | Gorgon's Gaze | `todo` |
 | `MST_009_R` | MST009 | Siren's Call | `todo` |
 | `MST_010_B` | MST010 | Sacred Art: Undercurrent Desires | `todo` |
 | `MST_017_R` | MST017 | Intimate Inducement | `todo` |
@@ -327,7 +326,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_028` | MST028 | Heirloom of Rabbit Hide | `todo` |
 | `MST_029` | MST029 | Truths Retold | `todo` |
 | `MST_030` | MST030 | Uphold Tradition | `todo` |
-| `MST_031_B` | MST031 | Manifestation of Miragai | `todo` |
 | `MST_032_B` | MST032 | Sacred Art: Immortal Lunar Shrine | `todo` |
 | `MST_048` | MST048 | Twelve Petal Kāṣāya | `todo` |
 | `MST_049` | MST049 | Heirloom of Tiger Hide | `todo` |
@@ -344,7 +342,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_073` | MST073 | Skyhold Keikoi | `todo` |
 | `MST_074` | MST074 | Skywalker Keikoi | `todo` |
 | `MST_075_B` | MST075 | Attune with Cosmic Vibrations | `todo` |
-| `MST_076_B` | MST076 | Cosmic Awakening | `todo` |
 | `MST_077_B` | MST077 | Levels of Enlightenment | `todo` |
 | `MST_079_B` | MST079 | Dense Blue Mist | `todo` |
 | `MST_103_B` | MST103 | Bonds of Agony | `todo` |
@@ -385,7 +382,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_194_R` | MST194 | Blanch | `todo` |
 | `MST_195_Y` | MST195 | Blanch | `todo` |
 | `MST_196_B` | MST196 | Blanch | `todo` |
-| `MST_225_B` | MST225 | Visit Goldmane Estate | `todo` |
 | `MST_226_B` | MST226 | Visit the Golden Anvil | `todo` |
 | `MST_227_B` | MST227 | Supercell | `todo` |
 | `MST_232` | MST232 | Longdraw Half-glove | `todo` |

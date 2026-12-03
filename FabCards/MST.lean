@@ -713,9 +713,43 @@ def MST_006 : CardDef := { assassinReactionEquipment MST_006_meta MST_024.id wit
 /-- Undertow Stilettos creates Slither at attack reaction timing. -/
 def MST_007 : CardDef := { assassinReactionEquipment MST_007_meta MST_023.id with status := .full }
 
+/-- Gorgon's Gaze banishes defending attack action cards and rewards a Chi pitched for the reaction. -/
+def MST_008_Y : CardDef :=
+  let banish (playable : Bool) := Effect.prim (.banishAllDefendingCards (some .attackAction) none playable)
+  { WTR.draftCard MST_008_Y_meta [] (some {
+      body := .seqL [
+        .prim (.createCard .controller MST_023.id (.const 1) .hand),
+        .ifThen (.pitchedForCurrentPlay { subtypes := [.chi] }) (banish true) (banish false) ] })
+    with status := .full }
+
+/-- Manifestation of Miragai enters with two or four counters and uses the live count for Ward. -/
+def MST_031_B : CardDef :=
+  let card := WTR.draftCard MST_031_B_meta [
+    .static_ none .self_ (.entersWithPlayPitchCounters { subtypes := [.chi] } .plusOnePower 2),
+    .static_ none .self_ (.wardByCounter .plusOnePower) ]
+  { card with
+    front := { card.front with
+      entryCounters := [(.plusOnePower, 2)]
+      keywords := card.front.keywords.filter (· != .wardVariable) }
+    status := .full }
+
+/-- Cosmic Awakening defines base power using Chi paid for this exact attack. -/
+def MST_076_B : CardDef :=
+  { WTR.draftCard MST_076_B_meta [
+    .static_ none .self_ (.definePower (.playPitchTiers { subtypes := [.chi] } [10, 15, 20])) ] with status := .full }
+
+/-- Visit Goldmane Estate counts qualifying Gold after creating the first token. -/
+def MST_225_B : CardDef :=
+  { WTR.draftCard MST_225_B_meta [] (some {
+      body := .seqL [
+        .prim (.createToken .controller DYN.DYN_243.id 1),
+        .ifThen (.controlledGoldGe 3)
+          (.prim (.createTokenAmount .controller TCC.TCC_105.id .controlledGold)) .nop ] })
+    with status := .full }
+
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
-  MST_001, MST_002, MST_006, MST_007,
+  MST_001, MST_002, MST_006, MST_007, MST_008_Y, MST_031_B, MST_076_B, MST_225_B,
   MST_046, MST_047,
   MST_112_R, MST_113_Y, MST_114_B,
   MST_235_R,

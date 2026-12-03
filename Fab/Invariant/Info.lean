@@ -262,6 +262,9 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   attackCardDefendersThisTurn : s1.attackCardDefendersThisTurn = s2.attackCardDefendersThisTurn
   /-- Same optional reveal requirement for each declared layer. -/
   optionalRevealForPlay : s1.optionalRevealForPlay = s2.optionalRevealForPlay
+  /-- The public cards pitched to pay for each stack layer agree. -/
+  paidPlayPitches : ∀ id : Nat,
+    (s1.layerMeta.get? id).map (·.pitchedForPlay) = (s2.layerMeta.get? id).map (·.pitchedForPlay)
   /-- Same combined-power requirement for each declared layer. -/
   optionalPowerRevealForPlay : s1.optionalPowerRevealForPlay = s2.optionalPowerRevealForPlay
   /-- The choice to reserve a hand card on top of the deck agrees. -/
@@ -488,7 +491,7 @@ private theorem HiddenEquiv.controlsNamedArenaObject_eq {p : PlayerId} {s1 s2 : 
 private theorem HiddenEquiv.propertyStaticFace_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.propertyStaticFace = s2.propertyStaticFace := by
   have hvalues : s1.propertyStaticValue = s2.propertyStaticValue := by
-    funext controller value
+    funext controller source value
     have hpitch := h.visibleZones (.player controller .pitch) rfl
     have hpermanents (player : PlayerId) :
         s1.zone (.player player .permanent) = s2.zone (.player player .permanent) :=
@@ -499,7 +502,7 @@ private theorem HiddenEquiv.propertyStaticFace_eq {p : PlayerId} {s1 s2 : GameSt
       funext h.printedObjectFace_eq
     cases value <;> simp only [GameState.propertyStaticValue, GameState.lifeOf,
       h.boostsOnChain, h.playerCount, hpitch, hpermanents, hobj, hface, h.activeEffects, h.heroLife,
-      h.controlsNamedArenaObject_eq] <;> rfl
+      h.controlsNamedArenaObject_eq, h.paidPlayPitches, h.combat] <;> rfl
   funext obj face id
   unfold GameState.propertyStaticFace
   rw [h.activeEffects, hvalues]
@@ -1030,7 +1033,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
         matchesPublicCombatCard s1 filter id = matchesPublicCombatCard s2 filter id := by
       simp only [matchesPublicCombatCard, hobj, hface, h.characteristics_eq] <;> rfl
     simp only [canPlayFromBanished, hasBanishedPlayPermission, canRuneGate, banishedPlayCandidates,
-      banishedZoneWaivesResources, hmatching,
+      banishedPlayWaivesResources, hmatching,
       hb, hobj, hface, h.playerCount, hpublic,
       h.characteristics_eq, h.combat, h.activeEffects, h.controlledRunechants_eq, h.nonAttackActionsThisTurn,
       h.banishedSixPowerThisTurn, GameState.opposingSoulNonempty, h.turnOrder, GameState.lifeOf, h.turn,
@@ -1820,7 +1823,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
       supertypesPlayedThisTurn := rfl,
       optionalRevealForPlay := rfl, ownReservedActivationCard := rfl, optionalDiscardForPlay := rfl,
-      ownReservedActivationCostCards := rfl,
+      ownReservedActivationCostCards := rfl, paidPlayPitches := fun _ => rfl,
       optionalPowerRevealForPlay := rfl,
       optionalBanishForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
       topDeckAdditionalCostForPlay := rfl,
@@ -1931,7 +1934,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
       supertypesPlayedThisTurn := rfl,
       optionalRevealForPlay := rfl, ownReservedActivationCard := rfl, optionalDiscardForPlay := rfl,
-      ownReservedActivationCostCards := rfl,
+      ownReservedActivationCostCards := rfl, paidPlayPitches := fun _ => rfl,
       optionalPowerRevealForPlay := rfl,
       optionalBanishForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
       topDeckAdditionalCostForPlay := rfl,

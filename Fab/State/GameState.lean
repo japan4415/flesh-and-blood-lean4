@@ -823,7 +823,7 @@ def controlsNamedArenaObject (s : GameState) (player : PlayerId) (names : List S
     | _, _ => false
 
 /-- Evaluate an intrinsic property definition using public board state (CR 5.4.5). -/
-def propertyStaticValue (s : GameState) (controller : PlayerId) : PropertyValue → Int
+def propertyStaticValue (s : GameState) (controller : PlayerId) (source : ObjId) : PropertyValue → Int
   | .boostCountPlus base => Int.ofNat (base + s.boostsOnChain.count controller)
   | .distinctPitchCostsTimes factor =>
     let costs := (s.zone (.player controller .pitch)).filterMap fun id =>
@@ -842,6 +842,11 @@ def propertyStaticValue (s : GameState) (controller : PlayerId) : PropertyValue 
   | .opposingHigherLife =>
     Int.ofNat ((allPlayers s.playerCount).countP fun player =>
       player != controller && decide (0 < s.lifeOf player ∧ s.lifeOf controller < s.lifeOf player))
+  | .playPitchTiers filter tiers =>
+    let paying := (s.layerMeta.get? source.n).map (·.pitchedForPlay)
+    let onChain := (s.combat.bind fun chain => chain.links.find? (·.attack == some source)).map (·.pitchedForPlay)
+    let count := ((paying.or onChain).getD []).countP (cardFaceMatches filter)
+    if count == 0 then 0 else tiers[(min count tiers.length) - 1]?.getD 0
 
 /-- Substitute for the printed power and defense before applying continuous modifiers (CR 5.4.5). -/
 def propertyStaticFace (s : GameState) (object : Object) (face : CardFace) (id : ObjId) : CardFace :=
@@ -853,8 +858,8 @@ def propertyStaticFace (s : GameState) (object : Object) (face : CardFace) (id :
   if power.isNone && defense.isNone then face else
     let controller := (evalCharacteristics s.activeEffects object face id).controller
     { face with
-      power := (power.map (s.propertyStaticValue controller)).or face.power
-      defense := (defense.map (s.propertyStaticValue controller)).or face.defense }
+      power := (power.map (s.propertyStaticValue controller id)).or face.power
+      defense := (defense.map (s.propertyStaticValue controller id)).or face.defense }
 
 /-- Look up the current rules-visible face, including intrinsic power and defense. -/
 def objectFace? (s : GameState) (id : ObjId) : Option CardFace := do

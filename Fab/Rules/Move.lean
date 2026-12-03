@@ -83,17 +83,21 @@ theorem zone_move {s : GameState} {src dst : Zone} (hne : src ≠ dst)
 end GameState
 
 /-- Fixed and turn-dependent counters from the face that is entering the arena. -/
-def faceEntryCounters (s : GameState) (controller : PlayerId) (face : CardFace) : List (CounterKind × Nat) :=
+def faceEntryCounters (s : GameState) (controller : PlayerId) (face : CardFace)
+    (pitchedForPlay : List CardFace := []) : List (CounterKind × Nat) :=
   face.entryCounters ++ face.abilities.filterMap fun
     | .static_ none .self_ (.entersWithTurnBoostCounters kind) =>
       some (kind, s.boostsThisTurn.count controller)
     | .static_ none .self_ (.entersWithPitchCounter filter kind) =>
       if s.pitchedMatchingThisTurn controller filter then some (kind, 1) else none
+    | .static_ none .self_ (.entersWithPlayPitchCounters filter kind count) =>
+      if pitchedForPlay.any (cardFaceMatches filter) then some (kind, count) else none
     | _ => none
 
 /-- Fixed and turn-dependent counters attached as a card enters an arena zone. -/
 def arenaEntryCounters (s : GameState) (id : ObjId) (controller : PlayerId) : List (CounterKind × Nat) :=
-  ((s.objectFace? id).map (faceEntryCounters s controller)).getD []
+  let pitched := ((s.layerMeta.get? id.n).map (·.pitchedForPlay)).getD []
+  ((s.objectFace? id).map (fun face => faceEntryCounters s controller face pitched)).getD []
 
 /-- A moving object exposes its properties if it is public at either end (CR 3.0.7a). -/
 def publicDuringMove (src : Zone) (wasFaceDown faceDown : Bool) : Bool :=

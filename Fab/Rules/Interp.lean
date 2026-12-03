@@ -136,6 +136,7 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     let pitch := (allPlayers s.playerCount).foldl
       (fun total player => total + (s.zone (.player player .pitch)).length) 0
     pitch * factor
+  | .controlledGold => Int.ofNat (s.controlledGoldCount ctrl)
   | .opposingHeroCount =>
     s.turnOrder.countP (fun player => player != ctrl && s.lifeOf player > 0)
   | .chainLinksWithSupertype supertype => Int.ofNat (s.controlledChainLinkCount ctrl supertype)
@@ -369,6 +370,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .controlledNamedCardsGe name minimum => decide (minimum ≤ s.controlledNamedCardCount ctrl name)
   | .controlledPermanentCountGe filter minimum =>
     decide (minimum ≤ s.visibleControlledPermanentCount ctrl filter)
+  | .controlledGoldGe minimum => decide (minimum ≤ s.controlledGoldCount ctrl)
   | .equippedCountGe filter minimum =>
     decide (minimum ≤ s.countMatchingEquippedCards ctrl filter)
   | .controlsOtherPermanent filter => s.visibleControlledPermanentCount ctrl filter (some src) > 0
@@ -3522,11 +3524,13 @@ def announcedFace (s : GameState) (layer : ObjId) (face : CardFace) : CardFace :
       { cost with resources := cost.resources + face.xCostFactor * x } }
 
 /-- Read the face used to match a pending attack and whether the attack is a proxy (CR 1.4.3a). -/
-def attackLayerFace? (s : GameState) (layerId : ObjId) : Option (CardFace × Bool) :=
+def attackLayerFace? (s : GameState) (layerId : ObjId)
+    (beforePayment : Bool := false) : Option (CardFace × Bool) :=
   match (s.obj? layerId).map Object.kind with
   | some (.attackProxy source _) => (s.objectFace? source).map fun face => (face, true)
   | some (.card _ _) | some (.createdCard _) => do
-    let face ← s.objectFace? layerId
+    let state := if beforePayment then { s with layerMeta := s.layerMeta.erase layerId.n } else s
+    let face ← state.objectFace? layerId
     if face.hasType .action && face.hasSubtype .attack then
       let announced := announcedFace s layerId face
       let supertypes := ((s.characteristics layerId).map (·.supertypes)).getD announced.supertypes
@@ -3539,7 +3543,7 @@ the unmodified cost (CR 2.2.4b, 5.1.7, 5.2.2a). -/
 def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo)
     (paidPlay : Bool := true) :
     LayerInfo × List ContinuousEffect :=
-  match attackLayerFace? s layerId with
+  match attackLayerFace? s layerId (beforePayment := true) with
   | none => (info, s.activeEffects)
   | some (face, isProxy) =>
     let isWeapon := isProxy && face.hasType .weapon
@@ -4245,6 +4249,18 @@ def heldCardBatchFrames (s : GameState) (batch : HeldCardBatch) : List Frame :=
         bottomSelection := if bottom then some (.moveToBottom 1) else none
         heldCardBatch := some { batch with remaining := later } }
     [.chooseShuffleCards hero 1 (s.zone (.player hero origin)) [] false (some choice)]
+
+/-- Attach resource waivers to the exact public objects banished by an instruction. -/
+def grantBanishedCardWaivers (s : GameState) (controller : PlayerId) (source : ObjId)
+    (events : List Event) : GameState :=
+  let ids := events.filterMap fun
+    | .banished _ id false _ => some id
+    | _ => none
+  let permissions := ids.zipIdx.map fun (id, index) =>
+    let timestamp := s.nextTimestamp + index
+    { id := timestamp, source, controller, target := .obj id
+      op := .waiveBanishedCardResources, duration := .thisCombatChain, timestamp := ⟨timestamp⟩ : ContinuousEffect }
+  { s with activeEffects := s.activeEffects ++ permissions, nextTimestamp := s.nextTimestamp + permissions.length }
 
 /-- The top card or first matching card selected for a banished play permission. -/
 def banishedPlayFromDeckCards (s : GameState) (ctrl : PlayerId) (filter : CardFilter) :
@@ -6509,11 +6525,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .banishAttackAndDefendingCards link =>
     let (after, events) := banishManyObjs s ctrl false (attackAndDefendingCards s src link)
     (after, events, [])
-  | .banishAllDefendingCards filter link =>
+  | .banishAllDefendingCards filter link playable =>
     let defenders := (currentDefendingCards s link).filter fun id =>
       filter.all fun valid => matchesPublicCombatCard s valid id
     let (after, events) := banishManyObjs s ctrl false defenders
-    (after, events, [])
+    (if playable then grantBanishedCardWaivers after ctrl src events else after, events, [])
   | .destroyHitLinkDefenders link =>
     let ids := link.toList.flatMap (fun id => currentDefendingCards s (some id))
     let (after, events) := destroyManyObjs s ids
@@ -7632,8 +7648,16 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         rw [checkHeroDefeat_physIds]
         exact hp,
       metadata.1.trans hc, metadata.2.trans hr⟩
-  | banishAttackAndDefendingCards _ | banishAllDefendingCards _ _ | banishTopForAttackPower _ =>
+  | banishAttackAndDefendingCards _ | banishTopForAttackPower _ =>
     exact banishManyObjs_inv ctrl false _ hwf hok
+  | banishAllDefendingCards filter link playable =>
+    let defenders := (currentDefendingCards s link).filter fun id =>
+      filter.all fun valid => matchesPublicCombatCard s valid id
+    obtain ⟨hWf, hOwner, hIds, hConfig, hRollback⟩ := banishManyObjs_inv ctrl false defenders hwf hok
+    cases playable
+    · exact ⟨hWf, hOwner, hIds, hConfig, hRollback⟩
+    · exact ⟨GameState.WF.congr hWf rfl rfl rfl rfl,
+        GameState.OwnerOk.congr hOwner rfl rfl, hIds, hConfig, hRollback⟩
   | destroyHitLinkDefenders link =>
     exact destroyManyObjs_inv (link.toList.flatMap (fun id => currentDefendingCards s (some id))) hwf hok
   | banishTopAndLinkDefender hero link selected =>
@@ -8659,11 +8683,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     have defeat := checkHeroDefeat_ttr_core paid
     exact ⟨defeat.1.trans settled.1, defeat.2.1.trans settled.2.1,
       fun hn => settled.2.2 ▸ defeat.2.2 hn⟩
-  | banishAllDefendingCards filter link =>
+  | banishAllDefendingCards filter link playable =>
     have h := banishManyObjs_ttr ctrl false
       ((currentDefendingCards s link).filter fun id =>
         filter.all fun valid => matchesPublicCombatCard s valid id) s
-    exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+    cases playable <;> exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | destroyHitLinkDefenders link =>
     obtain ⟨turn, tournament, result⟩ :=
       destroyManyObjs_ttr (link.toList.flatMap (fun id => currentDefendingCards s (some id))) s
