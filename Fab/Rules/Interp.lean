@@ -5226,6 +5226,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         let reward : List Frame := if activeAttack && matching then
           [.run ctrl src false env [.grant .self_ (.grantKeyword keyword) .thisChainLink]] else []
         (s, [.revealed ctrl id card.id], reward)
+    | .grantCombatStats hero filter power defense =>
+      let player := evalPlayerRef s ctrl hero
+      match revealedDeckTop s player with
+      | none => (s, [], [])
+      | some (id, card) =>
+        let reward := if (s.zone .combatChain).contains src &&
+            (s.revealedObjectFace? id).any (cardFaceMatches filter) then
+          [Frame.run ctrl src false env [
+            .grant .self_ (.addPower (.const power)) .thisTurn,
+            .grant .self_ (.addDefense (.const defense)) .thisTurn]]
+          else []
+        (s, [.revealed player id card.id], reward)
     | .pitchMatching filter =>
       match revealedDeckTop s ctrl with
       | none => (s, [], [])
@@ -7940,7 +7952,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           · exact ⟨pitchOne_wf hwf hPitch, pitchOne_ownerOk hwf hok hPitch,
               pitchOne_physIds hwf hPitch, pitchOne_config_rollback hPitch⟩
           · cases hPitch
-    | grantAttackKeyword _ _ =>
+    | grantAttackKeyword _ _ | grantCombatStats _ _ _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | grantDefenseOrBottom _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -9269,7 +9281,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           · have h := pitchOne_ttr hPitch
             exact ⟨h.1, h.2.1, fun result => h.2.2 ▸ result⟩
           · cases hPitch
-    | grantAttackKeyword _ _ =>
+    | grantAttackKeyword _ _ | grantCombatStats _ _ _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
     | grantDefenseOrBottom _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
@@ -10736,6 +10748,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           if s.locate id == some .stack then .playTrackedCard id else .obj id
         | .obj (.declared id), .grantAttackAbility _ => .obj id
         | .obj (.slot 0), _ => (weaponTarget.map EffectTarget.obj).getD (.objects [])
+        | .sourceWeaponAttacks, _ => .weaponAttacks src
         | .targetedWeaponAttacks, _ => (weaponTarget.map EffectTarget.weaponAttacks).getD (.objects [])
         | .nextTargetedWeaponAttack, .subCostRes _ | .nextTargetedWeaponAttack, .addCostRes _
         | .nextTargetedWeaponAttack, .grantKeyword _ =>

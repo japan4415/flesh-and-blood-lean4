@@ -39,6 +39,8 @@ inductive DefendCriterion where
   | attackAboveBasePower
   /-- The attack's effective power is lower than its base power. -/
   | attackBelowBasePower
+  /-- The opposing attack is from a hero, including attacks they make with a weapon. -/
+  | attackByHero
   /-- The attack has this class or talent when it is defended. -/
   | attackSupertype (supertype : Supertype)
   /-- The attack has this color at the moment it was defended. -/
@@ -860,6 +862,8 @@ deriving DecidableEq, Repr
 inductive DeckTopRevealEffect where
   /-- Reveal the controller's top card and give this attack a keyword on a match. -/
   | grantAttackKeyword (filter : CardFilter) (keyword : KeywordInst)
+  /-- Reveal that hero's top card and strengthen the source on a matching face. -/
+  | grantCombatStats (hero : PlayerRef) (filter : CardFilter) (power defense : Int)
   /-- Reveal the top card and pitch it when it matches the filter (CR 8.5.44). -/
   | pitchMatching (filter : CardFilter)
   /-- Pitch the deck top and bottom the source if the pitched card has the indicated color. -/

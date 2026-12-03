@@ -966,6 +966,14 @@ def HVY_253_Y : CardDef :=
   { WTR.draftCard HVY_253_Y_meta [] (some {
       body := .prim (.arsenalEffect (.bottomEachArsenal (some DYN.DYN_244.id))) }) with status := .full }
 
+/-- Hot Streak grants Go Again to attacks from this sword when an attack action card defends it. -/
+def HVY_095 : CardDef :=
+  { WTR.draftCard HVY_095_meta [
+      WTR.weaponAttackAbility 1,
+      .triggered (.onDefendedBy .attackAction) false none none {
+        body := .grant .sourceWeaponAttacks (.grantKeyword .goAgain) .thisTurn } ]
+    with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
   HVY_060_B, HVY_212_Y, HVY_252_B, HVY_253_Y,
@@ -976,7 +984,7 @@ def overrides : List CardDef := [
   HVY_161_R,
   HVY_247_B,
   HVY_068_R, HVY_069_Y, HVY_070_B,
-  HVY_007, HVY_045, HVY_046, HVY_055, HVY_096, HVY_098,
+  HVY_007, HVY_045, HVY_046, HVY_055, HVY_095, HVY_096, HVY_098,
   HVY_106_R, HVY_107_Y, HVY_108_B, HVY_109_R, HVY_110_Y, HVY_111_B, HVY_112_R, HVY_113_Y, HVY_114_B, HVY_115_R, HVY_116_Y, HVY_117_B, HVY_118_R, HVY_119_Y, HVY_120_B, HVY_216_R, HVY_217_Y, HVY_218_B,
   HVY_140_R, HVY_160_R, HVY_180_R, HVY_197,
   HVY_010,

@@ -2883,6 +2883,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.destroyCards .defendingHero selection) => .prim (.destroyCards (.seated p) selection)
   | .prim (.revealDeckTop (.compareAttackPower .defendingHero bonus power)) =>
     .prim (.revealDeckTop (.compareAttackPower (.seated p) bonus power))
+  | .prim (.revealDeckTop (.grantCombatStats .defendingHero filter power defense)) =>
+    .prim (.revealDeckTop (.grantCombatStats (.seated p) filter power defense))
   | .prim (.tapCards (.heroOrPermanent .defendingHero filter selected)) =>
     .prim (.tapHeroOrPermanent (.seated p) filter selected)
   | .prim (.tapCards (.heroesAndAllies (some .defendingHero))) =>
@@ -4261,6 +4263,7 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         | .attackColor color => attack.attack.any fun id => (s.characteristics id).any (·.color == some color)
         | .attackAboveBasePower => linkPowerExceedsBase s attack
         | .attackBelowBasePower => Int.ofNat (linkAttackPower s attack) < linkBasePower s attack
+        | .attackByHero => !attack.attackLki.subtypes.contains .ally
       | _ => false
     let triggers := matchingCardTriggers s source defender fromArsenal abilities fun trigger condition =>
       matchesDefense trigger && condition.all (evalCondition s defender source fromArsenal)
@@ -4272,6 +4275,9 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
             Effect.prim (.dealDamage kind (.seated attack.attacker) amount)
           | _ => effect
         ({ trigger with effect := .unlessPayResources (.seated attack.attacker) cost reward }, once)
+      | .prim (.revealDeckTop (.grantCombatStats .attackingHero filter power defense)), some attack =>
+        let effect := Effect.prim (.revealDeckTop (.grantCombatStats (.seated attack.attacker) filter power defense))
+        ({ trigger with effect }, once)
       | .prim (.markHero .attackingHero), some attack =>
         let effect := if attack.attackLki.subtypes.contains .ally then .nop
           else Effect.prim (.markHero (.seated attack.attacker))

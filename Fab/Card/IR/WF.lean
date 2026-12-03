@@ -113,6 +113,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .revealDeckTop effect =>
     match effect with
     | .compareAttackPower p _ power => p.wfBool numSlots && power.isNone
+    | .grantCombatStats hero _ _ _ => hero.wfBool numSlots
     | .grantDefenseOrBottom _ amount => decide (0 < amount)
     | .keepOrBottom p _ => p.wfBool numSlots
     | .banishFromHandOnMatch owner _ => owner.wfBool numSlots
