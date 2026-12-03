@@ -135,7 +135,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishTopDeckForEachHero _ | .createTokenForEachHero _ _ | .cure _ _ => true
   | .eachHeroCreatesToken _ | .drawForEachHero _ | .gainLifeForEachHero _
   | .bottomGraveyardCardForEachOtherHero _ => true
-  | .banishAllDefendingCards | .banishTopForAttackPower _ => true
+  | .banishAllDefendingCards _ link => link.isNone
+  | .banishTopForAttackPower _ => true
   | .banishAttackAndDefendingCards link | .destroyHitLinkDefenders link => link.isNone
   | .banishTopAndLinkDefender hero link selected => hero.isNone && link.isNone && selected.isNone
   | .banishFromHeroesWithLifeLoss zone => zone == .hand || zone == .arsenal || zone == .deck
@@ -179,6 +180,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishedCardEffect (.concealChosen _ _) => false
   | .recoverBanished _ _ _ => true
   | .banishedCardEffect (.grant _ _ chosen) => chosen.isNone
+  | .banishedCardEffect (.borrowFromOpponent _ chosen) => chosen.isNone
+  | .banishedCardEffect (.allowZonePlay _ _) => false
   | .recoverSelectedBanished _ _ _ => false
   | .dealDamage _ p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .dealArcaneDamageToPair p q _ => p.wfBool numSlots && q.wfBool numSlots

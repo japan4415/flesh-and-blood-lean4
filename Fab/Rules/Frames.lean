@@ -466,9 +466,18 @@ def banishedPlayCandidates (s : GameState) : List ObjId :=
 def playCardCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
   s.zone (.player p .hand) ++ s.zone (.player p .arsenal) ++ banishedPlayCandidates s
 
+/-- Whether an active permission waives the printed resource cost of this banished card. -/
+def banishedZoneWaivesResources (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
+  s.activeEffects.any fun effect =>
+    effect.controller == p && effect.target == .player p && !effect.waitsForNextTurn &&
+      match effect.op with
+      | .waiveBanishedZoneResources owner filter =>
+        (s.faceUpBanishedContents owner).contains id && matchesPublicCombatCard s filter id
+      | _ => false
+
 /-- A face-up banished card needs an applicable origin permission (CR 5.1.1a). -/
 def hasBanishedPlayPermission (s : GameState) (p : PlayerId) (id : ObjId)
-    (asInstant : Bool := false) : Bool :=
+    (asInstant : Bool := false) (includeWaiver : Bool := true) : Bool :=
   let printed := !asInstant && (s.zone (.player p .banished)).contains id &&
     (s.characteristics id).any (fun chars => !chars.abilitiesLost) &&
     (s.objectFace? id).any fun face =>
@@ -493,7 +502,8 @@ def hasBanishedPlayPermission (s : GameState) (p : PlayerId) (id : ObjId)
         !asInstant && attack.all (fun source => ((s.combat.bind CombatChain.activeLink?).bind (·.attack)) == some source)
       | _ => false
   (banishedPlayCandidates s).contains id &&
-    (s.obj? id).any (fun obj => !obj.faceDown) && (printed || granted)
+    (s.obj? id).any (fun obj => !obj.faceDown) &&
+    (printed || granted || (includeWaiver && !asInstant && banishedZoneWaivesResources s p id))
 
 /-- Check Rune Gate using only face-up Runechants the acting player currently controls (CR 8.3.27). -/
 def canRuneGate (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
@@ -1221,7 +1231,7 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
   let discount := info.banishedResourceDiscount
   let printedLimit := card.bind fun c =>
     if c.front.xCostFactor > 0 && info.variableResources.isNone then
-      some (printedXLimit s p c discount info.fromBanished)
+      some (if info.waivesBaseResources then 0 else printedXLimit s p c discount info.fromBanished)
     else none
   let boostOffers := if !offerBoost then 0 else
     let granted := ((attackLayerFace? s layerId).filter (!·.2)).map (fun (attack, _) =>
@@ -1234,7 +1244,9 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
     min (printed + granted) (s.zone (.player p .deck)).length
   let permanentAlternatives := ((playEffect.map (·.permanentsInsteadOfResources)).getD []).filter
     fun (filter, count) => decide (0 < count ∧ count ≤ (permanentDestructionChoices s p filter).length)
-  if let some alternate := (s.layerMeta.get? layerId.n).bind (·.runeGateAlternative) then
+  if let some alternate := info.banishedWaiverAlternative then
+    .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.waiveBanishedResources alternate)
+  else if let some alternate := info.runeGateAlternative then
     .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.runeGate alternate)
   else if let some limit := printedLimit then
     .chooseVariableResources p layerId fromArsenal modeIdx cost limit false
@@ -1243,13 +1255,14 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
   else if (face.any (fun face => face.keywords.contains .beatChest)) &&
       hasMatchingCardInHand s p { minPower := some 6 } then
     .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.discardFromHand { minPower := some 6 })
-  else if !info.runeGated && !permanentAlternatives.isEmpty then
+  else if !info.runeGated && !info.waivesBaseResources && !permanentAlternatives.isEmpty then
     let alternate := (card.map fun definition =>
       modifiedCardPlayCost s p definition (banishedDiscount := discount) (replaceBaseResources := true)
         (fromBanished := info.fromBanished)).getD cost
     permanentResourcePaymentFrame p layerId fromArsenal modeIdx cost
       { alternate with actionPoints := cost.actionPoints } permanentAlternatives
-  else if playEffect.any (fun effect => effect.handCardInsteadOfResources || effect.banishHandInsteadOfResources) &&
+  else if !info.waivesBaseResources &&
+      playEffect.any (fun effect => effect.handCardInsteadOfResources || effect.banishHandInsteadOfResources) &&
       !(s.zone (.player p .hand)).isEmpty then
     let alternate := (card.map fun definition =>
       modifiedCardPlayCost s p definition (banishedDiscount := discount) (replaceBaseResources := true)
@@ -5847,7 +5860,10 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let mustGate := canGate && !hasBanishedPlayPermission s p id
       let gatedCost := selected.map fun card => timed (modifiedCardPlayCost s p card
         (replaceBaseResources := true) (baseCost := baseCost) (fromBanished := fromBanished))
-      let cost := if mustGate then gatedCost.getD (timed printedCost) else timed printedCost
+      let waiver := fromBanished && banishedZoneWaivesResources s p id
+      let mayWaive := waiver && hasBanishedPlayPermission s p id (includeWaiver := false)
+      let useWaiver := waiver && !mayWaive
+      let cost := if mustGate || useWaiver then gatedCost.getD (timed printedCost) else timed printedCost
       let modes := match selected with | some c => cardModeCount c | none => 0
       let isAtkCard := match selected with
         | some c => c.front.hasType .action && c.front.hasSubtype .attack
@@ -5868,7 +5884,9 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
             fromBanished
             fromHand
             faceUpFromArsenal
-            banishedResourceDiscount := if mustGate then 0 else discount
+            banishedResourceDiscount := if mustGate || useWaiver then 0 else discount
+            waivesBaseResources := useWaiver
+            banishedWaiverAlternative := if mayWaive then gatedCost else none
             runeGated := mustGate
             runeGateAlternative := if canGate && !mustGate then gatedCost else none }
         let s1 := { moved with layerMeta }
@@ -6080,15 +6098,20 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let total := match extra with
         | .resources n =>
           if !accept then cost
-          else match info.banishedResourceDiscount, s.cardDefOf? layerId with
-          | d + 1, some card =>
-            { modifiedCardPlayCost s p card n (d + 1) (fromBanished := info.fromBanished) with
-              actionPoints := cost.actionPoints }
-          | _, _ => { cost with resources := cost.resources + n }
+          else match s.cardDefOf? layerId with
+          | some card =>
+            if info.banishedResourceDiscount == 0 && !info.waivesBaseResources then
+              { cost with resources := cost.resources + n }
+            else
+              { modifiedCardPlayCost s p card n info.banishedResourceDiscount
+                  (replaceBaseResources := info.waivesBaseResources) (fromBanished := info.fromBanished) with
+                actionPoints := cost.actionPoints }
+          | none => { cost with resources := cost.resources + n }
         | .boost _ | .charge | .revealFromHand _ | .revealHandPower _ _ | .fusion _ | .discardFromHand _ | .banishFromHand _
         | .putHandCardOnDeckTop => cost
         | .handCardInsteadOfResources adjusted | .banishHandInsteadOfResources adjusted | .runeGate adjusted
-        | .permanentsInsteadOfResources adjusted _ _ _ => if accept then adjusted else cost
+        | .permanentsInsteadOfResources adjusted _ _ _ | .waiveBanishedResources adjusted =>
+          if accept then adjusted else cost
       let declared := match extra with
         | .resources _ => { info with payAdditionalResources := accept }
         | .boost _ => { info with boostsChosen := info.boostsChosen + if accept then 1 else 0 }
@@ -6104,6 +6127,11 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         | .banishHandInsteadOfResources _ => { info with payHandBanishInsteadOfResources := accept }
         | .permanentsInsteadOfResources _ filter count _ =>
           { info with permanentResourceAlternative := if accept then some (filter, count) else none }
+        | .waiveBanishedResources _ =>
+          { info with
+            banishedWaiverAlternative := none
+            waivesBaseResources := accept
+            banishedResourceDiscount := if accept then 0 else info.banishedResourceDiscount }
         | .runeGate _ =>
           { info with
             runeGateAlternative := none
@@ -6111,7 +6139,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
             banishedResourceDiscount := if accept then 0 else info.banishedResourceDiscount }
       let recorded := { s with layerMeta := s.layerMeta.insert layerId.n declared }
       let next := match extra with
-        | .runeGate _ => cardPaymentFrame recorded p layerId fromArsenal modeIdx total
+        | .runeGate _ | .waiveBanishedResources _ =>
+          cardPaymentFrame recorded p layerId fromArsenal modeIdx total
         | .permanentsInsteadOfResources adjusted filter count remaining =>
           if accept then
             .choosePermanentCost p layerId fromArsenal modeIdx total count
@@ -6133,7 +6162,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let total := match amount, s.cardDefOf? layerId with
         | some x, some card =>
           { modifiedCardPlayCost s p card (x * max 1 card.front.xCostFactor)
-              info.banishedResourceDiscount (fromBanished := info.fromBanished) with
+              info.banishedResourceDiscount (replaceBaseResources := info.waivesBaseResources)
+              (fromBanished := info.fromBanished) with
             actionPoints := cost.actionPoints }
         | _, _ => cost
       let chosen := { s with
@@ -6567,12 +6597,19 @@ def combatLinkResolutionTriggers (s : GameState) (link : ChainLink) : List (Pend
     | some chars, some face =>
       if chars.abilitiesLost || !(s.obj? id).any (fun obj => !obj.faceDown) then [] else
         let fromArsenal := link.attack == some id && link.playedFromArsenal
-        let abilities := face.abilities ++ grantedAttackAbilities s id
+        let attackAbilities := if link.attack == some id then
+          link.grantedAbilities ++ installedAttackTriggerGrants s id link.attacker else []
+        let abilities := face.abilities ++ grantedAttackAbilities s id ++ attackAbilities
         let abilities := matchingCardTriggers s id chars.controller fromArsenal abilities fun trigger condition =>
           trigger == .onChainLinkResolves &&
             condition.all (evalCondition s chars.controller id fromArsenal)
         abilities.map fun (trigger, once) =>
-          (trigger.bindDefendingHero link.defender, once)
+          let bound := trigger.bindDefendingHero link.defender
+          let bound := match bound.effect with
+            | .prim (.banishAllDefendingCards filter none) =>
+              { bound with effect := .prim (.banishAllDefendingCards filter (some link.linkId)) }
+            | _ => bound
+          (bound, once)
     | _, _ => []
 
 /-- Clear the invalid stack layer, then enter the normal Close Step (CR 7.7.2b). -/

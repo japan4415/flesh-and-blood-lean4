@@ -1026,7 +1026,11 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     have hface : s1.objectFace? = s2.objectFace? := funext (fun item => (h.cardDef_face item).2)
     have hsoul : ∀ other, s1.zone (.player other .soul) = s2.zone (.player other .soul) :=
       fun other => h.visibleZones _ (by simp [Zone.isSecretTo])
+    have hmatching (filter : CardFilter) :
+        matchesPublicCombatCard s1 filter id = matchesPublicCombatCard s2 filter id := by
+      simp only [matchesPublicCombatCard, hobj, hface, h.characteristics_eq] <;> rfl
     simp only [canPlayFromBanished, hasBanishedPlayPermission, canRuneGate, banishedPlayCandidates,
+      banishedZoneWaivesResources, hmatching,
       hb, hobj, hface, h.playerCount, hpublic,
       h.characteristics_eq, h.combat, h.activeEffects, h.controlledRunechants_eq, h.nonAttackActionsThisTurn,
       h.banishedSixPowerThisTurn, GameState.opposingSoulNonempty, h.turnOrder, GameState.lifeOf, h.turn,

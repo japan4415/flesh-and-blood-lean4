@@ -687,8 +687,35 @@ def MST_046 : CardDef := { zenSearch MST_046_meta with status := .full }
 /-- Zen, young. -/
 def MST_047 : CardDef := { zenSearch MST_047_meta with status := .full }
 
+/-- Stealth attacks banish action-card defenders, and the hero can borrow an opponent's blue banished cards. -/
+def nuuHero (base : CardDef) : CardDef :=
+  let stealth : CardFilter := { types := [.action], subtypes := [.attack], keywords := [.stealth] }
+  let banish := Effect.prim (.banishAllDefendingCards (some { types := [.action] }))
+  WTR.draftCard base [
+    .static_ none (.allMatching .controller stealth) (.grantTrigger .onChainLinkResolves none banish),
+    .activated .instant false { chi := 3 } [] none false {
+      body := .prim (.banishedCardEffect (.borrowFromOpponent { color := some .blue })) } ]
+
+/-- Nuu, Alluring Desire. -/
+def MST_001 : CardDef := { nuuHero MST_001_meta with status := .full }
+
+/-- The young Nuu shares the adult hero's two abilities. -/
+def MST_002 : CardDef := { nuuHero MST_002_meta with status := .full }
+
+/-- Spend a resource and destroy the equipment to create the indicated ephemeral card in hand. -/
+def assassinReactionEquipment (base : CardDef) (token : CardId) : CardDef :=
+  WTR.draftCard base [.activated .attackReaction false { resources := 1 } [{ cost := .destroySelf }]
+    none false { body := .prim (.createCard .controller token (.const 1) .hand) } ]
+
+/-- Arousing Wave creates Fang Strike at attack reaction timing. -/
+def MST_006 : CardDef := { assassinReactionEquipment MST_006_meta MST_024.id with status := .full }
+
+/-- Undertow Stilettos creates Slither at attack reaction timing. -/
+def MST_007 : CardDef := { assassinReactionEquipment MST_007_meta MST_023.id with status := .full }
+
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
+  MST_001, MST_002, MST_006, MST_007,
   MST_046, MST_047,
   MST_112_R, MST_113_Y, MST_114_B,
   MST_235_R,

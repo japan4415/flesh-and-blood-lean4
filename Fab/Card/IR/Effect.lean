@@ -853,6 +853,10 @@ inductive BanishedCardEffect where
   | concealChosen (choice : BanishedConcealChoice) (selected : List ObjId)
   /-- Give a chosen face-up card in banishment power or Go Again until end of turn. -/
   | grant (filter : CardFilter) (bonus : BanishedCardBonus) (chosen : Option ObjId := none)
+  /-- Look at one opponent's deck and let the controller play matching cards from their banishment. -/
+  | borrowFromOpponent (filter : CardFilter) (chosen : Option PlayerId := none)
+  /-- Grant the actual permission after the private deck choice has finished. -/
+  | allowZonePlay (owner : PlayerId) (filter : CardFilter)
 deriving DecidableEq, Repr
 
 /-- The deck cards that an instruction banishes and makes playable. -/
@@ -1302,7 +1306,7 @@ inductive Prim where
   /-- Banish the source attack and all defending cards on its hit link. -/
   | banishAttackAndDefendingCards (link : Option LinkId := none)
   /-- Banish every card still defending on the combat chain. -/
-  | banishAllDefendingCards
+  | banishAllDefendingCards (filter : Option CardFilter := none) (link : Option LinkId := none)
   /-- Destroy cards still defending the combat link that caused this hit. -/
   | destroyHitLinkDefenders (link : Option LinkId := none)
   /-- Banish the hit hero's top card and a chosen defender on the same link. -/

@@ -567,6 +567,8 @@ inductive OptionalPlayCost where
       (remaining : List (CardFilter × Nat))
   /-- Waive the card's base resource cost by declaring Rune Gate (CR 8.3.27). -/
   | runeGate (adjustedCost : AssetCost)
+  /-- Use a banished-zone play permission that waives base resources. -/
+  | waiveBanishedResources (adjustedCost : AssetCost)
 deriving DecidableEq, Repr
 
 /-- Check an X declaration. An optional cost can be declined without choosing a value. -/

@@ -290,6 +290,7 @@ import FabTest.GraveyardUpkeep
 import FabTest.ComboBanishment
 import FabTest.PreparedAttackPayoffs
 import FabTest.OpposingBanishedPlays
+import FabTest.MistveilHeroBanishment
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
