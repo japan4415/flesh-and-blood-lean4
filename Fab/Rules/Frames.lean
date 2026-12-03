@@ -6139,7 +6139,9 @@ end
 /-- Record the activation in the turn histories once its costs have been paid. -/
 def recordPaidActivationUse (s committed : GameState) (p : PlayerId) (payment : ActivationPayment) : GameState :=
   let newUses := payment.extraBowUse.toList.map fun (grant, index) => (payment.source, grant, index)
-  let cannon := (s.characteristics payment.source).any (·.subtypes.contains .cannon)
+  let characteristics := s.characteristics payment.source
+  let cannon := characteristics.any (·.subtypes.contains .cannon)
+  let weapon := characteristics.any (·.types.contains .weapon)
   let paid := registerDelayedEffect committed p payment.source .combatClose (.prim (.destroy .self_))
     (if payment.destroySourceOnCombatClose then 1 else 0)
   {
@@ -6148,7 +6150,9 @@ def recordPaidActivationUse (s committed : GameState) (p : PlayerId) (payment : 
       insertUnique p committed.heroAbilityActivatedThisTurn else committed.heroAbilityActivatedThisTurn
     extraBowActivationsUsed := newUses ++ committed.extraBowActivationsUsed
     cannonActivatedThisTurn := if cannon then insertUnique p committed.cannonActivatedThisTurn
-      else committed.cannonActivatedThisTurn }
+      else committed.cannonActivatedThisTurn
+    weaponActivatedThisTurn := if weapon then insertUnique p committed.weaponActivatedThisTurn
+      else committed.weaponActivatedThisTurn }
 
 /-- Complete payment bookkeeping and put the ability or attack on the stack. -/
 def finalizePaidActivation (s paidSource paid : GameState) (p : PlayerId) (layerId : ObjId)
@@ -8513,6 +8517,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       weaponHitsThisTurn := []
       weaponAttacksThisTurn := []
       cannonActivatedThisTurn := []
+      weaponActivatedThisTurn := []
       stoleGoldThisTurn := []
       weaponSourcesAttackedThisTurn := []
       weaponAttackHitsThisTurn := []

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **479 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **477 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -432,7 +432,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 |---|---|---|---|
 | `PEN_015` | PEN015 | Shield Beater | `todo` |
 | `PEN_032` | PEN032 | Dyed Silk Sleeves | `todo` |
-| `PEN_043` | PEN043 | Templar Spellbane | `todo` |
 | `PEN_058` | PEN058 | mBrio Base Vizier | `todo` |
 | `PEN_078` | PEN078 | Farflight Longbow | `todo` |
 | `PEN_079` | PEN079 | Concealed Nerve Gas | `todo` |
@@ -468,7 +467,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_141_R` | PEN141 | Lobotomy | `todo` |
 | `PEN_143_R` | PEN143 | Mist Hunter | `todo` |
 | `PEN_157_Y` | PEN157 | Bubba-Lubba, Run Aground | `todo` |
-| `PEN_166_Y` | PEN166 | Shallow Water Shark Harpoon | `todo` |
 | `PEN_169_R` | PEN169 | Cheating Scoundrel | `todo` |
 | `PEN_177_Y` | PEN177 | Herald of Victoria | `todo` |
 | `PEN_182_Y` | PEN182 | Blessing of Themis | `todo` |

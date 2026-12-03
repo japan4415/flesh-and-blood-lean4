@@ -624,3 +624,4 @@ import FabTest.SenseWeakness
 import FabTest.OmensPlayTriggers
 import FabTest.EvoSearches
 import FabTest.TigrineReflex
+import FabTest.WeaponActivationRewards

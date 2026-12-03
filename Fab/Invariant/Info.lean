@@ -268,6 +268,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   weaponAttacksThisTurn : s1.weaponAttacksThisTurn = s2.weaponAttacksThisTurn
   /-- Paid Cannon activations are public. -/
   cannonActivatedThisTurn : s1.cannonActivatedThisTurn = s2.cannonActivatedThisTurn
+  /-- Public history of paid weapon activations agrees. -/
+  weaponActivatedThisTurn : s1.weaponActivatedThisTurn = s2.weaponActivatedThisTurn
   /-- Actual Gold thefts are public turn history. -/
   stoleGoldThisTurn : s1.stoleGoldThisTurn = s2.stoleGoldThisTurn
   /-- Same history of actual attacks by each weapon object. -/
@@ -2057,7 +2059,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
       attacksThisTurn := rfl, attackNamesThisTurn := rfl, attackSupertypesThisTurn := rfl, attackKeywordsThisTurn := rfl,
       weaponAttacksThisTurn := rfl,
-      cannonActivatedThisTurn := rfl, stoleGoldThisTurn := rfl,
+      cannonActivatedThisTurn := rfl, weaponActivatedThisTurn := rfl, stoleGoldThisTurn := rfl,
       weaponSourcesAttackedThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
@@ -2183,7 +2185,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
       attacksThisTurn := rfl, attackNamesThisTurn := rfl, attackSupertypesThisTurn := rfl, attackKeywordsThisTurn := rfl,
       weaponAttacksThisTurn := rfl,
-      cannonActivatedThisTurn := rfl, stoleGoldThisTurn := rfl,
+      cannonActivatedThisTurn := rfl, weaponActivatedThisTurn := rfl, stoleGoldThisTurn := rfl,
       weaponSourcesAttackedThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,

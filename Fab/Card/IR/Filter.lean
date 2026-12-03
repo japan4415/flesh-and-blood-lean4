@@ -870,6 +870,8 @@ inductive Condition where
   | crankedThisTurn
   /-- A player has completed payment for a Cannon activation in the current turn. -/
   | activatedCannonThisTurn
+  /-- The controller has paid for an activated ability from a weapon this turn. -/
+  | activatedWeaponThisTurn
   /-- The hero who controls the active attack has the indicated supertype. -/
   | activeAttackerSupertype (supertype : Supertype)
 deriving DecidableEq, Repr

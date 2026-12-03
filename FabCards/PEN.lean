@@ -1083,6 +1083,21 @@ def PEN_094 : CardDef :=
       none false { body := .prim (.preventNextDamage .controller (.const 1) .thisTurn (some .arcane)) } ]
     with status := .full }
 
+/-- Templar Spellbane's arcane shield is larger after any paid weapon activation this turn. -/
+def PEN_043 : CardDef :=
+  let shield (amount : Int) := Effect.prim (.preventNextDamage .controller (.const amount) .thisTurn (some .arcane))
+  { WTR.draftCard PEN_043_meta [
+      .activated .instant false {} [{ cost := .destroySelf }] none false {
+        body := .ifThen .activatedWeaponThisTurn (shield 2) (shield 1) } ]
+    with status := .full }
+
+/-- Shallow Water Shark Harpoon rewards an actual arsenal destruction after activating a Cannon. -/
+def PEN_166_Y : CardDef :=
+  { WTR.draftCard PEN_166_Y_meta [
+      .triggered .onHitHero false none (some .activatedCannonThisTurn) {
+        body := .prim (.destroyOneArsenal .defendingHero none (some DYN.DYN_243.id)) } ]
+    with status := .full }
+
 /-- Carrion Crown draws after paying both the Ally discard and the destruction. -/
 def PEN_152 : CardDef :=
   { WTR.draftCard PEN_152_meta [
@@ -1549,7 +1564,7 @@ def penCards : List CardDef :=
   let overrides := [
   PEN_017, PEN_021_B, PEN_060, PEN_264_B,
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
-  PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_035_R, PEN_050_B, PEN_062_R, PEN_063_B, PEN_064_R, PEN_065_R, PEN_067_B, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
+  PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_035_R, PEN_043, PEN_050_B, PEN_062_R, PEN_063_B, PEN_064_R, PEN_065_R, PEN_067_B, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_166_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_287, PEN_288, PEN_316, PEN_317,
   PEN_226_B, PEN_227, PEN_229_B, PEN_230_B, PEN_299,
