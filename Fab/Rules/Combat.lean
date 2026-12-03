@@ -539,11 +539,14 @@ def linkHasDefenderWithPowerAtLeast (s : GameState) (link : ChainLink) (power : 
   link.defending.any fun id => (s.zone .combatChain).contains id &&
     (objEffectivePower s id).any (fun defender => decide (power ≤ clampNonNeg defender))
 
+/-- Live base power of this attack, falling back to its captured base power. -/
+def linkBasePower (s : GameState) (link : ChainLink) : Int :=
+  let live := (link.attackSource.or link.attack).bind s.characteristics
+  (live.map (·.basePower.getD 0)).getD (link.attackLki.power.getD 0)
+
 /-- Compare an attack power calculation with the live base power or the last known base power. -/
 def linkPowerAboveBase (s : GameState) (link : ChainLink) (power : Nat) : Bool :=
-  let live := (link.attackSource.or link.attack).bind s.characteristics
-  let base := (live.map (·.basePower.getD 0)).getD (link.attackLki.power.getD 0)
-  Int.ofNat power > base
+  Int.ofNat power > linkBasePower s link
 
 /-- Check whether this attack has a keyword grant that depends on its power exceeding its base. -/
 def linkGrantsKeywordAboveBase (s : GameState) (link : ChainLink) (keyword : KeywordInst) : Bool :=
@@ -793,7 +796,12 @@ def linkAllowsDefender (s : GameState) (link : ChainLink) (id : ObjId) : Bool :=
   let countLinks (_ : Unit) := ((s.combat.map (·.links)).getD []).countP fun current =>
     let source := current.attackSource.or current.attack
     ((source.bind s.characteristics).map (·.controller)).getD current.attackLki.controller == link.attacker
-  abilities.all fun
+  let defenderAllows :=
+    if defender.any (·.abilitiesLost) then true else
+    (s.objectFace? id).all fun face => face.abilities.all fun
+      | .static_ none .self_ (.onlyDefendAttackBasePowerAtMost maximum) => decide (linkBasePower s link ≤ maximum)
+      | _ => true
+  defenderAllows && abilities.all fun
     | .static_ none .self_ (.forbidDefendingSubtype subtype) =>
       !defender.any (fun chars => chars.subtypes.contains subtype)
     | .static_ none .self_ (.onlyActionDefenders attackCards) =>

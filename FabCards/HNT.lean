@@ -954,8 +954,26 @@ def HNT_256_Y : CardDef :=
   { WTR.draftCard HNT_256_Y_meta [.triggered .onFirstArcaneDamageThisTurn false none none {
     body := .prim (.gainLife .controller (.const 1)) }] with status := .full }
 
+/-- Outed is unavailable while its player is marked and rewards attacking a marked hero. -/
+def HNT_235_R : CardDef :=
+  let base := HNT_235_R_meta
+  let card := WTR.draftCard base [.static_ (some .attackingMarkedHero) .self_ (.addPower (.const 1))]
+  { card with front := { card.front with playRequirement := some .unmarked }, status := .full }
+
+/-- Put in Context can defend only attacks with no more than three base power. -/
+def HNT_238_B : CardDef :=
+  { WTR.draftCard HNT_238_B_meta [.static_ none .self_ (.onlyDefendAttackBasePowerAtMost 3)]
+    with status := .full }
+
+/-- Nip at the Heels targets the active attack using its base power. -/
+def HNT_239_B : CardDef :=
+  { WTR.draftCard HNT_239_B_meta [] (some {
+    targets := [{ kind := .anyAttack, filter := { maxPower := some 3 } }]
+    body := .grant (.obj (.slot 0)) (.addPower (.const 1)) .thisChainLink }) with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_235_R, HNT_238_B, HNT_239_B,
   HNT_222_R, HNT_230_R, HNT_256_Y,
   HNT_052_R, HNT_161_R, HNT_162_R, HNT_165_R, HNT_191_R, HNT_214_R,
   HNT_163_R,

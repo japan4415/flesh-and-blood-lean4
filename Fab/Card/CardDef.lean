@@ -78,6 +78,8 @@ inductive PlayRequirement where
   | activeLinkDefender (filter : CardFilter)
   /-- The player has already made a wager on the active chain link. -/
   | wageredOnActiveLink
+  /-- The announcing player must be unmarked. -/
+  | unmarked
 deriving DecidableEq, Repr
 
 /-- Printed conditions that grant an action card instant timing (CR 8.1.1d). -/
