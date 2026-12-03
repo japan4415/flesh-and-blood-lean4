@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,277 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,274 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -45,8 +45,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 |---|---|---|---|
 | `UPR_004` | UPR004 | Silken Form | `todo` |
 | `UPR_005_R` | UPR005 | Burn Them All | `todo` |
-| `UPR_006_R` | UPR006 | Invoke Dracona Optimai | `todo` |
-| `UPR_007_R` | UPR007 | Invoke Tomeltai | `todo` |
 | `UPR_009_R` | UPR009 | Invoke Azvolai | `todo` |
 | `UPR_013_R` | UPR013 | Invoke Nekria | `todo` |
 | `UPR_044` | UPR044 | Fai, Rising Rebellion | `todo` |
@@ -57,7 +55,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_087_R` | UPR087 | Liquefy | `todo` |
 | `UPR_090_R` | UPR090 | Red Hot | `todo` |
 | `UPR_091_R` | UPR091 | Rise Up | `todo` |
-| `UPR_099_R` | UPR099 | Searing Touch | `todo` |
 | `UPR_106_R` | UPR106 | Sigil of Permafrost | `todo` |
 | `UPR_107_Y` | UPR107 | Sigil of Permafrost | `todo` |
 | `UPR_108_B` | UPR108 | Sigil of Permafrost | `todo` |

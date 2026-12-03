@@ -2532,6 +2532,10 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .prim (.inspectAndDiscardFromHand (.seated p) filter draw)
   | .prim (.inspectAndBottomHandCardThenDraw .defendingHero) =>
     .prim (.inspectAndBottomHandCardThenDraw (.seated p))
+  | .prim (.revealDeckTop (.rewardCount count filter (.damageHeroOrAlly .defendingHero multiplier))) =>
+    .prim (.revealDeckTop (.rewardCount count filter (.damageHeroOrAlly (.seated p) multiplier)))
+  | .prim (.revealDeckTop (.rewardCount count filter (.weakenEquipment .defendingHero))) =>
+    .prim (.revealDeckTop (.rewardCount count filter (.weakenEquipment (.seated p))))
   | .prim (.revealDeckTop (.banishFromHandOnMatch .defendingHero filter)) =>
     .prim (.revealDeckTop (.banishFromHandOnMatch (.seated p) filter))
   | .prim (.revealHand .defendingHero) => .prim (.revealHand (.seated p))

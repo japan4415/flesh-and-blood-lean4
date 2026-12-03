@@ -109,6 +109,9 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     | .grantDefenseOrBottom _ amount => decide (0 < amount)
     | .keepOrBottom p _ => p.wfBool numSlots
     | .banishFromHandOnMatch owner _ => owner.wfBool numSlots
+    | .rewardCount count _ (.damageHeroOrAlly hero multiplier) =>
+      count > 0 && hero.wfBool numSlots && multiplier > 0
+    | .rewardCount count _ (.weakenEquipment hero) => count > 0 && hero.wfBool numSlots
     | _ => true
   | .resolveFragment _ | .resolveDecay => false
   | .weaponAttack | .allyAttack => true

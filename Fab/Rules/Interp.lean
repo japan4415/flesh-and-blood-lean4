@@ -350,6 +350,9 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     Condition → Bool
   | .always => true
   | .attackMatchesAtStart filter => (s.objectFace? src).any (cardFaceMatches filter)
+  | .declaredDefenseAtMost target limit =>
+    (s.locate target).any Zone.isArena &&
+      ((s.characteristics target).bind (·.defense)).any (fun defense => defense ≤ limit)
   | .playedFromArsenal => fromArsenal
   | .hasDestructionChoice filter => !(permanentDestructionChoices s ctrl filter).isEmpty
   | .controlledPermanentCountGe filter minimum =>
@@ -1698,6 +1701,16 @@ def destructionCandidates (s : GameState) (filter : CardFilter) : List ObjId :=
 def arenaEquipment (s : GameState) : List ObjId :=
   ((activationArenaZones s).flatMap s.zone).eraseDups.filter fun id =>
     (s.obj? id).any (!·.faceDown) && (s.characteristics id).any (·.types.contains .equipment)
+
+/-- Mandatory equipment choices for putting on defense counters and checking the new value. -/
+def weakenEquipmentChoices (s : GameState) (player : PlayerId) (count : Nat) : List Effect :=
+  if count == 0 then [] else
+  (arenaEquipment s).filterMap fun id =>
+    if (s.characteristics id).any (·.controller == player) then
+      some (Effect.seqL [
+        .prim (.addCounter (.declared id) .minusOneDefense (.const (Int.ofNat count))),
+        .ifThen (.declaredDefenseAtMost id 0) (.prim (.destroy (.declared id))) .nop ])
+    else none
 
 /-- Register a rule restriction on the specified arena object. -/
 def addEquipmentRestriction (s : GameState) (controller : PlayerId) (source target : ObjId)
@@ -4483,6 +4496,30 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
             | none => Effect.prim (.dealDamage .generic (.seated link.attacker) (.const amount))
           else [.prim (.putChosenDeckCardsOnBottom .controller [id])]
         (s, [.revealed ctrl id card.id], [.run ctrl src false env effects])
+    | .rewardCount count filter reward =>
+      let cards := ((s.zone (.player ctrl .deck)).take count).filterMap fun id =>
+        (s.cardDefOf? id).map (id, ·)
+      let matching := cards.countP fun (id, _) => (s.objectFace? id).any (cardFaceMatches filter)
+      let choices := if matching == 0 then [] else
+        match reward with
+        | .damageHeroOrAlly owner multiplier =>
+          let hero := evalPlayerRef s ctrl owner
+          let amount := NumExpr.const (Int.ofNat (matching * multiplier))
+          let allies := ((activationArenaZones s).flatMap s.zone).eraseDups.filterMap fun id =>
+            if (livingPermanent? s id).any (·.1 == hero) &&
+                (s.characteristics id).any (·.subtypes.contains .ally) then
+              some (Effect.prim (.dealDamageToLiving .arcane (.declared id) amount))
+            else none
+          let heroDamage := if (livingPlayers s).contains hero then
+              [Effect.prim (.dealDamage .arcane (.seated hero) amount)] else []
+          heroDamage ++ allies
+        | .weakenEquipment owner => weakenEquipmentChoices s (evalPlayerRef s ctrl owner) matching
+      let reveals := cards.map fun (id, card) => Event.revealed ctrl id card.id
+      let body := match choices with
+        | [] => []
+        | [only] => [Frame.run ctrl src false env [only]]
+        | _ => [Frame.chooseModal ctrl src false env choices]
+      (s, reveals, body)
     | .banishFromHandOnMatch owner filter =>
       match revealedDeckTop s ctrl with
       | none => (s, [], [])
@@ -6520,6 +6557,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | damageAndBanish _ _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | rewardCount _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | rewardDamageDealt _ | loadArrowAndDestroySource | damageAttackerOrBottom _ _ | banishFromHandOnMatch _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | permitBanishedAction _ =>
@@ -7668,6 +7706,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
     | damageAndBanish _ _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
+    | rewardCount _ _ _ => exact ⟨rfl, rfl, id⟩
     | rewardDamageDealt _ | loadArrowAndDestroySource | damageAttackerOrBottom _ _ | banishFromHandOnMatch _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | permitBanishedAction _ =>

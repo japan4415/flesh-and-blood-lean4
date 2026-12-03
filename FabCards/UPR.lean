@@ -509,6 +509,12 @@ def UPR_098_R : CardDef :=
     .static_ (some (.chainLinkAtLeast 4)) .self_ (.addPower (.const 3))
     ] with status := .full }
 
+/-- Searing Touch deals damage to a living target when it attacks as the fourth or later link. -/
+def UPR_099_R : CardDef :=
+  { WTR.draftCard UPR_099_R_meta [.triggered .onAttack false none (some (.chainLinkAtLeast 4)) {
+      targets := [{ kind := .livingCard }]
+      body := .prim (.dealDamageToLiving .generic (.slot 0) (.const 2)) } ] with status := .full }
+
 /-- Dromai rewards red pitches and enables Go Again for her Dragon attacks after a red card play. -/
 def ashArtist (base : CardDef) : CardDef :=
   WTR.draftCard base [
@@ -567,6 +573,20 @@ def invokeDragon (base : CardDef) (abilities : List Ability) : CardDef :=
         targets := [{ kind := .permanent .controller, filter := ash }]
         body := .prim (.transform (.invocation ash (.slot 0))) } }
     back := base.back.map (fun face => { face with abilities }) }
+
+/-- Dracona Optimai reveals three cards and deals arcane damage for each red card. -/
+def UPR_006_R : CardDef :=
+  { invokeDragon UPR_006_R_meta [
+      .triggered .onAttackHero false none none {
+        body := .prim (.revealDeckTop (.rewardCount 3 { color := some .red } (.damageHeroOrAlly .defendingHero 2))) } ]
+    with status := .full }
+
+/-- Tomeltai reveals two cards and weakens the attacked hero's equipment for each red card. -/
+def UPR_007_R : CardDef :=
+  { invokeDragon UPR_007_R_meta [
+      .triggered .onAttackHero false none none {
+        body := .prim (.revealDeckTop (.rewardCount 2 { color := some .red } (.weakenEquipment .defendingHero))) } ]
+    with status := .full }
 
 /-- Invoke Dominia, whose hero attack can banish a card after a matching reveal. -/
 def UPR_008_R : CardDef :=
@@ -971,9 +991,10 @@ def overrides : List CardDef :=
   UPR_085, UPR_167, UPR_162_R, UPR_163_Y, UPR_164_B, UPR_197_R, UPR_198_Y, UPR_199_B,
   UPR_165,
   UPR_155_R, UPR_156_Y, UPR_157_B,
-  UPR_000_R, UPR_088_R,
+  UPR_000_R, UPR_088_R, UPR_099_R,
   UPR_043, UPR_018_R, UPR_019_Y, UPR_020_B, UPR_024_R, UPR_025_Y, UPR_026_B, UPR_033_R, UPR_034_Y, UPR_035_B,
-  UPR_001, UPR_002, UPR_003, UPR_008_R, UPR_010_R, UPR_011_R, UPR_012_R, UPR_014_R, UPR_015_R,
+  UPR_001, UPR_002, UPR_003, UPR_006_R, UPR_007_R, UPR_008_R, UPR_010_R, UPR_011_R, UPR_012_R,
+  UPR_014_R, UPR_015_R,
   UPR_016_R, UPR_017_R,
   UPR_036_R, UPR_037_Y, UPR_038_B, UPR_049_R, UPR_060_R, UPR_061_Y, UPR_062_B,
   UPR_092_R, UPR_093_R, UPR_098_R,
