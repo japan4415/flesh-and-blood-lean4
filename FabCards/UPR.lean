@@ -1021,10 +1021,17 @@ def UPR_189_Y : CardDef :=
   { WTR.draftCard UPR_189_Y_meta [.triggered (.onChainCloseDefendingPowerAtMost 2) false none none {
     body := .prim (.draw .controller (.const 1)) }] with status := .full }
 
+/-- Fog Down applies to all non-attack action cards until this aura leaves the arena. -/
+def UPR_190_Y : CardDef :=
+  { WTR.draftCard UPR_190_Y_meta [
+    .static_ none .self_ .denyNonAttackActionGoAgain,
+    .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) } ]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
-  UPR_004, UPR_013_R, UPR_189_Y,
+  UPR_004, UPR_013_R, UPR_189_Y, UPR_190_Y,
   UPR_161_R,
   UPR_048_R, UPR_091_R, UPR_159,
   UPR_102,

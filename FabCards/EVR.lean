@@ -965,10 +965,15 @@ def EVR_142_B : CardDef :=
       .static_ none .self_ (.suppressPhantasmOnFirstAttackSupertype (.class_ .illusionist)) ]
     with status := .full }
 
+/-- Pierce Reality gives the first Illusionist attack action its bonus while this aura is active. -/
+def EVR_143_B : CardDef :=
+  { WTR.draftCard EVR_143_B_meta [
+    .static_ none .self_ (.firstAttackActionOfSupertypePower (.class_ .illusionist) 2) ] with status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
-  EVR_142_B,
+  EVR_142_B, EVR_143_B,
   EVR_033_R, EVR_034_Y, EVR_035_B,
   EVR_173_R, EVR_174_Y, EVR_175_B,
   EVR_104_R,

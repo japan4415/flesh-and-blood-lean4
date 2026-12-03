@@ -2038,6 +2038,10 @@ inductive ContinuousMod where
   | playWateryGraveAfterColor (color : ColorStrip)
   /-- The controller's first paid Watery Grave card from the graveyard each turn gains Go Again. -/
   | firstWateryGravePlayGoAgain
+  /-- The first matching attack action card played each turn has a live power bonus. -/
+  | firstAttackActionOfSupertypePower (supertype : Supertype) (amount : Int)
+  /-- Non-attack action cards cannot have Go Again while this permanent is in the arena. -/
+  | denyNonAttackActionGoAgain
   /-- The affected weapon may be used twice during the turn. -/
   | allowSecondWeaponAttack
   /-- Matching auras are weapons in this source's controller's action phase. -/

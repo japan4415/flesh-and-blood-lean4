@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **863 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **861 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -24,7 +24,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_137` | EVR137 | Crown of Reflection | `todo` |
 | `EVR_138_R` | EVR138 | Fractal Replication | `todo` |
 | `EVR_139_R` | EVR139 | Miraging Metamorph | `todo` |
-| `EVR_143_B` | EVR143 | Pierce Reality | `todo` |
 | `EVR_158_B` | EVR158 | Cash Out | `todo` |
 | `EVR_159_R` | EVR159 | Knick Knack Bric-a-brac | `todo` |
 | `EVR_161_R` | EVR161 | Life of the Party | `todo` |
@@ -69,7 +68,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_180_Y` | UPR180 | Singe | `todo` |
 | `UPR_181_B` | UPR181 | Singe | `todo` |
 | `UPR_187_R` | UPR187 | Erase Face | `todo` |
-| `UPR_190_Y` | UPR190 | Fog Down | `todo` |
 | `UPR_225` | UPR225 | Dragons of Legend | `todo` |
 
 ## DYN

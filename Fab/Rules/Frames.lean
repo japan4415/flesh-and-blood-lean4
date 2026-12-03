@@ -4367,7 +4367,9 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       (fun face => face.names.map (p, ·)) ++ s.cardNamesPlayedThisTurn
     cardColorsPlayedThisTurn := color.toList.map (fun c => (p, c, layerId)) ++ s.cardColorsPlayedThisTurn
     cardPlaysThisTurn := (face.toList.map (fun chars =>
-      { player := p, object := layerId, types := chars.types, supertypes := chars.supertypes })) ++ s.cardPlaysThisTurn
+      {
+        player := p, object := layerId, types := chars.types, subtypes := chars.subtypes
+        supertypes := chars.supertypes })) ++ s.cardPlaysThisTurn
     pending := flush ++ (.priority p 0 :: rest) }
 
 /-- The actual outcome of one or more declared Boost costs. -/
