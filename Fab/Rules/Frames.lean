@@ -2887,8 +2887,11 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .prim (.tapHeroOrPermanent (.seated p) filter selected)
   | .prim (.tapCards (.heroesAndAllies (some .defendingHero))) =>
     .prim (.tapCards (.heroesAndAllies (some (.seated p))))
-  | .destroyDeckTop player filter reward =>
-    .destroyDeckTop (if player == .defendingHero then .seated p else player) filter (reward.bindDefendingHero p)
+  | .prim (.lookAtDeckTop .defendingHero .look) =>
+    .prim (.lookAtDeckTop (.seated p) .look)
+  | .destroyDeckTop player filter reward onlyIfMatching =>
+    .destroyDeckTop (if player == .defendingHero then .seated p else player)
+      filter (reward.bindDefendingHero p) onlyIfMatching
   | .prim (.destroyItemsForDamage .defendingHero selected confirmed) =>
     .prim (.destroyItemsForDamage (.seated p) selected confirmed)
   | .prim (.destroyOneArsenal .defendingHero filter) => .prim (.destroyOneArsenal (.seated p) filter)

@@ -554,6 +554,7 @@ import FabTest.WeaponReactionValues
 import FabTest.ShoveOff
 import FabTest.RecoveryAndCharge
 import FabTest.SwordHitRewards
+import FabTest.DeckLookAndDefenseDiscard
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments
