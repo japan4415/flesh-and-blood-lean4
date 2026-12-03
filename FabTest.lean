@@ -286,6 +286,7 @@ import FabTest.AttackAndDefenseRewards
 import FabTest.BanishedCardChoices
 import FabTest.DraconicAndLightSupport
 import FabTest.TurnAuraPayoffs
+import FabTest.GraveyardUpkeep
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

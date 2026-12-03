@@ -2,6 +2,7 @@ module
 
 public import FabCards.OMN.Meta
 public import FabCards.DTD
+public import FabCards.HNT
 public import FabCards.UPR
 public import FabCards.ARC
 public import FabCards.DYN
@@ -786,9 +787,19 @@ def OMN_240_Y : CardDef :=
 def OMN_244_Y : CardDef :=
   { DTD.soulEntryBlessing OMN_244_Y_meta (.prim (.gainLife .controller (.const 1))) with status := .full }
 
+/-- Draco Fire prepares the next Draconic attack or generates a resource from a named graveyard pair. -/
+def OMN_245_R : CardDef :=
+  let draconic : CardFilter := { supertypes := [.talent .draconic] }
+  { WTR.draftCard OMN_245_R_meta [
+    HNT.banishNamedPairAtUpkeep "Draco Fire" (.prim (.gainResource .controller (.const 1))) ]
+    (some { body := .seqL [
+      .grant (.nextAttack draconic) (.addPower (.const 2)) .thisTurn,
+      .grant (.nextAttack draconic) (.modifyCost (-1)) .thisTurn ] }) with status := .full }
+
 /-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
+  OMN_245_R,
   OMN_244_Y,
   OMN_051_R, OMN_053_Y, OMN_054_Y, OMN_055_Y, OMN_071_R, OMN_072_Y, OMN_073_B, OMN_074_R, OMN_075_Y, OMN_076_B,
   OMN_127_R, OMN_128_Y, OMN_129_B, OMN_130_Y, OMN_131_Y, OMN_132_Y,

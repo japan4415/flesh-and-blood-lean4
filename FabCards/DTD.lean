@@ -731,8 +731,21 @@ def soulEntryBlessing (base : CardDef) (reward : Effect) : CardDef :=
     .triggered .onCardEnteredSoul false none none { body := reward },
     .triggered .onStartOfTurn false none none { body := .prim (.moveCard .self_ .soul .top false) } ]
 
+/-- Hell Hammer banishes itself after the combat chain on which it attacked closes. -/
+def DTD_105 : CardDef :=
+  { WTR.draftCard DTD_105_meta [
+    .activated .action true { resources := 2, actionPoints := 1 } [] none false { body := .prim .weaponAttack },
+    .triggered .onChainClose false none (some .sourceAttackedOnThisChain) { body := .prim (.banish .self_ false) } ]
+    with status := .full }
+
+/-- Slithering Shadowpede can be played from banishment on the turn it was banished from hand. -/
+def DTD_109_R : CardDef :=
+  { WTR.draftCard DTD_109_R_meta [
+    .static_ (some .sourceBanishedFromHandThisTurn) .self_ .playableFromBanished ] with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  DTD_105, DTD_109_R,
   DTD_088_R, DTD_089_Y, DTD_090_B, DTD_100_R, DTD_101_Y, DTD_102_B,
   DTD_172_R, DTD_173_Y, DTD_174_B, DTD_187_R, DTD_188_Y, DTD_189_B, DTD_190_R, DTD_191_Y, DTD_192_B,
   DTD_082_R, DTD_083_Y, DTD_084_B,

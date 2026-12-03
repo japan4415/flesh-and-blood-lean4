@@ -138,8 +138,12 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
       let counters := inherited ++ entry
       let reset := o.resetOnZoneChange ⟨s.nextTimestamp⟩ faceDown
       let revertInvocation := !dst.isArena && dst != .stack && invocation.isSome
+      let banishedFromHand := match src, dst with
+        | .player _ .hand, .player _ .banished => some s.turn
+        | _, _ => none
       let o' := { reset with
         controller
+        banishedFromHandOnTurn := banishedFromHand
         faceState := if back.isSome then .back else if revertInvocation then .front else reset.faceState
         life := if back.isSome || revertInvocation then none else reset.life }.withEntryCounters counters
       let banishedThisTurn := match dst with

@@ -868,8 +868,23 @@ def HNT_249_B : CardDef :=
         .grant .self_ (.grantKeyword .goAgain) .thisChainLink ] }]
     with status := .full }
 
+/-- An upkeep trigger may banish two separate graveyard cards with the printed name. -/
+def banishNamedPairAtUpkeep (name : String) (reward : Effect) : Ability :=
+  let filter : CardFilter := { nameIn := [name] }
+  let second := Effect.banishChosen .controller .graveyard false .any reward .nop filter
+  let first := Effect.banishChosen .controller .graveyard false .any second .nop filter
+  .triggered .onStartOfTurnInGraveyard false none none {
+    body := .ifThen (.zoneCountGe .controller .graveyard filter 2) (.may first .nop) .nop }
+
+/-- Loyalty Beyond the Grave trades two named graveyard cards for a draw. -/
+def HNT_150_R : CardDef :=
+  { WTR.draftCard HNT_150_R_meta [
+    banishNamedPairAtUpkeep "Loyalty Beyond the Grave" (.prim (.draw .controller (.const 1))) ]
+    with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_150_R,
   HNT_249_B,
   HNT_251_B,
   HNT_240_B,

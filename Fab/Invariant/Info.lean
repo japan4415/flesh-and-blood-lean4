@@ -1027,7 +1027,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
       fun other => h.visibleZones _ (by simp [Zone.isSecretTo])
     simp only [canPlayFromBanished, hasBanishedPlayPermission, canRuneGate, hb, hobj, hface,
       h.characteristics_eq, h.combat, h.activeEffects, h.controlledRunechants_eq, h.nonAttackActionsThisTurn,
-      h.banishedSixPowerThisTurn, GameState.opposingSoulNonempty, h.turnOrder, GameState.lifeOf,
+      h.banishedSixPowerThisTurn, GameState.opposingSoulNonempty, h.turnOrder, GameState.lifeOf, h.turn,
       h.heroLife, hsoul] <;> rfl
   have hs : s1.zone .stack = s2.zone .stack := h.visibleZones _ rfl
   have hp : s1.poolOf p = s2.poolOf p := by simp [GameState.poolOf, h.pools]
@@ -1268,6 +1268,14 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   have hgraveTarget (spec : TargetSpec) (id : ObjId) :
       matchesActivationGraveyardTarget s1 p spec id = matchesActivationGraveyardTarget s2 p spec id := by
     simp only [matchesActivationGraveyardTarget, hgrave, hobjects, hfaces]
+  have hpublicMatch (filter : CardFilter) (id : ObjId) :
+      matchesPublicCombatCard s1 filter id (includeTokens := true) =
+        matchesPublicCombatCard s2 filter id (includeTokens := true) := by
+    simp only [matchesPublicCombatCard, hobjects, hfaces, h.characteristics_eq]
+  have hattackDefenders (filter : CardFilter) :
+      combatCardTargetCandidates s1 (.cardDefendingAttack filter) =
+        combatCardTargetCandidates s2 (.cardDefendingAttack filter) := by
+    simp only [combatCardTargetCandidates, h.combat, hchain, hpublicMatch]
   have hmatching (spec : TargetSpec) (id : ObjId) :
       matchesActivationTarget s1 p spec id = matchesActivationTarget s2 p spec id := by
     have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
@@ -1281,7 +1289,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id,
       h.controlsDagger_eq,
       hheroTarget, hbanishedTarget, hgraveTarget, htargetDefender, h.matchesAttackOnChainOrQueue_eq,
-      h.attacksAboveBasePower]
+      h.attacksAboveBasePower, hattackDefenders, hpublicMatch]
   have hcanFlick (id : ObjId) : canFlickDagger s1 p id = canFlickDagger s2 p id := by
     simp only [canFlickDagger, h.controlsDagger_eq]
   have hflick (specs : TargetSpec × TargetSpec) (first second : Option ObjId) :
@@ -1404,6 +1412,11 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       h.extraBowActivationsUsed, h.canTakeAction_eq]
     have hcost : nextActionSurcharge s1 p = nextActionSurcharge s2 p := by
       simp only [nextActionSurcharge, h.activeEffects]
+    have hprepared (base : Int) :
+        preparedAttackActivationResources s1 p id (attackActivationFace? s1 id) base =
+          preparedAttackActivationResources s2 p id (attackActivationFace? s2 id) base := by
+      simp only [preparedAttackActivationResources, attackActivationFace?, h.activeEffects, hfaces,
+        h.characteristics_eq]
     have hpayment : paymentResourceSurcharge s1 p = paymentResourceSurcharge s2 p := by
       have hobj : s1.obj? = s2.obj? :=
         funext (fun _ => by simp [GameState.obj?, h.objects])
@@ -1430,7 +1443,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     simp only [hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hturn, hsurcharge, hdestruction, hgraveTarget,
       h.combatResponseRestricted, canActivateDefenseReaction, h.combat, hdiscardCount,
       h.visibleZones (.player p .soul) rfl,
-      hhero, htaps, hattackOwner, hcures, htokens, hcrank, h.cards, hsubcards,
+      hhero, htaps, hattackOwner, hcures, htokens, hcrank, h.cards, hsubcards, hprepared,
       GameState.equipmentActivationsDisabled, GameState.hasObjectRestriction, h.activeEffects] <;> rfl
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
     funext fun spec => funext (hgraveTarget spec)

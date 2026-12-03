@@ -548,6 +548,10 @@ inductive Condition where
   | lessLifeThanOpponentWithTalent (talent : Talent)
   /-- The source is in its controller's banished zone. -/
   | sourceInBanished
+  /-- This exact object entered banishment from hand during this turn. -/
+  | sourceBanishedFromHandThisTurn
+  /-- The source has made an attack on the open combat chain. -/
+  | sourceAttackedOnThisChain
   /-- The source has at least the given effective defense. -/
   | sourceDefenseAtLeast (minimum : Nat)
   /-- The controller currently has at most this much life. -/

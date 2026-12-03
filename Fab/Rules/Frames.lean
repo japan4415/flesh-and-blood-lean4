@@ -477,6 +477,8 @@ def hasBanishedPlayPermission (s : GameState) (p : PlayerId) (id : ObjId)
           s.banishedSixPowerThisTurn.contains p
         | .static_ (some .opposingSoulNonempty) .self_ .playableFromBanished =>
           s.opposingSoulNonempty p
+        | .static_ (some .sourceBanishedFromHandThisTurn) .self_ .playableFromBanished =>
+          (s.obj? id).any (·.banishedFromHandOnTurn == some s.turn)
         | _ => false
   let granted := s.activeEffects.any fun effect =>
     effect.controller == p && effect.target == .obj id && !effect.waitsForNextTurn &&
@@ -926,23 +928,20 @@ def installedWeaponAttackCostModifier (s : GameState) (p : PlayerId) (weapon : C
         | _ => running) total
     else total) 0
 
-/-- Apply the ongoing and next-attack modifiers before flooring the payment at zero (CR 5.2.2b). -/
-def nextWeaponAttackResourceCost (s : GameState) (p : PlayerId) (weapon : ObjId) (base : Nat) : Nat :=
-  let face := do
-    let printed ← s.objectFace? weapon
-    let live ← s.characteristics weapon
-    return { printed with
-      name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes, supertypes := live.supertypes
-      keywords := live.keywords, power := live.power }
-  let staticModifier := (face.map (installedWeaponAttackCostModifier s p)).getD 0
-  let sourceModifier := ((s.characteristics weapon).map fun chars =>
-    (weaponStaticModifiers s weapon chars).foldl (fun total modifier =>
-      match modifier with
-      | .modifyCost delta => total + delta
-      | _ => total) 0).getD 0
+/-- The public face used to match prepared attack activation discounts. -/
+def attackActivationFace? (s : GameState) (source : ObjId) : Option CardFace := do
+  let printed ← s.objectFace? source
+  let live ← s.characteristics source
+  return { printed with
+    name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes,
+    supertypes := live.supertypes, keywords := live.keywords, power := live.power }
+
+/-- Apply prepared attack activation discounts for a weapon or ally (CR 5.2.2b). -/
+def preparedAttackActivationResources (s : GameState) (p : PlayerId) (source : ObjId)
+    (face : Option CardFace) (base : Int) : Nat :=
   (s.activeEffects.foldl (fun total effect =>
     let applies := match effect.target with
-      | .nextWeaponAttack id => id == weapon
+      | .nextWeaponAttack id => id == source
       | .nextAttack filter | .allAttacks filter => face.any (fun card => cardFaceMatches filter card)
       | _ => false
     if effect.controller == p && applies && !effect.waitsForNextTurn then
@@ -950,7 +949,18 @@ def nextWeaponAttackResourceCost (s : GameState) (p : PlayerId) (weapon : ObjId)
       | .addCostRes amount => total + Int.ofNat amount
       | .subCostRes amount => total - Int.ofNat amount
       | _ => total
-    else total) (Int.ofNat base + staticModifier + sourceModifier)).toNat
+    else total) base).toNat
+
+/-- Apply the ongoing and next-attack modifiers before flooring the payment at zero (CR 5.2.2b). -/
+def nextWeaponAttackResourceCost (s : GameState) (p : PlayerId) (weapon : ObjId) (base : Nat) : Nat :=
+  let face := attackActivationFace? s weapon
+  let staticModifier := (face.map (installedWeaponAttackCostModifier s p)).getD 0
+  let sourceModifier := ((s.characteristics weapon).map fun chars =>
+    (weaponStaticModifiers s weapon chars).foldl (fun total modifier =>
+      match modifier with
+      | .modifyCost delta => total + delta
+      | _ => total) 0).getD 0
+  preparedAttackActivationResources s p weapon face (Int.ofNat base + staticModifier + sourceModifier)
 
 /-- Read payment surcharges from currently functional installed cards. -/
 def installedPaymentSurcharge (s : GameState) (p : PlayerId) : Nat :=
@@ -1075,7 +1085,7 @@ def cardResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
     let attackSurcharge := if card.front.hasSubtype .attack then nextAttackSurcharge s p else 0
     s.activeEffects.foldl (fun total effect =>
       match effect.target with
-      | .nextAttackCard filter =>
+      | .nextAttackCard filter | .nextAttack filter =>
         if card.front.hasSubtype .attack && effect.controller == p &&
             !filter.isWeaponAttack && cardFaceMatches filter card.front then
           match effect.op with
@@ -4301,6 +4311,9 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
   | .cardInZone .controller .banished => matchesBanishedAction s p spec.filter id
   | .cardInZone .controller .graveyard => matchesActivationGraveyardTarget s p spec id
   | .cardDefendingSource source => source.any (fun attack => matchingDefenderOnAttack s attack id spec.filter)
+  | .cardDefendingAttack _ =>
+    (combatCardTargetCandidates s spec.kind).any (·.contains id) &&
+      matchesPublicCombatCard s spec.filter id (includeTokens := true)
   | .otherAttackOnChainOrQueue source =>
     source.all (· != id) && matchesAttackOnChainOrQueue s id spec.filter
   | _ => false
@@ -4372,7 +4385,8 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
     | _ => none
   | .grant (.obj (.slot 0)) modifier@(.addDefense _) .thisCombatChain =>
     match spec.kind with
-    | .cardDefendingSource _ => some (.grant (.obj (.declared id)) modifier .thisCombatChain)
+    | .cardDefendingSource _ | .cardDefendingAttack _ =>
+      some (.grant (.obj (.declared id)) modifier .thisCombatChain)
     | _ => none
   | .grant (.obj (.slot 0)) .putOnDeckBottomInsteadOfGraveyard .thisTurn =>
     if spec.kind == .attackAction then some (.grant (.obj (.declared id)) .putOnDeckBottomInsteadOfGraveyard .thisTurn)
@@ -4689,7 +4703,11 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
             else if usesArsenalCost || usesSubcardCost then none else target
           let (body, declared) ← activationResolution? s p effect object
           some (body, declared, [])
-    let cost := { cost with resources := cost.resources + surcharge.getD 0 }
+    let resources := cost.resources + surcharge.getD 0
+    let resources := if allyAttack then
+        preparedAttackActivationResources s p source (attackActivationFace? s source) (Int.ofNat resources)
+      else resources
+    let cost := { cost with resources }
     some (speed, limit.isSome, extraUse.map (fun grant => (grant.id, grant.abilityIndex)),
       cost, destroy, bottomSource, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
       tap, banishHand, destroyPermanents, cureController, handDestination, addCounters, createToken,
@@ -5034,7 +5052,7 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | .hero | .opposingHero => (activationHeroTarget? s id).toList.map (.targetedHero layerId)
       | .cardInZone .controller .banished => [.targetedBanishedAction layerId id]
       | .cardInZone .controller .graveyard => [.targetedGraveyardCard layerId id]
-      | .cardDefendingSource _ => [.targetedDefendingCard layerId id]
+      | .cardDefendingSource _ | .cardDefendingAttack _ => [.targetedDefendingCard layerId id]
       | .activeAttackingCard => [.targetedCombatCard layerId id]
       | _ => [.targetedAttack layerId id]))
 
