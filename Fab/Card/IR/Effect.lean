@@ -2135,6 +2135,8 @@ inductive Effect where
   | onAttackMarkedHeroThisTurn (once : Bool) (body : Effect)
   /-- Delay the effect until an attack with the specified characteristics hits this turn. -/
   | onAttackHitThisTurn (watch : DelayedAttackHit) (body : Effect)
+  /-- Observe every attack action card that hits on the open combat chain. -/
+  | onAttackActionHitsThisChain (body : Effect)
   /-- Observe each damage event from an attack to a hero this turn. -/
   | onHeroDamagedByAttackThisTurn (body : Effect)
   /-- Generate a delayed effect for the next end phase of the specified player. -/

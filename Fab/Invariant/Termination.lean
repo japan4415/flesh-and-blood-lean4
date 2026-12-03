@@ -40,7 +40,7 @@ def effectSize : Effect → Nat
   | .bindRevealTopPitch _ _ c _ => 1 + effectSize c
   | .onAttackHitThisTurn _ body | .onBoostThisTurn body | .onWeaponAttackThisTurn body | .onAttackMarkedHeroThisTurn _ body
   | .onNextActionCardThisTurn _ body | .onNextInstantCardThisLink body _ | .onNextBanishedCardThisTurn _ body
-  | .onContractCompletedThisTurn _ body | .onCombatClose body | .onHeroDamagedByAttackThisTurn body
+  | .onContractCompletedThisTurn _ body | .onCombatClose body | .onAttackActionHitsThisChain body | .onHeroDamagedByAttackThisTurn body
   | .onPlayerEndPhase _ body | .onNextTalentFusionThisTurn _ body =>
     1 + effectSize body
   | .discardTopOfHand _ _ m n | .discardChosen _ _ _ m n | .banishChosen _ _ _ _ m n _ _ => 1 + max (effectSize m) (effectSize n)
@@ -86,7 +86,7 @@ theorem todoSize_append (xs ys : List Effect) :
 interactive prompts. -/
 def Effect.isPureAuto : Effect → Bool
   | .nop | .seq _ | .ifThen _ _ _ | .grant _ _ _ | .installNextBoostBanishThisTurn _ | .onBoostThisTurn _ | .onWeaponAttackThisTurn _ | .onAttackMarkedHeroThisTurn _ _
-  | .onCombatClose _ | .onAttackHitThisTurn _ _ | .onNextActionCardThisTurn _ _ | .onNextInstantCardThisLink _ _ | .onNextBanishedCardThisTurn _ _
+  | .onCombatClose _ | .onAttackActionHitsThisChain _ | .onAttackHitThisTurn _ _ | .onNextActionCardThisTurn _ _ | .onNextInstantCardThisLink _ _ | .onNextBanishedCardThisTurn _ _
   | .onContractCompletedThisTurn _ _ | .onHeroDamagedByAttackThisTurn _ | .onPlayerEndPhase _ _
   | .onNextTalentFusionThisTurn _ _ | .onNextHeroArcaneDamageCreate _ | .ampOnAuraDepartureThisTurn _ _ | .custom _ _ => true
   | _ => false
@@ -122,7 +122,7 @@ theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : Ob
   | grant _ mod dur =>
     refine ⟨_, [], more, rfl, rfl, ?_⟩
     simp [todoSize, effectSize]
-  | onCombatClose _ | onAttackHitThisTurn _ _ | installNextBoostBanishThisTurn _ | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _
+  | onCombatClose _ | onAttackActionHitsThisChain _ | onAttackHitThisTurn _ _ | installNextBoostBanishThisTurn _ | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _
   | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _
   | onContractCompletedThisTurn _ _ | onHeroDamagedByAttackThisTurn _ | onPlayerEndPhase _ _
   | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | custom _ _ =>
