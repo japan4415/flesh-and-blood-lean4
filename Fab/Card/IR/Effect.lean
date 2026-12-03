@@ -2001,6 +2001,11 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) (slot : Nat := 0) 
     if index != slot then none else
     some (.ifThen (.heroInGame (.seated hero))
       ((yes.bindHeroTarget hero slot).getD yes) ((no.bindHeroTarget hero slot).getD no))
+  | .banishChosen player zone optional classify yes no eligible =>
+    let matched := yes.bindHeroTarget hero slot
+    let unmatched := no.bindHeroTarget hero slot
+    if matched.isNone && unmatched.isNone then none
+    else some (.banishChosen player zone optional classify (matched.getD yes) (unmatched.getD no) eligible)
   | .discardTopOfHand player filter yes no =>
     let matched := yes.bindHeroTarget hero slot
     let unmatched := no.bindHeroTarget hero slot
