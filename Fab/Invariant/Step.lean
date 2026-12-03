@@ -407,7 +407,6 @@ private theorem payActivationSourceCosts_preserves {s paid : GameState}
     StepPreserves s paid := by
   unfold payActivationSourceCosts at h
   split at h
-  · exact payActivationCostsAfterArsenal_preserves hwf hok hrb h
   · split at h
     · cases h
     · obtain ⟨⟨_, _⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
@@ -415,6 +414,7 @@ private theorem payActivationSourceCosts_preserves {s paid : GameState}
       cases h
       have moved := moveObj_preserves hwf hok hrb hm
       exact moved.trans (payActivationCostsAfterArsenal_preserves moved.wf moved.ownerOk moved.rollbackOk hs)
+  · exact payActivationCostsAfterArsenal_preserves hwf hok hrb h
 
 private theorem payActivationTaps_preserves (taps : List (PlayerId × ObjId × Bool))
     {s paid : GameState} {events : List Event} (hwf : s.WF) (hok : s.OwnerOk)
