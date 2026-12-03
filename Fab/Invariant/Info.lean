@@ -1211,7 +1211,8 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
       h.objects, h.characteristics_eq, (show s1.objectFace? = s2.objectFace? from funext (fun id => (h.cardDef_face id).2))] <;> rfl
   have hobjectTarget (card : CardDef) (mode : Option Nat) :
       cardPlayObjectChoices s1 p card mode = cardPlayObjectChoices s2 p card mode := by
-    simp only [cardPlayObjectChoices, hactiveCard, hchoices, hmatching, hliving, hs, hpermanentChoices,
+    simp only [cardPlayObjectChoices, hactiveCard, hchoices, hmatching, hliving, h.livingTargetChoices_eq,
+      hs, hpermanentChoices,
       h.destructionCandidates_eq, h.equipmentItemOrWeaponChoices_eq, h.characteristics_eq,
       h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq,
       hgraveyard p, hopposingGraves, ha] <;> rfl

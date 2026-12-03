@@ -1204,8 +1204,15 @@ def AGB_004 : CardDef :=
         (.may (.discardChosen .controller watery watery draw .nop) .nop) .nop }]
     with status := .full }
 
+/-- Tit for Tat taps one hero and untaps a different hero. -/
+def SEA_211_B : CardDef := { WTR.draftCard SEA_211_B_meta [] (some {
+  targets := [{ kind := .livingCard, filter := { types := [.hero] } },
+    { kind := .livingCard, filter := { types := [.hero] }, distinctFromEarlier := true }]
+  body := .seqL [.prim (.tapCards (.selected (.slot 0) true)),
+    .prim (.tapCards (.selected (.slot 1) false))] }) with status := .full }
+
 /-- High Seas definitions with native effects. -/
-def overrides : List CardDef := [
+def overrides : List CardDef := [SEA_211_B,
   AGB_004,
   SEA_247, SEA_144_B, SEA_151_Y, SEA_155_R, SEA_156_R, SEA_157_R, SEA_158_R,
   SEA_172_R, SEA_173_R, SEA_174_Y, SEA_175_B,

@@ -4963,8 +4963,15 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let follow := if count == 0 then [] else [.run ctrl src false env [.prim (.amp player count)]]
     (s, [], follow)
   | .arcaneDamageToMany (.fromHero target amount) =>
+    let recipient := evalPlayerRef s ctrl target
+    let frames := if (s.heroTargetObject? recipient).isSome then
+      (s.heroTargetObject? ctrl).toList.map fun hero =>
+        Frame.run ctrl hero false env [.prim (.dealDamage .arcane (.seated recipient) (.const (Int.ofNat amount)))]
+      else []
+    (s, [], frames)
+  | .arcaneDamageToMany (.fromHeroToLiving target amount) =>
     let frames := (s.heroTargetObject? ctrl).toList.map fun hero =>
-      Frame.run ctrl hero false env [.prim (.dealDamage .arcane target (.const (Int.ofNat amount)))]
+      Frame.run ctrl hero false env [.prim (.dealDamageToLiving .arcane target (.const (Int.ofNat amount)))]
     (s, [], frames)
   | .arcaneDamageToMany (.pair first second amount) =>
     let p := evalPlayerRef s ctrl first
@@ -7839,7 +7846,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         (some (ctrl, src))
   | arcaneDamageToMany instruction =>
     cases instruction with
-    | fromHero | pair => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | fromHero | fromHeroToLiving | pair => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | opponents => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | declaredHeroAndAllies =>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,

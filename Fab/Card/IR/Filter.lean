@@ -295,6 +295,8 @@ structure TargetSpec where
   maxCount : Option Nat := some 1
   /-- Independent instructions of a living-card trigger survive an invalid target (CR 5.3.4b). -/
   resolveUntargetedEffects : Bool := false
+  /-- This required slot must name a different object from earlier targets. -/
+  distinctFromEarlier : Bool := false
 deriving DecidableEq, Repr
 
 /-- Object reference inside an effect body. -/
