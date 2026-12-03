@@ -550,6 +550,8 @@ inductive Condition where
   | lessLifeThanOpponentWithTalent (talent : Talent)
   /-- The source is in its controller's banished zone. -/
   | sourceInBanished
+  /-- A face-up card matching the filter is in the controller's arsenal. -/
+  | faceUpArsenalCardMatches (filter : CardFilter)
   /-- This exact object entered banishment from hand during this turn. -/
   | sourceBanishedFromHandThisTurn
   /-- The source has made an attack on the open combat chain. -/

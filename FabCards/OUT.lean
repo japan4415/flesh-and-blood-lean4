@@ -917,8 +917,17 @@ def OUT_053_Y : CardDef :=
         (.prim (.searchDeck .controller WTR.comboFilter (some 1) .banished true (some .thisTurn)))) .nop } ]
     with status := .full }
 
+/-- Silken Gi trades one power on the next attack action for a one-resource discount. -/
+def OUT_179 : CardDef :=
+  { WTR.draftCard OUT_179_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] none false {
+      body := .seqL [
+        .grant (.nextCardPlayed .attackAction) (.addPower (.const (-1))) .thisTurn,
+        .grant (.nextCardCosts .attackAction 1) (.modifyCost (-1)) .thisTurn ] } ] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_179,
   OUT_053_Y,
   OUT_011,
   OUT_195_R, OUT_196_Y, OUT_197_B,

@@ -895,8 +895,17 @@ def HNT_154_R : CardDef :=
     (some { body := .prim (.banishTopWithPlayPermission { color := some .red } .thisTurn true) })
     with status := .full }
 
+/-- Blessing of Vynserakai makes the next attack Draconic and gives it three power. -/
+def HNT_163_R : CardDef :=
+  { WTR.draftCard HNT_163_R_meta [.triggered .onStartOfTurn false none none {
+    body := .seqL [
+      .prim (.destroy .self_),
+      .grant (.nextAttack .any) (.addSupertype (.talent .draconic)) .thisTurn,
+      .grant (.nextAttack .any) (.addPower (.const 3)) .thisTurn ] } ] with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_163_R,
   HNT_072_R, HNT_154_R,
   HNT_150_R,
   HNT_249_B,
