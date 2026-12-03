@@ -637,6 +637,11 @@ def GameState.damageDealtThisTurn (s : GameState) (p : PlayerId) : Nat :=
   s.nonArcaneDamageThisTurn.foldl (fun sum (controller, amount) =>
     if controller == p then sum + amount else sum) arcane
 
+/-- True after this player creates a card, excluding token creation. -/
+def GameState.createdCardThisTurn (s : GameState) (player : PlayerId) : Bool :=
+  s.objectsCreatedThisTurn.any fun (creator, card) =>
+    creator == player && (s.cards.find? card).any (fun definition => !definition.front.hasType .token)
+
 /-- Check who was actually dealt damage, independently of other life loss. -/
 def GameState.tookDamage (s : GameState) (hero : PlayerId) : Bool :=
   s.heroDamageThisTurn.any (·.2 == hero)
@@ -1713,6 +1718,10 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
   | .playedFromBanished => s.playedCardFromBanished id
   | .attackEnteredOutsideHandOrArsenal => s.attackEnteredOutsideHandOrArsenal id
   | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains base.controller
+  | .and_ .sourceDefending .createdCardThisTurn =>
+    s.isSourceDefending id && s.createdCardThisTurn base.controller
+  | .createdCardThisTurn =>
+    ((s.zone .stack).contains id || s.isSourceAttacking id) && s.createdCardThisTurn base.controller
   | .and_ .sourceDefending (.createdObjectThisTurn card) =>
     s.isSourceDefending id && s.objectsCreatedThisTurn.contains (base.controller, card)
   | .and_ .sourceDefending (.opposingBanishEntriesAtLeast minimum) =>
@@ -1915,6 +1924,12 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (condition, EffectOp.addPower amount)
     | .static_ (some condition@(.playedOtherColorThisTurn _)) .self_ (.addDefense (.const amount)) =>
       some (condition, .addDefense amount)
+    | .static_ (some .createdCardThisTurn) .self_ (.grantKeyword keyword) =>
+      some (.createdCardThisTurn, .grantKeyword keyword)
+    | .static_ (some .createdCardThisTurn) .self_ (.addPower (.const amount)) =>
+      some (.createdCardThisTurn, .addPower amount)
+    | .static_ (some condition@(.and_ .sourceDefending .createdCardThisTurn))
+        .self_ (.addDefense (.const amount)) => some (condition, .addDefense amount)
     | .static_ (some condition@(.and_ .sourceDefending (.createdObjectThisTurn _)))
         .self_ (.addDefense (.const amount)) => some (condition, .addDefense amount)
     | .static_ (some condition@(.and_ .sourceDefending (.opposingBanishEntriesAtLeast _)))
