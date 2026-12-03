@@ -5438,6 +5438,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         (.matchingAllCards { nameIn := [name] }, .addSupertype (.class_ .illusionist), .thisTurn)
       | .nameNextAttackAction => (.nextAttackCard .attackAction, .addNames [name], .thisTurn)
       | .nameSource => (.obj src, .addNames [name], .thisCombatChain)
+      | .namePlayedCard object =>
+        ((object.map EffectTarget.playTrackedCard).getD (.objects []), .addNames [name], .permanent)
     let granted : ContinuousEffect := {
       id := s.nextTimestamp, source := src, controller := ctrl,
       target, op, duration, timestamp := ⟨s.nextTimestamp⟩ }
