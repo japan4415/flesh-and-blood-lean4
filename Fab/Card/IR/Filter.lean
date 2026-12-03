@@ -724,6 +724,8 @@ inductive Condition where
   | runeGated
   /-- The controlling hero's current name matches a moniker. -/
   | heroNamed (moniker : String)
+  /-- The specified hero's current name matches a moniker. -/
+  | heroRefNamed (hero : PlayerRef) (moniker : String)
   /-- This card or weapon is attacking a hero who controls a Disease. -/
   | attackingInfectedHero
   /-- The card banished to Boost this source matched at least one printed filter. -/

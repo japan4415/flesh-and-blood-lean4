@@ -3680,10 +3680,11 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
           decide (requirement.count ≤ matching)
       | .onDefendAttack criterion => link.any fun attack =>
         match criterion with
-        | .attackerUsedReaction => attack.attackReactionUsed
+        | .attackerUsedReaction => attack.attackReactionUsed && !attack.attackLki.subtypes.contains .ally
         | .attackerDealtArcane => s.hasDealtArcaneDamage attack.attacker false
         | .attackKeyword keyword => linkHasKeyword s attack keyword
         | .attackSupertype supertype => s.linkHasSupertype attack supertype
+        | .attackColor color => attack.attack.any fun id => (s.characteristics id).any (·.color == some color)
         | .attackAboveBasePower => linkPowerExceedsBase s attack
       | _ => false
     let triggers := matchingCardTriggers s source defender fromArsenal abilities fun trigger condition =>
@@ -3696,6 +3697,12 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
             Effect.prim (.dealDamage kind (.seated attack.attacker) amount)
           | _ => effect
         ({ trigger with effect := .unlessPayResources (.seated attack.attacker) cost reward }, once)
+      | .prim (.markHero .attackingHero), some attack =>
+        let effect := if attack.attackLki.subtypes.contains .ally then .nop
+          else Effect.prim (.markHero (.seated attack.attacker))
+        ({ trigger with effect }, once)
+      | .prim (.loseLife .attackingHero amount), some attack =>
+        ({ trigger with effect := .prim (.loseLife (.seated attack.attacker) amount) }, once)
       | .prim (.transferPermanent .attackingHero next filter draw chosen), some attack =>
         ({ trigger with effect := .prim (.transferPermanent (.seated attack.attacker) next filter draw chosen) }, once)
       | .prim (.clash .attackingHero award), some attack =>

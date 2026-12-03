@@ -654,6 +654,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .pitchedMatchingThisTurn filter => s.pitchedMatchingThisTurn ctrl filter
   | .beatenChestThisTurn => s.beatenChestThisTurn.contains ctrl
   | .heroNamed moniker => heroNamed s ctrl moniker
+  | .heroRefNamed player moniker => heroNamed s (evalPlayerRef s ctrl player) moniker
   | .runeGated =>
     (s.layerMeta.get? src.n).any (·.runeGated) ||
       s.combat.any (fun chain => chain.links.any (fun link => link.attack == some src && link.runeGated))

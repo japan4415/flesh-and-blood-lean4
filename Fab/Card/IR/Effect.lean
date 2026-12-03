@@ -39,6 +39,8 @@ inductive DefendCriterion where
   | attackAboveBasePower
   /-- The attack has this class or talent when it is defended. -/
   | attackSupertype (supertype : Supertype)
+  /-- The attack has this color at the moment it was defended. -/
+  | attackColor (color : ColorStrip)
 deriving DecidableEq, Repr
 
 /-- Printed characteristics that can fulfill a banishing Contract (CR 8.4.7, 8.5.39). -/
@@ -1981,6 +1983,10 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) (slot : Nat := 0) 
   | .ifThen (.zoneCountGe (.ownerOfSlot index) zone filter count) yes no =>
     if index != slot then none else
     some (.ifThen (.zoneCountGe (.seated hero) zone filter count)
+      ((yes.bindHeroTarget hero slot).getD yes) ((no.bindHeroTarget hero slot).getD no))
+  | .ifThen (.heroRefNamed (.ownerOfSlot index) moniker) yes no =>
+    if index != slot then none else
+    some (.ifThen (.heroRefNamed (.seated hero) moniker)
       ((yes.bindHeroTarget hero slot).getD yes) ((no.bindHeroTarget hero slot).getD no))
   | .ifThen (.heroInGame (.ownerOfSlot index)) yes no =>
     if index != slot then none else

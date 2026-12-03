@@ -300,6 +300,7 @@ import FabTest.MistveilBanishHistory
 import FabTest.MistveilDefenseTriggers
 import FabTest.RosettaAuraExchanges
 import FabTest.PenPhoenixAndCreation
+import FabTest.HuntedMarkingTraps
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

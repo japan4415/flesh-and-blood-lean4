@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,060 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,054 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -415,7 +415,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_030_R` | HNT030 | Defang the Dragon | `todo` |
 | `HNT_031_R` | HNT031 | Extinguish the Flames | `todo` |
 | `HNT_051_R` | HNT051 | Two Sides to the Blade | `todo` |
-| `HNT_052_R` | HNT052 | Hunted or Hunter | `todo` |
 | `HNT_054` | HNT054 | Cindra, Dracai of Retribution | `todo` |
 | `HNT_055` | HNT055 | Cindra | `todo` |
 | `HNT_056` | HNT056 | Kunai of Retribution | `todo` |
@@ -441,9 +440,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_147` | HNT147 | Path of Vengeance | `todo` |
 | `HNT_148` | HNT148 | Coat of Allegiance | `todo` |
 | `HNT_149_R` | HNT149 | Oath of Loyalty | `todo` |
-| `HNT_161_R` | HNT161 | Hunt the Hunter | `todo` |
-| `HNT_162_R` | HNT162 | Smoke Out | `todo` |
-| `HNT_165_R` | HNT165 | Proclaim Vengeance | `todo` |
 | `HNT_168` | HNT168 | Blood Splattered Vest | `todo` |
 | `HNT_169` | HNT169 | Leap Frog Vocal Sac | `todo` |
 | `HNT_170` | HNT170 | Leap Frog Slime Skin | `todo` |
@@ -455,14 +451,12 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_185_R` | HNT185 | Poisoned Blade | `todo` |
 | `HNT_186_Y` | HNT186 | Poisoned Blade | `todo` |
 | `HNT_187_B` | HNT187 | Poisoned Blade | `todo` |
-| `HNT_191_R` | HNT191 | Lair of the Spider | `todo` |
 | `HNT_196` | HNT196 | Starting Point | `todo` |
 | `HNT_197_Y` | HNT197 | Perforate | `todo` |
 | `HNT_198_R` | HNT198 | Savor Bloodshed | `todo` |
 | `HNT_211_R` | HNT211 | Take a Stab | `todo` |
 | `HNT_212_Y` | HNT212 | Take a Stab | `todo` |
 | `HNT_213_B` | HNT213 | Take a Stab | `todo` |
-| `HNT_214_R` | HNT214 | Den of the Spider | `todo` |
 | `HNT_215` | HNT215 | Quickdodge Flexors | `todo` |
 | `HNT_220` | HNT220 | Bunker Beard | `todo` |
 | `HNT_221_B` | HNT221 | Rotten Remains | `todo` |
