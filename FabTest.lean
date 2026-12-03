@@ -627,3 +627,5 @@ import FabTest.TigrineReflex
 import FabTest.WeaponActivationRewards
 import FabTest.IronsongPride
 import FabTest.BondsOfAncestry
+
+import FabTest.GoreBelching

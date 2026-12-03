@@ -992,8 +992,14 @@ def OUT_160_Y : CardDef :=
 def OUT_161_Y : CardDef :=
   { codex OUT_161_Y_meta (.loadForEachHero (.deckTop none)) OUT_236.id with status := .full }
 
+/-- Gore Belching reveals through an attack action and loses its power, or loses seven if none is found. -/
+def OUT_186_R : CardDef :=
+  { WTR.draftCard OUT_186_R_meta [.triggered .onAttack false none none {
+      body := .prim (.banishedCardEffect (.revealAttackForPowerLoss 7)) }]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
-def overrides : List CardDef := [
+def overrides : List CardDef := [OUT_186_R,
   OUT_159_Y, OUT_160_Y, OUT_161_Y,
   OUT_003,
   OUT_182,

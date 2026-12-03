@@ -1088,6 +1088,8 @@ inductive BanishedCardEffect where
   | matchDeckTopInHand (owner : PlayerRef)
   /-- Search for a card sharing the chosen banishment's names, then grant play permission. -/
   | searchDeckForSameName (duration : Duration) (names : Option (List String) := none)
+  /-- Reveal through the first attack action, banish it, and reduce the source attack's power. -/
+  | revealAttackForPowerLoss (missing : Int)
   /-- Banish cards and lose life until the power threshold is met or the hero is defeated. -/
   | untilPowerOrDefeat (minimum : Int)
 deriving DecidableEq, Repr

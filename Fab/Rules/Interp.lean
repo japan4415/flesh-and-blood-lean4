@@ -4923,6 +4923,11 @@ def banishedPlayFromDeckCards (s : GameState) (ctrl : PlayerId) (filter : CardFi
     ((s.zone (.player ctrl .deck)).find? (fun id => (s.revealedObjectFace? id).any (cardFaceMatches filter))).toList
   | .eachTop => (heroEffectOrder s ctrl).flatMap fun player => (s.zone (.player player .deck)).take 1
 
+/-- The public reveal of the deck prefix through a selected card, or the whole deck if none matches. -/
+def revealThroughDeckSelection (s : GameState) (ctrl : PlayerId) (selected : List ObjId) : List Event :=
+  let cards := (s.zone (.player ctrl .deck)).takeWhile (fun id => !selected.contains id) ++ selected
+  cards.filterMap fun id => (s.cardDefOf? id).map (fun card => .revealed ctrl id card.id)
+
 /-- Reveal an accepted hidden ability or turn equipped gear face up. -/
 def equipmentFaceStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (action : EquipmentFaceEffect) :
     GameState × List Event × List Frame :=
@@ -6823,6 +6828,15 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       id := s.nextTimestamp, source := src, controller := ctrl, target := .player ctrl
       op := .waiveBanishedZoneResources owner filter, duration := .thisTurn, timestamp := ⟨s.nextTimestamp⟩ }
     ({ s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }, [], [])
+  | .banishedCardEffect (.revealAttackForPowerLoss missing) =>
+    let selected := banishedPlayFromDeckCards s ctrl .attackAction .revealThroughMatch
+    let reveals := revealThroughDeckSelection s ctrl selected
+    let (banished, moves) := banishManyObjs s ctrl false selected
+    let amount := (moves.findSome? fun
+      | .banished _ card false _ => some (((banished.characteristics card).bind (·.power)).getD 0)
+      | _ => none).getD missing
+    let penalty := Effect.grant .self_ (.addPower (.const (-amount))) .thisChainLink
+    (banished, reveals ++ moves, [.run ctrl src false env [penalty], .chanceShuffle (.player ctrl .deck)])
   | .banishedCardEffect (.searchDeckForSameName duration names) =>
     let deck := Zone.player ctrl .deck
     let required := names.getD []
@@ -8271,10 +8285,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let revealUntilMatch := source == .revealThroughMatch
     let deck := Zone.player ctrl .deck
     let (banished, events) := banishManyObjs s ctrl false cards
-    let reveals := if revealUntilMatch then
-        let revealedCards := (s.zone deck).takeWhile (fun id => !cards.contains id) ++ cards
-        revealedCards.filterMap (fun id => (s.cardDefOf? id).map (fun card => Event.revealed ctrl id card.id))
-      else []
+    let reveals := if revealUntilMatch then revealThroughDeckSelection s ctrl cards else []
     let played := events.filterMap fun
       | .banished _ id false _ =>
         if (banished.objectFace? id).any (cardFaceMatches filter) then some id else none
@@ -9181,6 +9192,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       split <;> try split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | matchDeckTopInHand pref =>
       exact banishManyObjs_inv ctrl false ((s.zone (.player (evalPlayerRef s ctrl pref) .deck)).take 1) hwf hok
+    | revealAttackForPowerLoss _ =>
+      exact banishManyObjs_inv ctrl false (banishedPlayFromDeckCards s ctrl .attackAction .revealThroughMatch) hwf hok
     | searchDeckForSameName _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | grant _ _ _ | allowZonePlay _ _ => exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
@@ -10442,6 +10455,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banishedCardEffect instruction =>
     cases instruction with
+    | revealAttackForPowerLoss _ =>
+      have preserved := banishManyObjs_ttr ctrl false
+        (banishedPlayFromDeckCards s ctrl .attackAction .revealThroughMatch) s
+      exact ⟨preserved.1, preserved.2.1, fun hr => preserved.2.2.symm.trans hr⟩
     | searchDeckForSameName _ _ => exact ⟨rfl, rfl, id⟩
     | grant _ _ _ | allowZonePlay _ _ => exact ⟨rfl, rfl, id⟩
     | matchDeckTopInHand pref =>

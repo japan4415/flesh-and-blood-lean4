@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **473 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **472 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -96,7 +96,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_174` | OUT174 | Vambrace of Determination | `todo` |
 | `OUT_183_R` | OUT183 | Amnesia | `todo` |
 | `OUT_185_R` | OUT185 | Give and Take | `todo` |
-| `OUT_186_R` | OUT186 | Gore Belching | `todo` |
 | `OUT_187_B` | OUT187 | Burdens of the Past | `todo` |
 
 ## DTD
