@@ -989,6 +989,12 @@ private theorem HiddenEquiv.prohibitsAttacksAtPower_eq {p : PlayerId} {s1 s2 : G
   funext power
   simp only [GameState.prohibitsAttacksAtPower, h.active, h.activeEffects]
 
+private theorem HiddenEquiv.prohibitsActionCategory_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (player : PlayerId) :
+    s1.prohibitsActionCategory player = s2.prohibitsActionCategory player := by
+  funext attackOrWeapon
+  simp only [GameState.prohibitsActionCategory, h.active, h.activeEffects]
+
 private theorem HiddenEquiv.canTakeAction_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.canTakeAction p = s2.canTakeAction p := by
   simp only [GameState.canTakeAction, GameState.hasActionPhaseEffect, h.phase, h.active, h.activeEffects]
@@ -1361,7 +1367,8 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.weaponAttackersThisTurn,
     h.weaponAttacksThisTurn,
     h.controlledChainLinkCount_eq, h.controlsNamedArenaObject_eq, h.canTakeAction_eq, h.activeEffects]
-  simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower, h.prohibitsAttacksAtPower_eq p, hkindLimit,
+  simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower, h.prohibitsAttacksAtPower_eq p,
+    h.prohibitsActionCategory_eq p, hkindLimit,
     hpermanentCount, harsenalTiming, h.combatResponseRestricted,
     GameState.hasDealtArcaneDamage, h.arcaneDamageThisTurn, GameState.hasFusedThisTurn, h.fusedTalentsThisTurn,
     h.cardsEnteredSoulThisTurn, h.colorsEnteredSoulThisTurn, h.lifeLostThisTurn, h.controlledRunechants_eq,
@@ -1402,7 +1409,7 @@ theorem HiddenEquiv.canAttackWithWeapon_eq {p : PlayerId} {s1 s2 : GameState}
   unfold canAttackWithWeapon
   rw [h.combat, h.phase, h.active, hs, hp, h.weaponAttackCandidateIds_eq, hlimit,
       hdef, h.activatedThisTurn, h.activeEffects, hwid, h.canTakeAction_eq,
-      h.playedFromBanishmentThisTurn, h.prohibitsAttacksAtPower_eq p]
+      h.playedFromBanishmentThisTurn, h.prohibitsAttacksAtPower_eq p, h.prohibitsActionCategory_eq p]
   rw [h.characteristics_eq, hdisabled, h.isFrozen_eq wid]
   simp only [GameState.rolledDieResult, h.dieResultsThisTurn, h.countMatchingEquippedCards_eq, h.crankedThisTurn,
     h.visibleZones (.player p .hand) (by simp [Zone.isSecretTo])]
@@ -1716,6 +1723,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       simp only [canPitchForActivationHandCost, hh, hmatched, hcanPitch]
     simp only [hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hdiscount, hturn, hbottomArsenal, hsurcharge,
       hdestruction, hgraveTarget, hreserved, hmatched, h.prohibitsAttacksAtPower_eq p,
+      h.prohibitsActionCategory_eq p,
       h.combatResponseRestricted, canActivateDefenseReaction, h.combat, hdiscardCount,
       h.visibleZones (.player p .soul) rfl,
       hhero, htaps, htappedChoices, hcounterChoices, hattackOwner, hcures, htokens, hcrank, h.cards, hsubcards, hprepared,
