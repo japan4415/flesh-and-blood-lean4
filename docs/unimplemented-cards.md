@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **854 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **845 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -824,16 +824,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_059_R` | OMN059 | Mercurial Skies | `todo` |
 | `OMN_060_Y` | OMN060 | Mercurial Skies | `todo` |
 | `OMN_061_B` | OMN061 | Mercurial Skies | `todo` |
-| `OMN_065_R` | OMN065 | Path of Same Ends | `todo` |
-| `OMN_066_Y` | OMN066 | Path of Same Ends | `todo` |
-| `OMN_067_B` | OMN067 | Path of Same Ends | `todo` |
 | `OMN_088_R` | OMN088 | Arcanic Cunning | `todo` |
 | `OMN_089_Y` | OMN089 | Arcanic Cunning | `todo` |
 | `OMN_090_B` | OMN090 | Arcanic Cunning | `todo` |
 | `OMN_099_Y` | OMN099 | Echoflash | `todo` |
-| `OMN_112_R` | OMN112 | Enion Surge | `todo` |
-| `OMN_113_Y` | OMN113 | Enion Surge | `todo` |
-| `OMN_114_B` | OMN114 | Enion Surge | `todo` |
 | `OMN_124_R` | OMN124 | Tap Lessons Past | `todo` |
 | `OMN_125_Y` | OMN125 | Tap Lessons Past | `todo` |
 | `OMN_126_B` | OMN126 | Tap Lessons Past | `todo` |
@@ -843,9 +837,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_145_R` | OMN145 | Astral Strike | `todo` |
 | `OMN_146_R` | OMN146 | Flowstate Embodiment | `todo` |
 | `OMN_149_R` | OMN149 | Flowshard Elemental | `todo` |
-| `OMN_152_R` | OMN152 | Flowing Stormstrike | `todo` |
-| `OMN_153_R` | OMN153 | Meteoric Rise | `todo` |
-| `OMN_154_R` | OMN154 | Voltic Impact | `todo` |
 | `OMN_159_R` | OMN159 | Livewire Press | `todo` |
 | `OMN_190_R` | OMN190 | Stormshard | `todo` |
 | `OMN_191_Y` | OMN191 | Stormshatter | `todo` |

@@ -879,10 +879,59 @@ def OMN_241_B : CardDef :=
       body := .prim (.banishGraveyardForPlay (.choose .defendingHero redAction .untilEndOfNextTurn)) } ]
     with status := .full }
 
+/-- Path of Same Ends gets Go Again from damage to its attacked hero or a paid activation. -/
+def pathOfSameEnds (base : CardDef) : CardDef :=
+  let goAgain := Effect.grant .self_ (.grantKeyword .goAgain) .thisChainLink
+  WTR.draftCard base [
+    .triggered .onAttackHero false none none {
+      body := .seqL [
+        .prim (.dealDamage .arcane .defendingHero (.const 1)),
+        .ifThen .sourceDealtArcaneDamage goAgain .nop ] },
+    .activated .instant false { resources := 1 } [] none false { body := goAgain } ]
+
+/-- Path of Same Ends, red. -/
+def OMN_065_R : CardDef := { pathOfSameEnds OMN_065_R_meta with status := .full }
+/-- Path of Same Ends, yellow. -/
+def OMN_066_Y : CardDef := { pathOfSameEnds OMN_066_Y_meta with status := .full }
+/-- Path of Same Ends, blue. -/
+def OMN_067_B : CardDef := { pathOfSameEnds OMN_067_B_meta with status := .full }
+
+/-- Enion Surge offers to tap the caster's hero for a Lightning Flow if damage was dealt. -/
+def enionSurge (base : CardDef) (damage : Nat) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .livingCard }]
+    body := .seqL [
+      .prim (.dealDamageToLiving .arcane (.slot 0) (.const damage)),
+      .ifThen .sourceDealtArcaneDamage
+        (.mayTapPermanent { types := [.hero] } (.prim (.createToken .controller OMN_203.id 1))) .nop ] })
+
+/-- Enion Surge, red. -/
+def OMN_112_R : CardDef := { enionSurge OMN_112_R_meta 3 with status := .full }
+/-- Enion Surge, yellow. -/
+def OMN_113_Y : CardDef := { enionSurge OMN_113_Y_meta 2 with status := .full }
+/-- Enion Surge, blue. -/
+def OMN_114_B : CardDef := { enionSurge OMN_114_B_meta 1 with status := .full }
+
+/-- Pay one resource up to twice per turn to strengthen this attack and create Lightning Flow on hit. -/
+def flowingAttack (base : CardDef) : CardDef :=
+  let card := WTR.draftCard base [
+    .activated .instant false { resources := 1 } [] none false {
+      body := .grant .self_ (.addPower (.const 1)) .thisChainLink },
+    .triggered .onHit false none none { body := .prim (.createToken .controller OMN_203.id 1) } ]
+  { card with front := { card.front with activationLimits := [(0, 2)] } }
+
+/-- Flowing Stormstrike. -/
+def OMN_152_R : CardDef := { flowingAttack OMN_152_R_meta with status := .full }
+/-- Meteoric Rise. -/
+def OMN_153_R : CardDef := { flowingAttack OMN_153_R_meta with status := .full }
+/-- Voltic Impact. -/
+def OMN_154_R : CardDef := { flowingAttack OMN_154_R_meta with status := .full }
+
 /-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
-    OMN_241_B,
+    OMN_065_R, OMN_066_Y, OMN_067_B, OMN_112_R, OMN_113_Y, OMN_114_B,
+    OMN_152_R, OMN_153_R, OMN_154_R, OMN_241_B,
   OMN_216_R, OMN_217_B, OMN_218_Y, OMN_229_Y,
   OMN_036_B, OMN_037_B,
   OMN_098_R, OMN_151_R, OMN_235_R,

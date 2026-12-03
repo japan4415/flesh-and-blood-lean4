@@ -337,6 +337,7 @@ import FabTest.LiveAuraEffects
 import FabTest.ArcaneFrostbiteTriggers
 import FabTest.IceAfflictions
 import FabTest.ArcaneCardEffects
+import FabTest.LightningAttackAndArcaneEffects
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

@@ -1914,12 +1914,12 @@ private theorem useDieReroll_turn_tournament_result
   generalize destroyManyObjs s [source] = outcome at h stable
   rcases outcome with ⟨board, removedEvents⟩
   dsimp only at stable h
-  obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
   let controller := (dieRerollController? s source).getD batch.controller
-  let queued := queueRuleEventTriggers board removedEvents (before := some s) (source := some (controller, source))
-  change queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result
   have fields := queueRuleEventTriggers_fields board removedEvents (before := some s)
     (source := some (controller, source))
+  generalize queueRuleEventTriggers board removedEvents (before := some s)
+    (source := some (controller, source)) = queued at h fields
+  obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
   exact ⟨fields.1.trans stable.1, fields.2.1.trans stable.2.1, fields.2.2.trans stable.2.2⟩
 
 set_option maxHeartbeats 1500000 in
@@ -1931,9 +1931,9 @@ private theorem finishChosenDiscard_ttr (s : GameState) (p : PlayerId) (chosen :
   unfold finishChosenDiscard
   generalize discardManyObjs s p chosen = outcome at moved ⊢
   rcases outcome with ⟨board, events⟩
-  let queued := queueRuleEventTriggers board events
-  change queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result
+  dsimp only at moved ⊢
   have fields := queueRuleEventTriggers_fields board events
+  generalize queueRuleEventTriggers board events = queued at fields ⊢
   exact ⟨fields.1.trans moved.1, fields.2.1.trans moved.2.1, fields.2.2.trans moved.2.2⟩
 
 set_option maxHeartbeats 8500000 in
