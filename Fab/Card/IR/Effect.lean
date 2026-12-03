@@ -1203,6 +1203,14 @@ inductive RandomHandDestination where
   | banishAndDraw
 deriving DecidableEq, Repr
 
+/-- Public objects to shuffle into the decks of their owners. -/
+inductive ShufflePublicScope where
+  /-- Choose exactly one face-up card from the specified public zone. -/
+  | oneFrom (source : ZoneRef)
+  /-- Move every matching permanent controlled by the effect controller. -/
+  | allControlledPermanents
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Put or remove gold counters on the shared macro if it is in play. -/
@@ -1536,8 +1544,8 @@ inductive Prim where
   If `drawSame`, they then draw that many cards (Remembrance, Hope Merchant's Hood). -/
   | shuffleZoneIntoDeck (p : PlayerRef) (src : ZoneRef) (f : CardFilter)
       (maxCount : Option Nat) (drawSame : Bool) (distinctNames : Bool := false)
-  /-- Shuffle exactly one matching face-up card from the given public zone into the controller's deck. -/
-  | shuffleOnePublicCard (source : ZoneRef) (filter : CardFilter)
+  /-- Shuffle matching public objects into their owners' decks. -/
+  | shufflePublicCards (scope : ShufflePublicScope) (filter : CardFilter)
   /-- Reveal the top card of `p`'s deck; if it matches `f`, put it into `p`'s arsenal (Nature's Path Pilgrimage). -/
   | revealTopToArsenalIf (p : PlayerRef) (f : CardFilter) (withAim : Bool := false)
   /-- Add `n` counters of kind `k` onto object `o`. -/
@@ -1772,6 +1780,10 @@ abbrev putRandomHandCardsOnBottom (player : PlayerRef) (count : Nat) (sampled : 
 /-- Tap the specified hero or one matching permanent they control. -/
 abbrev tapHeroOrPermanent (p : PlayerRef) (filter : CardFilter) (selected : Option ObjId := none) : Prim :=
   .tapCards (.heroOrPermanent p filter selected)
+
+/-- Shuffle exactly one matching face-up card from a public zone, if able. -/
+abbrev shuffleOnePublicCard (source : ZoneRef) (filter : CardFilter) : Prim :=
+  .shufflePublicCards (.oneFrom source) filter
 
 /-- Shuffle exactly one matching face-up banished card into the controller's deck, if able. -/
 abbrev shuffleOneBanishedCard (filter : CardFilter) : Prim :=

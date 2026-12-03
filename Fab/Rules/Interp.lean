@@ -96,6 +96,29 @@ def countMatchingInZone (s : GameState) (p : PlayerId) (zr : ZoneRef) (f : CardF
 def faceUpObjectHasKeyword (s : GameState) (keyword : KeywordInst) (id : ObjId) : Bool :=
   (s.obj? id).any (!·.faceDown) && (s.characteristics id).any (·.keywords.contains keyword)
 
+/-- Public permanents eligible for destruction, including permanents attacking on the combat chain
+(CR 1.3.3, 8.5.4). -/
+def destructionCandidates (s : GameState) (filter : CardFilter) : List ObjId :=
+  let attacking := (s.zone .combatChain).filter fun id =>
+    s.combat.any fun chain => chain.links.any fun link =>
+      link.attackSource == some id && link.attackSourceOrigin.any Zone.isArena
+  (((installedArenaZones s).flatMap s.zone) ++ attacking).filter fun id =>
+    match s.obj? id, s.objectFace? id, s.characteristics id with
+    | some object, some face, some chars =>
+      !object.faceDown && !filter.isWeaponAttack &&
+        filter.exactBasePower.all (fun power => chars.basePower == some power) &&
+        cardFaceMatches { filter with exactBasePower := none } { face with
+        name := chars.name, splitNames := chars.names, color := chars.color, types := chars.types, subtypes := chars.subtypes
+        supertypes := chars.supertypes, keywords := chars.keywords, cost := chars.cost
+        power := chars.power, defense := chars.baseDefense }
+    | _, _, _ => false
+
+/-- Public permanents matching the filter that the given player currently controls. -/
+def controlledPermanentsMatching (s : GameState) (ctrl : PlayerId) (filter : CardFilter) :
+    List ObjId :=
+  (destructionCandidates s filter).filter fun id =>
+    (s.characteristics id).any (·.controller == ctrl)
+
 /-- Evaluate a `NumExpr` in the current state and lexical environment. -/
 def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     (value : NumExpr) (source : Option ObjId := none) : Int :=
@@ -201,6 +224,8 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
               supertypes := current.supertypes, power := current.power, defense := current.defense
               cost := current.cost, keywords := current.keywords })
       | _, _ => false)
+  | .controlledPermanentCountPlus filter base =>
+    Int.ofNat (base + (controlledPermanentsMatching s ctrl filter).length)
   | .zoneCountPlus pref zone filter base =>
     base + Int.ofNat (countMatchingInZone s (evalPlayerRef s ctrl pref) zone filter)
   | .subtractBanishedWithKeyword base keyword =>
@@ -1511,6 +1536,48 @@ theorem moveManyObjs_ttr (dst : Zone) (pos : Pos) (fd : Bool) :
     have h2 := moveManyObjs_ttr dst pos fd rest p1.1
     exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.trans h1.2.2⟩
 
+/-- Remove nonphysical deck arrivals before shuffling, preserving departure events. -/
+def removeNonPhysicalDeckArrivals (s : GameState) (ids : List ObjId) : GameState :=
+  ids.foldl removeNonPhysObj s
+
+private theorem removeNonPhysicalDeckArrivals_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (ids : List ObjId) :
+    (removeNonPhysicalDeckArrivals s ids).WF ∧
+    (removeNonPhysicalDeckArrivals s ids).OwnerOk ∧
+    (removeNonPhysicalDeckArrivals s ids).physIds.Perm s.physIds ∧
+    (removeNonPhysicalDeckArrivals s ids).config = s.config ∧
+    (removeNonPhysicalDeckArrivals s ids).playRollback = s.playRollback := by
+  induction ids generalizing s with
+  | nil => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | cons current rest ih =>
+    obtain ⟨hw, ho, hp, hc, hr⟩ :=
+      ih (removeNonPhysObj_wf hwf current) (removeNonPhysObj_ownerOk hok current)
+    have fields := removeNonPhysObj_meta s current
+    exact ⟨hw, ho, hp.trans (removeNonPhysObj_physIds hwf current),
+      hc.trans fields.1, hr.trans fields.2⟩
+
+private theorem removeNonPhysicalDeckArrivals_ttr (s : GameState) (ids : List ObjId) :
+    (removeNonPhysicalDeckArrivals s ids).turn = s.turn ∧
+    (removeNonPhysicalDeckArrivals s ids).tournament = s.tournament ∧
+    (removeNonPhysicalDeckArrivals s ids).result = s.result := by
+  induction ids generalizing s with
+  | nil => exact ⟨rfl, rfl, rfl⟩
+  | cons current rest ih =>
+    have fields : (removeNonPhysObj s current).turn = s.turn ∧
+        (removeNonPhysObj s current).tournament = s.tournament ∧
+        (removeNonPhysObj s current).result = s.result := by
+      unfold removeNonPhysObj
+      split <;> try exact ⟨rfl, rfl, rfl⟩
+      split <;> exact ⟨rfl, rfl, rfl⟩
+    obtain ⟨ht, htr, hr⟩ := ih (removeNonPhysObj s current)
+    exact ⟨ht.trans fields.1, htr.trans fields.2.1, hr.trans fields.2.2⟩
+
+/-- Objects that reached a deck and the deck of each owner. -/
+def deckArrivals (events : List Event) : List (ObjId × Zone) :=
+  events.filterMap fun
+    | .moved _ id _ (deck@(.player _ .deck)) => some (id, deck)
+    | _ => none
+
 /-- Return the deck card a living hero with an empty arsenal can load. -/
 def topCardForArsenal (s : GameState) (player : PlayerId) : List ObjId :=
   if s.lifeOf player > 0 && (s.zone (.player player .arsenal)).isEmpty then
@@ -1848,23 +1915,6 @@ def destroyManyObjs (s : GameState) : List ObjId → GameState × List Event
     let (s1, es1) := destroyObject s id
     let (s2, es2) := destroyManyObjs s1 rest
     (s2, es1 ++ es2)
-
-/-- Public permanents eligible for destruction, including permanents attacking on the combat chain
-(CR 1.3.3, 8.5.4). -/
-def destructionCandidates (s : GameState) (filter : CardFilter) : List ObjId :=
-  let attacking := (s.zone .combatChain).filter fun id =>
-    s.combat.any fun chain => chain.links.any fun link =>
-      link.attackSource == some id && link.attackSourceOrigin.any Zone.isArena
-  (((installedArenaZones s).flatMap s.zone) ++ attacking).filter fun id =>
-    match s.obj? id, s.objectFace? id, s.characteristics id with
-    | some object, some face, some chars =>
-      !object.faceDown && !filter.isWeaponAttack &&
-        filter.exactBasePower.all (fun power => chars.basePower == some power) &&
-        cardFaceMatches { filter with exactBasePower := none } { face with
-        name := chars.name, splitNames := chars.names, color := chars.color, types := chars.types, subtypes := chars.subtypes
-        supertypes := chars.supertypes, keywords := chars.keywords, cost := chars.cost
-        power := chars.power, defense := chars.baseDefense }
-    | _, _, _ => false
 
 /-- Equipment open to inspection in the arena, including on the combat chain. -/
 def arenaEquipment (s : GameState) : List ObjId :=
@@ -7356,13 +7406,19 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let follow := if limit == 0 then [.chanceShuffle deck]
         else [.chooseShuffleCards target limit matching [] drawSame choice]
       (s, [], follow)
-  | .shuffleOnePublicCard source filter =>
+  | .shufflePublicCards (.oneFrom source) filter =>
     let eligible := ((zoneOfRef ctrl source).map s.zone).getD [] |>.filter fun id =>
       (s.obj? id).any (!·.faceDown) && (s.objectFace? id).any (cardFaceMatches filter)
     let choice : DeckSearchChoice :=
       { destination := .player ctrl .deck, reveal := false, mayFail := false,
         searchesDeck := false, moveFaceDown := true }
     (s, [], if eligible.isEmpty then [] else [.chooseShuffleCards ctrl 1 eligible [] false (some choice)])
+  | .shufflePublicCards .allControlledPermanents filter =>
+    let candidates := controlledPermanentsMatching s ctrl filter
+    let (moved, events) := moveManyObjs s candidates (.player ctrl .deck) .top true
+    let arrivals := deckArrivals events
+    let decks := (arrivals.map Prod.snd).eraseDups
+    (removeNonPhysicalDeckArrivals moved (arrivals.map Prod.fst), events, decks.map Frame.chanceShuffle)
   | .revealTopToArsenalIf pref f withAim =>
     let target := evalPlayerRef s ctrl pref
     let deck := Zone.player target .deck
@@ -8710,7 +8766,15 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · exact moveManyObjs_inv (.player ctrl .permanent) .top false (banishedEventCard s ctrl card) hwf hok
-  | shuffleZone _ _ | shuffleOnePublicCard _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | shuffleZone _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | shufflePublicCards scope filter =>
+    cases scope with
+    | oneFrom _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | allControlledPermanents =>
+      obtain ⟨hw, ho, hp, hc, hr⟩ :=
+        moveManyObjs_inv (.player ctrl .deck) .top true (controlledPermanentsMatching s ctrl filter) hwf hok
+      obtain ⟨hw', ho', hp', hc', hr'⟩ := removeNonPhysicalDeckArrivals_inv hw ho _
+      exact ⟨hw', ho', hp'.trans hp, hc'.trans hc, hr'.trans hr⟩
   | shuffleZoneIntoDeck pref srcRef f maxCount drawSame distinctNames =>
     unfold execPrim; dsimp only
     cases zoneOfRef (evalPlayerRef s ctrl pref) srcRef with
@@ -9887,7 +9951,16 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · exact ⟨rfl, rfl, id⟩
     · have h := moveManyObjs_ttr (.player ctrl .permanent) .top false (banishedEventCard s ctrl card) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
-  | shuffleZone _ _ | shuffleOnePublicCard _ _ => exact ⟨rfl, rfl, id⟩
+  | shuffleZone _ _ => exact ⟨rfl, rfl, id⟩
+  | shufflePublicCards scope filter =>
+    cases scope with
+    | oneFrom _ => exact ⟨rfl, rfl, id⟩
+    | allControlledPermanents =>
+      let moved := moveManyObjs s (controlledPermanentsMatching s ctrl filter) (.player ctrl .deck) .top true
+      have first := moveManyObjs_ttr (.player ctrl .deck) .top true (controlledPermanentsMatching s ctrl filter) s
+      have second := removeNonPhysicalDeckArrivals_ttr moved.1 ((deckArrivals moved.2).map Prod.fst)
+      exact ⟨second.1.trans first.1, second.2.1.trans first.2.1,
+        fun hr => (second.2.2.trans first.2.2).symm.trans hr⟩
   | shuffleZoneIntoDeck pref srcRef f maxCount _ _ =>
     unfold execPrim; dsimp only
     cases zoneOfRef (evalPlayerRef s ctrl pref) srcRef with
