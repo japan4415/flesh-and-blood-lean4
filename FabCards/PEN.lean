@@ -714,9 +714,17 @@ def PEN_187_Y : CardDef := { soulBondBelief PEN_187_Y_meta with status := .full 
 /-- Soul Bond Belief, blue. -/
 def PEN_188_B : CardDef := { soulBondBelief PEN_188_B_meta with status := .full }
 
+/-- Leave 'Em Speechless prevents plays of the named card from hand. -/
+def PEN_301_B : CardDef :=
+  let aura := WTR.draftCard PEN_301_B_meta [
+    .triggered .onEnterArena false none none { body := .prim (.restrictNamedCard none .playFromHand) },
+    .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) }]
+  { aura with front := { aura.front with instantTiming := some .higherLifeThanEachOpponent }, status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_301_B,
   PEN_186_R, PEN_187_Y, PEN_188_B,
   PEN_089_R, PEN_090_Y, PEN_091_B, PEN_194_Y, PEN_195_R, PEN_196_Y, PEN_197_B,
   PEN_198_R, PEN_199_Y, PEN_200_B, PEN_216, PEN_297_R,

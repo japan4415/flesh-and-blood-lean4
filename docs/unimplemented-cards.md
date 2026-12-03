@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,207 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,202 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -102,7 +102,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_196_B` | DYN196 | Brainstorm | `todo` |
 | `DYN_212_Y` | DYN212 | Invoke Suraya | `todo` |
 | `DYN_213` | DYN213 | Celestial Kimono | `todo` |
-| `DYN_215_Y` | DYN215 | Phantasmal Symbiosis | `todo` |
 | `DYN_221_R` | DYN221 | Tranquil Passing | `todo` |
 | `DYN_222_Y` | DYN222 | Tranquil Passing | `todo` |
 | `DYN_223_B` | DYN223 | Tranquil Passing | `todo` |
@@ -120,7 +119,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_049` | OUT049 | Mask of Many Faces | `todo` |
 | `OUT_050_Y` | OUT050 | Cyclone Roundhouse | `todo` |
 | `OUT_051_B` | OUT051 | Dishonor | `todo` |
-| `OUT_052_R` | OUT052 | Head Leads the Tail | `todo` |
 | `OUT_053_Y` | OUT053 | Wander With Purpose | `todo` |
 | `OUT_055_B` | OUT055 | Visit the Floating Dojo | `todo` |
 | `OUT_056_R` | OUT056 | Bonds of Ancestry | `todo` |
@@ -239,7 +237,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_216` | DTD216 | Reality Refractor | `todo` |
 | `DTD_217` | DTD217 | Diadem of Dreamstate | `todo` |
 | `DTD_219_R` | DTD219 | Lost in Thought | `todo` |
-| `DTD_226_R` | DTD226 | Censor | `todo` |
 | `DTD_228_B` | DTD228 | Hold the Line | `todo` |
 | `DTD_229_Y` | DTD229 | Hack to Reality | `todo` |
 | `DTD_230_B` | DTD230 | Warmonger's Diplomacy | `todo` |
@@ -590,7 +587,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_247` | HNT247 | Tremorshield Sabatons | `todo` |
 | `HNT_248_B` | HNT248 | Roiling Fissure | `todo` |
 | `HNT_249_B` | HNT249 | Retrace the Past | `todo` |
-| `HNT_251_B` | HNT251 | Null Time Zone | `todo` |
 | `HNT_252` | HNT252 | Enchanted Quiver | `todo` |
 | `HNT_253_Y` | HNT253 | Chain Reaction | `todo` |
 | `HNT_254_R` | HNT254 | Douse in Runeblood | `todo` |
@@ -1115,7 +1111,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_295_Y` | PEN295 | Stadium Security | `todo` |
 | `PEN_296_B` | PEN296 | Stadium Security | `todo` |
 | `PEN_298_Y` | PEN298 | Walk in My Shoes | `todo` |
-| `PEN_301_B` | PEN301 | Leave 'Em Speechless | `todo` |
 | `PEN_302_R` | PEN302 | Snarky Prick | `todo` |
 | `PEN_322_B` | PEN322 | Rockyard Rodeo | `todo` |
 | `PEN_323_B` | PEN323 | High Current Currency | `todo` |

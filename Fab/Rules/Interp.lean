@@ -4413,17 +4413,41 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let player := evalPlayerRef s ctrl pref
     let (after, events) := banishManyObjs s ctrl false (namedBanishPrefix s player src)
     (after, events, [])
+  | .modifyCardsByName modifier none =>
+    let names := knownCardNames s
+    let other := modifier == .strengthenAttacks
+    let sourceName := (s.characteristics src).map (·.name)
+    let choices := (names.filter (fun name => !other || sourceName != some name)).map fun name =>
+      Effect.prim (.modifyCardsByName modifier (some name))
+    (s, [], if choices.isEmpty then [] else [.chooseModal ctrl src false env choices])
+  | .modifyCardsByName modifier (some name) =>
+    let (filter, op, duration) := match modifier with
+      | .strengthenAttacks =>
+        ({ nameIn := [name], types := [.action], subtypes := [.attack] : CardFilter },
+          EffectOp.addPower 1, Duration.thisCombatChain)
+      | .grantIllusionist =>
+        ({ nameIn := [name] }, .addSupertype (.class_ .illusionist), .thisTurn)
+    let granted : ContinuousEffect := {
+      id := s.nextTimestamp, source := src, controller := ctrl,
+      target := .matchingAllCards filter, op, duration, timestamp := ⟨s.nextTimestamp⟩ }
+    ({ s with activeEffects := s.activeEffects ++ [granted], nextTimestamp := s.nextTimestamp + 1 },
+      [.namedCard ctrl name], [])
   | .restrictNamedCard none scope =>
     let choices := (knownCardNames s).map fun name => Effect.prim (.restrictNamedCard (some name) scope)
     if choices.isEmpty then (s, [], []) else (s, [], [.chooseModal ctrl src false env choices])
   | .restrictNamedCard (some name) scope =>
     let declared := [Event.namedCard ctrl name]
-    let playOnly := scope == .playUntilNextTurn
-    if playOnly || ((activationArenaZones s).flatMap s.zone).contains src then
+    let (resolved, duration, expiry) := match scope with
+      | .playUntilNextTurn => (scope, Duration.untilStartOfNextTurn, none)
+      | .playerThroughNextTurn hero =>
+        let affected := evalPlayerRef s ctrl hero
+        (.playerThroughNextTurn (.seated affected), .untilEndOfNextTurn, some (affected, s.turn))
+      | _ => (scope, .whileSourceInArena, none)
+    if duration != .whileSourceInArena || ((activationArenaZones s).flatMap s.zone).contains src then
       let effect : ContinuousEffect :=
         { id := s.nextTimestamp, source := src, controller := ctrl
-          target := .obj src, op := .restrictCardName name playOnly
-          duration := if playOnly then .untilStartOfNextTurn else .whileSourceInArena
+          target := .obj src, op := .restrictCardName name resolved
+          duration, endAfterTurnOf := expiry
           timestamp := ⟨s.nextTimestamp⟩ }
       ({ s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 },
         declared, [])
@@ -6525,10 +6549,20 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | banishThroughFirstOtherName pref =>
     exact banishManyObjs_inv ctrl false (namedBanishPrefix s (evalPlayerRef s ctrl pref) src) hwf hok
-  | restrictNamedCard name _ =>
-    cases name <;> (unfold execPrim; dsimp only; split <;>
-      exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
-        GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩)
+  | modifyCardsByName modifier name =>
+    cases name with
+    | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | some _ =>
+      cases modifier <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+        GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+  | restrictNamedCard name scope =>
+    cases name with
+    | none =>
+      unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | some _ =>
+      cases scope <;> (unfold execPrim; dsimp only; split <;>
+        exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+          GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩)
   | drawOnNextAttackActionHit _ | suppressNextAttackActionHit | watchRandomDiscardsForReveal _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
@@ -7682,8 +7716,14 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishThroughFirstOtherName pref =>
     have h := banishManyObjs_ttr ctrl false (namedBanishPrefix s (evalPlayerRef s ctrl pref) src) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
-  | restrictNamedCard name _ =>
-    cases name <;> (unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩)
+  | modifyCardsByName modifier name =>
+    cases name with
+    | none => exact ⟨rfl, rfl, id⟩
+    | some _ => cases modifier <;> exact ⟨rfl, rfl, id⟩
+  | restrictNamedCard name scope =>
+    cases name with
+    | none => unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
+    | some _ => cases scope <;> (unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩)
   | recordDieResult _ => exact ⟨rfl, rfl, id⟩
   | gainAP _ _ =>
     unfold execPrim

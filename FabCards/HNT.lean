@@ -850,8 +850,18 @@ def HNT_240_B : CardDef :=
     body := .grant (.nextAttack { maxPower := some 3 }) (.grantKeyword .goAgain) .thisTurn })
     with status := .full }
 
+/-- Null Time Zone blocks the named card from hand and consumes steam at upkeep. -/
+def HNT_251_B : CardDef :=
+  let upkeep := Effect.ifThen (.sourceCounterLt .steam 1) (.prim (.destroy .self_))
+    (.prim (.removeCounter .self_ .steam (.const 1)))
+  let item := WTR.draftCard HNT_251_B_meta [
+    .triggered .onStartOfTurn false none none { body := upkeep },
+    .triggered .onEnterArena false none none { body := .prim (.restrictNamedCard none .pitchOrPlayFromHand) }]
+  { item with front := { item.front with entryCounters := [(.steam, 2)] }, status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_251_B,
   HNT_240_B,
   HNT_259_R,
   HNT_017_R, HNT_018_Y, HNT_019_B, HNT_061_R, HNT_064_R, HNT_080_R, HNT_081_Y, HNT_082_B,

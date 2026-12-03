@@ -2148,7 +2148,8 @@ def pitchPowerExceedsBase (s : GameState) (controller : PlayerId) (id : ObjId) :
 
 /-- Whether an arena source forbids using the indicated card by name (CR 2.7.5, 6.2.2a). -/
 def isCardNameRestricted (s : GameState) (id : ObjId) (declaration : Option MeldMode := none)
-    (forPlay : Bool := false) : Bool :=
+    (forPlay : Bool := false) (fromHand : Bool := false) (forPitch : Bool := false)
+    (announcing : Option PlayerId := none) : Bool :=
   let mode := declaration.or ((s.obj? id).bind (·.splitPlay))
   let names := match s.baseCardDefOf? id with
     | some card =>
@@ -2157,10 +2158,16 @@ def isCardNameRestricted (s : GameState) (id : ObjId) (declaration : Option Meld
     | none => ((s.characteristics id).map DerivedChars.name).toList
   s.activeEffects.any fun effect =>
     match effect.op with
-    | .restrictCardName name playOnly =>
-      (if playOnly then forPlay && !effect.waitsForNextTurn
-        else ((activationArenaZones s).flatMap s.zone).contains effect.source) &&
-        names.any (fun exposedName => exposedName.toLower == name.toLower)
+    | .restrictCardName name scope =>
+      let sourceInArena := ((activationArenaZones s).flatMap s.zone).contains effect.source
+      let applies := match scope with
+        | .playUntilNextTurn => forPlay && !effect.waitsForNextTurn
+        | .whileSourceInArena => sourceInArena
+        | .playFromHand => forPlay && fromHand && sourceInArena
+        | .pitchOrPlayFromHand => (forPitch || (forPlay && fromHand)) && sourceInArena
+        | .playerThroughNextTurn (.seated hero) => forPlay && announcing == some hero
+        | .playerThroughNextTurn _ => false
+      applies && names.any (fun exposedName => exposedName.toLower == name.toLower)
     | _ => false
 
 /-- Check the affected player’s base-cost restriction for playing and pitching. -/

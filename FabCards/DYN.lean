@@ -1134,8 +1134,14 @@ def DYN_004_R : CardDef := { UPR.ashMaterial DYN_004_R_meta "Nekria" with status
 def DYN_089 : CardDef :=
   { WTR.draftCard DYN_089_meta [.static_ none .self_ (.materialPower 1)] with status := .full }
 
+/-- Phantasmal Symbiosis adds Illusionist to cards with the chosen name. -/
+def DYN_215_Y : CardDef :=
+  { WTR.draftCard DYN_215_Y_meta [.triggered .onAttack false none none {
+      body := .prim (.modifyCardsByName .grantIllusionist) }] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_215_Y,
   DYN_002_R, DYN_003_R, DYN_004_R, DYN_089,
   DYN_005, DYN_030_R, DYN_031_Y, DYN_032_B,
   DYN_039_R, DYN_040_Y, DYN_041_B, DYN_042_R, DYN_043_Y, DYN_044_B,

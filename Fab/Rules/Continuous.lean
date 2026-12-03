@@ -236,7 +236,7 @@ inductive EffectOp where
   /-- Permit the affected player to defend with attack action cards in their arsenal. -/
   | allowAttackActionDefendFromArsenal
   /-- Cards with this name cannot be pitched, played, or defend while the source is in the arena. -/
-  | restrictCardName (name : String) (playOnly : Bool := false)
+  | restrictCardName (name : String) (scope : NameRestriction)
   /-- Record a publicly chosen name for a source without changing its characteristics. -/
   | chosenCardName (name : String)
   /-- A discount for playing a matching attack that targets an infected hero. -/
