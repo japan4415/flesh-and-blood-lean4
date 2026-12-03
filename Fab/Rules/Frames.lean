@@ -1976,8 +1976,11 @@ def PendingTrigger.targetChoices (t : PendingTrigger) (s : GameState) :
   else if let some filter := t.defendingTarget then
     (defendingTargetChoices s filter).map fun id => (none, some id)
   else if let some offLink := t.daggerTarget then
-    ((activationArenaZones s).flatMap s.zone |>.filter (controlsDagger s t.controller · offLink)).map
-      fun id => (none, some id)
+    let daggers := ((activationArenaZones s).flatMap s.zone).filter (controlsDagger s t.controller · offLink)
+    let heroes := if t.effect.needsDaggerHeroDeclaration then
+      s.turnOrder.filterMap fun player => if (s.heroTargetObject? player).isSome then some (some player) else none
+      else [none]
+    daggers.flatMap fun dagger => heroes.map (fun hero => (hero, some dagger))
   else if t.permanentFreezeTarget then (freezablePermanents s).map fun id => (none, some id)
   else match t.auraTarget, t.equipmentTarget, t.livingTarget with
   | some (p, spec), _, _ =>
@@ -2068,8 +2071,11 @@ def defendingTriggerFilter? (effect : EffectDef) : Option CardFilter := do
 
 /-- Check Dagger declarations for direct flicks and optional flicks that destroy their target. -/
 def daggerTriggerTarget? (effect : EffectDef) : Option Bool := do
+  let declaresHero := effect.body.needsDaggerHeroDeclaration
+  let daggerTargets := if declaresHero && effect.targets.drop 1 == [{ kind := .hero }] then effect.targets.take 1
+    else if declaresHero then [] else effect.targets
   let [{ kind := .dagger .controller offLink, minCount := 1, maxCount := some 1, filter := filter, .. }] :=
-    effect.targets | none
+    daggerTargets | none
   if filter != .any then none else
     match effect.body with
     | .prim (.flickDagger (.slot 0) _ restrict _)
@@ -6915,6 +6921,7 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
       triggerEquipment := trig.equipmentTarget.bind fun (player, counter) =>
         equipment.map (fun target => (player, target, counter))
       triggerDagger := trig.daggerTarget.bind fun offLink => equipment.map (·, offLink)
+      triggerDaggerHero := if trig.effect.needsDaggerHeroDeclaration then hero.bind s.heroTargetObject? else none
       triggerGraveyard := trig.graveyardTargets.map fun (_, filter) => (filter, graveyard)
       triggerAttackTarget := selectedAttack
       triggerDefenseTarget := trig.defendingTarget.bind fun filter => equipment.map (filter, ·) }
@@ -8258,7 +8265,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
                   (fun link => matchingActiveAttack s link spec == some target)) ||
               !(info.triggerDefenseTarget.all fun (filter, target) =>
                 (defendingTargetChoices s filter).contains target) ||
-              (info.triggerEffect.isSome && !info.heroTarget.all s.turnOrder.contains) ||
+              (info.triggerEffect.isSome && info.triggerDaggerHero.isNone && !info.heroTarget.all s.turnOrder.contains) ||
               !(info.triggerAttackPowerCheck.all fun (attack, known) =>
                 let hit := if s.locate attack != some .combatChain then none else
                   s.combat.bind fun chain => chain.links.find? (·.attack == some attack)
@@ -8266,6 +8273,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
               !(info.triggerOpposingHero.all fun target =>
                 target != info.controller && s.turnOrder.contains target) then
             .nop
+          else if !(info.triggerDaggerHero.all fun target => info.heroTarget.any (s.isHeroTarget · target)) then
+            (info.triggerDagger.map fun (dagger, _) => Effect.prim (.destroy (.declared dagger))).getD .nop
           else if !activationTargetValid || !(info.triggerLivingTarget.all fun (target, spec) =>
               (livingTargetChoices s info.controller spec).contains target) then
             info.invalidTargetEffect.getD .nop

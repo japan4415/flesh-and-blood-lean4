@@ -84,6 +84,11 @@ def Effect.needsHeroObjectDeclaration : Effect → Bool
   | .prim (.copyHeroUntilNextTurn (.slot 0)) => true
   | _ => false
 
+/-- A Dagger-triggered effect that also declares the hero receiving its damage. -/
+def Effect.needsDaggerHeroDeclaration : Effect → Bool
+  | .prim (.flickDagger (.slot 0) (.ownerOfSlot 1) _ _) => true
+  | _ => false
+
 /-- The hero declarations available when stacking a pending trigger. -/
 def PendingTrigger.heroChoices (t : PendingTrigger) (players : List PlayerId) :
     List (Option PlayerId) :=
@@ -107,6 +112,8 @@ def PendingTrigger.declaredEffect (t : PendingTrigger) (hero : Option PlayerId)
     .decompose ((target.map fun id => Effect.prim (.moveCard (.declared id) .deck .bottom false)).getD .nop)
   | .may (.prim (.moveCard (.slot 0) .hand .top false)) .nop, some id, _ =>
     .may (.prim (.moveCard (.declared id) .hand .top false)) .nop
+  | .prim (.flickDagger (.slot 0) (.ownerOfSlot 1) offLink outcome), some id, _ =>
+    (hero.map fun player => Effect.prim (.flickDagger (.declared id) (.seated player) offLink outcome)).getD .nop
   | .prim (.flickDagger (.slot 0) target offLink outcome), some id, _ =>
     .prim (.flickDagger (.declared id) target offLink outcome)
   | .seq (.cons (.may (.prim (.flickDagger (.slot 0) target offLink outcome)) .nop)

@@ -1026,8 +1026,25 @@ def OUT_157 : CardDef :=
           body := .prim (.revealDeckTop (.takeFirstMatchThenShuffle .attackAction)) }]
     with status := .full }
 
+/-- Hurl's optional additional resource enables a targeted Dagger hit during the Attack Step. -/
+def hurl (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onAttack false none (some .additionalCostPaid) {
+      targets := [{ kind := .dagger .controller false }, { kind := .hero }]
+      body := .prim (.flickDagger (.slot 0) (.ownerOfSlot 1) false) }]
+    (some { extraCosts := [{ cost := .payResources 1, optional := true }] })
+
+/-- Hurl, red. -/
+def OUT_148_R : CardDef := { hurl OUT_148_R_meta with status := .full }
+
+/-- Hurl, yellow. -/
+def OUT_149_Y : CardDef := { hurl OUT_149_Y_meta with status := .full }
+
+/-- Hurl, blue. -/
+def OUT_150_B : CardDef := { hurl OUT_150_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
-def overrides : List CardDef := [OUT_186_R, OUT_140, OUT_185_R, OUT_157,
+def overrides : List CardDef := [OUT_186_R, OUT_140, OUT_185_R, OUT_157, OUT_148_R, OUT_149_Y, OUT_150_B,
   OUT_159_Y, OUT_160_Y, OUT_161_Y,
   OUT_003,
   OUT_182,

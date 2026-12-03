@@ -626,6 +626,7 @@ import FabTest.PoisonTheWell
 import FabTest.MaskOfShiftingPerspectives
 import FabTest.GiveAndTake
 import FabTest.MaskOfMaliciousManifestations
+import FabTest.Hurl
 
 /-!
 # FabTest
