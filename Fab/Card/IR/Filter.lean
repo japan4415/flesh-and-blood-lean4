@@ -460,6 +460,8 @@ inductive Condition where
   | precedingAttackActionColor (color : ColorStrip)
   /-- The attack immediately before this card on the open chain has this supertype (CR 7.0.3c). -/
   | precedingAttackHasSupertype (supertype : Supertype)
+  /-- The controller has recorded this many hits on the open combat chain. -/
+  | chainHitsAtLeast (minimum : Nat)
   /-- The controller has at least this many open chain links of this supertype (CR 7.0.3c). -/
   | controlledChainLinksGe (supertype : Supertype) (minimum : Nat)
   /-- The controller has hit with a weapon of this subtype on the open combat chain. -/

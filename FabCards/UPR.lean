@@ -996,9 +996,16 @@ def UPR_159 : CardDef :=
       targets := [{ kind := .attackAction, filter := { maxPower := some 2 } }]
       body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink } ] with status := .full }
 
+/-- Take the Tempo checks the whole chain's hit count and gives qualifying attacks extended permission. -/
+def UPR_161_R : CardDef :=
+  { WTR.draftCard UPR_161_R_meta [.triggered .onHit false none (some (.chainHitsAtLeast 3)) {
+    body := .prim (.banishTopWithPlayPermission .attackAction .untilEndOfNextTurn) } ]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  UPR_161_R,
   UPR_048_R, UPR_091_R, UPR_159,
   UPR_102,
   UPR_094_R, UPR_136, UPR_183, UPR_191_R, UPR_192_Y, UPR_193_B,

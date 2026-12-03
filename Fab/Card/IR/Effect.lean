@@ -1248,6 +1248,7 @@ inductive Prim where
   | banishTopDeck (p : PlayerRef) (n : Nat) (faceDown : Bool)
   /-- Banish the controller's top card and grant the specified play permission if it matches. -/
   | banishTopWithPlayPermission (filter : CardFilter) (duration : Duration)
+      (revealUntilMatch : Bool := false)
   /-- Shuffle the controller's matching owned cards on the combat chain into their deck. -/
   | shuffleOwnedCardsOnChain (filter : CardFilter)
   /-- Put every card from the controller's pitch zone on top of their deck in a private order. -/
@@ -1374,9 +1375,9 @@ inductive Prim where
   /-- A controlled Dagger deals damage, may hit, and is then destroyed. -/
   | flickDagger (dagger : ObjRef) (target : PlayerRef) (offLink : Bool := true)
   /-- Permit the controller to play the declared banished action this turn. -/
-  | permitBanishedAction (card : ObjRef)
+  | permitBanishedAction (card : ObjRef) (duration : Duration := .thisTurn)
   /-- Banish the chosen card face up and allow play of the resulting object this turn. -/
-  | banishCardToPlay (card : ObjRef)
+  | banishCardToPlay (card : ObjRef) (duration : Duration := .thisTurn)
   /-- Repeatedly banish the deck's top card and lose one life until a card meets the power threshold. -/
   | banishUntilPowerOrDefeat (minimum : Int)
 deriving DecidableEq, Repr

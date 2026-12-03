@@ -759,9 +759,16 @@ def PEN_237_B : CardDef :=
     .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) } ]
     with status := .full }
 
+/-- Shimmering Mirage can return from banishment while its defending combat chain remains open. -/
+def PEN_129_B : CardDef :=
+  { WTR.draftCard PEN_129_B_meta [
+    .triggered .onChainLinkResolves false none (some .sourceDefending) {
+      body := .prim (.banishCardToPlay .self_ .thisCombatChain) } ] with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_129_B,
   PEN_181_Y, PEN_217_Y, PEN_237_B,
   PEN_037_R, PEN_038_Y, PEN_039_B,
   PEN_301_B,

@@ -1373,7 +1373,7 @@ def bindLivingCardTarget (target : ObjId) (hero : Option PlayerId) : Effect → 
   | .seq effects => (bindLivingCardTargetList target hero effects).map .seq
   | .bindNumber slot value body => (bindLivingCardTarget target hero body).map (.bindNumber slot value)
   | .prim (.destroy .self_) => some (.prim (.destroy .self_))
-  | .prim (.banishCardToPlay .self_) => some (.prim (.banishCardToPlay .self_))
+  | .prim (.banishCardToPlay .self_ duration) => some (.prim (.banishCardToPlay .self_ duration))
   | .prim (.amp .controller amount) => some (.prim (.amp .controller amount))
   | .prim (.createToken .controller token amount counters) =>
     some (.prim (.createToken .controller token amount counters))
@@ -1403,8 +1403,8 @@ def bindCombatCardTarget (target : Option ObjId) (attack : Bool) : Effect → Ef
     (target.map fun id => Effect.prim (.moveCard (.declared id) zone position faceDown)).getD .nop
   | .prim (.banish (.slot 0) faceDown) =>
     (target.map fun id => Effect.prim (.banish (.declared id) faceDown)).getD .nop
-  | .prim (.banishCardToPlay (.slot 0)) =>
-    (target.map fun id => Effect.prim (.banishCardToPlay (.declared id))).getD .nop
+  | .prim (.banishCardToPlay (.slot 0) duration) =>
+    (target.map fun id => Effect.prim (.banishCardToPlay (.declared id) duration)).getD .nop
   | .prim (.destroy (.slot 0)) =>
     (target.map fun id => Effect.prim (.destroy (.declared id))).getD .nop
   | .prim (.transform (.targetedToken filter card (.slot 0) power)) =>
@@ -4410,9 +4410,9 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
     match spec.kind with
     | .weapon _ | .anyWeapon => some (.prim (.sharpen (.declared id)))
     | _ => none
-  | .prim (.permitBanishedAction (.slot 0)) =>
+  | .prim (.permitBanishedAction (.slot 0) duration) =>
     if spec.kind == .cardInZone .controller .banished then
-      some (.prim (.permitBanishedAction (.declared id)))
+      some (.prim (.permitBanishedAction (.declared id) duration))
     else none
   | .prim (.moveCard (.slot 0) .hand .top false) =>
     if spec.kind == .cardInZone .controller .graveyard then

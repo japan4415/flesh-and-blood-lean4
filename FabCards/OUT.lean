@@ -908,8 +908,18 @@ def OUT_011 : CardDef :=
       body := .grant (.nextCardCosts { types := [.attackReaction] } 1) (.modifyCost (-1)) .thisTurn } ]
     with status := .full }
 
+/-- Wander With Purpose can exchange a zero-cost card in hand for a playable Combo card. -/
+def OUT_053_Y : CardDef :=
+  let zeroCost : CardFilter := { maxCost := some 0 }
+  { WTR.draftCard OUT_053_Y_meta [.triggered .onHit false none none {
+    body := .ifThen (.zoneCountGe .controller .hand zeroCost 1)
+      (.may (.prim (.discardChoice .controller zeroCost (.const 1)))
+        (.prim (.searchDeck .controller WTR.comboFilter (some 1) .banished true (some .thisTurn)))) .nop } ]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_053_Y,
   OUT_011,
   OUT_195_R, OUT_196_Y, OUT_197_B,
   OUT_062_R, OUT_063_Y, OUT_064_B,

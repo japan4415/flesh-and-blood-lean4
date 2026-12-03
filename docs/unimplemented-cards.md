@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,146 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,138 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -66,7 +66,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_154_B` | UPR154 | Semblance | `todo` |
 | `UPR_158` | UPR158 | Tiger Stripe Shuko | `todo` |
 | `UPR_160_R` | UPR160 | Double Strike | `todo` |
-| `UPR_161_R` | UPR161 | Take the Tempo | `todo` |
 | `UPR_166` | UPR166 | Alluvion Constellas | `todo` |
 | `UPR_169_B` | UPR169 | Rewind | `todo` |
 | `UPR_179_R` | UPR179 | Singe | `todo` |
@@ -114,7 +113,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_012_R` | OUT012 | Infiltrate | `todo` |
 | `OUT_050_Y` | OUT050 | Cyclone Roundhouse | `todo` |
 | `OUT_051_B` | OUT051 | Dishonor | `todo` |
-| `OUT_053_Y` | OUT053 | Wander With Purpose | `todo` |
 | `OUT_055_B` | OUT055 | Visit the Floating Dojo | `todo` |
 | `OUT_056_R` | OUT056 | Bonds of Ancestry | `todo` |
 | `OUT_057_Y` | OUT057 | Bonds of Ancestry | `todo` |
@@ -304,7 +302,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_215_B` | HVY215 | Down But Not Out | `todo` |
 | `HVY_245` | HVY245 | Graven Call | `todo` |
 | `HVY_246_B` | HVY246 | Coercive Tendency | `todo` |
-| `HVY_247_B` | HVY247 | Ancestral Harmony | `todo` |
 | `HVY_248_B` | HVY248 | Evo Magneto | `todo` |
 | `HVY_249_R` | HVY249 | Judge, Jury, Executioner | `todo` |
 | `HVY_250_B` | HVY250 | Reel In | `todo` |
@@ -338,8 +335,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_030` | MST030 | Uphold Tradition | `todo` |
 | `MST_031_B` | MST031 | Manifestation of Miragai | `todo` |
 | `MST_032_B` | MST032 | Sacred Art: Immortal Lunar Shrine | `todo` |
-| `MST_046` | MST046 | Zen, Tamer of Purpose | `todo` |
-| `MST_047` | MST047 | Zen | `todo` |
 | `MST_048` | MST048 | Twelve Petal Kāṣāya | `todo` |
 | `MST_049` | MST049 | Heirloom of Tiger Hide | `todo` |
 | `MST_051_R` | MST051 | Tooth and Claw | `todo` |
@@ -484,7 +479,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_056` | HNT056 | Kunai of Retribution | `todo` |
 | `HNT_057_R` | HNT057 | Blood Runs Deep | `todo` |
 | `HNT_058_R` | HNT058 | Ignite | `todo` |
-| `HNT_072_R` | HNT072 | Devotion Never Dies | `todo` |
 | `HNT_073_B` | HNT073 | Prowess of Agility | `todo` |
 | `HNT_075_R` | HNT075 | Art of the Dragon: Fire | `todo` |
 | `HNT_076_R` | HNT076 | Art of the Dragon: Scale | `todo` |
@@ -505,7 +499,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_147` | HNT147 | Path of Vengeance | `todo` |
 | `HNT_148` | HNT148 | Coat of Allegiance | `todo` |
 | `HNT_149_R` | HNT149 | Oath of Loyalty | `todo` |
-| `HNT_154_R` | HNT154 | Bubble to the Surface | `todo` |
 | `HNT_161_R` | HNT161 | Hunt the Hunter | `todo` |
 | `HNT_162_R` | HNT162 | Smoke Out | `todo` |
 | `HNT_163_R` | HNT163 | Blessing of Vynserakai | `todo` |
@@ -982,7 +975,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_113_R` | PEN113 | Glyph Power Spell | `todo` |
 | `PEN_121_Y` | PEN121 | Embody Greatness | `todo` |
 | `PEN_127_R` | PEN127 | Lunar Mirage | `todo` |
-| `PEN_129_B` | PEN129 | Shimmering Mirage | `todo` |
 | `PEN_141_R` | PEN141 | Lobotomy | `todo` |
 | `PEN_143_R` | PEN143 | Mist Hunter | `todo` |
 | `PEN_156_Y` | PEN156 | Boo, Resident Spook | `todo` |
