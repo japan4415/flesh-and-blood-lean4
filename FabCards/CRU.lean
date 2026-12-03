@@ -939,7 +939,7 @@ def CRU_111_B : CardDef :=
 def CRU_188_Y : CardDef :=
   { WTR.draftCard CRU_188_Y_meta [] (some {
       permanentsInsteadOfResources :=
-        [({ nameIn := ["Copper"] }, 4), ({ nameIn := ["Silver"] }, 2), ({ nameIn := ["Gold"] }, 1)]
+        [({ nameIn := ["Copper"] }, 4), ({ nameIn := ["Silver"] }, 2), (.gold, 1)]
       body := .prim (.draw .controller (.const 2)) }) with status := .full }
 
 /-- Gambler's Gloves may be destroyed to replace the result of a six-sided roll. -/

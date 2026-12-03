@@ -489,6 +489,10 @@ def HVY_238_Y : CardDef :=
       body := .ifThen (.controlledPermanentCountGe gold 1) .nop
         (.prim (.createToken .controller DYN.DYN_243.id 1)) }) with status := .full }
 
+/-- Aurum Aegis counts as Gold while its printed ability is functional. -/
+def HVY_051 : CardDef :=
+  { WTR.draftCard HVY_051_meta [.static_ none .self_ .countsAsGold] with status := .full }
+
 /-- Stonewall Impasse gains defense when its controller wins the clash it starts. -/
 def HVY_052 : CardDef :=
   { defendAndClash HVY_052_meta (.sourceDefenseOnWin 1) with status := .full }
@@ -782,10 +786,9 @@ def HVY_218_B : CardDef := { printedWager HVY_218_B_meta (.tokens [DYN.DYN_243.i
 
 /-- Good Time Chapeau spends Gold to give the next attack a mandatory two-token wager. -/
 def HVY_055 : CardDef :=
-  let gold : CardFilter := { types := [.token], nameIn := ["Gold"] }
   let wager := Effect.prim (.wager .currentAttack (.tokens [TCC.TCC_105.id, TCC.TCC_107.id]))
   { WTR.draftCard HVY_055_meta [
-    .activated .action false { actionPoints := 1 } [{ cost := .destroyPermanent gold 1 }] none true {
+    .activated .action false { actionPoints := 1 } [{ cost := .destroyPermanent .gold 1 }] none true {
       body := .grant (.nextAttack .any) (.grantTrigger .onAttackHero none wager) .thisTurn }
     ] with status := .full }
 
@@ -816,7 +819,7 @@ def overrides : List CardDef := [
   HVY_013_R,
   HVY_156_R, HVY_127_R, HVY_128_Y, HVY_129_B,
   HVY_023_R, HVY_024_Y, HVY_025_B, HVY_026_R, HVY_027_Y, HVY_028_B, HVY_035_R, HVY_036_Y, HVY_037_B, HVY_041_R, HVY_042_Y, HVY_043_B,
-  HVY_052, HVY_077_R, HVY_078_Y, HVY_079_B, HVY_080_R, HVY_081_Y, HVY_082_B,
+  HVY_051, HVY_052, HVY_077_R, HVY_078_Y, HVY_079_B, HVY_080_R, HVY_081_Y, HVY_082_B,
   HVY_238_Y,
   HVY_011, HVY_056, HVY_100,
   HVY_020_R, HVY_022_B,

@@ -155,6 +155,8 @@ structure CardFilter where
   requiresContract : Bool := false
   /-- When non-empty, card name must appear in this list (e.g., Lord of Wind, Nimblism). -/
   nameIn : List String := []
+  /-- Match a Gold object, including an object with a functional counts-as-Gold ability. -/
+  goldObject : Bool := false
   /-- Match a case-insensitive phrase of whole words in a printed or alternate card name (CR 2.7.5). -/
   nameContains : Option String := none
   /-- Minimum printed or effective resource cost (inclusive). -/
@@ -187,6 +189,9 @@ def CardFilter.attackAction : CardFilter :=
 /-- Filter matching any weapon attack. -/
 def CardFilter.weaponAttack : CardFilter :=
   { isWeaponAttack := true }
+
+/-- Filter matching a Gold object even when it is not a Gold token. -/
+def CardFilter.gold : CardFilter := { goldObject := true }
 
 /-- Filter matching any non-equipment card. -/
 def CardFilter.nonEquipment : CardFilter :=
@@ -527,6 +532,8 @@ inductive Condition where
   | intimidatedOpponentThisTurn
   /-- Controller has strictly less life than an opposing hero (Heart of Fyendal, Scar for a Scar). -/
   | lessLifeThanOpponent
+  /-- The controller controls fewer Gold objects than a living opponent. -/
+  | lessGoldThanOpponent
   /-- An opposing hero of this talent has strictly less life than the controller. -/
   | moreLifeThanOpponentWithTalent (talent : Talent)
   /-- An opposing, surviving hero with this talent has more life than the controller. -/

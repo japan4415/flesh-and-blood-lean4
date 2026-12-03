@@ -374,9 +374,22 @@ def MPW_073_R : CardDef :=
 def MPW_074_R : CardDef :=
   { WTR.preventionRewardCard MPW_074_R_meta 2 MPW_135.id with status := .full }
 
+/-- Golden Company can pay its resource cost by destroying one controlled Gold. -/
+def goldenCompany (base : CardDef) : CardDef :=
+  WTR.draftCard base [] (some { permanentsInsteadOfResources := [(.gold, 1)], body := .nop })
+
+/-- Golden Company, red. -/
+def MPW_053_R : CardDef := { goldenCompany MPW_053_R_meta with status := .full }
+
+/-- Golden Company, yellow. -/
+def MPW_054_Y : CardDef := { goldenCompany MPW_054_Y_meta with status := .full }
+
+/-- Golden Company, blue. -/
+def MPW_055_B : CardDef := { goldenCompany MPW_055_B_meta with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [
-  MPW_073_R, MPW_074_R,
+  MPW_053_R, MPW_054_Y, MPW_055_B, MPW_073_R, MPW_074_R,
   MPW_140, MPW_141, MPW_142, MPW_143,
   MPW_071_B,
   MPW_106_R, MPW_107_Y, MPW_108_B,

@@ -514,6 +514,16 @@ theorem HiddenEquiv.cardDef_face {p : PlayerId} {s1 s2 : GameState} (h : HiddenE
   · unfold GameState.objectFace?
     rw [ho, h.copiableObjectFace_eq, h.propertyStaticFace_eq, h.withOwnedHeroClasses_eq]
 
+private theorem HiddenEquiv.lessGoldThanOpponent_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.lessGoldThanOpponent = s2.lessGoldThanOpponent := by
+  funext player
+  have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
+  have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp only [GameState.obj?, h.objects])
+  have counts (owner : PlayerId) : s1.controlledGoldCount owner = s2.controlledGoldCount owner := by
+    unfold GameState.controlledGoldCount
+    rw [h.arenaContents_eq, hobj, hfaces, h.activeEffects]
+  simp only [GameState.lessGoldThanOpponent, h.playerCount, counts, GameState.lifeOf, h.heroLife] <;> rfl
+
 /-- Helper: `HiddenEquiv p s1 s2` preserves `loadoutEquipDest? s p id`. -/
 theorem HiddenEquiv.loadoutEquipDest {p : PlayerId} {s1 s2 : GameState} (h : HiddenEquiv p s1 s2)
     (id : ObjId) :
@@ -731,6 +741,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         s1.conditionalSelfStaticApplies id obj base = s2.conditionalSelfStaticApplies id obj base := by
       funext condition
       simp only [GameState.conditionalSelfStaticApplies, GameState.defendsAttackActionCost,
+        h.lessGoldThanOpponent_eq,
         hcontrolled, h.controlledChainLinkCount_eq, h.publicBanishedSupertypeCount_eq,
         h.additionalCostPaidForCard, hinfected, h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat,
         h.nonAttackActionsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.itemsDestroyedThisTurn,

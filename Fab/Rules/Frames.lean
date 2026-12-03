@@ -1012,6 +1012,8 @@ def cardStaticResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
       if weapon.any (fun id => s.sharpenedThisTurn.any (·.target == id)) then total + delta else total
     | .static_ (some condition@(.compareLifeToOtherHeroes _)) .self_ (.modifyCost delta) =>
       if evalCondition s p ⟨0⟩ false condition then total + delta else total
+    | .static_ (some .lessGoldThanOpponent) .self_ (.modifyCost delta) =>
+      if s.lessGoldThanOpponent p then total + delta else total
     | .static_ (some .drewCardThisTurn) .self_ (.modifyCost delta) =>
       if s.drewCardThisTurn.contains p then total + delta else total
     | .static_ (some .playedFromBanished) .self_ (.modifyCost delta) =>

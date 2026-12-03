@@ -697,6 +697,22 @@ def SUP_150_Y : CardDef := { flexStrength SUP_150_Y_meta with status := .full }
 /-- Flex Strength, blue. -/
 def SUP_151_B : CardDef := { flexStrength SUP_151_B_meta with status := .full }
 
+/-- Olympia's Golden equipment counts as Gold while its static ability is functional. -/
+def goldenEquipment (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ .countsAsGold]
+
+/-- Golden Galea. -/
+def SUP_247 : CardDef := { goldenEquipment SUP_247_meta with status := .full }
+
+/-- Golden Heart Plate. -/
+def SUP_248 : CardDef := { goldenEquipment SUP_248_meta with status := .full }
+
+/-- Golden Gauntlets. -/
+def SUP_249 : CardDef := { goldenEquipment SUP_249_meta with status := .full }
+
+/-- Golden Gait. -/
+def SUP_250 : CardDef := { goldenEquipment SUP_250_meta with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
@@ -712,7 +728,7 @@ def supCards : List CardDef :=
   SUP_233_R, SUP_234_Y, SUP_235_B,
   SUP_004_Y, SUP_022_R, SUP_084_B,
   SUP_023_Y,
-  SUP_214, SUP_275, SUP_075_B,
+  SUP_214, SUP_247, SUP_248, SUP_249, SUP_250, SUP_275, SUP_075_B,
     SUP_036_R, SUP_037_Y, SUP_038_B, SUP_098_R, SUP_099_Y, SUP_100_B,
     SUP_221_R, SUP_222_R, SUP_223_R, SUP_224_R, SUP_225_Y, SUP_226_B,
     SUP_027_R, SUP_028_Y, SUP_029_B,

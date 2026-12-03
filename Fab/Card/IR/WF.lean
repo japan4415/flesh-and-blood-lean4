@@ -443,7 +443,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addPowerPerEquipmentDefender _ | .addPowerPerDefenderWithPower _ _ => true
   | .aurasAsWeapons _ _ _ => true
   | .doubleDamageToHero | .forbidDamagePrevention | .suppressHitTriggers | .suppressAttackActionHitTriggers
-  | .countsAsRunechant | .modifyPlayCostPerRunechant _ => true
+  | .countsAsRunechant | .countsAsGold | .modifyPlayCostPerRunechant _ => true
   | .playableFromBanished => true
 
 end

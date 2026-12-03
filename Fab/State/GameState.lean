@@ -1484,6 +1484,24 @@ def controlledChainLinkCount (s : GameState) (controller : PlayerId) (supertype 
     ((live.map (·.controller)).getD link.attackLki.controller) == controller &&
       ((live.map (·.supertypes)).getD link.attackLki.supertypes).contains supertype
 
+/-- Count Gold among public arena objects, including cards that count as Gold (CR 1.8.8). -/
+def controlledGoldCount (s : GameState) (player : PlayerId) : Nat :=
+  ((activationArenaZones s).flatMap s.zone).eraseDups.countP fun id =>
+    match s.obj? id, s.objectFace? id with
+    | some object, some face =>
+      if object.faceDown then false else
+      let live := evalCharacteristics s.activeEffects object face id
+      live.controller == player && ({ face with
+        name := live.name
+        abilities := if live.abilitiesLost then [] else face.abilities }).isGold
+    | _, _ => false
+
+/-- Compare the player's Gold with each living opponent. -/
+def lessGoldThanOpponent (s : GameState) (player : PlayerId) : Bool :=
+  let own := s.controlledGoldCount player
+  (allPlayers s.playerCount).any fun other =>
+    other != player && s.lifeOf other > 0 && own < s.controlledGoldCount other
+
 /-- Check the attack before this card on the open chain, including while it is on the stack. -/
 def precedingAttackHasSupertype (s : GameState) (source : ObjId) (supertype : Supertype) : Bool :=
   let preceding := s.combat.bind fun chain =>
@@ -1617,6 +1635,9 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
   match condition with
   | .lessLifeThanOpponent =>
     ((activationArenaZones s).flatMap s.zone).contains id && s.lessLifeThanOpponent base.controller
+  | .lessGoldThanOpponent =>
+    ((s.zone .stack).contains id || (s.zone .combatChain).contains id) &&
+      s.lessGoldThanOpponent base.controller
   | .publicBanishedSupertypeCountGe supertype minimum =>
     ((activationArenaZones s).flatMap s.zone).contains id &&
       decide (minimum ≤ s.publicBanishedSupertypeCount base.controller supertype)
@@ -1884,6 +1905,10 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (Condition.banishedSixPowerThisTurn, EffectOp.addPower amount)
     | .static_ (some condition@(.chainLinkAtLeast _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
+    | .static_ (some .lessGoldThanOpponent) .self_ (.addPower (.const amount)) =>
+      some (Condition.lessGoldThanOpponent, .addPower amount)
+    | .static_ (some .lessGoldThanOpponent) .self_ (.grantKeyword keyword) =>
+      some (Condition.lessGoldThanOpponent, .grantKeyword keyword)
     | .static_ (some condition@(.crowdResponseThisTurn _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
     | .static_ (some .intimidatedOpponentThisTurn) .self_ (.grantKeyword keyword) =>
