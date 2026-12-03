@@ -1014,6 +1014,8 @@ deriving DecidableEq, Repr
 inductive TapInstruction where
   /-- Choose the specified hero or one of their matching permanents. -/
   | heroOrPermanent (player : PlayerRef) (filter : CardFilter) (selected : Option ObjId := none)
+  /-- Tap the indicated hero and prevent that hero from untapping as an end-phase turn action once. -/
+  | heroSkipNextEndPhaseUntap (player : PlayerRef)
   /-- Change the tap state of a declared object in the arena. -/
   | selected (target : ObjRef) (tapped : Bool)
   /-- Untap the indicated permanent and destroy it at the beginning of the current turn's end phase. -/
@@ -1146,6 +1148,8 @@ inductive CardDestruction where
   | weakenEquipment (amount : Nat) (filter : CardFilter := .any) (equippedOnly : Bool := false)
   /-- Destroy a chosen Aura token and prohibit that hero from making Auras with the destroyed names. -/
   | banDestroyedAuraNames (selected : Option ObjId := none)
+  /-- Optionally destroy one installed Aura controlled by a hero with the given class. -/
+  | destroyAuraOfHeroClass (class_ : ClassType) (selected : Option ObjId := none)
   /-- Each living hero chooses and destroys their own matching permanent in turn order. -/
   | eachHeroChooses (filter : CardFilter)
   /-- Each living hero chooses the required number of permanents, then destroy all selections. -/
@@ -2621,6 +2625,8 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) (slot : Nat := 0) 
   | _ => none
 where
   bindPrimitive : Prim → Option Prim
+  | .tapCards (.heroSkipNextEndPhaseUntap (.ownerOfSlot index)) =>
+    if index == slot then some (.tapCards (.heroSkipNextEndPhaseUntap (.seated hero))) else none
   | .revealHandSubset (.ownerOfSlot index) count allOffTurn followUp =>
     if index == slot then some (.revealHandSubset (.seated hero) count allOffTurn followUp) else none
   | .shieldDamageFromChosenSource (.ownerOfSlot index) amount life selected =>

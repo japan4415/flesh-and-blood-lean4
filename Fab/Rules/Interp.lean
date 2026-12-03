@@ -1319,6 +1319,22 @@ def heroesAndAlliesForTap (s : GameState) (controller : Option PlayerId) : List 
       (s.characteristics id).any (·.subtypes.contains .ally)
   heroCards ++ allies
 
+/-- Installed auras that remain in the arena while serving as an attack source. -/
+def installedAurasOnChain (s : GameState) : List ObjId :=
+  let sources := ((s.combat.map (·.links)).getD []).filterMap (·.attackSource)
+  sources.eraseDups.filter fun id =>
+    (s.zone .combatChain).contains id && (s.characteristics id).any (·.subtypes.contains .aura)
+
+/-- Installed face-up Auras controlled by any living hero with this class. -/
+def classAuraDestructionChoices (s : GameState) (class_ : ClassType) : List ObjId :=
+  let controllers := (livingPlayers s).filter fun player =>
+    (s.zone (.player player .hero)).any fun hero =>
+      (s.characteristics hero).any (·.supertypes.contains (.class_ class_))
+  let auras := ((installedArenaZones s).flatMap s.zone) ++ installedAurasOnChain s
+  auras.eraseDups.filter fun id =>
+    (s.obj? id).any (!·.faceDown) && (s.characteristics id).any fun card =>
+      card.subtypes.contains .aura && controllers.contains card.controller
+
 /-- Choose which objects to destroy together for an effect. -/
 def cardDestructionChoices (s : GameState) (p : PlayerId) : CardDestruction → List ObjId
   | .arsenal _ => s.zone (.player p .arsenal)
@@ -1327,7 +1343,7 @@ def cardDestructionChoices (s : GameState) (p : PlayerId) : CardDestruction → 
   | .allyAtCost (.declared id) _ =>
     if (livingPermanent? s id).isSome && (s.characteristics id).any (·.subtypes.contains .ally) then [id]
     else []
-  | .allyAtCost _ _ | .frozenArsenalOrPermanent | .weakenEquipment _ _ _ | .banDestroyedAuraNames _
+  | .allyAtCost _ _ | .frozenArsenalOrPermanent | .weakenEquipment _ _ _ | .banDestroyedAuraNames _ | .destroyAuraOfHeroClass _ _
   | .eachHeroChooses _ | .eachHeroDestroys .. | .chooseHeroes .. | .collectPermanents .. => []
 
 /-- The source can change its visibility only while it is the same graveyard object (CR 8.3.41). -/
@@ -6825,6 +6841,21 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (concealCards s (s.zone (.player target .banished)), [], [])
   | .concealSourceInGraveyard =>
     (concealCards s (wateryGraveObject s ctrl src), [], [])
+  | .tapCards (.heroSkipNextEndPhaseUntap pref) =>
+    let player := evalPlayerRef s ctrl pref
+    match (s.zone (.player player .hero)).head? with
+    | none => (s, [], [])
+    | some hero =>
+      let (tapped, events) := changeTapStates s [hero] true
+      let previous := if s.active == some player && s.phase != .endPhase then s.turn - 1 else s.turn
+      let skip : ContinuousEffect := {
+        id := tapped.nextTimestamp, source := src, controller := ctrl
+        target := .obj hero, op := .skipHeroEndPhaseUntap
+        duration := .untilEndOfNextTurn, endAfterTurnOf := some (player, previous)
+        timestamp := ⟨tapped.nextTimestamp⟩ }
+      ({ tapped with
+        activeEffects := tapped.activeEffects ++ [skip]
+        nextTimestamp := tapped.nextTimestamp + 1 }, events, [])
   | .tapCards (.heroOrPermanent pref filter selected) =>
     let player := evalPlayerRef s ctrl pref
     let candidates := heroAndMatchingPermanents s player filter
@@ -6895,6 +6926,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let frozen := s.frozenArsenalCards target ++ (permanentDestructionChoices s target .any).filter s.isFrozen
     let effects := frozen.map fun id => Effect.prim (.destroy (.declared id))
     (s, [], if effects.isEmpty then [] else [.chooseModal ctrl src false env (.nop :: effects)])
+  | .destroyCards _ (.destroyAuraOfHeroClass class_ selected) =>
+    let choices := classAuraDestructionChoices s class_
+    match selected with
+    | none =>
+      let options := choices.map fun id =>
+        Effect.prim (.destroyCards .controller (.destroyAuraOfHeroClass class_ (some id)))
+      (s, [], if choices.isEmpty then [] else [.chooseModal ctrl src false env (.nop :: options)])
+    | some id =>
+      let (destroyed, events) := destroyManyObjs s (choices.filter (· == id))
+      (destroyed, events, [])
   | .destroyCards pref (.banDestroyedAuraNames selected) =>
     let target := evalPlayerRef s ctrl pref
     let tokens := permanentDestructionChoices s target { types := [.token], subtypes := [.aura] }
@@ -9124,6 +9165,13 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact ⟨hw, ho, hperm, hc, hr⟩
   | tapCards instruction =>
     cases instruction with
+    | heroSkipNextEndPhaseUntap player =>
+      simp only [execPrim]
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · rename_i hero _
+        obtain ⟨hw, ho, hp, hc, hr⟩ := changeTapStates_inv hwf hok [hero] true
+        exact ⟨GameState.WF.congr hw rfl rfl rfl rfl, GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
     | selected target tapped =>
       exact changeTapStates_inv hwf hok (evalObjRef src target).toList tapped
     | untapThenDestroyAtEnd target =>
@@ -9162,6 +9210,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases selection with
     | frozenArsenalOrPermanent | weakenEquipment _ _ _ | eachHeroChooses _ | eachHeroDestroys _ _ | chooseHeroes _ _ _ | collectPermanents _ _ _ _ _ _ =>
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | destroyAuraOfHeroClass class_ selected =>
+      cases selected with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some id => exact destroyManyObjs_inv ((classAuraDestructionChoices s class_).filter (· == id)) hwf hok
     | banDestroyedAuraNames selected =>
       cases selected with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -10364,6 +10416,13 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨ht, htn, fun h => hr.symm.trans h⟩
   | tapCards instruction =>
     cases instruction with
+    | heroSkipNextEndPhaseUntap player =>
+      simp only [execPrim]
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · rename_i hero _
+        have h := changeTapStates_ttr s [hero] true
+        exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
     | selected target tapped =>
       obtain ⟨ht, htn, hr⟩ := changeTapStates_ttr s (evalObjRef src target).toList tapped
       exact ⟨ht, htn, fun noneResult => hr.symm.trans noneResult⟩
@@ -10418,6 +10477,12 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases selection with
     | frozenArsenalOrPermanent | weakenEquipment _ _ _ | eachHeroChooses _ | eachHeroDestroys _ _ | chooseHeroes _ _ _ | collectPermanents _ _ _ _ _ _ =>
       exact ⟨rfl, rfl, id⟩
+    | destroyAuraOfHeroClass class_ selected =>
+      cases selected with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some target =>
+        have h := destroyManyObjs_ttr ((classAuraDestructionChoices s class_).filter (· == target)) s
+        exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
     | banDestroyedAuraNames selected =>
       cases selected with
       | none => exact ⟨rfl, rfl, id⟩
