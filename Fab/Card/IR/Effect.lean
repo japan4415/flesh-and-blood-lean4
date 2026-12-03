@@ -1678,7 +1678,7 @@ inductive Prim where
   /-- Allocate up to the indicated number of counters among the controller's weapons. -/
   | distributeWeaponCounters (kind : CounterKind) (maximum : Nat)
   /-- Clear these counters from all controlled weapons, immediately or at the next own end phase. -/
-  | clearWeaponCounters (kind : CounterKind) (atNextEndPhase : Bool)
+  | clearWeaponCounters (kind : CounterKind) (atNextEndPhase : Bool) (subtype : Option Subtype := none)
   /-- Choose one matching permanent controlled by the specified hero and put counters on it. -/
   | addCounterToControlledPermanent (filter : CardFilter) (kind : CounterKind) (amount : Nat)
       (includeStack : Bool := false) (optional : Bool := false) (owner : PlayerRef := .controller)

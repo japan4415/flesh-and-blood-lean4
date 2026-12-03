@@ -3973,6 +3973,7 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
         combatDamageDealersThisTurn := if hit then insertUnique link.attacker s.combatDamageDealersThisTurn
           else s.combatDamageDealersThisTurn
         weaponHitsThisTurn := weaponHit.toList ++ s.weaponHitsThisTurn
+        weaponHitSubtypesThisTurn := hitWeaponSubtypes ++ s.weaponHitSubtypesThisTurn
         weaponAttackHitsThisTurn := if weaponHit.isSome then
           link.attacker :: s.weaponAttackHitsThisTurn else s.weaponAttackHitsThisTurn
         attackActionHitsThisTurn := cardHit.toList ++ s.attackActionHitsThisTurn
@@ -8515,6 +8516,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       heroAbilityActivatedThisTurn := []
       extraBowActivationsUsed := []
       weaponHitsThisTurn := []
+      weaponHitSubtypesThisTurn := []
       weaponAttacksThisTurn := []
       cannonActivatedThisTurn := []
       weaponActivatedThisTurn := []
