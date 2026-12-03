@@ -55,7 +55,7 @@ private def dealt : Option Bool := do
   let attacked ← runActions s (act (.activateAbility ally 1) :: passBoth ++ passBoth)
   let damaged ← runActions attacked ([other .defendDone] ++ passBoth ++ passBoth)
   let done ← resolveSingleTrigger damaged
-  return UPR.UPR_013_R.front.wfBool && done.lifeOf opponent == 36 && ashes done payer == 1 &&
+  return UPR.UPR_013_R.wfBool && done.lifeOf opponent == 36 && ashes done payer == 1 &&
     (done.obj? ally).any (fun obj => obj.counterCount decayLifeCounter == 1 && obj.life == some 6) &&
     ((resetAlliesLife done).obj? ally).any (·.life == some 6)
 
