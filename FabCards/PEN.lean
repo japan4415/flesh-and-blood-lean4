@@ -1116,6 +1116,34 @@ def PEN_215 : CardDef :=
       body := .prim (.putSelectedCardOnDeckBottom .controller (.arsenalForDrawAndToken DYN.DYN_246.id)) } ]
     with status := .full }
 
+/-- Predatory Plating can be spent while the controller has a card with at least six power. -/
+def PEN_003 : CardDef :=
+  { WTR.draftCard PEN_003_meta [
+      .activated .instant false {} [{ cost := .destroySelf }]
+        (some (.controlledCardsGe { minPower := some 6 } 1)) false {
+          body := .prim (.gainResource .controller (.const 1)) }] with status := .full }
+
+/-- Lighten the Load allows one successful discard or item destruction to grant Go Again. -/
+def lightenTheLoad (card : CardDef) : CardDef :=
+  let item : CardFilter := { subtypes := [.item] }
+  let reward := Effect.grant .self_ (.grantKeyword .goAgain) .thisChainLink
+  let discard := Effect.discardChosen .controller .any .any reward .nop
+  let destroy := Effect.destroyPermanentChoice .controller item false reward .nop
+  let empty := Condition.handCountEq 0
+  let body := Effect.ifThen (.hasDestructionChoice item)
+    (.ifThen empty (.may destroy .nop) (.chooseOneL [.nop, discard, destroy]))
+    (.ifThen empty .nop (.may discard .nop))
+  WTR.draftCard card [.triggered .onAttack false none none { body }]
+
+/-- Lighten the Load, red. -/
+def PEN_171_R : CardDef := { lightenTheLoad PEN_171_R_meta with status := .full }
+
+/-- Lighten the Load, yellow. -/
+def PEN_172_Y : CardDef := { lightenTheLoad PEN_172_Y_meta with status := .full }
+
+/-- Lighten the Load, blue. -/
+def PEN_173_B : CardDef := { lightenTheLoad PEN_173_B_meta with status := .full }
+
 /-- Concoct Disorder gains Go Again only after at least two successful arsenal entries. -/
 def concoctDisorder (card : CardDef) : CardDef :=
   WTR.draftCard card [.triggered .onAttack false none none {
@@ -1133,6 +1161,7 @@ def PEN_281_B : CardDef := { concoctDisorder PEN_281_B_meta with status := .full
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_003, PEN_171_R, PEN_172_Y, PEN_173_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_288, PEN_317,
   PEN_227, PEN_299,

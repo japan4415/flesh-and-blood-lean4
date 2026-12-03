@@ -5920,6 +5920,19 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let next := weapon.map fun id => Frame.run ctrl src false env [
       .prim (.addCounter (.declared id) kind (.const count)) ]
     (s, [], next.toList)
+  | .removeWeaponCounter ref kind tokenAndDraw optional =>
+    let next : Option Frame := do
+      let id ← evalObjRef src ref
+      let weapon ← s.obj? id
+      if !(s.locate id).any Zone.isArena || weapon.faceDown ||
+          !(s.characteristics id).any (·.types.contains .weapon) || weapon.counterCount kind == 0 then none else
+      let remaining := tokenAndDraw.toList.flatMap fun token => [
+        Effect.prim (.createToken .controller token 1), Effect.prim (.draw .controller (.const 1)) ]
+      let effects := if optional then
+          [Effect.may (.prim (.removeWeaponCounter (.declared id) kind tokenAndDraw)) .nop]
+        else Effect.prim (.removeCounter (.declared id) kind (.const 1)) :: remaining
+      some (.run ctrl src false env effects)
+    (s, [], next.toList)
   | .distributeWeaponCounters kind maximum =>
     let candidates := controlledWeapons s ctrl
     let choice : DeckSearchChoice :=
@@ -8427,7 +8440,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | chooseHeroToFreeze | destroyFrozenArsenal _
   | banishOneArsenal _ _ | destroyOneArsenal _ _
   | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _ _ | eachHeroMovesHeldCard _ _
-  | addCounterToAttackWeapon _ _
+  | addCounterToAttackWeapon _ _ | removeWeaponCounter _ _ _ _
   | taxCardPlaysThisTurn _ | taxNextDefendingHeroPlay _ _ =>
     unfold execPrim
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
@@ -9650,7 +9663,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishOneArsenal _ _ | destroyOneArsenal _ _
   | putDeclaredGraveyardOnDeckTop _
   | putHeldCardsOnDeckBottom _ _ _ | eachHeroMovesHeldCard _ _ | putHandOnTop _ _ | orderDeckTop _ _
-  | addCounterToAttackWeapon _ _
+  | addCounterToAttackWeapon _ _ | removeWeaponCounter _ _ _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _
   | taxNextDefendingHeroPlay _ _ | preventAllDamageOnce _ _ | loseLifeForActionPlays _ _ | tokenForAbilityActivations _ _ =>
     exact ⟨rfl, rfl, id⟩

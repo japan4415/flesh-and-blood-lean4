@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **676 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **669 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -533,7 +533,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 |---|---|---|---|
 | `PEN_001` | PEN001 | Savage Claw | `todo` |
 | `PEN_002` | PEN002 | Buzzard Helm | `todo` |
-| `PEN_003` | PEN003 | Predatory Plating | `todo` |
 | `PEN_015` | PEN015 | Shield Beater | `todo` |
 | `PEN_017` | PEN017 | Magmatic Carapace | `todo` |
 | `PEN_030` | PEN030 | Mask of the Swarming Claw | `todo` |
@@ -606,9 +605,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_166_Y` | PEN166 | Shallow Water Shark Harpoon | `todo` |
 | `PEN_169_R` | PEN169 | Cheating Scoundrel | `todo` |
 | `PEN_170_Y` | PEN170 | Break Open the Chests! | `todo` |
-| `PEN_171_R` | PEN171 | Lighten the Load | `todo` |
-| `PEN_172_Y` | PEN172 | Lighten the Load | `todo` |
-| `PEN_173_B` | PEN173 | Lighten the Load | `todo` |
 | `PEN_174_R` | PEN174 | Submerge | `todo` |
 | `PEN_175_Y` | PEN175 | Submerge | `todo` |
 | `PEN_176_B` | PEN176 | Submerge | `todo` |
@@ -704,7 +700,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DDD_005` | DDD005 | Squire's Bracers | `todo` |
 | `MPW_005` | MPW005 | Zenith Blade | `todo` |
 | `MPW_007` | MPW007 | Golden Grail | `todo` |
-| `MPW_013` | MPW013 | Blunt Retort | `todo` |
 | `MPW_018` | MPW018 | Heart of Bladehold | `todo` |
 | `MPW_019` | MPW019 | Dealer's Grip | `todo` |
 | `MPW_138` | MPW138 | Clip Flexor | `todo` |
@@ -719,8 +714,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPW_034_R` | MPW034 | Terms of Combat | `todo` |
 | `MPW_037_Y` | MPW037 | Stand Tall | `todo` |
 | `MPW_038_B` | MPW038 | Backside of the Blade | `todo` |
-| `MPW_046_B` | MPW046 | Olé | `todo` |
-| `MPW_047_B` | MPW047 | Quicksilver Dance | `todo` |
 | `MPW_052_B` | MPW052 | Shove Off | `todo` |
 | `MPW_066_B` | MPW066 | Off Beat | `todo` |
 | `MPW_068_R` | MPW068 | Shatter the Weakpoint | `todo` |
