@@ -1197,6 +1197,16 @@ def PEN_175_Y : CardDef := { submerge PEN_175_Y_meta with status := .full }
 /-- Submerge, blue. -/
 def PEN_176_B : CardDef := { submerge PEN_176_B_meta with status := .full }
 
+/-- Doomsaying increases its Doom count before the heroes choose auras to destroy. -/
+def PEN_097_R : CardDef :=
+  let doom := CounterKind.named "doom"
+  { WTR.draftCard PEN_097_R_meta [
+      .triggered .onStartOfEndPhase false none none {
+        body := .seqL [
+          .prim (.addCounter .self_ doom (.const 1)),
+          .prim (.destroyCards .controller (.eachHeroDestroys { subtypes := [.aura] }
+            (.sourceCounterCount doom))) ] } ] with status := .full }
+
 /-- Bolt'n Boots grants Go Again to an arrow attack whose power exceeds its base. -/
 def PEN_082 : CardDef :=
   { WTR.draftCard PEN_082_meta [
@@ -1205,10 +1215,18 @@ def PEN_082 : CardDef :=
         body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink } ]
     with status := .full }
 
+/-- Savage Claw taps to attack and gains power from a six-power card pitched for that attack. -/
+def PEN_001 : CardDef :=
+  { WTR.draftCard PEN_001_meta [
+      .activated .action false { actionPoints := 1, resources := 2 } [{ cost := .tapSource }] none false {
+        body := .prim .weaponAttack },
+      .static_ (some (.pitchedForCurrentPlay WTR.power6Filter)) .sourceWeaponAttacks
+        (.addPower (.const 1)) ] with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
-  PEN_023_R, PEN_024_Y, PEN_025_B, PEN_082, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
+  PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
   PEN_003, PEN_171_R, PEN_172_Y, PEN_173_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_288, PEN_317,

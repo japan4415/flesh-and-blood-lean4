@@ -2941,6 +2941,8 @@ def sourceDamageTriggers (s : GameState) (hero : Option PlayerId) (amount : Nat)
       fun trigger condition =>
         (match trigger with
         | .onDealDamage minimum heroOnly => amount >= minimum && (!heroOnly || hero.isSome)
+        | .onFirstDamageToDefendingHero =>
+          0 < amount && hero.any (fun player => link.any (·.defender == player))
         | .onDealDamageToHeroWithTalent talent => amount > 0 && hero.any (s.heroHasTalent · talent)
         | .onDealDamageAtLeastEquipment =>
           hero.any (fun target => 0 < amount && s.controlledEquipmentCount target ≤ amount)
@@ -4336,16 +4338,24 @@ def variablePaymentTrigger (s : GameState) (p : PlayerId) (source : ObjId) (from
         graveyardTargets := some (amount, filter) }
   else none
 
+/-- Grant each trigger whose pitch requirement was met by this payment. -/
+def attackAbilitiesFromPitch (abilities : List Ability) (pitched : List CardFace) : List Ability :=
+  let rec satisfies : Condition → Bool
+    | .pitchedForCurrentPlay filter => pitched.any (cardFaceMatches filter)
+    | .and_ first second => satisfies first && satisfies second
+    | _ => false
+  abilities.filterMap fun
+    | .static_ (some requirement) .self_ (.grantTrigger kind condition body targets) =>
+      if satisfies requirement then
+        some (.triggered kind (kind == .onFirstDamageToDefendingHero) none condition { body, targets })
+      else none
+    | _ => none
+
 /-- Grant additional abilities to this weapon attack when its own payment matches the printed condition. -/
 def paidWeaponAttackAbilities (s : GameState) (attack : ObjId) : List Ability :=
   match (s.obj? attack).map Object.kind with
   | some (ObjectKind.attackProxy weapon _) =>
-    (((s.objectFace? weapon).map (·.abilities)).getD []).filterMap fun
-      | .static_ (some (.pitchedForCurrentPlay filter)) .self_ (.grantTrigger kind condition body targets) =>
-        if (s.pitchedForCard attack).any (cardFaceMatches filter) then
-          some (.triggered kind false none condition { body, targets })
-        else none
-      | _ => none
+    attackAbilitiesFromPitch (((s.objectFace? weapon).map (·.abilities)).getD []) (s.pitchedForCard attack)
   | _ => []
 
 /-- Read the announced card's chosen resolution effect and any immediate on-play ability. -/
@@ -4539,7 +4549,9 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
           (hasBoostGoAgain || ((grantedGoAgain || typeGoAgain) && layerCanGainGoAgain s layerId p)) then [.goAgain] else []
       attackAbilities :=
         (modeOnAttack.map fun body => Ability.triggered .onAttack false none none { body := body }).toList ++
-          paidWeaponAttackAbilities s layerId
+          (if isCard then
+            attackAbilitiesFromPitch ((card.map (·.front.abilities)).getD []) (s.pitchedForCard layerId)
+          else paidWeaponAttackAbilities s layerId)
       attackPowerAbilities := ((s.layerMeta.get? layerId.n).map (·.attackPowerAbilities)).getD []
       goAgain := hasGoAgain }
   let (updatedInfo, remainingEffects) := consumeNextAttackEffects s layerId info

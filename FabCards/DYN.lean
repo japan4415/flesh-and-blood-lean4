@@ -1179,6 +1179,29 @@ def DYN_029_B : CardDef :=
         (.prim (.choosePermanentCounterRemoval .controller .minusOneDefense equipment (optional := false))) .nop
     ] } ] with status := .full }
 
+/-- Annals and Cryptic Crossing distinguish the two kinds of action cards pitched for their payment. -/
+def pitchedBothActionKinds : Condition :=
+  .and_ (.pitchedForCurrentPlay .attackAction)
+    (.pitchedForCurrentPlay { types := [.action], excludeSubtypes := [.attack] })
+
+/-- Annals of Sutcliffe draws and rewards a mixed payment with a Runechant. -/
+def DYN_172 : CardDef :=
+  { WTR.draftCard DYN_172_meta [
+      .activated .action true { actionPoints := 1, resources := 3 } [] none false {
+        body := .seqL [
+          .prim (.draw .controller (.const 1)),
+          .ifThen pitchedBothActionKinds (.prim (.createToken .controller ARC.ARC_112.id 1)) .nop ] } ]
+    with status := .full }
+
+/-- Cryptic Crossing gains a one-shot discard and draw when both action kinds pay for it. -/
+def DYN_173_Y : CardDef :=
+  let reward := Effect.seqL [
+    .prim (.discardChoice .defendingHero .any (.const 1)),
+    .prim (.draw .controller (.const 1)) ]
+  { WTR.draftCard DYN_173_Y_meta [
+      .static_ (some pitchedBothActionKinds) .self_
+        (.grantTrigger .onFirstDamageToDefendingHero none reward []) ] with status := .full }
+
 /-- Looming Doom turns its controller's Runechants into a countdown for end-phase arcane damage. -/
 def DYN_175_B : CardDef :=
   let doom := CounterKind.named "doom"
@@ -1195,7 +1218,7 @@ def DYN_175_B : CardDef :=
 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
-  DYN_174_R, DYN_175_B, DYN_242_R,
+  DYN_172, DYN_173_Y, DYN_174_R, DYN_175_B, DYN_242_R,
   DYN_029_B,
   DYN_213,
   DYN_171,

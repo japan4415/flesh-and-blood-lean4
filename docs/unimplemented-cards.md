@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **649 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **645 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -71,8 +71,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_090_R` | DYN090 | Pulsewave Harpoon | `todo` |
 | `DYN_092_Y` | DYN092 | Construct Nitro Mechanoid | `todo` |
 | `DYN_121_B` | DYN121 | Regicide | `todo` |
-| `DYN_172` | DYN172 | Annals of Sutcliffe | `todo` |
-| `DYN_173_Y` | DYN173 | Cryptic Crossing | `todo` |
 | `DYN_192` | DYN192 | Surgent Aethertide | `todo` |
 | `DYN_196_B` | DYN196 | Brainstorm | `todo` |
 | `DYN_212_Y` | DYN212 | Invoke Suraya | `todo` |
@@ -520,7 +518,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `PEN_001` | PEN001 | Savage Claw | `todo` |
 | `PEN_002` | PEN002 | Buzzard Helm | `todo` |
 | `PEN_015` | PEN015 | Shield Beater | `todo` |
 | `PEN_017` | PEN017 | Magmatic Carapace | `todo` |
@@ -575,7 +572,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_086_B` | PEN086 | Courageous Crossing | `todo` |
 | `PEN_087_B` | PEN087 | Frail Swingline | `todo` |
 | `PEN_088_B` | PEN088 | Quickening Sand | `todo` |
-| `PEN_097_R` | PEN097 | Doomsaying | `todo` |
 | `PEN_098_B` | PEN098 | Sigil of Gravespawning | `todo` |
 | `PEN_099_B` | PEN099 | Sigil of Silphidae | `todo` |
 | `PEN_111_Y` | PEN111 | Glyph Destruction Nodes | `todo` |
