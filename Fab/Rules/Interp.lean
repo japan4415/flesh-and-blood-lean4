@@ -6718,9 +6718,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let ids := decks ++ (selection.filter arsenal.contains).toList
       let (board, events) := banishManyObjs s ctrl false ids
       (board, events, [])
-  | .destroyOneArsenal pref filter =>
-    let next := arsenalCardChoice s ctrl (evalPlayerRef s ctrl pref) src env
-      (fun id => .prim (.destroy (.declared id))) (fun id => filter.all (fun f => matchesPublicArsenalFilter s f id))
+  | .destroyOneArsenal pref filter token =>
+    let destroy (id : ObjId) := match token with
+      | none => Effect.prim (.destroy (.declared id))
+      | some card => Effect.destroyThen (.declared id) (.prim (.createToken .controller card 1))
+    let next := arsenalCardChoice s ctrl (evalPlayerRef s ctrl pref) src env destroy
+      (fun id => filter.all (fun f => matchesPublicArsenalFilter s f id))
     (s, [], next)
   | .banishOneArsenal pref filter =>
     let next := arsenalCardChoice s ctrl (evalPlayerRef s ctrl pref) src env
@@ -8820,7 +8823,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | putGraveyardCardOnDeck _ _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _ _ _
   | chooseHeroToFreeze | destroyFrozenArsenal _
-  | banishOneArsenal _ _ | destroyOneArsenal _ _
+  | banishOneArsenal _ _ | destroyOneArsenal _ _ _
   | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _ _ | eachHeroMovesHeldCard _ _
   | addCounterToAttackWeapon _ _ | removeWeaponCounter _ _ _ _ _
   | taxCardPlaysThisTurn _ | taxNextDefendingHeroPlay _ _ =>
@@ -10064,7 +10067,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | putFromAnyGraveyardOnBottom _ _ _
   | freezeChosenObject _ | chooseHeroToFreeze
   | destroyFrozenArsenal _
-  | banishOneArsenal _ _ | destroyOneArsenal _ _
+  | banishOneArsenal _ _ | destroyOneArsenal _ _ _
   | putDeclaredGraveyardOnDeckTop _
   | putHeldCardsOnDeckBottom _ _ _ | eachHeroMovesHeldCard _ _ | putHandOnTop _ _ | orderDeckTop _ _
   | addCounterToAttackWeapon _ _ | removeWeaponCounter _ _ _ _ _

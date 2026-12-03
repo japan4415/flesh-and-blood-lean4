@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **560 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **556 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -356,8 +356,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_095` | SEA095 | Sealace Sarong | `todo` |
 | `SEA_124` | SEA124 | Sticky Fingers | `todo` |
 | `SEA_255` | SEA255 | Burn Bare | `todo` |
-| `AGB_027_B` | AGB027 | Loot the Arsenal | `todo` |
-| `AGB_028_B` | AGB028 | Loot the Hold | `todo` |
 | `SEA_005_Y` | SEA005 | Jolly Bludger | `todo` |
 | `SEA_012_R` | SEA012 | Palantir Aeronought | `todo` |
 | `SEA_050_Y` | SEA050 | Chum, Friendly First Mate | `todo` |
@@ -445,7 +443,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_013_Y` | SUP013 | Thespian Charm | `todo` |
 | `SUP_021_R` | SUP021 | A Good Clean Fight | `todo` |
 | `SUP_026_Y` | SUP026 | Never Give Up | `todo` |
-| `SUP_033_R` | SUP033 | Fight Fair | `todo` |
 | `SUP_034_R` | SUP034 | Shining Courage | `todo` |
 | `SUP_056_Y` | SUP056 | Heroic Grit | `todo` |
 | `SUP_066_B` | SUP066 | Outside Interference | `todo` |
@@ -456,7 +453,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_081_R` | SUP081 | Bully Tactics | `todo` |
 | `SUP_083_Y` | SUP083 | Battered, Beaten, and Broken | `todo` |
 | `SUP_087_B` | SUP087 | The Old Switcheroo | `todo` |
-| `SUP_089_R` | SUP089 | Fight Dirty | `todo` |
 | `SUP_093_B` | SUP093 | Overturn the Results | `todo` |
 | `SUP_094_Y` | SUP094 | Cheap Shot | `todo` |
 | `SUP_130_R` | SUP130 | Disturb the Peace | `todo` |

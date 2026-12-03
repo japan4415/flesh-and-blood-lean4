@@ -1150,10 +1150,25 @@ def SUP_127_R : CardDef :=
   { WTR.draftCard SUP_127_R_meta [.triggered .onEachDefendingCard false none none {
       body := .prim (.clash .defendingHero (.winnerDamageAndEachMayBottom 1)) }] with status := .full }
 
+/-- Check the talent of live defenders for power and of the hit hero for an independent reward. -/
+def talentFight (base : CardDef) (talent : Talent) (reward : Effect) : CardDef :=
+  let tag := Supertype.talent talent
+  WTR.draftCard base [
+    .static_ (some (.defendedByMatching { supertypes := [tag] })) .self_ (.addPower (.const 1)),
+    .triggered .onHitHero false none (some (.activeDefenderSupertype tag)) { body := reward } ]
+
+/-- Fight Fair returns itself to its owner's deck after hitting a Reviled hero. -/
+def SUP_033_R : CardDef :=
+  { talentFight SUP_033_R_meta .reviled (.prim (.moveCard .self_ .deck .bottom false)) with status := .full }
+
+/-- Fight Dirty destroys the top card of a Revered hero's deck on a hit. -/
+def SUP_089_R : CardDef :=
+  { talentFight SUP_089_R_meta .revered (.destroyDeckTop .defendingHero .any .nop) with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
-  SUP_001, SUP_002, SUP_009, SUP_010, SUP_082_Y, SUP_127_R, SUP_218_R, SUP_219_B,
+  SUP_001, SUP_002, SUP_009, SUP_010, SUP_033_R, SUP_082_Y, SUP_089_R, SUP_127_R, SUP_218_R, SUP_219_B,
   SUP_096_B, SUP_139_B, SUP_211, SUP_252_Y,
   SUP_265_Y,
   SUP_260_R,
