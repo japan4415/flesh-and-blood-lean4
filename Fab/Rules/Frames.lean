@@ -2781,7 +2781,6 @@ def rememberDepartedAttackPower (before after : GameState) (events : List Event)
       if before.locate id != some .combatChain || after.locate id == some .combatChain then none else
       (before.combat.bind fun chain => chain.links.find? (·.attack == some id)).map (id, ·)
     | _ => none
-  if departed.isEmpty then after else
   let departedLink (id : ObjId) := departed.findSome? fun (attack, link) =>
     if id == attack then some link else none
   let updatePower (tracked : Option (ObjId × Nat)) := tracked.map fun (attack, known) =>
@@ -2797,9 +2796,10 @@ def rememberDepartedAttackPower (before after : GameState) (events : List Event)
         triggerSourceAttackPower := updatePower info.triggerSourceAttackPower }
     | none => metadata) after.layerMeta
   { after with
-    layerMeta := metadata
-    pendingTriggers := after.pendingTriggers.map fun trigger =>
-      { trigger with sourceAttackPower := updatePower trigger.sourceAttackPower } }
+    layerMeta := if departed.isEmpty then after.layerMeta else metadata
+    pendingTriggers := if departed.isEmpty then after.pendingTriggers else
+      after.pendingTriggers.map fun trigger =>
+        { trigger with sourceAttackPower := updatePower trigger.sourceAttackPower } }
 
 /-- Record creation history shared by ordinary effects and rewards from damage prevention. -/
 def creationHistory (s : GameState) (events : List Event) : List PlayerId × List (PlayerId × CardId) :=
