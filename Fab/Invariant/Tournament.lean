@@ -940,7 +940,7 @@ private theorem finishArcaneBatch_ttr (s : GameState) (p : PlayerId)
   generalize hprevention : settleDamagePrevention s result = outcome at beforeDamage ⊢
   rcases outcome with ⟨preparedBoard, preventionEvents⟩
   dsimp only at beforeDamage ⊢
-  let prepared := queueRuleEventTriggers preparedBoard preventionEvents (before := some s)
+  generalize queueRuleEventTriggers preparedBoard preventionEvents (before := some s) = prepared at beforeDamage ⊢
   split
   · let completed := { batch with settled := (p, remainingDamage result.event) :: batch.settled }
     obtain ⟨ht, htn, hr⟩ := completedArcaneBatch_ttr prepared completed rest
