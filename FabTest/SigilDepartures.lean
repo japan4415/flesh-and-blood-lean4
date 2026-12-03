@@ -97,7 +97,7 @@ private def silphidae (takeTarget : Bool) : Option Bool := do
     (if takeTarget then
       let choose (id : ObjId) := act (.pickShuffleCard (some id))
       (legalActions resolved).contains (choose eligible) && !(legalActions resolved).contains (choose excluded) &&
-        (runActions resolved [choose eligible]).any (fun done =>
+        (runActions resolved [choose eligible, act (.pickShuffleCard none)]).any (fun done =>
           done.lifeOf opponent == 29 && done.locate excluded == some (.player payer .graveyard))
     else
       resolved.lifeOf opponent == 30 && (resolved.zone (.player payer .banished)).isEmpty)
