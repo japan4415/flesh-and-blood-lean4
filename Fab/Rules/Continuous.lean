@@ -538,7 +538,7 @@ inductive EffectTarget where
   /-- Applies to each matching attack announced face up from arsenal while active. -/
   | allFaceUpArsenalAttacks (filter : CardFilter)
   /-- Applies to cards defending one identified attack, while its link is active. -/
-  | attackDefenders (attack : ObjId)
+  | attackDefenders (attack : ObjId) (filter : CardFilter := .any)
   /-- A matching card while it is defending a link of the open combat chain. -/
   | matchingDefenders (filter : CardFilter)
   /-- The next paid attack with the specified weapon. -/
@@ -558,7 +558,7 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .player _ | .cardPlaysBy _ _ _ | .nextDefendingHeroPlay _ | .weaponAttacks _ | .nextAttackCard _ _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
   | .nextWeaponAttack _ | .nextDefend _ | .nextDefendGroup _ _ | .nextDefendObject _ | .allAttacks _ | .attacksTargetingHero _
   | .allFaceUpArsenalAttacks _ | .chainAttacks | .nextHeroEndPhase _ _
-  | .attackDefenders _ | .nextAttackWithCost _ | .attackSubtypeOrdinal _ _ | .liveAttacks _ _ => false
+  | .attackDefenders _ _ | .nextAttackWithCost _ | .attackSubtypeOrdinal _ _ | .liveAttacks _ _ => false
   | .matchingCard controller filter | .matchingControlledCard controller filter =>
     c.controller == controller && matchesCard filter c.power
   | .matchingAllCards filter | .matchingDefenders filter => matchesCard filter c.power

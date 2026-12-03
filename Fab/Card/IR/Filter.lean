@@ -576,6 +576,8 @@ inductive Condition where
   | controllerLifeAtMost (maximum : Nat)
   /-- The controller's life compares to the current link's defending hero's life. -/
   | compareLifeToDefendingHero (ordering : Ordering)
+  /-- The controller's life compares to the current attacking hero's life. -/
+  | compareLifeToAttackingHero (ordering : Ordering)
   /-- The controller's life compares the same way to every other hero's life. -/
   | compareLifeToOtherHeroes (ordering : Ordering)
   /-- The crowd has given this player the indicated response this turn (CR 8.5.57). -/

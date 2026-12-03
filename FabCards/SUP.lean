@@ -764,19 +764,71 @@ def SUP_024_R : CardDef :=
     .triggered .onHitHero false none reviled { body := .prim (.putArsenalOnDeckBottom .defendingHero) } ]
     with status := .full }
 
-/-- A blocker gets one defense after the matching crowd response, while it is defending. -/
-def crowdBlock (base : CardDef) (response : CrowdResponse) : CardDef :=
-  WTR.draftCard base [
-    .static_ (some (.and_ .sourceDefending (.crowdResponseThisTurn response))) .self_ (.addDefense (.const 1)) ]
+/-- A blocker gets more defense after the matching crowd response, while it is defending. -/
+def crowdDefense (response : CrowdResponse) (amount : Int) : Ability :=
+  .static_ (some (.and_ .sourceDefending (.crowdResponseThisTurn response))) .self_ (.addDefense (.const amount))
+
+/-- Turning Point can earn a cheer when blocking and gets defense whenever it has one. -/
+def SUP_015_B : CardDef :=
+  { WTR.draftCard SUP_015_B_meta [
+    .triggered .onDefend false none none {
+      body := .ifThen (.compareLifeToAttackingHero .lt)
+        (.prim (.crowdRespond (.player .controller) .cheer)) .nop },
+    crowdDefense .cheer 3 ] with status := .full }
 
 /-- Darling of the Crowd rewards a cheer. -/
-def SUP_061_Y : CardDef := { crowdBlock SUP_061_Y_meta .cheer with status := .full }
+def SUP_061_Y : CardDef :=
+  { WTR.draftCard SUP_061_Y_meta [crowdDefense .cheer 1] with status := .full }
 
 /-- Mightybone Knuckles creates three Might if its controller has strictly the most life. -/
 def SUP_080 : CardDef := { gearForLifeRanking SUP_080_meta TCC.TCC_105 .gt with status := .full }
 
 /-- Disdainful Delight rewards a boo. -/
-def SUP_123_Y : CardDef := { crowdBlock SUP_123_Y_meta .boo with status := .full }
+def SUP_123_Y : CardDef :=
+  { WTR.draftCard SUP_123_Y_meta [crowdDefense .boo 1] with status := .full }
+
+/-- Attacking rewards a cheer, while defending checks for six defense at resolution. -/
+def crowdAttackAndBlock (base : CardDef) (defend : Prim) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onAttack false none none {
+      body := .ifThen (.crowdResponseThisTurn .cheer) (.prim (.createToken .controller SUP_241.id 1)) .nop },
+    .triggered .onDefend false none none {
+      body := .ifThen (.and_ .sourceDefending (.sourceDefenseAtLeast 6)) (.prim defend) .nop } ]
+
+/-- Disarm makes the attacking hero choose a hand card to put on their deck's bottom. -/
+def SUP_030_Y : CardDef :=
+  { crowdAttackAndBlock SUP_030_Y_meta (.putHandOnDeck .attackingHero .bottom) with status := .full }
+
+/-- Disembody makes the attacking hero choose one of their auras to put on the bottom. -/
+def SUP_031_R : CardDef :=
+  { crowdAttackAndBlock SUP_031_R_meta
+    (.putSelectedCardOnDeckBottom .attackingHero (.permanent { subtypes := [.aura] })) with status := .full }
+
+/-- Disperse makes the attacking hero choose an arsenal card to put on their deck's bottom. -/
+def SUP_032_B : CardDef :=
+  { crowdAttackAndBlock SUP_032_B_meta (.putSelectedCardOnDeckBottom .attackingHero (.arsenal true))
+    with status := .full }
+
+/-- Will of the Crowd improves action cards that are defending the current link. -/
+def SUP_035_B : CardDef :=
+  { WTR.draftCard SUP_035_B_meta [.triggered .onDefend false none none {
+    body := .ifThen (.crowdResponseThisTurn .cheer)
+      (.grant (.matchingDefenders { types := [.action] }) (.addDefense (.const 3)) .thisChainLink) .nop }]
+    with status := .full }
+
+/-- Concealed Object earns a boo on entry and can tap to strengthen a selected attack. -/
+def SUP_097_B : CardDef :=
+  { WTR.draftCard SUP_097_B_meta [
+    .triggered .onEnterArena false none none { body := .prim (.crowdRespond (.player .controller) .boo) },
+    .activated .instant false {} [{ cost := .tapSource }] none false {
+      targets := [{ kind := .anyAttack }]
+      body := .grant (.obj (.slot 0)) (.addPower (.const 1)) .thisChainLink },
+    .triggered .onStartOfEndPhase false none none { body := .prim (.destroy .self_) } ] with status := .full }
+
+/-- Sit! gets three defense when it blocks a Brute attack. -/
+def SUP_210_R : CardDef :=
+  { WTR.draftCard SUP_210_R_meta [.triggered (.onDefendAttack (.attackSupertype (.class_ .brute))) false none none {
+    body := .grant .self_ (.addDefense (.const 3)) .thisChainLink }] with status := .full }
 
 /-- These attacks get an extra point once other modifiers put them above their base power. -/
 def stagedAttack (base : CardDef) (trigger : Trigger) (reward : Effect) : CardDef :=
@@ -829,6 +881,7 @@ def SUP_246_Y : CardDef :=
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_015_B, SUP_030_Y, SUP_031_R, SUP_032_B, SUP_035_B, SUP_097_B, SUP_210_R,
   SUP_128_R, SUP_172_Y, SUP_173_Y, SUP_174_Y, SUP_192_Y, SUP_193_Y, SUP_194_Y, SUP_246_Y,
   SUP_005_R, SUP_014_B, SUP_018, SUP_019_Y, SUP_024_R, SUP_061_Y, SUP_080, SUP_123_Y,
   SUP_055_B, SUP_117_B,

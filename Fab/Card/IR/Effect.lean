@@ -943,6 +943,14 @@ inductive CardDestruction where
   | permanents (filter : CardFilter)
 deriving DecidableEq, Repr
 
+/-- Source of a card chosen for the bottom of its owner's deck. -/
+inductive DeckBottomSource where
+  /-- Choose from the arsenal, optionally using its owner as the chooser. -/
+  | arsenal (ownerChooses : Bool := false)
+  /-- The player chooses a permanent they control matching the filter. -/
+  | permanent (filter : CardFilter)
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Reveal one card from a deck and perform the specified follow-up. -/
@@ -1130,8 +1138,8 @@ inductive Prim where
   | loadEmptyArsenals
   /-- Place a paid Heave source face up in arsenal, then create the specified tokens. -/
   | heaveToArsenal (surge : CardId) (count : Nat)
-  /-- Put a card from player `p`'s arsenal on the bottom of its owner's deck (Disable). -/
-  | putArsenalOnDeckBottom (p : PlayerRef)
+  /-- Put a chosen card on the bottom of its owner's deck. -/
+  | putSelectedCardOnDeckBottom (p : PlayerRef) (selection : DeckBottomSource)
   /-- Put an arsenal card on the bottom of the deck, then put the new top card face up
   into arsenal. Grant the specified keyword until end of turn if it has the given subtype. -/
   | cycleArsenal (p : PlayerRef) (subtype : Subtype) (keyword : KeywordInst)
@@ -1483,6 +1491,10 @@ namespace Prim
 /-- Destroy every card in a hero's arsenal, optionally creating a token for each destruction. -/
 abbrev destroyArsenal (p : PlayerRef) (tokenPerCard : Option CardId := none) : Prim :=
   .destroyCards p (.arsenal tokenPerCard)
+
+/-- The effect controller chooses an arsenal card of this hero to put on the bottom. -/
+abbrev putArsenalOnDeckBottom (p : PlayerRef) : Prim :=
+  .putSelectedCardOnDeckBottom p (.arsenal)
 
 /-- Equip the source card from the controller's graveyard. -/
 abbrev equipSelfFromGraveyard : Prim := .equipFromGraveyard

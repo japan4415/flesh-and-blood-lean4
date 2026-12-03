@@ -2149,10 +2149,10 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Opti
           some effect else none
       | .attackingCards _ _, _ =>
         if s.isSourceAttacking id && o.kind.isCard then some effect else none
-      | .attackDefenders attack, _ => do
+      | .attackDefenders attack filter, _ => do
         let link ← s.combat.bind CombatChain.activeLink?
         if link.attack == some attack && link.defending.contains id && o.kind.isCard then
-          some { effect with target := .obj id } else none
+          some { effect with target := .matchingAllCards filter } else none
       | .matchingDefenders _, _ =>
         if o.kind.isCard && s.isSourceDefending id then some effect else none
       | .player player, _ =>
