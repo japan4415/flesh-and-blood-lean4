@@ -618,6 +618,8 @@ inductive ClashAward where
   | loserDiscards
   /-- If the initiating hero wins, their source gains this defense until the turn ends. -/
   | sourceDefenseOnWin (defense : Nat)
+  /-- The initiator destroys the opposing top card on a win or loses weapon power on a loss. -/
+  | grindstone
 deriving DecidableEq, Repr
 
 /-- Public zones that can supply cards to turn face down. -/
@@ -1438,7 +1440,7 @@ inductive Prim where
   /-- Internal continuation that destroys the chosen Disease cards together. -/
   | finishCure (scope : CureScope) (award : CureAward) (selected : List ObjId)
   /-- Reveal both decks' top cards and apply an award to the decided heroes (CR 8.5.45). -/
-  | clash (opposing : PlayerRef) (award : ClashAward)
+  | clash (opposing : PlayerRef) (award : ClashAward) (mayBottomOwnReveal : Bool := false)
   /-- Put a matching hand card into arsenal if any such card is available. -/
   | putRequiredHandArsenal (player : PlayerRef) (filter : CardFilter) (powerBonus : Option Int := none)
       (faceDown : Bool := false)

@@ -870,8 +870,16 @@ def HVY_247_B : CardDef :=
     .grant (.liveAttacks WTR.comboFilter true) (.addPower (.const 1)) .thisTurn,
     .prim (.banishTopWithPlayPermission WTR.comboFilter .thisTurn) ] }) with status := .full }
 
+/-- Miller's Grindstone clashes when it hits a hero. -/
+def HVY_050 : CardDef :=
+  { WTR.draftCard HVY_050_meta [
+      WTR.weaponAttackAbility 3,
+      .triggered .onHitHero false none none { body := .prim (.clash .defendingHero .grindstone) } ]
+    with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  HVY_050,
   HVY_247_B,
   HVY_068_R, HVY_069_Y, HVY_070_B,
   HVY_007, HVY_045, HVY_046, HVY_055, HVY_096, HVY_098,

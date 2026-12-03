@@ -31,7 +31,7 @@ even when a Stage 8 `+delta{p}` effect has an EARLIER timestamp (`tAdd < tSet`) 
 (yielding `v + delta`, never `v`). -/
 theorem stage7_setBase_precedes_stage8_add (o : Object) (face : CardFace) (oid : ObjId)
     (v delta : Int) (tAdd tSet : Timestamp)
-    (hcnt : o.plusPowerCounters = 0) :
+    (hcnt : o.plusPowerCounters = 0) (hminus : o.counterCount .minusOnePower = 0) :
     let eAdd : ContinuousEffect :=
       { id := 1, source := oid, controller := o.controller, target := .obj oid,
         op := .addPower delta, timestamp := tAdd }
@@ -42,7 +42,7 @@ theorem stage7_setBase_precedes_stage8_add (o : Object) (face : CardFace) (oid :
   simp [evalCharacteristics, evalCharacteristicsWithSteps, EffectStage.all, applyStage,
     SubStage.all, applyBucket, applyBucketLoop, pickNextInBucket, pickEarliest, isIndependent,
     dependsOn, ContinuousEffect.appliesTo, ContinuousEffect.applyAt, EffectTarget.matches,
-    EffectOp.stage, EffectOp.subStage, applyEffectOp, applyCounters, DerivedChars.ofBase, hcnt]
+    EffectOp.stage, EffectOp.subStage, applyEffectOp, applyCounters, DerivedChars.ofBase, hcnt, hminus]
 
 /-- **L5** (Sub-stage `restrict` precedes `add` regardless of timestamps) (CR 1.0.1a, 6.3.3):
 a Stage 8 `lockPower` restriction blocks a Stage 8 `addPower` modifier even when `addPower` has

@@ -60,7 +60,7 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
     | .attackProxy source (some lki) =>
       match s.characteristics source with
       | some chars => some (chars.power.map (weaponStaticPower s source chars) |>.getD 0)
-      | none => lki.power.map (· + Int.ofNat lki.plusPowerCounters)
+      | none => lki.power.map (· + lki.powerCounterDelta)
     | _ => do
       let chars ← s.characteristics id
       let power ← chars.power
@@ -512,7 +512,7 @@ def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGo
   let basePow : Int :=
     match link.attack.bind (objEffectivePower s) with
     | some p => p
-    | none => (link.attackLki.power.getD 0) + Int.ofNat link.attackLki.plusPowerCounters
+    | none => (link.attackLki.power.getD 0) + link.attackLki.powerCounterDelta
   let allForbidden := attackPowerGainForbidden s link
   let ownOrReactionForbidden := attackOwnOrReactionPowerForbidden s link
   let suppressed := if ownOrReactionForbidden then Int.ofNat link.ownOrReactionPowerGains else 0
@@ -1049,7 +1049,7 @@ def weaponProxyLki (s : GameState) (id : ObjId) (p : PlayerId) : LkiSnapshot :=
     let inherited := chars.keywords.filter (· != .goAgain)
     { lki with
       types := chars.types, subtypes := chars.subtypes, supertypes := chars.supertypes
-      power := chars.power.map (· - Int.ofNat lki.plusPowerCounters)
+      power := chars.power.map (· - lki.powerCounterDelta)
       keywords := if goAgain then insertUnique .goAgain inherited else inherited }
   | _, _ => lki
 
@@ -1830,7 +1830,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       | .static_ (some .cardEnteredBanishedThisTurn) .self_ _ => s3.cardsEnteredBanishedThisTurn.contains attacker
       | _ => false) then
       match s3.characteristics atkId with
-      | some chars => { lki with power := chars.power.map (· - Int.ofNat lki.plusPowerCounters), keywords := chars.keywords }
+      | some chars => { lki with power := chars.power.map (· - lki.powerCounterDelta), keywords := chars.keywords }
       | none => lki
     else lki
   let entered := { newLink with

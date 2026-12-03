@@ -2995,7 +2995,8 @@ def clashWinner (p q : PlayerId) (first second : Option Int) : Option PlayerId :
   | none, none => none
 
 /-- Resolve a clash and schedule its award after both public reveals (CR 8.5.45). -/
-def clashResolution (s : GameState) (ctrl opposing : PlayerId) (src : ObjId) (award : ClashAward) :
+def clashResolution (s : GameState) (ctrl opposing : PlayerId) (src : ObjId) (award : ClashAward)
+    (mayBottomOwnReveal : Bool) :
     List Event × List Frame :=
   let hasHero (p : PlayerId) : Bool :=
     decide (0 < s.lifeOf p) && (s.zone (.player p .hero)).any fun hero =>
@@ -3007,15 +3008,23 @@ def clashResolution (s : GameState) (ctrl opposing : PlayerId) (src : ObjId) (aw
     let winner := clashWinner ctrl opposing firstPower secondPower
     let otherHero := fun player => if player == ctrl then opposing else ctrl
     let continuation := winner.toList.flatMap fun player =>
-      let effects := match award with
-        | .winnerToken token => [Effect.prim (.createToken .controller token 1)]
-        | .loserDiscards => [.prim (.discardChoice (.seated (otherHero player)) .any (.const 1))]
+      let (resolver, effects) : PlayerId × List Effect := match award with
+        | .winnerToken token => (player, [.prim (.createToken .controller token 1)])
+        | .loserDiscards => (player, [.prim (.discardChoice (.seated (otherHero player)) .any (.const 1))])
         | .sourceDefenseOnWin amount =>
-          if player == ctrl then [.grant .self_ (.addDefense (.const amount)) .thisTurn] else []
-      if effects.isEmpty then [] else [Frame.run player src false [] effects]
+          (ctrl, if player == ctrl then [.grant .self_ (.addDefense (.const amount)) .thisTurn] else [])
+        | .grindstone =>
+          (ctrl, if player == ctrl then [.prim (.destroyCards (.seated opposing) (.deckTop 1))]
+            else [.prim (.addCounter .self_ .minusOnePower (.const 1))])
+      if effects.isEmpty then [] else [Frame.run resolver src false [] effects]
     let winningCard := winner.bind fun player =>
       ((s.zone (.player player .deck)).head?).map (.clashWonWith player (otherHero player))
-    (first.toList ++ second.toList ++ [.clashed ctrl opposing winner] ++ winningCard.toList, continuation)
+    let bottom := if mayBottomOwnReveal then
+      ((s.zone (.player ctrl .deck)).head?).toList.map fun id =>
+        Frame.run ctrl src false [] [.may (.prim (.putChosenDeckCardsOnBottom .controller [id])) .nop]
+      else []
+    (first.toList ++ second.toList ++ [.clashed ctrl opposing winner] ++ winningCard.toList,
+      continuation ++ bottom)
 
 /-- Prepare an arsenal placement using the instructed hand filter. -/
 def handArsenalFrames (s : GameState) (player : PlayerId) (source : ObjId)
@@ -5144,8 +5153,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         let choices := awards ++ awarded.map (chooser, ·)
         Effect.prim (.chooseOpposingTokensStep tokens createUnchosen rest choices)
       (s, [], [.chooseModal ctrl src false env effects (some chooser)])
-  | .clash opposing award =>
-    let (reveals, continuation) := clashResolution s ctrl (evalPlayerRef s ctrl opposing) src award
+  | .clash opposing award mayBottom =>
+    let (reveals, continuation) := clashResolution s ctrl (evalPlayerRef s ctrl opposing) src award mayBottom
     (s, reveals, continuation)
   | .destroySelfAtEndPhase =>
     let delayed : DelayedTrigger := {
@@ -6808,7 +6817,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
   | ampAmount _ _ | chooseTokenToCreate _ _ | retrieveWeapon _
   | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
-  | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ =>
+  | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | destroySelfAtEndPhase | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
@@ -8008,7 +8017,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
   | chooseTokenToCreate _ _ | retrieveWeapon _ | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | closeCombatChain | reactionPhantasm _ | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
-  | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ =>
+  | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ _ =>
     exact ⟨rfl, rfl, id⟩
   | choosePermanentsToDestroy filter _ selected =>
     unfold execPrim

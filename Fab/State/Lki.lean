@@ -53,6 +53,7 @@ def readCounterCount (minusDef plusPow : Nat) (extra : List (String × Nat)) : C
   | .minusOneDefense => minusDef
   | .plusOneDefense => (extra.find? (·.1 == "plus-one-defense")).map (·.2) |>.getD 0
   | .plusOnePower => plusPow
+  | .minusOnePower => (extra.find? (·.1 == "minus-one-power")).map (·.2) |>.getD 0
   | .energy => (extra.find? (·.1 == "energy")).map (·.2) |>.getD 0
   | .steam => (extra.find? (·.1 == "steam")).map (·.2) |>.getD 0
   | .aim => (extra.find? (·.1 == "aim")).map (·.2) |>.getD 0
@@ -61,6 +62,10 @@ def readCounterCount (minusDef plusPow : Nat) (extra : List (String × Nat)) : C
 /-- Read the original source's counter count from last known information (CR 1.2.3). -/
 def LkiSnapshot.counterCount (lki : LkiSnapshot) : CounterKind → Nat :=
   readCounterCount lki.minusDefenseCounters lki.plusPowerCounters lki.extraCounters
+
+/-- Net change in power from the counters on this snapshot. -/
+def LkiSnapshot.powerCounterDelta (lki : LkiSnapshot) : Int :=
+  Int.ofNat lki.plusPowerCounters - Int.ofNat (lki.counterCount .minusOnePower)
 
 /-- Construct an `LkiSnapshot` from a `CardFace` and basic counters. -/
 def LkiSnapshot.ofFace (owner controller : PlayerId) (cardId : Option CardId)

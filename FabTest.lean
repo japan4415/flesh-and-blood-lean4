@@ -313,6 +313,7 @@ import FabTest.HuntedCompendiumThresholds
 import FabTest.SuperSlamPowerThresholds
 import FabTest.SuperSlamDefenderChoices
 import FabTest.DefendingActivationArtistry
+import FabTest.ClashBottomAndGrindstone
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
