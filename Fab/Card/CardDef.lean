@@ -163,9 +163,9 @@ deriving DecidableEq, Repr
 
 /-- Apply the intrinsic talents of a face that has been made public. -/
 def CardFace.withFaceUpTalents (face : CardFace) : CardFace :=
-  if face.faceUpTalents.isEmpty then face else
-    let added := (face.faceUpTalents.map Supertype.talent).eraseDups.filter (!face.supertypes.contains ·)
-    { face with supertypes := face.supertypes ++ added }
+  { face with supertypes := if face.faceUpTalents.isEmpty then face.supertypes else
+      let added := (face.faceUpTalents.map Supertype.talent).eraseDups.filter (!face.supertypes.contains ·)
+      face.supertypes ++ added }
 
 /-- Names available to rules that name a card (CR 2.6, 9.2.2b). -/
 def CardFace.names (face : CardFace) : List String :=

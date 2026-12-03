@@ -935,7 +935,9 @@ def hasPublicFace (s : GameState) (id : ObjId) : Bool :=
 
 /-- Apply the intrinsic talents of a card currently showing its public face. -/
 def withPublicFaceUpTalents (s : GameState) (id : ObjId) (face : CardFace) : CardFace :=
-  if !face.faceUpTalents.isEmpty && s.hasPublicFace id then face.withFaceUpTalents else face
+  { face with supertypes :=
+      if !face.faceUpTalents.isEmpty && s.hasPublicFace id then face.withFaceUpTalents.supertypes
+      else face.supertypes }
 
 /-- The rules-visible definition of a card or token, including supertype grants and the declared split. -/
 def cardDefOf? (s : GameState) (id : ObjId) : Option CardDef :=
