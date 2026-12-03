@@ -622,3 +622,4 @@ import FabTest.NoTallTales
 import FabTest.Rewind
 import FabTest.SenseWeakness
 import FabTest.OmensPlayTriggers
+import FabTest.EvoSearches

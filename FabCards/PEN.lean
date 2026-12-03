@@ -326,6 +326,16 @@ def PEN_283_Y : CardDef := { hyperInflation PEN_283_Y_meta with status := .full 
 /-- Hyper Inflation, blue. -/
 def PEN_284_B : CardDef := { hyperInflation PEN_284_B_meta with status := .full }
 
+/-- Ghost Protocol: Architect can be played after Boost and banishes a searched Evo it can afford. -/
+def PEN_062_R : CardDef :=
+  let maximum := NumExpr.equippedCount .controller TCC.equippedEvo
+  let search := Effect.prim (.searchDeck .controller { subtypes := [.evo] } (some 1) .banished false none
+    (maxCost := some maximum))
+  { WTR.draftCard PEN_062_R_meta [
+      .static_ (some .sourceBoostBanishedThisTurn) .self_ .playableFromBanished,
+      .triggered .onAttack false none none { body := search } ]
+    with status := .full }
+
 /-- Ghost Protocol: Mainframe can be played after its own Boost banishment and counts equipped Evos. -/
 def PEN_063_B : CardDef :=
   { WTR.draftCard PEN_063_B_meta [
@@ -341,6 +351,17 @@ def PEN_065_R : CardDef :=
       .static_ (some (.and_ .sourceAttacking DYN.controlsHyperDriver)) .self_ (.addPower (.const 1)),
       .triggered .onAttack false none none { body := .ifThen scrapped driver .nop } ]
     with status := .full }
+
+/-- Assembly Module searches for a Hyper Driver and can spend its steam to survive upkeep. -/
+def PEN_067_B : CardDef :=
+  let destroy := Effect.prim (.destroy .self_)
+  let pay := Effect.prim (.removeCounter .self_ .steam (.const 1))
+  let card := WTR.draftCard PEN_067_B_meta [
+    .triggered .onStartOfTurn false none none {
+      body := .ifThen (.sourceCounterLt .steam 1) destroy (.chooseOneL [pay, destroy]) },
+    .activated .action false { actionPoints := 1 } [{ cost := .tapSource }] none false {
+      body := .prim (.searchDeck .controller { nameIn := ["Hyper Driver"] } (some 1) .arena true none) } ]
+  { card with front := { card.front with entryCounters := [(.steam, 1)] }, status := .full }
 
 /-- Heavy Metal Hardcore reads actual Evo cards banished for Boost across the turn. -/
 def heavyMetalHardcore (base : CardDef) : CardDef :=
@@ -1516,7 +1537,7 @@ def penCards : List CardDef :=
   let overrides := [
   PEN_017, PEN_021_B, PEN_060, PEN_264_B,
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
-  PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_050_B, PEN_063_B, PEN_064_R, PEN_065_R, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
+  PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_050_B, PEN_062_R, PEN_063_B, PEN_064_R, PEN_065_R, PEN_067_B, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_287, PEN_288, PEN_316, PEN_317,
   PEN_226_B, PEN_227, PEN_229_B, PEN_230_B, PEN_299,

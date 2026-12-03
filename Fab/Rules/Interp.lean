@@ -7332,7 +7332,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           reveal := reveal
           mayFail := filter != CardFilter.any || price.isSome
           shuffleAfter := shuffleAfter
-          playableDuration := playable }
+          playableDuration := playable
+          banishingPlayer := if dstRef == .banished then some ctrl else none }
       let follow := if maxCount == some 0 || (s.zone (.player target .deck)).isEmpty then
           if shuffleAfter then [.chanceShuffle (.player target .deck)] else []
         else [.chooseShuffleCards target limit matching [] false (some choice)]
