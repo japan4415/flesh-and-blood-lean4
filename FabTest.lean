@@ -328,6 +328,7 @@ import FabTest.HitsAndDefendingTargets
 import FabTest.AttackKeywordDenial
 import FabTest.GoldTheftHistory
 import FabTest.PitchAndGraveyardRewards
+import FabTest.GoldPoweredHeroes
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

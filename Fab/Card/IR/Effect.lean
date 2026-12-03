@@ -263,6 +263,8 @@ inductive Trigger where
   | onOpponentDrawsInActionPhase
   /-- The controller draws cards as one event with an action card as the source. -/
   | onDrawFromActionCard
+  /-- One trigger for each card the controller draws during their own action phase. -/
+  | onDrawDuringOwnActionPhase
   /-- At the start of any end phase, affect each hero with enough matching pitch cards. -/
   | onEachEndPhaseWithPitch (filter : CardFilter) (minimum : Nat)
   /-- When an attack action card you control hits (Katsu). -/
@@ -360,6 +362,10 @@ inductive Trigger where
   | onCompleteHitContract (criterion : ContractHitFilter)
   /-- When the controller finishes paying for any activated ability. -/
   | onActivateAbility
+  /-- An activation paid by the controller came from a matching card. -/
+  | onActivateAbilityFrom (filter : CardFilter)
+  /-- The controller completed their indicated Crank event of the current turn. -/
+  | onCranked (ordinal : Nat)
   /-- A player finished paying one of this object's activated abilities. -/
   | onSelfActivateAbility
   /-- A distinct Contract of this controller was completed (CR 8.5.39). -/

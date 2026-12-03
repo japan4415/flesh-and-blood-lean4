@@ -346,6 +346,8 @@ structure BoardSnapshot where
   boostCardsPlayedThisTurn : List PlayerId := []
   /-- Players that paid a Crank entry cost this turn. -/
   crankedThisTurn : List PlayerId := []
+  /-- One entry per resolved Crank event in the current turn. -/
+  crankEventsThisTurn : List PlayerId := []
   /-- Paid Boost costs on the open combat chain, including its announced attack. -/
   boostsOnChain : List PlayerId := []
   /-- Public faces and identities of the cards successfully banished for Boost this turn (CR 8.3.9). -/
@@ -532,6 +534,8 @@ structure GameState where
   boostCardsPlayedThisTurn : List PlayerId := []
   /-- Players that paid a Crank entry cost this turn. -/
   crankedThisTurn : List PlayerId := []
+  /-- One entry per resolved Crank event in the current turn. -/
+  crankEventsThisTurn : List PlayerId := []
   /-- Paid Boost costs on the open combat chain, including its announced attack. -/
   boostsOnChain : List PlayerId := []
   /-- Public faces and identities of the cards successfully banished for Boost this turn (CR 8.3.9). -/
@@ -1109,6 +1113,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     boostsThisTurn := s.boostsThisTurn
     boostCardsPlayedThisTurn := s.boostCardsPlayedThisTurn
     crankedThisTurn := s.crankedThisTurn
+    crankEventsThisTurn := s.crankEventsThisTurn
     boostsOnChain := s.boostsOnChain
     boostBanishedThisTurn := s.boostBanishedThisTurn
     banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
@@ -1195,6 +1200,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     boostsThisTurn := snap.boostsThisTurn
     boostCardsPlayedThisTurn := snap.boostCardsPlayedThisTurn
     crankedThisTurn := snap.crankedThisTurn
+    crankEventsThisTurn := snap.crankEventsThisTurn
     boostsOnChain := snap.boostsOnChain
     boostBanishedThisTurn := snap.boostBanishedThisTurn
     banishedSixPowerThisTurn := snap.banishedSixPowerThisTurn

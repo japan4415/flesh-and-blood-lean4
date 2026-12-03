@@ -368,6 +368,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   boostCardsPlayedThisTurn : s1.boostCardsPlayedThisTurn = s2.boostCardsPlayedThisTurn
   /-- Same public history of players paying a Crank entry cost. -/
   crankedThisTurn : s1.crankedThisTurn = s2.crankedThisTurn
+  /-- The count of public Crank events per player agrees. -/
+  crankEventsThisTurn : s1.crankEventsThisTurn = s2.crankEventsThisTurn
   /-- Same public history of paid Boost costs on the open combat chain. -/
   boostsOnChain : s1.boostsOnChain = s2.boostsOnChain
   /-- Same public cards banished for paid Boost costs during the turn. -/
@@ -1881,7 +1883,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
       tournament := rfl, chargedThisTurn := rfl, fusedTalentsThisTurn := rfl,
       activatedThisTurn := rfl, extraBowActivationsUsed := rfl, activeEffects := rfl,
-      boostsThisTurn := rfl, boostCardsPlayedThisTurn := rfl, crankedThisTurn := rfl, boostsOnChain := rfl,
+      boostsThisTurn := rfl, boostCardsPlayedThisTurn := rfl, crankedThisTurn := rfl, crankEventsThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
@@ -1995,7 +1997,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
       tournament := rfl, chargedThisTurn := rfl, fusedTalentsThisTurn := rfl,
       activatedThisTurn := rfl, extraBowActivationsUsed := rfl, activeEffects := rfl,
-      boostsThisTurn := rfl, boostCardsPlayedThisTurn := rfl, crankedThisTurn := rfl, boostsOnChain := rfl,
+      boostsThisTurn := rfl, boostCardsPlayedThisTurn := rfl, crankedThisTurn := rfl, crankEventsThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
