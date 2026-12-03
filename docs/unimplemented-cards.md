@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,054 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,050 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -43,10 +43,8 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `UPR_004` | UPR004 | Silken Form | `todo` |
 | `UPR_005_R` | UPR005 | Burn Them All | `todo` |
 | `UPR_009_R` | UPR009 | Invoke Azvolai | `todo` |
-| `UPR_013_R` | UPR013 | Invoke Nekria | `todo` |
 | `UPR_044` | UPR044 | Fai, Rising Rebellion | `todo` |
 | `UPR_045` | UPR045 | Fai | `todo` |
 | `UPR_050_R` | UPR050 | Combustion Point | `todo` |
@@ -72,7 +70,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_180_Y` | UPR180 | Singe | `todo` |
 | `UPR_181_B` | UPR181 | Singe | `todo` |
 | `UPR_187_R` | UPR187 | Erase Face | `todo` |
-| `UPR_189_Y` | UPR189 | That All You Got? | `todo` |
 | `UPR_190_Y` | UPR190 | Fog Down | `todo` |
 | `UPR_225` | UPR225 | Dragons of Legend | `todo` |
 
@@ -89,7 +86,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_090_R` | DYN090 | Pulsewave Harpoon | `todo` |
 | `DYN_092_Y` | DYN092 | Construct Nitro Mechanoid | `todo` |
 | `DYN_121_B` | DYN121 | Regicide | `todo` |
-| `DYN_171` | DYN171 | Amethyst Tiara | `todo` |
 | `DYN_172` | DYN172 | Annals of Sutcliffe | `todo` |
 | `DYN_173_Y` | DYN173 | Cryptic Crossing | `todo` |
 | `DYN_174_R` | DYN174 | Diabolic Ultimatum | `todo` |
