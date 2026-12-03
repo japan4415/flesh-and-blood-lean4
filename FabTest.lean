@@ -337,6 +337,7 @@ import FabTest.LiveAuraEffects
 import FabTest.ArcaneFrostbiteTriggers
 import FabTest.IceAfflictions
 import FabTest.ArcaneCardEffects
+import FabTest.EquipmentClashEffects
 import FabTest.FrozenAndEquipmentDestruction
 import FabTest.LightningAttackAndArcaneEffects
 import FabTest.SeismicSurgeHistory

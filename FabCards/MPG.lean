@@ -154,6 +154,21 @@ def MPG_128_B : CardDef :=
           .grant (.obj (.slot 0)) (.denyAttackKeyword .dominate) .thisCombatChain ] } ]
     with status := .full }
 
+/-- A Guardian attack starts the Clash; the losing hero must penalize their equipped gear. -/
+def equipmentClash (base : CardDef) (subtype : Subtype) : CardDef :=
+  HVY.defendAndClash base (.loserEquipmentCounterOrLife subtype)
+    (.onDefendAttack (.attackSupertype (.class_ .guardian)))
+
+/-- Clash of Heads. -/
+def MPG_047_Y : CardDef := { equipmentClash MPG_047_Y_meta .head with status := .full }
+/-- Clash of Chests. -/
+def MPG_048_Y : CardDef := { equipmentClash MPG_048_Y_meta .chest with status := .full }
+/-- Clash of Arms. -/
+def MPG_049_Y : CardDef := { equipmentClash MPG_049_Y_meta .arms with status := .full }
+/-- Clash of Legs. -/
+def MPG_050_Y : CardDef := { equipmentClash MPG_050_Y_meta .legs with status := .full }
+/-- Clash of Shields. -/
+def MPG_051_Y : CardDef := { equipmentClash MPG_051_Y_meta .offHand with status := .full }
 /-- Aftershock remembers Seismic Surge control even if the earlier token left the arena. -/
 def aftershock (base : CardDef) : CardDef :=
   WTR.draftCard base [
@@ -198,6 +213,7 @@ def MPG_117 : CardDef := { sunkwater MPG_117_meta with status := .full }
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
+  MPG_047_Y, MPG_048_Y, MPG_049_Y, MPG_050_Y, MPG_051_Y,
   MPG_035_R, MPG_036_Y, MPG_037_B, MPG_109_R, MPG_110_Y, MPG_111_B,
   MPG_114, MPG_115, MPG_116, MPG_117, MPG_128_B,
   MPG_008,
