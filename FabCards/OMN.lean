@@ -871,9 +871,18 @@ def OMN_229_Y : CardDef :=
   { WTR.draftCard OMN_229_Y_meta [
     .static_ (some .intimidatedOpponentThisTurn) .self_ (.modifyCost (-3)) ] with status := .full }
 
+/-- A paid Cannon activation lets this Harpoon take a red action card from the hero it hits. -/
+def OMN_241_B : CardDef :=
+  let redAction : CardFilter := { types := [.action], color := some .red }
+  { WTR.draftCard OMN_241_B_meta [
+    .triggered .onHitHero false none (some .activatedCannonThisTurn) {
+      body := .prim (.banishGraveyardForPlay (.choose .defendingHero redAction .untilEndOfNextTurn)) } ]
+    with status := .full }
+
 /-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
+    OMN_241_B,
   OMN_216_R, OMN_217_B, OMN_218_Y, OMN_229_Y,
   OMN_036_B, OMN_037_B,
   OMN_098_R, OMN_151_R, OMN_235_R,

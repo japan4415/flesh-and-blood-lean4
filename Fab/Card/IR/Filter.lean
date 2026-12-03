@@ -768,6 +768,8 @@ inductive Condition where
   | equippedCountGe (filter : CardFilter) (minimum : Nat)
   /-- The controller has paid a Crank entry cost this turn. -/
   | crankedThisTurn
+  /-- A player has completed payment for a Cannon activation in the current turn. -/
+  | activatedCannonThisTurn
   /-- The hero who controls the active attack has the indicated supertype. -/
   | activeAttackerSupertype (supertype : Supertype)
 deriving DecidableEq, Repr

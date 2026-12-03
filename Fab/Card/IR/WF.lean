@@ -242,13 +242,16 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .payUsurp _ => false
   | .substituteAttack attack paid => attack.wfBool numSlots env && paid.isNone
   | .flickDagger dagger target _ => dagger.wfBool numSlots env && target.wfBool numSlots
-  | .permitBanishedAction target _ | .banishCardToPlay target _ => target.wfBool numSlots env
+  | .permitBanishedAction target _ _ | .banishCardToPlay target _ _ => target.wfBool numSlots env
   | .banishUntilPowerOrDefeat _ => true
   | .createTokenAmount p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .chooseTokenRepeatedly tokens count => !tokens.isEmpty && count.wfBool numSlots env hasX
   | .createTokenForDefendingCards _ => true
   | .createTokenForLifeDifference _ multiplier => decide (0 < multiplier)
-  | .banishGraveyardToPlayAsInstant _ => true
+  | .banishGraveyardForPlay instruction =>
+    match instruction with
+    | .asInstant _ => true
+    | .choose player _ _ => player.wfBool numSlots
   | .loadArrowWithBonus _ => true
   | .destroy o => o.wfBool numSlots env
   | .discardHand p _ | .deckTopToGraveyard p _ _ => p.wfBool numSlots

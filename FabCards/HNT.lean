@@ -1045,8 +1045,16 @@ def HNT_075_R : CardDef :=
     targets := [{ kind := .livingCard }]
     body := .ifThen (.sourceHasSupertype (.talent .draconic)) damage .nop }] with status := .full }
 
+/-- Under the Trap-Door pays with itself to banish a declared Trap for repeat use this turn. -/
+def HNT_013_B : CardDef :=
+  { WTR.draftCard HNT_013_B_meta [
+    .activated .instant false {} [{ cost := .discardSelf }] none false {
+      targets := [{ kind := .cardInZone .controller .graveyard, filter := { subtypes := [.trap] } }]
+      body := .prim (.banishCardToPlay (.slot 0) .thisTurn true) } ] with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_013_B,
   HNT_075_R,
   HNT_235_R, HNT_238_B, HNT_239_B,
   HNT_222_R, HNT_230_R, HNT_256_Y,
