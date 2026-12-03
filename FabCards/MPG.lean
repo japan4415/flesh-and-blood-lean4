@@ -75,6 +75,20 @@ def MPG_077_Y : CardDef := { flattenTheField MPG_077_Y_meta with status := .full
 /-- Flatten the Field, blue. -/
 def MPG_078_B : CardDef := { flattenTheField MPG_078_B_meta with status := .full }
 
+/-- Destroy the damaged hero's top deck card on Crush. -/
+def grindThemDown (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onCrush false none none {
+    body := .destroyDeckTop .defendingHero .any .nop }]
+
+/-- Grind Them Down, red. -/
+def MPG_079_R : CardDef := { grindThemDown MPG_079_R_meta with status := .full }
+
+/-- Grind Them Down, yellow. -/
+def MPG_080_Y : CardDef := { grindThemDown MPG_080_Y_meta with status := .full }
+
+/-- Grind Them Down, blue. -/
+def MPG_081_B : CardDef := { grindThemDown MPG_081_B_meta with status := .full }
+
 /-- Rubble Raiser, red, uses the standard hidden Heave ability. -/
 def MPG_082_R : CardDef := { MPG_082_R_meta with status := .full }
 
@@ -119,7 +133,7 @@ def mpgCards : List CardDef :=
   let overrides := [
   MPG_001, MPG_007,
   MPG_019_B,
-  MPG_076_R, MPG_077_Y, MPG_078_B,
+  MPG_076_R, MPG_077_Y, MPG_078_B, MPG_079_R, MPG_080_Y, MPG_081_B,
   MPG_082_R, MPG_083_Y, MPG_084_B, MPG_091_R, MPG_092_Y, MPG_093_B,
   MPG_012,
   MPG_006,MPG_038_R, MPG_039_Y, MPG_040_B, MPG_033_R, MPG_024_Y, MPG_025_R, MPG_061_R, MPG_062_Y, MPG_063_B]

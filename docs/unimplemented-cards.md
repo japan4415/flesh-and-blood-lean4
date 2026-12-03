@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,274 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,264 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -417,7 +417,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_084_B` | MST084 | Deep Blue Sea | `todo` |
 | `MST_085_B` | MST085 | Wide Blue Yonder | `todo` |
 | `MST_086_B` | MST086 | Big Blue Sky | `todo` |
-| `MST_094_B` | MST094 | First Tenet of Chi: Wind | `todo` |
 | `MST_095_B` | MST095 | A Drop in the Ocean | `todo` |
 | `MST_097_B` | MST097 | Pass Over | `todo` |
 | `MST_098_B` | MST098 | Path Well Traveled | `todo` |
@@ -448,9 +447,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_140_R` | MST140 | Haunting Specter | `todo` |
 | `MST_141_Y` | MST141 | Haunting Specter | `todo` |
 | `MST_142_B` | MST142 | Haunting Specter | `todo` |
-| `MST_146_R` | MST146 | Single Minded Determination | `todo` |
-| `MST_147_Y` | MST147 | Single Minded Determination | `todo` |
-| `MST_148_B` | MST148 | Single Minded Determination | `todo` |
 | `MST_152_R` | MST152 | Spectral Manifestations | `todo` |
 | `MST_153_Y` | MST153 | Spectral Manifestations | `todo` |
 | `MST_154_B` | MST154 | Spectral Manifestations | `todo` |
@@ -836,9 +832,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPG_049_Y` | MPG049 | Clash of Arms | `todo` |
 | `MPG_050_Y` | MPG050 | Clash of Legs | `todo` |
 | `MPG_051_Y` | MPG051 | Clash of Shields | `todo` |
-| `MPG_079_R` | MPG079 | Grind Them Down | `todo` |
-| `MPG_080_Y` | MPG080 | Grind Them Down | `todo` |
-| `MPG_081_B` | MPG081 | Grind Them Down | `todo` |
 | `MPG_103_R` | MPG103 | Geyser of Seismic Stirrings | `todo` |
 | `MPG_104_Y` | MPG104 | Geyser of Seismic Stirrings | `todo` |
 | `MPG_105_B` | MPG105 | Geyser of Seismic Stirrings | `todo` |
@@ -1117,9 +1110,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_189_B` | PEN189 | Pound of Flesh | `todo` |
 | `PEN_190_B` | PEN190 | Deep Recesses of Existence | `todo` |
 | `PEN_193_Y` | PEN193 | Embalm | `todo` |
-| `PEN_198_R` | PEN198 | Fasting Carcass | `todo` |
-| `PEN_199_Y` | PEN199 | Fasting Carcass | `todo` |
-| `PEN_200_B` | PEN200 | Fasting Carcass | `todo` |
 | `PEN_202_R` | PEN202 | Arc Bending | `todo` |
 | `PEN_203_R` | PEN203 | Verdant Tide | `todo` |
 | `PEN_204_R` | PEN204 | Voltic Veil | `todo` |
