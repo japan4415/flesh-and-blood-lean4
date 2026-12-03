@@ -749,8 +749,23 @@ def DTD_046 : CardDef :=
     .static_ (some (.colorEnteredSoulThisTurn .yellow)) .self_ (.addPower (.const 5)) ]
     with status := .full }
 
+/-- Defending a Shadow attack strengthens all Light cards except Equipment until the chain closes. -/
+def defenderOfDaybreak (card : CardDef) : CardDef :=
+  let lightCards : CardFilter := { supertypes := [.talent .light], excludeTypes := [.equipment] }
+  WTR.draftCard card [
+    .triggered (.onDefendAttack (.attackSupertype (.talent .shadow))) false none none {
+      body := .grant (.allMatchingCards lightCards) (.addDefense (.const 1)) .thisCombatChain } ]
+
+/-- Defender of Daybreak, red. -/
+def DTD_094_R : CardDef := { defenderOfDaybreak DTD_094_R_meta with status := .full }
+/-- Defender of Daybreak, yellow. -/
+def DTD_095_Y : CardDef := { defenderOfDaybreak DTD_095_Y_meta with status := .full }
+/-- Defender of Daybreak, blue. -/
+def DTD_096_B : CardDef := { defenderOfDaybreak DTD_096_B_meta with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  DTD_094_R, DTD_095_Y, DTD_096_B,
   DTD_046,
   DTD_105, DTD_109_R,
   DTD_088_R, DTD_089_Y, DTD_090_B, DTD_100_R, DTD_101_Y, DTD_102_B,

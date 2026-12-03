@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **805 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **801 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -156,9 +156,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_079_Y` | DTD079 | United We Stand | `todo` |
 | `DTD_080_Y` | DTD080 | Lumina Lance | `todo` |
 | `DTD_081_Y` | DTD081 | Radiant Forcefield | `todo` |
-| `DTD_094_R` | DTD094 | Defender of Daybreak | `todo` |
-| `DTD_095_Y` | DTD095 | Defender of Daybreak | `todo` |
-| `DTD_096_B` | DTD096 | Defender of Daybreak | `todo` |
 | `DTD_106` | DTD106 | Spoiled Skull | `todo` |
 | `DTD_107_B` | DTD107 | Diabolic Offering | `todo` |
 | `DTD_108_Y` | DTD108 | Shaden Death Hydra | `todo` |
@@ -560,7 +557,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_007_Y` | SUP007 | Numbskull Charm | `todo` |
 | `SUP_012_R` | SUP012 | Cries of Encore | `todo` |
 | `SUP_013_Y` | SUP013 | Thespian Charm | `todo` |
-| `SUP_020_Y` | SUP020 | No Hero Stands Alone | `todo` |
 | `SUP_021_R` | SUP021 | A Good Clean Fight | `todo` |
 | `SUP_025_B` | SUP025 | Renounce Violence | `todo` |
 | `SUP_026_Y` | SUP026 | Never Give Up | `todo` |
