@@ -951,8 +951,45 @@ def MST_068 : CardDef :=
           (some 1) .hand true none) ] } ]
     with status := .full }
 
+/-- Bonds remembers public cards banished by this attack across its link's separate effects. -/
+def bondsAttack (base : CardDef) (property : BanishMatchingProperty) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onHitHero false none none {
+      body := .seqL [
+        .prim (.banishTopDeck .defendingHero 1 false),
+        .banishChosen .defendingHero .graveyard false .any .nop .nop ] },
+    .triggered (.onThisBanishesMatchingCard property) false none none {
+      body := .prim (.gainLife .controller (.const 1)) } ]
+
+/-- Bonds of Attraction, red. -/
+def MST_109_R : CardDef := { bondsAttack MST_109_R_meta .color with status := .full }
+
+/-- Bonds of Attraction, yellow. -/
+def MST_110_Y : CardDef := { bondsAttack MST_110_Y_meta .color with status := .full }
+
+/-- Bonds of Attraction, blue. -/
+def MST_111_B : CardDef := { bondsAttack MST_111_B_meta .color with status := .full }
+
+/-- Bonds of Memory, red. -/
+def MST_115_R : CardDef := { bondsAttack MST_115_R_meta .name with status := .full }
+
+/-- Bonds of Memory, yellow. -/
+def MST_116_Y : CardDef := { bondsAttack MST_116_Y_meta .name with status := .full }
+
+/-- Bonds of Memory, blue. -/
+def MST_117_B : CardDef := { bondsAttack MST_117_B_meta .name with status := .full }
+
+/-- Persuasive Prognosis looks for a card matching the color actually banished from the deck. -/
+def MST_104_B : CardDef :=
+  { WTR.draftCard MST_104_B_meta [
+    .triggered .onHitHero false none none {
+      body := .prim (.banishedCardEffect (.matchDeckTopInHand .defendingHero)) },
+    .triggered (.onThisBanishesCard [{ types := [.action] }]) false none none {
+      body := .prim (.gainLife .controller (.const 1)) } ] with status := .full }
+
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
+  MST_104_B, MST_109_R, MST_110_Y, MST_111_B, MST_115_R, MST_116_Y, MST_117_B,
   MST_005, MST_028, MST_029, MST_049, MST_068,
   MST_030, MST_067, MST_069, MST_070, MST_071, MST_072, MST_073, MST_074,
   MST_001, MST_002, MST_006, MST_007, MST_008_Y, MST_031_B, MST_076_B, MST_225_B,

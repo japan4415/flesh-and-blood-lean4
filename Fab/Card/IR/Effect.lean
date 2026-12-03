@@ -93,6 +93,14 @@ structure DelayedAttackHit where
   requirePowerAboveBase : Bool := false
 deriving DecidableEq, Repr
 
+/-- A property that must match an earlier card banished by the same source. -/
+inductive BanishMatchingProperty where
+  /-- The two cards have the same defined color. -/
+  | color
+  /-- The two cards share a name. -/
+  | name
+deriving DecidableEq, Repr
+
 /-- Trigger condition for a triggered ability (CR 6.6). -/
 inductive Trigger where
   /-- When this card is played (CR 5.1). -/
@@ -193,6 +201,8 @@ inductive Trigger where
   | onDeckCardBanished (filter : CardFilter)
   /-- This source's own effect banishes a face-up card matching any supplied filter. -/
   | onThisBanishesCard (filters : List CardFilter)
+  /-- The source banishes a card that matches a different card already banished by that source. -/
+  | onThisBanishesMatchingCard (property : BanishMatchingProperty)
   /-- When this is pitched, as on Heart of Fyendal (CR 1.14.3). -/
   | onPitch
   /-- The source itself was discarded (CR 3.10). -/
@@ -863,6 +873,8 @@ inductive BanishedCardEffect where
   | borrowFromOpponent (filter : CardFilter) (chosen : Option PlayerId := none)
   /-- Grant the actual permission after the private deck choice has finished. -/
   | allowZonePlay (owner : PlayerId) (filter : CardFilter)
+  /-- Banish a hero's top card, then inspect their hand for another card of that color. -/
+  | matchDeckTopInHand (owner : PlayerRef)
 deriving DecidableEq, Repr
 
 /-- The deck cards that an instruction banishes and makes playable. -/
@@ -1140,6 +1152,7 @@ inductive Prim where
   | lookAtPrivateEquipmentOrArsenal (owner : PlayerRef)
   /-- Look at this hero's hand and banish a card the hero may play through their next turn. -/
   | inspectAndBanishFromHand (owner : PlayerRef) (playThroughNextTurn : Bool := true)
+      (eligible : CardFilter := .any)
   /-- Privately inspect the given hand and choose a matching card for its owner to discard. -/
   | inspectAndDiscardFromHand (owner : PlayerRef) (filter : CardFilter) (drawForChooser : Bool := false)
   /-- Look at this hero's hand and put one card on the bottom of their deck. They then draw a card. -/

@@ -2494,6 +2494,18 @@ def fragmentEventTriggers (s : GameState) (attack : ObjId)
         ({ trigger with effect := .prim (.dealDamage kind (.seated defender) amount) }, once)
       | _ => (trigger, once)
 
+/-- Record public cards banished by an effect on the exact corresponding attack link. -/
+def recordAttackBanishments (s : GameState) (chain : Option CombatChain) (source : ObjId)
+    (events : List Event) : Option CombatChain :=
+  let entries := events.filterMap fun
+    | .banished _ id false _ => (s.objectFace? id).map (id, ·)
+    | _ => none
+  if entries.isEmpty then chain else
+  chain.map fun combat =>
+    { combat with links := combat.links.map fun link =>
+      if link.attack == some source then { link with sourcedBanishments := link.sourcedBanishments ++ entries }
+      else link }
+
 /-- Collect the source's abilities for a public banish attributable to its own effect (CR 6.6). -/
 def sourceBanishTriggers (before after : GameState) (source : ObjId) (event : Event) :
     List (PendingTrigger × Bool) := Id.run do
@@ -2507,6 +2519,14 @@ def sourceBanishTriggers (before after : GameState) (source : ObjId) (event : Ev
     match trigger with
     | .onThisBanishesCard filters =>
       filters.any (fun filter => cardFaceMatches filter face) &&
+        condition.all (evalCondition after player source false)
+    | .onThisBanishesMatchingCard property =>
+      let history := (after.combat.bind fun chain => chain.links.find? (·.attack == some source)).map
+        (·.sourcedBanishments) |>.getD []
+      history.any (fun (id, other) => id != card &&
+        match property with
+        | .color => face.color.any (fun color => other.color == some color)
+        | .name => face.names.any other.names.contains) &&
         condition.all (evalCondition after player source false)
     | _ => false
 
@@ -2606,8 +2626,10 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.lookAtPrivateEquipmentOrArsenal .defendingHero) =>
     .prim (.lookAtPrivateEquipmentOrArsenal (.seated p))
   | .prim (.lookAtHand .defendingHero) => .prim (.lookAtHand (.seated p))
-  | .prim (.inspectAndBanishFromHand .defendingHero permission) =>
-    .prim (.inspectAndBanishFromHand (.seated p) permission)
+  | .prim (.inspectAndBanishFromHand .defendingHero permission filter) =>
+    .prim (.inspectAndBanishFromHand (.seated p) permission filter)
+  | .prim (.banishedCardEffect (.matchDeckTopInHand .defendingHero)) =>
+    .prim (.banishedCardEffect (.matchDeckTopInHand (.seated p)))
   | .prim (.inspectAndDiscardFromHand .defendingHero filter draw) =>
     .prim (.inspectAndDiscardFromHand (.seated p) filter draw)
   | .prim (.inspectAndBottomHandCardThenDraw .defendingHero) =>
@@ -2896,8 +2918,12 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | _ => cranked) s.crankedThisTurn
   let prior := before.getD s
   let itemDestructions := itemDestructionControllers prior events s.itemsDestroyedThisTurn
+  let adjustedCombat := combatWithDepartingAttackGoAgain prior s events
+  let historyCombat := match source with
+    | some (_, origin) => recordAttackBanishments s adjustedCombat origin events
+    | none => adjustedCombat
   let observed := { s with
-    combat := combatWithDepartingAttackGoAgain prior s events
+    combat := historyCombat
     layerMeta := attackPowerChecksAfterDepartures prior s events
     banishedSixPowerThisTurn := recordBanishedEntryPowers prior s events
     itemsDestroyedThisTurn := itemDestructions
@@ -3025,7 +3051,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       standard ++ graveyardEntryTriggers s event ++ wateryGraveTriggers prior s event ++
       banishedCardTriggers s events event ++ deckBanishTriggers s event ++
       banishedEntryPowerTriggers prior observed event ++
-      (source.map (fun (_, origin) => sourceBanishTriggers prior s origin event)).getD [] ++
+      (source.map (fun (_, origin) => sourceBanishTriggers prior observed origin event)).getD [] ++
       (if fromActionOrActivation then faceUpDeckMoveTriggers s event else [])))
   let queued := queueCombatStateTriggers (queueCardTriggers queued (weaponAttackKeywordGainTriggers prior queued))
   { s with
@@ -5587,7 +5613,9 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let defenseTriggers := (defenders.flatMap (defendingCardTriggers finished p ·)) ++
     attackDefendedTriggers finished defenders
   let queued := queueCardTriggers finished (heaves.map Prod.fst ++ defenseTriggers ++ latePhantasm)
-  (queueRuleEventTriggers queued recorded (resolvingActionOrActivation s rest) (before := some s), recorded)
+  let attribution := (search.bind (·.banishingSource)).or (continuation.map fun plan => (plan.controller, plan.source))
+  (queueRuleEventTriggers queued recorded (resolvingActionOrActivation s rest)
+    (before := some s) (source := attribution), recorded)
 
 /-- The selected deck card can join the active link only if no rule forbids that defense (CR 7.0.5b). -/
 def allowedShuffleMovers (s : GameState) (player : PlayerId) (search : Option DeckSearchChoice)

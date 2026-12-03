@@ -5587,6 +5587,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       id := s.nextTimestamp, source := src, controller := ctrl, target := .player ctrl
       op := .waiveBanishedZoneResources owner filter, duration := .thisTurn, timestamp := ⟨s.nextTimestamp⟩ }
     ({ s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }, [], [])
+  | .banishedCardEffect (.matchDeckTopInHand pref) =>
+    let owner := evalPlayerRef s ctrl pref
+    let (after, events) := banishManyObjs s ctrl false ((s.zone (.player owner .deck)).take 1)
+    let color := events.findSome? fun
+      | .banished _ card false _ => (after.objectFace? card).bind (·.color)
+      | _ => none
+    let follow := match color with
+      | some color => Prim.inspectAndBanishFromHand (.seated owner) false { color := some color }
+      | none => Prim.lookAtHand (.seated owner)
+    (after, events, [.run ctrl src false env [.prim follow]])
   | .recoverBanished pref optional reward =>
     let player := evalPlayerRef s ctrl pref
     let cards := (s.zone (.player player .banished)).filter fun id =>
@@ -6003,15 +6013,17 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       destination := .player ctrl .deck, reveal := false, mayFail := true,
       shuffleAfter := false, searchesDeck := false, viewedCards := some [], inspectSelected := true }
     (s, [], if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some options)])
-  | .inspectAndBanishFromHand pref throughNextTurn =>
+  | .inspectAndBanishFromHand pref throughNextTurn filter =>
     let owner := evalPlayerRef s ctrl pref
     let hand := s.zone (.player owner .hand)
+    let eligible := hand.filter fun id => (s.objectFace? id).any (cardFaceMatches filter)
     let options : DeckSearchChoice := {
       destination := .player owner .banished, reveal := false, mayFail := false,
-      shuffleAfter := false, searchesDeck := false,
+      shuffleAfter := false, searchesDeck := false, viewedCards := some hand,
       playableDuration := if throughNextTurn then some .untilEndOfNextTurn else none,
-      banishingPlayer := some ctrl }
-    (s, [], if hand.isEmpty then [] else [.chooseShuffleCards ctrl 1 hand [] false (some options)])
+      banishingPlayer := some ctrl, banishingSource := some (ctrl, src) }
+    (s, [], if eligible.isEmpty then acknowledgePrivateCards ctrl hand
+      else [.chooseShuffleCards ctrl 1 eligible [] false (some options)])
   | .inspectAndDiscardFromHand pref filter drawForChooser =>
     let owner := evalPlayerRef s ctrl pref
     let hand := s.zone (.player owner .hand)
@@ -7415,6 +7427,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       unfold execPrim
       dsimp only
       split <;> try split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | matchDeckTopInHand pref =>
+      exact banishManyObjs_inv ctrl false ((s.zone (.player (evalPlayerRef s ctrl pref) .deck)).take 1) hwf hok
     | grant _ _ _ | allowZonePlay _ _ => exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     | concealChosen choice selected =>
@@ -7537,7 +7551,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           (selection.filter (s.zone (.player owner .arsenal)).contains).toList
         exact banishManyObjs_inv ctrl false ids hwf hok
     | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | lookAtDeckTop _ _ | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
+  | lookAtDeckTop _ _ | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _ _
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCardThenDraw _ | putHandCardIntoSoul _ _
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
   | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
@@ -8508,6 +8522,9 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases instruction with
     | chooseToConceal _ _
     | grant _ _ _ | allowZonePlay _ _ => exact ⟨rfl, rfl, id⟩
+    | matchDeckTopInHand pref =>
+      have h := banishManyObjs_ttr ctrl false ((s.zone (.player (evalPlayerRef s ctrl pref) .deck)).take 1) s
+      exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
     | borrowFromOpponent _ _ =>
       unfold execPrim
       dsimp only
@@ -8661,7 +8678,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         have preserved := banishManyObjs_ttr ctrl false ids s
         exact ⟨preserved.1, preserved.2.1, fun result => preserved.2.2 ▸ result⟩
     | _ => exact ⟨rfl, rfl, id⟩
-  | lookAtDeckTop _ _ | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
+  | lookAtDeckTop _ _ | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _ _
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCardThenDraw _ | putHandCardIntoSoul _ _
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
   | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
