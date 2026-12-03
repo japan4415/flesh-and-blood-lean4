@@ -6901,7 +6901,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let next := if offerLife && low then [.chooseModal ctrl src false env choices (some player)] else []
       ({ s with activeReplacements := s.activeReplacements ++ [protection], nextTimestamp := s.nextTimestamp + 1 },
         [], next)
-  | .preventNextDamage pref n _ onlyKind token _ | .preventDamageOnce pref n onlyKind token _ =>
+  | .preventDamageOnce _ n onlyKind token filter true =>
+    let heroes := s.turnOrder.filter (fun player => s.lifeOf player > 0)
+    let choices := heroes.map fun player =>
+      Effect.prim (.preventDamageOnce (.seated player) n onlyKind (if player == ctrl then none else token) filter)
+    (s, [], if choices.isEmpty then [] else [.chooseModal ctrl src false env choices])
+  | .preventNextDamage pref n _ onlyKind token _ | .preventDamageOnce pref n onlyKind token _ false =>
     let target := evalPlayerRef s ctrl pref
     let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))
     if amt = 0 then
@@ -6920,7 +6925,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
             | _ => none
           rewardToken := token.map fun card => (ctrl, card)
           onlyMatchingDamageSource := match p with
-            | .preventDamageOnce _ _ _ _ filter => filter
+            | .preventDamageOnce _ _ _ _ filter _ => filter
             | _ => none
           optional := false }
       ({ s with
@@ -8196,13 +8201,19 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           List.Perm.refl _, rfl, rfl⟩
   | preventDamageAtMost _ _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | preventNextDamage pref n _ _ _ _ | preventDamageOnce pref n _ _ _ =>
+  | preventNextDamage _ _ _ _ _ _ =>
     unfold execPrim; dsimp only
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
-             GameState.OwnerOk.congr hok rfl rfl,
-             List.Perm.refl _, rfl, rfl⟩
+        GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+  | preventDamageOnce _ _ _ _ _ chooseHero =>
+    cases chooseHero <;> unfold execPrim <;> dsimp only
+    · split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+          GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | charge pref =>
     unfold execPrim; dsimp only
     cases s.zone (.player (evalPlayerRef s ctrl pref) .hand) with
@@ -9317,8 +9328,12 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · exact ⟨rfl, rfl, id⟩
     · split <;> exact ⟨rfl, rfl, id⟩
   | preventDamageAtMost _ _ => exact ⟨rfl, rfl, id⟩
-  | preventNextDamage _ _ _ _ _ _ | preventDamageOnce _ _ _ _ _ =>
+  | preventNextDamage _ _ _ _ _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
+  | preventDamageOnce _ _ _ _ _ chooseHero =>
+    cases chooseHero <;> unfold execPrim <;> dsimp only
+    · split <;> exact ⟨rfl, rfl, id⟩
+    · exact ⟨rfl, rfl, id⟩
   | charge pref =>
     unfold execPrim; dsimp only
     cases s.zone (.player (evalPlayerRef s ctrl pref) .hand) with

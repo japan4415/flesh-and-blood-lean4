@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **801 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **798 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -202,9 +202,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `TCC_035_R` | TCC035 | Lay Down the Law | `todo` |
 | `TCC_036_R` | TCC036 | Smack of Reality | `todo` |
 | `TCC_048_B` | TCC048 | Chivalry | `todo` |
-| `TCC_058_R` | TCC058 | Interlude | `todo` |
-| `TCC_062_Y` | TCC062 | Interlude | `todo` |
-| `TCC_075_B` | TCC075 | Interlude | `todo` |
 | `TCC_088_R` | TCC088 | Mauling Qi | `todo` |
 
 ## EVO

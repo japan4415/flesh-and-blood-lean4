@@ -332,7 +332,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .shuffleHandThenDrawFewer p _ => p.wfBool numSlots
   | .preventNextDamage p n _ _ _ _ => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .shieldDamageFromChosenSource p amount _ selected => p.wfBool numSlots && 0 < amount && selected.isNone
-  | .preventDamageOnce p n _ _ _ => p.wfBool numSlots && n.wfBool numSlots env hasX
+  | .preventDamageOnce p n _ _ _ chooseHero =>
+    p.wfBool numSlots && n.wfBool numSlots env hasX && (!chooseHero || p == .controller)
   | .preventDamageAtMost p maximum => p.wfBool numSlots && decide (0 < maximum)
   | .preventAllDamageOnce p _ | .loseLifeForActionPlays p _ => p.wfBool numSlots
   | .tokenForAbilityActivations p _ => p.wfBool numSlots
