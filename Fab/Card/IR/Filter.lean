@@ -490,6 +490,8 @@ inductive Condition where
   | cardEnteredSoulThisTurn
   /-- This player has played or created an Aura in the current turn. -/
   | auraActivityThisTurn
+  /-- An aura the controller controlled was destroyed during this turn. -/
+  | controlledAuraDestroyedThisTurn
   /-- The controller created an object with this card identity in the current turn. -/
   | createdObjectThisTurn (card : CardId)
   /-- The controller has created a non-token card during this turn. -/

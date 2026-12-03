@@ -845,9 +845,36 @@ def OMN_036_B : CardDef := { wardAttackModifier OMN_036_B_meta (.addPower (.cons
 /-- Fleeing Starbreeze can give an attack Go Again when it enters. -/
 def OMN_037_B : CardDef := { wardAttackModifier OMN_037_B_meta (.grantKeyword .goAgain) with status := .full }
 
+/-- Ominous Aggression uses the destruction of a controlled Aura to double its bonus. -/
+def OMN_216_R : CardDef :=
+  let boost (power : Int) := Effect.grant (.obj (.slot 0)) (.addPower (.const power)) .thisChainLink
+  { WTR.draftCard OMN_216_R_meta [] (some {
+    targets := [{ kind := .combatCard, filter := .attackAction }]
+    body := .ifThen .controlledAuraDestroyedThisTurn (boost 4) (boost 2) }) with status := .full }
+
+/-- Ominous Excavation can recover an instant and conditionally adds Ponder. -/
+def OMN_217_B : CardDef :=
+  let shuffle := Effect.prim (.shuffleOnePublicCard .graveyard { types := [.instant] })
+  { WTR.draftCard OMN_217_B_meta [] (some { body := .seqL [
+    .may shuffle .nop,
+    .ifThen .controlledAuraDestroyedThisTurn (.prim (.createToken .controller DYN.DYN_244.id 1)) .nop ] })
+    with status := .full }
+
+/-- Ominous Respite gains extra life after an Aura is destroyed. -/
+def OMN_218_Y : CardDef :=
+  let gain (life : Int) := Effect.prim (.gainLife .controller (.const life))
+  { WTR.draftCard OMN_218_Y_meta [] (some {
+    body := .ifThen .controlledAuraDestroyedThisTurn (gain 3) (gain 2) }) with status := .full }
+
+/-- Feral Instinct is discounted by an earlier successful intimidation of an opponent. -/
+def OMN_229_Y : CardDef :=
+  { WTR.draftCard OMN_229_Y_meta [
+    .static_ (some .intimidatedOpponentThisTurn) .self_ (.modifyCost (-3)) ] with status := .full }
+
 /-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
+  OMN_216_R, OMN_217_B, OMN_218_Y, OMN_229_Y,
   OMN_036_B, OMN_037_B,
   OMN_098_R, OMN_151_R, OMN_235_R,
   OMN_091_R, OMN_092_R, OMN_093_R,

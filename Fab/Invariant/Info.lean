@@ -1391,6 +1391,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       | opposingTurn => simp only [activationConditionMet, evalCondition, h.active]
       | compareLifeToOtherHeroes _ =>
         simp only [activationConditionMet, evalCondition, GameState.lifeOf, h.playerCount, h.heroLife] <;> rfl
+      | crowdResponseThisTurn _ =>
+        simp only [activationConditionMet, evalCondition, h.crowdResponsesThisTurn] <;> rfl
       | zoneEmpty player zone =>
         cases player <;> cases zone <;> simp [activationConditionMet, hhand]
       | handCountEq count | handCountAtLeast count => simp only [activationConditionMet, hhand]

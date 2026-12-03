@@ -919,9 +919,17 @@ def SUP_254_R : CardDef :=
     [{ cost := .setPermanentTapped { subtypes := [.cog] } false }]
     none false { body := WTR.powerOrGoAgain 1 }] with status := .full }
 
+/-- After receiving a cheer, sacrifice Tiara of Suspense to sustain one Aura with Suspense. -/
+def SUP_272 : CardDef :=
+  { WTR.draftCard SUP_272_meta [.activated .instant false {} [{ cost := .destroySelf }]
+    (some (.crowdResponseThisTurn .cheer)) false {
+      body := .prim (.addCounterToControlledPermanent { subtypes := [.aura], keywords := [.suspense] }
+        suspenseCounter 1) }] with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_272,
   SUP_046_R, SUP_047_Y, SUP_048_B, SUP_164_R, SUP_165_Y, SUP_166_B,
   SUP_254_R,
   SUP_142_R, SUP_185_R,
