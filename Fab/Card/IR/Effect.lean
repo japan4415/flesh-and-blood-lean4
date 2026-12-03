@@ -1257,8 +1257,8 @@ inductive Prim where
   | destroyOneArsenal (p : PlayerRef) (publicFilter : Option CardFilter := none)
   /-- Choose an arsenal card to turn face-up, keeping the existing object identity. -/
   | chooseArsenalToTurnFaceUp (p : PlayerRef) (mayDecline : Bool) (selected : Option ObjId := none)
-  /-- Destroy all Runechants the controller controls, including permanents that count as Runechants. -/
-  | destroyControlledRunechants
+  /-- Destroy all controlled Runechants, optionally adding one counter per actual destruction to the source. -/
+  | destroyControlledRunechants (counter : Option CounterKind := none)
   /-- Put the controller's top deck card face down in an available arsenal zone. -/
   | putTopIntoArsenal
   /-- Destroy every card in all arsenals in a single instruction. -/

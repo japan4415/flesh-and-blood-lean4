@@ -1179,9 +1179,23 @@ def DYN_029_B : CardDef :=
         (.prim (.choosePermanentCounterRemoval .controller .minusOneDefense equipment (optional := false))) .nop
     ] } ] with status := .full }
 
+/-- Looming Doom turns its controller's Runechants into a countdown for end-phase arcane damage. -/
+def DYN_175_B : CardDef :=
+  let doom := CounterKind.named "doom"
+  let remove := Effect.prim (.removeCounter .self_ doom (.const 1))
+  let damage := Effect.prim (.dealDamageToLiving .arcane (.slot 0) (.const 2))
+  { WTR.draftCard DYN_175_B_meta [
+      .triggered .onEnterArena false none none {
+        body := .prim (.destroyControlledRunechants (some doom)) },
+      .triggered .onStartOfEndPhase false none none {
+        targets := [{ kind := .livingCard, resolveUntargetedEffects := true }]
+        body := .ifThen .sourceInArena
+          (.ifThen (.sourceCounterLt doom 1) (.prim (.destroy .self_)) (.seqL [remove, damage])) .nop } ]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
-  DYN_174_R, DYN_242_R,
+  DYN_174_R, DYN_175_B, DYN_242_R,
   DYN_029_B,
   DYN_213,
   DYN_171,
