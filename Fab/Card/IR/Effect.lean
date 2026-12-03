@@ -2658,6 +2658,8 @@ where
     if index == slot then some (.markHero (.seated hero)) else none
   | .gainLife (.ownerOfSlot index) amount =>
     if index == slot then some (.gainLife (.seated hero) amount) else none
+  | .gainAP (.ownerOfSlot index) amount =>
+    if index == slot then some (.gainAP (.seated hero) amount) else none
   | .draw (.ownerOfSlot index) amount =>
     if index == slot then some (.draw (.seated hero) amount) else none
   | .destroyFrozenArsenal (.ownerOfSlot index) =>

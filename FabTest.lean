@@ -619,3 +619,4 @@ import FabTest.SuspenseAuraDepartures
 import FabTest.MagmaticAndDigits
 import FabTest.BarkAndIronfist
 import FabTest.NoTallTales
+import FabTest.Rewind
