@@ -482,8 +482,17 @@ def MPW_131_Y : CardDef := { swordmastersPath MPW_131_Y_meta 2 with status := .f
 /-- Swordmaster's Path, blue. -/
 def MPW_132_B : CardDef := { swordmastersPath MPW_132_B_meta 1 with status := .full }
 
+/-- Cutting Couriers trades itself for Go Again when the controller's sword attack hits. -/
+def DDD_006 : CardDef :=
+  let sword : CardFilter := { subtypes := [.sword] }
+  let goAgain := Effect.grant (.obj .currentAttack) (.grantKeyword .goAgain) .thisChainLink
+  let reward := Effect.ifThen .sourceInArena (.may (.destroyThen .self_ goAgain) .nop) .nop
+  { WTR.draftCard DDD_006_meta [.triggered (.onControlledWeaponHitMatching sword) false none none {
+      body := reward }] with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [
+  DDD_006,
   MPW_059_R,
   MPW_145_Y,
   MPW_008, MPW_015, MPW_039_R, MPW_040_Y, MPW_041_B,

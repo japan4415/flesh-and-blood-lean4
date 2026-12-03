@@ -883,6 +883,12 @@ def HVY_161_R : CardDef :=
     body := .ifThen (WTR.controlsNamedToken ["Agility"])
       (.prim (.dealDamage .physical .attackingHero (.const 1))) .nop }] with status := .full }
 
+/-- Grains of Bloodspill may pay a resource for Vigor after a controlled weapon attack hits. -/
+def HVY_097 : CardDef :=
+  { WTR.draftCard HVY_097_meta [.triggered .onWeaponAttackHit false none none {
+      body := .mayPayResources .controller 1 (.prim (.createToken .controller TCC.TCC_107.id 1)) }]
+    with status := .full }
+
 /-- On defend, Wall of Meat and Muscle can put an attack on top of the defender's deck while they control a Might. -/
 def HVY_142_R : CardDef :=
   { WTR.draftCard HVY_142_R_meta [.triggered .onDefend false none none {
@@ -892,7 +898,7 @@ def HVY_142_R : CardDef :=
 
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  HVY_142_R,
+  HVY_097, HVY_142_R,
   HVY_050,
   HVY_161_R,
   HVY_247_B,

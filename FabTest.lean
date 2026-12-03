@@ -313,6 +313,7 @@ import FabTest.HuntedCompendiumThresholds
 import FabTest.SuperSlamPowerThresholds
 import FabTest.SuperSlamDefenderChoices
 import FabTest.TokenConversion
+import FabTest.WeaponHitGear
 import FabTest.DefendingActivationArtistry
 import FabTest.ClashBottomAndGrindstone
 import FabTest.TargetsAndAttackEffects
