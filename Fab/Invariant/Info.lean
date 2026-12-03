@@ -904,16 +904,27 @@ private theorem HiddenEquiv.triggerTargetChoices_eq {p : PlayerId} {s1 s2 : Game
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
     simp only [triggerAuraChoices, destructionCandidates, h.installedArenaContents_eq,
       h.visibleZones .combatChain rfl, h.combat, hobj, hface, h.characteristics_eq]
+  have hdefender : defendingTargetChoices s1 = defendingTargetChoices s2 := by
+    funext filter
+    have hpublic (f : CardFilter) (id : ObjId) :
+        matchesPublicCombatCard s1 f id (includeTokens := true) =
+          matchesPublicCombatCard s2 f id (includeTokens := true) := by
+      simp only [matchesPublicCombatCard, GameState.obj?, h.objects, (h.cardDef_face id).2,
+        h.characteristics_eq] <;> rfl
+    simp only [defendingTargetChoices, combatDefenderChoices, h.combat,
+      h.visibleZones .combatChain rfl, hpublic]
   unfold PendingTrigger.targetChoices
   split
   · simp only [h.visibleZones .stack rfl, h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq] <;> rfl
   · split
-    · rw [h.arenaContents_eq, h.controlsDagger_eq]
+    · rw [hdefender]
     · split
-      · rw [haura]
-      · rw [h.arenaContents_eq, htarget]
-      · rw [h.livingTargetChoices_eq]
-      · rw [h.turnOrder, h.heroTargetObject_eq]
+      · rw [h.arenaContents_eq, h.controlsDagger_eq]
+      · split
+        · rw [haura]
+        · rw [h.arenaContents_eq, htarget]
+        · rw [h.livingTargetChoices_eq]
+        · rw [h.turnOrder, h.heroTargetObject_eq]
 
 private theorem HiddenEquiv.activeAttackPrintedAbilities_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : activeAttackPrintedAbilities s1 = activeAttackPrintedAbilities s2 := by

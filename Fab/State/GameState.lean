@@ -129,6 +129,8 @@ structure LayerInfo where
   attackTarget : Option ObjId := none
   /-- The active attack declared for a resolving triggered layer. -/
   triggerAttackTarget : Option (TargetSpec × ObjId) := none
+  /-- A defending card declared for the triggered layer, with its required properties. -/
+  triggerDefenseTarget : Option (CardFilter × ObjId) := none
   /-- Weapon declared in target slot 0 before paying for a card-layer (CR 5.1.4a). -/
   weaponTarget : Option ObjId := none
   /-- Target and its filter saved before paying for an activated layer (CR 5.2.2b). -/

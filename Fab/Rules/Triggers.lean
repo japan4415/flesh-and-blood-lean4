@@ -62,6 +62,8 @@ structure PendingTrigger where
   attackTarget : Option (TargetSpec × ObjId) := none
   /-- A trigger whose target slot allows zero or one public attack. -/
   optionalAttackTarget : Option TargetSpec := none
+  /-- Defender filter for a single defending-card target chosen at declaration. -/
+  defendingTarget : Option CardFilter := none
   /-- Whether a required Dagger target must be off the active link. -/
   daggerTarget : Option Bool := none
 deriving DecidableEq, Repr

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **895 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **887 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -486,9 +486,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_014_B` | SEA014 | Cogwerx Workshop | `todo` |
 | `SEA_048_B` | SEA048 | Chart the High Seas | `todo` |
 | `SEA_050_Y` | SEA050 | Chum, Friendly First Mate | `todo` |
-| `SEA_051_Y` | SEA051 | Moray le Fay | `todo` |
 | `SEA_061_Y` | SEA061 | Scooba, Salty Sea Dog | `todo` |
-| `SEA_087_Y` | SEA087 | Big Game Trophy Shot | `todo` |
 | `SEA_098_R` | SEA098 | Barbed Barrage | `todo` |
 | `SEA_099_R` | SEA099 | Return Fire | `todo` |
 | `SEA_131_Y` | SEA131 | Loan Shark | `todo` |
@@ -505,12 +503,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_174_Y` | SEA174 | Chart a Course | `todo` |
 | `SEA_175_B` | SEA175 | Chart a Course | `todo` |
 | `SEA_188_Y` | SEA188 | Midas Touch | `todo` |
-| `SEA_194_B` | SEA194 | Platinum Amulet | `todo` |
 | `SEA_201_R` | SEA201 | Jack Be Nimble | `todo` |
 | `SEA_202_R` | SEA202 | Jack Be Quick | `todo` |
 | `SEA_209_B` | SEA209 | Clap 'Em in Irons | `todo` |
 | `SEA_211_B` | SEA211 | Tit for Tat | `todo` |
-| `SEA_250_Y` | SEA250 | Bam Bam | `todo` |
 | `SEA_251_B` | SEA251 | Surface Shaking | `todo` |
 | `SEA_252_R` | SEA252 | Preach Modesty | `todo` |
 | `SEA_253_R` | SEA253 | Escalate Bloodshed | `todo` |
@@ -669,9 +665,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_181_R` | SUP181 | Story Beats | `todo` |
 | `SUP_182_Y` | SUP182 | Story Beats | `todo` |
 | `SUP_183_B` | SUP183 | Story Beats | `todo` |
-| `SUP_198_R` | SUP198 | Dramatic Pause | `todo` |
-| `SUP_199_Y` | SUP199 | Dramatic Pause | `todo` |
-| `SUP_200_B` | SUP200 | Dramatic Pause | `todo` |
 | `SUP_207_B` | SUP207 | The Suspense is Killing Me | `todo` |
 | `SUP_208_B` | SUP208 | To Be Continued... | `todo` |
 | `SUP_209_B` | SUP209 | What Happens Next? | `todo` |
@@ -935,7 +928,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPW_046_B` | MPW046 | Olé | `todo` |
 | `MPW_047_B` | MPW047 | Quicksilver Dance | `todo` |
 | `MPW_052_B` | MPW052 | Shove Off | `todo` |
-| `MPW_059_R` | MPW059 | Below the Belt | `todo` |
 | `MPW_063_Y` | MPW063 | Blade Rush | `todo` |
 | `MPW_066_B` | MPW066 | Off Beat | `todo` |
 | `MPW_068_R` | MPW068 | Shatter the Weakpoint | `todo` |
