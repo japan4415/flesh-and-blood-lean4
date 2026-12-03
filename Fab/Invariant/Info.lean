@@ -1056,12 +1056,23 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
     simp only [permanentDestructionChoices, href, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+  have hgraveyard (owner : PlayerId) : s1.zone (.player owner .graveyard) = s2.zone (.player owner .graveyard) :=
+    h.visibleZones _ rfl
+  have hopposingGraves :
+      ((s1.turnOrder.filter fun owner => owner != p && s1.lifeOf owner > 0).flatMap
+        fun owner => s1.zone (.player owner .graveyard)) =
+      ((s2.turnOrder.filter fun owner => owner != p && s2.lifeOf owner > 0).flatMap
+        fun owner => s2.zone (.player owner .graveyard)) := by
+    have hlife : s1.lifeOf = s2.lifeOf := funext (fun _ => by simp only [GameState.lifeOf, h.heroLife])
+    have hzones : (fun owner => s1.zone (.player owner .graveyard)) =
+        (fun owner => s2.zone (.player owner .graveyard)) := funext hgraveyard
+    rw [h.turnOrder, hlife, hzones]
   have hobjectTarget (card : CardDef) (mode : Option Nat) :
       cardPlayObjectChoices s1 p card mode = cardPlayObjectChoices s2 p card mode := by
     simp only [cardPlayObjectChoices, hchoices, hmatching, hliving, hs, hpermanentChoices,
       h.destructionCandidates_eq, h.equipmentItemOrWeaponChoices_eq, h.characteristics_eq,
       h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq,
-      h.visibleZones (.player p .graveyard) rfl, ha]
+      hgraveyard p, hopposingGraves, ha] <;> rfl
   have hdiscard (card : CardDef) :
       hasSingleDiscardPlayCost s1 p id card = hasSingleDiscardPlayCost s2 p id card := by
     have hface : s1.objectFace? = s2.objectFace? := funext fun candidate => (h.cardDef_face candidate).2

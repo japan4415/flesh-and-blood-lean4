@@ -149,6 +149,8 @@ inductive Trigger where
   | onDealDamageToOpponent
   /-- When this defends (CR 7.3). -/
   | onDefend
+  /-- This card is the sole card in the event adding it to the chain as a defender. -/
+  | onDefendAlone
   /-- When the combat chain closes (CR 7.7). -/
   | onChainClose
   /-- When this object's chain link resolves (CR 7.6.2). -/
@@ -2032,6 +2034,8 @@ structure EffectDef where
   targets : List TargetSpec := []
   /-- Declare the single attack target only if the player has charged this turn. -/
   attackTargetRequiresCharge : Bool := false
+  /-- Clear this card layer if its declared public object is no longer a legal target. -/
+  requiresValidObjectTarget : Bool := false
   /-- Reduce the resource cost if the selected public object matches this filter. -/
   resourceDiscountForObjectTarget : Option (CardFilter × Nat) := none
   /-- Additional non-asset or optional costs declared at play time. -/
