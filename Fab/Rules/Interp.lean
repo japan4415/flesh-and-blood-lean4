@@ -379,6 +379,9 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .controlledNamedCardsGe name minimum => decide (minimum ≤ s.controlledNamedCardCount ctrl name)
   | .controlledPermanentCountGe filter minimum =>
     decide (minimum ≤ s.visibleControlledPermanentCount ctrl filter)
+  | .defendingHeroControlsPermanent filter =>
+    (s.combat.bind CombatChain.activeLink?).any fun link =>
+      !(permanentDestructionChoices s link.defender filter).isEmpty
   | .controlledCardsGe filter minimum =>
     Int.ofNat minimum ≤ evalNumExpr s ctrl [] (.controlledCardCountPlus .controller [filter] false 0)
   | .controlledGoldGe minimum => decide (minimum ≤ s.controlledGoldCount ctrl)
@@ -935,9 +938,17 @@ def tokenCreationCount (s : GameState) (p : PlayerId) (token : CardId) (amount :
     effect.target == .player p && effect.op == .cantReceiveOpposingTokens && !effect.waitsForNextTurn
   let diseaseForbidden := s.activeEffects.any fun effect =>
     effect.target == .player p && effect.op == .cantCreateDiseaseTokens && !effect.waitsForNextTurn
-  if amount == 0 || opponentForbidden || (diseaseForbidden && (s.cards.find? token).any (·.front.hasSubtype .disease)) then 0 else
-    let player := creator.getD p
-    let auraBonus := if (s.cards.find? token).any (·.front.hasSubtype .aura) then
+  let player := creator.getD p
+  let tokenFace := (s.cards.find? token).map (·.front)
+  let subtypeForbidden := tokenFace.any fun face =>
+    (s.activeEffects.any fun effect => match effect.target, effect.op with
+      | .player affected, .cantCreateTokenSubtype subtype =>
+        affected == player && !effect.waitsForNextTurn && face.hasSubtype subtype
+      | _, _ => false) ||
+    s.hasArenaStaticModifier (fun | .cantCreateTokenSubtype subtype => face.hasSubtype subtype | _ => false)
+  if amount == 0 || opponentForbidden || subtypeForbidden ||
+    (diseaseForbidden && tokenFace.any (·.hasSubtype .disease)) then 0 else
+    let auraBonus := if tokenFace.any (·.hasSubtype .aura) then
       (s.zone (.player player .hero)).foldl (fun total id =>
         if !(s.obj? id).any (!·.faceDown) || !(s.characteristics id).any
             (fun chars => chars.controller == player && chars.types.contains .hero && !chars.abilitiesLost) then total
@@ -4415,7 +4426,7 @@ def namedOpposingGraveyardCards (s : GameState) (controller : PlayerId) (name : 
 /-- Find functional sources that can replace this particular draw. -/
 def opposingDrawReplacements (s : GameState) (request : DrawReplacementRequest) : List (ObjId × Nat) :=
   if request.count == 0 || s.phase != .actionPhase || (s.zone (.player request.recipient .deck)).isEmpty ||
-      s.hasActionPhaseEffect request.recipient .cantDrawCards then [] else
+      drawForbidden s request.recipient then [] else
   match s.active with
   | none => []
   | some turnPlayer =>
@@ -10076,6 +10087,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .player player, .denyAttackKeyword keyword =>
         let affected := evalPlayerRef s ctrl player
         some (affected, .player affected, .denyAttackKeyword keyword, true)
+      | .player player, .cantCreateTokenSubtype subtype =>
+        let affected := evalPlayerRef s ctrl player
+        some (affected, .player affected, .cantCreateTokenSubtype subtype, true)
       | .firstAttackActionNextTurn player, .halveBasePowerRoundedUp =>
         let affected := evalPlayerRef s ctrl player
         some (affected, .nextAttackBy affected, .halveBasePowerRoundedUp, true)

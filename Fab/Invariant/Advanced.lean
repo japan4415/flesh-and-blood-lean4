@@ -23,9 +23,11 @@ Proves M8 correctness properties:
 namespace Fab
 
 /-- **Transcend back-face preservation** (CR 8.3.37): successfully transcending a non-invocation
-card creates the resulting card `id'` back-face up in its owner's hand. -/
+card whose back face persists outside the arena creates the resulting card `id'` back-face up in its
+owner's hand. -/
 theorem transcendCard_yields_back_face {s s' : GameState} {id id' : ObjId} {es : List Event}
     (notInvocation : (s.cardDefOf? id).any (fun card => card.front.hasSubtype .invocation) = false)
+    (notFigment : (s.cardDefOf? id).any (fun card => card.front.hasSubtype .figment && card.back.isSome) = false)
     (h : transcendCard s id = some (s', id', es)) :
     (s'.obj? id').map (·.faceState) = some .back := by
   unfold transcendCard at h
@@ -54,6 +56,10 @@ theorem transcendCard_yields_back_face {s s' : GameState} {id id' : ObjId} {es :
             simpa only [GameState.cardDefOf?, GameState.declaredCardDefOf?, GameState.baseCardDefOf?,
               GameState.withOwnedHeroClasses, CardFace.hasSubtype, hoF, ho, hcards, Option.bind_eq_bind, Option.bind_some,
               Option.any_map, Option.pure_def] using notInvocation
+          have hfigment : (sF.cardDefOf? id).any (fun card => card.front.hasSubtype .figment && card.back.isSome) = false := by
+            simpa only [GameState.cardDefOf?, GameState.declaredCardDefOf?, GameState.baseCardDefOf?,
+              GameState.withOwnedHeroClasses, CardFace.hasSubtype, hoF, ho, hcards, Option.bind_eq_bind, Option.bind_some,
+              Option.any_map, Option.pure_def, Option.isSome_map] using notFigment
           cases hm : moveObj sF id (.player o.owner .hand) .top false with
           | none => rw [hm] at h; cases h
           | some res =>
@@ -73,7 +79,7 @@ theorem transcendCard_yields_back_face {s s' : GameState} {id id' : ObjId} {es :
                 · simp only [Option.some.injEq, Prod.mk.injEq] at hm
                   obtain ⟨rfl, rfl⟩ := hm
                   simp [GameState.obj?, Object.resetOnZoneChange, Zone.normalize, Zone.isArena,
-                    ZoneKind.isArena, Object.withEntryCounters, hnot]
+                    ZoneKind.isArena, Object.withEntryCounters, hnot, hfigment]
                 · simp only [Option.some.injEq, Prod.mk.injEq] at hm
                   obtain ⟨rfl, rfl⟩ := hm
                   change (sF.obj? id).map (·.faceState) = some .back

@@ -2196,6 +2196,8 @@ inductive ContinuousMod where
   | onlyPlayWithSupertype (supertype : Supertype)
   /-- Affected player cannot draw cards (Cranial Crush). -/
   | cantDrawCards
+  /-- Heroes cannot draw during any action phase while this arena source is functional. -/
+  | cantDrawDuringActionPhases
   /-- The affected hero's life gain is zero during the designated action phase. -/
   | cantGainLife
   /-- Heroes cannot gain life, optionally restricted to the hero with strictly the most life. -/
@@ -2234,6 +2236,8 @@ inductive ContinuousMod where
   | aurasAsWeapons (power : Int) (resourceCost : Nat) (goAgain : Bool)
   /-- Disease tokens cannot be created under the affected player's control. -/
   | cantCreateDiseaseTokens
+  /-- Prevent creation of matching tokens by the affected player or all heroes on an arena source. -/
+  | cantCreateTokenSubtype (subtype : Subtype)
   /-- Opponents cannot create tokens under control of the affected player. -/
   | cantReceiveOpposingTokens
   /-- The next batch of ephemeral cards created by the affected player produces extra copies. -/

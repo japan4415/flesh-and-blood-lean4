@@ -274,10 +274,19 @@ def MPG_032_R : CardDef :=
       .triggered .onCrush false none none {
         body := .prim (.arsenalEffect .bottomEachArsenal) } ] with status := .full }
 
+/-- Renounce Grandeur gains power against aura tokens and denies their creation on the hit hero's next turn. -/
+def MPG_034_R : CardDef :=
+  { WTR.draftCard MPG_034_R_meta [
+      .static_ (some (.defendingHeroControlsPermanent { types := [.token], subtypes := [.aura] }))
+        .self_ (.addPower (.const 1)),
+      .triggered .onCrush false none none {
+        body := .grant (.player .defendingHero) (.cantCreateTokenSubtype .aura) .untilEndOfNextTurn } ]
+    with status := .full }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
-  MPG_032_R,
+  MPG_032_R, MPG_034_R,
   MPG_004, MPG_018_R, MPG_020_B, MPG_027_R, MPG_030_Y,
   MPG_103_R, MPG_104_Y, MPG_105_B,
   MPG_021_B,

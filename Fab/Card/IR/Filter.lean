@@ -790,6 +790,8 @@ inductive Condition where
   | hasDestructionChoice (filter : CardFilter)
   /-- The controller has at least this many face-up permanents matching the filter. -/
   | controlledPermanentCountGe (filter : CardFilter) (minimum : Nat)
+  /-- The defending hero of this attack controls a matching permanent. -/
+  | defendingHeroControlsPermanent (filter : CardFilter)
   /-- The effect's controller controls at least this many matching public cards in the arena or on the stack. -/
   | controlledCardsGe (filter : CardFilter) (minimum : Nat)
   /-- The controller has at least this many Gold objects. -/

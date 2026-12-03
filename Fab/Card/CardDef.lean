@@ -104,6 +104,8 @@ inductive InstantTiming where
   | afterHeroLifeLoss
   /-- The announcing hero has more life than every other hero in the game. -/
   | higherLifeThanEachOpponent
+  /-- The announcing hero has strictly less life than every other remaining hero. -/
+  | lowerLifeThanEachOpponent
   /-- The announcing player controls an arena object with one of these names. -/
   | controlsNamedArenaObject (names : List String)
 deriving DecidableEq, Repr
