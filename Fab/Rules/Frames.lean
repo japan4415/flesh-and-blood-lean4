@@ -813,6 +813,13 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         else true
       let arsenalRequired := s.activeEffects.any fun effect =>
         effect.target == .player p && effect.op == .onlyPlayFromArsenal && !effect.waitsForNextTurn
+      let playSupertypes := if registered.splitRight.isSome then c.front.supertypes else
+        ((s.characteristics id).map (·.supertypes)).getD c.front.supertypes
+      let restrictedSupertype := s.activeEffects.any fun effect =>
+        match effect.target, effect.op with
+        | .player player, .onlyPlayWithSupertype supertype =>
+          player == p && !effect.waitsForNextTurn && !playSupertypes.contains supertype
+        | _, _ => false
       let printedTiming := c.front.instantTiming.any fun
         | .offTurn => s.active.any (· != p)
         | .afterOtherNonAttackAction tag => hasPlayedOtherNonAttackAction s p id tag
@@ -842,7 +849,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
           !hasSelectedBanishPlayCost s p c ||
           !attackReactionCanTarget s p c ||
           !arrowAllowed || (arsenalRequired && !fromArsenal) || restrictedPower || restrictedCost ||
-          restrictedResponse || restrictedActionCards ||
+          restrictedResponse || restrictedActionCards || restrictedSupertype ||
           (cardPlayObjectChoices s p c none).any List.isEmpty ||
           (cardWeaponTargetChoices s p c).any List.isEmpty ||
           (asInstant && !hasTimingPermission) then

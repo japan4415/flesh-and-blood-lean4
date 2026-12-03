@@ -883,6 +883,8 @@ inductive GroupArsenalLoad where
   | attackFromGraveyard
   /-- Load each hero's deck top. Discard for successful loads unless a Go Again threshold is supplied. -/
   | deckTop (goAgain : Option Nat := none)
+  /-- Shuffle all heroes' decks before loading their deck tops. There is no follow-up reward. -/
+  | shuffledDeckTop
 deriving DecidableEq, Repr
 
 /-- Instructions for cards in the arsenal or entering the arsenal. -/
@@ -2190,6 +2192,8 @@ inductive ContinuousMod where
   | limitNonAttackActionCards (count : Nat)
   /-- The affected player may only play cards from their arsenal. -/
   | onlyPlayFromArsenal
+  /-- The affected player may only play cards with this supertype. -/
+  | onlyPlayWithSupertype (supertype : Supertype)
   /-- Affected player cannot draw cards (Cranial Crush). -/
   | cantDrawCards
   /-- The affected hero's life gain is zero during the designated action phase. -/

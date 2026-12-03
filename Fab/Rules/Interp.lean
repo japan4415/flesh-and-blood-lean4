@@ -4273,11 +4273,13 @@ def heroEffectOrder (s : GameState) (controller : PlayerId) (includeController :
 /-- Eligible cards and their original zone for a compulsory group arsenal load. -/
 def groupArsenalLoadChoices (s : GameState) (player : PlayerId) (instruction : GroupArsenalLoad) :
     Zone × List ObjId :=
-  let source := Zone.player player (match instruction with | .attackFromGraveyard => .graveyard | .deckTop _ => .deck)
+  let source := Zone.player player (match instruction with
+    | .attackFromGraveyard => .graveyard
+    | .deckTop _ | .shuffledDeckTop => .deck)
   let choices := if !s.hasArsenalSpace player then [] else match instruction with
     | .attackFromGraveyard => (s.zone source).filter (fun id =>
       (s.obj? id).any (!·.faceDown) && (s.objectFace? id).any (cardFaceMatches .attackAction))
-    | .deckTop _ => (s.zone source).take 1
+    | .deckTop _ | .shuffledDeckTop => (s.zone source).take 1
   (source, choices)
 
 /-- Freeze the chosen objects independently through the start of the controller's next turn. -/
@@ -6283,14 +6285,20 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let loads := order.map fun player => Effect.prim (.putRequiredHandArsenal (.seated player) .any none true)
     (s, [], [.run ctrl src false env loads])
   | .arsenalEffect (.loadForEachHero instruction remaining loaded) =>
-    let order := remaining.getD (heroEffectOrder s (s.active.getD ctrl))
-    let available := order.dropWhile fun player => (groupArsenalLoadChoices s player instruction).2.isEmpty
-    let frames := match available with
+    let order := remaining.getD (heroEffectOrder s (if instruction == .shuffledDeckTop then ctrl else s.active.getD ctrl))
+    let afterShuffles := Effect.prim (.arsenalEffect (.loadForEachHero instruction (some order) loaded))
+    let frames := if instruction == .shuffledDeckTop && remaining.isNone then
+      order.map (fun player => .chanceShuffle (.player player .deck)) ++ [.run ctrl src false env [afterShuffles]]
+    else
+      let available := order.dropWhile fun player => (groupArsenalLoadChoices s player instruction).2.isEmpty
+      match available with
       | [] =>
         let effects := match instruction with
           | .deckTop (some minimum) =>
             if minimum ≤ loaded.length then [.grant .self_ (.grantKeyword .goAgain) .thisChainLink] else []
-          | _ => loaded.reverse.map fun player => Effect.prim (.discardChoice (.seated player) .any (.const 1))
+          | .shuffledDeckTop => []
+          | .attackFromGraveyard | .deckTop none =>
+            loaded.reverse.map fun player => Effect.prim (.discardChoice (.seated player) .any (.const 1))
         [Frame.run ctrl src false env effects]
       | player :: rest =>
         let choices := (groupArsenalLoadChoices s player instruction).2.map fun id =>
@@ -6310,7 +6318,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     | some (after, id) =>
       let shown := match instruction with
         | .attackFromGraveyard => (s.cardDefOf? card).toList.map fun face => Event.madePublic player card face.id
-        | .deckTop _ => []
+        | .deckTop _ | .shuffledDeckTop => []
       (after, shown ++ [.moved card id source destination], [resume (player :: loaded)])
   | .arsenalEffect (.banishToLoadNextTurn filter bonus) =>
     let candidates := (s.zone (.player ctrl .hand)).filter fun id =>
@@ -10121,6 +10129,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         match scope with
         | .player _ => some .onlyPlayFromArsenal
         | _ => none
+      | .onlyPlayWithSupertype supertype =>
+        match scope with
+        | .player _ => some (.onlyPlayWithSupertype supertype)
+        | _ => none
       | .modifyCost d =>
         if 0 ≤ d then some (.addCostRes d.toNat) else some (.subCostRes (-d).toNat)
       | .modifyPlayCostPerRunechant amount => some (.addCostPerRunechant amount)
@@ -10280,7 +10292,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           | _ => .objects []
         | .player player, .addCostRes _
         | .player player, .discountPlayAttackingInfectedHero _ _
-        | .player player, .onlyPlayFromArsenal => .player (evalPlayerRef s ctrl player)
+        | .player player, .onlyPlayFromArsenal | .player player, .onlyPlayWithSupertype _ => .player (evalPlayerRef s ctrl player)
         | .obj ref, .denyArcaneDamageIncreases =>
           (evalObjRef src ref).map EffectTarget.playTrackedCard |>.getD (.objects [])
         | .player player, .addToNextEphemeralCreation _ | .player player, .extraNextSharpen _
