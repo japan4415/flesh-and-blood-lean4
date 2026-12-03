@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **437 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **436 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -77,7 +77,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
 | `OUT_050_Y` | OUT050 | Cyclone Roundhouse | `todo` |
-| `OUT_051_B` | OUT051 | Dishonor | `todo` |
 | `OUT_055_B` | OUT055 | Visit the Floating Dojo | `todo` |
 | `OUT_065_R` | OUT065 | Back Heel Kick | `todo` |
 | `OUT_066_Y` | OUT066 | Back Heel Kick | `todo` |
