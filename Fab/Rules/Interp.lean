@@ -6161,24 +6161,33 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       { destination := .player ctrl .soul, reveal := false, mayFail := optional,
         shuffleAfter := false, searchesDeck := false, soulEntryReward := some (src, reward) }
     (s, [], if hand.isEmpty then [] else [.chooseShuffleCards ctrl 1 hand [] false (some choice)])
-  | .discardInspectedCard owner card drawForChooser =>
+  | .discardInspectedCard owner card drawForChooser rewardToken =>
     let candidates := ((s.zone (.player owner .hand)).filter (· == card)).take 1
     let (next, events) := discardManyObjs s owner candidates
     let discarded := events.any fun
       | .discarded _ _ => true
       | _ => false
-    (next, events, if drawForChooser && discarded then [effectDrawFrame ctrl src ctrl 1] else [])
+    let rewards := if discarded then
+      (if drawForChooser then [effectDrawFrame ctrl src ctrl 1] else []) ++
+        rewardToken.toList.map (fun token =>
+          Frame.run ctrl src false env [.prim (.createToken .controller token 1)])
+      else []
+    (next, events, rewards)
   | .revealHandSubset pref count allOffTurn followUp =>
     let player := evalPlayerRef s ctrl pref
     let hand := s.zone (.player player .hand)
     let quantity := if allOffTurn && s.active.any (· != ctrl) then hand.length else min count hand.length
+    let inspect := match followUp with
+      | .discardMatchingAfterCannon _ _ => s.cannonActivatedThisTurn.contains ctrl
+      | _ => false
     let selection : DeckSearchChoice := {
       destination := .player player .hand, reveal := false, mayFail := false,
       shuffleAfter := false, searchesDeck := false,
-      revealHandChoice := some (quantity, ctrl, src, followUp) }
-    let next : List Frame := if quantity == 0 then [] else if quantity == hand.length then
+      viewedCards := if inspect then some hand else none
+      revealHandChoice := some ⟨quantity, player, ctrl, src, followUp⟩ }
+    let next : List Frame := if quantity == 0 then [] else if quantity == hand.length && !inspect then
       [.run ctrl src false env [.prim (.finishHandReveal player hand followUp)]]
-      else [.chooseShuffleCards player quantity hand [] false (some selection)]
+      else [.chooseShuffleCards (if inspect then ctrl else player) quantity hand [] false (some selection)]
     (s, [], next)
   | .finishHandReveal owner chosen followUp =>
     let hand := s.zone (.player owner .hand)
@@ -6202,6 +6211,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
             else [effectDrawFrame ctrl src ctrl 1]
           else []
         | none => []
+      | .discardMatchingAfterCannon filter token =>
+        (cards.head?.filter fun (_, card) => cardFaceMatches filter card.front).toList.map fun (id, _) =>
+          Frame.run ctrl src false env [.prim (.discardInspectedCard owner id false (some token))]
     (s, events, next)
   | .revealHand pref =>
     (s, handRevealEvents s (evalPlayerRef s ctrl pref), [])
@@ -7511,7 +7523,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · exact discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok
-  | discardInspectedCard owner _ _ =>
+  | discardInspectedCard owner _ _ _ =>
     exact discardManyObjs_inv owner _ hwf hok
   | revealAndDiscardHand pref _ _ =>
     exact discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok
@@ -8601,7 +8613,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         ((s.zone (.player (evalPlayerRef s ctrl pref) .hand)).take
           (clampNonNeg (evalNumExpr s ctrl env n (some src)))) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
-  | discardInspectedCard owner card _ =>
+  | discardInspectedCard owner card _ _ =>
     have h := discardManyObjs_ttr owner (((s.zone (.player owner .hand)).filter (· == card)).take 1) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | revealAndDiscardHand pref filter _ =>

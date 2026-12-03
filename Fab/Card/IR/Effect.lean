@@ -748,6 +748,8 @@ inductive HandRevealFollowUp where
   | bottomAndRedraw
   /-- Grant this attack Go Again for a revealed attack action, or draw for a non-attack action. -/
   | attackOrNonAttack
+  /-- Discard the revealed card and create a token if it matches. A Cannon activation changes who chooses. -/
+  | discardMatchingAfterCannon (filter : CardFilter) (token : CardId)
 deriving DecidableEq, Repr
 
 /-- Destination of a card chosen by the effect controller after revealing a hand. -/
@@ -1236,6 +1238,7 @@ inductive Prim where
   | putHandCardIntoSoul (optional : Bool) (reward : SoulEntryReward)
   /-- Discard a previously selected object still in the indicated owner's hand. -/
   | discardInspectedCard (owner : PlayerId) (card : ObjId) (drawForChooser : Bool)
+      (rewardToken : Option CardId := none)
   /-- Publicly reveal the indicated player's entire hand (CR 8.5.17). -/
   | revealHand (owner : PlayerRef)
   /-- Reveal every opposing hero's hand in one instruction. -/
