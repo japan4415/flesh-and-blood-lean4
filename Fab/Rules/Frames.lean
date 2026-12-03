@@ -1109,6 +1109,19 @@ def attackActivationFace? (s : GameState) (source : ObjId) : Option CardFace := 
     name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes,
     supertypes := live.supertypes, keywords := live.keywords, power := live.power }
 
+/-- Read a prepared discount matching the characteristics of a card play or activation. -/
+def ContinuousEffect.cardPlayOrActivationDiscount (effect : ContinuousEffect) (p : PlayerId)
+    (supertypes : List Supertype) : Nat :=
+  match effect.target, effect.op with
+  | .player player, .discountNextCardPlayOrActivation supertype amount =>
+    if player == p && !effect.waitsForNextTurn && supertypes.contains supertype then amount else 0
+  | _, _ => 0
+
+/-- Sum matching play and activation discounts while combat is open. -/
+def cardPlayOrActivationDiscount (s : GameState) (p : PlayerId) (supertypes : List Supertype) : Nat :=
+  if s.combat.isNone then 0 else
+  s.activeEffects.foldl (fun total effect => total + effect.cardPlayOrActivationDiscount p supertypes) 0
+
 /-- Apply prepared attack activation discounts for a weapon or ally (CR 5.2.2b). -/
 def preparedAttackActivationResources (s : GameState) (p : PlayerId) (source : ObjId)
     (face : Option CardFace) (base : Int) : Nat :=
@@ -1134,7 +1147,9 @@ def nextWeaponAttackResourceCost (s : GameState) (p : PlayerId) (weapon : ObjId)
       match modifier with
       | .modifyCost delta => total + delta
       | _ => total) 0).getD 0
-  preparedAttackActivationResources s p weapon face (Int.ofNat base + staticModifier + sourceModifier)
+  let discount := cardPlayOrActivationDiscount s p ((face.map (·.supertypes)).getD [])
+  preparedAttackActivationResources s p weapon face
+    (Int.ofNat base + staticModifier + sourceModifier - Int.ofNat discount)
 
 /-- Read payment surcharges from currently functional installed cards. -/
 def installedPaymentSurcharge (s : GameState) (p : PlayerId) : Nat :=
@@ -1267,9 +1282,24 @@ def heroCardPlayCostModifier (s : GameState) (p : PlayerId) (card : CardFace) : 
         if cardFaceMatches filter card then total + delta * Int.ofNat (s.opposingHeroCount p) else total
       | _ => total) 0
 
+/-- Supertypes of a card as announced, including grants prepared for its next play. -/
+def cardPlayPaymentSupertypes (s : GameState) (p : PlayerId) (card : CardDef) (source : Option ObjId) :
+    List Supertype :=
+  let live := source.bind fun id =>
+    if card.splitRight.isSome && (s.obj? id).any (fun object => object.splitPlay.isNone) then none
+    else (s.characteristics id).map (·.supertypes)
+  s.activeEffects.foldl (fun tags effect =>
+    if effect.waitsForNextTurn then tags else
+    match effect.target, effect.op with
+    | .player player, .nextPlayedCardSupertype supertype =>
+      if player == p then insertUnique supertype tags else tags
+    | .nextAttackCard filter, .nextPlayedCardSupertype supertype =>
+      if effect.controller == p && cardFaceMatches filter card.front then insertUnique supertype tags else tags
+    | _, _ => tags) (live.getD card.front.supertypes)
+
 /-- Resource adjustments applying to the announced action (CR 5.1.7). -/
 def cardResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
-    (fromBanished : Bool := false) : Int :=
+    (fromBanished : Bool := false) (source : Option ObjId := none) : Int :=
   let playCost : Int := s.activeEffects.foldl (fun total effect =>
     if effect.appliesCardPlayCost s p card.front then
       match effect.op with
@@ -1278,7 +1308,9 @@ def cardResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
       | .addCostPerRunechant amount => total + amount * Int.ofNat (controlledRunechants s p).length
       | _ => total
     else total) 0
-  Int.ofNat (paymentResourceSurcharge s p) + playCost + cardStaticResourceAdjustment s p card fromBanished +
+  let discount := cardPlayOrActivationDiscount s p (cardPlayPaymentSupertypes s p card source)
+  Int.ofNat (paymentResourceSurcharge s p) + playCost - Int.ofNat discount +
+  cardStaticResourceAdjustment s p card fromBanished +
   equippedCardPlayCostModifier s p card.front + heroCardPlayCostModifier s p card.front +
   (if card.front.hasType .action then
     let attackSurcharge := if card.front.hasSubtype .attack then nextAttackSurcharge s p else 0
@@ -1309,7 +1341,7 @@ def firstCardResourceDiscount (s : GameState) (p : PlayerId) (base : Nat) : Nat 
 def modifiedCardPlayCost (s : GameState) (p : PlayerId) (card : CardDef)
     (additionalResources : Nat := 0) (banishedDiscount : Nat := 0)
     (replaceBaseResources : Bool := false) (baseCost : Option AssetCost := none)
-    (fromBanished : Bool := false) (declaredX : Nat := 0) : AssetCost :=
+    (fromBanished : Bool := false) (declaredX : Nat := 0) (source : Option ObjId := none) : AssetCost :=
   let printed := match baseCost with
     | none => cardPlayCost card
     | some cost =>
@@ -1319,7 +1351,7 @@ def modifiedCardPlayCost (s : GameState) (p : PlayerId) (card : CardDef)
   let x := declaredX * card.front.xCostFactor
   let firstDiscount := firstCardResourceDiscount s p (printed.resources + x)
   let resources := clampNonNeg
-    (base + cardResourceAdjustment s p card fromBanished - Int.ofNat (banishedDiscount + firstDiscount))
+    (base + cardResourceAdjustment s p card fromBanished source - Int.ofNat (banishedDiscount + firstDiscount))
   { printed with resources }
 
 /-- The chosen attack recipient, or the only eligible hero when no choice is needed. -/
@@ -1418,11 +1450,11 @@ def effectPitchableCards (s : GameState) (p : PlayerId) (rest : List Frame) : Li
 
 /-- Bound the offered X choices by the energy available to pay the printed cost (CR 5.1.3a). -/
 def printedXLimit (s : GameState) (p : PlayerId) (card : CardDef)
-    (banishedDiscount : Nat := 0) (fromBanished : Bool := false) : Nat :=
+    (banishedDiscount : Nat := 0) (fromBanished : Bool := false) (source : Option ObjId := none) : Nat :=
   let base := cardPlayCost card
   let available := Int.ofNat (potentialResourceEnergy s p) - Int.ofNat (base.resources + base.chi)
   let firstDiscount := firstCardResourceDiscount s p (base.resources + card.front.xCostFactor)
-  (available - cardResourceAdjustment s p card fromBanished +
+  (available - cardResourceAdjustment s p card fromBanished source +
     Int.ofNat (banishedDiscount + firstDiscount)).toNat / card.front.xCostFactor
 
 /-- A supported one-card Fusion reveal is offered only with an eligible hand card. -/
@@ -1451,7 +1483,7 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
   let discount := info.banishedResourceDiscount
   let printedLimit := card.bind fun c =>
     if c.front.xCostFactor > 0 && info.variableResources.isNone then
-      some (if info.waivesBaseResources then 0 else printedXLimit s p c discount info.fromBanished)
+      some (if info.waivesBaseResources then 0 else printedXLimit s p c discount info.fromBanished (some layerId))
     else none
   let boostOffers := if !offerBoost then 0 else
     let granted := ((attackLayerFace? s layerId).filter (!·.2)).map (fun (attack, _) =>
@@ -1478,7 +1510,7 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
   else if !info.runeGated && !info.waivesBaseResources && !permanentAlternatives.isEmpty then
     let alternate := (card.map fun definition =>
       modifiedCardPlayCost s p definition (banishedDiscount := discount) (replaceBaseResources := true)
-        (fromBanished := info.fromBanished)).getD cost
+        (fromBanished := info.fromBanished) (source := some layerId)).getD cost
     permanentResourcePaymentFrame p layerId fromArsenal modeIdx cost
       { alternate with actionPoints := cost.actionPoints } permanentAlternatives
   else if !info.waivesBaseResources &&
@@ -1486,7 +1518,7 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
       !(s.zone (.player p .hand)).isEmpty then
     let alternate := (card.map fun definition =>
       modifiedCardPlayCost s p definition (banishedDiscount := discount) (replaceBaseResources := true)
-        (fromBanished := info.fromBanished)).getD cost
+        (fromBanished := info.fromBanished) (source := some layerId)).getD cost
     let adjusted := { alternate with actionPoints := cost.actionPoints }
     let choice := if playEffect.any (·.banishHandInsteadOfResources) then
       OptionalPlayCost.banishHandInsteadOfResources adjusted
@@ -4977,7 +5009,9 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       goAgain := hasGoAgain }
   let (updatedInfo, remainingEffects) := consumeNextAttackEffects s layerId info
   let usedNamedDiscounts := (namedHeroAttackDiscounts s p layerId).map Prod.fst
-  let remainingEffects := remainingEffects.filter (fun effect => !usedNamedDiscounts.contains effect.id)
+  let remainingEffects := remainingEffects.filter fun effect =>
+    !usedNamedDiscounts.contains effect.id &&
+      (s.combat.isNone || effect.cardPlayOrActivationDiscount p actionTags == 0)
   let remainingEffects := if isCard then remainingEffects.filterMap fun effect =>
     match effect.target with
     | .cardPlaysBy _ _ true | .nextDefendingHeroPlay _ =>
@@ -5919,7 +5953,9 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
   let cost := if isAction then
       { cost with actionPoints := max cost.actionPoints 1, resources := cost.resources + nextActionSurcharge s p }
     else cost
-  let cost := { cost with resources := cost.resources - firstHeroActivationDiscount s p source }
+  let discount := cardPlayOrActivationDiscount s p
+    (((s.characteristics source).map (·.supertypes)).getD [])
+  let cost := { cost with resources := cost.resources - firstHeroActivationDiscount s p source - discount }
   let pool := s.poolOf p
   let reserved := if fromHand then some source else none
   let canPitch := if handDestination.isSome then canPitchForActivationHandCost s p cost handFilter
@@ -6222,6 +6258,9 @@ def recordPaidActivationUse (s committed : GameState) (p : PlayerId) (payment : 
     (if payment.destroySourceOnCombatClose then 1 else 0)
   {
     paid with
+    activeEffects := if s.combat.isNone then paid.activeEffects else
+      paid.activeEffects.filter (fun effect =>
+        effect.cardPlayOrActivationDiscount p ((characteristics.map (·.supertypes)).getD []) == 0)
     heroAbilityActivatedThisTurn := if (s.characteristics payment.source).any (·.types.contains .hero) then
       insertUnique p committed.heroAbilityActivatedThisTurn else committed.heroAbilityActivatedThisTurn
     extraBowActivationsUsed := newUses ++ committed.extraBowActivationsUsed
@@ -7198,7 +7237,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         if card.splitRight.isSome then some (meldEffectiveCost card mode) else none
       let printedCost := match selected with
         | some c => modifiedCardPlayCost s p c (banishedDiscount := discount) (baseCost := baseCost)
-            (fromBanished := fromBanished)
+            (fromBanished := fromBanished) (source := some id)
         | none => {}
       let instantSpeed := asInstant || canPlayFromBanished s p id true
       let timed (value : AssetCost) : AssetCost :=
@@ -7206,7 +7245,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let canGate := canRuneGate s p id
       let mustGate := canGate && !hasBanishedPlayPermission s p id
       let gatedCost := selected.map fun card => timed (modifiedCardPlayCost s p card
-        (replaceBaseResources := true) (baseCost := baseCost) (fromBanished := fromBanished))
+        (replaceBaseResources := true) (baseCost := baseCost) (fromBanished := fromBanished) (source := some id))
       let waiver := fromBanished && banishedPlayWaivesResources s p id
       let mayWaive := waiver && hasBanishedPlayPermission s p id (includeWaiver := false)
       let useWaiver := waiver && !mayWaive
@@ -7469,11 +7508,13 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           if !accept then cost
           else match s.cardDefOf? layerId with
           | some card =>
-            if info.banishedResourceDiscount == 0 && !info.waivesBaseResources then
+            if info.banishedResourceDiscount == 0 && !info.waivesBaseResources &&
+                cardPlayOrActivationDiscount s p (cardPlayPaymentSupertypes s p card (some layerId)) == 0 then
               { cost with resources := cost.resources + n }
             else
               { modifiedCardPlayCost s p card n info.banishedResourceDiscount
-                  (replaceBaseResources := info.waivesBaseResources) (fromBanished := info.fromBanished) with
+                  (replaceBaseResources := info.waivesBaseResources) (fromBanished := info.fromBanished)
+                  (source := some layerId) with
                 actionPoints := cost.actionPoints }
           | none => { cost with resources := cost.resources + n }
         | .boost _ | .charge | .revealFromHand _ | .revealHandPower _ _ | .fusion _ | .discardFromHand _ | .banishFromHand _
@@ -7532,7 +7573,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         | some x, some card =>
           { modifiedCardPlayCost s p card (x * max 1 card.front.xCostFactor)
               info.banishedResourceDiscount (replaceBaseResources := info.waivesBaseResources)
-              (fromBanished := info.fromBanished) (declaredX := x) with
+              (fromBanished := info.fromBanished) (declaredX := x) (source := some layerId) with
             actionPoints := cost.actionPoints }
         | _, _ => cost
       let chosen := { s with

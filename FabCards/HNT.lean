@@ -435,6 +435,12 @@ def HNT_167 : CardDef :=
         body := .prim (.destroy .self_) } ]
     with status := .full }
 
+/-- Ignite discounts the next Draconic card played or activated on the same combat chain. -/
+def HNT_058_R : CardDef :=
+  let body : Effect := .grant (.player .controller)
+    (.discountNextCardPlayOrActivation (.talent .draconic) 1) .thisCombatChain
+  { WTR.draftCard HNT_058_R_meta [.triggered .onAttack false none none { body }] with status := .full }
+
 /-- At two Draconic links an attack gains Go Again and creates Fealty when attacking a hero. -/
 def draconicFealtyAttack (base : CardDef) : CardDef :=
   let threshold := Condition.controlledChainLinksGe (.talent .draconic) 2
@@ -1307,7 +1313,7 @@ def overrides : List CardDef := [
   HNT_128_R, HNT_129_Y, HNT_130_B, HNT_166_R, HNT_169, HNT_170, HNT_171, HNT_172,
   HNT_173, HNT_174_R, HNT_175_B, HNT_224_R, HNT_225_R,
   HNT_105_R, HNT_126_R, HNT_197_Y, HNT_211_R, HNT_212_Y, HNT_213_B, HNT_237_B,
-  HNT_101_R, HNT_252, HNT_254_R]
+  HNT_058_R, HNT_101_R, HNT_252, HNT_254_R]
 
 /-- Logical cards first printed in The Hunted and its launch decks. -/
 def hntCards : List CardDef :=

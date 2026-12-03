@@ -11421,6 +11421,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .modifyPlayCostPerRunechant amount => some (.addCostPerRunechant amount)
       | .discountPlayAttackingInfectedHero filter amount => some (.discountPlayAttackingInfectedHero filter amount)
       | .discountNextAttackTargetingHeroName name amount => some (.discountNextAttackTargetingHeroName name amount)
+      | .discountNextCardPlayOrActivation supertype amount => some (.discountNextCardPlayOrActivation supertype amount)
       | .addToNextEphemeralCreation amount => some (.addToNextEphemeralCreation amount)
       | .extraNextSharpen subtype => some (.extraNextSharpen subtype)
       | .addTokenCreation token amount => some (.addTokenCreation token amount)
@@ -11600,7 +11601,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .wagerTokenBonus _
         | .player player, .nextMatchingActionGoAgain _ | .player player, .addPowerAgainstHeroTalent _ _
         | .player player, .addPowerAgainstMarkedHero _
-        | .player player, .nextPlayedCardSupertype _ =>
+        | .player player, .nextPlayedCardSupertype _
+        | .player player, .discountNextCardPlayOrActivation _ _ =>
           .player (evalPlayerRef s ctrl player)
         | .player player, .extraBowInstantActivation => .player (evalPlayerRef s ctrl player)
         | .obj (.slot 0), .extraBowActivations _ =>
