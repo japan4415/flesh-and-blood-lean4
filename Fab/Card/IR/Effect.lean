@@ -2209,6 +2209,14 @@ inductive ContinuousMod where
   | setBaseIntellect (value : NumExpr)
   /-- Modify resource cost `{r}` by `delta` (negative reduces, positive increases; Seismic Surge, Cartilage Crush). -/
   | modifyCost (delta : Int)
+  /-- Adjust the cost of matching plays or attack activations per living opposing hero. -/
+  | modifyCostPerOpposingHero (delta : Int)
+  /-- Modify the power of matching objects per living opposing hero. -/
+  | addPowerPerOpposingHero (delta : Int)
+  /-- Let matching attacks target any opposing hero, bypassing multiplayer adjacency. -/
+  | attackAnyOpposingHero
+  /-- Allow the hero's controller to play matching cards from their own banished zone. -/
+  | playMatchingFromBanished (filter : CardFilter)
   /-- Modify this card's play cost per face-up permanent of the given card ID that its player controls. -/
   | modifyPlayCostPerPermanent (card : CardId) (delta : Int)
   /-- Adjust the resource cost per matching controlled permanent (CR 5.1.7). -/

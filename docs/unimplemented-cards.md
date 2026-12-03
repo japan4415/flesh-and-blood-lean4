@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **519 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **514 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -142,11 +142,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `TCC_001` | TCC001 | Professor Teklovossen | `todo` |
-| `TCC_007_B` | TCC007 | Evo Tekloscope | `todo` |
-| `TCC_008_B` | TCC008 | Evo Energy Matrix | `todo` |
-| `TCC_009_B` | TCC009 | Evo Scatter Shot | `todo` |
-| `TCC_010_B` | TCC010 | Evo Rapid Fire | `todo` |
 | `TCC_011_R` | TCC011 | Apocalypse Automaton | `todo` |
 | `TCC_027` | TCC027 | Brevant, Civic Protector | `todo` |
 | `TCC_029` | TCC029 | Bastion of Duty | `todo` |

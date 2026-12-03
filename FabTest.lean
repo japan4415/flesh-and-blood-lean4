@@ -572,6 +572,7 @@ import FabTest.ExposedFrostbiteSlots
 import FabTest.ChannelIceFreeze
 import FabTest.LivePrintedCombatValues
 import FabTest.DelayedAttackCosts
+import FabTest.TekloEvoSuite
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments

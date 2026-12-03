@@ -342,7 +342,8 @@ def attackSourceGrantsGoAgain (s : GameState) (link : ChainLink) : Bool :=
     cardFaceMatches filter effective
   let allies := link.attackSource.toList.filter fun id =>
     (s.locate id).any Zone.isArena && (s.characteristics id).any (·.subtypes.contains .ally)
-  (((installedArenaZones s).flatMap s.zone) ++ installedAurasOnChain s ++ allies).any fun provider =>
+  (((installedArenaZones s).flatMap s.zone) ++ installedAurasOnChain s ++ allies ++
+    s.equippedCardIds link.attacker).eraseDups.any fun provider =>
     (s.characteristics provider).any (fun chars => chars.controller == link.attacker && !chars.abilitiesLost) &&
     (s.obj? provider).any (fun object => !object.faceDown) &&
     ((s.objectFace? provider).map (·.abilities)).any fun abilities =>

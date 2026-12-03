@@ -1004,6 +1004,10 @@ def setPool (s : GameState) (p : PlayerId) (pool : AssetPool) : GameState :=
 def lifeOf (s : GameState) (p : PlayerId) : Int :=
   s.heroLife.getD p.n 0
 
+/-- Count the living opponents still seated in the game. -/
+def opposingHeroCount (s : GameState) (p : PlayerId) : Nat :=
+  s.turnOrder.countP fun hero => hero != p && decide (0 < s.lifeOf hero)
+
 /-- Whether this face-up object can currently be selected as the player's hero. -/
 def isHeroTarget (s : GameState) (player : PlayerId) (id : ObjId) : Bool :=
   s.turnOrder.contains player && decide (0 < s.lifeOf player) &&
@@ -1509,6 +1513,9 @@ def arenaCombatSourceEffects (s : GameState) (defending participating : Bool) (s
         if inArsenal then some (fun player => (.matchingCard player filter, .addPower bonus)) else none
       | .static_ none (.allMatching .controller filter) (.addPower (.const bonus)) =>
         if inArsenal then none else some (fun player => (.matchingControlledCard player filter, .addPower bonus))
+      | .static_ none (.allMatching .controller filter) (.addPowerPerOpposingHero amount) =>
+        if inArsenal then none else some (fun player =>
+          (.matchingControlledCard player filter, .addPower (amount * Int.ofNat (s.opposingHeroCount player))))
       | .static_ none (.allMatching .controller filter) (.addDefense (.const bonus)) =>
         if inArsenal then none else some (fun player => (.matchingCard player filter, .addDefense bonus))
       | .static_ none (.allMatching .controller filter) (.addDefenseWhileDefending bonus) =>
