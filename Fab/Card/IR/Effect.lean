@@ -2794,6 +2794,8 @@ structure EffectDef where
   attackTargetRequiresCharge : Bool := false
   /-- Clear this card layer if its declared public object is no longer a legal target. -/
   requiresValidObjectTarget : Bool := false
+  /-- Independent activation instructions that still resolve if the chosen target becomes invalid. -/
+  invalidActivationTargetEffect : Option Effect := none
   /-- Reduce the resource cost if the selected public object matches this filter. -/
   resourceDiscountForObjectTarget : Option (CardFilter × Nat) := none
   /-- Additional non-asset or optional costs declared at play time. -/

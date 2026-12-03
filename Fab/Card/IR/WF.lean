@@ -572,6 +572,7 @@ def EffectDef.wfBool (ed : EffectDef) (inheritedHasX : Bool := false) : Bool :=
   ed.permanentsInsteadOfResources.all (fun (_, count) => decide (0 < count)) &&
   ed.targets.all (TargetSpec.wfBool numSlots) &&
   ed.body.wfBool numSlots [] hasX &&
+  ed.invalidActivationTargetEffect.all (·.wfBool 0 [] hasX) &&
   ed.onPayX.all (fun (_, body) => hasX && body.wfBool 0 [] true) &&
   ed.modes.all (fun m => m.wfBool hasX)
 

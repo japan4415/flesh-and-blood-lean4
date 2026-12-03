@@ -257,8 +257,8 @@ structure LayerInfo where
   triggerLivingTarget : Option (ObjId × TargetSpec) := none
   /-- Multiple living targets are checked independently at resolution. -/
   triggerLivingTargets : Option (TargetSpec × List ObjId) := none
-  /-- Independent instructions that still resolve after the living target is no longer legal. -/
-  invalidLivingTargetEffect : Option Effect := none
+  /-- Independent instructions that still resolve after the declared target is no longer legal. -/
+  invalidTargetEffect : Option Effect := none
   /-- Opposing hero target of a triggered layer, rechecked on resolution. -/
   triggerOpposingHero : Option PlayerId := none
   /-- A public object target, rechecked when the card resolves. -/
