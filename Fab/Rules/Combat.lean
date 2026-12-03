@@ -42,6 +42,14 @@ def weaponStaticPower (s : GameState) (source : ObjId) (chars : DerivedChars) (p
       | .addPower amount => total + evalNumExpr s chars.controller [] amount
       | _ => total) power
 
+/-- Power added by thresholds the object already satisfies before this bonus. -/
+def thresholdPowerBonus (abilities : List Ability) (power : Int) : Int :=
+  abilities.foldl (fun total ability =>
+    match ability with
+    | .static_ none .self_ (.addPowerAtThreshold minimum amount) =>
+      if Int.ofNat minimum ≤ power then total + amount else total
+    | _ => total) 0
+
 /-- Effective power `{p}` of an object on the board via the 8-stage continuous-effect evaluator
 (including `+1{p}` counters) (CR 2.7, 6.3.2). -/
 def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
@@ -61,6 +69,10 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
       if o.faceDown || chars.abilitiesLost || chars.powerLocked || s.locate id != some .combatChain then
         return power
       let link := s.combat.bind fun chain => chain.links.find? (·.attack == some id)
+      if link.isNone then
+        let bonus := thresholdPowerBonus (((s.objectFace? id).map (·.abilities)).getD []) power
+        return power + permittedPowerDelta (chars.powerGainForbidden || chars.ownOrReactionPowerForbidden) bonus
+      else
       match link, s.objectFace? id with
       | some attack, some face =>
         let defenders := nonEquipmentDefenderCount s attack
@@ -505,10 +517,14 @@ def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGo
         total + permittedPowerDelta (allForbidden || ownOrReactionForbidden)
           (evalNumExpr s link.attacker [] amount)
       | _ => total) 0
-  clampNonNeg (basePow + link.powerBonus - suppressed + conditionalPower + weaponPower + printedWeaponPower +
+  let ordinary := basePow + link.powerBonus - suppressed + conditionalPower + weaponPower + printedWeaponPower +
     heroAttackPower s link + attackOriginPower s link + piercingPower s link +
     linkConditionalPowerBonuses s link powerGrantsGoAgain + linkGrantedInfectedPower s link +
-    linkContinuousPower s link)
+    linkContinuousPower s link
+  let threshold := link.attack.map (fun id =>
+    if (s.characteristics id).any (·.powerLocked) then 0 else
+      thresholdPowerBonus (activeAttackPrintedAbilities s id ++ link.grantedAbilities) ordinary)
+  clampNonNeg (ordinary + permittedPowerDelta (allForbidden || ownOrReactionForbidden) (threshold.getD 0))
 
 /-- Whether a card still defending this attack has at least the specified power. -/
 def linkHasDefenderWithPowerAtLeast (s : GameState) (link : ChainLink) (power : Nat) : Bool :=
@@ -536,9 +552,15 @@ def linkPowerConditionalGoAgain (s : GameState) (link : ChainLink) (power : Unit
       | .static_ none .self_ .goAgainUnlessDefendedByEqualPower => true
       | _ => false
   let usesBasePower := linkGrantsKeywordAboveBase s link .goAgain
-  (usesDefenderPower || usesBasePower) && !attackCannotGainGoAgain s link &&
+  let minimum := link.attack.bind fun id =>
+    (activeAttackPrintedAbilities s id ++ link.grantedAbilities).foldl (fun lowest ability =>
+      match ability with
+      | .static_ none .self_ (.goAgainAtPower limit) => some (min limit (lowest.getD limit))
+      | _ => lowest) none
+  (usesDefenderPower || usesBasePower || minimum.isSome) && !attackCannotGainGoAgain s link &&
     ((usesDefenderPower && !linkHasDefenderWithPowerAtLeast s link (power ())) ||
-      (usesBasePower && linkPowerAboveBase s link (power ())))
+      (usesBasePower && linkPowerAboveBase s link (power ())) ||
+      (minimum.any (fun limit => limit ≤ power ())))
 
 /-- Effective attack power of a chain link, clamped to zero (CR 2.0.3, 6.3.2a, 7.5.2). -/
 def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=

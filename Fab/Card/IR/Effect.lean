@@ -127,6 +127,8 @@ inductive Trigger where
   | onHitHero
   /-- While above base power, this has a hit trigger, optionally limited to heroes (CR 7.5). -/
   | onHitAboveBasePower (heroOnly : Bool)
+  /-- This hits a hero with at least the specified live power. -/
+  | onHitHeroAtPower (minimum : Nat)
   /-- This hits a hero. Its power must exceed base power only when the trigger resolves. -/
   | onHitHeroCheckPower
   /-- An opposing hero was hit on the link on which this source is the attacking card. -/
@@ -1530,6 +1532,10 @@ inductive ContinuousMod where
   | goAgainUnlessDefendedByEqualPower
   /-- Grant a keyword while the attack's effective power exceeds its base power. -/
   | grantKeywordAboveBasePower (keyword : KeywordInst)
+  /-- Grant Go Again while this attack's live power reaches the threshold. -/
+  | goAgainAtPower (minimum : Nat)
+  /-- Give this object a power bonus if it reaches the threshold before this bonus. -/
+  | addPowerAtThreshold (minimum : Nat) (amount : Int)
   /-- Add a supertype to an object without replacing its existing supertypes. -/
   | addSupertype (supertype : Supertype)
   /-- Increase matching attacks whose base power is below the controller's matching link count. -/
