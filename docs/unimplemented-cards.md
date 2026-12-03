@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,036 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,030 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -544,12 +544,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_109_R` | SEA109 | Scouting Shot | `todo` |
 | `SEA_131_Y` | SEA131 | Loan Shark | `todo` |
 | `SEA_132_B` | SEA132 | Tip the Barkeep | `todo` |
-| `SEA_133_B` | SEA133 | Sunken Treasure | `todo` |
 | `SEA_136_Y` | SEA136 | HMS Marlin | `todo` |
 | `SEA_144_B` | SEA144 | Divvy Up | `todo` |
 | `SEA_145_B` | SEA145 | Portside Exchange | `todo` |
-| `SEA_146_B` | SEA146 | Sea Floor Salvage | `todo` |
-| `SEA_147_B` | SEA147 | Scrub the Deck | `todo` |
 | `SEA_148_B` | SEA148 | Shifting Tides | `todo` |
 | `SEA_149_Y` | SEA149 | Not So Fast | `todo` |
 | `SEA_150_B` | SEA150 | Throw Caution to the Wind | `todo` |
@@ -893,9 +890,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_156_Y` | PEN156 | Boo, Resident Spook | `todo` |
 | `PEN_157_Y` | PEN157 | Bubba-Lubba, Run Aground | `todo` |
 | `PEN_158_Y` | PEN158 | Beneath the Surface | `todo` |
-| `PEN_162_R` | PEN162 | Tentacular Toll | `todo` |
-| `PEN_163_Y` | PEN163 | Tentacular Toll | `todo` |
-| `PEN_164_B` | PEN164 | Tentacular Toll | `todo` |
 | `PEN_166_Y` | PEN166 | Shallow Water Shark Harpoon | `todo` |
 | `PEN_169_R` | PEN169 | Cheating Scoundrel | `todo` |
 | `PEN_170_Y` | PEN170 | Break Open the Chests! | `todo` |

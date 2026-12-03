@@ -2547,8 +2547,6 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.destroyArsenal .defendingHero token) => .prim (.destroyArsenal (.seated p) token)
   | .prim (.revealDeckTop (.compareAttackPower .defendingHero bonus power)) =>
     .prim (.revealDeckTop (.compareAttackPower (.seated p) bonus power))
-  | .prim (.concealGraveyardCard .defendingHero filter token selected) =>
-    .prim (.concealGraveyardCard (.seated p) filter token selected)
   | .prim (.tapHeroOrPermanent .defendingHero filter selected) =>
     .prim (.tapHeroOrPermanent (.seated p) filter selected)
   | .destroyDeckTop player filter reward =>
@@ -2570,10 +2568,12 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.banishChosenSoulCard .defendingHero mayDecline) =>
     .prim (.banishChosenSoulCard (.seated p) mayDecline)
   | .prim (.banishedCardEffect (.concealAll .defendingHero)) => .prim (.banishedCardEffect (.concealAll (.seated p)))
-  | .prim (.banishedCardEffect (.chooseToConceal choice selected)) =>
-    if choice.target == .defendingHero then
-      .prim (.banishedCardEffect (.chooseToConceal { choice with target := .seated p } selected))
-    else .prim (.banishedCardEffect (.chooseToConceal choice selected))
+  | .prim (.concealPublicCards (.choose choice selected)) =>
+    let scope := match choice.scope with
+      | .banished .defendingHero => PublicConcealScope.banished (.seated p)
+      | .graveyard (some .defendingHero) => .graveyard (some (.seated p))
+      | other => other
+    .prim (.concealPublicCards (.choose { choice with scope } selected))
   | .prim (.banishTopDeck .defendingHero count faceDown) => .prim (.banishTopDeck (.seated p) count faceDown)
   | .prim (.banishTopWithPlayPermission filter duration (.top .defendingHero)) =>
     .prim (.banishTopWithPlayPermission filter duration (.top (.seated p)))

@@ -640,7 +640,7 @@ def layToRest (base : CardDef) : CardDef :=
     .triggered .onAttackHero false none (some (.defendingHeroHasTalent .shadow)) {
       body := .grant .self_ (.addPower (.const 1)) .thisChainLink },
     .triggered .onHitHero false none none {
-      body := .prim (.banishedCardEffect (.chooseToConceal { target := .defendingHero, optional := true })) } ]
+      body := .prim (.concealPublicCards (.choose { scope := .banished .defendingHero, optional := true })) } ]
 
 /-- Lay to Rest, red. -/
 def DTD_082_R : CardDef := { layToRest DTD_082_R_meta with status := .full }

@@ -690,9 +690,9 @@ def IAR_252_B : CardDef :=
 
 /-- Repentance equipment can be destroyed to conceal a Blood Debt card. -/
 def repentance (base : CardDef) : CardDef :=
-  let choice : BanishedConcealChoice := { target := .controller, filter := { keywords := [.bloodDebt] } }
+  let choice : PublicConcealChoice := { scope := .banished .controller, filter := { keywords := [.bloodDebt] } }
   WTR.draftCard base [.activated .instant false {} [{ cost := .destroySelf }] none false {
-    body := .prim (.banishedCardEffect (.chooseToConceal choice)) }]
+    body := .prim (.concealPublicCards (.choose choice)) }]
 
 /-- Grille of Repentance. -/
 def IAR_161 : CardDef := { repentance IAR_161_meta with status := .full }
@@ -706,16 +706,16 @@ def IAR_163 : CardDef := { repentance IAR_163_meta with status := .full }
 /-- When defending, conceal a card in the attacking hero's banished zone. -/
 def IAR_223 : CardDef :=
   { WTR.draftCard IAR_223_meta [.triggered .onDefend false none none {
-    body := .prim (.banishedCardEffect (.chooseToConceal { target := .attackingHero })) }] with status := .full }
+    body := .prim (.concealPublicCards (.choose { scope := .banished .attackingHero })) }] with status := .full }
 
 /-- Conceal up to three cards, creating one Runechant for each Shadow card turned face down. -/
 def IAR_121_Y : CardDef :=
-  let choice : BanishedConcealChoice := {
-    target := .controller
+  let choice : PublicConcealChoice := {
+    scope := .banished .controller
     limit := 3
     optional := true
     reward := some ({ supertypes := [.talent .shadow] }, ARC.runechantToken.id) }
-  { WTR.draftCard IAR_121_Y_meta [] (some { body := .prim (.banishedCardEffect (.chooseToConceal choice)) })
+  { WTR.draftCard IAR_121_Y_meta [] (some { body := .prim (.concealPublicCards (.choose choice)) })
     with status := .full }
 
 /-- Reveal the top card while defending and keep only a six-power match on top. -/
