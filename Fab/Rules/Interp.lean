@@ -4693,6 +4693,10 @@ def freezablePermanents (s : GameState) : List ObjId :=
       !chars.types.contains .hero && (chars.types.contains .equipment ||
         chars.subtypes.any ([.ally, .aura, .item].contains ·))
 
+/-- The unselected graveyard cards are eligible even if they will fail the later filter. -/
+def graveyardSampleCandidates (s : GameState) (player : PlayerId) (selected : List ObjId) : List ObjId :=
+  (s.zone (.player player .graveyard)).filter (!selected.contains ·)
+
 /-- Match a public target card's live properties during declaration and resolution (CR 1.8.5a). -/
 def matchesPublicCombatCard (s : GameState) (filter : CardFilter) (id : ObjId)
     (announced : Bool := false) (includeTokens : Bool := false) : Bool :=
@@ -8155,6 +8159,22 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let arrivals := deckArrivals events
     let decks := (arrivals.map Prod.snd).eraseDups
     (removeNonPhysicalDeckArrivals moved (arrivals.map Prod.fst), events, decks.map Frame.chanceShuffle)
+  | .shufflePublicCards (.sampleGraveyard remaining selected gainLifePerReturn) filter =>
+    let candidates := graveyardSampleCandidates s ctrl selected
+    if 0 < remaining && remaining < candidates.length then
+      let outcomes := candidates.map fun id => Effect.prim
+        (.shufflePublicCards (.sampleGraveyard (remaining - 1) (id :: selected) gainLifePerReturn) filter)
+      (s, [], [.chanceEffect ctrl src false env outcomes])
+    else
+      let graveyard := Zone.player ctrl .graveyard
+      let deck := Zone.player ctrl .deck
+      let sampled := selected.reverse ++ candidates.take remaining
+      let matching := sampled.filter fun id => s.locate id == some graveyard && matchesPublicCombatCard s filter id
+      let (moved, events) := moveManyObjs s matching deck .top true
+      let shuffled := (deckArrivals events).filter (·.2 == deck)
+      let afterShuffle := if gainLifePerReturn then
+        [.run ctrl src false env [.prim (.gainLife .controller (.const shuffled.length))]] else []
+      (moved, events, if shuffled.isEmpty then [] else .chanceShuffle deck :: afterShuffle)
   | .revealTopToArsenalIf pref f withAim =>
     let target := evalPlayerRef s ctrl pref
     let deck := Zone.player target .deck
@@ -9596,6 +9616,14 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         moveManyObjs_inv (.player ctrl .deck) .top true (controlledPermanentsMatching s ctrl filter) hwf hok
       obtain ⟨hw', ho', hp', hc', hr'⟩ := removeNonPhysicalDeckArrivals_inv hw ho _
       exact ⟨hw', ho', hp'.trans hp, hc'.trans hc, hr'.trans hr⟩
+    | sampleGraveyard remaining selected _ =>
+      simp only [execPrim]
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · let candidates := graveyardSampleCandidates s ctrl selected
+        let matching := (selected.reverse ++ candidates.take remaining).filter fun id =>
+          s.locate id == some (.player ctrl .graveyard) && matchesPublicCombatCard s filter id
+        exact moveManyObjs_inv (.player ctrl .deck) .top true matching hwf hok
   | shuffleZoneIntoDeck pref srcRef f maxCount drawSame distinctNames =>
     unfold execPrim; dsimp only
     cases zoneOfRef (evalPlayerRef s ctrl pref) srcRef with
@@ -10863,6 +10891,15 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       have second := removeNonPhysicalDeckArrivals_ttr moved.1 ((deckArrivals moved.2).map Prod.fst)
       exact ⟨second.1.trans first.1, second.2.1.trans first.2.1,
         fun hr => (second.2.2.trans first.2.2).symm.trans hr⟩
+    | sampleGraveyard remaining selected _ =>
+      simp only [execPrim]
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · let candidates := graveyardSampleCandidates s ctrl selected
+        let matching := (selected.reverse ++ candidates.take remaining).filter fun id =>
+          s.locate id == some (.player ctrl .graveyard) && matchesPublicCombatCard s filter id
+        have fields := moveManyObjs_ttr (.player ctrl .deck) .top true matching s
+        exact ⟨fields.1, fields.2.1, fun hr => fields.2.2.symm.trans hr⟩
   | shuffleZoneIntoDeck pref srcRef f maxCount _ _ =>
     unfold execPrim; dsimp only
     cases zoneOfRef (evalPlayerRef s ctrl pref) srcRef with

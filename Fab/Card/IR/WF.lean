@@ -359,7 +359,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .shuffleZone p _ => p.wfBool numSlots
   | .shuffleZoneIntoDeck p _ _ _ _ _ => p.wfBool numSlots
   | .shufflePublicCards (.oneFrom source) _ => source == .banished || source == .graveyard
-  | .shufflePublicCards .allControlledPermanents _ => true
+  | .shufflePublicCards .allControlledPermanents _ | .shufflePublicCards (.sampleGraveyard ..) _ => true
   | .revealTopToArsenalIf p _ _ => p.wfBool numSlots
   | .addCounter o _ n | .removeCounter o _ n => o.wfBool numSlots env && n.wfBool numSlots env hasX
   | .addCounterToAttackWeapon _ count => decide (0 < numSlots ∧ 0 < count)

@@ -1005,6 +1005,13 @@ def DTD_110_B : CardDef :=
   { handBanishPlay DTD_110_B_meta []
       (.prim (.banishedCardEffect (.allowCostCardsNextActionPhase { minPower := some 6 }))) with status := .full }
 
+/-- Dig Up Dinner samples the graveyard before checking which attacks can be returned. -/
+def DTD_202_B : CardDef :=
+  { WTR.draftCard DTD_202_B_meta [] (some {
+      body := .seqL [
+        .prim (.shufflePublicCards (.sampleGraveyard 3 [] true) { CardFilter.attackAction with minPower := some 6 }),
+        .prim (.banish .self_ false) ] }) with status := .full }
+
 /-- Star Struck uses the combat damage dealt as the attack-power limit. -/
 def DTD_203_Y : CardDef :=
   { WTR.draftCard DTD_203_Y_meta [
@@ -1014,7 +1021,7 @@ def DTD_203_Y : CardDef :=
 
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  DTD_051_R, DTD_052_R, DTD_079_Y, DTD_110_B, DTD_203_Y, DTD_196_B, DTD_197_B, DTD_198_Y, DTD_216, DTD_231_B,
+  DTD_051_R, DTD_052_R, DTD_079_Y, DTD_110_B, DTD_202_B, DTD_203_Y, DTD_196_B, DTD_197_B, DTD_198_Y, DTD_216, DTD_231_B,
   DTD_107_B, DTD_108_Y,
   DTD_219_R,
   DTD_001, DTD_002, DTD_005_Y, DTD_006_Y, DTD_007_Y, DTD_008_Y,

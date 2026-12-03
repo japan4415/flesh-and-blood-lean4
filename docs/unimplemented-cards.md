@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **454 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **453 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -105,7 +105,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_164` | DTD164 | Levia, Redeemed | `todo` |
 | `DTD_170_B` | DTD170 | Chains of Mephetis | `todo` |
 | `DTD_201_R` | DTD201 | Numbskull | `todo` |
-| `DTD_202_B` | DTD202 | Dig Up Dinner | `todo` |
 | `DTD_205` | DTD205 | Decimator Great Axe | `todo` |
 | `DTD_208_Y` | DTD208 | Chorus of Ironsong | `todo` |
 | `DTD_209_B` | DTD209 | Morlock Hill | `todo` |
