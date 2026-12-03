@@ -119,6 +119,13 @@ def controlledPermanentsMatching (s : GameState) (ctrl : PlayerId) (filter : Car
   (destructionCandidates s filter).filter fun id =>
     (s.characteristics id).any (·.controller == ctrl)
 
+/-- The link of the attack declared when this reaction was played. -/
+def declaredAttackLink? (s : GameState) (source : Option ObjId) : Option ChainLink := do
+  let id ← source
+  let target ← (s.layerMeta.get? id.n).bind (·.attackTarget)
+  let chain ← s.combat
+  chain.links.find? (·.attack == some target)
+
 /-- Evaluate a `NumExpr` in the current state and lexical environment. -/
 def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     (value : NumExpr) (source : Option ObjId := none) : Int :=
@@ -160,6 +167,12 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     defenders.eraseDups.countP fun id =>
       (s.zone .combatChain).contains id &&
         (!opposingOnly || (s.characteristics id).any (·.controller != ctrl))
+  | .defendingCardsOnTargetAttack factor base =>
+    ((declaredAttackLink? s source).map fun link =>
+      Int.ofNat (factor * s.liveDefenderCount link) + base).getD 0
+  | .attacksWithTargetWeapon factor =>
+    let weapon := (declaredAttackLink? s source).bind (·.attackSource)
+    Int.ofNat ((weapon.map (s.attacksWithWeaponThisTurn ctrl)).getD 0 * factor)
   | .allPitchCardsTimes factor =>
     let pitch := (allPlayers s.playerCount).foldl
       (fun total player => total + (s.zone (.player player .pitch)).length) 0

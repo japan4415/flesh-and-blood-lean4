@@ -31,6 +31,7 @@ when `hasX` is true. -/
 def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr → Bool
   | .const _ | .heroesWithLifeLossThisTurn | .arcaneDamageToOpposingHeroes
   | .defendingCardsOnChain _ | .allPitchCardsTimes _ | .opposingHeroCount | .controlledGold => true
+  | .defendingCardsOnTargetAttack _ _ | .attacksWithTargetWeapon _ => decide (0 < numSlots)
   | .xValue | .xValuePlus _ => hasX
   | .sourceCounterCount _ | .sourceArcaneDamage | .banishedForPlayCount _ | .chargedForPlayCount _
   | .scrapCountTimes _ => true
@@ -457,7 +458,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .modifyCost _ | .addPaymentCost _ | .addOpposingPaymentCost _
   | .modifyPlayCostPerPermanent _ _ | .modifyPlayCostPerChainLink _ _
   | .modifyPlayCostPerCharge _ | .modifyPlayCostPerCounter _ _ _ | .discountByDaggerDamage
-  | .modifyPlayCostPerMatchingPermanent _ _ | .modifyPlayCostPerEquipped _ _ => true
+  | .modifyPlayCostPerMatchingPermanent _ _ | .modifyPlayCostPerEquipped _ _
+  | .modifyPlayCostPerActiveDefender _ => true
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addAuraTokenCreation _
   | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
   | .nextWagerPower amount _ _ | .wagerTokenBonus amount => decide (0 < amount)

@@ -139,6 +139,21 @@ def MPW_014 : CardDef :=
       (some .controllerSharpenedSword) false { body := .prim (.gainResource .controller (.const 1)) }]
     with status := .full }
 
+/-- Overwhelming Swing locks its resource cost at play and counts the target's defenders at resolution. -/
+def MPW_024_Y : CardDef :=
+  { WTR.draftCard MPW_024_Y_meta [
+    .static_ none .self_ (.modifyPlayCostPerActiveDefender 1) ] (some {
+      targets := [{ kind := .weaponAttack, filter := .weaponAttack }]
+      body := .grant (.obj (.slot 0)) (.addPower (.defendingCardsOnTargetAttack 2 1)) .thisChainLink })
+    with status := .full }
+
+/-- Point of Escalation counts attacks this turn with the targeted sword. -/
+def MPW_025_Y : CardDef :=
+  { WTR.draftCard MPW_025_Y_meta [] (some {
+    targets := [{ kind := .weaponAttack, filter := swordAttack }]
+    body := .grant (.obj (.slot 0)) (.addPower (.attacksWithTargetWeapon 2)) .thisChainLink })
+    with status := .full }
+
 /-- Sharpening Sparks strengthens a sword attack and sharpens the same sword if it hits. -/
 def MPW_026_R : CardDef :=
   let scope := ModScope.obj (.slot 0)
@@ -568,7 +583,7 @@ def overrides : List CardDef := [
   MPW_106_R, MPW_107_Y, MPW_108_B,
   MPW_086_R, MPW_087_Y, MPW_088_B,
   MPW_067_Y, MPW_138, MPW_139,
-    MPW_017, MPW_019, MPW_023_R, MPW_032_R, MPW_048_R, MPW_050_B, MPW_064_Y,
+    MPW_017, MPW_019, MPW_023_R, MPW_024_Y, MPW_025_Y, MPW_032_R, MPW_048_R, MPW_050_B, MPW_064_Y,
     MPW_045_R, MPW_051_R,MPW_003, MPW_004, MPW_014, MPW_016, MPW_026_R, MPW_070_R, MPW_080_R, MPW_081_Y, MPW_082_B,
   MPW_096_R, MPW_097_Y, MPW_098_B, MPW_099_R, MPW_100_Y, MPW_101_B,
   MPW_103_R, MPW_104_Y, MPW_105_B, MPW_115_B, MPW_119_R, MPW_120_Y, MPW_121_B,
