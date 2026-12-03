@@ -1830,35 +1830,41 @@ def livingTargetPairs : List ObjId → List (Option PlayerId × Option ObjId × 
 
 /-- Legal declarations for a pending trigger. Equipment defending on the chain is in the arena. -/
 def PendingTrigger.targetChoices (t : PendingTrigger) (s : GameState) :
-    List (Option PlayerId × Option ObjId × Option ObjId) :=
+    List (Option PlayerId × Option ObjId) :=
   if let some spec := t.optionalAttackTarget then
     let attacks := ((s.zone .stack ++ s.zone .combatChain).filter
       (matchesAttackOnChainOrQueue s · spec.filter)).eraseDups
-    (none, none, none) :: attacks.map (fun attack => (none, some attack, none))
+    (none, none) :: attacks.map (fun attack => (none, some attack))
   else if let some filter := t.defendingTarget then
-    (defendingTargetChoices s filter).map fun id => (none, some id, none)
+    (defendingTargetChoices s filter).map fun id => (none, some id)
   else if let some offLink := t.daggerTarget then
     ((activationArenaZones s).flatMap s.zone |>.filter (controlsDagger s t.controller · offLink)).map
-      fun id => (none, some id, none)
+      fun id => (none, some id)
   else match t.auraTarget, t.equipmentTarget, t.livingTarget with
-  | some (p, filter), _, _ => (triggerAuraChoices s p filter).map fun id => (none, some id, none)
+  | some (p, filter), _, _ => (triggerAuraChoices s p filter).map fun id => (none, some id)
   | none, some (p, counter), _ =>
     ((activationArenaZones s).flatMap s.zone).filterMap fun id =>
-      if equipmentControlledBy s p id counter then some (none, some id, none) else none
+      if equipmentControlledBy s p id counter then some (none, some id) else none
   | none, none, some spec =>
-    let candidates := livingTargetChoices s t.controller spec
-    let singles := candidates.map fun id => (none, some id, none)
-    let pairs := if spec.maxCount == some 2 then livingTargetPairs candidates else []
-    (if spec.minCount == 0 then [(none, none, none)] else []) ++ singles ++ pairs
+    let targets := (livingTargetChoices s t.controller spec).map fun id => (none, some id)
+    if spec.minCount == 0 then (none, none) :: targets else targets
   | none, none, none =>
     if t.effect.needsHeroObjectDeclaration then
-      (s.turnOrder.filter (fun player => (s.heroTargetObject? player).isSome)).map (fun player => (some player, none, none))
-    else (t.heroChoices s.turnOrder).map fun p => (p, none, none)
+      (s.turnOrder.filter (fun player => (s.heroTargetObject? player).isSome)).map (fun player => (some player, none))
+    else (t.heroChoices s.turnOrder).map fun p => (p, none)
+
+/-- Include an optional second living object while preserving the single-target projection. -/
+def PendingTrigger.targetDeclarations (t : PendingTrigger) (s : GameState) :
+    List (Option PlayerId × Option ObjId × Option ObjId) :=
+  let base := (t.targetChoices s).map fun (hero, first) => (hero, first, none)
+  let pairs := (t.livingTarget.filter (·.maxCount == some 2)).map fun spec =>
+    livingTargetPairs (livingTargetChoices s t.controller spec)
+  base ++ pairs.getD []
 
 /-- Match a declaration against a trigger and its target choices (CR 6.6.6a). -/
 def PendingTrigger.matchesDeclaration (t : PendingTrigger) (s : GameState) (id : Nat) (p : PlayerId)
-    (hero : Option PlayerId) (objectTarget secondTarget : Option ObjId) : Bool :=
-  t.id == id && t.controller == p && (t.targetChoices s).contains (hero, objectTarget, secondTarget)
+    (hero : Option PlayerId) (objectTarget : Option ObjId) (secondTarget : Option ObjId := none) : Bool :=
+  t.id == id && t.controller == p && (t.targetDeclarations s).contains (hero, objectTarget, secondTarget)
 
 /-- Advance to the next player in `order` who still controls at least one pending triggered ability,
 returning `[.chooseTriggerOrder q rem]` or `[]` when all pending triggers are stacked (CR 6.6.6b). -/
@@ -2479,7 +2485,6 @@ def tokenDepartureHistory (before after : GameState) (events : List Event := [])
 def processGameStateWithDeaths (s : GameState) : GameState :=
   let cleared := clearOrphanedSubcards s
   let settled := gspRun cleared.1
-  let settled := { settled with tokensLeftArenaThisTurn := tokenDepartureHistory s settled }
   let deaths := allyDeathTriggers s settled ++ cleared.2.flatMap (graveyardEntryTriggers settled)
   let queued := queueCombatStateTriggers (queueCardTriggers settled deaths)
   { settled with

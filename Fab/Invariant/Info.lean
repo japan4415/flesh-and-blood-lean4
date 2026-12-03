@@ -984,6 +984,11 @@ private theorem HiddenEquiv.triggerTargetChoices_eq {p : PlayerId} {s1 s2 : Game
         · rw [h.livingTargetChoices_eq]
         · rw [h.turnOrder, h.heroTargetObject_eq]
 
+private theorem HiddenEquiv.triggerTargetDeclarations_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (t : PendingTrigger) :
+    t.targetDeclarations s1 = t.targetDeclarations s2 := by
+  simp only [PendingTrigger.targetDeclarations, h.triggerTargetChoices_eq, h.livingTargetChoices_eq]
+
 private theorem HiddenEquiv.activeAttackPrintedAbilities_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : activeAttackPrintedAbilities s1 = activeAttackPrintedAbilities s2 := by
   funext source
@@ -1921,7 +1926,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
             rw [h.turnOrder]
           | chooseTriggerOrder _ _ =>
             dsimp only
-            simp only [h.pendingTriggers, h.triggerTargetChoices_eq]
+            simp only [h.pendingTriggers, h.triggerTargetDeclarations_eq]
           | choosePreventionPitch q =>
             dsimp only
             by_cases hqp : q = p
