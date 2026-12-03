@@ -6286,9 +6286,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .eachHeroCreatesToken token =>
     (s, [], (heroEffectOrder s ctrl).map fun player =>
       .run player src false [] [.prim (.createToken .controller token 1)])
-  | .drawForEachHero includeController =>
+  | .heroGroup (.draw includeController) =>
     (s, [], (heroEffectOrder s ctrl includeController).map fun player => effectDrawFrame ctrl src player 1)
-  | .gainLifeForEachHero includeController =>
+  | .heroGroup .chooseActionCategoryNextTurn =>
+    let players := heroEffectOrder s ctrl false ++ (heroEffectOrder s ctrl).filter (· == ctrl)
+    let choices (player : PlayerId) := [ActionCategoryAllowance.attackAndWeaponOnly, .nonAttackAndNonWeaponOnly].map
+      fun category => Effect.grant (.player (.seated player)) (.allowActionCategory category) .untilEndOfNextTurn
+    (s, [], players.map fun player => .chooseModal player src false [] (choices player))
+  | .heroGroup (.gainLife includeController) =>
     let effects := (heroEffectOrder s ctrl includeController).map fun player =>
       Effect.prim (.gainLife (.seated player) (.const 1))
     (s, [], [.run ctrl src false [] effects])
@@ -8552,9 +8557,11 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           · exact destroyManyObjs_inv [src, id] hwf hok
           · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | heroGroup effect =>
+    cases effect <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | opt _ _ | optValue _ _ | weaponAttack | arenaAttack _ | closeCombatChain | reactionPhantasm _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | createTokenForDefendingCards _
-  | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
+  | eachHeroCreatesToken _ | chooseTokenRepeatedly _ _
   | ampAmount _ _ | chooseTokenToCreate _ _ | retrieveWeapon _ _
   | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokensForHeroes _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ _ =>
@@ -9974,10 +9981,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
             exact ⟨ht, hm, fun h => hr.symm.trans h⟩
           · exact ⟨rfl, rfl, fun h => h⟩
     | _ => exact ⟨rfl, rfl, fun h => h⟩
+  | heroGroup effect => cases effect <;> exact ⟨rfl, rfl, id⟩
   | crowdRespond _ _ | drawOnNextAttackActionHit _ | suppressNextAttackActionHit | watchRandomDiscardsForReveal _
   | opt _ _ | optValue _ _ | weaponAttack | arenaAttack _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
-  | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
+  | eachHeroCreatesToken _ | chooseTokenRepeatedly _ _
   | chooseTokenToCreate _ _ | retrieveWeapon _ _ | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | closeCombatChain | reactionPhantasm _ | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokensForHeroes _ _
   | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ _ =>
@@ -11303,6 +11311,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .player player, .cantPitchOrPlayBaseCost cost =>
         let affected := evalPlayerRef s ctrl player
         some (affected, .player affected, .cantPitchOrPlayBaseCost cost, false)
+      | .player player, .allowActionCategory category =>
+        let affected := evalPlayerRef s ctrl player
+        some (affected, .player affected, .allowActionCategory category, true)
       | .player player, .prohibitAttacksBasePowerLE limit =>
         let affected := evalPlayerRef s ctrl player
         some (affected, .player affected, .prohibitAttacksBasePowerLE limit, true)

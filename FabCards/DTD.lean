@@ -1039,8 +1039,12 @@ def DTD_170_B : CardDef :=
       .static_ none .self_ .banishInsteadOfActionPhaseDraw,
       .triggered .onStartOfTurn false none none { body := upkeep } ] with status := .full }
 
+/-- Warmonger's Diplomacy lets each hero choose war or peace for their next turn. -/
+def DTD_230_B : CardDef :=
+  { WTR.draftCard DTD_230_B_meta [] (some { body := .prim (.heroGroup .chooseActionCategoryNextTurn) }) with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
-def overrides : List CardDef := [DTD_170_B,
+def overrides : List CardDef := [DTD_230_B, DTD_170_B,
   DTD_051_R, DTD_052_R, DTD_079_Y, DTD_110_B, DTD_202_B, DTD_203_Y, DTD_205, DTD_196_B, DTD_197_B, DTD_198_Y, DTD_216, DTD_231_B,
   DTD_107_B, DTD_108_Y,
   DTD_219_R,

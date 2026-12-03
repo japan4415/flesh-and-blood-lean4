@@ -901,7 +901,8 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         (basePower.any (s.prohibitsAttackActionPower p) || s.prohibitsAttacksAtPower p basePower)
       let restrictedCost := c.front.cost.any (s.prohibitsPitchOrPlayCost p)
       let restrictedActionCards := c.front.hasType .action &&
-        (s.actionCardKindLimitReached p (c.front.hasSubtype .attack) ||
+        (s.prohibitsActionCategory p (c.front.hasSubtype .attack || c.front.hasType .weapon) ||
+          s.actionCardKindLimitReached p (c.front.hasSubtype .attack) ||
           (!c.front.hasSubtype .attack && nonAttackActionLimitReached s p))
       let restrictedResponse := (c.front.hasType .instant || c.front.hasType .defenseReaction || asInstant ||
           (c.front.hasType .action && canPlayFromBanished s p id true)) && combatResponseRestricted s p
@@ -5856,6 +5857,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
           surcharge.isSome || destroyPermanents.isSome || subcard.isSome || createToken.isSome ||
           turnEquipmentFaceUp || counterPayment.isSome) ||
         !(effect.modes.isEmpty && effect.extraCosts.isEmpty) ||
+        (nativeSpeed == .action && s.prohibitsActionCategory p
+          (arenaAttack.isSome || chars.types.contains .weapon)) ||
         effect.body == .prim .weaponAttack ||
         (arenaAttack.any (fun subtype => !origin.isArena || speed != .action || !chars.subtypes.contains subtype ||
           s.prohibitsAttacksAtPower p chars.basePower)) ||

@@ -1360,6 +1360,24 @@ inductive GraveyardDeckCostLimit where
   | resolvedPower (power : Nat)
 deriving DecidableEq, Repr
 
+/-- Which action category a hero may play or activate. -/
+inductive ActionCategoryAllowance where
+  /-- Permit only attacks and weapon actions. -/
+  | attackAndWeaponOnly
+  /-- Permit only actions that are neither attacks nor weapon actions. -/
+  | nonAttackAndNonWeaponOnly
+deriving DecidableEq, Repr
+
+/-- An effect applied independently to the heroes in turn order. -/
+inductive HeroGroupEffect where
+  /-- Each eligible hero draws one card. -/
+  | draw (includeController : Bool)
+  /-- Each eligible hero gains one life. -/
+  | gainLife (includeController : Bool)
+  /-- Each hero chooses their permitted action category for their next turn. -/
+  | chooseActionCategoryNextTurn
+deriving DecidableEq, Repr
+
 /-- Where the equipped weapon comes from and whether the choice costs resources. -/
 inductive WeaponRetrievalSource where
   /-- Select an eligible weapon from the graveyard and pay one resource to equip it. -/
@@ -1859,10 +1877,8 @@ inductive Prim where
   | createTokensForHeroes (token : CardId) (recipients : HeroTokenRecipients)
   /-- Each living hero creates their own token (CR 1.9.2c). -/
   | eachHeroCreatesToken (token : CardId)
-  /-- Each living hero draws one card, starting with the controller of the effect (CR 1.9.2c). -/
-  | drawForEachHero (includeController : Bool := true)
-  /-- Each living hero gains one life, starting with the controller of the effect (CR 1.9.2c). -/
-  | gainLifeForEachHero (includeController : Bool := true)
+  /-- Resolve the chosen effect independently for each eligible hero. -/
+  | heroGroup (effect : HeroGroupEffect)
   /-- The effect's controller chooses one opposing hero who receives the indicated token. -/
   | createTokenForChosenOpponent (token : CardId)
   /-- The designated hero chooses a token, then creates it under their own control. -/
@@ -1996,6 +2012,14 @@ abbrev dealArcaneDamageToOpponents (amount : Nat) (includeController : Bool := f
 /-- Destroy a hero's arsenal and optionally create a token for each destroyed card. -/
 abbrev destroyArsenal (p : PlayerRef) (tokenPerCard : Option CardId := none) : Prim :=
   .destroyCards p (.arsenal tokenPerCard)
+
+/-- Draw one card for each eligible hero. -/
+@[match_pattern] abbrev drawForEachHero (includeController : Bool := true) : Prim :=
+  .heroGroup (.draw includeController)
+
+/-- Gain one life for each eligible hero. -/
+@[match_pattern] abbrev gainLifeForEachHero (includeController : Bool := true) : Prim :=
+  .heroGroup (.gainLife includeController)
 
 /-- Create one token under each living hero's control. -/
 @[match_pattern] abbrev createTokenForEachHero (token : CardId) (includeController : Bool := true) : Prim :=
@@ -2504,6 +2528,8 @@ inductive ContinuousMod where
   | prohibitAttackActionBasePowerLE (limit : Int)
   /-- Prohibit initiating attacks whose base power is absent or no higher than this limit. -/
   | prohibitAttacksBasePowerLE (limit : Nat)
+  /-- Permit the chosen action category only during the scheduled turn. -/
+  | allowActionCategory (category : ActionCategoryAllowance)
   /-- Limit how many actions the affected player may play or activate. -/
   | limitActions (count : Nat)
   /-- The hero may play at most this many attack and this many non-attack action cards. -/

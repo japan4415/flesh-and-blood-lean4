@@ -1810,6 +1810,15 @@ def prohibitsAttacksAtPower (s : GameState) (p : PlayerId) (basePower : Option I
       | .prohibitAttacksBasePowerLE limit => basePower.all (fun power => decide (power ≤ Int.ofNat limit))
       | _ => false
 
+/-- A scheduled turn restricts action cards or abilities by whether they attack or are weapon actions. -/
+def prohibitsActionCategory (s : GameState) (p : PlayerId) (attackOrWeapon : Bool) : Bool :=
+  s.active == some p && s.activeEffects.any fun effect =>
+    effect.target == .player p && !effect.waitsForNextTurn &&
+      match effect.op with
+      | .allowActionCategory .attackAndWeaponOnly => !attackOrWeapon
+      | .allowActionCategory .nonAttackAndNonWeaponOnly => attackOrWeapon
+      | _ => false
+
 /-- The declared play origin of a card on the public stack (CR 5.1). -/
 def stackPlayFromArsenal (s : GameState) (id : ObjId) : Bool :=
   (s.zone .stack).contains id && (s.layerMeta.get? id.n).any (·.fromArsenal)

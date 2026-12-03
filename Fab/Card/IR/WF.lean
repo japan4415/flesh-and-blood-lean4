@@ -149,7 +149,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .createTokensForHeroes _ (.choosing _ _) => false
   | .createTokensForHeroes _ (.randomForOpponents otherTokens) => !otherTokens.isEmpty
   | .banishTopDeckForEachHero _ | .createTokensForHeroes _ _ | .cure _ _ => true
-  | .eachHeroCreatesToken _ | .drawForEachHero _ | .gainLifeForEachHero _
+  | .heroGroup _ | .eachHeroCreatesToken _
   | .bottomGraveyardCardForEachOtherHero _ => true
   | .banishAllDefendingCards _ link _ => link.isNone
   | .banishTopForAttackPower _ => true
@@ -549,7 +549,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .extraBowInstantActivation | .extraArsenalWithFaceUpCard => true
   | .extraBowActivations count => decide (0 < count)
   | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantGainAttackActionPower | .cantGainOwnOrReactionPower | .forbidOpponentWeaponAttacks
-  | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _
+  | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _
   | .limitActions _ | .limitNonAttackActionCards _ | .limitEachActionCardKind _ | .cantPitchColor _ => true
   | .cantDrawCards | .cantGainLife | .preventLifeGain _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantPlayFromBanished
   | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantReceiveOpposingTokens
