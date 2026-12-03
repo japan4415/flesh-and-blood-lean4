@@ -250,7 +250,7 @@ structure LayerInfo where
   /-- The exact Dagger this triggered effect declared as a target. -/
   triggerDagger : Option (ObjId × Bool) := none
   /-- Aura target and controller restriction rechecked when the triggered layer resolves. -/
-  triggerAura : Option (PlayerId × CardFilter × ObjId) := none
+  triggerAura : Option (Option PlayerId × CardFilter × ObjId) := none
   /-- Declared living object and its opposing-target restriction (CR 1.8.9). -/
   triggerLivingTarget : Option (ObjId × TargetSpec) := none
   /-- Multiple living targets are checked independently at resolution. -/
@@ -1428,6 +1428,13 @@ def arenaCombatSourceEffects (s : GameState) (defending participating : Bool) (s
       | .static_ none .self_ (.wardByPitchCount filter factor) =>
         if inArsenal then none else some (fun player =>
           (.obj source, .grantKeyword (.ward (factor * s.pitchedMatchingCountThisTurn player filter))))
+      | .static_ none .self_ (.grantSpellvoid (.whileUntapped amount)) =>
+        if inArsenal || obj.tapped then none else some (fun _ =>
+          (.obj source, .grantKeyword (.spellvoid amount)))
+      | .static_ none .self_ (.grantSpellvoid .controlledChainLinks) =>
+        if inArsenal then none else some (fun player =>
+          let count := ((s.combat.map (·.links)).getD []).countP (·.attacker == player)
+          (.obj source, .grantKeyword (.spellvoid count)))
       | .static_ none .self_ (.wardByCounter kind) =>
         if inArsenal then none else some (fun _ => (.obj source, .grantKeyword (.ward (obj.counterCount kind))))
       | .static_ none .self_ (.wardWithCounter kind present absent) =>

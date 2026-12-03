@@ -1814,9 +1814,9 @@ def matchesTriggerEquipment (s : GameState) (controller : Option PlayerId) (id :
   ((activationArenaZones s).flatMap s.zone).contains id && equipmentControlledBy s controller id counter
 
 /-- Face-up aura permanents eligible for a declaration, including auras used as attacks. -/
-def triggerAuraChoices (s : GameState) (p : PlayerId) (filter : CardFilter) : List ObjId :=
+def triggerAuraChoices (s : GameState) (controller : Option PlayerId) (filter : CardFilter) : List ObjId :=
   (destructionCandidates s { filter with subtypes := .aura :: filter.subtypes }).filter fun id =>
-    (s.characteristics id).any (·.controller == p)
+    (s.characteristics id).any fun chars => controller.all (· == chars.controller)
 
 /-- Match defending cards by their current public face and defending status (CR 1.8.5). -/
 def defendingTargetChoices (s : GameState) (filter : CardFilter) : List ObjId :=
@@ -1950,12 +1950,18 @@ def anyEquipmentTrigger (effect : EffectDef) : Bool :=
   effect.targets == [{ kind := .anyPermanent, filter := { types := [.equipment] } }] &&
     effect.body == .prim (.lockEquipmentActivations (.slot 0))
 
-/-- Recognize destruction effects targeting one aura controlled by the hero who was hit. -/
-def auraTriggerFilter? (effect : EffectDef) : Option CardFilter := do
+/-- Recognize a mandatory aura target for a triggered destruction effect. -/
+def auraTriggerTarget? (effect : EffectDef) (damageRecipient : Option PlayerId) :
+    Option (Option PlayerId × CardFilter) := do
   let [spec] := effect.targets | none
-  if spec != { kind := .aura .defendingHero, filter := spec.filter } then none else
+  if spec != { kind := spec.kind, filter := spec.filter } then none else
   match effect.body with
-  | .prim (.destroy (.slot 0)) | .destroyThen (.slot 0) _ => some spec.filter
+  | .prim (.destroy (.slot 0)) | .destroyThen (.slot 0) _ =>
+    match spec.kind with
+    | .aura .defendingHero => damageRecipient.map fun player => (some player, spec.filter)
+    | .anyPermanent =>
+      if spec.filter.subtypes.contains .aura then some (none, spec.filter) else none
+    | _ => none
   | _ => none
 
 /-- Whether the engine supports the required declarations for a triggered effect (CR 6.6.6a). -/
@@ -1967,7 +1973,8 @@ def supportsTriggerTargets (effect : EffectDef) (damageRecipient : Option Player
       (effect.body.needsHeroObjectDeclaration || (effect.body.bindHeroTarget ⟨0⟩).isSome)) ||
     (effect.targets == [{ kind := .opposingHero }] &&
       (effect.body.bindOpposingHeroTarget ⟨0⟩).isSome) ||
-    (damageRecipient.isSome && ((equipmentTriggerCounter? effect).isSome || (auraTriggerFilter? effect).isSome))
+    (damageRecipient.isSome && (equipmentTriggerCounter? effect).isSome) ||
+    (auraTriggerTarget? effect damageRecipient).isSome
 
 /-- Find matching triggers and their once-per-turn flags (CR 6.6). -/
 def matchingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId) (fromArsenal : Bool)
@@ -1998,7 +2005,7 @@ def matchingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId
           equipmentTarget := if anyEquipmentTrigger eff then some (none, none) else
             (equipmentTriggerCounter? eff).bind fun counter =>
               damageRecipient.map (fun player => (some player, counter))
-          auraTarget := (auraTriggerFilter? eff).bind fun filter => damageRecipient.map (·, filter)
+          auraTarget := auraTriggerTarget? eff damageRecipient
           attackTarget := target
           optionalAttackTarget := spec.filter (·.minCount == 0)
           daggerTarget := daggerTriggerTarget? eff
