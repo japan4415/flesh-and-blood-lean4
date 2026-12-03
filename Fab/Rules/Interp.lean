@@ -312,12 +312,6 @@ def permanentDestructionChoices (s : GameState) (player : PlayerId) (filter : Ca
             else face.abilities }
     | _, _, _ => false
 
-/-- Choose which objects to destroy together for an effect. -/
-def cardDestructionChoices (s : GameState) (p : PlayerId) : CardDestruction → List ObjId
-  | .arsenal _ => s.zone (.player p .arsenal)
-  | .deckTop count => (s.zone (.player p .deck)).take count
-  | .permanents filter => permanentDestructionChoices s p filter
-
 /-- The face-up permanents with a movable control zone that this hero may transfer. -/
 def transferablePermanents (s : GameState) (previous : PlayerId) (filter : CardFilter) : List ObjId :=
   (permanentDestructionChoices s previous filter).filter fun id =>
@@ -1171,6 +1165,16 @@ def heroesAndAlliesForTap (s : GameState) (controller : Option PlayerId) : List 
     (livingPermanent? s id).any (fun (player, _) => controller.all (· == player)) &&
       (s.characteristics id).any (·.subtypes.contains .ally)
   heroCards ++ allies
+
+/-- Choose which objects to destroy together for an effect. -/
+def cardDestructionChoices (s : GameState) (p : PlayerId) : CardDestruction → List ObjId
+  | .arsenal _ => s.zone (.player p .arsenal)
+  | .deckTop count => (s.zone (.player p .deck)).take count
+  | .permanents filter => permanentDestructionChoices s p filter
+  | .allyAtCost (.declared id) _ =>
+    if (livingPermanent? s id).isSome && (s.characteristics id).any (·.subtypes.contains .ally) then [id]
+    else []
+  | .allyAtCost _ _ => []
 
 /-- The source can change its visibility only while it is the same graveyard object (CR 8.3.41). -/
 def wateryGraveObject (s : GameState) (owner : PlayerId) (source : ObjId) : List ObjId :=
@@ -4746,6 +4750,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         match if eligible then pitchOne s ctrl id .deck else none with
         | none => (s, [revealed], [])
         | some (pitched, _, events) => (pitched, revealed :: events, [])
+    | .pitchAndKeepSource color =>
+      let fallback := [.run ctrl src false env [.prim (.destroy .self_)]]
+      match revealedDeckTop s ctrl with
+      | none => (s, [], fallback)
+      | some (id, _) =>
+        match if canPitchCard s ctrl id .deck then pitchOne s ctrl id .deck else none with
+        | none => (s, [], fallback)
+        | some (pitched, _, events) =>
+          let follow := if ((s.characteristics id).bind (·.color)) == some color then
+            [Frame.run ctrl src false env [.prim (.moveCard .self_ .deck .bottom true)]]
+            else fallback
+          (pitched, events, follow)
     | .compareAttackPower pref bonus attackPower =>
       let player := evalPlayerRef s ctrl pref
       match revealedDeckTop s player with
@@ -5887,11 +5903,17 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       (s, [], [.chooseModal ctrl src false env (done :: options)])
   | .destroyCards pref selection =>
     let target := evalPlayerRef s ctrl pref
-    let (s1, events) := destroyManyObjs s (cardDestructionChoices s target selection)
+    let candidates := cardDestructionChoices s target selection
+    let (s1, events) := destroyManyObjs s candidates
     let reward := match selection with
       | .arsenal (some token) =>
         let count := events.countP fun | .destroyed _ => true | _ => false
         if count == 0 then [] else [.run ctrl src false env [.prim (.createToken .controller token count)]]
+      | .allyAtCost _ token =>
+        (candidates.head?.bind s.characteristics).toList.flatMap fun ally =>
+          let cost := (ally.cost.map (·.resources)).getD 0
+          if cost == 0 then [] else
+            [.run ally.controller src false env [.prim (.createToken .controller token cost)]]
       | _ => []
     (s1, events, reward)
   | .arsenalEffect .turnFaceUp =>
@@ -6073,14 +6095,22 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       { destination := deck, reveal := true, mayFail := true, putOnTopAfterShuffle := true }
     (s, [], if (s.zone deck).isEmpty then [.chanceShuffle deck]
       else [.chooseShuffleCards player 1 candidates [] false (some choice)])
-  | .putFromAnyGraveyardOnBottom filter =>
+  | .putFromAnyGraveyardOnBottom filter mayDecline reward =>
     let cards := (allPlayers s.playerCount).flatMap fun player => s.zone (.player player .graveyard)
     let candidates := cards.filter (matchesPublicCombatCard s filter ·)
-    let options := candidates.map fun id => Effect.prim (.moveCard (.declared id) .deck .bottom true)
-    let next := match options with
-      | [] => []
-      | [only] => [.run ctrl src false env [only]]
-      | _ => [.chooseModal ctrl src false env options]
+    let next :=
+      if candidates.isEmpty then []
+      else if mayDecline || reward.isSome then
+        let selection : DeckSearchChoice := {
+          destination := .player ctrl .deck, reveal := false, mayFail := mayDecline,
+          moveFaceDown := true, bottomSelection := some (.moveToBottom 1),
+          tokenOnSelection := reward.map (src, ·), shuffleAfter := false, searchesDeck := false }
+        [.chooseShuffleCards ctrl 1 candidates [] false (some selection)]
+      else
+        match candidates with
+        | [id] => [.run ctrl src false env [.prim (.moveCard (.declared id) .deck .bottom true)]]
+        | _ => [.chooseModal ctrl src false env
+            (candidates.map fun id => .prim (.moveCard (.declared id) .deck .bottom true))]
     (s, [], next)
   | .putBanishedCardOnDeckTop pref filter =>
     let player := evalPlayerRef s ctrl pref
@@ -7014,6 +7044,18 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           · exact ⟨pitchOne_wf hwf hPitch, pitchOne_ownerOk hwf hok hPitch,
               pitchOne_physIds hwf hPitch, pitchOne_config_rollback hPitch⟩
           · cases hPitch
+    | pitchAndKeepSource color =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · rename_i pitched newId events hPitch
+          split at hPitch
+          · exact ⟨pitchOne_wf hwf hPitch, pitchOne_ownerOk hwf hok hPitch,
+              pitchOne_physIds hwf hPitch, pitchOne_config_rollback hPitch⟩
+          · cases hPitch
     | grantAttackKeyword _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | grantDefenseOrBottom _ _ =>
@@ -7772,7 +7814,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | banishGraveyardToPlayAsInstant _
   | putBanishedCardOnDeckTop _ _
   | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
-  | putFromAnyGraveyardOnBottom _
+  | putFromAnyGraveyardOnBottom _ _ _
   | freezeChosenCard _ _ _ | chooseHeroToFreeze | destroyFrozenArsenal _
   | banishOneArsenal _ _ | destroyOneArsenal _ _
   | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _ _ | eachHeroMovesHeldCard _ _
@@ -8206,6 +8248,18 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | revealDeckTop effect =>
     cases effect with
     | pitchMatching filter =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · split
+        · exact ⟨rfl, rfl, id⟩
+        · rename_i pitched newId events hPitch
+          split at hPitch
+          · have h := pitchOne_ttr hPitch
+            exact ⟨h.1, h.2.1, fun result => h.2.2 ▸ result⟩
+          · cases hPitch
+    | pitchAndKeepSource color =>
       unfold execPrim
       dsimp only
       split
@@ -8902,7 +8956,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishGraveyardToPlayAsInstant _
   | putBanishedCardOnDeckTop _ _
   | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
-  | putFromAnyGraveyardOnBottom _
+  | putFromAnyGraveyardOnBottom _ _ _
   | freezeHeroAndEquipment _ | freezeChosenCard _ _ _ | freezeChosenObject _ | chooseHeroToFreeze
   | destroyFrozenArsenal _
   | banishOneArsenal _ _ | destroyOneArsenal _ _

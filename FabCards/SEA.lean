@@ -1032,8 +1032,33 @@ def SEA_184 : CardDef :=
     .triggered .onDefend false none (some (.activeDefenderSupertype (.class_ .thief))) {
       body := .prim (.permanentControl (.stealGold .attackingHero)) } ] with status := .full }
 
+/-- Scooba trades a chosen public yellow graveyard card for a Gold when it attacks. -/
+def SEA_061_Y : CardDef :=
+  { WTR.draftCard SEA_061_Y_meta [
+    pirateAttack 3,
+    .triggered .onAttack false none none {
+      body := .prim (.putFromAnyGraveyardOnBottom { color := some .yellow } true (some DYN.DYN_243.id)) } ]
+    with status := .full }
+
+/-- Goldfin Harpoon leaves the game whenever it would enter a graveyard. -/
+def SEA_093 : CardDef :=
+  { WTR.draftCard SEA_093_meta [
+    .static_ none .self_ .removeSelfInsteadOfGraveyard ] with status := .full }
+
+/-- Shifting Tides pitches the deck top, cycling itself after a blue pitch and expiring otherwise. -/
+def SEA_148_B : CardDef :=
+  { WTR.draftCard SEA_148_B_meta [.triggered .onStartOfTurn false none none {
+    body := .prim (.revealDeckTop (.pitchAndKeepSource .blue)) }] with status := .full }
+
+/-- Midas Touch destroys a declared Ally and awards Gold equal to its cost to its controller. -/
+def SEA_188_Y : CardDef :=
+  { WTR.draftCard SEA_188_Y_meta [] (some {
+    targets := [{ kind := .livingCard, filter := { subtypes := [.ally] } }]
+    body := .prim (.destroyCards .controller (.allyAtCost (.slot 0) DYN.DYN_243.id)) }) with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_061_Y, SEA_093, SEA_148_B, SEA_188_Y,
   SEA_125, SEA_131_Y, SEA_184,
   SEA_051_Y, SEA_087_Y, SEA_194_B, SEA_250_Y,
   SEA_132_B, SEA_176_B, SEA_177_B, SEA_178_B, SEA_203_R, SEA_204_Y, SEA_205_B,

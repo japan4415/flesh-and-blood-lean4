@@ -173,6 +173,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .discardHandPrefix _ _ | .watchRandomDiscardsForReveal _ => true
   | .banishDiscardedThenRevealForDraw _ _ => false
   | .discardChoice p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
+  | .destroyCards p (.allyAtCost target _) => p.wfBool numSlots && target.wfBool numSlots env
   | .destroyCards p _ | .destroyOneArsenal p _ | .banishArsenal p | .banishOneArsenal p _
   | .banishedCardEffect (.concealAll p) => p.wfBool numSlots
   | .chooseArsenalToTurnFaceUp p _ selected => p.wfBool numSlots && selected.isNone
@@ -289,7 +290,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .destroyFrozenArsenal player => player.wfBool numSlots
   | .destroyFrozenAlly target => target.wfBool numSlots env
   | .banishHandAttackForPlay limit _ | .revealTopAttackForPlay limit => limit.wfBool numSlots env hasX
-  | .revealOpposingHands | .putFromAnyGraveyardOnBottom _ => true
+  | .revealOpposingHands | .putFromAnyGraveyardOnBottom _ _ _ => true
   | .putChosenDeckCardOnTop p _ | .reload p
   | .putGraveyardCardOnDeck p _ _ _ | .putBanishedCardOnDeckTop p _
   | .inspectAndDiscardFromHand p _ _ | .revealHand p | .revealHandThenMove p _ _
@@ -460,7 +461,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .modifyMatchingDefendersDefense _ _ | .modifyMatchingDefendersPower _ _ | .modifyOpposingCombatPower _ _
   | .modifyControlledAttackDefenders _ _ _ | .wardByCounter _ | .wardByPitchCount _ _ | .wardWithCounter _ _ _ | .wardByTurn _ _
   | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _
-  | .halveBasePowerRoundedUp | .denyAttackKeyword _ | .putOnDeckBottomInsteadOfGraveyard => true
+  | .halveBasePowerRoundedUp | .denyAttackKeyword _ | .putOnDeckBottomInsteadOfGraveyard | .removeSelfInsteadOfGraveyard => true
   | .reduceOpposingActionPhaseDraw amount => 0 < amount
   | .discountPlayAttackingInfectedHero _ amount => decide (0 < amount)
   | .conditionalPower c _ | .conditionalKeyword c _ | .conditionalDefenderDefense c _ _ => c.wfBool numSlots
