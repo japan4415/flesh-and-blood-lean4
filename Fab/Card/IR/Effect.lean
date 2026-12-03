@@ -1324,7 +1324,7 @@ inductive ShufflePublicScope where
   | sampleGraveyard (remaining : Nat) (selected : List ObjId := []) (gainLifePerReturn : Bool := false)
 deriving DecidableEq, Repr
 
-/-- Select a card that joins or leaves the active chain link as a defender. -/
+/-- Select cards to join, leave, or be returned from a combat-chain link. -/
 inductive DefendingCardMove where
   /-- Return a defender to its owner, optionally requiring a controlled weapon attack of this subtype. -/
   | returnToHand (includePriorLinks : Bool) (controlledWeaponSubtype : Option Subtype := none)
@@ -1334,6 +1334,8 @@ inductive DefendingCardMove where
   | banishActive
   /-- Optionally banish a defender whose defense is below the number of matching controlled links. -/
   | banishBelowChainLinks (tag : Supertype) (resolved : Option (List ObjId) := none)
+  /-- Select up to two cards for a delayed return when the current chain link resolves. -/
+  | returnAtLinkResolution (selected : List ObjId := []) (confirmed : Bool := false)
 deriving DecidableEq, Repr
 
 /-- What a card receives after its target's counters are removed. -/

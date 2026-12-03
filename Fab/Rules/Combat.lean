@@ -1513,7 +1513,9 @@ def closeCombatChainStep (s : GameState) : GameState × List Event :=
   ({ s2 with
     combat := none
     boostsOnChain := []
-    delayedTriggers := s2.delayedTriggers.filter (·.watch != .attackActionHitsThisChain) }, es)
+    delayedTriggers := s2.delayedTriggers.filter fun trigger => match trigger.watch with
+      | .attackActionHitsThisChain | .combatLinkResolves _ => false
+      | _ => true }, es)
 
 /-- `closeChainObj` preserves `WF`. -/
 theorem closeChainObj_wf {s : GameState} (hwf : s.WF) (id : ObjId) :

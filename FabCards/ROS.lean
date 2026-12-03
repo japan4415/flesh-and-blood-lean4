@@ -21,6 +21,20 @@ def sigilEmbodiment (card : CardDef) (token : CardId) : CardDef :=
 /-- Sigil of Sanctuary creates Embodiment of Earth. -/
 def ROS_045_B : CardDef := { sigilEmbodiment ROS_045_B_meta ELE.ELE_109.id with status := .full }
 
+/-- Electromagnetic Somersault lets its caster return up to two chosen attack actions at link resolution. -/
+def electromagneticSomersault (card : CardDef) (minimum : Nat) : CardDef :=
+  let filter : CardFilter := { types := [.action], subtypes := [.attack], minCost := some minimum }
+  WTR.draftCard card [] (some { body := .prim (.chooseDefendingCardMove (.returnAtLinkResolution []) filter) })
+
+/-- Electromagnetic Somersault (red) accepts attack actions of base cost zero or greater. -/
+def ROS_085_R : CardDef := { electromagneticSomersault ROS_085_R_meta 0 with status := .full }
+
+/-- Electromagnetic Somersault (yellow) accepts attack actions of base cost one or greater. -/
+def ROS_086_Y : CardDef := { electromagneticSomersault ROS_086_Y_meta 1 with status := .full }
+
+/-- Electromagnetic Somersault (blue) accepts attack actions of base cost two or greater. -/
+def ROS_087_B : CardDef := { electromagneticSomersault ROS_087_B_meta 2 with status := .full }
+
 /-- Sigil of Conductivity creates Embodiment of Lightning. -/
 def ROS_088_B : CardDef := { sigilEmbodiment ROS_088_B_meta ELE.ELE_110.id with status := .full }
 
@@ -1084,7 +1098,7 @@ def overrides : List CardDef := [
     ROS_055_R, ROS_056_Y, ROS_057_B, ROS_104_R, ROS_105_Y, ROS_106_B,
   ROS_113_B, ROS_210_B, ROS_005_Y, ROS_006_R, ROS_016_B, ROS_036_R, ROS_037_Y, ROS_038_B, ROS_045_B, ROS_082_R, ROS_083_Y,
   ROS_039_R, ROS_040_Y, ROS_041_B,
-  ROS_084_B, ROS_088_B, ROS_061_R, ROS_062_Y, ROS_063_B, ROS_067_R, ROS_068_Y,
+  ROS_084_B, ROS_085_R, ROS_086_Y, ROS_087_B, ROS_088_B, ROS_061_R, ROS_062_Y, ROS_063_B, ROS_067_R, ROS_068_Y,
   ROS_069_B, ROS_094_B, ROS_110_R, ROS_111_Y, ROS_112_B, ROS_116,
   ROS_143_R, ROS_144_Y, ROS_145_B, ROS_239, ROS_240, ROS_241,
   ROS_242, ROS_245_R, ROS_246, ROS_250]
