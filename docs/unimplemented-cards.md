@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **499 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **498 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -385,7 +385,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPG_026_R` | MPG026 | Blinding of the Old Ones | `todo` |
 | `MPG_029_Y` | MPG029 | Annexation of All Things Known | `todo` |
 | `MPG_031_Y` | MPG031 | Annexation of the Forge | `todo` |
-| `MPG_046_B` | MPG046 | Tectonic Instability | `todo` |
 | `MPG_126_R` | MPG126 | Call for Backup | `todo` |
 | `MPG_127_B` | MPG127 | Captain of the Guard | `todo` |
 

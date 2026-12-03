@@ -185,6 +185,7 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
       (fun total player => total + (s.zone (.player player .pitch)).length) 0
     pitch * factor
   | .controlledGold => Int.ofNat (s.controlledGoldCount ctrl)
+  | .drawsSince historySize => Int.ofNat (s.drewCardThisTurn.length - historySize)
   | .opposingHeroCount =>
     s.turnOrder.countP (fun player => player != ctrl && s.lifeOf player > 0)
   | .chainLinksWithSupertype supertype => Int.ofNat (s.controlledChainLinkCount ctrl supertype)
@@ -4856,7 +4857,7 @@ def heldCardBatchFrames (s : GameState) (batch : HeldCardBatch) : List Frame :=
       [.run batch.controller batch.source false []
         [.prim (.moveChosenHeldCards batch.selected.reverse batch.destination)]]
   | hero :: later =>
-    let bottom := batch.destination == .bottomDeck
+    let bottom := batch.destination != .banish
     let choice : DeckSearchChoice :=
       { destination := .player hero (if bottom then .deck else .banished)
         reveal := false, mayFail := false, shuffleAfter := false, searchesDeck := false
@@ -7649,6 +7650,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .moveChosenHeldCards cards .bottomDeck =>
     let (moved, events) := moveManyObjs s cards (.player ctrl .deck) .bottom true
     (moved, events, [])
+  | .moveChosenHeldCards cards (.bottomDeckThenDraw token) =>
+    let (moved, events) := moveManyObjs s cards (.player ctrl .deck) .bottom true
+    let draw := events.filterMap fun
+      | .moved _ _ (.player owner .arsenal) (.player _ .deck) => some (effectDrawFrame ctrl src owner 1)
+      | _ => none
+    let reward := Effect.prim (.createTokenAmount .controller token (.drawsSince moved.drewCardThisTurn.length))
+    (moved, events, draw ++ [.run ctrl src false env [reward]])
   | .moveChosenHeldCards cards .banish =>
     let (moved, events) := banishChosenByOwners s cards
     (moved, events, [])
@@ -9314,7 +9322,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact moveManyObjs_inv (.player ctrl .deck) .top true _ hwf hok
   | moveChosenHeldCards cards destination =>
     cases destination with
-    | bottomDeck => exact moveManyObjs_inv (.player ctrl .deck) .bottom true cards hwf hok
+    | bottomDeck | bottomDeckThenDraw _ => exact moveManyObjs_inv (.player ctrl .deck) .bottom true cards hwf hok
     | banish => exact banishChosenByOwners_inv cards hwf hok
   | banishTopDeck _ _ fd =>
     exact banishManyObjs_inv ctrl fd _ hwf hok
@@ -10506,7 +10514,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨turn, tournament, fun hn => result ▸ hn⟩
   | moveChosenHeldCards cards destination =>
     cases destination with
-    | bottomDeck =>
+    | bottomDeck | bottomDeckThenDraw _ =>
       have fields := moveManyObjs_ttr (.player ctrl .deck) .bottom true cards s
       exact ⟨fields.1, fields.2.1, fun hr => fields.2.2.symm.trans hr⟩
     | banish =>
