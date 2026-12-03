@@ -128,7 +128,7 @@ structure PlayerView where
   /-- Final die results are public. -/
   dieResultsThisTurn : List (PlayerId × Nat)
   /-- Public token creation by each player on the current turn. -/
-  tokensCreatedThisTurn : List (PlayerId × CardId)
+  objectsCreatedThisTurn : List (PlayerId × CardId)
   /-- Successful plays from banishment on the current turn. -/
   playedFromBanishmentThisTurn : List PlayerId
 deriving DecidableEq, Repr
@@ -170,7 +170,7 @@ def view (p : PlayerId) (s : GameState) : PlayerView :=
     fusedTalentsThisTurn := s.fusedTalentsThisTurn
     crowdResponsesThisTurn := s.crowdResponsesThisTurn
     dieResultsThisTurn := s.dieResultsThisTurn
-    tokensCreatedThisTurn := s.tokensCreatedThisTurn
+    objectsCreatedThisTurn := s.objectsCreatedThisTurn
     playedFromBanishmentThisTurn := s.playedFromBanishmentThisTurn
     tournament := s.tournament
     pending := s.pending.filterMap fun frame => do
@@ -318,7 +318,7 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   /-- Visible roll results agree, including after rerolls. -/
   dieResultsThisTurn : s1.dieResultsThisTurn = s2.dieResultsThisTurn
   /-- Both states agree on public token creation this turn. -/
-  tokensCreatedThisTurn : s1.tokensCreatedThisTurn = s2.tokensCreatedThisTurn
+  objectsCreatedThisTurn : s1.objectsCreatedThisTurn = s2.objectsCreatedThisTurn
   /-- Same public history of non-attack action plays this turn. -/
   nonAttackActionsThisTurn : s1.nonAttackActionsThisTurn = s2.nonAttackActionsThisTurn
   /-- Publicly played card names from this turn are the same. -/
@@ -761,7 +761,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         h.nonAttackActionsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.itemsDestroyedThisTurn,
         h.attackRecipientsThisTurn, h.discardedCardForPlay, h.chargedThisTurn, h.transcendedThisTurn,
         h.supertypesPlayedThisTurn,
-        h.boostsThisTurn, h.tokensCreatedThisTurn, h.playedCardFromBanished, h.chargedColorForCard,
+        h.boostsThisTurn, h.objectsCreatedThisTurn, h.playedCardFromBanished, h.chargedColorForCard,
         h.cardsEnteredBanishedThisTurn, h.drewCardThisTurn, h.auraActivityThisTurn, h.crowdResponsesThisTurn,
         hpreceding, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl, hpitch, hgrave, hface, hinstant, houtside,
         GameState.faceUpGraveyardContents, GameState.obj?, h.objects,
@@ -1855,7 +1855,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       cardsEnteredBanishedThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
       instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
       dieResultsThisTurn := rfl,
-      tokensCreatedThisTurn := rfl, playedFromBanishmentThisTurn := rfl,
+      objectsCreatedThisTurn := rfl, playedFromBanishmentThisTurn := rfl,
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl, cardNamesPlayedThisTurn := rfl,
       nonAttackActionSupertypesThisTurn := rfl,
       attackActionCardsPlayedThisTurn := rfl,
@@ -1966,7 +1966,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       cardsEnteredBanishedThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
       instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
       dieResultsThisTurn := rfl,
-      tokensCreatedThisTurn := rfl, playedFromBanishmentThisTurn := rfl,
+      objectsCreatedThisTurn := rfl, playedFromBanishmentThisTurn := rfl,
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl, cardNamesPlayedThisTurn := rfl,
       nonAttackActionSupertypesThisTurn := rfl,
       attackActionCardsPlayedThisTurn := rfl,

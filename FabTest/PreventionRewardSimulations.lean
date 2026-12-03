@@ -130,7 +130,7 @@ private def combatReward : Option Bool := do
   let defending ← runActions enemy (defend (.playCard source) :: passes ++ passes)
   let damage ← runActions defending (act .defendDone :: passes ++ [defend .pass])
   let (done, events) ← (step 64 damage (act .pass)).toOption
-  return hasReward done token 1 && done.tokensCreatedThisTurn.contains (payer, token.id) &&
+  return hasReward done token 1 && done.objectsCreatedThisTurn.contains (payer, token.id) &&
     done.auraActivityThisTurn.contains payer && events.contains (.tokenCreated payer payer token.id)
 
 #guard combatReward == some true

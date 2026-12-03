@@ -2374,8 +2374,8 @@ def creationHistory (s : GameState) (events : List Event) : List PlayerId × Lis
       else auraActivity
     match event with
     | .tokenCreated creator _ card => (addAura creator card, insertUnique (creator, card) tokens)
-    | .cardCreated creator _ _ card _ => (addAura creator card, tokens)
-    | _ => (auraActivity, tokens)) (s.auraActivityThisTurn, s.tokensCreatedThisTurn)
+    | .cardCreated creator _ _ card _ => (addAura creator card, insertUnique (creator, card) tokens)
+    | _ => (auraActivity, tokens)) (s.auraActivityThisTurn, s.objectsCreatedThisTurn)
 
 /-- Collect arena departures and prevention costs when the enclosing rule handles damage itself. -/
 def queueArenaDepartures (before after : GameState) (events : List Event) : GameState :=
@@ -2396,7 +2396,7 @@ def queueArenaDepartures (before after : GameState) (events : List Event) : Game
     banishedSixPowerThisTurn := recordBanishedEntryPowers before after events
     destroyedDiseaseNamesThisTurn := names
     auraActivityThisTurn := creations.1
-    tokensCreatedThisTurn := creations.2
+    objectsCreatedThisTurn := creations.2
     triggeredThisTurn := queued.triggeredThisTurn
     pendingTriggers := queued.pendingTriggers
     nextTimestamp := queued.nextTimestamp }
@@ -2931,7 +2931,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     discardedSixPowerThisTurn := history
     auraActivityThisTurn := creations.1
     crankedThisTurn := crankPayments
-    tokensCreatedThisTurn := creations.2 }
+    objectsCreatedThisTurn := creations.2 }
   let (names, copied) := firstDiseaseDestructionTriggers prior s events
   let completions := events.flatMap fun event =>
     contractBanishTriggers prior s event ++ contractCreationTriggers prior event
@@ -2969,6 +2969,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       let charge := matchingCardTriggers s id p false abilities fun trigger cond =>
         trigger == .onChargedToSoul && cond.all (evalCondition s p id false)
       installedCardTriggers s p (· == .onCharge) ++ charge
+    | .transcended player =>
+      installedCardTriggers observed player (· == .onControllerTranscends) (includeDefendingEquipment := true)
     | .fragmented attack attacker defender => fragmentEventTriggers s attack attacker defender
     | .clashWonWith winner opponent source =>
       let abilities := ((s.objectFace? source).map (·.abilities)).getD []
@@ -3064,7 +3066,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     destroyedDiseaseNamesThisTurn := names
     auraActivityThisTurn := creations.1
     crankedThisTurn := crankPayments
-    tokensCreatedThisTurn := creations.2
+    objectsCreatedThisTurn := creations.2
     delayedTriggers := queued.delayedTriggers
     pendingTriggers := queued.pendingTriggers
     triggeredThisTurn := queued.triggeredThisTurn
@@ -3404,7 +3406,7 @@ def finishArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replacemen
           destroyedCardsThisTurn := queued.destroyedCardsThisTurn
           destroyedDiseaseNamesThisTurn := queued.destroyedDiseaseNamesThisTurn
           auraActivityThisTurn := queued.auraActivityThisTurn
-          tokensCreatedThisTurn := queued.tokensCreatedThisTurn
+          objectsCreatedThisTurn := queued.objectsCreatedThisTurn
           pending := if settled.result.isSome then [] else rest }
     (finished, events)
 
@@ -7188,7 +7190,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       bloodDebtCardsPlayedThisTurn := []
       cardNamesPlayedThisTurn := []
       auraActivityThisTurn := []
-      tokensCreatedThisTurn := []
+      objectsCreatedThisTurn := []
       supertypesPlayedThisTurn := []
       nonAttackActionSupertypesThisTurn := []
       cardColorsPlayedThisTurn := []

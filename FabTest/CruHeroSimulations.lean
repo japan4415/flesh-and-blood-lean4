@@ -245,7 +245,7 @@ private def lifeTradeScenario (life expectedTokens expectedLife : List Int) : Op
   let createdBy := (players.zip expectedTokens).filterMap fun (p, count) =>
     if count == 1 then some (p, token.id) else none
   return traded.result.isNone && counts == expectedTokens && players.map traded.lifeOf == expectedLife &&
-    traded.tokensCreatedThisTurn == createdBy && traded.heroDamageThisTurn.isEmpty &&
+    traded.objectsCreatedThisTurn == createdBy && traded.heroDamageThisTurn.isEmpty &&
     (stack.poolOf payer).actionPoints == 0 && (traded.poolOf payer).actionPoints == 1 &&
     (traded.poolOf payer).resources == 0 && !((legalActions replenished).contains use)
 

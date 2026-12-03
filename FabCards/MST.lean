@@ -987,8 +987,34 @@ def MST_104_B : CardDef :=
     .triggered (.onThisBanishesCard [{ types := [.action] }]) false none none {
       body := .prim (.gainLife .controller (.const 1)) } ] with status := .full }
 
+/-- Twelve Petal Kāṣāya rewards each transcend and can be sacrificed to create Zen State. -/
+def MST_048 : CardDef :=
+  { WTR.draftCard MST_048_meta [
+    .triggered .onControllerTranscends false none none {
+      body := .may (.prim (.gainResource .controller (.const 1))) .nop },
+    .activated .instant false { chi := 3 } [{ cost := .destroySelf }] none false {
+      body := .prim (.createToken .controller CRU.CRU_075.id 1) } ] with status := .full }
+
+/-- Traverse the Universe may find a revealed Inner Chi each time it defends. -/
+def MST_066 : CardDef :=
+  { WTR.draftCard MST_066_meta [.triggered .onDefend false none none {
+    body := .prim (.searchDeck .controller { nameIn := ["Inner Chi"], subtypes := [.chi] }
+      (some 1) .hand true none) } ] with status := .full }
+
+/-- Mask of Wizened Whiskers puts a Combo card from the graveyard on the bottom. -/
+def MST_160 : CardDef :=
+  { WTR.draftCard MST_160_meta [.triggered .onDefend false none none {
+    body := .prim (.putGraveyardCardOnDeck .controller WTR.comboFilter true false) } ] with status := .full }
+
+/-- Territorial Domain gains defense while defending after a Tiger was created. -/
+def MST_163_B : CardDef :=
+  { WTR.draftCard MST_163_B_meta [
+    .static_ (some (.and_ .sourceDefending (.createdObjectThisTurn DYN.DYN_065.id)))
+      .self_ (.addDefense (.const 3)) ] with status := .full }
+
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
+  MST_048, MST_066, MST_160, MST_163_B,
   MST_104_B, MST_109_R, MST_110_Y, MST_111_B, MST_115_R, MST_116_Y, MST_117_B,
   MST_005, MST_028, MST_029, MST_049, MST_068,
   MST_030, MST_067, MST_069, MST_070, MST_071, MST_072, MST_073, MST_074,

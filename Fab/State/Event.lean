@@ -43,6 +43,8 @@ inductive Event where
   | crowdResponded (player : PlayerId) (response : CrowdResponse)
   /-- An arena object lost its last counter of this kind (CR 6.6.5c). -/
   | countersEmptied (source : ObjId) (kind : CounterKind)
+  /-- A player successfully transcended a card (CR 8.5.54). -/
+  | transcended (player : PlayerId)
   /-- A private card became public through a zone move or turning it face up (CR 3.0.8). -/
   | madePublic (player : PlayerId) (obj : ObjId) (card : CardId)
   /-- Player `player` pitched object `obj` generating `resources` `{r}` and `chi` `{c}` (CR 1.14.3). -/
