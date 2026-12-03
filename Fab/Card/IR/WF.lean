@@ -285,7 +285,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .putSelectedCardOnDeckBottom p _ | .putHeldCardsOnDeckBottom p _ _ => p.wfBool numSlots
   | .eachHeroMovesHeldCard _ _ => true
   | .moveChosenHeldCards _ _ => false
-  | .putRandomHandCardsOnBottom player count sampled =>
+  | .randomHandMove player count _ sampled =>
     player.wfBool numSlots && decide (count > 0) && !sampled
   | .returnDefendingCardToHand _ _ | .returnChosenDefendingCard _ _ => true
   | .searchDeck p _ _ _ _ _ _ price maximum =>
