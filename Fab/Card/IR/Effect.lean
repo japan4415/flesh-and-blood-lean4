@@ -1951,8 +1951,10 @@ inductive Prim where
       (outcome : DaggerFlickOutcome := .destroy)
   /-- Permit the controller to play the declared banished action this turn. -/
   | permitBanishedAction (card : ObjRef) (duration : Duration := .thisTurn) (rebanishOnGraveyard : Bool := false)
+      (suppressedResolutionTrigger : Option Nat := none)
   /-- Banish the chosen card face up and allow play of the resulting object this turn. -/
   | banishCardToPlay (card : ObjRef) (duration : Duration := .thisTurn) (rebanishOnGraveyard : Bool := false)
+      (suppressedResolutionTrigger : Option Nat := none)
 deriving DecidableEq, Repr
 
 namespace Prim

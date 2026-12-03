@@ -1133,9 +1133,14 @@ def UPR_050_R : CardDef :=
         .grant (.obj (.slot 0)) (.addPower (.const 1)) .thisChainLink,
         .prim (.chooseDefendingCardMove (.banishBelowChainLinks draconic) .nonEquipment) ] }) with status := .full }
 
+/-- Double Strike can be replayed on its open chain without its own resolution trigger. -/
+def UPR_160_R : CardDef :=
+  { WTR.draftCard UPR_160_R_meta [.triggered .onChainLinkResolves false none (some .sourceAttacking) {
+      body := .prim (.banishCardToPlay .self_ .thisCombatChain false (some 0)) }] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
-  [UPR_050_R, UPR_005_R,
+  [UPR_050_R, UPR_160_R, UPR_005_R,
   UPR_004, UPR_013_R, UPR_087_R, UPR_125, UPR_126_B, UPR_139_B, UPR_189_Y, UPR_190_Y,
   UPR_161_R,
   UPR_048_R, UPR_091_R, UPR_159,

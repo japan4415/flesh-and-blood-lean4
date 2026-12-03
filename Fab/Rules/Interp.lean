@@ -5898,7 +5898,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let reward : List Frame := if matching.isEmpty then [] else
       [.run ctrl src false env [.prim (.createToken .controller token 1)]]
     (after, .namedCard ctrl name :: reveals ++ banished, reward)
-  | .permitBanishedAction ref duration rebanish =>
+  | .permitBanishedAction ref duration rebanish suppressed =>
     match evalObjRef src ref with
     | some id =>
       if (s.locate id).any (fun | .player _ .banished => true | _ => false) &&
@@ -5912,16 +5912,23 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           id := s.nextTimestamp + 1, target := .playTrackedCard id, op := .rebanishOnGraveyard
           timestamp := ⟨s.nextTimestamp + 1⟩ }
         let effects := if rebanish then [permission, replace] else [permission]
+        let effects := effects ++ suppressed.toList.map fun index =>
+          let stamp := s.nextTimestamp + effects.length
+          { permission with
+            id := stamp
+            target := .playTrackedCard id
+            op := .suppressPrintedResolutionTrigger index
+            timestamp := ⟨stamp⟩ }
         ({ s with activeEffects := s.activeEffects ++ effects, nextTimestamp := s.nextTimestamp + effects.length }, [], [])
       else (s, [], [])
     | none => (s, [], [])
-  | .banishCardToPlay ref duration rebanish =>
+  | .banishCardToPlay ref duration rebanish suppressed =>
     let (after, events) := banishManyObjs s ctrl false (evalObjRef src ref).toList
     let banished := events.findSome? fun
       | .banished _ id false _ => some id
       | _ => none
     let follow := banished.toList.map fun id =>
-      Frame.run ctrl src false env [.prim (.permitBanishedAction (.declared id) duration rebanish)]
+      Frame.run ctrl src false env [.prim (.permitBanishedAction (.declared id) duration rebanish suppressed)]
     (after, events, follow)
   | .banishedCardEffect (.untilPowerOrDefeat minimum) =>
     let (paid, events, found) := banishUntilPower ctrl minimum (s.lifeOf ctrl).toNat s
@@ -8649,7 +8656,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | rewardCount _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | rewardDamageDealt _ | loadArrowAndDestroySource | damageAttackerOrBottom _ _ | banishFromHandOnMatch _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | permitBanishedAction _ _ _ =>
+  | permitBanishedAction _ _ _ _ =>
     unfold execPrim
     dsimp only
     split
@@ -9744,7 +9751,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact banishManyObjs_inv (evalPlayerRef s ctrl pref) false _ hwf hok
   | banishChosenSoulCard _ _ | banishChosenGraveyardCard _ _ | banishGraveyardActionsForArcane _ _
   | prepareBanishedAttackAgainstTalent _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | banishCardToPlay ref _ _ =>
+  | banishCardToPlay ref _ _ _ =>
     exact banishManyObjs_inv ctrl false (evalObjRef src ref).toList hwf hok
   | banishAttackAndDefendingCards _ | banishTopForAttackPower _ =>
     exact banishManyObjs_inv ctrl false _ hwf hok
@@ -10081,7 +10088,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | rewardCount _ _ _ => exact ⟨rfl, rfl, id⟩
     | rewardDamageDealt _ | loadArrowAndDestroySource | damageAttackerOrBottom _ _ | banishFromHandOnMatch _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
-  | permitBanishedAction _ _ _ =>
+  | permitBanishedAction _ _ _ _ =>
     unfold execPrim
     dsimp only
     split
@@ -11008,7 +11015,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishAttackAndDefendingCards link =>
     have h := banishManyObjs_ttr ctrl false (attackAndDefendingCards s src link) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
-  | banishCardToPlay ref _ _ =>
+  | banishCardToPlay ref _ _ _ =>
     have h := banishManyObjs_ttr ctrl false (evalObjRef src ref).toList s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banishAllDefendingCards filter link playable =>
