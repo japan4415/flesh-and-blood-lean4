@@ -374,8 +374,8 @@ structure BoardSnapshot where
   cardNamesPlayedThisTurn : List (PlayerId × String) := []
   /-- Players who have played or created at least one Aura this turn. -/
   auraActivityThisTurn : List PlayerId := []
-  /-- Public token creations by actor and token identity this turn. -/
-  tokensCreatedThisTurn : List (PlayerId × CardId) := []
+  /-- Public card and token creations by actor and card identity this turn. -/
+  objectsCreatedThisTurn : List (PlayerId × CardId) := []
   /-- Public supertypes of cards when their announced play completed this turn. -/
   supertypesPlayedThisTurn : List (PlayerId × Supertype) := []
   /-- Paid non-attack action card layers by controller and effective supertype. -/
@@ -548,8 +548,8 @@ structure GameState where
   cardNamesPlayedThisTurn : List (PlayerId × String) := []
   /-- Players who have played or created at least one Aura this turn. -/
   auraActivityThisTurn : List PlayerId := []
-  /-- Public token creations by actor and token identity this turn. -/
-  tokensCreatedThisTurn : List (PlayerId × CardId) := []
+  /-- Public card and token creations by actor and card identity this turn. -/
+  objectsCreatedThisTurn : List (PlayerId × CardId) := []
   /-- Public supertypes of cards when their announced play completed this turn. -/
   supertypesPlayedThisTurn : List (PlayerId × Supertype) := []
   /-- Paid non-attack action card layers by controller and effective supertype. -/
@@ -1086,7 +1086,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     bloodDebtCardsPlayedThisTurn := s.bloodDebtCardsPlayedThisTurn
     cardNamesPlayedThisTurn := s.cardNamesPlayedThisTurn
     auraActivityThisTurn := s.auraActivityThisTurn
-    tokensCreatedThisTurn := s.tokensCreatedThisTurn
+    objectsCreatedThisTurn := s.objectsCreatedThisTurn
     supertypesPlayedThisTurn := s.supertypesPlayedThisTurn
     nonAttackActionSupertypesThisTurn := s.nonAttackActionSupertypesThisTurn
     cardColorsPlayedThisTurn := s.cardColorsPlayedThisTurn
@@ -1166,7 +1166,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     bloodDebtCardsPlayedThisTurn := snap.bloodDebtCardsPlayedThisTurn
     cardNamesPlayedThisTurn := snap.cardNamesPlayedThisTurn
     auraActivityThisTurn := snap.auraActivityThisTurn
-    tokensCreatedThisTurn := snap.tokensCreatedThisTurn
+    objectsCreatedThisTurn := snap.objectsCreatedThisTurn
     supertypesPlayedThisTurn := snap.supertypesPlayedThisTurn
     nonAttackActionSupertypesThisTurn := snap.nonAttackActionSupertypesThisTurn
     cardColorsPlayedThisTurn := snap.cardColorsPlayedThisTurn
@@ -1713,6 +1713,8 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
   | .playedFromBanished => s.playedCardFromBanished id
   | .attackEnteredOutsideHandOrArsenal => s.attackEnteredOutsideHandOrArsenal id
   | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains base.controller
+  | .and_ .sourceDefending (.createdObjectThisTurn card) =>
+    s.isSourceDefending id && s.objectsCreatedThisTurn.contains (base.controller, card)
   | .and_ .sourceDefending (.opposingBanishEntriesAtLeast minimum) =>
     s.isSourceDefending id && s.opposingBanishEntriesAtLeast base.controller minimum
   | .precedingAttackHasSupertype supertype => s.precedingAttackHasSupertype id supertype
@@ -1788,8 +1790,8 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
   | .boostedThisTurn count =>
     decide (count ≤ s.boostsThisTurn.count base.controller) &&
       ((s.zone .stack).contains id || s.combat.any (fun chain => chain.links.any (·.attack == some id)))
-  | .createdTokenThisTurn card =>
-    s.tokensCreatedThisTurn.contains (base.controller, card) &&
+  | .createdObjectThisTurn card =>
+    s.objectsCreatedThisTurn.contains (base.controller, card) &&
       ((s.zone .stack).contains id || ((activationArenaZones s).flatMap s.zone).contains id)
   | .intimidatedOpponentThisTurn =>
     s.intimidatedOpponentsThisTurn.contains base.controller &&
@@ -1913,6 +1915,8 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (condition, EffectOp.addPower amount)
     | .static_ (some condition@(.playedOtherColorThisTurn _)) .self_ (.addDefense (.const amount)) =>
       some (condition, .addDefense amount)
+    | .static_ (some condition@(.and_ .sourceDefending (.createdObjectThisTurn _)))
+        .self_ (.addDefense (.const amount)) => some (condition, .addDefense amount)
     | .static_ (some condition@(.and_ .sourceDefending (.opposingBanishEntriesAtLeast _)))
         .self_ (.addDefense (.const amount)) => some (condition, .addDefense amount)
     | .static_ (some condition@(.playedOtherColorThisTurn _)) .self_ (.grantKeyword keyword) =>
@@ -1973,7 +1977,7 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (.intimidatedOpponentThisTurn, .addPower amount)
     | .static_ (some condition@(.boostedThisTurn _)) .self_ (.addPower (.const amount)) =>
       some (condition, .addPower amount)
-    | .static_ (some condition@(.createdTokenThisTurn _)) .self_ (.grantKeyword keyword) =>
+    | .static_ (some condition@(.createdObjectThisTurn _)) .self_ (.grantKeyword keyword) =>
       some (condition, .grantKeyword keyword)
     | .static_ (some condition@(.attacksReceivedThisTurn _)) .self_ (.addDefense (.const amount)) =>
       some (condition, EffectOp.addDefense amount)

@@ -382,7 +382,7 @@ def HNT_219 : CardDef := { bladeBeckonerArmor HNT_219_meta with status := .full 
 /-- Fealty makes the next card Draconic and expires in an inactive end phase. -/
 def HNT_167 : CardDef :=
   let draconic := Supertype.talent .draconic
-  let active := Condition.or_ (.createdTokenThisTurn HNT_167_meta.id) (.playedSupertypeThisTurn draconic)
+  let active := Condition.or_ (.createdObjectThisTurn HNT_167_meta.id) (.playedSupertypeThisTurn draconic)
   { WTR.draftCard HNT_167_meta [
       .activated .instant false {} [{ cost := .destroySelf }] none false {
         body := .grant (.player .controller) (.nextPlayedCardSupertype draconic) .thisTurn },
@@ -580,7 +580,7 @@ def HNT_028_B : CardDef := { orbWeaverSpinneret HNT_028_B_meta 1 with status := 
 /-- March of Loyalty rewards creating Fealty this turn. -/
 def HNT_153_R : CardDef :=
   { WTR.draftCard HNT_153_R_meta
-      [.static_ (some (.createdTokenThisTurn HNT_167.id)) .self_ (.grantKeyword .goAgain)] with status := .full }
+      [.static_ (some (.createdObjectThisTurn HNT_167.id)) .self_ (.grantKeyword .goAgain)] with status := .full }
 
 /-- Grant power and optionally a hero-hit ability to the chosen dagger attack. -/
 def sharpenDaggerReaction (base : CardDef) (power : Int) (marks : Bool) : CardDef :=

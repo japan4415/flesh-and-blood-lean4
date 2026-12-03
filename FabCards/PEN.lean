@@ -509,7 +509,7 @@ def PEN_149_B : CardDef := { knifeThrough PEN_149_B_meta with status := .full }
 /-- Volcanic Vice gains Spellvoid after its controller creates Seismic Surge. -/
 def PEN_018 : CardDef :=
   { WTR.draftCard { PEN_018_meta with front := { PEN_018_meta.front with keywords := [] } }
-      [.static_ (some (.createdTokenThisTurn WTR.WTR_075.id)) .self_ (.grantKeyword (.spellvoid 3))] with status := .full }
+      [.static_ (some (.createdObjectThisTurn WTR.WTR_075.id)) .self_ (.grantKeyword (.spellvoid 3))] with status := .full }
 
 /-- Blackstone Greaves gain defense after their controller deals arcane damage. -/
 def PEN_096 : CardDef :=

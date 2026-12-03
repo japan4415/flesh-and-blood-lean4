@@ -193,6 +193,8 @@ inductive Trigger where
   | onCountersEmptied (kind : CounterKind)
   /-- When this is banished (CR 3.3). -/
   | onBanish
+  /-- The controller successfully transcended a card. -/
+  | onControllerTranscends
   /-- This card was banished from a hand or deck and arrived face up (CR 6.6.5, 8.5.1). -/
   | onBanishedFromHandOrDeck
   /-- A card with at least this power entered the controller's banished zone (CR 3.0.7a). -/

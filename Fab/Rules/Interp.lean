@@ -667,7 +667,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .opposingBanishEntriesAtLeast minimum => s.opposingBanishEntriesAtLeast ctrl minimum
   | .cardEnteredSoulThisTurn => s.cardsEnteredSoulThisTurn.contains ctrl
   | .auraActivityThisTurn => s.auraActivityThisTurn.contains ctrl
-  | .createdTokenThisTurn card => s.tokensCreatedThisTurn.contains (ctrl, card)
+  | .createdObjectThisTurn card => s.objectsCreatedThisTurn.contains (ctrl, card)
   | .playedSupertypeThisTurn supertype => s.supertypesPlayedThisTurn.contains (ctrl, supertype)
   | .playedOtherNonAttackActionThisTurn supertype =>
     hasPlayedOtherNonAttackAction s ctrl src supertype
@@ -5251,7 +5251,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .transcendSelf =>
     match transcendCard s src with
     | some (after, _, events) =>
-      ({ after with transcendedThisTurn := insertUnique ctrl after.transcendedThisTurn }, events, [])
+      ({ after with transcendedThisTurn := insertUnique ctrl after.transcendedThisTurn }, events ++ [.transcended ctrl], [])
     | none => (s, [], [])
   | .putHandOnDeck pref dpos =>
     let target := evalPlayerRef s ctrl pref

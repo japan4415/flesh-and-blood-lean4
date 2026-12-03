@@ -482,8 +482,8 @@ inductive Condition where
   | cardEnteredSoulThisTurn
   /-- This player has played or created an Aura in the current turn. -/
   | auraActivityThisTurn
-  /-- The controller created this token in the current turn. -/
-  | createdTokenThisTurn (card : CardId)
+  /-- The controller created an object with this card identity in the current turn. -/
+  | createdObjectThisTurn (card : CardId)
   /-- The controller successfully played a card of this supertype in the current turn. -/
   | playedSupertypeThisTurn (supertype : Supertype)
   /-- The controller played a different non-attack action card of this supertype this turn. -/
