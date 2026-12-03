@@ -77,6 +77,16 @@ structure DefendingCompanion where
   count : Nat := 1
 deriving DecidableEq, Repr
 
+/-- Restrict a delayed hit to the weapon chosen for the play. -/
+inductive DelayedHitWeapon where
+  /-- No restriction on weapon identity. -/
+  | any
+  /-- Resolve the weapon identity from this play's chosen weapon. -/
+  | playTarget
+  /-- Only this runtime weapon identity can satisfy the delayed trigger. -/
+  | exact (weapon : ObjId)
+deriving DecidableEq, Repr
+
 /-- Select hits observed by a delayed effect and control whether it is consumed. -/
 structure DelayedAttackHit where
   /-- Characteristics of the attack that actually hit. -/
@@ -93,6 +103,8 @@ structure DelayedAttackHit where
   damageFromAttack : Bool := false
   /-- Check the hit attack's power against its base as the delayed trigger resolves. -/
   requirePowerAboveBase : Bool := false
+  /-- An optional identity restriction in addition to the attack filter. -/
+  weapon : DelayedHitWeapon := .any
 deriving DecidableEq, Repr
 
 /-- A property that must match an earlier card banished by the same source. -/
@@ -1241,6 +1253,16 @@ inductive CounterClearReward where
   | tokens (token : CardId)
 deriving DecidableEq, Repr
 
+/-- Follow-up for spending a counter from the weapon that hit. -/
+inductive WeaponCounterReward where
+  /-- Destroy one card in the affected hero's arsenal. -/
+  | destroyArsenalCard
+  /-- Destroy one aura controlled by the affected hero. -/
+  | destroyAura
+  /-- The affected hero discards a card. -/
+  | discardCard
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Put or remove gold counters on the shared macro if it is in play. -/
@@ -1583,9 +1605,10 @@ inductive Prim where
   | addCounter (o : ObjRef) (k : CounterKind) (n : NumExpr)
   /-- Put counters on the live weapon that is the source of the declared target attack. -/
   | addCounterToAttackWeapon (kind : CounterKind) (count : Nat)
-  /-- Remove one counter from the identified weapon, optionally awarding a token and a draw. -/
+  /-- Remove one counter from the identified weapon, then apply its successful-payment reward. -/
   | removeWeaponCounter (weapon : ObjRef) (kind : CounterKind)
       (tokenAndDraw : Option CardId := none) (optional : Bool := false)
+      (onPayment : Option (PlayerRef × WeaponCounterReward) := none)
   /-- Allocate up to the indicated number of counters among the controller's weapons. -/
   | distributeWeaponCounters (kind : CounterKind) (maximum : Nat)
   /-- Clear these counters from all controlled weapons, immediately or at the next own end phase. -/

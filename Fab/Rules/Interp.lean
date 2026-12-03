@@ -6176,7 +6176,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let next := weapon.map fun id => Frame.run ctrl src false env [
       .prim (.addCounter (.declared id) kind (.const count)) ]
     (s, [], next.toList)
-  | .removeWeaponCounter ref kind tokenAndDraw optional =>
+  | .removeWeaponCounter ref kind tokenAndDraw optional onPayment =>
     let next : Option Frame := do
       let id ← evalObjRef src ref
       let weapon ← s.obj? id
@@ -6184,9 +6184,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           !(s.characteristics id).any (·.types.contains .weapon) || weapon.counterCount kind == 0 then none else
       let remaining := tokenAndDraw.toList.flatMap fun token => [
         Effect.prim (.createToken .controller token 1), Effect.prim (.draw .controller (.const 1)) ]
+      let paid := onPayment.toList.map fun (player, reward) =>
+        match reward with
+        | .destroyArsenalCard => Effect.prim (.destroyOneArsenal player)
+        | .destroyAura => .destroyPermanentChoice .controller { subtypes := [.aura] } false .nop .nop (some player)
+        | .discardCard => .prim (.discardChoice player .any (.const 1))
       let effects := if optional then
-          [Effect.may (.prim (.removeWeaponCounter (.declared id) kind tokenAndDraw)) .nop]
-        else Effect.prim (.removeCounter (.declared id) kind (.const 1)) :: remaining
+          [Effect.may (.prim (.removeWeaponCounter (.declared id) kind tokenAndDraw false onPayment)) .nop]
+        else Effect.prim (.removeCounter (.declared id) kind (.const 1)) :: remaining ++ paid
       some (.run ctrl src false env effects)
     (s, [], next.toList)
   | .distributeWeaponCounters kind maximum =>
@@ -8805,7 +8810,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | chooseHeroToFreeze | destroyFrozenArsenal _
   | banishOneArsenal _ _ | destroyOneArsenal _ _
   | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _ _ | eachHeroMovesHeldCard _ _
-  | addCounterToAttackWeapon _ _ | removeWeaponCounter _ _ _ _
+  | addCounterToAttackWeapon _ _ | removeWeaponCounter _ _ _ _ _
   | taxCardPlaysThisTurn _ | taxNextDefendingHeroPlay _ _ =>
     unfold execPrim
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
@@ -10050,7 +10055,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishOneArsenal _ _ | destroyOneArsenal _ _
   | putDeclaredGraveyardOnDeckTop _
   | putHeldCardsOnDeckBottom _ _ _ | eachHeroMovesHeldCard _ _ | putHandOnTop _ _ | orderDeckTop _ _
-  | addCounterToAttackWeapon _ _ | removeWeaponCounter _ _ _ _
+  | addCounterToAttackWeapon _ _ | removeWeaponCounter _ _ _ _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _
   | taxNextDefendingHeroPlay _ _ | preventAllDamageOnce _ _ | loseLifeForActionPlays _ _ | tokenForAbilityActivations _ _ =>
     exact ⟨rfl, rfl, id⟩
@@ -10984,7 +10989,13 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     let registered := registerDelayedEffect s ctrl src .combatClose body
     ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
   | .onAttackHitThisTurn watch body :: more =>
-    let registered := registerDelayedEffect s ctrl src (.attackHitThisTurn s.turn watch) body
+    let weapon := match watch.weapon with
+      | .playTarget =>
+        let target := (s.layerMeta.get? src.n).bind (·.weaponTarget)
+        (target.map DelayedHitWeapon.exact).getD .playTarget
+      | weapon => weapon
+    let count := if weapon == .playTarget then 0 else 1
+    let registered := registerDelayedEffect s ctrl src (.attackHitThisTurn s.turn { watch with weapon }) body count
     ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
   | .onHeroDamagedByAttackThisTurn body :: more =>
     let registered := registerDelayedEffect s ctrl src (.heroDamagedByAttackThisTurn s.turn) body

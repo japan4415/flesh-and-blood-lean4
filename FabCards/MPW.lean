@@ -315,6 +315,36 @@ def MPW_045_R : CardDef :=
 def MPW_051_R : CardDef :=
   { bladeAuraReaction MPW_051_R_meta MPW_134.id with status := .full }
 
+/-- Drawn to the Blade rewards the next hit by the sharpened sword after it reaches two counters. -/
+def MPW_030_Y : CardDef :=
+  { sharpenSword MPW_030_Y_meta 2
+    (.onAttackHitThisTurn { weapon := .playTarget, controllerOnly := false } (.prim (.draw .controller (.const 1)))) with status := .full }
+
+/-- Honed for Honor optionally recovers a reaction after the sharpened sword reaches three counters. -/
+def MPW_031_B : CardDef :=
+  { sharpenSword MPW_031_B_meta 3
+    (.prim (.putGraveyardCardOnDeck .controller { types := [.attackReaction] })) with status := .full }
+
+/-- A weapon attack can spend a counter from its weapon after hitting a hero. -/
+def weaponHitCounterReaction (base : CardDef) (reward : WeaponCounterReward) : CardDef :=
+  let spend := Effect.prim (.removeWeaponCounter .triggerAttackSource .plusOnePower
+    (optional := true) (onPayment := some (.defendingHero, reward)))
+  WTR.draftCard base [] (some {
+    targets := [WTR.targetWeaponAttack]
+    body := .grant (.obj (.slot 0)) (.grantTrigger .onHitHero none spend) .thisChainLink })
+
+/-- Carve Up can spend a weapon counter to destroy a card in the hit hero's arsenal. -/
+def MPW_079_Y : CardDef :=
+  { weaponHitCounterReaction MPW_079_Y_meta .destroyArsenalCard with status := .full }
+
+/-- Dice Up can spend a weapon counter to destroy an aura controlled by the hit hero. -/
+def MPW_083_B : CardDef :=
+  { weaponHitCounterReaction MPW_083_B_meta .destroyAura with status := .full }
+
+/-- Slice Up can spend a weapon counter to make the hit hero discard a card. -/
+def MPW_089_R : CardDef :=
+  { weaponHitCounterReaction MPW_089_R_meta .discardCard with status := .full }
+
 /-- Draw and put one hand card on top of the deck before strengthening the next sword attack. -/
 def MPW_032_R : CardDef :=
   { WTR.draftCard MPW_032_R_meta [] (some { body := .seqL [
@@ -589,8 +619,8 @@ def overrides : List CardDef := [
   MPW_106_R, MPW_107_Y, MPW_108_B,
   MPW_086_R, MPW_087_Y, MPW_088_B,
   MPW_067_Y, MPW_138, MPW_139,
-    MPW_017, MPW_019, MPW_023_R, MPW_024_Y, MPW_025_Y, MPW_032_R, MPW_048_R, MPW_050_B, MPW_064_Y,
-    MPW_045_R, MPW_051_R, MPW_052_B, MPW_003, MPW_004, MPW_014, MPW_016, MPW_026_R, MPW_070_R, MPW_080_R, MPW_081_Y, MPW_082_B,
+    MPW_017, MPW_019, MPW_023_R, MPW_024_Y, MPW_025_Y, MPW_030_Y, MPW_031_B, MPW_032_R, MPW_048_R, MPW_050_B, MPW_064_Y,
+    MPW_045_R, MPW_051_R, MPW_052_B, MPW_003, MPW_004, MPW_014, MPW_016, MPW_026_R, MPW_070_R, MPW_079_Y, MPW_080_R, MPW_081_Y, MPW_082_B, MPW_083_B, MPW_089_R,
   MPW_096_R, MPW_097_Y, MPW_098_B, MPW_099_R, MPW_100_Y, MPW_101_B,
   MPW_103_R, MPW_104_Y, MPW_105_B, MPW_115_B, MPW_119_R, MPW_120_Y, MPW_121_B,
   MPW_123_R, MPW_124_Y, MPW_125_B, MPW_129_B, MPW_130_R, MPW_131_Y, MPW_132_B, MPW_133_R, MPW_134, MPW_135, MPW_151_R,

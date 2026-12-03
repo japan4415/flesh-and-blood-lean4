@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **578 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **573 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -621,17 +621,12 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DDD_011_Y` | DDD011 | Back for Seconds | `todo` |
 | `MPW_027_R` | MPW027 | All In | `todo` |
 | `MPW_028_B` | MPW028 | And Again... | `todo` |
-| `MPW_030_Y` | MPW030 | Drawn to the Blade | `todo` |
-| `MPW_031_B` | MPW031 | Honed for Honor | `todo` |
 | `MPW_034_R` | MPW034 | Terms of Combat | `todo` |
 | `MPW_037_Y` | MPW037 | Stand Tall | `todo` |
 | `MPW_038_B` | MPW038 | Backside of the Blade | `todo` |
 | `MPW_066_B` | MPW066 | Off Beat | `todo` |
 | `MPW_068_R` | MPW068 | Shatter the Weakpoint | `todo` |
 | `MPW_075_B` | MPW075 | A Moment's Peace | `todo` |
-| `MPW_079_Y` | MPW079 | Carve Up | `todo` |
-| `MPW_083_B` | MPW083 | Dice Up | `todo` |
-| `MPW_089_R` | MPW089 | Slice Up | `todo` |
 
 ## IAR
 
