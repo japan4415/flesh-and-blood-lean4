@@ -1868,6 +1868,7 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
       chain.links.any (fun link => link.attack == some id && link.playedFromArsenal)
   | .not_ (.sourceCounterLt .aim minimum) => decide (minimum ≤ obj.counterCount .aim)
   | .drewCardThisTurn => !base.types.contains .weapon && s.drewCardThisTurn.contains base.controller
+  | .controlledTokenThisTurn token => s.tokensControlledThisTurn.contains (base.controller, token)
   | .auraActivityThisTurn =>
     s.auraActivityThisTurn.contains base.controller && !base.types.contains .weapon &&
       ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
@@ -2059,6 +2060,10 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (condition, EffectOp.addPower amount)
     | .static_ (some condition@(.controlledPermanentCountGe _ _)) .self_ (.addDefense (.const amount)) =>
       some (condition, EffectOp.addDefense amount)
+    | .static_ (some condition@(.controlledTokenThisTurn _)) .self_ (.addDefense (.const amount)) =>
+      some (condition, EffectOp.addDefense amount)
+    | .static_ (some condition@(.controlledTokenThisTurn _)) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .allyEnteredGraveyardThisTurn) .self_ (.addDefense (.const amount)) =>
       some (.allyEnteredGraveyardThisTurn, .addDefense amount)
     | .static_ (some condition@(.and_ (.controlledPermanentCountGe _ _) (.controlledPermanentCountGe _ _)))
@@ -2191,13 +2196,16 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
     | .static_ (some condition@(.dealtArcaneDamageThisTurn _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
     | _ => none
-  if modifiers.isEmpty || obj.faceDown then []
+  if modifiers.isEmpty then []
   else
     let base := evalCharacteristics effects obj face id
     if base.abilitiesLost then []
     else
       let enabled := modifiers.filterMap fun (condition, op) =>
-        if applies base condition then some op else none
+        let functionsFaceDown := match condition with
+          | .controlledTokenThisTurn _ => true
+          | _ => false
+        if (!obj.faceDown || functionsFaceDown) && applies base condition then some op else none
       let firstId := effects.foldl (fun next effect => max next (effect.id + 1)) 0
       enabled.zipIdx.map fun (op, index) =>
         { id := firstId + index, source := id, controller := base.controller,

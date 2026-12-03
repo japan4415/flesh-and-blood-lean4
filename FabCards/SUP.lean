@@ -941,9 +941,18 @@ def SUP_199_Y : CardDef := { dramaticPause SUP_199_Y_meta 2 with status := .full
 /-- Dramatic Pause, blue. -/
 def SUP_200_B : CardDef := { dramaticPause SUP_200_B_meta 1 with status := .full }
 
+/-- No Hero Stands Alone uses Toughness history in every zone. -/
+def SUP_020_Y : CardDef :=
+  let base := { SUP_020_Y_meta with front := { SUP_020_Y_meta.front with keywords := [] } }
+  let toughness := Condition.controlledTokenThisTurn SUP_241.id
+  { WTR.draftCard base [
+    .static_ (some toughness) .self_ (.addDefense (.const 3)),
+    .static_ (some toughness) .self_ (.grantKeyword .ambush) ] with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_020_Y,
   SUP_198_R, SUP_199_Y, SUP_200_B,
   SUP_272,
   SUP_046_R, SUP_047_Y, SUP_048_B, SUP_164_R, SUP_165_Y, SUP_166_B,
