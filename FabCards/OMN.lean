@@ -78,6 +78,29 @@ def OMN_230 : CardDef :=
       .triggered .onAttack false none none { body := HVY.optionalWager (.tokens [DYN.DYN_243.id]) }]
     with status := .full }
 
+/-- Throw a Shuriken Item, paying its destruction cost for the current chain's Close Step. -/
+def shurikenAttack (base : CardDef) (abilities : List Ability) : CardDef :=
+  WTR.draftCard base (.activated .action false { resources := 1 }
+    [{ cost := .tapSource }, { cost := .destroySelfOnCombatClose }]
+    none true { body := .prim (.arenaAttack .shuriken) } :: abilities)
+
+/-- Evasive Nageboshi cannot be defended by equipment or reactions. -/
+def OMN_232_B : CardDef := { shurikenAttack OMN_232_B_meta [
+  .static_ none .self_ (.forbidDefendingTypes [.equipment, .attackReaction, .defenseReaction]) ]
+  with status := .full }
+
+/-- Razor Ring weakens the first action card that its hit hero next defends with on this chain. -/
+def OMN_233_B : CardDef :=
+  let weaken := Effect.grant (.nextMatchingDefender .defendingHero { types := [.action] })
+    (.addDefense (.const (-1))) .thisCombatChain
+  { shurikenAttack OMN_233_B_meta [.triggered .onHitHero false none none { body := weaken }]
+    with status := .full }
+
+/-- Stun Star taps the hero it hits. -/
+def OMN_234_B : CardDef := { shurikenAttack OMN_234_B_meta [
+  .triggered .onHitHero false none none { body := .prim (.tapHeroOrPermanent .defendingHero { types := [.hero] }) } ]
+  with status := .full }
+
 /-- Stinging Sprite's attack and defense triggers each declare a hero target. -/
 def stingingSprite (base : CardDef) : CardDef :=
   let effect : EffectDef :=
@@ -1061,7 +1084,7 @@ def omnCards : List CardDef :=
     OMN_152_R, OMN_153_R, OMN_154_R, OMN_241_B,
   OMN_216_R, OMN_217_B, OMN_218_Y, OMN_229_Y,
   OMN_036_B, OMN_037_B,
-  OMN_098_R, OMN_151_R, OMN_231_R, OMN_235_R,
+  OMN_098_R, OMN_151_R, OMN_231_R, OMN_232_B, OMN_233_B, OMN_234_B, OMN_235_R,
   OMN_091_R, OMN_092_R, OMN_093_R,
   OMN_245_R,
   OMN_244_Y,

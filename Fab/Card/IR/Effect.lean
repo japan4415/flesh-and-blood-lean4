@@ -482,6 +482,8 @@ inductive ExtraCost where
   | payX
   /-- Tap the source permanent to pay for its ability (CR 8.5.55). -/
   | tapSource
+  /-- Pay by creating a delayed trigger that destroys the source at combat close. -/
+  | destroySelfOnCombatClose
   /-- Tap the activating player's hero to pay for this ability (CR 8.5.55). -/
   | tapHero
   /-- Tap or untap one chosen matching permanent the activating player controls (CR 8.5.55-56). -/
@@ -572,6 +574,8 @@ inductive ModScope where
   | nextDefend (f : CardFilter)
   /-- All matching cards in the affected hero's next matching defense event. -/
   | nextDefendGroup (player : PlayerRef) (filter : CardFilter)
+  /-- The affected hero's next individual defending card that meets the filter. -/
+  | nextMatchingDefender (player : PlayerRef) (filter : CardFilter)
   /-- All cards/objects matching `f` controlled by player `p` (Forged for War, Stonewall Confidence). -/
   | allMatching (p : PlayerRef) (f : CardFilter)
   /-- Cards matching the filter regardless of their controller. -/
@@ -1319,8 +1323,8 @@ inductive Prim where
   | banishThroughFirstOtherName (p : PlayerRef)
   /-- Initiate a weapon attack using the source weapon (CR 1.4.3, 7.2). -/
   | weaponAttack
-  /-- Activate this Ally's attack ability to create an attack proxy (CR 7.2.2b). -/
-  | allyAttack
+  /-- Activate an arena source with this subtype to create an attack proxy (CR 7.2.2b). -/
+  | arenaAttack (subtype : Subtype)
   /-- Copy the chosen hero and grant owned cards the resulting hero's class until the next turn. -/
   | copyHeroUntilNextTurn (target : ObjRef)
   /-- Untap the specified player's hero (CR 8.5.56). -/
@@ -1843,6 +1847,9 @@ inductive Prim where
 deriving DecidableEq, Repr
 
 namespace Prim
+
+/-- Activate this Ally's attack ability to create an attack proxy. -/
+@[match_pattern] abbrev allyAttack : Prim := .arenaAttack .ally
 
 /-- Freeze the hero and their equipment through the beginning of the caster's next turn. -/
 abbrev freezeHeroAndEquipment (p : PlayerRef) : Prim := .freezeHero p .heroAndEquipment
@@ -2440,6 +2447,8 @@ inductive ContinuousMod where
   | forbidEquipmentDefenseOnAttack
   /-- Cards with this subtype cannot defend this attack (CR 7.3.2c). -/
   | forbidDefendingSubtype (subtype : Subtype)
+  /-- Cards with any of these types cannot defend this attack. -/
+  | forbidDefendingTypes (types : List CardType)
   /-- This card can defend only an attack with no more than this base power. -/
   | onlyDefendAttackBasePowerAtMost (maximum : Int)
   /-- Controlled attack action cards at or below this power cannot be defended from hand. -/

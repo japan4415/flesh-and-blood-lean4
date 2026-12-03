@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **523 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **519 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -303,7 +303,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_031_R` | HNT031 | Extinguish the Flames | `todo` |
 | `HNT_054` | HNT054 | Cindra, Dracai of Retribution | `todo` |
 | `HNT_055` | HNT055 | Cindra | `todo` |
-| `HNT_056` | HNT056 | Kunai of Retribution | `todo` |
 | `HNT_057_R` | HNT057 | Blood Runs Deep | `todo` |
 | `HNT_058_R` | HNT058 | Ignite | `todo` |
 | `HNT_073_B` | HNT073 | Prowess of Agility | `todo` |
@@ -556,9 +555,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_214_R` | OMN214 | Step Between | `todo` |
 | `OMN_215_Y` | OMN215 | Tempt Over | `todo` |
 | `OMN_228_B` | OMN228 | Unmake the Underlings | `todo` |
-| `OMN_232_B` | OMN232 | Evasive Nageboshi | `todo` |
-| `OMN_233_B` | OMN233 | Razor Ring | `todo` |
-| `OMN_234_B` | OMN234 | Stun Star | `todo` |
 | `OMN_237_R` | OMN237 | Settle the Bill | `todo` |
 | `OMN_238_B` | OMN238 | Beckon Steel | `todo` |
 | `OMN_246_Y` | OMN246 | Induce Panic | `todo` |

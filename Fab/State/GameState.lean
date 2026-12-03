@@ -55,6 +55,8 @@ structure ActivationPayment where
   owner : PlayerId
   /-- Whether paying for the ability requires destroying its source. -/
   destroySource : Bool
+  /-- This paid activation schedules destruction of this exact object during Close Step. -/
+  destroySourceOnCombatClose : Bool := false
   /-- Whether paying for the ability moves the source to the owner's deck bottom. -/
   bottomSource : Bool := false
   /-- Credit this player for banishing the physical source from the arena as payment. -/

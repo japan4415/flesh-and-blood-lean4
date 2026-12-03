@@ -571,6 +571,7 @@ import FabTest.ModularEquipmentMoves
 import FabTest.ExposedFrostbiteSlots
 import FabTest.ChannelIceFreeze
 import FabTest.LivePrintedCombatValues
+import FabTest.DelayedAttackCosts
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments

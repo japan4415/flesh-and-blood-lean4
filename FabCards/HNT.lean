@@ -1225,8 +1225,14 @@ def HNT_115 : CardDef :=
   { WTR.draftCard HNT_115_meta [.triggered .onDefend false none none {
     body := .grant (.player .controller) .forbidOpponentWeaponAttacks .thisTurn }] with status := .full }
 
+/-- Kunai of Retribution pays for its attack with destruction at combat close. -/
+def HNT_056 : CardDef := { WTR.draftCard HNT_056_meta [
+  .activated .action true { resources := 1 } [{ cost := .destroySelfOnCombatClose }]
+    none true { body := .prim .weaponAttack }] with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_056,
   HNT_000_B, HNT_144, HNT_145, HNT_146, HNT_147, HNT_148,
   HNT_098, HNT_099, HNT_115, HNT_168,
   HNT_261,

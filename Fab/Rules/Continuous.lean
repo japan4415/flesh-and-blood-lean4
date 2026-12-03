@@ -546,6 +546,8 @@ inductive EffectTarget where
   | nextDefend (filter : CardFilter)
   /-- Waits for the affected player to defend with one or more cards matching the filter. -/
   | nextDefendGroup (player : PlayerId) (filter : CardFilter)
+  /-- The first individual matching defender declared by the affected player. -/
+  | nextMatchingDefender (player : PlayerId) (filter : CardFilter)
   /-- Waits for one specific permanent to become a defender. -/
   | nextDefendObject (id : ObjId)
   /-- An effect on one card that follows the card when it is played. -/
@@ -583,7 +585,7 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .playTrackedCard tid => tid == id
   | .objects ids => ids.contains id
   | .player _ | .cardPlaysBy _ _ _ | .nextDefendingHeroPlay _ | .weaponAttacks _ | .nextAttackCard _ _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
-  | .nextWeaponAttack _ | .nextDefend _ | .nextDefendGroup _ _ | .nextDefendObject _ | .allAttacks _ | .attacksTargetingHero _
+  | .nextWeaponAttack _ | .nextDefend _ | .nextDefendGroup _ _ | .nextMatchingDefender _ _ | .nextDefendObject _ | .allAttacks _ | .attacksTargetingHero _
   | .allFaceUpArsenalAttacks _ | .chainAttacks | .nextHeroEndPhase _ _
   | .attackDefenders _ _ | .nextAttackWithCost _ | .attackSubtypeOrdinal _ _ | .liveAttacks _ _ => false
   | .matchingCard controller filter | .matchingControlledCard controller filter =>

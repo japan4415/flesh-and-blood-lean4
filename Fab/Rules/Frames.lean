@@ -1808,14 +1808,21 @@ def nextDefendGroupEffects (s : GameState) (player : PlayerId) (defenders : List
     (effects : List ContinuousEffect) : List ContinuousEffect :=
   effects.map fun effect =>
     if effect.waitsForNextTurn then effect else
-    let matching := match effect.target with
-      | .nextDefendGroup affected filter =>
-        if affected != player then [] else
-          defenders.filter (matchesPublicCombatCard s filter · (includeTokens := true))
-      | .nextDefendObject id => defenders.filter (· == id)
-      | _ => []
-    if matching.isEmpty then effect else
-      { effect with target := .objects matching, duration := .thisCombatChain }
+    match effect.target with
+    | .nextMatchingDefender affected filter =>
+      if affected != player then effect else
+      match defenders.find? (matchesPublicCombatCard s filter · (includeTokens := true)) with
+      | some id => { effect with target := .obj id, duration := .thisTurn }
+      | none => effect
+    | _ =>
+      let matching := match effect.target with
+        | .nextDefendGroup affected filter =>
+          if affected != player then [] else
+            defenders.filter (matchesPublicCombatCard s filter · (includeTokens := true))
+        | .nextDefendObject id => defenders.filter (· == id)
+        | _ => []
+      if matching.isEmpty then effect else
+        { effect with target := .objects matching, duration := .thisCombatChain }
 
 /-- Apply a next-defender effect to the first defending card, in declaration order (CR 7.3.2c). -/
 def nextDefendEffects (s : GameState) (p : PlayerId) (id : ObjId) (sourceLayer : Option ObjId := none) :
@@ -2996,6 +3003,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .grant (.playerActionsAndAttacks (.seated p)) mod dur
   | .grant (.nextDefendGroup .defendingHero filter) mod dur =>
     .grant (.nextDefendGroup (.seated p) filter) mod dur
+  | .grant (.nextMatchingDefender .defendingHero filter) mod dur =>
+    .grant (.nextMatchingDefender (.seated p) filter) mod dur
   | .grant (.firstAttackNextTurn .defendingHero) mod dur =>
     .grant (.firstAttackNextTurn (.seated p)) mod dur
   | .grant (.firstAttackActionNextTurn .defendingHero) mod dur =>
@@ -3704,13 +3713,12 @@ def bindHitRecipient (link : ChainLink) (trigger : PendingTrigger) : PendingTrig
     { trigger with effect := .prim (.revealHandSubset (.seated link.defender) 1 false follow) }
   | _ => trigger.bindDefendingHero link.defender
 
-/-- Collect hit triggers on the attacking weapon or Ally, including weapon hit ordinals (CR 6.6.5d). -/
+/-- Collect hit triggers on the attacking permanent, including weapon hit ordinals (CR 6.6.5d). -/
 def permanentAttackSourceHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigger × Bool) :=
   match link.attackSource with
   | some source =>
-    let chars := s.characteristics source
-    let eligible := chars.any fun face =>
-      !face.abilitiesLost && (face.types.contains .weapon || face.subtypes.contains .ally)
+    let eligible := (s.zone .combatChain).contains source &&
+      (s.characteristics source).any (!·.abilitiesLost)
     if !eligible || (s.obj? source).any (·.faceDown) then [] else
       let printed := ((s.objectFace? source).map (·.abilities)).getD []
       let abilities := printed ++ grantedAttackAbilities s source
@@ -5505,6 +5513,11 @@ def activationCounterChoices (s : GameState) (p : PlayerId) (filter : CardFilter
   candidates.filter fun id => (s.characteristics id).any (·.controller == p) &&
     (s.obj? id).any (fun obj => decide (amount ≤ obj.counterCount kind))
 
+/-- The subtype required to initiate an attack with an activated arena source. -/
+def arenaAttackSubtype? : Effect → Option Subtype
+  | .prim (.arenaAttack subtype) => some subtype
+  | _ => none
+
 /-- Read the announced ability and its payable costs from a supported activation zone (CR 1.7.4, 5.2.2). -/
 def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat)
     (target : Option ObjId) (secondTarget : Option ObjId := none) : Option ActivationPlan := do
@@ -5538,7 +5551,9 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let isTap (entry : ExtraCostSpec) : Bool := match entry.cost with
       | .tapSource | .tapHero | .setPermanentTapped .. => true
       | _ => false
-    let extra := allCosts.filter (!isTap ·)
+    let delayedDestroy : ExtraCostSpec := { cost := .destroySelfOnCombatClose }
+    let scheduleDestruction := allCosts.contains delayedDestroy
+    let extra := allCosts.filter (fun entry => !isTap entry && entry != delayedDestroy)
     let turnEquipmentFaceUp := extra == [{ cost := .turnSelfFaceUp }]
     let hiddenDestroy := condition == some .sourceEquippedFaceDown &&
       extra == [{ cost := .destroySelf }]
@@ -5563,12 +5578,12 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         (target.filter (activationCounterChoices s p filter kind amount attacking).contains).map
           fun id => (p, id, filter, kind, amount, attacking)
       else none
-    let allyAttack := effect.body == .prim .allyAttack
+    let arenaAttack := arenaAttackSubtype? effect.body
     let canContinue := s.combat.any fun chain => chain.step == .resolution
     let timely := match speed with
       | .action =>
         s.phase == .actionPhase && s.active == some p &&
-          (s.combat.isNone || (allyAttack && canContinue)) &&
+          (s.combat.isNone || (arenaAttack.isSome && canContinue)) &&
           (s.zone .stack).isEmpty && s.canTakeAction p
       | .instant => !combatResponseRestricted s p
       | .attackReaction =>
@@ -5659,7 +5674,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
           turnEquipmentFaceUp || counterPayment.isSome) ||
         !(effect.modes.isEmpty && effect.extraCosts.isEmpty) ||
         effect.body == .prim .weaponAttack ||
-        (allyAttack && (fromHand || speed != .action || !chars.subtypes.contains .ally)) then none else
+        (arenaAttack.any (fun subtype => !origin.isArena || speed != .action || !chars.subtypes.contains subtype)) ||
+        (scheduleDestruction && arenaAttack.isNone) then none else
     let effect := { effect with targets := effect.targets.map fun spec =>
       match spec.kind with
       | .cardDefendingSource _ => { spec with kind := .cardDefendingSource (some source) }
@@ -5690,18 +5706,18 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
           let (body, declared) ← activationResolution? s p effect object
           some (body, declared, [])
     let resources := cost.resources + surcharge.getD 0
-    let resources := if allyAttack then
+    let resources := if arenaAttack.isSome then
         preparedAttackActivationResources s p source (attackActivationFace? s source) (Int.ofNat resources)
       else resources
     let cost := { cost with resources }
     some (speed, limit.isSome, extraUse.map (fun grant => (grant.id, grant.abilityIndex)),
       cost, destroy, bottomSource, banishArenaSource, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
       tap, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
-      discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp, counterPayment))
+      discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp, counterPayment, scheduleDestruction))
   let (speed, tracksUsage, extraBowUse, cost, destroy, bottomSource, banishArenaSource, removeCounters, arsenalCard,
     bottomCard, goAgain, body, declared, graveyard,
     tap, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
-    discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp, counterPayment) := terms
+    discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp, counterPayment, scheduleDestruction) := terms
   let isAction := speed == .action
   let cost := { cost with resources := cost.resources + paymentResourceSurcharge s p }
   let cost := if isAction then
@@ -5715,7 +5731,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
   if cost.actionPoints ≤ pool.actionPoints && (pool.canPay cost || canPitch) then
     let payment : ActivationPayment :=
       { source, index, origin, owner := obj.owner, destroySource := destroy, bottomSource, banishArenaSource,
-        tracksTurnUsage := tracksUsage, extraBowUse,
+        tracksTurnUsage := tracksUsage, extraBowUse, destroySourceOnCombatClose := scheduleDestruction,
         removeCounters, removeDeclaredCounters := counterPayment, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
         bottomFaceDownArsenal := bottomCard.map (p, ·)
         turnEquipmentFaceUp
@@ -5990,8 +6006,10 @@ end
 def recordPaidActivationUse (s committed : GameState) (p : PlayerId) (payment : ActivationPayment) : GameState :=
   let newUses := payment.extraBowUse.toList.map fun (grant, index) => (payment.source, grant, index)
   let cannon := (s.characteristics payment.source).any (·.subtypes.contains .cannon)
+  let paid := registerDelayedEffect committed p payment.source .combatClose (.prim (.destroy .self_))
+    (if payment.destroySourceOnCombatClose then 1 else 0)
   {
-    committed with
+    paid with
     heroAbilityActivatedThisTurn := if (s.characteristics payment.source).any (·.types.contains .hero) then
       insertUnique p committed.heroAbilityActivatedThisTurn else committed.heroAbilityActivatedThisTurn
     extraBowActivationsUsed := newUses ++ committed.extraBowActivationsUsed
@@ -6008,7 +6026,7 @@ def finalizePaidActivation (s paidSource paid : GameState) (p : PlayerId) (layer
     match layer.kind with
     | .attackProxy _ _ => true
     | _ => false
-  if isAttackProxy && info.triggerEffect == some (.prim .allyAttack) then
+  if isAttackProxy && (info.triggerEffect.bind arenaAttackSubtype?).isSome then
       let attack := finishPaidPlay { paid with activatedThisTurn := uses } p layerId false none
         (dropPendingClose rest)
       if info.goAgain then
@@ -6056,10 +6074,11 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     (target : Option ObjId) (rest : List Frame) (secondTarget : Option ObjId := none) :
     Option (GameState × List Event) := do
   let plan ← activationPlan? s p source index target secondTarget
-  let attacks := plan.body == .prim .allyAttack
+  let attacks := (arenaAttackSubtype? plan.body).isSome
   let lki := if (s.obj? source).any (·.faceDown) then
     { cardId := none, name := "", owner := plan.payment.owner, controller := p }
     else captureLki s source p
+  let lki := if attacks && plan.goAgain then { lki with keywords := insertUnique .goAgain lki.keywords } else lki
   let kind := if attacks then ObjectKind.attackProxy source (some lki)
     else .layer source (some lki) index false
   let layer : Object :=
@@ -7032,12 +7051,14 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           let count := weaponAttackCounterCost? card
           let addCounters := weaponAttackAddCounterCost? card
           let tap := weaponAttackTapCost? card
-          let index ← (count.map (·.1)).or (addCounters.map (·.1)) |>.or tap
+          let delayed := weaponAttackCombatCloseCost? card
+          let index ← (count.map (·.1)).or (addCounters.map (·.1)) |>.or tap |>.or delayed
           let weapon ← s.obj? wid
           let origin ← s.locate wid
           some {
             source := wid, index, origin, owner := weapon.owner, destroySource := false
             tracksTurnUsage := false, removeCounters := count.map (·.2), isAction := true
+            destroySourceOnCombatClose := delayed.isSome
             addCounters := addCounters.map (·.2)
             tapTarget := tap.map (fun _ => (p, wid, true)) }
         let layers := payment.elim s1.layerMeta fun cost =>
