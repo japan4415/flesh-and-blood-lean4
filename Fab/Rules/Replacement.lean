@@ -191,6 +191,8 @@ structure ReplacementState where
   daggerFlick : Option DaggerFlickOutcome := none
   /-- Whether prevention can reduce this event's damage (CR 6.4.10h). -/
   damagePreventable : Bool := true
+  /-- The incoming damage was positive before applying replacements. -/
+  positiveDamageProposed : Bool := false
   /-- Deferred life changes when this is part of simultaneous damage. -/
   batch : Option DamageBatch := none
 deriving DecidableEq, Repr

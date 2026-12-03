@@ -1043,8 +1043,14 @@ def DTD_170_B : CardDef :=
 def DTD_230_B : CardDef :=
   { WTR.draftCard DTD_230_B_meta [] (some { body := .prim (.heroGroup .chooseActionCategoryNextTurn) }) with status := .full }
 
+/-- Soulbond Resolve offers Charge when it defends and can prevent the first damage of the turn. -/
+def DTD_047 : CardDef :=
+  { WTR.draftCard DTD_047_meta [
+      .triggered .onDefend false none none { body := .prim (.putHandCardIntoSoul true { countsAsCharge := true }) },
+      .static_ (some .chargedThisTurn) .self_ (.preventFirstDamageEachTurn 1 true) ] with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
-def overrides : List CardDef := [DTD_230_B, DTD_170_B,
+def overrides : List CardDef := [DTD_047, DTD_230_B, DTD_170_B,
   DTD_051_R, DTD_052_R, DTD_079_Y, DTD_110_B, DTD_202_B, DTD_203_Y, DTD_205, DTD_196_B, DTD_197_B, DTD_198_Y, DTD_216, DTD_231_B,
   DTD_107_B, DTD_108_Y,
   DTD_219_R,

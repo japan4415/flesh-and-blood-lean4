@@ -2339,6 +2339,11 @@ def damagePreventionBoard (s : GameState) (result : ReplacementState) : GameStat
       effect := .prim (.destroy .self_) : DelayedTrigger }
   { s with
     activeReplacements := keepDamageReplacements s.activeReplacements result
+    heroesWithDamageProposedThisTurn := match result.event with
+      | .damage player _ _ =>
+        if result.positiveDamageProposed then insertUnique player s.heroesWithDamageProposedThisTurn
+        else s.heroesWithDamageProposedThisTurn
+      | _ => s.heroesWithDamageProposedThisTurn
     firstDamagePreventionsThisTurn :=
       result.firstDamagePreventions.foldl (fun used source => insertUnique source used) s.firstDamagePreventionsThisTurn
     delayedTriggers := s.delayedTriggers ++ delayed
@@ -2718,8 +2723,10 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
               if only.all (· == kind) && (!combatOnly || s.isSourceAttacking source || s.isSourceDefending source) then
                 some (source, .fixedPrevent (amount + 1))
               else none
-            | .static_ none .self_ (.preventFirstDamageEachTurn (amount + 1)) =>
-              if s.firstDamagePreventionsThisTurn.contains source then none
+            | .static_ condition .self_ (.preventFirstDamageEachTurn (amount + 1) earlierDamageCounts) =>
+              if s.firstDamagePreventionsThisTurn.contains source ||
+                  (earlierDamageCounts && s.heroesWithDamageProposedThisTurn.contains p) ||
+                  !condition.all (evalCondition s p source false) then none
               else some (source, .firstDamagePrevent (amount + 1))
             | .static_ none .self_ (.preventExactDamage (amount + 1)) =>
               some (source, .exactPrevent (amount + 1))
@@ -2761,7 +2768,7 @@ def applyDamageWithPrevention (s : GameState) (target : PlayerId) (kind : Damage
   if amt = 0 then (s, [])
   else settleDamage s target kind (applyReplacementPipeline [] (activeDamageReplacements s target kind origin)
     { event := .damage target kind amt, availResources := (s.poolOf target).resources,
-      damageSource := origin, damagePreventable := preventable, daggerFlick })
+      damageSource := origin, damagePreventable := preventable, positiveDamageProposed := true, daggerFlick })
 
 /-- Prepare damage to each surviving living target, consuming one-shot source replacements in order. -/
 def prepareLivingDamage (s : GameState) (batch : DamageBatch) :
@@ -3011,7 +3018,8 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
     let resist := resistEffects s p source nextAfterQuell
     let effects := replacements ++ barriers ++ spellvoid ++ quell ++ resist
     let proposed : ReplacementState :=
-      { event := .damage p kind amount, damageSource := origin, damagePreventable := preventable, batch, daggerFlick }
+      { event := .damage p kind amount, damageSource := origin, damagePreventable := preventable,
+        positiveDamageProposed := true, batch, daggerFlick }
     let damage := applyReplacementStage .standard [] effects
       (applyReplacementStage .selfOrIdentity [] effects proposed)
     let candidates := effects.filter fun effect =>
