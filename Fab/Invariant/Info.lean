@@ -1398,7 +1398,7 @@ private theorem HiddenEquiv.controlledPermanentCount_eq {p : PlayerId} {s1 s2 : 
   have hobj (id : ObjId) : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
   simp only [controlledPermanentCount, h.playerCount, hzone, hobj, h.characteristics_eq]
 
-set_option maxHeartbeats 600000 in
+set_option maxHeartbeats 1200000 in
 private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : availableActivations s1 p = availableActivations s2 p := by
   have hz := h.arenaZones_eq
