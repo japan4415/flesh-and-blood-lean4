@@ -486,7 +486,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .replacePitchWithResources _ _ => true
   | .addPower d => d.wfBool numSlots env hasX
   | .addDefense d | .addDefenseOnNextDefend d => d.wfBool numSlots env hasX
-  | .setBaseDefense _ => true
+  | .setBaseDefense _ | .halveBaseDefenseRoundedUp => true
   | .addNames names => !names.isEmpty && names.all (!·.isEmpty)
   | .addDefenseWhileDefending _ | .addDefensePerControlledTokenWhileDefending _ => true
   | .addIntellect _ => true

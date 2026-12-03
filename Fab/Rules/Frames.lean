@@ -2067,7 +2067,8 @@ def defendingTriggerFilter? (effect : EffectDef) : Option CardFilter := do
   let [{ kind := .cardDefendingAttack attack, filter, minCount := 1, maxCount := some 1, .. }] := effect.targets | none
   if attack != .any then none else
     match effect.body with
-    | .grant (.obj (.slot 0)) (.addDefense _) .thisChainLink => some filter
+    | .grant (.obj (.slot 0)) (.addDefense _) .thisChainLink
+    | .grant (.obj (.slot 0)) .halveBaseDefenseRoundedUp .thisTurn => some filter
     | _ => none
 
 /-- Check Dagger declarations for direct flicks and optional flicks that destroy their target. -/
