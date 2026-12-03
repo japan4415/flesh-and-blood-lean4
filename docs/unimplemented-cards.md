@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **570 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **567 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -466,7 +466,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_089_R` | SUP089 | Fight Dirty | `todo` |
 | `SUP_093_B` | SUP093 | Overturn the Results | `todo` |
 | `SUP_094_Y` | SUP094 | Cheap Shot | `todo` |
-| `SUP_129_Y` | SUP129 | Challenge the Alpha | `todo` |
 | `SUP_130_R` | SUP130 | Disturb the Peace | `todo` |
 | `SUP_133_Y` | SUP133 | Smash with Big Rock | `todo` |
 | `SUP_134_Y` | SUP134 | Song of Sinew | `todo` |
@@ -533,8 +532,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_084_R` | PEN084 | Rune Snare | `todo` |
 | `PEN_085_R` | PEN085 | Rainbow Goo Trap | `todo` |
 | `PEN_086_B` | PEN086 | Courageous Crossing | `todo` |
-| `PEN_087_B` | PEN087 | Frail Swingline | `todo` |
-| `PEN_088_B` | PEN088 | Quickening Sand | `todo` |
 | `PEN_098_B` | PEN098 | Sigil of Gravespawning | `todo` |
 | `PEN_099_B` | PEN099 | Sigil of Silphidae | `todo` |
 | `PEN_111_Y` | PEN111 | Glyph Destruction Nodes | `todo` |

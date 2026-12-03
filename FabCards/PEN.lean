@@ -1,6 +1,7 @@
 module
 
 public import FabCards.PEN.Meta
+public import FabCards.OUT
 public import FabCards.MPW
 public import FabCards.DTD
 public import FabCards.WTR
@@ -724,6 +725,23 @@ def PEN_070_B : CardDef := { evoBetaBase PEN_070_B_meta .arms .arms with status 
 /-- Evo Beta Base Legs. -/
 def PEN_071_B : CardDef := { evoBetaBase PEN_071_B_meta .legs .legs with status := .full }
 
+/-- A Ranger trap creates its aura for the chosen hero and has a separate defense trigger. -/
+def trapWithTargetToken (card : CardDef) (token : CardId) (criterion : DefendCriterion)
+    (defending : EffectDef) : CardDef :=
+  WTR.draftCard card [.triggered (.onDefendAttack criterion) false none none defending]
+    (some { targets := [{ kind := .hero }], body := .prim (.createToken (.ownerOfSlot 0) token 1) })
+
+/-- Frail Swingline makes the attacker discard when their power is below base. -/
+def PEN_087_B : CardDef :=
+  { trapWithTargetToken PEN_087_B_meta OUT.OUT_235.id .attackBelowBasePower {
+    body := .prim (.discardChoice .attackingHero .any (.const 1)) } with status := .full }
+
+/-- Quickening Sand taps a chosen Hero or Ally when defending an attack with Go Again. -/
+def PEN_088_B : CardDef :=
+  { trapWithTargetToken PEN_088_B_meta WTR.WTR_225.id (.attackKeyword .goAgain) {
+    targets := [{ kind := .livingCard }]
+    body := .prim (.tapCards (.selected (.slot 0) true)) } with status := .full }
+
 /-- Spellbane Trap strengthens an arrow when played and creates a Spellbane Aegis when it defends. -/
 def spellbaneTrap (card : CardDef) (power : Int) : CardDef :=
   WTR.draftCard card [
@@ -1422,7 +1440,7 @@ def penCards : List CardDef :=
   PEN_037_R, PEN_038_Y, PEN_039_B,
   PEN_301_B,
   PEN_186_R, PEN_187_Y, PEN_188_B, PEN_193_Y,
-  PEN_089_R, PEN_090_Y, PEN_091_B, PEN_192, PEN_194_Y, PEN_195_R, PEN_196_Y, PEN_197_B,
+  PEN_087_B, PEN_088_B, PEN_089_R, PEN_090_Y, PEN_091_B, PEN_192, PEN_194_Y, PEN_195_R, PEN_196_Y, PEN_197_B,
   PEN_198_R, PEN_199_Y, PEN_200_B, PEN_216, PEN_297_R,
   PEN_068_B, PEN_069_B, PEN_070_B, PEN_071_B,
   PEN_137, PEN_138, PEN_139, PEN_140, PEN_142_R, PEN_144_R, PEN_145_Y, PEN_146_B,
