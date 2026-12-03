@@ -1193,7 +1193,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   have hactiveCard (filter : CardFilter) :
       matchingActiveAttackingCard? s1 filter = matchingActiveAttackingCard? s2 filter := by
     simp only [matchingActiveAttackingCard?, h.combat, h.visibleZones .combatChain rfl, GameState.obj?,
-      h.objects, h.characteristics_eq, (show s1.objectFace? = s2.objectFace? from funext (fun id => (h.cardDef_face id).2))]
+      h.objects, h.characteristics_eq, (show s1.objectFace? = s2.objectFace? from funext (fun id => (h.cardDef_face id).2))] <;> rfl
   have hobjectTarget (card : CardDef) (mode : Option Nat) :
       cardPlayObjectChoices s1 p card mode = cardPlayObjectChoices s2 p card mode := by
     simp only [cardPlayObjectChoices, hactiveCard, hchoices, hmatching, hliving, hs, hpermanentChoices,
@@ -1405,6 +1405,9 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   have hattackDefenders (filter : CardFilter) :
       combatDefenderChoices s1 filter = combatDefenderChoices s2 filter := by
     simp only [combatDefenderChoices, h.combat, hchain, hpublicMatch]
+  have hheroName : heroNamed s1 = heroNamed s2 := by
+    funext hero name
+    simp only [heroNamed, hheroZones, h.characteristics_eq]
   have hmatching (spec : TargetSpec) (id : ObjId) :
       matchesActivationTarget s1 p spec id = matchesActivationTarget s2 p spec id := by
     have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
@@ -1417,7 +1420,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       simp only [isFrozenAlly, h.isFrozen_eq, h.livingPermanent_eq, h.characteristics_eq]
     have hattackMatches : matchesAttackOnChainOrQueue s1 id = matchesAttackOnChainOrQueue s2 id :=
       funext (h.matchesAttackOnChainOrQueue_eq id)
-    simp only [matchesActivationTarget, hrepeated, hfrozenAlly, hattackMatches,
+    simp only [matchesActivationTarget, hheroName, hrepeated, hfrozenAlly, hattackMatches,
       h.combat, h.matchingActiveAttack_eq, hcardTarget,
       htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id,
       h.controlsDagger_eq, hdestruction, h.destructionCandidates_eq, h.livingTargetChoices_eq,

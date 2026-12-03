@@ -370,8 +370,10 @@ private theorem payActivationSourceCosts_preserves {s paid : GameState}
               exact moved.trans (queueRuleEventTriggers_preserves moved.wf moved.ownerOk moved.rollbackOk movedFromHand.2
                 (before := some s))
           · split at h
-            · split at h
-              · split at h
+            · cases hrem : payment.counterRemoval with
+              | none =>
+                simp only [hrem] at h
+                split at h
                 · cases h
                   exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
                 · rename_i kind n _
@@ -383,7 +385,9 @@ private theorem payActivationSourceCosts_preserves {s paid : GameState}
                   have hm := updateSingleObject_meta s payment.source add
                   have hperm : (updateSingleObject s payment.source add).physIds.Perm s.physIds := by rw [hp]
                   exact ⟨hw, ho, GameState.RollbackOk.preserve hrb hm.1 hm.2 hperm, hperm, hm.1⟩
-              · rename_i id kind n _
+              | some removal =>
+                obtain ⟨id, kind, n⟩ := removal
+                simp only [hrem] at h
                 split at h
                 · cases h
                   let f := fun o : Object => o.removeCounterVal kind n

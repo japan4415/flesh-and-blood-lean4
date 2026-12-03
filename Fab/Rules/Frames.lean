@@ -4802,6 +4802,10 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
       | _, _ => false
   match spec.kind with
   | .activeAttackingCard => matchingActiveAttackingCard? s spec.filter == some id
+  | .attackTargetingHeroName name =>
+    (s.combat.bind CombatChain.activeLink?).any fun link =>
+      link.targetsHero && heroNamed s link.defender name &&
+        matchingActiveAttack s link { spec with kind := .anyAttack } == some id
   | .weaponAttack | .anyAttack =>
     (s.combat.bind CombatChain.activeLink?).any fun link => matchingActiveAttack s link spec == some id
   | .attackAboveBasePower =>
@@ -4825,6 +4829,7 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
   | .dagger who offLink =>
     spec.filter == .any && controlsDagger s (evalPlayerRef s p who) id offLink
   | .hero => spec.filter == .any && (activationHeroTarget? s id).isSome
+  | .heroWithName name => spec.filter == .any && (activationHeroTarget? s id).any (heroNamed s · name)
   | .livingCard _ => (livingTargetChoices s p spec).contains id
   | .frozenAlly => isFrozenAlly s id && matchesPublicCombatCard s spec.filter id (includeTokens := true)
   | .opposingHero => spec.filter == .any && (activationHeroTarget? s id).any (· != p)
@@ -4988,7 +4993,8 @@ def activationResolution? (s : GameState) (p : PlayerId) (effect : EffectDef) (t
   | [spec], some id =>
     if spec.minCount != 1 || spec.maxCount != some 1 || !matchesActivationTarget s p spec id then none else
     let bound := match spec.kind with
-      | .hero | .opposingHero | .heroWithRepeatedCardPlay => (activationHeroTarget? s id).bind effect.body.bindHeroTarget
+      | .hero | .opposingHero | .heroWithName _ | .heroWithRepeatedCardPlay =>
+        (activationHeroTarget? s id).bind effect.body.bindHeroTarget
       | .livingCard _ =>
         (bindLivingCardTarget id (activationHeroTarget? s id) effect.body).orElse
           (fun _ => bindActivationObjectTarget spec id effect.body)
@@ -5440,12 +5446,13 @@ def availableActivations (s : GameState) (p : PlayerId) : List (ObjId × Nat × 
           | none =>
             let ids := match effect.targets with
               | [{ kind := .hero, .. }] | [{ kind := .opposingHero, .. }]
-              | [{ kind := .heroWithRepeatedCardPlay, .. }] => activationHeroTargetIds s
+              | [{ kind := .heroWithName _, .. }] | [{ kind := .heroWithRepeatedCardPlay, .. }] =>
+                activationHeroTargetIds s
               | [{ kind := .cardInZone .controller .banished, .. }] => s.zone (.player p .banished)
               | [{ kind := .cardInZone .controller .graveyard, .. }] => s.zone (.player p .graveyard)
               | [{ kind := .cardDefendingSource _, .. }] => s.zone .combatChain
               | [{ kind := .attackAboveBasePower, .. }] => attacksAboveBasePower s
-              | [{ kind := .anyAttack, .. }] =>
+              | [{ kind := .anyAttack, .. }] | [{ kind := .attackTargetingHeroName _, .. }] =>
                 ((s.combat.bind CombatChain.activeLink?).bind (·.attack)).toList
               | [{ kind := .activeAttackingCard, .. }] =>
                 ((s.combat.bind CombatChain.activeLink?).bind ChainLink.attackingCard?).toList
@@ -5460,6 +5467,12 @@ def payHandSource (s : GameState) (p : PlayerId) (source : ObjId) (banishSource 
     GameState × List Event :=
   let selected := (s.zone (.player p .hand)).filter (· == source)
   if banishSource then banishManyObjs s p false selected else discardManyObjs s p selected
+
+/-- Determine the counters paid from a declared card or the ability source. -/
+def ActivationPayment.counterRemoval (payment : ActivationPayment) : Option (ObjId × CounterKind × Nat) :=
+  let declared := payment.removeDeclaredCounters.map (fun (_, id, _, kind, amount, _) => (id, kind, amount))
+  let own := payment.removeCounters.map (fun (kind, amount) => (payment.source, kind, amount))
+  declared.or own
 
 /-- Pay the cost taken from an activation's source before returning priority (CR 5.2.2b). -/
 def payActivationSourceCosts (s : GameState) (payment : ActivationPayment) :
@@ -5502,9 +5515,7 @@ def payActivationSourceCosts (s : GameState) (payment : ActivationPayment) :
       if events.isEmpty then none else some (queueRuleEventTriggers paid events (before := some s), events)
     | _ =>
       if !payment.destroySource && !payment.bottomSource then
-        let declared := payment.removeDeclaredCounters.map (fun (_, id, _, kind, amount, _) => (id, kind, amount))
-        let own := payment.removeCounters.map (fun (kind, amount) => (payment.source, kind, amount))
-        match declared.or own with
+        match payment.counterRemoval with
         | none =>
           match payment.addCounters with
           | none => some (s, [])
@@ -5736,6 +5747,9 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     isAttackReactionActivation := plan.payment.isAttackReaction,
     isDefenseReactionActivation := plan.payment.isDefenseReaction,
     activationTarget := plan.target, activationGraveyardTargets := plan.graveyardTargets,
+    heroTarget := plan.target.bind fun (spec, target) => match spec.kind with
+      | .heroWithName _ => activationHeroTarget? s target
+      | _ => none
     activationTargetConditional := plan.payment.turnArsenalFaceUp.isSome && plan.target.isSome,
     activationPayment := some plan.payment }
   let cardCost : Option (ZoneKind × List ObjId × Nat) :=
@@ -5772,7 +5786,7 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | .dagger .. =>
         if (s.characteristics id).any (·.types.contains .weapon) then [.targetedWeapon layerId id]
         else [.targetedAttack layerId id]
-      | .hero | .opposingHero => (activationHeroTarget? s id).toList.map (.targetedHero layerId)
+      | .hero | .opposingHero | .heroWithName _ => (activationHeroTarget? s id).toList.map (.targetedHero layerId)
       | .cardInZone .controller .banished => [.targetedBanishedAction layerId id]
       | .cardInZone .controller .graveyard => [.targetedGraveyardCard layerId id]
       | .cardDefendingSource _ | .cardDefendingAttack _ => [.targetedDefendingCard layerId id]
@@ -7588,7 +7602,9 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
           if (isDefenseReactionLayer s topId && !canResolveDefenseReaction s topId info) ||
               (info.isDefenseReactionActivation && !canActivateDefenseReaction s info.controller) ||
               (!info.activationTargetConditional &&
-                !(info.activationTarget.all fun (spec, target) => matchesActivationTarget s info.controller spec target)) ||
+                !(info.activationTarget.all fun (spec, target) => match spec.kind with
+                  | .heroWithName name => info.heroTarget.any (fun p => s.turnOrder.contains p && heroNamed s p name)
+                  | _ => matchesActivationTarget s info.controller spec target)) ||
               !(info.triggerAura.all fun (player, filter, target) => (triggerAuraChoices s player filter).contains target) ||
               !(info.triggerEquipment.all fun (player, target, counter) =>
                 matchesTriggerEquipment s player target counter) ||

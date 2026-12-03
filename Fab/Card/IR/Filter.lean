@@ -213,6 +213,8 @@ inductive TargetKind where
   | hero
   /-- An opposing hero. -/
   | opposingHero
+  /-- A hero with the indicated name, including their comma-separated title. -/
+  | heroWithName (name : String)
   /-- A hero who paid for at least two plays with the same card name this turn. -/
   | heroWithRepeatedCardPlay
   /-- An attack action card on the combat chain or stack. -/
@@ -223,6 +225,8 @@ inductive TargetKind where
   | weaponAttack
   /-- The current attack regardless of whether it is made by a card, a weapon, or an ally. -/
   | anyAttack
+  /-- The active attack if it is attacking the hero with the indicated name. -/
+  | attackTargetingHeroName (name : String)
   /-- An attack on any open combat-chain link or on the stack. -/
   | attackOnChainOrQueue
   /-- An attack on the chain or stack matching an attack filter, or made by a source matching a source filter. -/
