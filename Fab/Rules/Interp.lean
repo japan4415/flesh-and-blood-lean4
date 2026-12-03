@@ -498,6 +498,10 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .compareLifeToOtherHeroes ordering =>
     let others := (allPlayers s.playerCount).filter fun p => p != ctrl && s.lifeOf p > 0
     others.all fun p => compare (s.lifeOf ctrl) (s.lifeOf p) == ordering
+  | .compareEquipmentToOtherHeroes ordering =>
+    let owned := s.controlledEquipmentCount ctrl
+    ((allPlayers s.playerCount).filter (fun player => player != ctrl && s.lifeOf player > 0)).all fun player =>
+      compare owned (s.controlledEquipmentCount player) == ordering
   | .crowdResponseThisTurn response => s.crowdResponsesThisTurn.contains (ctrl, response)
   | .sourceEquippedFaceDown => (s.equippedCardIds ctrl).contains src && (s.obj? src).any (·.faceDown)
   | .sourceInArena bound =>
@@ -6570,6 +6574,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         match pitchOne s owner id .deck with
         | none => (s, [], next)
         | some (pitched, _, events) => (pitched, events, next)
+    | .pitchTop filter reward =>
+      match (s.zone deck).head? with
+      | none => (s, [], [])
+      | some id =>
+        match pitchOne s owner id .deck with
+        | none => (s, [], [])
+        | some (pitched, current, events) =>
+          let qualifies := (pitched.objectFace? current).any (cardFaceMatches filter)
+          let follow := match reward with
+            | .crowd kind => Effect.prim (.crowdRespond (.player (.seated owner)) kind)
+            | .token token => .prim (.createToken (.seated owner) token 1)
+          (pitched, events, if qualifies then [.run ctrl src false env [follow]] else [])
     | .pitchFromPrefix count filter reward =>
       let viewed := (s.zone deck).take count
       let candidates := viewed.filter fun id =>
@@ -6607,7 +6623,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
               shuffleAfter := false, searchesDeck := false, viewedCards := some top
               arsenalEntryBonus := some (src, bonus) }
             [.chooseShuffleCards ctrl 1 eligible [] false (some choice)]
-        | .pitchFromPrefix .. | .finishPrefixPitch .. | .buryPrefix .. => []
+        | .pitchTop .. | .pitchFromPrefix .. | .finishPrefixPitch .. | .buryPrefix .. => []
       (s, [], next)
   | .lookAtHand pref =>
     let hand := s.zone (.player (evalPlayerRef s ctrl pref) .hand)
@@ -8281,6 +8297,16 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookAtDeckTop who mode =>
     cases mode with
+    | pitchTop filter reward =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · rename_i pitched current events hPitch
+          exact ⟨pitchOne_wf hwf hPitch, pitchOne_ownerOk hwf hok hPitch,
+            pitchOne_physIds hwf hPitch, pitchOne_config_rollback hPitch⟩
     | finishPrefixPitch viewed chosen filter reward =>
       unfold execPrim
       dsimp only
@@ -9480,6 +9506,16 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | _ => exact ⟨rfl, rfl, id⟩
   | lookAtDeckTop who mode =>
     cases mode with
+    | pitchTop filter reward =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · split
+        · exact ⟨rfl, rfl, id⟩
+        · rename_i pitched current events hPitch
+          have h := pitchOne_ttr hPitch
+          exact ⟨h.1, h.2.1, fun result => h.2.2 ▸ result⟩
     | finishPrefixPitch viewed chosen filter reward =>
       unfold execPrim
       dsimp only

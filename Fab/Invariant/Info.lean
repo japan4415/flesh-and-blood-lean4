@@ -1379,6 +1379,10 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   have hcardTarget (filter : CardFilter) : matchingActiveAttackingCard? s1 filter =
       matchingActiveAttackingCard? s2 filter := by
     simp only [matchingActiveAttackingCard?, h.combat, hchain, hobjects, hfaces, h.characteristics_eq]
+  have hcounterChoices (filter : CardFilter) (kind : CounterKind) (amount : Nat) (attacking : Bool) :
+      activationCounterChoices s1 p filter kind amount attacking =
+        activationCounterChoices s2 p filter kind amount attacking := by
+    simp only [activationCounterChoices, hcardTarget, hdestruction, h.characteristics_eq, hobjects]
   have hgrave : s1.zone (.player p .graveyard) = s2.zone (.player p .graveyard) :=
     h.visibleZones _ rfl
   have hgraveTarget (spec : TargetSpec) (id : ObjId) :
@@ -1574,13 +1578,13 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       hdestruction, hgraveTarget,
       h.combatResponseRestricted, canActivateDefenseReaction, h.combat, hdiscardCount,
       h.visibleZones (.player p .soul) rfl,
-      hhero, htaps, htappedChoices, hattackOwner, hcures, htokens, hcrank, h.cards, hsubcards, hprepared,
+      hhero, htaps, htappedChoices, hcounterChoices, hattackOwner, hcures, htokens, hcrank, h.cards, hsubcards, hprepared,
       GameState.equipmentActivationsDisabled, GameState.hasObjectRestriction, h.activeEffects] <;> rfl
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
     funext fun spec => funext (hgraveTarget spec)
   unfold availableActivations
   simp only [hz, hsources, hoptions, hplan, htargets, ha, hgrave, hgraveFilter, hh, hheroTargets,
-    hbanished, hchain, h.combat, h.attacksAboveBasePower, funext hcanFlick, hsubcards, htappedChoices]
+    hbanished, hchain, h.combat, h.attacksAboveBasePower, funext hcanFlick, hsubcards, htappedChoices, hcounterChoices]
 
 /-- Candidate defenders depend only on the defender’s visible zones and permissions. -/
 private theorem HiddenEquiv.defendCandidateIds_eq {p : PlayerId} {s1 s2 : GameState}

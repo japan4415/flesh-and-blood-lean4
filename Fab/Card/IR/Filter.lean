@@ -608,6 +608,8 @@ inductive Condition where
   | compareLifeToAttackingHero (ordering : Ordering)
   /-- The controller's life compares the same way to every other hero's life. -/
   | compareLifeToOtherHeroes (ordering : Ordering)
+  /-- The controller's number of equipment compares this way to each other living hero's count. -/
+  | compareEquipmentToOtherHeroes (ordering : Ordering)
   /-- The crowd has given this player the indicated response this turn (CR 8.5.57). -/
   | crowdResponseThisTurn (response : CrowdResponse)
   /-- An opposing hero is the current turn player. -/

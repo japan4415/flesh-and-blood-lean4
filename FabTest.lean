@@ -517,6 +517,7 @@ public import FabTest.PrintedAttackModifiers
 public import FabTest.ArsenalAndHitSimulations
 
 import FabTest.OwnedDaggerHit
+import FabTest.CrowdAndGuardianRecovery
 import FabTest.SteamAndBloodDebtEffects
 import FabTest.FirstKeywordAttacks
 import FabTest.PenConditionalCardEffects

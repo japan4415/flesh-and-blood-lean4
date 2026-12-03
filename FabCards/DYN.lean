@@ -1152,8 +1152,21 @@ def DYN_213 : CardDef :=
       body := .prim (.gainResource .controller (.const 1)) }]
     with status := .full }
 
+/-- Never Yield separately checks hand, life, and equipment after destroying itself. -/
+def DYN_029_B : CardDef :=
+  let equipment : CardFilter := { types := [.equipment] }
+  { WTR.draftCard DYN_029_B_meta [.triggered .onStartOfTurn false none none {
+    body := .seqL [
+      .prim (.destroy .self_),
+      .ifThen (.handCountEq 0) (.prim (.draw .controller (.const 1))) .nop,
+      .ifThen (.compareLifeToOtherHeroes .lt) (.prim (.gainLife .controller (.const 2))) .nop,
+      .ifThen (.compareEquipmentToOtherHeroes .lt)
+        (.prim (.choosePermanentCounterRemoval .controller .minusOneDefense equipment (optional := false))) .nop
+    ] } ] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_029_B,
   DYN_213,
   DYN_171,
   DYN_215_Y,

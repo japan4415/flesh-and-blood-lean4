@@ -65,6 +65,8 @@ structure ActivationPayment where
   extraBowUse : Option (Nat × Nat) := none
   /-- Counters removed from the source as an additional cost. -/
   removeCounters : Option (CounterKind × Nat) := none
+  /-- The payer, declared object, filter, counters, and whether the object must be attacking. -/
+  removeDeclaredCounters : Option (PlayerId × ObjId × CardFilter × CounterKind × Nat × Bool) := none
   /-- Whether the announced ability is an Action (CR 8.1.1). -/
   isAction : Bool := false
   /-- Player and the face-down arsenal card to expose as an activation cost. -/

@@ -654,13 +654,13 @@ private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameSt
                 · rename_i kind n _
                   cases h
                   exact updateSingleObject_turn_tournament_result s payment.source (·.addCounterVal kind n)
-              · rename_i kind n _
+              · rename_i id kind n _
                 split at h
                 · cases h
                   let remove := fun obj : Object => obj.removeCounterVal kind n
-                  let paid := updateSingleObject s payment.source remove
-                  have counted := updateSingleObject_turn_tournament_result s payment.source remove
-                  have queued := queueRuleEventTriggers_fields paid (counterRemovalEvents s payment.source kind n)
+                  let paid := updateSingleObject s id remove
+                  have counted := updateSingleObject_turn_tournament_result s id remove
+                  have queued := queueRuleEventTriggers_fields paid (counterRemovalEvents s id kind n)
                   exact ⟨queued.1.trans counted.1, queued.2.1.trans counted.2.1,
                     queued.2.2.trans counted.2.2⟩
                 · cases h

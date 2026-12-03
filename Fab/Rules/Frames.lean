@@ -3258,6 +3258,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     (deaths ++ copied ++ reveals ++ draws ++ crankProgress.2 ++ firstDamage ++ arcane.2 ++ (events.flatMap fun event =>
     let standard := match event with
     | .discarded p id => discardEventTriggers observed p id (events.contains (.discardedAtRandom p id))
+    | .crowdResponded player response =>
+      installedCardTriggers observed player (· == .onCrowdResponse response) (includeDefendingEquipment := true)
     | .pitched p id _ _ =>
       if events.any (fun
         | .moved _ newId (.player _ .deck) (.player owner .pitch) => owner == p && newId == id
@@ -5144,6 +5146,21 @@ def firstHeroActivationDiscount (s : GameState) (p : PlayerId) (source : ObjId) 
             player == p && (CardFace.containsNameWords { name } phrase)) then some amount else none
       | _ => none).sum) 0
 
+/-- Read a cost that reserves a controlled object from which to remove counters. -/
+def activationCounterCost (extra : List ExtraCostSpec) : Option (CardFilter × CounterKind × Nat × Bool) :=
+  extra.findSome? fun
+    | { cost := .removeCountersFrom filter kind amount attacking, optional := false, cond := none } =>
+      some (filter, kind, amount, attacking)
+    | _ => none
+
+/-- Public objects whose counters the activating player can spend. -/
+def activationCounterChoices (s : GameState) (p : PlayerId) (filter : CardFilter)
+    (kind : CounterKind) (amount : Nat) (attacking : Bool) : List ObjId :=
+  let candidates := if attacking then (matchingActiveAttackingCard? s filter).toList
+    else permanentDestructionChoices s p filter
+  candidates.filter fun id => (s.characteristics id).any (·.controller == p) &&
+    (s.obj? id).any (fun obj => decide (amount ≤ obj.counterCount kind))
+
 /-- Read the announced ability and its payable costs from a supported activation zone (CR 1.7.4, 5.2.2). -/
 def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat)
     (target : Option ObjId) (secondTarget : Option ObjId := none) : Option ActivationPlan := do
@@ -5197,6 +5214,11 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
           (fun id => some (id, tapped))
       | _ => none
     let usesTapChoice := (activationPermanentTapCost allCosts).isSome
+    let counterPayment := (activationCounterCost extra).bind fun (filter, kind, amount, attacking) =>
+      if extra == [{ cost := .removeCountersFrom filter kind amount attacking }] && !usesTapChoice then
+        (target.filter (activationCounterChoices s p filter kind amount attacking).contains).map
+          fun id => (p, id, filter, kind, amount, attacking)
+      else none
     let allyAttack := effect.body == .prim .allyAttack
     let canContinue := s.combat.any fun chain => chain.step == .resolution
     let timely := match speed with
@@ -5286,7 +5308,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
           chargeOther || destroy || bottomSource || banishArenaSource.isSome || canRemove ||
           addCounters.isSome || arsenalCard.isSome || bottomCard.isSome ||
           surcharge.isSome || destroyPermanents.isSome || subcard.isSome || createToken.isSome ||
-          turnEquipmentFaceUp) ||
+          turnEquipmentFaceUp || counterPayment.isSome) ||
         !(effect.modes.isEmpty && effect.extraCosts.isEmpty) ||
         effect.body == .prim .weaponAttack ||
         (allyAttack && (fromHand || speed != .action || !chars.subtypes.contains .ally)) then none else
@@ -5295,10 +5317,11 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | .cardDefendingSource _ => { spec with kind := .cardDefendingSource (some source) }
       | .otherAttackOnChainOrQueue _ => { spec with kind := .otherAttackOnChainOrQueue (some source) }
       | _ => spec }
+    let usesCostTarget := usesArsenalCost || usesSubcardCost || usesTapChoice || counterPayment.isSome
     let (body, declared, graveyard) ←
       match activationFlickTargets? effect with
       | some specs => do
-        if usesArsenalCost || usesSubcardCost || usesTapChoice then none else
+        if usesCostTarget then none else
         let (body, declared) ← activationFlickResolution? s p specs target secondTarget
         some (body, declared, [])
       | none =>
@@ -5306,16 +5329,16 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         | some (first, second) => do
           let a ← target
           let b ← secondTarget
-          if !(usesArsenalCost || usesSubcardCost || usesTapChoice) && a != b && matchesActivationGraveyardTarget s p first a &&
+          if !usesCostTarget && a != b && matchesActivationGraveyardTarget s p first a &&
               matchesActivationGraveyardTarget s p second b then
             some (.nop, none, [(first, a), (second, b)])
           else none
         | none => do
           let usesSecondTarget := (turnArsenalFaceUp && effect.targets == [{ kind := .hero }]) ||
-            ((usesSubcardCost || usesTapChoice) && !effect.targets.isEmpty)
+            ((usesSubcardCost || usesTapChoice || counterPayment.isSome) && !effect.targets.isEmpty)
           if !usesSecondTarget && secondTarget.isSome then none else
           let object := if usesSecondTarget then secondTarget
-            else if usesArsenalCost || usesSubcardCost || usesTapChoice then none else target
+            else if usesCostTarget then none else target
           let (body, declared) ← activationResolution? s p effect object
           some (body, declared, [])
     let resources := cost.resources + surcharge.getD 0
@@ -5326,11 +5349,11 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     some (speed, limit.isSome, extraUse.map (fun grant => (grant.id, grant.abilityIndex)),
       cost, destroy, bottomSource, banishArenaSource, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
       tap, banishHand, destroyPermanents, cureController, handDestination, addCounters, createToken,
-      discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp))
+      discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp, counterPayment))
   let (speed, tracksUsage, extraBowUse, cost, destroy, bottomSource, banishArenaSource, removeCounters, arsenalCard,
     bottomCard, goAgain, body, declared, graveyard,
     tap, banishHand, destroyPermanents, cureController, handDestination, addCounters, createToken,
-    discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp) := terms
+    discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp, counterPayment) := terms
   let isAction := speed == .action
   let cost := { cost with resources := cost.resources + paymentResourceSurcharge s p }
   let cost := if isAction then
@@ -5346,7 +5369,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let payment : ActivationPayment :=
       { source, index, origin, owner := obj.owner, destroySource := destroy, bottomSource, banishArenaSource,
         tracksTurnUsage := tracksUsage, extraBowUse,
-        removeCounters, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
+        removeCounters, removeDeclaredCounters := counterPayment, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
         bottomFaceDownArsenal := bottomCard.map (p, ·)
         turnEquipmentFaceUp
         isAttackReaction := speed == .attackReaction
@@ -5378,6 +5401,11 @@ def availableActivations (s : GameState) (p : PlayerId) : List (ObjId × Nat × 
               (source, index, some id, some target)
         else if let some (filter, tapped) := activationPermanentTapCost extra then
           (activationPermanentTapChoices s p filter tapped).flatMap fun id =>
+            if effect.targets.isEmpty then [(source, index, some id, none)]
+            else ((activationTargetZones s).flatMap s.zone).map fun target =>
+              (source, index, some id, some target)
+        else if let some (filter, kind, amount, attacking) := activationCounterCost extra then
+          (activationCounterChoices s p filter kind amount attacking).flatMap fun id =>
             if effect.targets.isEmpty then [(source, index, some id, none)]
             else ((activationTargetZones s).flatMap s.zone).map fun target =>
               (source, index, some id, some target)
@@ -5457,17 +5485,21 @@ def payActivationSourceCosts (s : GameState) (payment : ActivationPayment) :
       if events.isEmpty then none else some (queueRuleEventTriggers paid events (before := some s), events)
     | _ =>
       if !payment.destroySource && !payment.bottomSource then
-        match payment.removeCounters with
+        let declared := payment.removeDeclaredCounters.map (fun (_, id, _, kind, amount, _) => (id, kind, amount))
+        let own := payment.removeCounters.map (fun (kind, amount) => (payment.source, kind, amount))
+        match declared.or own with
         | none =>
           match payment.addCounters with
           | none => some (s, [])
           | some (kind, n) =>
             let paid := updateSingleObject s payment.source (·.addCounterVal kind n)
             some (paid, [])
-        | some (kind, n) =>
-          if (s.obj? payment.source).any (fun o => decide (n ≤ o.counterCount kind)) then
-            let events := counterRemovalEvents s payment.source kind n
-            let paid := updateSingleObject s payment.source (fun o => o.removeCounterVal kind n)
+        | some (id, kind, amount) =>
+          if (s.obj? id).any (fun obj => decide (amount ≤ obj.counterCount kind)) &&
+              payment.removeDeclaredCounters.all (fun (player, chosen, filter, k, n, attacking) =>
+                (activationCounterChoices s player filter k n attacking).contains chosen) then
+            let events := counterRemovalEvents s id kind amount
+            let paid := updateSingleObject s id (fun obj => obj.removeCounterVal kind amount)
             some (queueRuleEventTriggers paid events, events)
           else none
       else

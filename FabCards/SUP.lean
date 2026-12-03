@@ -1069,9 +1069,41 @@ def SUP_260_R : CardDef :=
   { WTR.draftCard SUP_260_R_meta [.static_ none .self_ (.preventLifeGain false),
     WTR.graveyardMaintenance (.named "sand") { color := some .red } ] with status := .full }
 
+/-- Tuffnut can pitch a high-power deck card to get cheered, and makes a Toughness when cheered. -/
+def tuffnut (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .activated .instant false {} [{ cost := .tapHero }] none false {
+      body := .prim (.lookAtDeckTop .controller (.pitchTop WTR.power6Filter (.crowd .cheer))) },
+    .triggered (.onCrowdResponse .cheer) false none none {
+      body := .prim (.createToken .controller SUP_241.id 1) }]
+
+/-- Tuffnut, Bumbling Hulkster. -/
+def SUP_001 : CardDef := { tuffnut SUP_001_meta with status := .full }
+
+/-- Tuffnut. -/
+def SUP_002 : CardDef := { tuffnut SUP_002_meta with status := .full }
+
+/-- Pleiades can spend a Suspense counter to sustain an Aura and creates Confidence whenever cheered. -/
+def pleiades (base : CardDef) : CardDef :=
+  let aura : CardFilter := { subtypes := [.aura] }
+  WTR.draftCard base [
+    .activated .instant false {} [{ cost := .tapHero }, { cost := .removeCountersFrom aura suspenseCounter 1 }]
+      none false {
+        body := .prim (.addCounterToControlledPermanent { aura with keywords := [.suspense] }
+          suspenseCounter 1 (optional := true)) },
+    .triggered (.onCrowdResponse .cheer) false none none {
+      body := .prim (.createToken .controller SUP_239.id 1) }]
+
+/-- Pleiades, Superstar. -/
+def SUP_009 : CardDef := { pleiades SUP_009_meta with status := .full }
+
+/-- Pleiades. -/
+def SUP_010 : CardDef := { pleiades SUP_010_meta with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_001, SUP_002, SUP_009, SUP_010,
   SUP_096_B, SUP_139_B, SUP_211, SUP_252_Y,
   SUP_265_Y,
   SUP_260_R,
