@@ -294,6 +294,7 @@ import FabTest.MistveilHeroBanishment
 import FabTest.MistveilChiPayoffs
 import FabTest.MistveilSpectralAuras
 import FabTest.MistveilSacredArts
+import FabTest.MistveilCloakedEquipment
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

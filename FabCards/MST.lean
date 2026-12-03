@@ -871,8 +871,57 @@ def MST_161_R : CardDef :=
         .grant (.nextCardPlayed { CardFilter.attackAction with nameIn := ["Crouching Tiger"] }) (.addPower (.const 3)) .thisCombatChain ] } ]
     with status := .full }
 
+/-- A Keikoi can be revealed and destroyed to prevent damage only while equipped face down. -/
+def keikoi (base : CardDef) : CardDef :=
+  WTR.draftCard base [.activated .instant false {} [{ cost := .destroySelf }] (some .sourceEquippedFaceDown)
+    false { body := .prim (.preventNextDamage .controller (.const 1) .thisTurn) } ]
+
+/-- Skycrest Keikoi. -/
+def MST_071 : CardDef := { keikoi MST_071_meta with status := .full }
+
+/-- Skybody Keikoi. -/
+def MST_072 : CardDef := { keikoi MST_072_meta with status := .full }
+
+/-- Skyhold Keikoi. -/
+def MST_073 : CardDef := { keikoi MST_073_meta with status := .full }
+
+/-- Skywalker Keikoi. -/
+def MST_074 : CardDef := { keikoi MST_074_meta with status := .full }
+
+/-- Some Cloaked equipment is destroyed at the next start phase after its ability exposes it. -/
+def destroyFaceUpAtStart : Ability :=
+  .triggered .onStartOfTurn false none none { body := .prim (.destroy .self_) }
+
+/-- Aqua Seeing Shell turns face up as its activation cost is paid. -/
+def MST_067 : CardDef :=
+  { WTR.draftCard MST_067_meta [
+    .activated .instant false { resources := 3 } [{ cost := .turnSelfFaceUp }] none false {
+      body := .prim (.draw .controller (.const 1)) },
+    destroyFaceUpAtStart ] with status := .full }
+
+/-- An Aqua reaction exposes its equipment as a cost and modifies the declared attack. -/
+def aquaReaction (base : CardDef) (mod : ContinuousMod) : CardDef :=
+  WTR.draftCard base [
+    .activated .attackReaction false { resources := 1 } [{ cost := .turnSelfFaceUp }] none false {
+      targets := [{ kind := .anyAttack }]
+      body := .grant (.obj (.slot 0)) mod .thisChainLink },
+    destroyFaceUpAtStart ]
+
+/-- Waves of Aqua Marine. -/
+def MST_069 : CardDef := { aquaReaction MST_069_meta (.addPower (.const 1)) with status := .full }
+
+/-- Aqua Laps. -/
+def MST_070 : CardDef := { aquaReaction MST_070_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Uphold Tradition can put a counter on a controlled Ward aura in the arena or on the stack. -/
+def MST_030 : CardDef :=
+  { WTR.draftCard MST_030_meta [.activated .instant false { resources := 1 } [{ cost := .turnSelfFaceUp }] none false {
+    body := .prim (.addCounterToControlledPermanent { subtypes := [.aura], requiresWard := true }
+      .plusOnePower 1 (includeStack := true)) } ] with status := .full }
+
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
+  MST_030, MST_067, MST_069, MST_070, MST_071, MST_072, MST_073, MST_074,
   MST_001, MST_002, MST_006, MST_007, MST_008_Y, MST_031_B, MST_076_B, MST_225_B,
   MST_132_B, MST_137_R, MST_138_Y, MST_139_B, MST_140_R, MST_141_Y, MST_142_B, MST_152_R, MST_153_Y, MST_154_B,
   MST_010_B, MST_032_B, MST_053_B, MST_134_R, MST_135_Y, MST_136_B, MST_159, MST_161_R,

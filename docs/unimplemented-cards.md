@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,100 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,092 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -324,20 +324,12 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_027` | MST027 | Meridian Pathway | `todo` |
 | `MST_028` | MST028 | Heirloom of Rabbit Hide | `todo` |
 | `MST_029` | MST029 | Truths Retold | `todo` |
-| `MST_030` | MST030 | Uphold Tradition | `todo` |
 | `MST_048` | MST048 | Twelve Petal Kāṣāya | `todo` |
 | `MST_049` | MST049 | Heirloom of Tiger Hide | `todo` |
 | `MST_051_R` | MST051 | Tooth and Claw | `todo` |
 | `MST_052_B` | MST052 | Shifting Winds of the Mystic Beast | `todo` |
 | `MST_066` | MST066 | Traverse the Universe | `todo` |
-| `MST_067` | MST067 | Aqua Seeing Shell | `todo` |
 | `MST_068` | MST068 | Koi Blessed Kimono | `todo` |
-| `MST_069` | MST069 | Waves of Aqua Marine | `todo` |
-| `MST_070` | MST070 | Aqua Laps | `todo` |
-| `MST_071` | MST071 | Skycrest Keikoi | `todo` |
-| `MST_072` | MST072 | Skybody Keikoi | `todo` |
-| `MST_073` | MST073 | Skyhold Keikoi | `todo` |
-| `MST_074` | MST074 | Skywalker Keikoi | `todo` |
 | `MST_075_B` | MST075 | Attune with Cosmic Vibrations | `todo` |
 | `MST_077_B` | MST077 | Levels of Enlightenment | `todo` |
 | `MST_079_B` | MST079 | Dense Blue Mist | `todo` |

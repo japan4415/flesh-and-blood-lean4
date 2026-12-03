@@ -479,6 +479,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     let others := (allPlayers s.playerCount).filter fun p => p != ctrl && s.lifeOf p > 0
     others.all fun p => compare (s.lifeOf ctrl) (s.lifeOf p) == ordering
   | .crowdResponseThisTurn response => s.crowdResponsesThisTurn.contains (ctrl, response)
+  | .sourceEquippedFaceDown => (s.equippedCardIds ctrl).contains src && (s.obj? src).any (·.faceDown)
   | .sourceInArena bound =>
     (s.locate (bound.getD src)).any fun
       | .player _ .soul => false

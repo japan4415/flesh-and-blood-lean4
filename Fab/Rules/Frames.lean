@@ -4479,6 +4479,8 @@ def controlsWeaponAttackAboveDoubleBase (s : GameState) (player : PlayerId) : Bo
 
 /-- Check supported activation requirements using the acting player’s hand and turn state (CR 5.2.2). -/
 def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Option Condition → Bool
+  | some .sourceEquippedFaceDown =>
+    (s.equippedCardIds p).contains source && (s.obj? source).any (·.faceDown)
   | none => true
   | some .weaponHitThisTurn => hasWeaponHitThisTurn s p
   | some .tookDamageThisTurn => s.tookDamage p
@@ -4603,7 +4605,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     (fun z => (s.zone z).contains source))
   let fromHand := origin == .player p .hand
   let obj ← s.obj? source
-  if obj.owner.n ≥ s.playerCount || obj.faceDown || s.isFrozen source then none else
+  if obj.owner.n ≥ s.playerCount || s.isFrozen source then none else
   let terms ← (do
     let chars ← s.characteristics source
     let (ability, extraUse) ← (activationOptions s source)[index]?
@@ -4628,6 +4630,11 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let isTap (entry : ExtraCostSpec) : Bool :=
       entry.cost == .tapSource || entry.cost == .tapHero
     let extra := allCosts.filter (!isTap ·)
+    let turnEquipmentFaceUp := extra == [{ cost := .turnSelfFaceUp }]
+    let hiddenDestroy := condition == some .sourceEquippedFaceDown &&
+      extra == [{ cost := .destroySelf }]
+    if (obj.faceDown && !(turnEquipmentFaceUp || hiddenDestroy)) ||
+        (turnEquipmentFaceUp && !activationConditionMet s p source (some .sourceEquippedFaceDown)) then none else
     let discard := allCosts == [{ cost := .discardSelf }]
     let banishHand := allCosts == [{ cost := .banishSelfFromHand }]
     let handCost := discard || banishHand
@@ -4707,7 +4714,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         !tap.all (canPayTapCost s p) ||
         !(extra.isEmpty || handCost || banishOther || discardOther || discardHandCost.isSome || banishSoulCost.isSome ||
           destroy || bottomSource || canRemove || addCounters.isSome || arsenalCard.isSome || bottomCard.isSome ||
-          surcharge.isSome || destroyPermanents.isSome || subcard.isSome || createToken.isSome) ||
+          surcharge.isSome || destroyPermanents.isSome || subcard.isSome || createToken.isSome ||
+          turnEquipmentFaceUp) ||
         !(effect.modes.isEmpty && effect.extraCosts.isEmpty) ||
         effect.body == .prim .weaponAttack ||
         (allyAttack && (fromHand || speed != .action || !chars.subtypes.contains .ally)) then none else
@@ -4747,11 +4755,11 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     some (speed, limit.isSome, extraUse.map (fun grant => (grant.id, grant.abilityIndex)),
       cost, destroy, bottomSource, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
       tap, banishHand, destroyPermanents, cureController, handDestination, addCounters, createToken,
-      discardHandCost, banishSoulCost, subcard))
+      discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp))
   let (speed, tracksUsage, extraBowUse, cost, destroy, bottomSource, removeCounters, arsenalCard,
     bottomCard, goAgain, body, declared, graveyard,
     tap, banishHand, destroyPermanents, cureController, handDestination, addCounters, createToken,
-    discardHandCost, banishSoulCost, subcard) := terms
+    discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp) := terms
   let isAction := speed == .action
   let cost := { cost with resources := cost.resources + paymentResourceSurcharge s p }
   let cost := if isAction then
@@ -4768,6 +4776,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         tracksTurnUsage := tracksUsage, extraBowUse,
         removeCounters, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
         bottomFaceDownArsenal := bottomCard.map (p, ·)
+        turnEquipmentFaceUp
         isAttackReaction := speed == .attackReaction
         isDefenseReaction := speed == .defenseReaction
         tapTarget := tap.map (p, ·), banishHandSource := banishHand, destroyPermanents
@@ -4855,6 +4864,13 @@ def payActivationSourceCosts (s : GameState) (payment : ActivationPayment) :
     let (paid, moved) ← moveObj s id deck .bottom true
     some (paid, [.moved id moved (.player p .arsenal) deck])
   | none, none =>
+    if payment.turnEquipmentFaceUp then
+      let object ← s.obj? payment.source
+      if !object.faceDown then none else
+        let card ← s.cardDefOf? payment.source
+        let paid := updateSingleObject s payment.source (fun obj => { obj with faceDown := false })
+        some (paid, [.madePublic object.owner payment.source card.id])
+    else
     match payment.origin with
     | .player p .hand =>
       let (paid, events) := payHandSource s p payment.source payment.banishHandSource
@@ -4880,7 +4896,10 @@ def payActivationSourceCosts (s : GameState) (payment : ActivationPayment) :
         let (paid, spent) ← moveRuleObj s payment.source destination position payment.bottomSource
         let destroyed := if !payment.bottomSource && paid.locate spent == some destination then
           [Event.destroyed payment.source] else []
-        let events := ruleMoveEvents s payment.source spent payment.origin destination ++ destroyed
+        let shown := if (s.obj? payment.source).any (·.faceDown) then
+          (s.cardDefOf? payment.source).toList.map (fun card => Event.madePublic payment.owner payment.source card.id)
+          else []
+        let events := shown ++ ruleMoveEvents s payment.source spent payment.origin destination ++ destroyed
         some (queueArenaDepartures s paid events, events)
 
 /-- Pay the declared effect costs atomically, including a required tap (CR 5.2.2b, 8.5.55). -/
@@ -5039,7 +5058,9 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     Option (GameState × List Event) := do
   let plan ← activationPlan? s p source index target secondTarget
   let attacks := plan.body == .prim .allyAttack
-  let lki := captureLki s source p
+  let lki := if (s.obj? source).any (·.faceDown) then
+    { cardId := none, name := "", owner := plan.payment.owner, controller := p }
+    else captureLki s source p
   let kind := if attacks then ObjectKind.attackProxy source (some lki)
     else .layer source (some lki) index false
   let layer : Object :=
