@@ -523,14 +523,28 @@ private theorem payActivationSingleHand_preserves {s s' : GameState} {p : Player
           sameBoard_preserves paidOk.wf paidOk.ownerOk paidOk.rollbackOk rfl rfl rfl rfl rfl
         exact paidOk.trans (recordedOk.trans (queueRuleEventTriggers_preserves
           recordedOk.wf recordedOk.ownerOk recordedOk.rollbackOk paid.2 (before := some s)))
-      · obtain ⟨⟨moved, current⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
-        have eq := congrArg Prod.fst (Option.some.inj h)
-        dsimp only at eq
-        subst s'
-        have before := moveObj_preserves hwf hok hrb hm
-        exact ⟨GameState.WF.congr before.wf rfl rfl rfl rfl,
-          GameState.OwnerOk.congr before.ownerOk rfl rfl,
-          before.rollbackOk, before.physIds, before.config⟩
+      · split at h
+        · obtain ⟨⟨moved, current⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
+          have eq := congrArg Prod.fst (Option.some.inj h)
+          dsimp only at eq
+          subst s'
+          have movedOk := moveObj_preserves hwf hok hrb hm
+          let paid := { moved with
+            layerMeta := moved.layerMeta.insert layerId.n { info with activationHandCard := none }
+            chargedThisTurn := p :: moved.chargedThisTurn }
+          have paidOk : StepPreserves moved paid :=
+            sameBoard_preserves movedOk.wf movedOk.ownerOk movedOk.rollbackOk rfl rfl rfl rfl rfl
+          let chargeEvents := [Event.moved id current (.player p .hand) (.player p .soul), .charged p current]
+          exact movedOk.trans (paidOk.trans (queueRuleEventTriggers_preserves
+            paidOk.wf paidOk.ownerOk paidOk.rollbackOk chargeEvents (before := some s)))
+        · obtain ⟨⟨moved, current⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
+          have eq := congrArg Prod.fst (Option.some.inj h)
+          dsimp only at eq
+          subst s'
+          have before := moveObj_preserves hwf hok hrb hm
+          exact ⟨GameState.WF.congr before.wf rfl rfl rfl rfl,
+            GameState.OwnerOk.congr before.ownerOk rfl rfl,
+            before.rollbackOk, before.physIds, before.config⟩
 
 private theorem payActivationHand_preserves {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {payment : ActivationPayment} {events : List Event}

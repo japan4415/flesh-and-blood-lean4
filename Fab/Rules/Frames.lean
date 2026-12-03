@@ -4966,6 +4966,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
   | some .cardEnteredGraveyardThisTurn => s.cardEnteredGraveyardThisTurn
   | some .allyEnteredGraveyardThisTurn => s.alliesEnteredGraveyardThisTurn.contains p
   | some .drewCardThisTurn => s.drewCardThisTurn.contains p
+  | some condition@(.opponentDrewCards _) => evalCondition s p source false condition
   | some .defenseReactionPlayedOnLink => s.defenseReactionPlayedOnLink
   | some .activeDefenderInfected =>
     (s.combat.bind CombatChain.activeLink?).any (fun link => link.targetsHero && s.isInfected link.defender)
@@ -5155,6 +5156,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let destroySelf : ExtraCostSpec := { cost := .destroySelf }
     let sacrificesSource := extra.contains destroySelf
     let otherCosts := extra.erase destroySelf
+    let chargeOther := otherCosts == [{ cost := .chargeHandCard }]
     let discardHandCost := match otherCosts with
       | [{ cost := .discardChoice filter (n + 1), optional := false, cond := none }] =>
         if !discardOther && n + 1 ≤ countMatchingInZone s p .hand filter then some (filter, n + 1) else none
@@ -5166,6 +5168,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let handDestination := if banishOtherDown then some ActivationHandDestination.banishedFaceDown
       else if banishOtherUp then some .banishedFaceUp
       else if discardOther then some .discard
+    else if chargeOther then some .charge
       else if bottomHand then some .deckBottom else none
     let sourceAttacks := s.combat.any (fun chain => chain.links.any (·.attack == some source))
     let canReserveHand := handDestination.isNone || (!(s.zone (.player p .hand)).isEmpty &&
@@ -5206,14 +5209,14 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         if n + 1 ≤ candidates.length then some (filter, n + 1) else none
       | _ => cureController.map (fun _ => (disease, 1))
     let destroy := bottomHand || extra == [destroySelf] ||
-      (sacrificesSource && (discardHandCost.isSome || destroyPermanents.isSome))
+      (sacrificesSource && (chargeOther || discardHandCost.isSome || destroyPermanents.isSome))
     if !timely || !canReserveHand || !availableGrant || chars.abilitiesLost || s.equipmentActivationsDisabled source chars ||
         (!fromHand && chars.controller != p && !effect.anyHeroMayActivate) ||
         !activationConditionMet s p source condition ||
         limit.any (fun maximum => maximum ≤ s.activatedThisTurn.count (source, index)) ||
         !tap.all (fun (id, tapped) => canPayActivationTapCost s p tapped id) ||
         !(extra.isEmpty || handCost || banishOther || discardOther || discardHandCost.isSome || banishSoulCost.isSome ||
-          destroy || bottomSource || canRemove || addCounters.isSome || arsenalCard.isSome || bottomCard.isSome ||
+          chargeOther || destroy || bottomSource || canRemove || addCounters.isSome || arsenalCard.isSome || bottomCard.isSome ||
           surcharge.isSome || destroyPermanents.isSome || subcard.isSome || createToken.isSome ||
           turnEquipmentFaceUp) ||
         !(effect.modes.isEmpty && effect.extraCosts.isEmpty) ||
@@ -5465,6 +5468,14 @@ def payActivationSingleHand (s : GameState) (p : PlayerId) (layerId : ObjId)
     let updated := { info with activationHandCard := none }
     let recorded := { paid.1 with layerMeta := paid.1.layerMeta.insert layerId.n updated }
     some (queueRuleEventTriggers recorded paid.2 (before := some s), paid.2)
+  else if destination == .charge then
+    let soul := Zone.player p .soul
+    let (charged, current) ← moveObj s selected soul .bottom false
+    let events := [Event.moved selected current hand soul, .charged p current]
+    let paid := { charged with
+      layerMeta := charged.layerMeta.insert layerId.n { info with activationHandCard := none }
+      chargedThisTurn := p :: charged.chargedThisTurn }
+    some (queueRuleEventTriggers paid events (before := some s), events)
   else
     let faceDown := destination == .banishedFaceDown
     let banished := faceDown || destination == .banishedFaceUp

@@ -178,6 +178,22 @@ def DTD_058_Y : CardDef :=
 def DTD_059_B : CardDef :=
   { MON.optionalCharge DTD_059_B_meta [.static_ (some (.chargedColorForPlay .yellow)) .self_ (.addPower (.const 1))] with status := .full }
 
+/-- V for Valor pays a resource, destroys itself, and charges to strengthen the targeted attack. -/
+def vForValor (base : CardDef) (bonus : Int) : CardDef :=
+  WTR.draftCard base [.activated .attackReaction false { resources := 1 }
+    [{ cost := .destroySelf }, { cost := .chargeHandCard }] none false {
+      targets := [{ kind := .anyAttack }]
+      body := .grant (.obj (.slot 0)) (.addPower (.const bonus)) .thisChainLink }]
+
+/-- V for Valor, red. -/
+def DTD_060_R : CardDef := { vForValor DTD_060_R_meta 3 with status := .full }
+
+/-- V for Valor, yellow. -/
+def DTD_061_Y : CardDef := { vForValor DTD_061_Y_meta 2 with status := .full }
+
+/-- V for Valor, blue. -/
+def DTD_062_B : CardDef := { vForValor DTD_062_B_meta 1 with status := .full }
+
 /-- Glaring Impact, red. -/
 def DTD_063_R : CardDef :=
   { MON.optionalCharge DTD_063_R_meta [.static_ (some (.chargedColorForPlay .yellow)) .self_ (.grantKeyword .overpower)] with status := .full }
@@ -763,8 +779,17 @@ def DTD_095_Y : CardDef := { defenderOfDaybreak DTD_095_Y_meta with status := .f
 /-- Defender of Daybreak, blue. -/
 def DTD_096_B : CardDef := { defenderOfDaybreak DTD_096_B_meta with status := .full }
 
+/-- Hold the Line prevents three damage if the attacking hero drew at least two cards this turn. -/
+def DTD_228_B : CardDef :=
+  { WTR.draftCard DTD_228_B_meta [] (some {
+      body := .ifThen (.attackingHeroDrewCards 2)
+        (.prim (.preventNextDamage .controller (.const 3) .thisTurn)) .nop })
+    with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  DTD_060_R, DTD_061_Y, DTD_062_B,
+  DTD_228_B,
   DTD_094_R, DTD_095_Y, DTD_096_B,
   DTD_046,
   DTD_105, DTD_109_R,

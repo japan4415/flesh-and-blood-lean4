@@ -778,11 +778,23 @@ private theorem payActivationSingleHand_ttr {s s' : GameState} {p : PlayerId}
         obtain ⟨ht, htn, hr⟩ := discardManyObjs_ttr p [id] s
         obtain ⟨hqt, hqtn, hqr⟩ := queueRuleEventTriggers_fields recorded paid.2 (before := some s)
         exact ⟨hqt.trans ht, hqtn.trans htn, hqr.trans hr⟩
-      · obtain ⟨⟨moved, current⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
-        have eq := congrArg Prod.fst (Option.some.inj h)
-        dsimp only at eq
-        subst s'
-        exact moveObj_turn_tournament_result (s' := moved) hm
+      · split at h
+        · obtain ⟨⟨moved, current⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
+          have eq := congrArg Prod.fst (Option.some.inj h)
+          dsimp only at eq
+          subst s'
+          let paid := { moved with
+            layerMeta := moved.layerMeta.insert layerId.n { info with activationHandCard := none }
+            chargedThisTurn := p :: moved.chargedThisTurn }
+          let chargeEvents := [Event.moved id current (.player p .hand) (.player p .soul), .charged p current]
+          obtain ⟨ht, htn, hr⟩ := moveObj_turn_tournament_result (s' := moved) hm
+          obtain ⟨hqt, hqtn, hqr⟩ := queueRuleEventTriggers_fields paid chargeEvents (before := some s)
+          exact ⟨hqt.trans ht, hqtn.trans htn, hqr.trans hr⟩
+        · obtain ⟨⟨moved, current⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
+          have eq := congrArg Prod.fst (Option.some.inj h)
+          dsimp only at eq
+          subst s'
+          exact moveObj_turn_tournament_result (s' := moved) hm
 
 private theorem payActivationHand_ttr {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {payment : ActivationPayment} {events : List Event}

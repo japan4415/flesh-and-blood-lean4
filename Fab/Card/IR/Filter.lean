@@ -520,6 +520,10 @@ inductive Condition where
   | cardEnteredGraveyardThisTurn
   /-- The controller has drawn a card this turn. -/
   | drewCardThisTurn
+  /-- The attacker on the active combat link has drawn at least this many cards this turn. -/
+  | attackingHeroDrewCards (minimum : Nat)
+  /-- A living opposing hero has drawn at least this many cards this turn. -/
+  | opponentDrewCards (minimum : Nat)
   /-- True for the source attack when its current link is at least this number. -/
   | chainLinkAtLeast (minimum : Nat)
   /-- The source card was played when at least this many links had been declared. -/

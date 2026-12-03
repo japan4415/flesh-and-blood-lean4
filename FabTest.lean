@@ -349,6 +349,7 @@ import FabTest.FrozenAndEquipmentDestruction
 import FabTest.TreasureIsland
 import FabTest.DaggerChainDamage
 import FabTest.DeclaredFrozenAllies
+import FabTest.ValorChargeActivation
 import FabTest.MixedArcaneBatch
 import FabTest.LowestLifeAttacks
 import FabTest.EquippedCountersAndFrozenAlly
