@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **759 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **756 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -376,7 +376,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_016_B` | HNT016 | Anaphylactic Shock | `todo` |
 | `HNT_030_R` | HNT030 | Defang the Dragon | `todo` |
 | `HNT_031_R` | HNT031 | Extinguish the Flames | `todo` |
-| `HNT_051_R` | HNT051 | Two Sides to the Blade | `todo` |
 | `HNT_054` | HNT054 | Cindra, Dracai of Retribution | `todo` |
 | `HNT_055` | HNT055 | Cindra | `todo` |
 | `HNT_056` | HNT056 | Kunai of Retribution | `todo` |
@@ -428,7 +427,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `AGB_004` | AGB004 | Tricorn of Saltwater Death | `todo` |
 | `AGB_005` | AGB005 | Graven Justaucorpse | `todo` |
 | `AGB_007` | AGB007 | Breakwater Undertow | `todo` |
 | `SEA_003` | SEA003 | Polly Cranka | `todo` |
@@ -758,7 +756,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_136_R` | OMN136 | Turn to Mindfire | `todo` |
 | `OMN_145_R` | OMN145 | Astral Strike | `todo` |
 | `OMN_146_R` | OMN146 | Flowstate Embodiment | `todo` |
-| `OMN_149_R` | OMN149 | Flowshard Elemental | `todo` |
 | `OMN_193_R` | OMN193 | Chromatic Refinement | `todo` |
 | `OMN_194_Y` | OMN194 | Chromatic Refinement | `todo` |
 | `OMN_195_B` | OMN195 | Chromatic Refinement | `todo` |

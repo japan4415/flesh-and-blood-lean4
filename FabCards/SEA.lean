@@ -1195,8 +1195,18 @@ def SEA_174_Y : CardDef := { chartACourse SEA_174_Y_meta 2 with status := .full 
 /-- Chart a Course, blue. -/
 def SEA_175_B : CardDef := { chartACourse SEA_175_B_meta 3 with status := .full }
 
+/-- Tricorn of Saltwater Death can discard a Watery Grave card to draw when it defends. -/
+def AGB_004 : CardDef :=
+  let watery : CardFilter := { keywords := [.wateryGrave] }
+  let draw := Effect.prim (.draw .controller (.const 1))
+  { WTR.draftCard AGB_004_meta [.triggered .onDefend false none none {
+      body := .ifThen (.zoneCountGe .controller .hand watery 1)
+        (.may (.discardChosen .controller watery watery draw .nop) .nop) .nop }]
+    with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  AGB_004,
   SEA_247, SEA_144_B, SEA_151_Y, SEA_155_R, SEA_156_R, SEA_157_R, SEA_158_R,
   SEA_172_R, SEA_173_R, SEA_174_Y, SEA_175_B,
   SEA_011_R, SEA_014_B, SEA_048_B, SEA_099_R, SEA_261_B,
