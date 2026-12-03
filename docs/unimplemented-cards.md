@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **767 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **763 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -763,10 +763,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_145_R` | OMN145 | Astral Strike | `todo` |
 | `OMN_146_R` | OMN146 | Flowstate Embodiment | `todo` |
 | `OMN_149_R` | OMN149 | Flowshard Elemental | `todo` |
-| `OMN_159_R` | OMN159 | Livewire Press | `todo` |
-| `OMN_190_R` | OMN190 | Stormshard | `todo` |
-| `OMN_191_Y` | OMN191 | Stormshatter | `todo` |
-| `OMN_192_B` | OMN192 | Stormwhirl | `todo` |
 | `OMN_193_R` | OMN193 | Chromatic Refinement | `todo` |
 | `OMN_194_Y` | OMN194 | Chromatic Refinement | `todo` |
 | `OMN_195_B` | OMN195 | Chromatic Refinement | `todo` |

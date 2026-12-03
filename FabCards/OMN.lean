@@ -938,9 +938,36 @@ def OMN_089_Y : CardDef := { arcanicCunning OMN_089_Y_meta with status := .full 
 /-- Arcanic Cunning, blue. -/
 def OMN_090_B : CardDef := { arcanicCunning OMN_090_B_meta with status := .full }
 
+/-- Livewire Press gives a Lightning attack action a four-damage trigger on hero hit. -/
+def OMN_159_R : CardDef :=
+  let lightning := { CardFilter.attackAction with supertypes := [.talent .lightning] }
+  let hit := Effect.prim (.dealDamage .physical .defendingHero (.const 4))
+  { WTR.draftCard OMN_159_R_meta [] (some {
+      targets := [{ kind := .anyAttack, filter := lightning }]
+      body := .grant (.obj (.slot 0)) (.grantTrigger .onHitHero none hit) .thisChainLink })
+    with status := .full }
+
+/-- Target a Lightning attack and optionally spend a controlled Lightning Flow in place of resources. -/
+def stormReaction (base : CardDef) (modifier : ContinuousMod) : CardDef :=
+  let lightning : CardFilter := { supertypes := [.talent .lightning] }
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .anyAttack, filter := lightning }]
+    permanentsInsteadOfResources := [(lightningFlowFilter, 1)]
+    body := .grant (.obj (.slot 0)) modifier .thisChainLink })
+
+/-- Stormshard strengthens the declared Lightning attack. -/
+def OMN_190_R : CardDef := { stormReaction OMN_190_R_meta (.addPower (.const 3)) with status := .full }
+
+/-- Stormshatter weakens the declared Lightning attack. -/
+def OMN_191_Y : CardDef := { stormReaction OMN_191_Y_meta (.addPower (.const (-3))) with status := .full }
+
+/-- Stormwhirl gives the declared Lightning attack Go Again. -/
+def OMN_192_B : CardDef := { stormReaction OMN_192_B_meta (.grantKeyword .goAgain) with status := .full }
+
 /-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
+    OMN_159_R, OMN_190_R, OMN_191_Y, OMN_192_B,
     OMN_088_R, OMN_089_Y, OMN_090_B,
     OMN_065_R, OMN_066_Y, OMN_067_B, OMN_112_R, OMN_113_Y, OMN_114_B,
     OMN_152_R, OMN_153_R, OMN_154_R, OMN_241_B,
