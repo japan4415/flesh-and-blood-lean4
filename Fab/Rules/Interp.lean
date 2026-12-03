@@ -7507,6 +7507,25 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         live.types.contains .equipment && live.controller == player
     let ids := (s.heroTargetObject? player).toList ++ armor
     (freezeObjects s ctrl src ids.eraseDups, [], [])
+  | .freezeHero _ (.equipmentItemsAndAllies remaining selected) =>
+    let groups := remaining.getD ((heroEffectOrder s ctrl).flatMap fun hero =>
+      [(hero, { types := [.equipment] }), (hero, { subtypes := [.item] }), (hero, { subtypes := [.ally] })])
+    let next := match groups with
+      | [] =>
+        [Frame.run ctrl src false env [.prim (.freezeHero .controller (.selectedEquipmentItemsAndAllies selected))]]
+      | (hero, filter) :: rest =>
+        let eligible := (freezablePermanents s).filter fun id =>
+          !selected.contains id &&
+            (s.characteristics id).any (·.controller == hero) && matchesPublicCombatCard s filter id false true
+        let continueWith (ids : List ObjId) :=
+          Effect.prim (.freezeHero .controller (.equipmentItemsAndAllies (some rest) ids))
+        let options := (eligible.map (fun id => continueWith (id :: selected))) ++ [continueWith selected]
+        if eligible.isEmpty then [.run ctrl src false env options]
+        else [.chooseModal ctrl src false env options]
+    (s, [], next)
+  | .freezeHero _ (.selectedEquipmentItemsAndAllies selected) =>
+    let eligible := freezablePermanents s
+    (freezeObjects s ctrl src ((selected.filter eligible.contains).reverse.eraseDups), [], [])
   | .freezeChosenCard _ .declaredAllies _ =>
     let announced := ((s.layerMeta.get? src.n).map (·.playLivingTargets)).getD []
     let legal := announced.filter fun id =>

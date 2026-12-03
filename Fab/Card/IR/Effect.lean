@@ -1291,6 +1291,11 @@ inductive HeroFreezeScope where
   | heroAndEquipment
   /-- Freeze only the hero until the start of their own next turn. -/
   | heroUntilOwnTurn
+  /-- Choose up to one equipment, item, and Ally per living hero. -/
+  | equipmentItemsAndAllies (remaining : Option (List (PlayerId × CardFilter)) := none)
+      (selected : List ObjId := [])
+  /-- Freeze the complete set chosen by the effect controller. -/
+  | selectedEquipmentItemsAndAllies (selected : List ObjId)
 deriving DecidableEq, Repr
 
 /-- Follow-up after sampling random cards from a hero's hand. -/

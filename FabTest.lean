@@ -628,6 +628,7 @@ import FabTest.GiveAndTake
 import FabTest.MaskOfMaliciousManifestations
 import FabTest.Hurl
 import FabTest.UnityEarthLightning
+import FabTest.NorthernWinds
 
 /-!
 # FabTest
