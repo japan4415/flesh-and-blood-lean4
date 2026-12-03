@@ -2950,6 +2950,7 @@ def publicConcealCandidates (s : GameState) (ctrl : PlayerId) (choice : PublicCo
     List ObjId :=
   match choice.scope with
   | .banished player => matchingBanishedCards s (evalPlayerRef s ctrl player) choice.filter
+  | .anyBanished => (allPlayers s.playerCount).flatMap fun player => matchingBanishedCards s player choice.filter
   | .graveyard player =>
     let owners := player.map (fun ref => [evalPlayerRef s ctrl ref]) |>.getD (allPlayers s.playerCount)
     (owners.flatMap s.faceUpGraveyardContents).filter fun id =>
@@ -3535,6 +3536,17 @@ def wagerPrizeEffect (s : GameState) (winner other : PlayerId) : WagerPrize → 
     if choices.isEmpty then .nop
     else .chooseOneL
       (.nop :: choices.map fun id => .prim (.equipFromGraveyard (.declared id)))
+
+/-- Check whether this exact public object is still an awakenable Figment controlled by this hero. -/
+def canAwakenFigment (s : GameState) (player : PlayerId) (id : ObjId) : Bool :=
+  (s.locate id).any Zone.isArena &&
+    (s.obj? id).any (fun obj => obj.kind.isCard && !obj.faceDown && obj.faceState == .front) &&
+    (s.characteristics id).any (fun card => card.controller == player && card.subtypes.contains .figment) &&
+    (s.cardDefOf? id).any (·.back.isSome)
+
+/-- Flip a Figment without changing its physical object or counters. -/
+def awakenFigment (object : Object) : Object :=
+  { object with faceState := .back, life := none }
 
 /-- Match public materials controlled by the resolver, including physical cards and tokens. -/
 def transformationChoices (s : GameState) (player : PlayerId) (filter : CardFilter) : List ObjId :=
@@ -5309,6 +5321,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         let reward := Effect.grant (.obj (.declared host)) (.addPower (.const power)) .thisTurn
         (transformed, List.replicate count (.tokenCreated ctrl ctrl result) ++ events,
           [.run ctrl src false env [reward]])
+  | .transform (.awaken target) =>
+    match (evalObjRef src target).filter (canAwakenFigment s ctrl) with
+    | some id => (updateSingleObject s id awakenFigment, [.awakened ctrl id], [])
+    | none => (s, [], [])
   | .transform (.invocation filter target) =>
     match evalObjRef src target with
     | none => (s, [], [])
@@ -5585,7 +5601,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let candidates := (zones.flatMap s.zone).filter fun id =>
       (s.obj? id).any (fun obj => !obj.faceDown) &&
         (s.characteristics id).any (fun chars =>
-          chars.controller == player && chars.types.any (fun type => type != .hero) &&
+          chars.controller == player && !chars.types.contains .hero &&
             (s.objectFace? id).any (fun base => cardFaceMatches filter { base with
               name := chars.name, splitNames := chars.names, supertypes := chars.supertypes, types := chars.types,
               subtypes := chars.subtypes, keywords := chars.keywords, color := chars.color,
@@ -7628,6 +7644,16 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         | some outcome =>
           obtain ⟨state, host, count, events⟩ := outcome
           exact performTokenTransformation_inv hwf hok chosen
+    | awaken target =>
+      simp only [execPrim]
+      cases (evalObjRef src target).filter (canAwakenFigment s ctrl) with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some id =>
+        have hm := updateSingleObject_meta s id awakenFigment
+        exact ⟨updateSingleObject_wf hwf id _, updateSingleObject_ownerOk hok id (fun _ => rfl),
+          by
+            change (updateSingleObject s id awakenFigment).physIds.Perm s.physIds
+            rw [updateSingleObject_physIds s id (f := awakenFigment) (fun _ => rfl)], hm.1, hm.2⟩
     | invocation filter target =>
       unfold execPrim
       dsimp only
@@ -8863,6 +8889,13 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           obtain ⟨state, host, count, events⟩ := outcome
           obtain ⟨ht, htn, hr⟩ := performTokenTransformation_ttr chosen
           exact ⟨ht, htn, fun noneResult => hr ▸ noneResult⟩
+    | awaken target =>
+      simp only [execPrim]
+      cases (evalObjRef src target).filter (canAwakenFigment s ctrl) with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some id =>
+        obtain ⟨turn, tournament, result⟩ := updateTransformationObject_ttr s id awakenFigment
+        exact ⟨turn, tournament, fun h => result ▸ h⟩
     | invocation filter target =>
       unfold execPrim
       dsimp only
@@ -9813,6 +9846,12 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | _, _ => s
   | .untilStartOfNextTurn, _ =>
     match scope, mod with
+    | .allOpposingMatchingCards filter, .addPower amount =>
+      let effect : ContinuousEffect :=
+        { id := s.nextTimestamp, source := src, controller := ctrl
+          target := .matchingOpposingCards ctrl filter, op := .addPower (evalNumExpr s ctrl env amount (some src))
+          duration := .untilStartOfNextTurn, timestamp := ⟨s.nextTimestamp⟩ }
+      { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
     | .player player, .cantPitchColor color =>
       let effect : ContinuousEffect := {
         id := s.nextTimestamp, source := src, controller := ctrl
@@ -10087,6 +10126,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           else .matchingCard controller filter
         | .allMatching player filter, _ => .matchingCard (evalPlayerRef s ctrl player) filter
         | .allMatchingCards filter, _ => .matchingAllCards filter
+        | .allOpposingMatchingCards filter, _ => .matchingOpposingCards ctrl filter
         | .allOwnedMatchingCards owner filter, _ => .matchingOwnedCard (evalPlayerRef s ctrl owner) filter
         | .paidAttack id, _ => .obj id
         | .obj (.declared id), .addPower _ =>

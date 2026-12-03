@@ -779,6 +779,80 @@ def DTD_095_Y : CardDef := { defenderOfDaybreak DTD_095_Y_meta with status := .f
 /-- Defender of Daybreak, blue. -/
 def DTD_096_B : CardDef := { defenderOfDaybreak DTD_096_B_meta with status := .full }
 
+/-- Prism searches for a Figment when a Herald enters her Soul during an action phase and can awaken one. -/
+def prismAwakening (base : CardDef) : CardDef :=
+  let figment : CardFilter := { subtypes := [.figment] }
+  let search := Effect.prim (.searchDeck .controller figment (some 1) .arena false none)
+  WTR.draftCard base [
+    .triggered (.onMatchingCardEnteredSoul { nameContains := some "Herald" } true) false none none {
+      body := .may search .nop },
+    .activated .instant true { resources := 2 } [{ cost := .banishCardsFromSoul 1 }] none false {
+      targets := [{ kind := .permanent .controller, filter := figment }]
+      body := .prim (.transform (.awaken (.slot 0))) }]
+
+/-- Prism, Awakener of Sol. -/
+def DTD_001 : CardDef := { prismAwakening DTD_001_meta with status := .full }
+
+/-- Prism, Advent of Thrones. -/
+def DTD_002 : CardDef := { prismAwakening DTD_002_meta with status := .full }
+
+/-- Install the front's entry ability and the Angel's attack and optional Soul payment on its back. -/
+def figmentAngel (base : CardDef) (entry : EffectDef) (reward : EffectDef) : CardDef :=
+  let payment := Effect.banishChosen .controller .soul true .any reward.body .nop
+  let angel := base.back.map fun face => { face with abilities := [
+    .activated .action true { resources := 2, actionPoints := 1 } [] none false { body := .prim .allyAttack },
+    .triggered .onAttack false none none { reward with body := payment }] }
+  { WTR.draftCard base [.triggered .onEnterArena false none none entry] with back := angel }
+
+/-- Figment of Erudition places a Ponder. Suraya can banish Soul to draw twice. -/
+def DTD_005_Y : CardDef :=
+  { figmentAngel DTD_005_Y_meta { body := .prim (.createToken .controller DYN.DYN_244.id 1) }
+    { body := .prim (.draw .controller (.const 2)) } with status := .full }
+
+/-- Choose one face-up banished card to conceal, optionally. -/
+def archangelConceal (optional : Bool) : Effect :=
+  .prim (.concealPublicCards (.choose { scope := .anyBanished, optional }))
+
+/-- Figment of Judgment and Themis can turn a banished card face down. -/
+def DTD_006_Y : CardDef :=
+  { figmentAngel DTD_006_Y_meta { body := archangelConceal true } { body := archangelConceal false } with status := .full }
+
+/-- Figment of Protection makes a Spectral Shield, and Aegis can make two when they attack. -/
+def DTD_007_Y : CardDef :=
+  let token := FabCards.MON.Meta.MON_104_meta.id
+  { figmentAngel DTD_007_Y_meta { body := .prim (.createToken .controller token 1) }
+    { body := .prim (.createToken .controller token 2) } with status := .full }
+
+/-- Figment of Ravages and Sekem deal arcane damage to a declared hero or Ally. -/
+def DTD_008_Y : CardDef :=
+  let arcane (amount : Nat) : EffectDef :=
+    { targets := [{ kind := .livingCard }], body := .prim (.dealDamageToLiving .arcane (.slot 0) (.const amount)) }
+  { figmentAngel DTD_008_Y_meta (arcane 1) (arcane 2) with status := .full }
+
+/-- Figment of Rebirth can recover a yellow action. Avalon can recover any yellow card. -/
+def DTD_009_Y : CardDef :=
+  let action : CardFilter := { color := some .yellow, types := [.action] }
+  let yellow : CardFilter := { color := some .yellow }
+  { figmentAngel DTD_009_Y_meta { body := .prim (.putGraveyardCardOnDeck .controller action) }
+    { body := .prim (.putGraveyardCardOnDeck .controller yellow (mayDecline := false)) } with status := .full }
+
+/-- Figment of Tenacity gives the next attack Dominate. Metis can give it to all controlled attacks. -/
+def DTD_010_Y : CardDef :=
+  { figmentAngel DTD_010_Y_meta
+    { body := .grant (.nextAttack .any) (.grantKeyword .dominate) .thisTurn }
+    { body := .grant (.liveAttacks .any) (.grantKeyword .dominate) .thisTurn } with status := .full }
+
+/-- Figment of Triumph and Victoria weaken opposing attack action cards. -/
+def DTD_011_Y : CardDef :=
+  let weaken (duration : Duration) : Effect :=
+    .grant (.allOpposingMatchingCards .attackAction) (.addPower (.const (-1))) duration
+  { figmentAngel DTD_011_Y_meta { body := weaken .thisTurn } { body := weaken .untilStartOfNextTurn } with status := .full }
+
+/-- Figment of War makes Courage. Bellona can strengthen every controlled Angel. -/
+def DTD_012_Y : CardDef :=
+  { figmentAngel DTD_012_Y_meta { body := .prim (.createToken .controller DTD_232.id 1) }
+    { body := .prim (.addCounterToControlledPermanent { subtypes := [.angel] } .plusOnePower 1 (every := true)) } with status := .full }
+
 /-- Radiant equipment can banish itself and one card in its controller's Soul for a prevention shield. -/
 def radiantEquipment (base : CardDef) : CardDef :=
   WTR.draftCard base [.activated .instant false {} [{ cost := .banishSelf }, { cost := .banishCardsFromSoul 1 }]
@@ -834,6 +908,8 @@ def DTD_228_B : CardDef :=
 
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  DTD_001, DTD_002, DTD_005_Y, DTD_006_Y, DTD_007_Y, DTD_008_Y,
+  DTD_009_Y, DTD_010_Y, DTD_011_Y, DTD_012_Y,
   DTD_075, DTD_076, DTD_077, DTD_078, DTD_136,
   DTD_053_Y, DTD_210, DTD_217,
   DTD_060_R, DTD_061_Y, DTD_062_B,

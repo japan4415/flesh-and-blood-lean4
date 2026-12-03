@@ -1501,6 +1501,10 @@ def bindLivingCardTarget (target : ObjId) (hero : Option PlayerId) : Effect → 
     return .may granted otherwise
   | .mayTapPermanent filter reward =>
     (bindLivingCardTarget target hero reward).map (.mayTapPermanent filter)
+  | .banishChosen player zone optional classify yes no eligible => do
+    let ifBanished ← bindLivingCardTarget target hero yes
+    let otherwise ← bindLivingCardTarget target hero no
+    return .banishChosen player zone optional classify ifBanished otherwise eligible
   | .seq effects => (bindLivingCardTargetList target hero effects).map .seq
   | .bindNumber slot value body => (bindLivingCardTarget target hero body).map (.bindNumber slot value)
   | .prim (.destroy .self_) => some (.prim (.destroy .self_))
@@ -1545,6 +1549,8 @@ def bindCombatCardTarget (target : Option ObjId) (attack : Bool) : Effect → Ef
     (target.map fun id => Effect.prim (.transform (.targetedToken filter card (.declared id) power))).getD .nop
   | .prim (.transform (.invocation filter (.slot 0))) =>
     (target.map fun id => Effect.prim (.transform (.invocation filter (.declared id)))).getD .nop
+  | .prim (.transform (.awaken (.slot 0))) =>
+    (target.map fun id => Effect.prim (.transform (.awaken (.declared id)))).getD .nop
   | .prim (.removeSteamCountersAndDamage (.slot 0)) =>
     (target.map fun id => Effect.prim (.removeSteamCountersAndDamage (.declared id))).getD .nop
   | .prim (.addCounter (.slot 0) counter amount) =>
@@ -1635,7 +1641,7 @@ def resolvedPermanentController (s : GameState) (layerId : ObjId) (info : LayerI
     let permanent := (s.cardDefOf? layerId).any fun c =>
       c.front.hasSubtype .aura || c.front.hasSubtype .item ||
         c.front.hasSubtype .landmark || c.front.hasSubtype .ally ||
-        c.front.hasSubtype .ash || c.front.hasSubtype .invocation
+        c.front.hasSubtype .ash || c.front.hasSubtype .invocation || c.front.hasSubtype .figment
     if permanent then some info.controller else none
 
 /-- Check printed, declared, or newly acquired Go Again at layer resolution (CR 5.3.5, 8.3.5). -/
@@ -3313,7 +3319,14 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       | none => []
     | .moved _ id _ (.player owner .soul) =>
       if (s.obj? id).any (·.kind.isCard) then
-        installedCardTriggers s owner (· == .onCardEnteredSoul)
+        installedCardTriggers s owner fun
+          | .onCardEnteredSoul => true
+          | .onMatchingCardEnteredSoul filter actionPhaseOnly =>
+            (!actionPhaseOnly || s.phase == .actionPhase) &&
+              (s.characteristics id).any fun card =>
+                (s.objectFace? id).any fun face =>
+                  cardFaceMatches filter { face with name := card.name, splitNames := card.names }
+          | _ => false
       else []
     | .moved _ id origin (.player owner .arsenal) =>
       let loaded := if origin == .player owner .deck &&
@@ -4903,6 +4916,10 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
     | _ => none
   | .prim (.tapCards (.selected (.slot 0) tapped)) =>
     some (.prim (.tapCards (.selected (.declared id) tapped)))
+  | .prim (.transform (.awaken (.slot 0))) =>
+    match spec.kind with
+    | .permanent _ => some (.prim (.transform (.awaken (.declared id))))
+    | _ => none
   | .prim (.transform (.targetedToken filter card (.slot 0) power)) =>
     match spec.kind with
     | .permanent _ => some (.prim (.transform (.targetedToken filter card (.declared id) power)))

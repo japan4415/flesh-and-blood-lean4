@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **728 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **717 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -122,18 +122,8 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `DTD_001` | DTD001 | Prism, Awakener of Sol | `todo` |
-| `DTD_002` | DTD002 | Prism, Advent of Thrones | `todo` |
 | `DTD_003` | DTD003 | Luminaris, Celestial Fury | `todo` |
 | `DTD_004` | DTD004 | Empyrean Rapture | `todo` |
-| `DTD_005_Y` | DTD005 | Figment of Erudition | `todo` |
-| `DTD_006_Y` | DTD006 | Figment of Judgment | `todo` |
-| `DTD_007_Y` | DTD007 | Figment of Protection | `todo` |
-| `DTD_008_Y` | DTD008 | Figment of Ravages | `todo` |
-| `DTD_009_Y` | DTD009 | Figment of Rebirth | `todo` |
-| `DTD_010_Y` | DTD010 | Figment of Tenacity | `todo` |
-| `DTD_011_Y` | DTD011 | Figment of Triumph | `todo` |
-| `DTD_012_Y` | DTD012 | Figment of War | `todo` |
 | `DTD_047` | DTD047 | Soulbond Resolve | `todo` |
 | `DTD_051_R` | DTD051 | Beckoning Light | `todo` |
 | `DTD_052_R` | DTD052 | Spirit of War | `todo` |
@@ -563,7 +553,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_260_R` | SUP260 | Parched Terrain | `todo` |
 | `SUP_263_Y` | SUP263 | Channel the Tranquil Domain | `todo` |
 | `SUP_264_R` | SUP264 | Light Up the Leaves | `todo` |
-| `SUP_265_Y` | SUP265 | Angelic Attendant | `todo` |
 | `SUP_266_Y` | SUP266 | Battlefield Beacon | `todo` |
 | `SUP_267_Y` | SUP267 | Gallow, End of the Line | `todo` |
 | `SUP_268_B` | SUP268 | Catch of the Day | `todo` |

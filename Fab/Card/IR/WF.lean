@@ -73,7 +73,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .nextDefend _ => true
   | .nextDefendGroup who _ => who.wfBool numSlots
   | .allMatching p _ => p.wfBool numSlots
-  | .allMatchingCards _ => true
+  | .allMatchingCards _ | .allOpposingMatchingCards _ => true
   | .allOwnedMatchingCards p _ => p.wfBool numSlots
   | .arenaObjectsOfType p _ => p.wfBool numSlots
   | .hero p | .player p => p.wfBool numSlots
@@ -195,6 +195,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .concealPublicCards (.choose choice selected) =>
     let validScope := match choice.scope with
       | .banished player => player.wfBool numSlots
+      | .anyBanished => true
       | .graveyard player => player.all (·.wfBool numSlots)
       | .equippedCloaked player => player.wfBool numSlots
     validScope && decide (0 < choice.limit) && selected.isEmpty
@@ -226,7 +227,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .openBoosters _ => true
   | .transform (.chooseTokens _ _ _) | .copyFirstDestroyedDiseasesThisTurn => true
   | .transform (.selectedToken _ _ _ _) => false
-  | .transform (.invocation _ target) | .transform (.targetedToken _ _ target _) => target.wfBool numSlots env
+  | .transform (.invocation _ target) | .transform (.targetedToken _ _ target _)
+  | .transform (.awaken target) => target.wfBool numSlots env
   | .createToken p _ _ _ _
   | .attackHitReward (.createToken p _)
   | .attackHitReward (.gainLife p)
