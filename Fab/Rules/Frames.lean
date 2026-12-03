@@ -2926,6 +2926,11 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | .countersEmptied source kind => emptiedCounterTriggers s (.countersEmptied source kind)
     | .tokenCreated creator _ card => mentorArsenalTriggers s creator false (· == .onCreateToken card)
     | .attackWonFirstWager player _ => installedCardTriggers s player (· == .onControlledAttackFirstWagerWin)
+    | .wagered player attack =>
+      let controller := ((s.combat.bind CombatChain.activeLink?).bind fun link =>
+        (link.attackSource.or link.attack).bind s.characteristics).map (·.controller) |>.getD player
+      (installedCardTriggers s controller (· == .onControlledAttackWagers)).map fun (trigger, once) =>
+        ({ trigger with effect := trigger.effect.bindPlayedAttack attack }, once)
     | other => if suppressed then [] else hitTriggers other
     (before.map (fun prior => leavingArenaTriggers prior event ++ destructionEventTriggers prior event ++
       controlledDestructionTriggers prior s events event)).getD [] ++
@@ -4313,6 +4318,8 @@ def activationGraveyardResolution (s : GameState) (p : PlayerId)
 
 /-- Bind the attack or weapon referenced in a supported activated modifier. -/
 def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Option Effect
+  | .prim (.wager (.slot 0) prize) =>
+    if spec.kind == .weaponAttack then some (.prim (.wager (.declared id) prize)) else none
   | .grant (.obj (.slot 0)) modifier@(.grantTrigger .onHitHero _ _ _) .thisTurn =>
     match spec.kind with
     | .weapon _ | .anyWeapon => some (.grant (.obj (.declared id)) modifier .thisTurn)

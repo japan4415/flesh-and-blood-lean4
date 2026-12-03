@@ -2670,7 +2670,7 @@ def wagerAttack? (s : GameState) (source : ObjId) (reference : ObjRef) : Option 
     | .declared target => attack == target
     | _ => false
   if qualifies && chain.step != .resolution && chain.step != .damage &&
-      (s.zone .combatChain).contains attack && s.turnOrder.contains link.defender then
+      (s.zone .combatChain).contains attack && link.targetsHero && s.turnOrder.contains link.defender then
     some (chain, link, attack)
   else none
 
@@ -2683,6 +2683,8 @@ def wagerPrizeEffect (winner other : PlayerId) : WagerPrize → Effect
       .prim (.discardChoice (.seated other) .any (.const 1))]
   | .loseLife amount => .prim (.loseLife (.seated winner) (.const amount))
   | .discard => .prim (.discardChoice (.seated winner) .any (.const 1))
+  | .destroyOwnArsenal => .prim (.destroyOneArsenal (.seated winner))
+  | .nextEndPhaseIntellect => .grant (.hero (.seated winner)) (.addIntellect 1) .nextEndPhase
 
 /-- Public Disease objects that can be selected by a Cure effect, in clockwise order. -/
 def cureCandidates (s : GameState) (ctrl : PlayerId) (scope : CureScope) :
@@ -5232,7 +5234,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let first := attackWinner.filter (fun _ => !s.attacksWithWagerWinThisTurn.contains attack)
       let history := if first.isSome then attack :: s.attacksWithWagerWinThisTurn else s.attacksWithWagerWinThisTurn
       let events := Event.wagerWon winner attack :: first.toList.map (fun player => .attackWonFirstWager player attack)
-      ({ s with attacksWithWagerWinThisTurn := history }, events, [.run ctrl src false [] [wagerPrizeEffect winner other prize]])
+      let chooser := if prize == .destroyOwnArsenal then winner else ctrl
+      ({ s with attacksWithWagerWinThisTurn := history }, events,
+        [.run chooser src false [] [wagerPrizeEffect winner other prize]])
     else (s, [], [])
   | .sharpenControlled filter =>
     let effects := (permanentDestructionChoices s ctrl filter).map fun id =>
