@@ -4811,11 +4811,14 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       definition.front.cost.map fun asset =>
         asset.resources + definition.front.xCostFactor * updatedInfo.variableResources.getD 0
     else none
+  let activeLink := (s.combat.bind CombatChain.activeLink?).map (·.linkId)
   let (firing, waiting) := s.delayedTriggers.partition fun trigger =>
     trigger.controller == p &&
       match trigger.watch with
       | .nextActionCardThisTurn turn minCost =>
         turn == s.turn && paidActionCost.any (fun cost => decide (minCost ≤ cost))
+      | .nextInstantCardThisLink turn link _ =>
+        turn == s.turn && activeLink == some link && face.any (·.types.contains .instant)
       | .nextTalentFusionThisTurn turn talent =>
         turn == s.turn && updatedInfo.fusedTalents.contains talent
       | .nextBanishedCardThisTurn turn filter =>
@@ -4828,9 +4831,13 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     | _ => false
     else []
   let delayed := (firing ++ recurring).map fun trigger =>
+    let auraTarget : Option (Option PlayerId × TargetSpec) := match trigger.watch with
+      | .nextInstantCardThisLink _ _ (some filter) =>
+        some (none, { kind := .anyAura, filter := filter })
+      | _ => none
     ({ id := trigger.id, source := trigger.source
        sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
-       controller := trigger.controller, effect := trigger.effect : PendingTrigger }, false)
+       controller := trigger.controller, effect := trigger.effect, auraTarget := auraTarget : PendingTrigger }, false)
   let newTriggers := playedCardTriggers s layerId p fromArsenal ++
     (variablePaymentTrigger s p layerId fromArsenal).toList ++ arenaAttackPlayTriggers s layerId p
   let attackReaction := card.any (fun definition => definition.front.hasType .attackReaction)
@@ -8287,7 +8294,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         | .boostThisTurn turn | .nextAttackActionHitThisTurn turn | .suppressNextAttackActionHitThisTurn turn
         | .attackHitThisTurn turn _
         | .heroDamagedByAttackThisTurn turn | .weaponAttackThisTurn turn | .attackMarkedHeroThisTurn turn _
-        | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _
+        | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _ | .nextInstantCardThisLink turn _ _
         | .nextTalentFusionThisTurn turn _ | .nextHeroArcaneDamageThisTurn turn _
         | .randomDiscardForRevealThisTurn turn _ | .nextBoostBanishThisTurn turn _
         | .contractCompletedThisTurn turn _ | .firstDiseaseDestructionThisTurn turn => turn != s.turn

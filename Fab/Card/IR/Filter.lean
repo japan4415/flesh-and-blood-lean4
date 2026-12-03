@@ -191,6 +191,8 @@ structure CardFilter where
   minCost : Option Nat := none
   /-- Maximum printed or effective resource cost (inclusive). -/
   maxCost : Option Nat := none
+  /-- Let tokens match independently of the maximum resource cost. -/
+  tokensIgnoreMaxCost : Bool := false
   /-- Minimum printed or effective power `{p}` (inclusive). -/
   minPower : Option Int := none
   /-- Maximum printed or effective power `{p}` (inclusive). -/

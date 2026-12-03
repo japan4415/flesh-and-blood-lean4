@@ -99,6 +99,8 @@ def PendingTrigger.declaredEffect (t : PendingTrigger) (hero : Option PlayerId)
   | .destroyThen (.slot 0) reward, some id, _ => .destroyThen (.declared id) reward
   | .decompose (.prim (.moveCard (.slot 0) .deck .bottom false)), target, _ =>
     .decompose ((target.map fun id => Effect.prim (.moveCard (.declared id) .deck .bottom false)).getD .nop)
+  | .may (.prim (.moveCard (.slot 0) .hand .top false)) .nop, some id, _ =>
+    .may (.prim (.moveCard (.declared id) .hand .top false)) .nop
   | .prim (.flickDagger (.slot 0) target offLink outcome), some id, _ =>
     .prim (.flickDagger (.declared id) target offLink outcome)
   | .seq (.cons (.may (.prim (.flickDagger (.slot 0) target offLink outcome)) .nop)
@@ -142,6 +144,8 @@ inductive DelayedTriggerWatch where
   | heroDamagedByAttackThisTurn (turn : Nat)
   /-- Trigger once after playing an action card whose base cost is at least `minCost`. -/
   | nextActionCardThisTurn (turn : Nat) (minCost : Nat)
+  /-- Trigger after the controller plays their next instant card on one exact link. -/
+  | nextInstantCardThisLink (turn : Nat) (link : LinkId) (auraTarget : Option CardFilter)
   /-- Trigger once when the controller completes a Fusion of this talent during the turn. -/
   | nextTalentFusionThisTurn (turn : Nat) (talent : Talent)
   /-- Watch each action card played by the hero through the end of their next turn. -/
