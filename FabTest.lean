@@ -552,6 +552,7 @@ import FabTest.FaceUpTalents
 import FabTest.HighTideAndArcaneTiming
 import FabTest.WeaponReactionValues
 import FabTest.ShoveOff
+import FabTest.RecoveryAndCharge
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments

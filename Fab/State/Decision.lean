@@ -439,6 +439,8 @@ structure DeckSearchChoice where
   viewedCards : Option (List ObjId) := none
   /-- Pitch one chosen graveyard card using the indicated effect source and filter. -/
   graveyardPitch : Option (ObjId × CardFilter) := none
+  /-- Source attack and power bonus after a card moves from graveyard to the deck. -/
+  graveyardRecoveryPower : Option (ObjId × Int) := none
   /-- Resolve a pitch from these viewed cards without the ordinary selection moving them. -/
   pitchDeckPrefix : Option DeckPrefixPitchChoice := none
   /-- Reveal the selected cards privately to the chooser after selecting them, without moving them. -/
