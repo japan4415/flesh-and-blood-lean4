@@ -593,6 +593,8 @@ inductive ArcaneDamageStep where
   | offer
   /-- Read the affected player's answer to the prevention prompt. -/
   | readChoice
+  /-- Read the amount declared for a variable Arcane Barrier. -/
+  | chooseBarrierAmount (effect : ReplacementEffect)
   /-- Pay the selected effect's cost before applying it. -/
   | pay (effect : ReplacementEffect)
   /-- Read another permanent chosen for destruction within the selected prevention effect. -/

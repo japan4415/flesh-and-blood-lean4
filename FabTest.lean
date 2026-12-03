@@ -535,6 +535,7 @@ import FabTest.ClashOutcomes
 import FabTest.EvoUntapAndRandomBanish
 import FabTest.SpellvoidAndAuraTargets
 import FabTest.ArcaneTapAndEchoflash
+import FabTest.VariableArcaneBarrier
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments

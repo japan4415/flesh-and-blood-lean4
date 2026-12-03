@@ -174,6 +174,13 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
     | .chooseDieReroll .. :: _, some id =>
       let name := ((s.objectFace? ⟨id⟩).map (·.name)).getD ""
       ("reroll", none, name)
+    | .chooseReplacement .. :: .arcaneDamage _ _ _ (.chooseBarrierAmount _) _ :: _, some amount =>
+      ("arcaneBarrierAmount", none, toString amount)
+    | .chooseReplacement .. :: .arcaneDamage _ effects _ .readChoice _ :: _, some id =>
+      if let some effect := effects.find? (fun effect => effect.id == id &&
+          effect.action == .variableArcaneBarrierPrevent) then
+        ("variableArcaneBarrier", some effect.source, "")
+      else ("replacement", none, toString id)
     | .chooseReplacement .. :: .arcaneDamage _ _ _ (.selectPermanent ..) _ :: _, some id =>
       ("destroySelect", some ⟨id⟩, "")
     | _, _ => ("replacement", none, (choice.map toString).getD "-")

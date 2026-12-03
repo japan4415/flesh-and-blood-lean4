@@ -3919,7 +3919,16 @@ def advanceArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replaceme
     match (s.chosenReplacements.getLast?.join).bind (fun id => effects.find? (·.id == id)) with
     | none => finishArcaneDamage s p effects damage rest attack
     | some choice =>
-      ({ s with pending := .arcaneDamage p effects damage (.pay choice) attack :: rest }, [])
+      let next := if choice.action == .variableArcaneBarrierPrevent then
+        let amounts := List.range (potentialResourceEnergy s p + 1)
+        [Frame.chooseReplacement p .prevention amounts false,
+          .arcaneDamage p effects damage (.chooseBarrierAmount choice) attack]
+        else [.arcaneDamage p effects damage (.pay choice) attack]
+      ({ s with pending := next ++ rest }, [])
+  | .chooseBarrierAmount effect =>
+    let amount := s.chosenReplacements.getLast?.join.getD 0
+    let declared := { effect with action := .arcaneBarrierPrevent amount }
+    ({ s with pending := .arcaneDamage p effects damage (.pay declared) attack :: rest }, [])
   | .pay effect =>
     let cost := { resources := preventionResourceCost effect : AssetCost }
     let resume := Frame.arcaneDamage p effects damage (.pay effect) attack
