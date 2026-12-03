@@ -1522,6 +1522,8 @@ inductive ContinuousMod where
   | grantKeywordAboveBasePower (keyword : KeywordInst)
   /-- Add a supertype to an object without replacing its existing supertypes. -/
   | addSupertype (supertype : Supertype)
+  /-- Increase matching attacks whose base power is below the controller's matching link count. -/
+  | addPowerBelowChainCount (supertype : Supertype) (amount : Int)
   /-- The defending hero cannot use instants or defense reactions unless a defender matches this power. -/
   | forbidResponsesUnlessDefendedByEqualPower
   /-- Opponents cannot play cards or activate abilities during this source's controller's turn. -/

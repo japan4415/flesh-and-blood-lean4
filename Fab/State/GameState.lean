@@ -1455,13 +1455,23 @@ def visibleControlledPermanentCount (s : GameState) (p : PlayerId) (filter : Car
     exclude != some id && (s.obj? id).any (fun obj => !obj.faceDown && obj.controller == p) &&
       (s.objectFace? id).any (cardFaceMatches filter)
 
+/-- Supertypes granted to this exact attack by an effect tracking its play or activation. -/
+def attackScopedSupertypes (s : GameState) (attack : ObjId) : List Supertype :=
+  s.activeEffects.filterMap fun effect =>
+    match effect.target, effect.op with
+    | .playTrackedCard id, .addSupertype supertype =>
+      if id == attack && !effect.waitsForNextTurn then some supertype else none
+    | _, _ => none
+
 /-- Evaluate the live properties of a chain link's attack or weapon (CR 7.0.3c). -/
 def liveChainLinkChars (s : GameState) (link : ChainLink) : Option DerivedChars := do
   let attack ← link.attack
   let source := link.attackSource.getD attack
   let object ← s.obj? source
   let face ← s.objectFace? source
-  some (evalCharacteristics s.activeEffects object face source)
+  let proxySupertypes := if source == attack then [] else s.attackScopedSupertypes attack
+  let live := evalCharacteristics s.activeEffects object face source
+  some { live with supertypes := proxySupertypes.foldl (fun current tag => insertUnique tag current) live.supertypes }
 
 /-- Read the link's supertype from the attack or its final available snapshot (CR 7.0.3c). -/
 def linkHasSupertype (s : GameState) (link : ChainLink) (supertype : Supertype) : Bool :=

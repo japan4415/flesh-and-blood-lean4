@@ -618,6 +618,27 @@ def UPR_017_R : CardDef :=
     back := card.back.map (fun face => { face with entryCounters := [(.named "endurance", 1)] })
     status := .full }
 
+/-- Spreading Flames grants power to Draconic attacks below the current Draconic link count. -/
+def UPR_049_R : CardDef :=
+  let draconic := Supertype.talent .draconic
+  { WTR.draftCard UPR_049_R_meta [
+      .static_ none .self_ (.addPowerBelowChainCount draconic 1) ]
+    with status := .full }
+
+/-- Brand with Cinderclaw grants Draconic to the next attack that enters this chain. -/
+def brandWithCinderclaw (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .grant (.nextAttack .any) (.addSupertype (.talent .draconic)) .thisCombatChain }]
+
+/-- Brand with Cinderclaw, red. -/
+def UPR_060_R : CardDef := { brandWithCinderclaw UPR_060_R_meta with status := .full }
+
+/-- Brand with Cinderclaw, yellow. -/
+def UPR_061_Y : CardDef := { brandWithCinderclaw UPR_061_Y_meta with status := .full }
+
+/-- Brand with Cinderclaw, blue. -/
+def UPR_062_B : CardDef := { brandWithCinderclaw UPR_062_B_meta with status := .full }
+
 /-- An attack converts a selected Ash on the printed trigger. -/
 def transformAshOnAttack (base : CardDef) (trigger : Trigger) (createsAsh : Bool) : CardDef :=
   let transform := transformAsh 1
@@ -954,7 +975,7 @@ def overrides : List CardDef :=
   UPR_043, UPR_018_R, UPR_019_Y, UPR_020_B, UPR_024_R, UPR_025_Y, UPR_026_B, UPR_033_R, UPR_034_Y, UPR_035_B,
   UPR_001, UPR_002, UPR_003, UPR_008_R, UPR_010_R, UPR_011_R, UPR_012_R, UPR_014_R, UPR_015_R,
   UPR_016_R, UPR_017_R,
-  UPR_036_R, UPR_037_Y, UPR_038_B,
+  UPR_036_R, UPR_037_Y, UPR_038_B, UPR_049_R, UPR_060_R, UPR_061_Y, UPR_062_B,
   UPR_092_R, UPR_093_R, UPR_098_R,
   UPR_168_B,
   UPR_188_R, UPR_203_R, UPR_204_Y, UPR_205_B,

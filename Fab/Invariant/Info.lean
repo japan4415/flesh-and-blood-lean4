@@ -569,7 +569,7 @@ private theorem HiddenEquiv.controlledChainLinkCount_eq {p : PlayerId} {s1 s2 : 
   have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
   have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
   simp only [GameState.controlledChainLinkCount, GameState.liveChainLinkChars,
-    h.combat, hobj, hface, h.activeEffects]
+    GameState.attackScopedSupertypes, h.combat, hobj, hface, h.activeEffects]
 
 private theorem faceUpArsenalEffects (s : GameState) (defending participating : Bool) (ids : List ObjId) :
     ((ids.filter fun id => (s.obj? id).any (!·.faceDown)).flatMap
@@ -700,7 +700,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
       funext source supertype
       have habj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
       simp only [GameState.precedingAttackHasSupertype, GameState.linkHasSupertype, GameState.liveChainLinkChars,
-        h.combat, h.visibleZones .stack rfl, habj, hface, h.activeEffects]
+        GameState.attackScopedSupertypes, h.combat, h.visibleZones .stack rfl, habj, hface, h.activeEffects]
     have hinstant (player : PlayerId) (defending : Bool) :
         s1.playedInstantCardOnLink id player defending = s2.playedInstantCardOnLink id player defending := by
       simp only [GameState.playedInstantCardOnLink, h.combat]

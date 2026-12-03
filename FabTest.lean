@@ -269,6 +269,7 @@ import FabTest.PhysicalMaterialEffects
 import FabTest.DragonTriggerRules
 import FabTest.DragonControlRules
 import FabTest.DragonPrevention
+import FabTest.DraconicCombatEffects
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
