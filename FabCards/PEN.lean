@@ -1243,11 +1243,29 @@ def PEN_064_R : CardDef := { TCC.mechanicalStrength PEN_064_R_meta with status :
 def PEN_278_B : CardDef := { WTR.draftCard PEN_278_B_meta [] (some {
   body := .prim (.randomHandMove .defendingHero 1 .banishAndDraw) }) with status := .full }
 
+/-- The Mask adds Spellvoid equal to the number of open chain links its controller attacked on. -/
+def PEN_030 : CardDef := { WTR.draftCard PEN_030_meta [
+    .static_ none .self_ (.grantSpellvoid .controlledChainLinks) ] with status := .full }
+
+/-- Gloves of Erasure declare an aura token when they leave the arena. -/
+def PEN_109 : CardDef := { WTR.draftCard PEN_109_meta [
+    .triggered .onLeaveArena false none none {
+      targets := [{ kind := .anyPermanent, filter := { types := [.token], subtypes := [.aura] } }]
+      body := .prim (.destroy (.slot 0)) } ] with status := .full }
+
+/-- Boo can tap to attack and only has Spellvoid while untapped. -/
+def PEN_156_Y : CardDef :=
+  let base := { PEN_156_Y_meta with front := { PEN_156_Y_meta.front with keywords := [.wateryGrave] } }
+  { WTR.draftCard base [
+      .activated .action false { actionPoints := 1 } [{ cost := .tapSource }] none false {
+        body := .prim .allyAttack },
+      .static_ none .self_ (.grantSpellvoid (.whileUntapped 2)) ] with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
-  PEN_003, PEN_064_R, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
+  PEN_003, PEN_030, PEN_064_R, PEN_109, PEN_156_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_287, PEN_288, PEN_317,
   PEN_227, PEN_299,

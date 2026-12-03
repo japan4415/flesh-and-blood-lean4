@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **625 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **622 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -507,7 +507,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_002` | PEN002 | Buzzard Helm | `todo` |
 | `PEN_015` | PEN015 | Shield Beater | `todo` |
 | `PEN_017` | PEN017 | Magmatic Carapace | `todo` |
-| `PEN_030` | PEN030 | Mask of the Swarming Claw | `todo` |
 | `PEN_032` | PEN032 | Dyed Silk Sleeves | `todo` |
 | `PEN_043` | PEN043 | Templar Spellbane | `todo` |
 | `PEN_058` | PEN058 | mBrio Base Vizier | `todo` |
@@ -517,7 +516,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_080` | PEN080 | Concealed Pathogen | `todo` |
 | `PEN_081` | PEN081 | Concealed Sedative | `todo` |
 | `PEN_095` | PEN095 | Beckoning Haunt | `todo` |
-| `PEN_109` | PEN109 | Gloves of Erasure | `todo` |
 | `PEN_122` | PEN122 | Touch of Reality | `todo` |
 | `PEN_136` | PEN136 | Graven Gaslight | `todo` |
 | `PEN_151` | PEN151 | Bone Puppetry | `todo` |
@@ -563,7 +561,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_127_R` | PEN127 | Lunar Mirage | `todo` |
 | `PEN_141_R` | PEN141 | Lobotomy | `todo` |
 | `PEN_143_R` | PEN143 | Mist Hunter | `todo` |
-| `PEN_156_Y` | PEN156 | Boo, Resident Spook | `todo` |
 | `PEN_157_Y` | PEN157 | Bubba-Lubba, Run Aground | `todo` |
 | `PEN_158_Y` | PEN158 | Beneath the Surface | `todo` |
 | `PEN_166_Y` | PEN166 | Shallow Water Shark Harpoon | `todo` |

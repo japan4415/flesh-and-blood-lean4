@@ -1874,6 +1874,15 @@ inductive DefenseReactionOrigin where
   | arsenal
 deriving DecidableEq, Repr
 
+/-- How a continuous ability determines its source's Spellvoid value. -/
+inductive SpellvoidAmount where
+  /-- Give this source Spellvoid only while it is untapped. -/
+  | whileUntapped (amount : Nat)
+  /-- Count the open combat chain links whose attacker is the controller. -/
+  | controlledChainLinks
+deriving DecidableEq, Repr
+
+
 mutual
 
 /-- Deeply embedded discrete effect syntax (CR 1.7, 6.0). -/
@@ -2047,6 +2056,8 @@ inductive ContinuousMod where
   | modifyOpposingCombatPower (filter : CardFilter) (delta : Int)
   /-- Static defense bonus that applies only while the affected card is defending (CR 7.3). -/
   | addDefenseWhileDefending (delta : Int)
+  /-- Give this permanent a Spellvoid ability with a value determined from the current state. -/
+  | grantSpellvoid (amount : SpellvoidAmount)
   /-- Ward has the current number of these counters as its value (CR 8.3.21). -/
   | wardByCounter (kind : CounterKind)
   /-- Ward value is a multiple of the controller's matching pitches this turn. -/

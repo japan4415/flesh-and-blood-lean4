@@ -50,8 +50,8 @@ structure PendingTrigger where
   modalBeneficiary : Option PlayerId := none
   /-- Controller and optional required counter of the equipment this trigger must target. -/
   equipmentTarget : Option (Option PlayerId × Option CounterKind) := none
-  /-- Controller and additional characteristics of the aura this trigger must target. -/
-  auraTarget : Option (PlayerId × CardFilter) := none
+  /-- Optional controller restriction and other characteristics of the aura this trigger targets. -/
+  auraTarget : Option (Option PlayerId × CardFilter) := none
   /-- Declaration rules for zero or one public living target. -/
   livingTarget : Option TargetSpec := none
   /-- Whether the trigger must choose one opposing hero. -/
