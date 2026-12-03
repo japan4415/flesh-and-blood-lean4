@@ -490,9 +490,11 @@ def linkContinuousPower (s : GameState) (link : ChainLink) : Int :=
         else total
       | .attackSubtypeOrdinal ordinal subtypes, .addPower amount =>
         let sharesSubtype := fun actual : List Subtype => subtypes.any actual.contains
+        let matchingOrdinal := if subtypes.isEmpty then link.turnAttackOrdinal == ordinal
+          else sharesSubtype link.attackLki.subtypes &&
+            link.priorAttackSubtypes.any (fun earlier => earlier.countP sharesSubtype + 1 == ordinal)
         if effect.controller == link.attacker && !effect.waitsForNextTurn &&
-            link.attack.any (s.zone .combatChain).contains && sharesSubtype link.attackLki.subtypes &&
-            link.priorAttackSubtypes.any (fun earlier => earlier.countP sharesSubtype + 1 == ordinal) then
+            link.attack.any (s.zone .combatChain).contains && matchingOrdinal then
           total + permittedPowerDelta allForbidden amount
         else total
       | .liveAttacks filter only, .addPower amount =>

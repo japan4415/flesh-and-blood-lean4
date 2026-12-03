@@ -130,11 +130,17 @@ theorem addDecks_inv {s s' : GameState} {seat ph ph' : Nat} {decks : List DeckLi
 
 /-- Check whether a deck list is legal for the configured format. -/
 def deckLegalForConfig (cfg : GameConfig) (db : CardDB) (d : DeckList) : Bool :=
+  d.pool.all (fun id => (db.find? id).any (!·.front.hasType .macro)) &&
   match cfg.format with
   | .classicConstructed => decide (CCDeckValid db cfg.banList d)
   | .silverAge => decide (SilverAgeDeckValid db cfg.banList cfg.silverAgeEligible d)
   | .draft => decide (DraftDeckValid db d)
   | _ => decide (CoreDeckValid db d)
+
+/-- High Seas limited uses one shared macro before heroes are revealed (TRP A.7). -/
+def usesTreasureIsland (cfg : GameConfig) : Bool :=
+  cfg.limitedSet == some ⟨"SEA"⟩ &&
+    (cfg.format == .sealed || cfg.format == .draft || cfg.format == .blitz)
 
 /-- Build the initial `GameState` for a game if configuration, `CardDB`, and all decks are valid
 (CR 4.1.1-4.1.2). -/
@@ -146,8 +152,11 @@ def GameState.initial (cfg : GameConfig) (db : CardDB) (decks : List DeckList) :
     match addDecks s0 0 0 decks with
     | none => none
     | some (s1, _) =>
-      some { s1 with pending := [.chanceFirstPlayer], phase := .setup, result := none,
-                     playRollback := none }
+      let island := if usesTreasureIsland cfg then some { source := ⟨s1.nextId⟩ : TreasureIsland } else none
+      some { s1 with
+        pending := [.chanceFirstPlayer], phase := .setup, result := none
+        nextId := s1.nextId + (if usesTreasureIsland cfg then 1 else 0), treasureIsland := island
+        playRollback := none }
   else
     none
 
@@ -158,7 +167,7 @@ def GameState.initialDraft (draft : BoosterDraft.State)
   if first.1 = second.1 then none else
     let firstDeck ← (draft.deck first.1 first.2).toOption
     let secondDeck ← (draft.deck second.1 second.2).toOption
-    GameState.initial { format := .draft, ruleSet } draft.db [firstDeck, secondDeck]
+    GameState.initial { format := .draft, ruleSet, limitedSet := some draft.product.set } draft.db [firstDeck, secondDeck]
 
 /-- Every initial state created by `GameState.initial` has no active rollback snapshot (`RollbackOk`). -/
 theorem GameState.initial_rollbackOk {cfg : GameConfig} {db : CardDB} {decks : List DeckList}
@@ -190,7 +199,11 @@ theorem GameState.initial_inv {cfg : GameConfig} {db : CardDB} {decks : List Dec
       simp only [ha, Option.some.injEq] at h
       subst h
       obtain ⟨hwf1, hok1⟩ := addDecks_inv (empty_wf cfg db) (empty_ownerOk cfg db) ha
-      exact ⟨GameState.WF.congr hwf1 rfl rfl rfl rfl, GameState.OwnerOk.congr hok1 rfl rfl⟩
+      have hfresh : ∀ id ∈ s1.zoneIds, id.n < s1.nextId + (if usesTreasureIsland cfg then 1 else 0) :=
+        fun id member => Nat.lt_of_lt_of_le (hwf1.lt_nextId id member) (Nat.le_add_right _ _)
+      refine ⟨⟨hwf1.nodup, hwf1.table_of_zone, hwf1.zone_of_table, ?_, hwf1.zones_valid⟩,
+        GameState.OwnerOk.congr hok1 rfl rfl⟩
+      exact hfresh
   · cases h
 
 /-- `GameState.initial` satisfies `WF`. -/

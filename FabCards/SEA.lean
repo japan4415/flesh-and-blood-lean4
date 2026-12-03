@@ -1151,8 +1151,54 @@ def SEA_261_B : CardDef :=
       body := .grant (.obj (.slot 0)) .denyArcaneDamageIncreases .thisTurn })
     with status := .full }
 
+/-- The shared macro is installed by the High Seas limited format. -/
+def SEA_247 : CardDef := { SEA_247_meta with status := .full }
+
+/-- Divvy Up turns part or all of Treasure Island's gold into Gold tokens. -/
+def SEA_144_B : CardDef := { WTR.draftCard SEA_144_B_meta [] (some {
+  body := .prim (.treasureIsland .divvyUp) }) with status := .full }
+
+/-- Lost in Transit allows its defender to take one counter from Treasure Island. -/
+def SEA_151_Y : CardDef := { WTR.draftCard SEA_151_Y_meta [
+  .triggered .onDefend false none none { body := .prim (.treasureIsland (.takeOne false)) } ]
+  with status := .full }
+
+/-- The expeditions can place an additional counter when they attack. -/
+def expedition (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onAttack false none none { body := .prim (.treasureIsland (.addGold true)) } ]
+
+/-- Expedition to Azuro Keys. -/
+def SEA_155_R : CardDef := { expedition SEA_155_R_meta with status := .full }
+/-- Expedition to Blackwater Strait. -/
+def SEA_156_R : CardDef := { expedition SEA_156_R_meta with status := .full }
+/-- Expedition to Dreadfall Reach. -/
+def SEA_157_R : CardDef := { expedition SEA_157_R_meta with status := .full }
+/-- Expedition to Horizon's Mantle. -/
+def SEA_158_R : CardDef := { expedition SEA_158_R_meta with status := .full }
+
+/-- Thiev'n Varmints allows its attacker to take one counter from Treasure Island. -/
+def SEA_172_R : CardDef := { WTR.draftCard SEA_172_R_meta [
+  .triggered .onAttack false none none { body := .prim (.treasureIsland (.takeOne false)) } ]
+  with status := .full }
+
+/-- Chart a Course chooses its attack by turn ordinal and can add a gold counter. -/
+def chartACourse (base : CardDef) (ordinal : Nat) : CardDef :=
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.attackOrdinal ordinal) (.addPower (.const 3)) .thisTurn,
+    .prim (.treasureIsland (.addGold true)) ] })
+
+/-- Chart a Course, red. -/
+def SEA_173_R : CardDef := { chartACourse SEA_173_R_meta 1 with status := .full }
+/-- Chart a Course, yellow. -/
+def SEA_174_Y : CardDef := { chartACourse SEA_174_Y_meta 2 with status := .full }
+/-- Chart a Course, blue. -/
+def SEA_175_B : CardDef := { chartACourse SEA_175_B_meta 3 with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_247, SEA_144_B, SEA_151_Y, SEA_155_R, SEA_156_R, SEA_157_R, SEA_158_R,
+  SEA_172_R, SEA_173_R, SEA_174_Y, SEA_175_B,
   SEA_011_R, SEA_014_B, SEA_048_B, SEA_099_R, SEA_261_B,
   SEA_043, SEA_044, SEA_045,
   SEA_001, SEA_002, SEA_082, SEA_083, SEA_123,

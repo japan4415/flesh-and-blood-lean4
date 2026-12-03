@@ -102,6 +102,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     (match scope with | .playerThroughNextTurn player => player.wfBool numSlots | _ => true)
   | .modifyCardsByName _ name => name.isNone
   | .gainNamesFromChain => true
+  | .treasureIsland (.addGold _) | .treasureIsland .divvyUp | .treasureIsland (.takeOne false) => true
+  | .treasureIsland (.claimDamage _) | .treasureIsland (.takeOne true) => false
   | .nameCardForChain name | .banishNamedOpposingGraveyardCards name => name.isNone
   | .banishThroughFirstOtherName p => p.wfBool numSlots
   | .banishNamedDeckTop p _ none => p.wfBool numSlots
@@ -246,7 +248,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .substituteAttack attack paid => attack.wfBool numSlots env && paid.isNone
   | .flickDagger dagger target _ => dagger.wfBool numSlots env && target.wfBool numSlots
   | .permitBanishedAction target _ _ | .banishCardToPlay target _ _ => target.wfBool numSlots env
-  | .banishUntilPowerOrDefeat _ => true
+  | .banishedCardEffect (.untilPowerOrDefeat _) => true
   | .createTokenAmount p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .chooseTokenRepeatedly tokens count => !tokens.isEmpty && count.wfBool numSlots env hasX
   | .createTokenForDefendingCards _ => true

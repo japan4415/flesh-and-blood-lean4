@@ -3102,6 +3102,23 @@ def nextHeroArcaneDamageTriggers (s : GameState) (events : List Event)
     (waiting, triggered)
   | _, _ => (s.delayedTriggers, [])
 
+/-- Make a triggered layer for the shared macro with the triggering player in control. -/
+def treasureIslandTrigger (s : GameState) (player : PlayerId) (instruction : TreasureIslandEffect) :
+    List (PendingTrigger × Bool) :=
+  s.treasureIsland.toList.map fun island =>
+    ({
+      id := 0, source := island.source, controller := player
+      sourceLki := {
+        cardId := none, name := "Treasure Island", owner := player, controller := player
+        types := [.macro], subtypes := [.highSeas, .landmark], extraCounters := [("gold", island.gold)] }
+      effect := .prim (.treasureIsland instruction) }, false)
+
+/-- A player and their source receive credit for positive damage to a different hero (CR 8.5.3a). -/
+def treasureIslandDamageTrigger (s : GameState) (controller recipient : PlayerId) (amount : Nat) :
+    List (PendingTrigger × Bool) :=
+  if controller != recipient && amount > 0 then treasureIslandTrigger s controller (.claimDamage amount)
+  else []
+
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
     (fromActionOrActivation : Bool := false) (before : Option GameState := none)
@@ -3202,6 +3219,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
               | _ => id
             sourceDamageTriggers prior (some p) amount abilitySource kind ++
               controlledDamageTriggers s controller p amount (some id) ++
+              treasureIslandDamageTrigger s controller p amount ++
               (if prior.isAttackDamageSource id then heroDamagedByAttackTriggers prior p else []))
       else []
     | .damageDealtToLivingCard target _ amount =>
@@ -3587,8 +3605,13 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
         suppressedByTrap || suppressSource candidate
       let observed := consumeSuppressedTriggerUses cleared true (stopped ++ stoppedDamage)
       let completed := if hit && s.result.isNone && !suppressed then contractHitTriggers withDamage damagedLink else []
+      let treasure := if damagedLink.targetsHero && s.result.isNone then
+          let controller := ((link.attackSource.or link.attack).bind s.characteristics).map (·.controller)
+            |>.getD link.attacker
+          treasureIslandDamageTrigger s controller damagedLink.defender amount
+        else []
       let queued := queueCardTriggers (queueContractCompletions observed (completed.filter (!suppressSource ·)))
-        (active ++ activeDamage ++ wagerTriggers)
+        (active ++ activeDamage ++ wagerTriggers ++ treasure)
       let settled := processGameStateWithDeaths queued
       let triggers := if settled.pendingTriggers.isEmpty then [] else [.flushTriggers]
       { settled with pending := triggers ++ next }
@@ -7434,8 +7457,12 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       let tp := s1.active.getD ⟨0⟩
       let effFrames :=
         if eff == .nop then [] else [.run info.controller atkId info.fromArsenal [] [eff]]
+      let treasure := if s.attackRecipientsThisTurn.isEmpty &&
+          (s1.combat.bind CombatChain.activeLink?).any (·.targetsHero) then
+          treasureIslandTrigger s1 info.controller (.addGold false)
+        else []
       let queued := queueCardTriggers s1
-        (attackingCardTriggers s1 atkId info.controller info.fromArsenal info.attackAbilities)
+        (attackingCardTriggers s1 atkId info.controller info.fromArsenal info.attackAbilities ++ treasure)
       let triggerFrames := if queued.pendingTriggers.isEmpty && eff == .nop then [] else [.flushTriggers]
       some ({ queued with
                 pending := effFrames ++ [.gameStateProcess] ++ triggerFrames ++
