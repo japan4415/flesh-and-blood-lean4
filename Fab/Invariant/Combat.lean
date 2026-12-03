@@ -246,7 +246,8 @@ private theorem ruleMoveParameters_queueBookkeeping (s : GameState) (combat : Op
     ruleMoveParameters base id destination .top false
   have hobj : queued.obj? id = base.obj? id := rfl
   have hzone : queued.locate id = base.locate id := rfl
-  have hface : queued.objectFace? id = base.objectFace? id := rfl
+  have hface : queued.objectFace? id = base.objectFace? id := by
+    cases combat <;> rfl
   have hcore : queued.characteristicsBeforeAttackKeywordDenial id =
       base.characteristicsBeforeAttackKeywordDenial id := by
     cases combat <;> rfl
