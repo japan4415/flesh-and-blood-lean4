@@ -939,8 +939,23 @@ def HVY_214_Y : CardDef := { downButNotOut HVY_214_Y_meta with status := .full }
 /-- Down But Not Out, blue. -/
 def HVY_215_B : CardDef := { downButNotOut HVY_215_B_meta with status := .full }
 
+/-- Seduce Secrets privately shows the chosen hand and deck top, then rewards an arsenal play. -/
+def HVY_212_Y : CardDef :=
+  { WTR.draftCard HVY_212_Y_meta [] (some {
+      targets := [{ kind := .hero }]
+      body := .seqL [
+        .prim (.lookAtHand (.ownerOfSlot 0)), .prim (.lookAtDeckTop (.ownerOfSlot 0)),
+        .ifThen .playedFromArsenal (.prim (.draw .controller (.const 1))) .nop ] })
+    with status := .full }
+
+/-- Dissolve Reality clears each hero's arsenal and gives each hero a Ponder. -/
+def HVY_253_Y : CardDef :=
+  { WTR.draftCard HVY_253_Y_meta [] (some {
+      body := .prim (.arsenalEffect (.bottomEachArsenal (some DYN.DYN_244.id))) }) with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  HVY_212_Y, HVY_253_Y,
   HVY_058_R, HVY_104_R, HVY_213_R, HVY_214_Y, HVY_215_B,
   HVY_195,
   HVY_097, HVY_142_R,

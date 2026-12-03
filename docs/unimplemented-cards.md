@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **669 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **666 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -221,7 +221,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_208_R` | HVY208 | Pay Up | `todo` |
 | `HVY_209_B` | HVY209 | Ripple Away | `todo` |
 | `HVY_210_R` | HVY210 | Standing Order | `todo` |
-| `HVY_212_Y` | HVY212 | Seduce Secrets | `todo` |
 | `HVY_245` | HVY245 | Graven Call | `todo` |
 | `HVY_246_B` | HVY246 | Coercive Tendency | `todo` |
 | `HVY_248_B` | HVY248 | Evo Magneto | `todo` |
@@ -229,7 +228,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_250_B` | HVY250 | Reel In | `todo` |
 | `HVY_251_R` | HVY251 | Sonata Galaxia | `todo` |
 | `HVY_252_B` | HVY252 | Aether Arc | `todo` |
-| `HVY_253_Y` | HVY253 | Dissolve Reality | `todo` |
 | `HVY_254` | HVY254 | Luminaris, Angel's Glow | `todo` |
 
 ## MST
@@ -459,7 +457,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPG_028_R` | MPG028 | Smelting of the Old Ones | `todo` |
 | `MPG_029_Y` | MPG029 | Annexation of All Things Known | `todo` |
 | `MPG_031_Y` | MPG031 | Annexation of the Forge | `todo` |
-| `MPG_032_R` | MPG032 | Fault Line | `todo` |
 | `MPG_034_R` | MPG034 | Renounce Grandeur | `todo` |
 | `MPG_045_B` | MPG045 | Promising Terrain | `todo` |
 | `MPG_046_B` | MPG046 | Tectonic Instability | `todo` |
