@@ -17,10 +17,12 @@ private def red := FabCards.WTR.WTR_203_R
 private def yellow := FabCards.WTR.WTR_204_Y
 private def courage := FabCards.DTD.DTD_232
 private def flurry := FabCards.MPW.MPW_135
+private def quicken := FabCards.WTR.WTR_225
+private def spellbane := FabCards.DYN.DYN_246
 
 private def board (cards : List CardDef) : GameState :=
   let s : GameState :=
-    { config := .ccDuel, cards := ⟨[red, yellow, courage, flurry] ++ cards⟩, active := some payer,
+    { config := .ccDuel, cards := ⟨[red, yellow, courage, flurry, quicken, spellbane] ++ cards⟩, active := some payer,
       turn := 4, phase := .actionPhase, turnOrder := [payer, opponent], pending := [.priority payer 0] }
   ((s.setLife payer 25).setLife opponent 25).setPool payer { resources := 7, actionPoints := 1 }
 
@@ -119,8 +121,8 @@ private def solflare (card : CardDef) (token : CardId) (usedCharge : Bool) : Opt
       !events.any (fun event => match event with | .charged _ _ => true | _ => false) &&
       controlledPermanentCount moved payer token == 0 && (moved.zone (.player payer .soul)).length == 1
 
-#guard [(FabCards.DTD.DTD_048_Y, courage.id), (FabCards.DTD.DTD_049_Y, courage.id),
-  (FabCards.DTD.DTD_050_Y, courage.id), (FabCards.IAR.IAR_253_Y, flurry.id)].all fun (card, token) =>
+#guard [(FabCards.DTD.DTD_048_Y, courage.id), (FabCards.DTD.DTD_049_Y, quicken.id),
+  (FabCards.DTD.DTD_050_Y, spellbane.id), (FabCards.IAR.IAR_253_Y, flurry.id)].all fun (card, token) =>
     solflare card token true == some true && solflare card token false == some true
 
 end FabTest.ChargeCostSimulations

@@ -4479,6 +4479,17 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
            .prim (.gainLife .controller (.const (Int.ofNat life)))]
           else [.prim (.putChosenDeckCardsOnBottom .controller [id])]
         (s, [.revealed ctrl id card.id], [.run ctrl src false env effects])
+    | .putMatchInSoul filter mayDecline bonus =>
+      match revealedDeckTop s ctrl with
+      | none => (s, [], [])
+      | some (id, card) =>
+        let put := Effect.prim (.moveCard (.declared id) .soul .top false)
+        let boost := if bonus == 0 then [] else
+          [Effect.grant .self_ (.addPower (.const (Int.ofNat bonus))) .thisChainLink]
+        let effects := if !(s.objectFace? id).any (cardFaceMatches filter) then []
+          else if mayDecline then [Effect.may (.seqL (put :: boost)) .nop]
+          else put :: boost
+        (s, [.revealed ctrl id card.id], [.run ctrl src false env effects])
     | .damageAndBanish damageMatch amount banishMatch =>
       match revealedDeckTop s ctrl with
       | none => (s, [], [])
@@ -6469,7 +6480,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .weaponAttack | .allyAttack =>
     (s, [], [])
 
-set_option maxHeartbeats 500000 in
+set_option maxHeartbeats 1000000 in
 /-- **L4** (bundled preservation for `execPrim`): every primitive preserves `WF`, `OwnerOk`,
 `physIds` (I1), `config`, and `playRollback`. -/
 theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : PlayerId)
@@ -6594,7 +6605,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | keepOrBottom _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | putInSoulOrBottom _ _ =>
+    | putInSoulOrBottom _ _ | putMatchInSoul _ _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | damageAndBanish _ _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -7749,7 +7760,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
     | keepOrBottom _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
-    | putInSoulOrBottom _ _ =>
+    | putInSoulOrBottom _ _ | putMatchInSoul _ _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
     | damageAndBanish _ _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩

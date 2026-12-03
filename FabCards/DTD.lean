@@ -4,6 +4,7 @@ public import FabCards.DTD.Meta
 public import FabCards.WTR
 public import FabCards.ARC
 public import FabCards.MON
+public import FabCards.DYN
 
 @[expose] public section
 
@@ -125,19 +126,45 @@ def DTD_159_Y : CardDef := { DTD_159_Y_meta with status := .full }
 /-- Vantom Wraith, blue, using the native Rune Gate and Blood Debt rules. -/
 def DTD_160_B : CardDef := { DTD_160_B_meta with status := .full }
 
-/-- This card creates Courage when put into soul specifically by Charge. -/
-def courageSolflare (base : CardDef) : CardDef :=
-  WTR.draftCard base [.triggered .onChargedToSoul false none none {
-    body := .prim (.createToken .controller DTD_232.id 1) }]
+/-- Apply the Banneret's Solflare effect when it is charged to soul. -/
+def solflare (base : CardDef) (body : Effect) : CardDef :=
+  WTR.draftCard base [.triggered .onChargedToSoul false none none { body }]
 
-/-- Banneret of Courage. -/
-def DTD_048_Y : CardDef := { courageSolflare DTD_048_Y_meta with status := .full }
+/-- Banneret of Courage creates a Courage token. -/
+def DTD_048_Y : CardDef :=
+  { solflare DTD_048_Y_meta (.prim (.createToken .controller DTD_232.id 1)) with status := .full }
 
-/-- Banneret of Gallantry. -/
-def DTD_049_Y : CardDef := { courageSolflare DTD_049_Y_meta with status := .full }
+/-- Banneret of Gallantry creates a Quicken token. -/
+def DTD_049_Y : CardDef :=
+  { solflare DTD_049_Y_meta (.prim (.createToken .controller WTR.WTR_225.id 1)) with status := .full }
 
-/-- Banneret of Protection. -/
-def DTD_050_Y : CardDef := { courageSolflare DTD_050_Y_meta with status := .full }
+/-- Banneret of Protection creates a Spellbane Aegis token. -/
+def DTD_050_Y : CardDef :=
+  { solflare DTD_050_Y_meta (.prim (.createToken .controller DYN.DYN_246.id 1)) with status := .full }
+
+/-- Banneret of Resilience adds one defense to the next action card its hero defends with. -/
+def DTD_054_Y : CardDef :=
+  { solflare DTD_054_Y_meta
+      (.grant (.nextDefend { types := [.action] }) (.addDefense (.const 1)) .thisTurn)
+    with status := .full }
+
+/-- Banneret of Salvation gains one life the next time its hero hits this turn. -/
+def DTD_055_Y : CardDef :=
+  { solflare DTD_055_Y_meta
+      (.onAttackHitThisTurn {} (.prim (.gainLife .controller (.const 1))))
+    with status := .full }
+
+/-- Banneret of Vigor gains one resource the next time its hero hits this turn. -/
+def DTD_056_Y : CardDef :=
+  { solflare DTD_056_Y_meta
+      (.onAttackHitThisTurn {} (.prim (.gainResource .controller (.const 1))))
+    with status := .full }
+
+/-- Light of Sol reveals the top card on pitch and may move a yellow card into soul. -/
+def DTD_000_Y : CardDef :=
+  { WTR.draftCard DTD_000_Y_meta [.triggered .onPitch false none none {
+      body := .prim (.revealDeckTop (.putMatchInSoul { color := some .yellow } true)) }]
+    with status := .full }
 
 /-- Beaming Bravado, red. -/
 def DTD_057_R : CardDef :=
@@ -603,6 +630,7 @@ def DTD_169_R : CardDef :=
 
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  DTD_000_Y, DTD_054_Y, DTD_055_Y, DTD_056_Y,
   DTD_169_R,
   DTD_165, DTD_166, DTD_167, DTD_168,
   DTD_142_B, DTD_171, DTD_193,

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,231 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,224 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -164,7 +164,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `DTD_000_Y` | DTD000 | Light of Sol | `todo` |
 | `DTD_001` | DTD001 | Prism, Awakener of Sol | `todo` |
 | `DTD_002` | DTD002 | Prism, Advent of Thrones | `todo` |
 | `DTD_003` | DTD003 | Luminaris, Celestial Fury | `todo` |
@@ -182,9 +181,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_051_R` | DTD051 | Beckoning Light | `todo` |
 | `DTD_052_R` | DTD052 | Spirit of War | `todo` |
 | `DTD_053_Y` | DTD053 | Prayer of Bellona | `todo` |
-| `DTD_054_Y` | DTD054 | Banneret of Resilience | `todo` |
-| `DTD_055_Y` | DTD055 | Banneret of Salvation | `todo` |
-| `DTD_056_Y` | DTD056 | Banneret of Vigor | `todo` |
 | `DTD_060_R` | DTD060 | V for Valor | `todo` |
 | `DTD_061_Y` | DTD061 | V for Valor | `todo` |
 | `DTD_062_B` | DTD062 | V for Valor | `todo` |
@@ -1082,9 +1078,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_183_R` | PEN183 | Duty Bound Blitz | `todo` |
 | `PEN_184_Y` | PEN184 | Duty Bound Blitz | `todo` |
 | `PEN_185_B` | PEN185 | Duty Bound Blitz | `todo` |
-| `PEN_186_R` | PEN186 | Soul Bond Belief | `todo` |
-| `PEN_187_Y` | PEN187 | Soul Bond Belief | `todo` |
-| `PEN_188_B` | PEN188 | Soul Bond Belief | `todo` |
 | `PEN_189_B` | PEN189 | Pound of Flesh | `todo` |
 | `PEN_190_B` | PEN190 | Deep Recesses of Existence | `todo` |
 | `PEN_193_Y` | PEN193 | Embalm | `todo` |

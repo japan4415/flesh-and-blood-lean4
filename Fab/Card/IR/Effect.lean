@@ -730,6 +730,8 @@ inductive DeckTopRevealEffect where
   | grantNextAttackKeywordOrBottom (filter : CardFilter) (keywordOnMatch : Option KeywordInst := none)
   /-- Reveal the top card, moving a match into soul for life and otherwise putting it on the bottom. -/
   | putInSoulOrBottom (filter : CardFilter) (life : Nat)
+  /-- Reveal the top card and move a match into soul, optionally giving the source attack power. -/
+  | putMatchInSoul (filter : CardFilter) (mayDecline : Bool) (bonus : Nat := 0)
   /-- Reveal the top card, then apply the independent damage and optional banishment matches. -/
   | damageAndBanish (damageMatch : CardFilter) (amount : Nat) (banishMatch : CardFilter)
   /-- Reveal the controller’s top card. If its power exceeds their damage dealt this turn,

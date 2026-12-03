@@ -700,9 +700,24 @@ def PEN_216 : CardDef :=
   { WTR.draftCard PEN_216_meta [.static_ (some ROS.fourBanishedEarth) .self_ (.addDefense (.const 1))]
     with status := .full }
 
+/-- Move a revealed yellow card into soul and strengthen the attack when it matches. -/
+def soulBondBelief (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .prim (.revealDeckTop (.putMatchInSoul { color := some .yellow } false 1)) }]
+
+/-- Soul Bond Belief, red. -/
+def PEN_186_R : CardDef := { soulBondBelief PEN_186_R_meta with status := .full }
+
+/-- Soul Bond Belief, yellow. -/
+def PEN_187_Y : CardDef := { soulBondBelief PEN_187_Y_meta with status := .full }
+
+/-- Soul Bond Belief, blue. -/
+def PEN_188_B : CardDef := { soulBondBelief PEN_188_B_meta with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_186_R, PEN_187_Y, PEN_188_B,
   PEN_089_R, PEN_090_Y, PEN_091_B, PEN_194_Y, PEN_195_R, PEN_196_Y, PEN_197_B,
   PEN_198_R, PEN_199_Y, PEN_200_B, PEN_216, PEN_297_R,
   PEN_068_B, PEN_069_B, PEN_070_B, PEN_071_B,
