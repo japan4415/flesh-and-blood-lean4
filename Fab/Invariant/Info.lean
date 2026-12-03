@@ -1105,7 +1105,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   have hliving (card : CardDef) (choice : Option Nat) :
       cardPlayLivingChoices s1 p card choice = cardPlayLivingChoices s2 p card choice := by
     unfold cardPlayLivingChoices
-    simp only [h.livingCardChoices_eq]
+    simp only [h.livingTargetChoices_eq]
   have hmatching (filter : CardFilter) (identifier : ObjId) (announced includeTokens : Bool) :
       matchesPublicCombatCard s1 filter identifier announced includeTokens =
         matchesPublicCombatCard s2 filter identifier announced includeTokens := by

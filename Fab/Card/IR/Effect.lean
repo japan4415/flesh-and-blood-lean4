@@ -800,6 +800,8 @@ inductive DeckTopRevealEffect where
   | grantAttackKeyword (filter : CardFilter) (keyword : KeywordInst)
   /-- Reveal the top card and pitch it when it matches the filter (CR 8.5.44). -/
   | pitchMatching (filter : CardFilter)
+  /-- Pitch the deck top and bottom the source if the pitched card has the indicated color. -/
+  | pitchAndKeepSource (color : ColorStrip)
   /-- Reveal a hero's deck top and reward a higher-powered source attack. -/
   | compareAttackPower (p : PlayerRef) (bonus : Int) (attackPower : Option Nat := none)
   /-- Reveal the top card for a defense bonus, bottoming it when it misses the filter. -/
@@ -971,6 +973,8 @@ inductive CardDestruction where
   | deckTop (count : Nat)
   /-- Destroy every controlled permanent that matches the filter. -/
   | permanents (filter : CardFilter)
+  /-- Destroy a declared Ally and create tokens for its controller based on its current cost. -/
+  | allyAtCost (target : ObjRef) (token : CardId)
 deriving DecidableEq, Repr
 
 /-- Source of a card chosen for the bottom of its owner's deck. -/
@@ -1221,7 +1225,8 @@ inductive Prim where
   /-- Optionally put one matching public card from the player's banished zone on top of their deck. -/
   | putBanishedCardOnDeckTop (p : PlayerRef) (filter : CardFilter)
   /-- Choose a matching card in any graveyard and put it on the bottom of its owner's deck. -/
-  | putFromAnyGraveyardOnBottom (filter : CardFilter)
+  | putFromAnyGraveyardOnBottom (filter : CardFilter) (mayDecline : Bool := false)
+      (reward : Option CardId := none)
   /-- Choose one matching card from the controller's graveyard and return it to their hand. -/
   | recoverGraveyardCard (filter : CardFilter) (mayDecline : Bool)
       (keywordOnRecovery : Option KeywordInst := none) (maxCostExclusive : Option NumExpr := none)
@@ -1930,6 +1935,8 @@ inductive ContinuousMod where
   | suppressPhantasmOnFirstAttackSupertype (supertype : Supertype)
   /-- The affected card goes to the bottom of its owner's deck instead of a graveyard. -/
   | putOnDeckBottomInsteadOfGraveyard
+  /-- Remove the source from the game instead of moving it to a graveyard. -/
+  | removeSelfInsteadOfGraveyard
   /-- Destroy this source to reduce an opponent's draw during the controller's action phase. -/
   | reduceOpposingActionPhaseDraw (byAmount : Nat)
   /-- Grant a triggered ability to the affected object(s) (Pummel, Razor Reflex, Whelming Gustwave, Steelblade Supremacy). -/

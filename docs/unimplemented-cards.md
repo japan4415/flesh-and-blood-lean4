@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **881 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **877 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -469,7 +469,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_045` | SEA045 | Compass of Sunken Depths | `todo` |
 | `SEA_082` | SEA082 | Marlynn, Treasure Hunter | `todo` |
 | `SEA_083` | SEA083 | Marlynn | `todo` |
-| `SEA_093` | SEA093 | Goldfin Harpoon | `todo` |
 | `SEA_095` | SEA095 | Sealace Sarong | `todo` |
 | `SEA_123` | SEA123 | Scurv, Stowaway | `todo` |
 | `SEA_124` | SEA124 | Sticky Fingers | `todo` |
@@ -483,11 +482,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_014_B` | SEA014 | Cogwerx Workshop | `todo` |
 | `SEA_048_B` | SEA048 | Chart the High Seas | `todo` |
 | `SEA_050_Y` | SEA050 | Chum, Friendly First Mate | `todo` |
-| `SEA_061_Y` | SEA061 | Scooba, Salty Sea Dog | `todo` |
 | `SEA_098_R` | SEA098 | Barbed Barrage | `todo` |
 | `SEA_099_R` | SEA099 | Return Fire | `todo` |
 | `SEA_144_B` | SEA144 | Divvy Up | `todo` |
-| `SEA_148_B` | SEA148 | Shifting Tides | `todo` |
 | `SEA_149_Y` | SEA149 | Not So Fast | `todo` |
 | `SEA_151_Y` | SEA151 | Lost in Transit | `todo` |
 | `SEA_155_R` | SEA155 | Expedition to Azuro Keys | `todo` |
@@ -498,7 +495,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_173_R` | SEA173 | Chart a Course | `todo` |
 | `SEA_174_Y` | SEA174 | Chart a Course | `todo` |
 | `SEA_175_B` | SEA175 | Chart a Course | `todo` |
-| `SEA_188_Y` | SEA188 | Midas Touch | `todo` |
 | `SEA_201_R` | SEA201 | Jack Be Nimble | `todo` |
 | `SEA_202_R` | SEA202 | Jack Be Quick | `todo` |
 | `SEA_209_B` | SEA209 | Clap 'Em in Irons | `todo` |

@@ -408,6 +408,8 @@ structure DeckSearchChoice where
   searchesDeck : Bool := true
   /-- Fixed number of cards to draw if the selected cards actually move. -/
   drawOnSelection : Nat := 0
+  /-- Source and token to create only after a selected card actually changes zones. -/
+  tokenOnSelection : Option (ObjId × CardId) := none
   /-- Controller and source of a draw triggered by this selection. -/
   drawSource : Option (PlayerId × ObjId) := none
   /-- Controller and parameters of a shield that still needs its damage source. -/

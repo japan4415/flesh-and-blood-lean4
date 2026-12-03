@@ -588,9 +588,9 @@ def livingTargetChoices (s : GameState) (p : PlayerId) (spec : TargetSpec) : Lis
 def cardPlayLivingChoices (s : GameState) (p : PlayerId) (card : CardDef)
     (modeIdx : Option Nat) : Option (List ObjId) := do
   let [spec] := cardPlayTargets card modeIdx | none
-  let .livingCard opposingOnly := spec.kind | none
-  if spec != { kind := .livingCard opposingOnly } then none
-  else some (livingCardChoices s p opposingOnly)
+  let .livingCard _ := spec.kind | none
+  if spec.minCount != 1 || spec.maxCount != some 1 then none
+  else some (livingTargetChoices s p spec)
 
 /-- Check an attack's availability and live printed filter, including earlier links and pending layers. -/
 def matchesAttackOnChainOrQueue (s : GameState) (id : ObjId) (filter : CardFilter) : Bool :=
@@ -1418,6 +1418,8 @@ def bindLivingCardTarget (target : ObjId) (hero : Option PlayerId) : Effect → 
     some (match hero with
       | some player => .prim (.dealDamage kind (.seated player) amount)
       | none => .prim (.dealDamageToLiving kind (.declared target) amount preventable))
+  | .prim (.destroyCards player (.allyAtCost (.slot 0) token)) =>
+    some (if hero.isSome then .nop else .prim (.destroyCards player (.allyAtCost (.declared target) token)))
   | .prim (.destroyFrozenAlly (.slot 0)) =>
     some (if hero.isSome then .nop else .prim (.destroyFrozenAlly (.declared target)))
   | .prim (.tapCards (.selected (.slot 0) tapped)) =>
@@ -5638,6 +5640,9 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let (drawController, drawSource) := (search.bind (·.drawSource)).getD (p, ⟨0⟩)
   let draw := if !events.isEmpty && drawCount != 0 then
     [effectDrawFrame drawController drawSource drawRecipient drawCount] else []
+  let token := if events.isEmpty then [] else
+    (search.bind (·.tokenOnSelection)).toList.map fun (source, card) =>
+      Frame.run p source false [] [.prim (.createToken .controller card 1)]
   let revealHand := (search.bind (·.revealHandChoice)).toList.map fun choice =>
     Frame.run choice.controller choice.source false [] [
       .prim (.finishHandReveal choice.owner selected.reverse choice.followUp) ]
@@ -5820,7 +5825,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     combat
     attackCardDefendersThisTurn := actionDefenders
     chargedThisTurn := List.replicate charged.length p ++ entered.chargedThisTurn
-    pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ soulReward ++
+    pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ token ++ soulReward ++
       afterBanish ++ decomposition ++ pairDamage ++ recoveryReward ++ crankEntry ++
       view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ nextHeldChoice ++ rest
     activeEffects := defenseEffects ++ permissions ++ bonuses ++ banishedAttackEffects

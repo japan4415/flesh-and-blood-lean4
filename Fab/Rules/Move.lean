@@ -241,7 +241,8 @@ def replacesMoveWithRemoval (s : GameState) (id : ObjId) (dst : Zone) : Bool :=
   let graveyard := match dst with | .player _ .graveyard => true | _ => false
   (s.characteristics id).any fun chars =>
     !chars.abilitiesLost &&
-      ((graveyard && chars.keywords.contains .ephemeral) ||
+      ((graveyard && (chars.keywords.contains .ephemeral ||
+        (s.objectFace? id).any (fun face => face.abilities.contains (.static_ none .self_ .removeSelfInsteadOfGraveyard)))) ||
         (!dst.isArena && (s.locate id).any Zone.isArena &&
           chars.subtypes.contains .ally && chars.life.isSome && chars.keywords.contains .incarnate))
 
