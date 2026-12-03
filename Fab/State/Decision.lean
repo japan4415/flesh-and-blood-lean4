@@ -374,6 +374,30 @@ structure HandRevealSelection where
   followUp : HandRevealFollowUp
 deriving DecidableEq, Repr
 
+/-- Information needed to add counters to the objects a player selects. -/
+structure CounterDistribution where
+  /-- The ability source adding counters. -/
+  source : ObjId
+  /-- The counter placed for each occurrence of a selected object. -/
+  kind : CounterKind
+  /-- Number of counters per selection. -/
+  amount : Nat := 1
+  /-- Whether a player can spend more than one selection on the same object. -/
+  mayRepeat : Bool := true
+deriving DecidableEq, Repr
+
+/-- Follow-up after the effect's controller privately sees a deck prefix. -/
+structure DeckPrefixPitchChoice where
+  /-- The source of the effect, which sees the cards. -/
+  source : ObjId
+  /-- The player who may pitch from their deck. -/
+  owner : PlayerId
+  /-- Which viewed cards can be pitched. -/
+  filter : CardFilter
+  /-- Filter and token for viewed cards that eventually enter the graveyard. -/
+  reward : CardFilter × CardId
+deriving DecidableEq, Repr
+
 /-- Extra instructions attached to a card selection while resolving an effect. -/
 structure DeckSearchChoice where
   /-- Zone that receives the chosen cards before the deck is shuffled. -/
@@ -400,6 +424,8 @@ structure DeckSearchChoice where
   resourceDiscount : Nat := 0
   /-- Cards viewed privately by the chooser independently of the selection's legal candidates. -/
   viewedCards : Option (List ObjId) := none
+  /-- Resolve a pitch from these viewed cards without the ordinary selection moving them. -/
+  pitchDeckPrefix : Option DeckPrefixPitchChoice := none
   /-- Reveal the selected cards privately to the chooser after selecting them, without moving them. -/
   inspectSelected : Bool := false
   /-- The hand's owner and whether its actual discard draws a card for the chooser. -/
@@ -477,7 +503,7 @@ structure DeckSearchChoice where
   /-- Finish paying a play by charging the selected hand cards. -/
   chargePayment : Option (ObjId × Bool × Option Nat) := none
   /-- Source and kind of counter to add once per selection, allowing repeated choices. -/
-  counterDistribution : Option (ObjId × CounterKind) := none
+  counterDistribution : Option CounterDistribution := none
 deriving DecidableEq, Repr
 
 /-- These selections leave the chosen objects in their current zones. -/
@@ -485,7 +511,7 @@ def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
   choice.cycleArsenal.isSome || choice.declareHeave || choice.revealHandChoice.isSome || choice.sourceShield.isSome ||
   choice.inspectSelected || choice.discardSelection.isSome || choice.banishedAttackPower.isSome || choice.putOnTopAfterShuffle ||
     choice.reorderTop || choice.counterDistribution.isSome || choice.declareGraveyardTargets.isSome ||
-    choice.heldCardBatch.isSome ||
+    choice.heldCardBatch.isSome || choice.pitchDeckPrefix.isSome ||
     match choice.bottomSelection with
     | some (.order _) | some (.viewedTop _) => true
     | _ => false
@@ -516,7 +542,7 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
 /-- Keep only choices that can still satisfy the selection's restrictions. -/
 def shuffleSelectionRemaining (search : Option DeckSearchChoice) (selected candidates : List ObjId)
     (id : ObjId) : List ObjId :=
-  if search.any (·.counterDistribution.isSome) then candidates else
+  if search.any (fun choice => choice.counterDistribution.any (·.mayRepeat)) then candidates else
   let sameName := (search.map (·.distinctNameGroups)).getD []
   let remaining := candidates.filter fun candidate =>
     candidate != id && !sameName.any (fun group => group.contains id && group.contains candidate)

@@ -5360,7 +5360,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | .tokensPerDisease token amount => .prim (.createToken .controller token (amount * cured.length))
     let extra := if cured.isEmpty then [] else [.run ctrl src false [] [followUp]]
     (after, destroyed ++ cured, extra)
-  | .addCounterToControlledPermanent filter kind amount includeStack optional owner every =>
+  | .addCounterToControlledPermanent filter kind amount includeStack optional owner every maximum =>
     let player := evalPlayerRef s ctrl owner
     let zones := if includeStack then .stack :: activationArenaZones s else activationArenaZones s
     let candidates := (zones.flatMap s.zone).filter fun id =>
@@ -5372,9 +5372,15 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
               subtypes := chars.subtypes, keywords := chars.keywords, color := chars.color,
               cost := chars.cost, power := chars.power, defense := chars.defense }))
     let options := candidates.map fun id => Effect.prim (.addCounter (.declared id) kind (.const amount))
-    let choices := if options.isEmpty then []
+    let choices := if options.isEmpty || maximum == 0 then []
       else if every then [.run ctrl src false env options]
-      else [.chooseModal ctrl src false env (if optional then .nop :: options else options)]
+      else if maximum == 1 then [.chooseModal ctrl src false env (if optional then .nop :: options else options)]
+      else
+        let distribution : CounterDistribution := { source := src, kind, amount, mayRepeat := false }
+        let choice : DeckSearchChoice := {
+          destination := .player ctrl .permanent, reveal := false, mayFail := optional,
+          shuffleAfter := false, searchesDeck := false, counterDistribution := some distribution }
+        [.chooseShuffleCards ctrl (min maximum candidates.length) candidates [] false (some choice)]
     (s, [], choices)
   | .galvanize reward =>
     let targets := galvanizeTargets s ctrl
@@ -5639,7 +5645,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let candidates := controlledWeapons s ctrl
     let choice : DeckSearchChoice :=
       { destination := .player ctrl .weapon, reveal := false, mayFail := true
-        shuffleAfter := false, searchesDeck := false, counterDistribution := some (src, kind) }
+        shuffleAfter := false, searchesDeck := false, counterDistribution := some { source := src, kind } }
     (s, [], if candidates.isEmpty || maximum == 0 then []
       else [.chooseShuffleCards ctrl maximum candidates [] false (some choice)])
   | .clearWeaponCounters kind true =>
@@ -5869,6 +5875,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       else (s, [], [])
   | .tapCards (.selected target tapped) =>
     let (after, events) := changeTapStates s (evalObjRef src target).toList tapped
+    (after, events, [])
+  | .tapCards (.controlledPermanents player filter tapped) =>
+    let (after, events) := changeTapStates s (permanentDestructionChoices s (evalPlayerRef s ctrl player) filter) tapped
     (after, events, [])
   | .tapCards (.heroesAndAllies player) =>
     let (after, events) := changeTapStates s (heroesAndAlliesForTap s (player.map (evalPlayerRef s ctrl))) true
@@ -6205,34 +6214,68 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     else (s, [], [])
   | .lookAtDeckTop who mode =>
     let owner := evalPlayerRef s ctrl who
-    let valid := who != .defendingHero || (s.combat.bind CombatChain.activeLink?).any ChainLink.targetsHero
-    let top := if valid then (s.zone (.player owner .deck)).take 1 else []
-    let next := match mode with
-      | .look => acknowledgePrivateCards ctrl top
-      | .lookThenMayBottom =>
-        let choice : DeckSearchChoice := {
-          destination := .player owner .deck, reveal := false, mayFail := true
-          shuffleAfter := false, searchesDeck := false, viewedCards := some top
-          bottomSelection := some (.viewedTop owner) }
-        if top.isEmpty then [] else [.chooseShuffleCards ctrl 1 top [] false (some choice)]
-      | .mayLookAndMayBottom =>
-        if top.isEmpty then [] else
-          [.chooseModal ctrl src false env [
-            .prim (.lookAtDeckTop (.seated owner) .mayBottomBlind),
-            .prim (.lookAtDeckTop (.seated owner) .lookThenMayBottom) ]]
-      | .mayBottomBlind =>
-        if top.isEmpty then [] else
-          [.chooseMay ctrl src false env (.prim (.putChosenDeckCardsOnBottom (.seated owner) top)) .nop]
-      | .mayLoadArrow bonus =>
-        let eligible := top.filter fun id => (s.objectFace? id).any (·.hasSubtype .arrow)
-        if eligible.isEmpty || !s.hasArsenalSpace ctrl then acknowledgePrivateCards ctrl top
-        else
+    let deck := Zone.player owner .deck
+    match mode with
+    | .buryPrefix viewed (filter, token) =>
+      let ids := viewed.filter (s.zone deck).contains
+      let (buried, events) := moveManyObjs s ids.reverse (.player owner .graveyard) .top false
+      let count := events.countP fun
+        | .moved previous _ (.player fromOwner .deck) (.player toOwner .graveyard) =>
+          fromOwner == owner && toOwner == owner && (s.objectFace? previous).any (cardFaceMatches filter)
+        | _ => false
+      let follow := if count == 0 then [] else
+        [Frame.run ctrl src false env [.prim (.createToken .controller token count)]]
+      (buried, events, follow)
+    | .finishPrefixPitch viewed chosen filter reward =>
+      let next := [Frame.run ctrl src false env
+        [.prim (.lookAtDeckTop (.seated owner) (.buryPrefix viewed reward))]]
+      let selected := chosen.filter fun id =>
+        viewed.contains id && canPitchCard s owner id .deck && (s.objectFace? id).any (cardFaceMatches filter)
+      match selected with
+      | none => (s, [], next)
+      | some id =>
+        match pitchOne s owner id .deck with
+        | none => (s, [], next)
+        | some (pitched, _, events) => (pitched, events, next)
+    | .pitchFromPrefix count filter reward =>
+      let viewed := (s.zone deck).take count
+      let candidates := viewed.filter fun id =>
+        canPitchCard s owner id .deck && (s.objectFace? id).any (cardFaceMatches filter)
+      let choice : DeckSearchChoice := {
+        destination := deck, reveal := false, mayFail := true, shuffleAfter := false,
+        searchesDeck := false, viewedCards := some viewed,
+        pitchDeckPrefix := some { source := src, owner, filter, reward } }
+      (s, [], if viewed.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some choice)])
+    | _ =>
+      let valid := who != .defendingHero || (s.combat.bind CombatChain.activeLink?).any ChainLink.targetsHero
+      let top := if valid then (s.zone (.player owner .deck)).take 1 else []
+      let next := match mode with
+        | .look => acknowledgePrivateCards ctrl top
+        | .lookThenMayBottom =>
           let choice : DeckSearchChoice := {
-            destination := .player ctrl .arsenal, reveal := false, mayFail := true
+            destination := .player owner .deck, reveal := false, mayFail := true
             shuffleAfter := false, searchesDeck := false, viewedCards := some top
-            arsenalEntryBonus := some (src, bonus) }
-          [.chooseShuffleCards ctrl 1 eligible [] false (some choice)]
-    (s, [], next)
+            bottomSelection := some (.viewedTop owner) }
+          if top.isEmpty then [] else [.chooseShuffleCards ctrl 1 top [] false (some choice)]
+        | .mayLookAndMayBottom =>
+          if top.isEmpty then [] else
+            [.chooseModal ctrl src false env [
+              .prim (.lookAtDeckTop (.seated owner) .mayBottomBlind),
+              .prim (.lookAtDeckTop (.seated owner) .lookThenMayBottom) ]]
+        | .mayBottomBlind =>
+          if top.isEmpty then [] else
+            [.chooseMay ctrl src false env (.prim (.putChosenDeckCardsOnBottom (.seated owner) top)) .nop]
+        | .mayLoadArrow bonus =>
+          let eligible := top.filter fun id => (s.objectFace? id).any (·.hasSubtype .arrow)
+          if eligible.isEmpty || !s.hasArsenalSpace ctrl then acknowledgePrivateCards ctrl top
+          else
+            let choice : DeckSearchChoice := {
+              destination := .player ctrl .arsenal, reveal := false, mayFail := true
+              shuffleAfter := false, searchesDeck := false, viewedCards := some top
+              arsenalEntryBonus := some (src, bonus) }
+            [.chooseShuffleCards ctrl 1 eligible [] false (some choice)]
+        | .pitchFromPrefix .. | .finishPrefixPitch .. | .buryPrefix .. => []
+      (s, [], next)
   | .lookAtHand pref =>
     let hand := s.zone (.player (evalPlayerRef s ctrl pref) .hand)
     (s, [], acknowledgePrivateCards ctrl hand)
@@ -7106,7 +7149,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | resolveFragment _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | addCounterToControlledPermanent _ _ _ _ _ _ _ | revealTopAndRecoverSameColorItem =>
+  | addCounterToControlledPermanent _ _ _ _ _ _ _ _ | revealTopAndRecoverSameColorItem =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | galvanize _ =>
     unfold execPrim
@@ -7733,6 +7776,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases instruction with
     | selected target tapped =>
       exact changeTapStates_inv hwf hok (evalObjRef src target).toList tapped
+    | controlledPermanents player filter tapped =>
+      exact changeTapStates_inv hwf hok (permanentDestructionChoices s (evalPlayerRef s ctrl player) filter) tapped
     | heroesAndAllies player =>
       exact changeTapStates_inv hwf hok (heroesAndAlliesForTap s (player.map (evalPlayerRef s ctrl))) true
     | heroOrPermanent _ _ selected =>
@@ -7821,7 +7866,25 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           (selection.filter (s.zone (.player owner .arsenal)).contains).toList
         exact banishManyObjs_inv ctrl false ids hwf hok
     | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | lookAtDeckTop _ _ | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _ _
+  | lookAtDeckTop who mode =>
+    cases mode with
+    | finishPrefixPitch viewed chosen filter reward =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · rename_i pitched current events hPitch
+          exact ⟨pitchOne_wf hwf hPitch, pitchOne_ownerOk hwf hok hPitch,
+            pitchOne_physIds hwf hPitch, pitchOne_config_rollback hPitch⟩
+    | buryPrefix viewed reward =>
+      let owner := evalPlayerRef s ctrl who
+      cases reward
+      exact moveManyObjs_inv (.player owner .graveyard) .top false
+        (viewed.filter (s.zone (.player owner .deck)).contains).reverse hwf hok
+    | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _ _
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCardThenDraw _ | putHandCardIntoSoul _ _
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
   | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
@@ -8314,7 +8377,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | resolveFragment _ =>
     exact ⟨rfl, rfl, id⟩
-  | addCounterToControlledPermanent _ _ _ _ _ _ _ | revealTopAndRecoverSameColorItem =>
+  | addCounterToControlledPermanent _ _ _ _ _ _ _ _ | revealTopAndRecoverSameColorItem =>
     exact ⟨rfl, rfl, id⟩
   | galvanize _ =>
     unfold execPrim
@@ -8840,6 +8903,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | selected target tapped =>
       obtain ⟨ht, htn, hr⟩ := changeTapStates_ttr s (evalObjRef src target).toList tapped
       exact ⟨ht, htn, fun noneResult => hr.symm.trans noneResult⟩
+    | controlledPermanents player filter tapped =>
+      obtain ⟨turn, tournament, result⟩ := changeTapStates_ttr s
+        (permanentDestructionChoices s (evalPlayerRef s ctrl player) filter) tapped
+      exact ⟨turn, tournament, fun noneResult => result.symm.trans noneResult⟩
     | heroesAndAllies player =>
       obtain ⟨ht, htn, hr⟩ := changeTapStates_ttr s
         (heroesAndAlliesForTap s (player.map (evalPlayerRef s ctrl))) true
@@ -8963,7 +9030,26 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         have preserved := banishManyObjs_ttr ctrl false ids s
         exact ⟨preserved.1, preserved.2.1, fun result => preserved.2.2 ▸ result⟩
     | _ => exact ⟨rfl, rfl, id⟩
-  | lookAtDeckTop _ _ | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _ _
+  | lookAtDeckTop who mode =>
+    cases mode with
+    | finishPrefixPitch viewed chosen filter reward =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · split
+        · exact ⟨rfl, rfl, id⟩
+        · rename_i pitched current events hPitch
+          have h := pitchOne_ttr hPitch
+          exact ⟨h.1, h.2.1, fun result => h.2.2 ▸ result⟩
+    | buryPrefix viewed reward =>
+      let owner := evalPlayerRef s ctrl who
+      cases reward
+      have h := moveManyObjs_ttr (.player owner .graveyard) .top false
+        (viewed.filter (s.zone (.player owner .deck)).contains).reverse s
+      exact ⟨h.1, h.2.1, fun result => h.2.2 ▸ result⟩
+    | _ => exact ⟨rfl, rfl, id⟩
+  | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _ _
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCardThenDraw _ | putHandCardIntoSoul _ _
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
   | revealHandSubset _ _ _ _ | finishHandReveal _ _ _

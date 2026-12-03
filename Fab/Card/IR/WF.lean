@@ -183,6 +183,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .tapCards (.heroOrPermanent p _ selected) =>
     p.wfBool numSlots && selected.isNone
   | .tapCards (.selected target _) => target.wfBool numSlots env
+  | .tapCards (.controlledPermanents player _ _) => player.wfBool numSlots
   | .tapCards (.heroesAndAllies controller) => controller.all (PlayerRef.wfBool numSlots)
   | .destroyControlledRunechants | .putTopIntoArsenal => true
   | .destroyAllArsenals | .destroyRandomArenaItem => true
@@ -256,7 +257,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .destroy o => o.wfBool numSlots env
   | .discardHand p _ | .deckTopToGraveyard p _ _ => p.wfBool numSlots
   | .payChannel _ => true
-  | .addCounterToControlledPermanent _ _ _ _ _ player _ => player.wfBool numSlots
+  | .addCounterToControlledPermanent _ _ _ _ _ player _ _ => player.wfBool numSlots
   | .galvanize _ | .revealTopAndRecoverSameColorItem => true
   | .finishGalvanize _ _ => false
   | .banish o _ => o.wfBool numSlots env
@@ -278,7 +279,11 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .putHandArsenal p _ _ _ | .putRequiredHandArsenal p _ _ _ | .returnArsenalToHand p => p.wfBool numSlots
   | .loadEmptyArsenals | .heaveToArsenal _ _ => true
   | .searchDeckToTop p _ bound _ => p.wfBool numSlots && bound.all (·.wfBool numSlots env hasX)
-  | .lookAtDeckTop player _ => player.wfBool numSlots
+  | .lookAtDeckTop player mode =>
+    player.wfBool numSlots && match mode with
+    | .pitchFromPrefix count _ _ => 0 < count
+    | .finishPrefixPitch .. | .buryPrefix .. => false
+    | _ => true
   | .lookAtHand player => player.wfBool numSlots
   | .inspectAndBottomHandCardThenDraw player => player.wfBool numSlots
   | .putHandCardIntoSoul _ _ => true

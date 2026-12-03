@@ -1114,8 +1114,32 @@ def SEA_045 : CardDef :=
       body := .prim .lookAtOwnDeckTop },
     .static_ none .self_ .firstWateryGravePlayGoAgain ] with status := .full }
 
+/-- Cogwerx Dovetail untaps controlled Cogs on a hero hit and offers three paid attack bonuses. -/
+def SEA_011_R : CardDef :=
+  let cogs : CardFilter := { subtypes := [.cog] }
+  let card := WTR.draftCard SEA_011_R_meta [
+    .triggered .onHitHero false none none {
+      body := .prim (.tapCards (.controlledPermanents .controller cogs false)) },
+    .activated .instant false {} [{ cost := .setPermanentTapped cogs true }] none false {
+      body := WTR.powerOrGoAgain 1 } ]
+  { card with front := { card.front with activationLimits := [(1, 3)] }, status := .full }
+
+/-- Cogwerx Workshop creates a Golden Cog, then adds steam to up to two distinct Cogs. -/
+def SEA_014_B : CardDef :=
+  { WTR.draftCard SEA_014_B_meta [] (some { body := .seqL [
+      .prim (.createToken .controller SEA_042.id 1),
+      .prim (.addCounterToControlledPermanent { subtypes := [.cog] } .steam 1
+        (optional := true) (maximum := 2)) ] }) with status := .full }
+
+/-- Chart the High Seas offers a blue pitch from the private deck prefix and rewards yellow entries. -/
+def SEA_048_B : CardDef :=
+  { WTR.draftCard SEA_048_B_meta [] (some {
+      body := .prim (.lookAtDeckTop .controller (.pitchFromPrefix 2 { color := some .blue }
+        ({ color := some .yellow }, DYN.DYN_243.id))) }) with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_011_R, SEA_014_B, SEA_048_B,
   SEA_043, SEA_044, SEA_045,
   SEA_001, SEA_002, SEA_082, SEA_083, SEA_123,
   SEA_061_Y, SEA_093, SEA_148_B, SEA_188_Y,

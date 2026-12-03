@@ -881,6 +881,13 @@ inductive DeckTopLook where
   | mayBottomBlind
   /-- Privately look, then optionally place the top card into arsenal if it is an Arrow. -/
   | mayLoadArrow (bonus : ArsenalEntryBonus)
+  /-- Look at a deck prefix, offer to pitch one matching card, then put the rest into the graveyard. -/
+  | pitchFromPrefix (count : Nat) (filter : CardFilter) (reward : CardFilter × CardId)
+  /-- Carry out the pitch, if selected, using only the cards actually viewed. -/
+  | finishPrefixPitch (viewed : List ObjId) (chosen : Option ObjId) (filter : CardFilter)
+      (reward : CardFilter × CardId)
+  /-- Put the viewed cards that remain in the deck into the graveyard and reward actual moves. -/
+  | buryPrefix (viewed : List ObjId) (reward : CardFilter × CardId)
 deriving DecidableEq, Repr
 
 /-- Ways a resolving effect determines which permanents change tap state. -/
@@ -891,6 +898,8 @@ inductive TapInstruction where
   | selected (target : ObjRef) (tapped : Bool)
   /-- Tap all Heroes and Allies, optionally limited to those controlled by one player. -/
   | heroesAndAllies (controller : Option PlayerRef := none)
+  /-- Set the tap state of every matching permanent controlled by the named player. -/
+  | controlledPermanents (holder : PlayerRef) (filter : CardFilter) (tapped : Bool)
 deriving DecidableEq, Repr
 
 /-- Follow-up effects that use the hit recipient, damage, or both. -/
@@ -1373,7 +1382,7 @@ inductive Prim where
   /-- Choose one matching permanent controlled by the specified hero and put counters on it. -/
   | addCounterToControlledPermanent (filter : CardFilter) (kind : CounterKind) (amount : Nat)
       (includeStack : Bool := false) (optional : Bool := false) (owner : PlayerRef := .controller)
-      (every : Bool := false)
+      (every : Bool := false) (maximum : Nat := 1)
   /-- Remove up to n counters of kind k from object o (CR 1.0.1b). -/
   | removeCounter (o : ObjRef) (k : CounterKind) (n : NumExpr)
   /-- Remove all counters of kind `k` from object `o` (Dawnblade). -/
