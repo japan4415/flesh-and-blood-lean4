@@ -221,6 +221,26 @@ def discardableArcaneAmp (base : CardDef) (amount : Nat) : CardDef :=
 /-- High Voltage amplifies one subsequent event. -/
 def ROS_078_B : CardDef := { ampAction ROS_078_B_meta 1 with status := .full }
 
+/-- After the next instant card on this link, offer to return the selected low-cost aura or aura token. -/
+def blastToOblivion (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .onNextInstantCardThisLink (.may (.prim (.moveCard (.slot 0) .hand .top false)) .nop)
+      (some { maxCost := some 1, tokensIgnoreMaxCost := true }) }]
+
+/-- Blast to Oblivion, red. -/
+def ROS_079_R : CardDef := { blastToOblivion ROS_079_R_meta with status := .full }
+
+/-- Blast to Oblivion, yellow. -/
+def ROS_080_Y : CardDef := { blastToOblivion ROS_080_Y_meta with status := .full }
+
+/-- Blast to Oblivion, blue. -/
+def ROS_081_B : CardDef := { blastToOblivion ROS_081_B_meta with status := .full }
+
+/-- Gone in a Flash can return itself on the next instant card played on its link. -/
+def ROS_076_R : CardDef := { WTR.draftCard ROS_076_R_meta [.triggered .onAttack false none none {
+    body := .onNextInstantCardThisLink (.may (.prim (.moveCard .self_ .hand .top false)) .nop) }]
+  with status := .full }
+
 /-- Exploding Aether, red. -/
 def ROS_192_R : CardDef := { ampAction ROS_192_R_meta 3 with status := .full }
 
@@ -1038,7 +1058,7 @@ def overrides : List CardDef := [
   ROS_003, ROS_124_R, ROS_125_Y, ROS_126_B, ROS_140_R, ROS_141_Y,
   ROS_142_B, ROS_149_R, ROS_150_Y, ROS_151_B,
   ROS_117_R, ROS_121_R, ROS_122_Y, ROS_123_B,
-  ROS_078_B, ROS_165, ROS_192_R, ROS_193_Y,
+  ROS_076_R, ROS_078_B, ROS_079_R, ROS_080_Y, ROS_081_B, ROS_165, ROS_192_R, ROS_193_Y,
   ROS_194_B, ROS_186_R, ROS_187_Y, ROS_188_B,
   ROS_204_R, ROS_205_Y, ROS_206_B,
     ROS_055_R, ROS_056_Y, ROS_057_B, ROS_104_R, ROS_105_Y, ROS_106_B,

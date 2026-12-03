@@ -232,7 +232,7 @@ def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
       match face.cost with
       | some c => lo ≤ c.resources
       | none => false) &&
-  (match f.maxCost with
+  ((f.tokensIgnoreMaxCost && face.types.contains .token) || match f.maxCost with
     | none => true
     | some hi =>
       match face.cost with

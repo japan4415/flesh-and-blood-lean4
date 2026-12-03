@@ -2028,6 +2028,8 @@ inductive Effect where
   | onCombatClose (body : Effect)
   /-- Trigger once after the controller next plays an action card meeting the base cost threshold. -/
   | onNextActionCardThisTurn (minCost : Nat) (body : Effect)
+  /-- Trigger once when the controller next plays an instant card on this link. -/
+  | onNextInstantCardThisLink (body : Effect) (auraTarget : Option CardFilter := none)
   /-- Trigger on the controller's next Fusion of this talent, declaring a hero target at that time. -/
   | onNextTalentFusionThisTurn (talent : Talent) (heroEffect : Effect)
   /-- When the controller next deals arcane damage to a hero this turn, give that hero one token per damage. -/
