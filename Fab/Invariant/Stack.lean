@@ -278,6 +278,8 @@ theorem resolveStack_lifo {s : GameState} {topId : ObjId} {below : List ObjId}
       (info.triggerModalBeneficiary.getD info.controller, resolvingSource s topId)
     ∃ eff continuation,
       microStep s = some ({ s with
+        layerMeta := if meldedLivingTargetsInvalid s topId info then
+          s.layerMeta.insert topId.n { info with meldRightResolved := true } else s.layerMeta
         pending := .run controller source info.fromArsenal [] (eff :: continuation) ::
           .finishResolve topId :: rest }, []) := by
   unfold microStep
@@ -424,7 +426,7 @@ theorem run_may_prompts {s : GameState} {ctrl : PlayerId} {src : ObjId} {fa : Bo
     (hp : s.pending = .run ctrl src fa env (.may body ifDone :: more) :: rest) :
     (microStep s).map (fun next => next.1.pending) =
       some (.chooseMay ctrl src fa env body ifDone :: .run ctrl src fa env more :: rest) := by
-  simp only [microStep, hp, runEffectWithTriggers, resolveCombatEffectConditions, interpRunStep,
+  simp only [microStep, hp, runEffectWithTriggers, resolveCombatEffectConditions, runResolvedEffectStep, interpRunStep,
     queueRuleEventTriggers, Option.map_some, clearOrphanedSubcards_pending]
 
 /-- **Play Rollback Exactness**: cancelling a card play during `choosePitch` when `playRollback`
