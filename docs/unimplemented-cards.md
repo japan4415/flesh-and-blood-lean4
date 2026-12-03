@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **609 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **606 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -474,9 +474,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_130_R` | SUP130 | Disturb the Peace | `todo` |
 | `SUP_133_Y` | SUP133 | Smash with Big Rock | `todo` |
 | `SUP_134_Y` | SUP134 | Song of Sinew | `todo` |
-| `SUP_135_R` | SUP135 | Strongest Survive | `todo` |
-| `SUP_136_Y` | SUP136 | Strongest Survive | `todo` |
-| `SUP_137_B` | SUP137 | Strongest Survive | `todo` |
 | `SUP_167_R` | SUP167 | Bark Obscenities | `todo` |
 | `SUP_170_Y` | SUP170 | No Tall Tales | `todo` |
 | `SUP_176_B` | SUP176 | Turn Heads | `todo` |

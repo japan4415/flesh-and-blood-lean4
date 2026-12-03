@@ -188,6 +188,20 @@ def SUP_119_R : CardDef :=
     .grant (.nextAttack .any) (.addPower (.const 3)) .thisTurn,
     .prim (.createToken .controller TCC.TCC_105.id 1) ] }) with status := .full }
 
+/-- Strongest Survive offers the hit hero a reveal based on actual damage dealt. -/
+def strongestSurvive (card : CardDef) : CardDef :=
+  WTR.draftCard card [.triggered .onHitHero false none none {
+    body := .prim (.attackHitReward .discardUnlessRevealStronger) }]
+
+/-- Strongest Survive, red. -/
+def SUP_135_R : CardDef := { strongestSurvive SUP_135_R_meta with status := .full }
+
+/-- Strongest Survive, yellow. -/
+def SUP_136_Y : CardDef := { strongestSurvive SUP_136_Y_meta with status := .full }
+
+/-- Strongest Survive, blue. -/
+def SUP_137_B : CardDef := { strongestSurvive SUP_137_B_meta with status := .full }
+
 /-- Strengthen the next attack and create Vigor if a six-power card is in pitch. -/
 def SUP_138_R : CardDef :=
   { WTR.draftCard SUP_138_R_meta [] (some { body := .seqL [
@@ -1174,7 +1188,7 @@ def supCards : List CardDef :=
   SUP_189_R, SUP_190_Y, SUP_191_B,
   SUP_169, SUP_178_R, SUP_179_Y, SUP_180_B, SUP_239,
     SUP_060_B, SUP_241,
-    SUP_119_R, SUP_138_R,
+    SUP_119_R, SUP_135_R, SUP_136_Y, SUP_137_B, SUP_138_R,
     SUP_074_R, SUP_171_R, SUP_175_R, SUP_195_R, SUP_196_Y, SUP_197_B,
     SUP_201_R, SUP_202_Y, SUP_203_B, SUP_204_R, SUP_205_Y, SUP_206_B,
     SUP_107_R, SUP_108_Y, SUP_109_B,
