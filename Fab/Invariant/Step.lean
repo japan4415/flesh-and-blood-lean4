@@ -1303,8 +1303,7 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
     · cases h
   · -- chooseHandToDeck handToDeckPick
     split at h
-    · dsimp only at h
-      split at h
+    · split at h
       · cases h
       · rename_i hm
         simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
@@ -3432,11 +3431,9 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
             exact ⟨Zone.valid_player hq .deck, by intro heq; cases heq⟩
           split
           · rename_i hm'
-            cases pos <;> dsimp only at hm'
-            · have hsome := hm .top; rw [hm'] at hsome; simp at hsome
-            · have hsome := hm .bottom; rw [hm'] at hsome; simp at hsome
-            · have hsome := hm .top; rw [hm'] at hsome; simp at hsome
-            · have hsome := hm .top; rw [hm'] at hsome; simp at hsome
+            have hsome := hm pos.toPos
+            rw [hm'] at hsome
+            simp at hsome
           · rfl
         | chanceFirstChooser _ | pickFirstPlayer _ | loadoutEquip _ | loadoutToDeck _
         | loadoutDone | shuffleOrder _ | pass | playCard _ _ | attackWeapon _ | activateAbility _ _ _ _ | defendCard _

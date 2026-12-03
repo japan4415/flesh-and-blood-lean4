@@ -521,6 +521,7 @@ import FabTest.VengeanceNamedTargets
 import FabTest.HuntedShuffleAndCoat
 import FabTest.AuraCreationAndDraw
 import FabTest.LoomingDoom
+import FabTest.FifthFromTop
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments

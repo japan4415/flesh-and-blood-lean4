@@ -713,6 +713,19 @@ def hasSingleDiscardPlayCost (s : GameState) (p : PlayerId) (id : ObjId) (card :
     (s.zone (.player p .hand)).any fun candidate =>
       candidate != id && (s.objectFace? candidate).any (cardFaceMatches filter)
 
+/-- Read a mandatory hand-card cost that places the payment at a fixed deck position. -/
+def singleHandDeckPlayCost? (card : CardDef) : Option Pos :=
+  match card.front.playEffect with
+  | some { extraCosts := [{ cost := .putHandCardOnDeckBottom, optional := false, cond := none }], .. } =>
+    some .bottom
+  | some { extraCosts := [{ cost := .putHandCardAtDeckIndex preceding, optional := false, cond := none }], .. } =>
+    some (.index preceding)
+  | _ => none
+
+/-- The played card itself cannot pay a hand-to-deck cost. -/
+def hasHandDeckPlayCost (s : GameState) (p : PlayerId) (id : ObjId) (card : CardDef) : Bool :=
+  (singleHandDeckPlayCost? card).isNone || (s.zone (.player p .hand)).any (· != id)
+
 /-- A supported mandatory payment that destroys a number of matching controlled permanents. -/
 def singlePermanentPlayCost? (card : CardDef) : Option (CardFilter × Nat) :=
   match card.front.playEffect with
@@ -846,7 +859,8 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
       let restrictedResponse := (c.front.hasType .instant || c.front.hasType .defenseReaction || asInstant ||
           (c.front.hasType .action && canPlayFromBanished s p id true)) && combatResponseRestricted s p
       if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) (forPlay := true) (fromHand := fromHand) (announcing := some p) ||
-          !c.isDeckCardType || !meetsRequirement || !hasSingleDiscardPlayCost s p id c || !hasPermanentPlayCost s p c ||
+          !c.isDeckCardType || !meetsRequirement || !hasSingleDiscardPlayCost s p id c ||
+          !hasHandDeckPlayCost s p id c || !hasPermanentPlayCost s p c ||
           !canReserveRandomBanishCost s p id c || !hasArsenalBottomPlayCost s p id c ||
           !hasSelectedBanishPlayCost s p c ||
           !attackReactionCanTarget s p c ||
@@ -4249,10 +4263,10 @@ def cardPlayHandCost? (s : GameState) (layerId : ObjId) : Option HandCardCost :=
   else if (s.layerMeta.get? layerId.n).any (·.chargeChosen) then some .charge
   else if s.topDeckAdditionalCostForPlay layerId || (s.layerMeta.get? layerId.n).any (·.payHandCardInsteadOfResources) then
     some (.putOnDeck .top)
+  else if let some position := (s.cardDefOf? layerId).bind singleHandDeckPlayCost? then
+    some (.putOnDeck position)
   else
     match (s.cardDefOf? layerId).bind (·.front.playEffect) with
-    | some { extraCosts := [{ cost := .putHandCardOnDeckBottom, optional := false, cond := none }], .. } =>
-      some (.putOnDeck .bottom)
     | some { extraCosts := [{ cost := .putArsenalCardOnDeckBottom false, optional := false, cond := none }], .. } =>
       some (.putOnDeck .bottom true)
     | some { extraCosts := [{ cost := .revealHandCard f, optional := false, cond := none }], .. } =>
@@ -7035,8 +7049,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
     else none
   | .chooseHandToDeck p pos :: rest, .player q, .handToDeckPick id =>
     if p = q ∧ id ∈ s.zone (.player p .hand) then
-      let dstPos : Pos := match pos with | .bottom => .bottom | _ => .top
-      match moveObj s id (.player p .deck) dstPos false with
+      match moveObj s id (.player p .deck) pos.toPos false with
       | none => none
       | some (s1, id') =>
         some ({ s1 with pending := rest }, [.moved id id' (.player p .hand) (.player p .deck)])

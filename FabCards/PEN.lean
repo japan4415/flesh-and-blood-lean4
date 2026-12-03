@@ -1165,10 +1165,42 @@ def PEN_289_B : CardDef :=
     .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) } ]
   { card with front := { card.front with instantTiming := some .lowerLifeThanEachOpponent }, status := .full }
 
+/-- Draw, place one card fifth in the deck, and create Seismic Surges next turn. -/
+def distantRumbling (base : CardDef) (surges : Nat) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onEnterArena false none none {
+      body := .seqL [.prim (.draw .controller (.const 1)), .prim (.putHandOnDeck .controller (.index 4))] },
+    .triggered .onStartOfTurn false none none {
+      body := .seqL [.prim (.destroy .self_), .prim (.createToken .controller WTR.WTR_075.id surges)] } ]
+
+/-- Distant Rumbling, red. -/
+def PEN_023_R : CardDef := { distantRumbling PEN_023_R_meta 3 with status := .full }
+
+/-- Distant Rumbling, yellow. -/
+def PEN_024_Y : CardDef := { distantRumbling PEN_024_Y_meta 2 with status := .full }
+
+/-- Distant Rumbling, blue. -/
+def PEN_025_B : CardDef := { distantRumbling PEN_025_B_meta 1 with status := .full }
+
+/-- Submerge requires a hand card to be placed fifth from the top during payment. -/
+def submerge (base : CardDef) : CardDef :=
+  WTR.draftCard base [] (some {
+    extraCosts := [{ cost := .putHandCardAtDeckIndex 4 }]
+    body := .nop })
+
+/-- Submerge, red. -/
+def PEN_174_R : CardDef := { submerge PEN_174_R_meta with status := .full }
+
+/-- Submerge, yellow. -/
+def PEN_175_Y : CardDef := { submerge PEN_175_Y_meta with status := .full }
+
+/-- Submerge, blue. -/
+def PEN_176_B : CardDef := { submerge PEN_176_B_meta with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
-  PEN_289_B,
+  PEN_023_R, PEN_024_Y, PEN_025_B, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
   PEN_003, PEN_171_R, PEN_172_Y, PEN_173_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_288, PEN_317,

@@ -20,32 +20,43 @@ tapped state (CR 3.0.9, 7.7).
 
 namespace Fab
 
-/-- Insert an object identifier at the requested end of a zone list. -/
+/-- Interpret a fixed deck placement as a zone insertion position. -/
+def DeckPos.toPos : DeckPos → Pos
+  | .bottom => .bottom
+  | .index preceding => .index preceding
+  | _ => .top
+
+/-- Insert an object identifier at the requested position of a zone list. -/
 def Pos.insert : Pos → ObjId → List ObjId → List ObjId
   | .top, id, l => id :: l
   | .bottom, id, l => l ++ [id]
+  | .index preceding, id, l => l.take preceding ++ id :: l.drop preceding
 
 /-- Inserting produces a permutation of consing at the head. -/
 theorem Pos.insert_perm (pos : Pos) (id : ObjId) (l : List ObjId) :
     (pos.insert id l).Perm (id :: l) := by
-  cases pos
-  · exact List.Perm.refl _
-  · simp [Pos.insert]
+  cases pos with
+  | top => exact List.Perm.refl _
+  | bottom => simp [Pos.insert]
+  | index preceding =>
+    have perm : (l.take preceding ++ id :: l.drop preceding).Perm
+        (id :: (l.take preceding ++ l.drop preceding)) := List.perm_middle
+    simpa only [Pos.insert, List.take_append_drop] using perm
 
 /-- The inserted identifier is a member of the resulting list. -/
 theorem Pos.mem_insert (pos : Pos) (id : ObjId) (l : List ObjId) :
-    id ∈ pos.insert id l := by
-  cases pos <;> simp [Pos.insert]
+    id ∈ pos.insert id l :=
+  (pos.insert_perm id l).mem_iff.mpr (by simp)
 
 /-- Every member of `pos.insert id l` is either `id` or in `l`. -/
 theorem Pos.mem_insert_iff (pos : Pos) (id x : ObjId) (l : List ObjId) :
     x ∈ pos.insert id l ↔ x = id ∨ x ∈ l := by
-  cases pos <;> simp [Pos.insert, or_comm]
+  simpa only [List.mem_cons] using (pos.insert_perm id l).mem_iff (a := x)
 
 /-- Length increases by 1 on insert. -/
 theorem Pos.insert_length (pos : Pos) (id : ObjId) (l : List ObjId) :
-    (pos.insert id l).length = l.length + 1 := by
-  cases pos <;> simp [Pos.insert]
+    (pos.insert id l).length = l.length + 1 :=
+  (pos.insert_perm id l).length_eq
 
 namespace GameState
 

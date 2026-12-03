@@ -103,6 +103,8 @@ inductive DeckPos where
   | top
   /-- Bottom of the deck. -/
   | bottom
+  /-- Place below this many cards, or at the bottom of a shorter deck. -/
+  | index (preceding : Nat)
   /-- Controller chooses top or bottom of the deck (Stroke of Foresight). -/
   | topOrBottom
   /-- Shuffled into the deck (Remembrance, Hope Merchant's Hood). -/
