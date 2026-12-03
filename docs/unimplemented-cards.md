@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **514 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **511 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -273,7 +273,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_086_Y` | ROS086 | Electromagnetic Somersault | `todo` |
 | `ROS_087_B` | ROS087 | Electromagnetic Somersault | `todo` |
 | `ROS_118_B` | ROS118 | Machinations of Dominion | `todo` |
-| `ROS_163` | ROS163 | Aether Bindings of the Third Age | `todo` |
 | `ROS_219_B` | ROS219 | Truce | `todo` |
 | `ROS_243_R` | ROS243 | Splatter Skull | `todo` |
 | `ROS_247_B` | ROS247 | Plan for the Worst | `todo` |
@@ -490,8 +489,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_084_R` | PEN084 | Rune Snare | `todo` |
 | `PEN_085_R` | PEN085 | Rainbow Goo Trap | `todo` |
 | `PEN_086_B` | PEN086 | Courageous Crossing | `todo` |
-| `PEN_098_B` | PEN098 | Sigil of Gravespawning | `todo` |
-| `PEN_099_B` | PEN099 | Sigil of Silphidae | `todo` |
 | `PEN_111_Y` | PEN111 | Glyph Destruction Nodes | `todo` |
 | `PEN_112_R` | PEN112 | Temporal Wobble | `todo` |
 | `PEN_121_Y` | PEN121 | Embody Greatness | `todo` |

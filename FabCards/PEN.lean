@@ -985,6 +985,25 @@ def banishAuraForArcane : EffectDef :=
     body := .banishChosen .controller .graveyard true aura
       (.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1))) .nop aura }
 
+/-- Sigil of Gravespawning targets a hero each time an aura leaves its controller's graveyard. -/
+def PEN_098_B : CardDef := { WTR.draftCard PEN_098_B_meta [
+  .triggered .onAuraLeavesGraveyard false none none {
+    targets := [{ kind := .hero }], body := .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1)) },
+  .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) } ] with status := .full }
+
+/-- Sigil of Silphidae can banish another graveyard Aura on entry or departure. -/
+def PEN_099_B : CardDef :=
+  let aura : CardFilter := { subtypes := [.aura] }
+  let strike : EffectDef := {
+    targets := [{ kind := .livingCard false, filter := { types := [.hero] }, minCount := 0 }]
+    body := .ifThen (.heroInGame (.ownerOfSlot 0))
+      (.banishChosen .controller .graveyard true aura
+        (.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1))) .nop aura (some .self_)) .nop }
+  { WTR.draftCard PEN_099_B_meta [
+    .triggered .onEnterArena false none none strike,
+    .triggered .onLeaveArena false none (some (.not_ .sourceDefending)) strike,
+    .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) } ] with status := .full }
+
 /-- Runic Fellingsong makes the choice when its attack trigger resolves. -/
 def runicFellingsong (base : CardDef) : CardDef :=
   WTR.draftCard base [.triggered .onAttack false none none banishAuraForArcane]
@@ -1478,7 +1497,7 @@ def penCards : List CardDef :=
   PEN_265, PEN_266, PEN_268_B,
   PEN_094, PEN_152, PEN_154,
   PEN_162_R, PEN_163_Y, PEN_164_B,
-  PEN_100_R, PEN_101_Y, PEN_102_B, PEN_103_R, PEN_104_Y, PEN_105_B, PEN_241_R,
+  PEN_098_B, PEN_099_B, PEN_100_R, PEN_101_Y, PEN_102_B, PEN_103_R, PEN_104_Y, PEN_105_B, PEN_241_R,
   PEN_255_R, PEN_256_R, PEN_257_R, PEN_258_R, PEN_259_R, PEN_260_R,
   PEN_269_B, PEN_270_B, PEN_271_B, PEN_273_B,
   PEN_277_Y,

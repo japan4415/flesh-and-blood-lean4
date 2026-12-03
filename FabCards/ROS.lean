@@ -166,6 +166,11 @@ def ROS_250 : CardDef := { WTR.draftCard ROS_250_meta [
     .activated .instant false { resources := 1 } [{ cost := .destroySelf }] none false {
       body := .prim (.createToken .controller ⟨"MON_104"⟩ 1) }] with status := .full }
 
+/-- Aether Bindings amps once for each controlled Sigil Aura that leaves the arena this turn. -/
+def ROS_163 : CardDef := { WTR.draftCard ROS_163_meta [
+  .activated .instant false {} [{ cost := .destroySelf }] none false {
+    body := .ampOnAuraDepartureThisTurn { nameContains := some "Sigil" } 1 } ] with status := .full }
+
 /-- The three separate tokens represented by the perforated ROS257 printing. -/
 def perforatedTokenCardIds : List CardId := [ELE.ELE_109.id, ELE.ELE_110.id, ARC.runechantToken.id]
 
@@ -1069,7 +1074,7 @@ def overrides : List CardDef := [
   ROS_134_R, ROS_135_Y, ROS_136_B,
   ROS_223_R, ROS_224_Y, ROS_225_B,
   ROS_089_R, ROS_090_Y, ROS_091_B,
-  ROS_022_Y, ROS_024_R, ROS_070_B, ROS_161_B, ROS_226_B,
+  ROS_022_Y, ROS_024_R, ROS_070_B, ROS_161_B, ROS_163, ROS_226_B,
   ROS_003, ROS_124_R, ROS_125_Y, ROS_126_B, ROS_140_R, ROS_141_Y,
   ROS_142_B, ROS_149_R, ROS_150_Y, ROS_151_B,
   ROS_117_R, ROS_121_R, ROS_122_Y, ROS_123_B,

@@ -420,10 +420,11 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .onNextTalentFusionThisTurn _ body => body.wfBool 1 [] false
   | .onNextInstantCardThisLink body auraTarget =>
     body.wfBool (if auraTarget.isSome then 1 else 0) [] false
-  | .onNextHeroArcaneDamageCreate _ => true
+  | .onNextHeroArcaneDamageCreate _ | .ampOnAuraDepartureThisTurn _ _ => true
   | .onPlayerEndPhase p body => p.wfBool numSlots && body.wfBool 0 [] false
   | .decompose reward => reward.wfBool numSlots env hasX
-  | .banishChosen p zone _ _ ifMatches otherwise _ =>
+  | .banishChosen p zone _ _ ifMatches otherwise _ excluded =>
+    excluded.all (·.wfBool numSlots env) &&
     (zone == .hand || zone == .arsenal || zone == .soul || zone == .graveyard) && p.wfBool numSlots &&
       ifMatches.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX
   | .discardTopOfHand p _ ifMatches otherwise | .discardChosen p _ _ ifMatches otherwise =>
