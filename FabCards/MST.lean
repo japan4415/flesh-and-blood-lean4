@@ -1012,9 +1012,25 @@ def MST_163_B : CardDef :=
     .static_ (some (.and_ .sourceDefending (.createdObjectThisTurn DYN.DYN_065.id)))
       .self_ (.addDefense (.const 3)) ] with status := .full }
 
+/-- Attune reveals the involved hero's deck top and gains both bonuses on blue. -/
+def MST_075_B : CardDef :=
+  let reward (hero : PlayerRef) := Effect.prim (.revealDeckTop (.grantCombatStats hero { color := some .blue } 3 3))
+  { WTR.draftCard MST_075_B_meta [
+      .triggered .onAttackHero false none none { body := reward .defendingHero },
+      .triggered (.onDefendAttack .attackByHero) false none none { body := reward .attackingHero } ]
+    with status := .full }
+
+/-- Rowdy Locals gains power against action defenders and exchanges mandatory discards on a hit. -/
+def MST_191_B : CardDef :=
+  let discard := Effect.prim (.discardChoice .defendingHero .any (.const 1))
+  { WTR.draftCard MST_191_B_meta [
+      .static_ (some (.defendedByMatching { types := [.action] })) .self_ (.addPower (.const 2)),
+      .triggered .onHitHero false none none { body := .discardChosen .controller .any .any discard .nop } ]
+    with status := .full }
+
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
-  MST_048, MST_066, MST_160, MST_163_B,
+  MST_048, MST_066, MST_075_B, MST_160, MST_163_B, MST_191_B,
   MST_104_B, MST_109_R, MST_110_Y, MST_111_B, MST_115_R, MST_116_Y, MST_117_B,
   MST_005, MST_028, MST_029, MST_049, MST_068,
   MST_030, MST_067, MST_069, MST_070, MST_071, MST_072, MST_073, MST_074,
