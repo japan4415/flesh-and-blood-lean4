@@ -840,7 +840,12 @@ private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {laye
   obtain ⟨ht, htn, hr⟩ := payActivationSource_turn_tournament_result hsource
   obtain ⟨ht', htn', hr'⟩ := payActivationPermanents_ttr hpay
   let newUses := payment.extraBowUse.toList.map fun (grant, index) => (payment.source, grant, index)
-  let paid := { committed with extraBowActivationsUsed := newUses ++ committed.extraBowActivationsUsed }
+  let cannon := (s.characteristics payment.source).any (·.subtypes.contains .cannon)
+  let paid := {
+    committed with
+    extraBowActivationsUsed := newUses ++ committed.extraBowActivationsUsed
+    cannonActivatedThisTurn := if cannon then insertUnique p committed.cannonActivatedThisTurn
+      else committed.cannonActivatedThisTurn }
   let isAttackProxy := (paid.obj? layerId).any fun layer =>
     match layer.kind with
     | .attackProxy _ _ => true

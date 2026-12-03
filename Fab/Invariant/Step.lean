@@ -594,7 +594,12 @@ private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
   have first := hand.trans (payActivationSource_preserves hand.wf hand.ownerOk hand.rollbackOk hsource)
   have hc := first.trans (payActivationPermanents_preserves first.wf first.ownerOk first.rollbackOk hpay)
   let newUses := payment.extraBowUse.toList.map fun (grant, index) => (payment.source, grant, index)
-  let paid := { committed with extraBowActivationsUsed := newUses ++ committed.extraBowActivationsUsed }
+  let cannon := (s.characteristics payment.source).any (·.subtypes.contains .cannon)
+  let paid := {
+    committed with
+    extraBowActivationsUsed := newUses ++ committed.extraBowActivationsUsed
+    cannonActivatedThisTurn := if cannon then insertUnique p committed.cannonActivatedThisTurn
+      else committed.cannonActivatedThisTurn }
   have hp : StepPreserves s paid :=
     hc.trans (sameBoard_preserves hc.wf hc.ownerOk hc.rollbackOk rfl rfl rfl rfl rfl)
   let isAttackProxy := (paid.obj? layerId).any fun layer =>

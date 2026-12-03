@@ -97,6 +97,8 @@ structure CanonicalBoard where
   colorsEnteredSoulThisTurn : List (PlayerId × ColorStrip)
   /-- Graveyards that received an Ally and can affect defenses and activations. -/
   alliesEnteredGraveyardThisTurn : List PlayerId
+  /-- Players who have completed a Cannon activation. -/
+  cannonActivatedThisTurn : List PlayerId
 deriving DecidableEq, Repr
 
 /-- Compute the `CanonicalBoard` projection of `GameState` `s` (TRP 4). -/
@@ -112,7 +114,8 @@ def canonicalBoard (s : GameState) : CanonicalBoard :=
     pendingCount := s.pending.length
     result := s.result
     colorsEnteredSoulThisTurn := s.colorsEnteredSoulThisTurn
-    alliesEnteredGraveyardThisTurn := s.alliesEnteredGraveyardThisTurn }
+    alliesEnteredGraveyardThisTurn := s.alliesEnteredGraveyardThisTurn
+    cannonActivatedThisTurn := s.cannonActivatedThisTurn }
 
 /-- Detect whether `cur` repeats any earlier canonical board state in `history` (**I19**) (TRP 4). -/
 def detectLoop (history : List GameState) (cur : GameState) : Bool :=

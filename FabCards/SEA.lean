@@ -911,8 +911,31 @@ def SEA_193_B : CardDef :=
       targets := [{ kind := .anyPermanent }]
       body := .prim (.tapCards (.selected (.slot 0) false)) } ] with status := .full }
 
+/-- A Harpoon makes the hit hero reveal one card. A paid Cannon activation transfers the choice. -/
+def goFish (base : CardDef) (filter : CardFilter) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none none {
+    body := .prim (.revealHandSubset .defendingHero 1 false
+      (.discardMatchingAfterCannon filter DYN.DYN_243.id)) }]
+
+/-- King Kraken Harpoon catches non-attack actions. -/
+def SEA_085_R : CardDef :=
+  { goFish SEA_085_R_meta { types := [.action], excludeSubtypes := [.attack] } with status := .full }
+
+/-- King Shark Harpoon catches attack actions. -/
+def SEA_086_R : CardDef := { goFish SEA_086_R_meta .attackAction with status := .full }
+
+/-- Blue Fin Harpoon catches blue cards. -/
+def SEA_089_B : CardDef := { goFish SEA_089_B_meta { color := some .blue } with status := .full }
+
+/-- Red Fin Harpoon catches red cards. -/
+def SEA_090_B : CardDef := { goFish SEA_090_B_meta { color := some .red } with status := .full }
+
+/-- Yellow Fin Harpoon catches yellow cards. -/
+def SEA_091_B : CardDef := { goFish SEA_091_B_meta { color := some .yellow } with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_085_R, SEA_086_R, SEA_089_B, SEA_090_B, SEA_091_B,
   SEA_059_Y, SEA_100_R, SEA_107_R, SEA_108_R, SEA_191_B, SEA_193_B,
   SEA_103_B, SEA_104_B, SEA_105_B, SEA_109_R,
   SEA_080,

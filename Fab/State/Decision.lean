@@ -360,7 +360,21 @@ structure HeldCardBatch where
   selected : List ObjId := []
 deriving DecidableEq, Repr
 
-/-- Completion instructions for moving selected cards, including deck searches (CR 8.5.19). -/
+/-- Complete a public hand reveal after the chosen cards have been confirmed. -/
+structure HandRevealSelection where
+  /-- Number of hand cards to reveal publicly. -/
+  count : Nat
+  /-- The player whose hand the selected cards must still occupy. -/
+  owner : PlayerId
+  /-- The effect controller, who may differ from the player who chooses. -/
+  controller : PlayerId
+  /-- Effect source used to resolve any follow-up. -/
+  source : ObjId
+  /-- Instruction to apply after the chosen cards are revealed. -/
+  followUp : HandRevealFollowUp
+deriving DecidableEq, Repr
+
+/-- Extra instructions attached to a card selection while resolving an effect. -/
 structure DeckSearchChoice where
   /-- Zone that receives the chosen cards before the deck is shuffled. -/
   destination : Zone
@@ -399,7 +413,7 @@ structure DeckSearchChoice where
   /-- Controller and parameters of a shield that still needs its damage source. -/
   sourceShield : Option (ObjId × PlayerId × Nat × Bool) := none
   /-- Complete a public reveal after the specified number of hand cards is chosen. -/
-  revealHandChoice : Option (Nat × PlayerId × ObjId × HandRevealFollowUp) := none
+  revealHandChoice : Option HandRevealSelection := none
   /-- Recipient of a selection's draw when it differs from the chooser. -/
   drawRecipient : Option PlayerId := none
   /-- Source and conditional rewards for a chosen hand card actually moved into soul. -/
@@ -487,8 +501,8 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
       payment.accepts selected.length
     else if let some plan := choice.decomposing then
       selected.isEmpty || (selected.length == 3 && plan.canComplete selected [])
-    else if let some (count, _, _, _) := choice.revealHandChoice then
-      selected.length == count
+    else if let some reveal := choice.revealHandChoice then
+      selected.length == reveal.count
     else if let some count := choice.topSelection then
       selected.length == count
     else match choice.bottomSelection with

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **907 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **902 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -488,12 +488,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_050_Y` | SEA050 | Chum, Friendly First Mate | `todo` |
 | `SEA_051_Y` | SEA051 | Moray le Fay | `todo` |
 | `SEA_061_Y` | SEA061 | Scooba, Salty Sea Dog | `todo` |
-| `SEA_085_R` | SEA085 | King Kraken Harpoon | `todo` |
-| `SEA_086_R` | SEA086 | King Shark Harpoon | `todo` |
 | `SEA_087_Y` | SEA087 | Big Game Trophy Shot | `todo` |
-| `SEA_089_B` | SEA089 | Blue Fin Harpoon | `todo` |
-| `SEA_090_B` | SEA090 | Red Fin Harpoon | `todo` |
-| `SEA_091_B` | SEA091 | Yellow Fin Harpoon | `todo` |
 | `SEA_098_R` | SEA098 | Barbed Barrage | `todo` |
 | `SEA_099_R` | SEA099 | Return Fire | `todo` |
 | `SEA_131_Y` | SEA131 | Loan Shark | `todo` |

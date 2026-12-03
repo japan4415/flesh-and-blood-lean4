@@ -5229,7 +5229,12 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
   let (paidSource, sourceEvents) ← payActivationSource cardsPaid payment
   let (committed, destroyedEvents) ← payActivationPermanents paidSource p layerId payment
   let newUses := payment.extraBowUse.toList.map fun (grant, index) => (payment.source, grant, index)
-  let paid := { committed with extraBowActivationsUsed := newUses ++ committed.extraBowActivationsUsed }
+  let cannon := (s.characteristics payment.source).any (·.subtypes.contains .cannon)
+  let paid := {
+    committed with
+    extraBowActivationsUsed := newUses ++ committed.extraBowActivationsUsed
+    cannonActivatedThisTurn := if cannon then insertUnique p committed.cannonActivatedThisTurn
+      else committed.cannonActivatedThisTurn }
   let info := paid.layerMeta.getD layerId.n { controller := p }
   let uses := if payment.tracksTurnUsage then (payment.source, payment.index) :: paid.activatedThisTurn
     else paid.activatedThisTurn
@@ -5592,8 +5597,9 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let (drawController, drawSource) := (search.bind (·.drawSource)).getD (p, ⟨0⟩)
   let draw := if !events.isEmpty && drawCount != 0 then
     [effectDrawFrame drawController drawSource drawRecipient drawCount] else []
-  let revealHand := (search.bind (·.revealHandChoice)).toList.map fun (_, controller, source, followUp) =>
-    Frame.run controller source false [] [.prim (.finishHandReveal p selected.reverse followUp)]
+  let revealHand := (search.bind (·.revealHandChoice)).toList.map fun choice =>
+    Frame.run choice.controller choice.source false [] [
+      .prim (.finishHandReveal choice.owner selected.reverse choice.followUp) ]
   let nextHeldChoice := (search.bind (·.heldCardBatch)).toList.flatMap fun batch =>
     heldCardBatchFrames entered { batch with selected := selected ++ batch.selected }
   let sourceShield := (search.bind (·.sourceShield)).toList.flatMap fun (source, recipient, amount, life) =>
@@ -7379,6 +7385,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       extraBowActivationsUsed := []
       weaponHitsThisTurn := []
       weaponAttacksThisTurn := []
+      cannonActivatedThisTurn := []
       weaponSourcesAttackedThisTurn := []
       weaponAttackHitsThisTurn := []
       attackActionHitsThisTurn := []
