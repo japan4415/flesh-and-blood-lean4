@@ -323,6 +323,7 @@ import FabTest.SoulAndGraveyardEntryHistory
 import FabTest.PrivateArrowLoading
 import FabTest.LivingTargetsAndTapEffects
 import FabTest.CannonAndGoFish
+import FabTest.GoldTransfers
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

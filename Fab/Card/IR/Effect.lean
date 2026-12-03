@@ -981,6 +981,29 @@ inductive DeckBottomSource where
   | permanent (filter : CardFilter)
 deriving DecidableEq, Repr
 
+/-- Reward after at least one Gold token is stolen from a hero with more Gold. -/
+inductive GoldRaidReward where
+  /-- The next attack gets additional power. -/
+  | power (amount : Int)
+  /-- The next attack gains the indicated keyword. -/
+  | keyword (keyword : KeywordInst)
+deriving DecidableEq, Repr
+
+/-- Choose and transfer arena objects without changing their physical identity. -/
+inductive PermanentControl where
+  /-- The effect controller chooses a matching permanent. -/
+  | transfer (previous next : PlayerRef) (filter : CardFilter)
+      (drawIfUnchanged : Bool) (chosen : Option ObjId)
+  /-- Give a selected Gold token to another hero and put the source on the bottom of its owner's deck. -/
+  | giveGold (recipient : Option PlayerId := none) (chosen : Option ObjId := none)
+  /-- A hero takes damage unless they give a Gold token. A Thief repeats the instruction. -/
+  | demandGold (victim : PlayerRef) (damage : Nat)
+      (remaining : Option Nat := none) (chosen : Option ObjId := none)
+  /-- Take one Gold token from each player who had more Gold at the start of this instruction. -/
+  | raidGold (reward : GoldRaidReward) (remaining : Option (List PlayerId) := none)
+      (gained : Bool := false) (chosen : Option ObjId := none)
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Reveal one card from a deck and perform the specified follow-up. -/
@@ -1145,9 +1168,8 @@ inductive Prim where
   | attackHitReward (reward : AttackHitReward)
   /-- Destroy object `o` (CR 8.5.5). -/
   | destroy (o : ObjRef)
-  /-- Choose and change control of a matching face-up aura, Ally, or item permanent (CR 8.5.35). -/
-  | transferPermanent (previous next : PlayerRef) (filter : CardFilter)
-      (drawIfUnchanged : Bool := false) (chosen : Option ObjId := none)
+  /-- Carry out a transfer of control over a face-up arena object (CR 8.5.35, 8.5.53–54). -/
+  | permanentControl (instruction : PermanentControl)
   /-- Banish object `o`, optionally face-down (CR 8.5.1). -/
   | banish (o : ObjRef) (faceDown : Bool)
   /-- Move object `o` to zone `dst` with deck position `pos` and facing `faceDown`. -/
@@ -1518,6 +1540,11 @@ inductive Prim where
 deriving DecidableEq, Repr
 
 namespace Prim
+
+/-- Choose and change control of a matching face-up aura, Ally, or item permanent. -/
+abbrev transferPermanent (previous next : PlayerRef) (filter : CardFilter)
+    (drawIfUnchanged : Bool := false) (chosen : Option ObjId := none) : Prim :=
+  .permanentControl (.transfer previous next filter drawIfUnchanged chosen)
 
 /-- Tap the specified hero or one matching permanent they control. -/
 abbrev tapHeroOrPermanent (p : PlayerRef) (filter : CardFilter) (selected : Option ObjId := none) : Prim :=

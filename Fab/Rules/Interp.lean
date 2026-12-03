@@ -4400,6 +4400,83 @@ def defendingReturnLinks (s : GameState) (includePriorLinks : Bool) : List Chain
   if includePriorLinks then (s.combat.map (·.links)).getD []
   else (s.combat.bind CombatChain.activeLink?).toList
 
+/-- The interpreter's next choice or a validated transfer of one object. -/
+inductive PermanentControlPlan where
+  /-- Run the next frames without moving a permanent. -/
+  | proceed (frames : List Frame)
+  /-- Transfer a permanent and use the follow-up corresponding to the result. -/
+  | change (giving receiving : PlayerId) (id : ObjId) (success failure : List Frame)
+
+/-- Construct the choice or move from public control information at resolution. -/
+def preparePermanentControl (s : GameState) (ctrl : PlayerId) (src : ObjId)
+    (env : List (VarId × Int)) (instruction : PermanentControl) : PermanentControlPlan :=
+  let effect (next : PermanentControl) := Effect.prim (.permanentControl next)
+  let run (effects : List Effect) := Frame.run ctrl src false env effects
+  let gold : CardFilter := { CardFilter.gold with types := [.token] }
+  let modes (choices : List Effect) (chooser : Option PlayerId := none) :=
+    PermanentControlPlan.proceed [.chooseModal ctrl src false env choices chooser]
+  let select (giving receiving : PlayerId) (candidates : List ObjId) (chosen : ObjId)
+      (success failure : List Frame) :=
+    if candidates.contains chosen then PermanentControlPlan.change giving receiving chosen success failure
+    else .proceed failure
+  match instruction with
+  | .transfer fromPlayer toPlayer filter drawIfUnchanged chosen =>
+    let giving := evalPlayerRef s ctrl fromPlayer
+    let receiving := evalPlayerRef s ctrl toPlayer
+    let candidates := transferCandidates s giving receiving filter
+    let fallback := if drawIfUnchanged then [effectDrawFrame ctrl src ctrl 1] else []
+    match chosen with
+    | none =>
+      if candidates.isEmpty then .proceed fallback
+      else modes (candidates.map fun id =>
+        effect (.transfer (.seated giving) (.seated receiving) filter drawIfUnchanged (some id)))
+    | some id => select giving receiving candidates id [] fallback
+  | .giveGold recipient chosen =>
+    let others := (livingPlayers s).filter (· != ctrl)
+    let candidates := transferablePermanents s ctrl gold
+    if others.isEmpty || candidates.isEmpty then .proceed [] else
+    match recipient.or (if others.length == 1 then others.head? else none) with
+    | none => modes (.nop :: others.map fun player => effect (.giveGold (some player)))
+    | some receiving =>
+      if !others.contains receiving then .proceed [] else
+      match chosen with
+      | none => modes (.nop :: candidates.map fun id => effect (.giveGold (some receiving) (some id)))
+      | some id => select ctrl receiving candidates id [run [.prim (.moveCard .self_ .deck .bottom false)]] []
+  | .demandGold victim damage remaining chosen =>
+    let giving := evalPlayerRef s ctrl victim
+    let thief := (s.zone (.player ctrl .hero)).any fun id =>
+      (s.characteristics id).any (·.supertypes.contains (.class_ .thief))
+    let count := remaining.getD (if thief then 2 else 1)
+    if count == 0 || !(livingPlayers s).contains giving then .proceed [] else
+    let again := if count > 1 then [effect (.demandGold (.seated giving) damage (some (count - 1)))] else []
+    let decline := Effect.prim (.dealDamage .generic (.seated giving) (.const (Int.ofNat damage)))
+    let failure := [run (decline :: again)]
+    let candidates := transferCandidates s giving ctrl gold
+    match chosen with
+    | none =>
+      if candidates.isEmpty then .proceed failure
+      else modes (.seqL (decline :: again) :: candidates.map fun id =>
+        effect (.demandGold (.seated giving) damage (some count) (some id))) (some giving)
+    | some id => select giving ctrl candidates id [run again] failure
+  | .raidGold reward remaining gained chosen =>
+    let own := s.controlledGoldCount ctrl
+    let eligible := remaining.getD ((livingPlayers s).filter fun player =>
+      player != ctrl && own < s.controlledGoldCount player)
+    match eligible with
+    | [] =>
+      let bonus := match reward with
+        | .power amount => ContinuousMod.addPower (.const amount)
+        | .keyword keyword => .grantKeyword keyword
+      .proceed (if gained then [run [.grant (.nextAttack .any) bonus .thisTurn]] else [])
+    | giving :: rest =>
+      let candidates := transferCandidates s giving ctrl gold
+      let resume (tookGold : Bool) := [run [effect (.raidGold reward (some rest) (gained || tookGold))]]
+      match chosen with
+      | none =>
+        if candidates.isEmpty then .proceed (resume false)
+        else modes (candidates.map fun id => effect (.raidGold reward (some eligible) gained (some id)))
+      | some id => select giving ctrl candidates id (resume true) (resume false)
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -5292,23 +5369,15 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     match livingPermanent? s src with
     | none => (s, [], [])
     | some (_, life) => (updateSingleObject s src (·.addDecayCounter life), [], [])
-  | .transferPermanent previous next filter drawIfUnchanged chosen =>
-    let giving := evalPlayerRef s ctrl previous
-    let receiving := evalPlayerRef s ctrl next
-    let candidates := transferCandidates s giving receiving filter
-    let fallback := if drawIfUnchanged then [effectDrawFrame ctrl src ctrl 1] else []
-    match chosen with
-    | none =>
-      let modes := candidates.map fun id =>
-        Effect.prim (.transferPermanent (.seated giving) (.seated receiving) filter drawIfUnchanged (some id))
-      (s, [], if modes.isEmpty then fallback else [.chooseModal ctrl src false env modes])
-    | some id =>
-      if !candidates.contains id then (s, [], fallback) else
+  | .permanentControl instruction =>
+    match preparePermanentControl s ctrl src env instruction with
+    | .proceed frames => (s, [], frames)
+    | .change giving receiving id success failure =>
       match moveObj s id (.player receiving .permanent) with
-      | none => (s, [], fallback)
+      | none => (s, [], failure)
       | some (moved, current) =>
         let transferred := updateSingleObject moved current (fun object => { object with controller := receiving })
-        (transferred, [.changedControl current giving receiving], [])
+        (transferred, [.changedControl current giving receiving], success)
   | .destroy oref =>
     match evalObjRef src oref with
     | none => (s, [], [])
@@ -7274,30 +7343,28 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         updateSingleObject_ownerOk hok src (f := expose) (fun _ => rfl), ?_, h.1, h.2⟩
       rw [updateSingleObject_physIds s src (f := expose) (fun _ => rfl)]
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | transferPermanent previous next filter drawIfUnchanged chosen =>
+  | permanentControl instruction =>
     unfold execPrim
     dsimp only
-    cases chosen with
-    | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | some target =>
+    cases preparePermanentControl s ctrl src env instruction with
+    | proceed => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | change giving receiving target success failure =>
       dsimp only
-      split
-      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-      · cases hm : moveObj s target (.player (evalPlayerRef s ctrl next) .permanent) with
-        | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-        | some outcome =>
-          obtain ⟨moved, current⟩ := outcome
-          dsimp only
-          let transfer := fun object : Object => { object with controller := evalPlayerRef s ctrl next }
-          have fields := moveObj_config_rollback hm
-          have unchanged := updateSingleObject_meta moved current transfer
-          refine ⟨updateSingleObject_wf (moveObj_wf hwf hm) current transfer,
-            updateSingleObject_ownerOk (moveObj_ownerOk hwf hok hm) current (f := transfer) (fun _ => rfl),
-            ?_, unchanged.1.trans fields.1, unchanged.2.trans fields.2⟩
-          have preserved := moveObj_physIds hwf hm
-          change (updateSingleObject moved current transfer).physIds.Perm s.physIds
-          rw [updateSingleObject_physIds moved current (f := transfer) (fun _ => rfl)]
-          exact preserved
+      cases hm : moveObj s target (.player receiving .permanent) with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some outcome =>
+        obtain ⟨moved, current⟩ := outcome
+        dsimp only
+        let transfer := fun object : Object => { object with controller := receiving }
+        have fields := moveObj_config_rollback hm
+        have unchanged := updateSingleObject_meta moved current transfer
+        refine ⟨updateSingleObject_wf (moveObj_wf hwf hm) current transfer,
+          updateSingleObject_ownerOk (moveObj_ownerOk hwf hok hm) current (f := transfer) (fun _ => rfl),
+          ?_, unchanged.1.trans fields.1, unchanged.2.trans fields.2⟩
+        have preserved := moveObj_physIds hwf hm
+        change (updateSingleObject moved current transfer).physIds.Perm s.physIds
+        rw [updateSingleObject_physIds moved current (f := transfer) (fun _ => rfl)]
+        exact preserved
   | destroyFrozenAlly ref => exact destroyManyObjs_inv (frozenAllyTargets s src ref) hwf hok
   | destroy oref =>
     unfold execPrim; dsimp only
@@ -8406,23 +8473,21 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       dsimp only
       unfold updateSingleObject
       cases s.objects[src.n]? <;> exact ⟨rfl, rfl, id⟩
-  | transferPermanent previous next filter drawIfUnchanged chosen =>
+  | permanentControl instruction =>
     unfold execPrim
     dsimp only
-    cases chosen with
-    | none => exact ⟨rfl, rfl, id⟩
-    | some target =>
+    cases preparePermanentControl s ctrl src env instruction with
+    | proceed => exact ⟨rfl, rfl, id⟩
+    | change giving receiving target success failure =>
       dsimp only
-      split
-      · exact ⟨rfl, rfl, id⟩
-      · cases hm : moveObj s target (.player (evalPlayerRef s ctrl next) .permanent) with
-        | none => exact ⟨rfl, rfl, id⟩
-        | some outcome =>
-          obtain ⟨moved, current⟩ := outcome
-          dsimp only
-          have fields := moveObj_ttr_core hm
-          unfold updateSingleObject
-          split <;> exact ⟨fields.1, fields.2.1, fun unchanged => fields.2.2 ▸ unchanged⟩
+      cases hm : moveObj s target (.player receiving .permanent) with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some outcome =>
+        obtain ⟨moved, current⟩ := outcome
+        dsimp only
+        have fields := moveObj_ttr_core hm
+        unfold updateSingleObject
+        split <;> exact ⟨fields.1, fields.2.1, fun unchanged => fields.2.2 ▸ unchanged⟩
   | destroyFrozenAlly ref =>
     have h := destroyManyObjs_ttr (frozenAllyTargets s src ref) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩

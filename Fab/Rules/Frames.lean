@@ -2658,9 +2658,11 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .unlessPayResources (.seated p) amount (declined.bindDefendingHero p)
   | .mayPayResources .defendingHero amount paid =>
     .mayPayResources (.seated p) amount (paid.bindDefendingHero p)
-  | .prim (.transferPermanent previous next filter draw chosen) =>
+  | .prim (.permanentControl (.transfer previous next filter draw chosen)) =>
     let bind (player : PlayerRef) := if player == .defendingHero then PlayerRef.seated p else player
     .prim (.transferPermanent (bind previous) (bind next) filter draw chosen)
+  | .prim (.permanentControl (.demandGold .defendingHero damage remaining chosen)) =>
+    .prim (.permanentControl (.demandGold (.seated p) damage remaining chosen))
   | .prim (.lookAtPrivateEquipmentOrArsenal .defendingHero) =>
     .prim (.lookAtPrivateEquipmentOrArsenal (.seated p))
   | .prim (.lookAtHand .defendingHero) => .prim (.lookAtHand (.seated p))
@@ -3788,7 +3790,7 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         let effect := (attack.attackSource.or attack.attack).map fun card =>
           Effect.prim (.removeAllCounters (.declared card) kind)
         ({ trigger with effect := effect.getD .nop }, once)
-      | .prim (.transferPermanent .attackingHero next filter draw chosen), some attack =>
+      | .prim (.permanentControl (.transfer .attackingHero next filter draw chosen)), some attack =>
         ({ trigger with effect := .prim (.transferPermanent (.seated attack.attacker) next filter draw chosen) }, once)
       | .prim (.clash .attackingHero award mayBottom), some attack =>
         ({ trigger with effect := .prim (.clash (.seated attack.attacker) award mayBottom) }, once)
