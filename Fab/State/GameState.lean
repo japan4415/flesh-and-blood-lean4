@@ -1748,6 +1748,11 @@ def hasActionPhaseEffect (s : GameState) (p : PlayerId) (op : EffectOp) : Bool :
   s.phase == .actionPhase && s.active == some p &&
     s.activeEffects.any (fun e => e.duration == .thisActionPhase && e.target == .player p && e.op == op)
 
+/-- Cards owned by the affected hero are unable to have Go Again during their action phase. -/
+def ownedCardGoAgainDenied (s : GameState) (id : ObjId) : Bool :=
+  (s.obj? id).any fun object =>
+    object.kind.isCard && s.hasActionPhaseEffect object.owner .cantGainOwnedCardGoAgain
+
 /-- Whether another attack or non-attack action card would exceed a limit for this phase. -/
 def actionCardKindLimitReached (s : GameState) (p : PlayerId) (attacks : Bool) : Bool :=
   let count := (if attacks then s.attackActionCardsPlayedThisTurn else s.nonAttackActionsThisTurn).count p
@@ -2547,21 +2552,22 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Opti
     let lost := if o.kind.isCard then s.ownedEndPhaseKeywordLosses o.owner else []
     let chars := { chars with keywords := if lost.isEmpty then chars.keywords
         else chars.keywords.filter (!lost.contains ·) }
-    if chars.types.contains .action &&
+    if s.ownedCardGoAgainDenied id || (chars.types.contains .action &&
         (s.hasActionPhaseEffect chars.controller .cantGainGoAgain ||
           (o.kind.isCard && !chars.subtypes.contains .attack && chars.keywords.contains .goAgain &&
-            nonAttackActionGoAgainDenied s)) then
+            nonAttackActionGoAgainDenied s))) then
       some { chars with keywords := chars.keywords.filter (· != .goAgain) }
     else some chars
   | _, _ => none
 
 /-- Keywords a continuous effect denies to this exact attack, following it from the stack. -/
 def attackObjectKeywordDenials (s : GameState) (id : ObjId) : List KeywordInst :=
-  s.activeEffects.filterMap fun effect =>
+  let specific := s.activeEffects.filterMap fun effect =>
     if effect.waitsForNextTurn || effect.target != .playTrackedCard id then none else
     match effect.op with
     | .denyAttackKeyword keyword => some keyword
     | _ => none
+  if s.ownedCardGoAgainDenied id then insertUnique .goAgain specific else specific
 
 /-- Evaluate the 8-stage derived characteristics of object `id` in state `s` (CR 6.3.2). -/
 def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=

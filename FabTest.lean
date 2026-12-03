@@ -611,6 +611,7 @@ import FabTest.AnnexationOfTheForge
 import FabTest.SuspenseAuraDepartures
 import FabTest.MagmaticAndDigits
 import FabTest.BarkAndIronfist
+import FabTest.NoTallTales
 
 /-!
 # FabTest

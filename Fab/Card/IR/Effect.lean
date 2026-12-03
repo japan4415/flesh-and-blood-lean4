@@ -2390,6 +2390,8 @@ inductive ContinuousMod where
   | loseAllAbilities
   /-- Affected objects lose and cannot gain Go Again (Spinal Crush). -/
   | cantGainGoAgain
+  /-- Cards owned by the specified player lose and cannot gain Go Again. -/
+  | cantGainOwnedCardGoAgain
   /-- The affected player cannot pitch or play cards with the given base resource cost. -/
   | cantPitchOrPlayBaseCost (cost : Nat)
   /-- Equipment the affected player controls loses and cannot gain activated abilities. -/
