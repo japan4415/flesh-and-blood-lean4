@@ -850,7 +850,7 @@ private theorem payActivationCards_ttr {s s' : GameState} {p : PlayerId}
         obtain ⟨hqt, hqtn, hqr⟩ := queueRuleEventTriggers_fields paid.1 paid.2 (before := some s)
         exact ⟨hqt.trans ht, hqtn.trans htn, hqr.trans hr⟩
 
-set_option maxHeartbeats 2000000 in
+set_option maxHeartbeats 4000000 in
 private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {layerId : ObjId}
     {payment : ActivationPayment} {rest : List Frame} {es : List Event}
     (h : finishPaidActivation s p layerId payment rest = some (s', es)) :
@@ -863,20 +863,7 @@ private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {laye
   obtain ⟨h, -⟩ := h
   obtain ⟨ht, htn, hr⟩ := payActivationSource_turn_tournament_result hsource
   obtain ⟨ht', htn', hr'⟩ := payActivationPermanents_ttr hpay
-  let newUses := payment.extraBowUse.toList.map fun (grant, index) => (payment.source, grant, index)
-  let cannon := (s.characteristics payment.source).any (·.subtypes.contains .cannon)
-  let paid := {
-    committed with
-    heroAbilityActivatedThisTurn := if (s.characteristics payment.source).any (·.types.contains .hero) then
-      insertUnique p committed.heroAbilityActivatedThisTurn else committed.heroAbilityActivatedThisTurn
-    extraBowActivationsUsed := newUses ++ committed.extraBowActivationsUsed
-    cannonActivatedThisTurn := if cannon then insertUnique p committed.cannonActivatedThisTurn
-      else committed.cannonActivatedThisTurn }
-  let isAttackProxy := (paid.obj? layerId).any fun layer =>
-    match layer.kind with
-    | .attackProxy _ _ => true
-    | _ => false
-  let info := paid.layerMeta.getD layerId.n { controller := p }
+  let paid := recordPaidActivationUse s committed p payment
   let uses := if payment.tracksTurnUsage then (payment.source, payment.index) :: paid.activatedThisTurn
     else paid.activatedThisTurn
   let base := { paid with activatedThisTurn := uses }
@@ -887,18 +874,10 @@ private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {laye
       let done := finishPaidPlay state p layerId false none next
       done.turn = state.turn ∧ done.tournament = state.tournament ∧ done.result = state.result := by
     exact ⟨rfl, rfl, rfl⟩
-  change (if isAttackProxy && info.triggerEffect == some (.prim .allyAttack) then
-      let attack := finishPaidPlay base p layerId false none (dropPendingClose rest)
-      if info.goAgain then
-        let announced := attack.layerMeta.getD layerId.n { controller := p }
-        let metadata := { announced with attackKeywords := insertUnique .goAgain announced.attackKeywords }
-        { attack with layerMeta := attack.layerMeta.insert layerId.n metadata }
-      else attack
-    else if isAttackProxy then finishPaidPlay paid p layerId false none rest
-    else _) = s' at h
+  change finalizePaidActivation s sourcePaid paid p layerId payment rest = s' at h
+  simp only [finalizePaidActivation] at h
   split at h
-  · dsimp only at h
-    have attack := finished base (dropPendingClose rest)
+  · have attack := finished base (dropPendingClose rest)
     split at h <;> subst s' <;>
       exact ⟨attack.1.trans fields.1, attack.2.1.trans fields.2.1, attack.2.2.trans fields.2.2⟩
   · split at h
@@ -1299,7 +1278,9 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
       | succ k' =>
         simp only [Option.some.injEq] at htick
         subst htick
-        exact ⟨k', rfl, by dsimp only; omega⟩
+        exact ⟨k', rfl, by
+          change s.turn + 1 + k' ≤ deadline
+          omega⟩
   · -- startPhaseWork
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact timeLimitBounded_of_eq hb rfl rfl id

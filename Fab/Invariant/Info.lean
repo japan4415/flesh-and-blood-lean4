@@ -425,6 +425,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   activeEffects : s1.activeEffects = s2.activeEffects
   /-- Same pending triggers. -/
   pendingTriggers : s1.pendingTriggers = s2.pendingTriggers
+  /-- Hand sizes are public even when the cards in a hand are private. -/
+  handSizes : ∀ owner, (s1.zone (.player owner .hand)).length = (s2.zone (.player owner .hand)).length
   /-- Same contents on every zone that is NOT secret to `p`. -/
   visibleZones : ∀ z : Zone, z.isSecretTo p = false → s1.zone z = s2.zone z
   /-- Same public cards in each arsenal, even though the zone may contain private cards. -/
@@ -810,6 +812,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         h.cardsEnteredBanishedThisTurn, h.drewCardThisTurn, h.auraActivityThisTurn, h.crowdResponsesThisTurn,
         h.alliesEnteredGraveyardThisTurn,
         hpreceding, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl, hpitch, hgrave, hface, hinstant, houtside,
+        h.handSizes,
         GameState.faceUpGraveyardContents, GameState.obj?, h.objects,
         h.effectCostBanishedForCard, hpitchHistory, hotherColor, hmarked, h.intimidatedOpponentsThisTurn, harcane, hdamaged,
         GameState.isSourceAttacking, GameState.isSourceDefending, hbanishEntries, h.countMatchingEquippedCards_eq] <;> rfl
@@ -1401,11 +1404,13 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       simp only [heroRepeatedCardName, h.cardNamesPlayedThisTurn]
     have hfrozenAlly : isFrozenAlly s1 id = isFrozenAlly s2 id := by
       simp only [isFrozenAlly, h.isFrozen_eq, h.livingPermanent_eq, h.characteristics_eq]
-    simp only [matchesActivationTarget, hrepeated, hfrozenAlly,
+    have hattackMatches : matchesAttackOnChainOrQueue s1 id = matchesAttackOnChainOrQueue s2 id :=
+      funext (h.matchesAttackOnChainOrQueue_eq id)
+    simp only [matchesActivationTarget, hrepeated, hfrozenAlly, hattackMatches,
       h.combat, h.matchingActiveAttack_eq, hcardTarget,
       htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id,
       h.controlsDagger_eq, hdestruction, h.destructionCandidates_eq, h.livingTargetChoices_eq,
-      hheroTarget, hbanishedTarget, hgraveTarget, htargetDefender, h.matchesAttackOnChainOrQueue_eq,
+      hheroTarget, hbanishedTarget, hgraveTarget, htargetDefender,
       h.attacksAboveBasePower, hattackDefenders, hpublicMatch]
   have hcanFlick (id : ObjId) : canFlickDagger s1 p id = canFlickDagger s2 p id := by
     simp only [canFlickDagger, h.controlsDagger_eq]
@@ -1985,6 +1990,10 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       nonAttackActionSupertypesThisTurn := rfl,
       attackActionCardsPlayedThisTurn := rfl,
       bloodDebtCardsPlayedThisTurn := rfl,
+      handSizes := fun owner => by
+        unfold GameState.reorder
+        rw [GameState.zone_setZone_ne s (show Zone.player owner .hand ≠ .player q .deck from by
+          intro he; cases he) l],
       visibleZones := fun z hns => by
         have hne : z ≠ .player q .deck := by
           intro he; subst he; simp [Zone.isSecretTo] at hns
@@ -2035,10 +2044,10 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
   · exact hiddenEquiv_legalActionsFor_eq heq
 
 /-- **I10 Corollary (Opponent Hand Secrecy)**:
-Replacing an opponent's hidden hand preserves the observer's legal actions if public attack
-power, powered attack targets, and response restrictions agree. Public hand size can affect
-an attack's power. -/
+Replacing the contents of an opponent's hand preserves the observer's legal actions
+when the public hand size, attack power, powered attack targets, and response restrictions agree. -/
 theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p) (l : List ObjId)
+    (hlen : l.length = (s.zone (.player q .hand)).length)
     (hpower : activeAttackPower? (s.setZone (.player q .hand) l) = activeAttackPower? s)
     (hresponses : combatResponseRestricted (s.setZone (.player q .hand) l) p = combatResponseRestricted s p)
     (hboosted : attacksAboveBasePower (s.setZone (.player q .hand) l) = attacksAboveBasePower s) :
@@ -2101,6 +2110,13 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       nonAttackActionSupertypesThisTurn := rfl,
       attackActionCardsPlayedThisTurn := rfl,
       bloodDebtCardsPlayedThisTurn := rfl,
+      handSizes := fun owner => by
+        by_cases heq : owner = q
+        · subst owner
+          rw [GameState.zone_setZone_self]
+          exact hlen
+        · rw [GameState.zone_setZone_ne s (show Zone.player owner .hand ≠ .player q .hand from by
+            intro he; cases he; exact heq rfl) l],
       visibleZones := fun z hns => by
         have hnez : z ≠ .player q .hand := by
           intro he; subst he; simp [Zone.isSecretTo, hne] at hns
