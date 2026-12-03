@@ -262,6 +262,24 @@ private theorem ruleMoveParameters_queueBookkeeping (s : GameState) (combat : Op
   simp only [ruleMoveParameters, replacesMoveWithRemoval, replacesGraveyardWithDeckBottom,
     replacesGraveyardWithBanishment, hobj, hzone, hface, hchars] <;> rfl
 
+private theorem moveObj_isNone_congr {a b : GameState} (id : ObjId) (dst : Zone) (pos : Pos)
+    (fd : Bool) (location : a.locate id = b.locate id) (object : a.obj? id = b.obj? id)
+    (players : a.playerCount = b.playerCount) :
+    (moveObj a id dst pos fd).isNone = (moveObj b id dst pos fd).isNone := by
+  unfold moveObj
+  rw [location, object]
+  cases b.locate id with
+  | none => rfl
+  | some src =>
+    cases b.obj? id with
+    | none => rfl
+    | some obj =>
+      dsimp only
+      rw [players]
+      split
+      · rfl
+      · split <;> rfl
+
 set_option maxHeartbeats 1600000 in
 private theorem gameStateProcess_bookkeeping_fixedPoint (before t : GameState)
     (events : List Event) (rest : List Frame) (hfp : gspStep t = none) :
@@ -290,15 +308,20 @@ private theorem gameStateProcess_bookkeeping_fixedPoint (before t : GameState)
     have hlp : livingPlayers ready = livingPlayers t := rfl
     have hresult : ready.result = t.result := rfl
     unfold checkHeroDefeat
-    by_cases existing : t.result.isSome = true
-    · simp only [hresult, existing, ↓reduceIte]
-    · simp only [hresult, existing, hlp]
+    rw [hresult, hlp]
+    cases existing : t.result with
+    | some result => simp only [Option.isSome_some, ↓reduceIte, hresult, existing]
+    | none =>
+      simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
       cases livingPlayers t with
       | nil => rfl
-      | cons _ ws => cases ws <;> rfl
+      | cons player others =>
+        cases others with
+        | nil => rfl
+        | cons _ _ => simp only [hresult, existing]
+  have hresult : ready.result = t.result := rfl
   unfold gspStep at hfp ⊢
-  rw [hcd]
-  change (if t.result.isNone && (checkHeroDefeat t).result.isSome then _ else _) = none
+  rw [hresult, hcd]
   split at hfp
   · cases hfp
   · rename_i hnd
@@ -347,24 +370,12 @@ private theorem gameStateProcess_bookkeeping_fixedPoint (before t : GameState)
                 ruleMoveParameters_queueBookkeeping t t.combat mirage thresholds pending
                   queued.pendingTriggers queued.triggeredThisTurn queued.nextTimestamp id
                   (.player o.owner .graveyard)
+              have hloc' : ready.locate id = t.locate id := rfl
+              have ho' : ready.obj? id = t.obj? id := rfl
+              have hpc' : ready.playerCount = t.playerCount := rfl
               unfold moveRuleObj
               rw [hargs]
-              unfold moveObj
-              have hloc' : (ready).locate id = t.locate id := rfl
-              have ho' : (ready).obj? id = t.obj? id := rfl
-              have hpc' : (ready).playerCount = t.playerCount := rfl
-              rw [hloc', ho']
-              cases t.locate id with
-              | none => rfl
-              | some src =>
-                cases t.obj? id with
-                | none => rfl
-                | some obj =>
-                  dsimp only
-                  rw [hpc']
-                  split
-                  · rfl
-                  · split <;> rfl
+              exact moveObj_isNone_congr id _ _ _ hloc' ho' hpc'
             rw [hm_none] at hm_eq
             cases hm : moveRuleObj ready id (.player o.owner .graveyard) .top false with
             | none => rfl
