@@ -126,7 +126,7 @@ theorem comboActive_reads_prevLink_lki {s : GameState} {cc : CombatChain}
   rw [hcc]
   dsimp only [Option.bind, CombatChain.prevLink?]
   rw [hlinks]
-  simpa [GameState.linkAttackNames, hmissing] using hmem
+  simpa [GameState.linkAttackNames, hmissing, and_assoc] using hmem
 
 /-- **Phantasm vs Illusionist** (CR 8.3.13): a defending card whose derived supertypes include
 `ClassType.illusionist` NEVER triggers Phantasm, regardless of its power. -/
