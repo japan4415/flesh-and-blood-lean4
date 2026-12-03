@@ -140,6 +140,18 @@ def manOverboard (base : CardDef) : CardDef :=
   WTR.draftCard base [.triggered .onAttack false none none {
     body := .ifThen (.zoneCountGe .controller .hand ally 1) (.may pay .nop) .nop }]
 
+/-- Scuttle Toes untaps an allied creature and destroys it at the beginning of the end phase. -/
+def PEN_155 : CardDef :=
+  { WTR.draftCard PEN_155_meta [.activated .instant false { resources := 2 }
+    [{ cost := .destroySelf }] none false {
+      targets := [{ kind := .permanent .controller, filter := { subtypes := [.ally] } }]
+      body := .prim (.tapCards (.untapThenDestroyAtEnd (.slot 0))) }] with status := .full }
+
+/-- Trench of Watery Depths offers a pitch from face-up blue cards in its controller's graveyard. -/
+def PEN_168 : CardDef :=
+  { WTR.draftCard PEN_168_meta [.triggered .onDefend false none none {
+    body := .pitchGraveyardCard { color := some .blue } }] with status := .full }
+
 /-- While defending, Beneath the Surface has its own graveyard concealment trigger. -/
 def PEN_158_Y : CardDef :=
   { WTR.draftCard PEN_158_Y_meta [.triggered .onDefendingGraveyardEntry false none none {
@@ -1325,7 +1337,7 @@ def PEN_156_Y : CardDef :=
 def penCards : List CardDef :=
   let overrides := [
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
-  PEN_003, PEN_030, PEN_064_R, PEN_109, PEN_156_Y, PEN_158_Y, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
+  PEN_003, PEN_030, PEN_064_R, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_287, PEN_288, PEN_316, PEN_317,
   PEN_227, PEN_299,

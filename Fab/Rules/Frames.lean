@@ -5180,6 +5180,8 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
     | _ => none
   | .prim (.tapCards (.selected (.slot 0) tapped)) =>
     some (.prim (.tapCards (.selected (.declared id) tapped)))
+  | .prim (.tapCards (.untapThenDestroyAtEnd (.slot 0))) =>
+    some (.prim (.tapCards (.untapThenDestroyAtEnd (.declared id))))
   | .prim (.transform (.awaken (.slot 0))) =>
     match spec.kind with
     | .permanent _ => some (.prim (.transform (.awaken (.declared id))))
@@ -6296,6 +6298,8 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     Frame.run p instruction.source false [] [
       .prim (.lookAtDeckTop (.seated instruction.owner)
         (.finishPrefixPitch (choice.viewedCards.getD []) selected.head? instruction.filter instruction.reward)) ]
+  let graveyardPitch := (search.bind (·.graveyardPitch)).toList.flatMap fun (source, filter) =>
+    selected.head?.toList.map fun id => Frame.run p source false [] [.pitchGraveyardCard filter (some id)]
   let delayedArsenal := (search.bind (·.delayedArsenalEntry)).toList.flatMap fun (source, bonus) =>
     events.filterMap fun
       | .moved _ id (.player fromOwner .hand) (.player toOwner .banished) =>
@@ -6488,7 +6492,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     chargedThisTurn := List.replicate charged.length p ++ entered.chargedThisTurn
     pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ arsenalDefense ++ token ++ soulReward ++
       afterBanish ++ decomposition ++ pairDamage ++ recoveryReward ++ crankEntry ++
-      view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ pitch ++ delayedArsenal ++ nextHeldChoice ++ rest
+      view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ pitch ++ graveyardPitch ++ delayedArsenal ++ nextHeldChoice ++ rest
     activeEffects := defenseEffects ++ permissions ++ bonuses ++ banishedAttackEffects
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length }
   let recorded := revealed ++ heaves.map Prod.snd ++ events ++ charged.map (.charged p) ++
