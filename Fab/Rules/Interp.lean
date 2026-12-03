@@ -11359,6 +11359,16 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         duration := .untilStartOfNextTurn, timestamp := ⟨s.nextTimestamp⟩ }
       { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
     | _, _ => s
+  | .permanent, _ =>
+    match scope, mod with
+    | .hero player, .loseAllAbilities =>
+      let hero := evalPlayerRef s ctrl player
+      let effect : ContinuousEffect := {
+        id := s.nextTimestamp, source := src, controller := ctrl
+        target := .objects (s.zone (.player hero .hero)), op := .loseAllAbilities
+        duration := .permanent, timestamp := ⟨s.nextTimestamp⟩ }
+      { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
+    | _, _ => s
   | .untilEndOfNextTurn, _ =>
     let timed : Option (PlayerId × EffectTarget × EffectOp × Bool) := match scope, mod with
       | .player player, .loseOwnedBaseProperty property =>

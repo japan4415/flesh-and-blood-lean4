@@ -803,6 +803,16 @@ def OUT_101_R : CardDef :=
     .triggered .onHitHero false none (some aimed) { body := .chooseOneL ([.red, .yellow, .blue].map deny) } ]
     with status := .full }
 
+/-- Dishonor rewards its Combo and removes the hit hero's abilities if the three named cards remain controlled. -/
+def OUT_051_B : CardDef :=
+  let combo := Condition.prevChainLinkNamed "Bonds of Ancestry"
+  let required := Condition.and_ (.controlledNamedCardsGe "Surging Strike" 1)
+    (.and_ (.controlledNamedCardsGe "Descendent Gustwave" 1) (.controlledNamedCardsGe "Bonds of Ancestry" 1))
+  let body := Effect.ifThen required (.grant (.hero .defendingHero) .loseAllAbilities .permanent) .nop
+  { WTR.draftCard OUT_051_B_meta [
+      .static_ (some combo) .self_ (.addPower (.const 2)),
+      .triggered .onHitHero false none none { body } ] with status := .full }
+
 /-- Nerve Scalpel lowers defense for the first matching group of reaction cards. -/
 def OUT_005 : CardDef :=
   { DYN.defenseDebuffDagger OUT_005_meta { anyTypes := [.attackReaction, .defenseReaction] } with status := .full }
@@ -1077,7 +1087,7 @@ def OUT_143_B : CardDef :=
         .grant target (.grantTrigger .onHit none equip) .thisChainLink ] }) with status := .full }
 
 /-- Card definitions with behavior available in the simulation database. -/
-def overrides : List CardDef := [OUT_000_Y, OUT_143_B, OUT_183_R, OUT_187_B, OUT_186_R, OUT_140, OUT_185_R, OUT_157, OUT_148_R, OUT_149_Y, OUT_150_B,
+def overrides : List CardDef := [OUT_000_Y, OUT_051_B, OUT_143_B, OUT_183_R, OUT_187_B, OUT_186_R, OUT_140, OUT_185_R, OUT_157, OUT_148_R, OUT_149_Y, OUT_150_B,
   OUT_159_Y, OUT_160_Y, OUT_161_Y,
   OUT_003,
   OUT_182,
