@@ -137,9 +137,17 @@ def MPG_044_B : CardDef :=
       .prim (.destroy .self_),
       .grant (.nextCardPlayed guardian) (.addPower (.const 3)) .thisTurn ] } ] with status := .full }
 
+/-- Craterhoof prepares Dominate for the next Guardian attack action played from arsenal. -/
+def MPG_008 : CardDef :=
+  { WTR.draftCard MPG_008_meta [
+    .activated .action false { resources := 3, actionPoints := 1 } [{ cost := .destroySelf }] none true {
+      body := .grant (.nextAttackCardFromArsenal WTR.guardianAttackAction) (.grantKeyword .dominate) .thisTurn } ]
+    with status := .full }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
+  MPG_008,
   MPG_044_B,
   MPG_001, MPG_007,
   MPG_019_B,

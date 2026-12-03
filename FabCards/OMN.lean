@@ -796,9 +796,32 @@ def OMN_245_R : CardDef :=
       .grant (.nextAttack draconic) (.addPower (.const 2)) .thisTurn,
       .grant (.nextAttack draconic) (.modifyCost (-1)) .thisTurn ] }) with status := .full }
 
+/-- The Leech actions prepare three power and an ability for damage to a hero by the same attack. -/
+def leechAttack (base : CardDef) (reward : Effect) : CardDef :=
+  let scope := ModScope.nextCardPlayed .attackAction
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant scope (.addPower (.const 3)) .thisTurn,
+    .grant scope (.grantTrigger (.onDealDamage 1 true) none reward) .thisTurn ] })
+
+/-- Leech Memory can put an attack action from its player's graveyard on the deck bottom. -/
+def OMN_091_R : CardDef :=
+  { leechAttack OMN_091_R_meta (.prim (.putGraveyardCardOnDeck .controller .attackAction true true))
+    with status := .full }
+
+/-- Leech Renown destroys an aura token controlled by the damaged hero. -/
+def OMN_092_R : CardDef :=
+  let aura : CardFilter := { types := [.token], subtypes := [.aura] }
+  { leechAttack OMN_092_R_meta (.destroyPermanentChoice .controller aura false .nop .nop (some .defendingHero))
+    with status := .full }
+
+/-- Leech Vitality gives its player one life when the prepared attack damages a hero. -/
+def OMN_093_R : CardDef :=
+  { leechAttack OMN_093_R_meta (.prim (.gainLife .controller (.const 1))) with status := .full }
+
 /-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
+  OMN_091_R, OMN_092_R, OMN_093_R,
   OMN_245_R,
   OMN_244_Y,
   OMN_051_R, OMN_053_Y, OMN_054_Y, OMN_055_Y, OMN_071_R, OMN_072_Y, OMN_073_B, OMN_074_R, OMN_075_Y, OMN_076_B,

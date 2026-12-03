@@ -1,6 +1,7 @@
 module
 
 public import FabCards.PEN.Meta
+public import FabCards.MPW
 public import FabCards.DTD
 public import FabCards.WTR
 public import FabCards.SUP
@@ -765,9 +766,23 @@ def PEN_129_B : CardDef :=
     .triggered .onChainLinkResolves false none (some .sourceDefending) {
       body := .prim (.banishCardToPlay .self_ .thisCombatChain) } ] with status := .full }
 
+/-- Cut n' Carve checks the targeted sword's power counters after sharpening. -/
+def cutAndCarve (base : CardDef) (minimum : Nat) : CardDef :=
+  MPW.sharpenSword base minimum (.grant .nextTargetedWeaponAttack (.grantKeyword .dominate) .thisTurn)
+
+/-- Cut n' Carve, red. -/
+def PEN_054_R : CardDef := { cutAndCarve PEN_054_R_meta 1 with status := .full }
+
+/-- Cut n' Carve, yellow. -/
+def PEN_055_Y : CardDef := { cutAndCarve PEN_055_Y_meta 2 with status := .full }
+
+/-- Cut n' Carve, blue. -/
+def PEN_056_B : CardDef := { cutAndCarve PEN_056_B_meta 3 with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_054_R, PEN_055_Y, PEN_056_B,
   PEN_129_B,
   PEN_181_Y, PEN_217_Y, PEN_237_B,
   PEN_037_R, PEN_038_Y, PEN_039_B,

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,138 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,128 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -135,7 +135,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_160_Y` | OUT160 | Codex of Frailty | `todo` |
 | `OUT_161_Y` | OUT161 | Codex of Inertia | `todo` |
 | `OUT_174` | OUT174 | Vambrace of Determination | `todo` |
-| `OUT_179` | OUT179 | Silken Gi | `todo` |
 | `OUT_182` | OUT182 | Fleet Foot Sandals | `todo` |
 | `OUT_183_R` | OUT183 | Amnesia | `todo` |
 | `OUT_185_R` | OUT185 | Give and Take | `todo` |
@@ -501,7 +500,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_149_R` | HNT149 | Oath of Loyalty | `todo` |
 | `HNT_161_R` | HNT161 | Hunt the Hunter | `todo` |
 | `HNT_162_R` | HNT162 | Smoke Out | `todo` |
-| `HNT_163_R` | HNT163 | Blessing of Vynserakai | `todo` |
 | `HNT_165_R` | HNT165 | Proclaim Vengeance | `todo` |
 | `HNT_168` | HNT168 | Blood Splattered Vest | `todo` |
 | `HNT_169` | HNT169 | Leap Frog Vocal Sac | `todo` |
@@ -606,7 +604,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_085_R` | SEA085 | King Kraken Harpoon | `todo` |
 | `SEA_086_R` | SEA086 | King Shark Harpoon | `todo` |
 | `SEA_087_Y` | SEA087 | Big Game Trophy Shot | `todo` |
-| `SEA_088_Y` | SEA088 | Gold the Tip | `todo` |
 | `SEA_089_B` | SEA089 | Blue Fin Harpoon | `todo` |
 | `SEA_090_B` | SEA090 | Red Fin Harpoon | `todo` |
 | `SEA_091_B` | SEA091 | Yellow Fin Harpoon | `todo` |
@@ -677,7 +674,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `BDD_001` | BDD001 | Bravo, Flattering Showman | `todo` |
 | `MPG_000` | MPG000 | Jarl Vetreiði | `todo` |
 | `MPG_004` | MPG004 | Testament of Valahai | `todo` |
-| `MPG_008` | MPG008 | Craterhoof | `todo` |
 | `MPG_009` | MPG009 | Hoarding of Denial | `todo` |
 | `MPG_113` | MPG113 | Base of the Mountain | `todo` |
 | `MPG_114` | MPG114 | Sunkwater Lookout | `todo` |
@@ -947,9 +943,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_041_Y` | PEN041 | Become the Cup | `todo` |
 | `PEN_042_B` | PEN042 | Become the Cup | `todo` |
 | `PEN_050_B` | PEN050 | Rend Flesh | `todo` |
-| `PEN_054_R` | PEN054 | Cut n' Carve | `todo` |
-| `PEN_055_Y` | PEN055 | Cut n' Carve | `todo` |
-| `PEN_056_B` | PEN056 | Cut n' Carve | `todo` |
 | `PEN_062_R` | PEN062 | Ghost Protocol: Architect | `todo` |
 | `PEN_063_B` | PEN063 | Ghost Protocol: Mainframe | `todo` |
 | `PEN_064_R` | PEN064 | Blast Rig | `todo` |
@@ -1092,9 +1085,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_088_R` | OMN088 | Arcanic Cunning | `todo` |
 | `OMN_089_Y` | OMN089 | Arcanic Cunning | `todo` |
 | `OMN_090_B` | OMN090 | Arcanic Cunning | `todo` |
-| `OMN_091_R` | OMN091 | Leech Memory | `todo` |
-| `OMN_092_R` | OMN092 | Leech Renown | `todo` |
-| `OMN_093_R` | OMN093 | Leech Vitality | `todo` |
 | `OMN_098_R` | OMN098 | Astral Bridge | `todo` |
 | `OMN_099_Y` | OMN099 | Echoflash | `todo` |
 | `OMN_112_R` | OMN112 | Enion Surge | `todo` |

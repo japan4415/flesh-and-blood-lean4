@@ -661,8 +661,18 @@ def SEA_021_B : CardDef :=
       entryCounters := [(.steam, 2)], abilities := SEA_042.front.abilities }
     status := .full }
 
+/-- Gold the Tip prepares an arrow and checks for a currently face-up yellow arrow in arsenal. -/
+def SEA_088_Y : CardDef :=
+  let arrow : CardFilter := { subtypes := [.arrow] }
+  let yellow := { arrow with color := some .yellow }
+  { WTR.draftCard SEA_088_Y_meta [] (some { body := .seqL [
+    .grant (.nextAttack arrow) (.addPower (.const 3)) .thisTurn,
+    .ifThen (.faceUpArsenalCardMatches yellow) (.prim (.createToken .controller DYN.DYN_243.id 1)) .nop ] })
+    with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_088_Y,
   SEA_021_B,
   SEA_084, SEA_206_R, SEA_207_Y, SEA_208_B,
   SEA_130_R, SEA_138_R, SEA_139_Y, SEA_140_B, SEA_141_R, SEA_142_Y, SEA_143_B,

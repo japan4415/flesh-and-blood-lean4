@@ -345,6 +345,17 @@ def hasPlayedOtherNonAttackAction (s : GameState) (ctrl : PlayerId) (src : ObjId
   s.nonAttackActionSupertypesThisTurn.any fun (player, tag, layer) =>
     player == ctrl && tag == supertype && layer != src
 
+/-- Match the live characteristics of a publicly face-up card in arsenal. -/
+def matchesPublicArsenalFilter (s : GameState) (filter : CardFilter) (id : ObjId) : Bool :=
+  (s.obj? id).any (!·.faceDown) &&
+    match s.objectFace? id, s.characteristics id with
+    | some face, some chars => cardFaceMatches filter
+        { face with
+          name := chars.name, splitNames := chars.names, types := chars.types, subtypes := chars.subtypes,
+          supertypes := chars.supertypes, power := chars.basePower, cost := chars.baseCost,
+          keywords := chars.keywords, color := chars.color, defense := chars.baseDefense }
+    | _, _ => false
+
 /-- Evaluate an IR condition in the current game state. -/
 def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) :
     Condition → Bool
@@ -452,6 +463,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     (s.obj? src).any (·.banishedFromHandOnTurn == some s.turn)
   | .sourceAttackedOnThisChain =>
     s.combat.any fun chain => chain.links.any (fun link => link.attackSource.or link.attack == some src)
+  | .faceUpArsenalCardMatches filter =>
+    (s.zone (.player ctrl .arsenal)).any (matchesPublicArsenalFilter s filter)
   | .sourceInBanished => (s.zone (.player ctrl .banished)).contains src
   | .sourceDefenseAtLeast minimum =>
     (s.characteristics src).any fun chars =>
@@ -4176,17 +4189,6 @@ def arsenalCardChoice (s : GameState) (ctrl target : PlayerId) (src : ObjId)
   | [] => []
   | [only] => [.run ctrl src false env [only]]
   | _ => [.chooseModal ctrl src false env options]
-
-/-- A filtered removal can only use public arsenal characteristics. -/
-def matchesPublicArsenalFilter (s : GameState) (filter : CardFilter) (id : ObjId) : Bool :=
-  (s.obj? id).any (!·.faceDown) &&
-    match s.objectFace? id, s.characteristics id with
-    | some face, some chars => cardFaceMatches filter
-        { face with
-          name := chars.name, splitNames := chars.names, types := chars.types, subtypes := chars.subtypes,
-          supertypes := chars.supertypes, power := chars.basePower, cost := chars.baseCost,
-          keywords := chars.keywords, color := chars.color, defense := chars.baseDefense }
-    | _, _ => false
 
 /-- Banish the selected cards of a simultaneous choice, crediting each hero for their own card. -/
 def banishChosenByOwners (s : GameState) : List ObjId → GameState × List Event
@@ -9044,7 +9046,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextCardPlayed filter, .nextPlayedCardSupertype _
         | .nextCardPlayed filter, .nextPlayedCardPowerFromBase
         | .nextCardPlayed filter, .setBasePower _ => .nextAttackCard filter
-        | .nextAttackCardFromArsenal filter, .addPower _ => .nextAttackCard filter true
+        | .nextAttackCardFromArsenal filter, .addPower _
+        | .nextAttackCardFromArsenal filter, .grantKeyword _ => .nextAttackCard filter true
         | .nextAttackWithCost kind, .addPower _
         | .nextAttackWithCost kind, .grantKeyword _ => .nextAttackWithCost kind
         | .nextAttack filter, .addPower _
@@ -9133,7 +9136,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .obj (.declared id), .grantAttackAbility _ => .obj id
         | .obj (.slot 0), _ => (weaponTarget.map EffectTarget.obj).getD (.objects [])
         | .targetedWeaponAttacks, _ => (weaponTarget.map EffectTarget.weaponAttacks).getD (.objects [])
-        | .nextTargetedWeaponAttack, .subCostRes _ | .nextTargetedWeaponAttack, .addCostRes _ =>
+        | .nextTargetedWeaponAttack, .subCostRes _ | .nextTargetedWeaponAttack, .addCostRes _
+        | .nextTargetedWeaponAttack, .grantKeyword _ =>
           (weaponTarget.map EffectTarget.nextWeaponAttack).getD (.objects [])
         | .triggerAttackSource, _ => .objects []
         | .arenaObjectsOfType player kind, _ =>
