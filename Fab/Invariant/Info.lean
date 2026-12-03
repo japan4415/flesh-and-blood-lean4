@@ -1062,7 +1062,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
       h.characteristics_eq identifier, announcedFace, h.declaredCardX]
   have hchoices : combatCardTargetCandidates s1 = combatCardTargetCandidates s2 := by
     funext kind
-    cases kind <;> simp only [combatCardTargetCandidates, h.combat, hs,
+    cases kind <;> simp only [combatCardTargetCandidates, combatDefenderChoices, h.combat, hs,
       h.visibleZones .combatChain rfl, hmatching, h.arenaContents_eq, h.characteristics_eq]
   have hpermanentChoices (who : PlayerRef) (filter : CardFilter) :
       permanentDestructionChoices s1 (evalPlayerRef s1 p who) filter =
@@ -1271,11 +1271,10 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   have hpublicMatch (filter : CardFilter) (id : ObjId) :
       matchesPublicCombatCard s1 filter id (includeTokens := true) =
         matchesPublicCombatCard s2 filter id (includeTokens := true) := by
-    simp only [matchesPublicCombatCard, hobjects, hfaces, h.characteristics_eq]
+    simp only [matchesPublicCombatCard, hobjects, hfaces, h.characteristics_eq] <;> rfl
   have hattackDefenders (filter : CardFilter) :
-      combatCardTargetCandidates s1 (.cardDefendingAttack filter) =
-        combatCardTargetCandidates s2 (.cardDefendingAttack filter) := by
-    simp only [combatCardTargetCandidates, h.combat, hchain, hpublicMatch]
+      combatDefenderChoices s1 filter = combatDefenderChoices s2 filter := by
+    simp only [combatDefenderChoices, h.combat, hchain, hpublicMatch]
   have hmatching (spec : TargetSpec) (id : ObjId) :
       matchesActivationTarget s1 p spec id = matchesActivationTarget s2 p spec id := by
     have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
@@ -1416,7 +1415,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         preparedAttackActivationResources s1 p id (attackActivationFace? s1 id) base =
           preparedAttackActivationResources s2 p id (attackActivationFace? s2 id) base := by
       simp only [preparedAttackActivationResources, attackActivationFace?, h.activeEffects, hfaces,
-        h.characteristics_eq]
+        h.characteristics_eq] <;> rfl
     have hpayment : paymentResourceSurcharge s1 p = paymentResourceSurcharge s2 p := by
       have hobj : s1.obj? = s2.obj? :=
         funext (fun _ => by simp [GameState.obj?, h.objects])

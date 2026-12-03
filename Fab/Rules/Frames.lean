@@ -575,6 +575,14 @@ def declaredAttackController? (s : GameState) (id : ObjId) : Option PlayerId :=
     (s.obj? id).map (·.controller)
     else none
 
+/-- The live defenders of attacks matching the specified source characteristics. -/
+def combatDefenderChoices (s : GameState) (filter : CardFilter) : List ObjId :=
+  ((s.combat.map (·.links)).getD []).flatMap fun link =>
+    if (link.attackSource.or link.attack).any (fun id =>
+        matchesPublicCombatCard s filter id (includeTokens := true)) then
+      link.defending.filter (s.zone .combatChain).contains
+    else []
+
 /-- Public combat card candidates for the supplied target specification. -/
 def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List ObjId)
   | .anyEquipment => some (((activationArenaZones s).flatMap s.zone).filter fun id =>
@@ -585,11 +593,7 @@ def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List Obj
   | .stackCard => some (s.zone .stack)
   | .anyAura => some ((((activationArenaZones s).flatMap s.zone) ++ s.zone .stack).filter fun id =>
       matchesPublicCombatCard s { subtypes := [.aura] } id (includeTokens := true))
-  | .cardDefendingAttack filter => some ((s.combat.map (·.links)).getD [] |>.flatMap fun link =>
-    if (link.attackSource.or link.attack).any (fun id =>
-        matchesPublicCombatCard s filter id (includeTokens := true)) then
-      link.defending.filter (s.zone .combatChain).contains
-    else [])
+  | .cardDefendingAttack filter => some (combatDefenderChoices s filter)
   | _ => none
 
 /-- Recognize a public card target that is bound directly as an object reference. -/
@@ -4311,8 +4315,8 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
   | .cardInZone .controller .banished => matchesBanishedAction s p spec.filter id
   | .cardInZone .controller .graveyard => matchesActivationGraveyardTarget s p spec id
   | .cardDefendingSource source => source.any (fun attack => matchingDefenderOnAttack s attack id spec.filter)
-  | .cardDefendingAttack _ =>
-    (combatCardTargetCandidates s spec.kind).any (·.contains id) &&
+  | .cardDefendingAttack filter =>
+    (combatDefenderChoices s filter).contains id &&
       matchesPublicCombatCard s spec.filter id (includeTokens := true)
   | .otherAttackOnChainOrQueue source =>
     source.all (· != id) && matchesAttackOnChainOrQueue s id spec.filter
