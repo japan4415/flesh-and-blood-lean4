@@ -4999,6 +4999,10 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
         matchingActiveAttack s link { spec with kind := .anyAttack } == some id
   | .weaponAttack | .anyAttack =>
     (s.combat.bind CombatChain.activeLink?).any fun link => matchingActiveAttack s link spec == some id
+  | .wageringAttack =>
+    (s.combat.bind CombatChain.activeLink?).any fun link =>
+      link.pendingWagers.any (·.attack == id) &&
+        matchingActiveAttack s link { spec with kind := .anyAttack } == some id
   | .attackAboveBasePower =>
     (attacksAboveBasePower s).contains id && (spec.filter == .any || matchesAttackOnChainOrQueue s id spec.filter)
   | .attackMatching filters sourceFilters =>

@@ -227,6 +227,8 @@ inductive TargetKind where
   | weaponAttack
   /-- The current attack regardless of whether it is made by a card, a weapon, or an ally. -/
   | anyAttack
+  /-- The active attack on which a wager has been established. -/
+  | wageringAttack
   /-- The active attack if it is attacking the hero with the indicated name. -/
   | attackTargetingHeroName (name : String)
   /-- An attack on any open combat-chain link or on the stack. -/

@@ -1223,6 +1223,8 @@ inductive DefendingCardMove where
   | returnToHand (includePriorLinks : Bool)
   /-- Choose a card from hand or arsenal to add as a defending card. -/
   | joinFrom (origin : ZoneRef)
+  /-- Banish a chosen defender on the active chain link. -/
+  | banishActive
 deriving DecidableEq, Repr
 
 /-- What a card receives after its target's counters are removed. -/

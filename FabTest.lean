@@ -542,6 +542,7 @@ import FabTest.GlyphOverlay
 import FabTest.StrongestSurvive
 import FabTest.EquipmentJoinsDefense
 import FabTest.ArsenalRevealAndEnergyGold
+import FabTest.WageredAttackReactions
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments
