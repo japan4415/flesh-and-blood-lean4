@@ -686,6 +686,8 @@ inductive Condition where
   | sourceInstalledPermanent
   /-- The controller controls a different face-up permanent matching the filter. -/
   | controlsOtherPermanent (filter : CardFilter)
+  /-- This instance is in the controller's arsenal, including when face down. -/
+  | sourceInArsenal
   /-- This instance is still face up in its owner's arsenal. -/
   | sourceInFaceUpArsenal
   /-- This equipment is equipped face down under the activating player's control. -/

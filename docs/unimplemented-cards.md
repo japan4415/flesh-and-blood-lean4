@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **792 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **789 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -736,9 +736,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_285_B` | PEN285 | Tough as a Rok | `todo` |
 | `PEN_286_Y` | PEN286 | Energy of the Audience | `todo` |
 | `PEN_289_B` | PEN289 | By the Book | `todo` |
-| `PEN_294_R` | PEN294 | Stadium Security | `todo` |
-| `PEN_295_Y` | PEN295 | Stadium Security | `todo` |
-| `PEN_296_B` | PEN296 | Stadium Security | `todo` |
 | `PEN_298_Y` | PEN298 | Walk in My Shoes | `todo` |
 | `PEN_302_R` | PEN302 | Snarky Prick | `todo` |
 | `PEN_322_B` | PEN322 | Rockyard Rodeo | `todo` |

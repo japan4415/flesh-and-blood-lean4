@@ -790,6 +790,15 @@ def canDefendFromArsenal (s : GameState) (p : PlayerId) : Bool :=
 def hasAmbush (s : GameState) (id : ObjId) : Bool :=
   (s.characteristics id).any (fun chars => !chars.abilitiesLost && chars.keywords.contains .ambush)
 
+/-- Evaluate Ambush that is functional only in the player's own arsenal (CR 8.3.28). -/
+def hasAmbushFromArsenal (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
+  (s.zone (.player p .arsenal)).contains id &&
+    (hasAmbush s id || ((s.characteristics id).any (fun chars => chars.controller == p && !chars.abilitiesLost) &&
+      (s.objectFace? id).any fun face => face.abilities.any fun
+        | .static_ (some (.and_ .sourceInArsenal (.controlledTokenThisTurn token))) .self_ (.grantKeyword .ambush) =>
+          s.tokensControlledThisTurn.contains (p, token)
+        | _ => false))
+
 /-- Check whether this card permits its own declaration as a defender from arsenal. -/
 def hasSelfArsenalDefense (s : GameState) (id : ObjId) : Bool :=
   !(s.characteristics id).any (·.abilitiesLost) &&
@@ -799,7 +808,7 @@ def hasSelfArsenalDefense (s : GameState) (id : ObjId) : Bool :=
 def defendCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
   (s.zone (.player p .hand) ++ equipZoneIds s p ++ weaponSlotDefenders s p) ++
     ((s.zone (.player p .arsenal)).filter fun id =>
-      canDefendFromArsenal s p || hasAmbush s id || hasSelfArsenalDefense s id)
+      canDefendFromArsenal s p || hasAmbushFromArsenal s p id || hasSelfArsenalDefense s id)
 
 /-- Check printed equipment restrictions on the defending step of this live attack. -/
 def linkForbidsEquipment (s : GameState) (link : ChainLink) : Bool :=
@@ -872,7 +881,7 @@ def canDefendWith (s : GameState) (link : ChainLink) (p : PlayerId) (id : ObjId)
         false
       else if !(s.characteristics id).any (·.types.contains .block) && !linkCanAddNonBlockDefense s link then
         false
-      else if fromArsenal && !hasAmbush s id && !cardFaceMatches .attackAction face then
+      else if fromArsenal && !hasAmbushFromArsenal s p id && !cardFaceMatches .attackAction face then
         false
       else if fromHand && linkHasKeyword s link .dominate && 1 ≤ link.defendingFromHand.length then
         false

@@ -1020,6 +1020,20 @@ def PEN_232_Y : CardDef := { conquerIcyTerrain PEN_232_Y_meta with status := .fu
 /-- Conquer the Icy Terrain, blue. -/
 def PEN_233_B : CardDef := { conquerIcyTerrain PEN_233_B_meta with status := .full }
 
+/-- Stadium Security gains Ambush in arsenal after its hero has controlled Toughness. -/
+def stadiumSecurity (base : CardDef) : CardDef :=
+  let printed := { base with front := { base.front with keywords := base.front.keywords.filter (· != .ambush) } }
+  WTR.draftCard printed [
+    .static_ (some (.and_ .sourceInArsenal (.controlledTokenThisTurn FabCards.SUP.SUP_241.id)))
+      .self_ (.grantKeyword .ambush) ]
+
+/-- Stadium Security, red. -/
+def PEN_294_R : CardDef := { stadiumSecurity PEN_294_R_meta with status := .full }
+/-- Stadium Security, yellow. -/
+def PEN_295_Y : CardDef := { stadiumSecurity PEN_295_Y_meta with status := .full }
+/-- Stadium Security, blue. -/
+def PEN_296_B : CardDef := { stadiumSecurity PEN_296_B_meta with status := .full }
+
 /-- Put on Ice freezes the declared Allies and draws when played from arsenal. -/
 def putOnIce (card : CardDef) : CardDef := WTR.draftCard card [] (some {
   targets := [{ kind := .livingCard, filter := { subtypes := [.ally] }, minCount := 0, maxCount := some 3 }]
@@ -1037,6 +1051,7 @@ def PEN_236_B : CardDef := { putOnIce PEN_236_B_meta with status := .full }
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_294_R, PEN_295_Y, PEN_296_B,
   PEN_234_R, PEN_235_Y, PEN_236_B,
   PEN_228,
   PEN_231_R, PEN_232_Y, PEN_233_B, PEN_318,
