@@ -185,6 +185,8 @@ inductive EffectOp where
   | allowBanishedPlayAsInstant (resourceDiscount : Nat)
   /-- Allow the exact banished card to be played at normal timing for fewer resources. -/
   | allowDiscountedBanishedPlay (resourceDiscount : Nat)
+  /-- Allow matching cards from the indicated banished zone without paying the base resource cost. -/
+  | waiveBanishedZoneResources (owner : PlayerId) (filter : CardFilter)
   /-- Stage 6: remove keyword `kw` (CR 6.3.2f). -/
   | loseKeyword (kw : KeywordInst)
   /-- Stage 6 restriction removing Phantasm and overriding any additions. -/
@@ -328,7 +330,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .setName _ | .addNames _ | .setColor _ => .stage3NameColorText
   | .addType _ | .addSubtype _ | .setSubtypes _ => .stage4TypeSubtype
   | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ => .stage5Supertype
-  | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .loseKeyword _ | .loseAllAbilities
+  | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .loseKeyword _ | .loseAllAbilities
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
@@ -361,7 +363,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ | .setBaseIntellect _ => .set
   | .scaleBasePower _ _ | .halveBasePowerRoundedUp | .mulPower _ | .divPower _ => .mulDiv
-  | .addNames _ | .addType _ | .addSubtype _ | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _
+  | .addNames _ | .addType _ | .addSubtype _ | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _
   | .addPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _
   | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
   | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ _
@@ -409,7 +411,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .nextPlayedCardSupertype _ => c
   | .grantKeyword (.arcaneBarrier n) => { c with keywords := .arcaneBarrier n :: c.keywords }
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
-  | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _
+  | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending

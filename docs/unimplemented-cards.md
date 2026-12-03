@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,126 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,122 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -313,12 +313,8 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
 | `MST_000` | MST000 | Mistcloak Gully | `todo` |
-| `MST_001` | MST001 | Nuu, Alluring Desire | `todo` |
-| `MST_002` | MST002 | Nuu | `todo` |
 | `MST_004` | MST004 | Mask of Recurring Nightmares | `todo` |
 | `MST_005` | MST005 | Heirloom of Snake Hide | `todo` |
-| `MST_006` | MST006 | Arousing Wave | `todo` |
-| `MST_007` | MST007 | Undertow Stilettos | `todo` |
 | `MST_008_Y` | MST008 | Gorgon's Gaze | `todo` |
 | `MST_009_R` | MST009 | Siren's Call | `todo` |
 | `MST_010_B` | MST010 | Sacred Art: Undercurrent Desires | `todo` |

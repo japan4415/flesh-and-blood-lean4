@@ -5511,6 +5511,27 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | _ => [.chooseModal ctrl src false env choices]
     ({ s with activeEffects := s.activeEffects ++ changes, nextTimestamp := s.nextTimestamp + changes.length },
       [], next)
+  | .banishedCardEffect (.borrowFromOpponent filter chosen) =>
+    let opponents := heroEffectOrder s ctrl false
+    match chosen with
+    | some hero =>
+      if !opponents.contains hero then (s, [], []) else
+      (s, [], [.run ctrl src false env [
+        .prim (.lookDeckToBanish (.seated hero) 1 filter true),
+        .prim (.banishedCardEffect (.allowZonePlay hero filter)) ]])
+    | none =>
+      let choices := opponents.map fun hero =>
+        Effect.prim (.banishedCardEffect (.borrowFromOpponent filter (some hero)))
+      let frames := match choices with
+        | [] => []
+        | [only] => [.run ctrl src false env [only]]
+        | _ => [.chooseModal ctrl src false env choices]
+      (s, [], frames)
+  | .banishedCardEffect (.allowZonePlay owner filter) =>
+    let effect : ContinuousEffect := {
+      id := s.nextTimestamp, source := src, controller := ctrl, target := .player ctrl
+      op := .waiveBanishedZoneResources owner filter, duration := .thisTurn, timestamp := ⟨s.nextTimestamp⟩ }
+    ({ s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }, [], [])
   | .recoverBanished pref optional reward =>
     let player := evalPlayerRef s ctrl pref
     let cards := (s.zone (.player player .banished)).filter fun id =>
@@ -6488,8 +6509,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .banishAttackAndDefendingCards link =>
     let (after, events) := banishManyObjs s ctrl false (attackAndDefendingCards s src link)
     (after, events, [])
-  | .banishAllDefendingCards =>
-    let (after, events) := banishManyObjs s ctrl false (currentDefendingCards s)
+  | .banishAllDefendingCards filter link =>
+    let defenders := (currentDefendingCards s link).filter fun id =>
+      filter.all fun valid => matchesPublicCombatCard s valid id
+    let (after, events) := banishManyObjs s ctrl false defenders
     (after, events, [])
   | .destroyHitLinkDefenders link =>
     let ids := link.toList.flatMap (fun id => currentDefendingCards s (some id))
@@ -7309,7 +7332,11 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | banishedCardEffect instruction =>
     cases instruction with
     | chooseToConceal _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | grant _ _ _ => exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+    | borrowFromOpponent _ _ =>
+      unfold execPrim
+      dsimp only
+      split <;> try split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | grant _ _ _ | allowZonePlay _ _ => exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     | concealChosen choice selected =>
       let ids := selectedBanishedConceal s ctrl choice selected
@@ -7605,7 +7632,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         rw [checkHeroDefeat_physIds]
         exact hp,
       metadata.1.trans hc, metadata.2.trans hr⟩
-  | banishAttackAndDefendingCards _ | banishAllDefendingCards | banishTopForAttackPower _ =>
+  | banishAttackAndDefendingCards _ | banishAllDefendingCards _ _ | banishTopForAttackPower _ =>
     exact banishManyObjs_inv ctrl false _ hwf hok
   | destroyHitLinkDefenders link =>
     exact destroyManyObjs_inv (link.toList.flatMap (fun id => currentDefendingCards s (some id))) hwf hok
@@ -8374,7 +8401,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishedCardEffect instruction =>
     cases instruction with
     | chooseToConceal _ _
-    | grant _ _ _ => exact ⟨rfl, rfl, id⟩
+    | grant _ _ _ | allowZonePlay _ _ => exact ⟨rfl, rfl, id⟩
+    | borrowFromOpponent _ _ =>
+      unfold execPrim
+      dsimp only
+      split <;> try split <;> exact ⟨rfl, rfl, id⟩
     | concealChosen choice selected =>
       obtain ⟨ht, htn, hr⟩ := concealCards_ttr (selectedBanishedConceal s ctrl choice selected) s
       exact ⟨ht, htn, fun h => hr.symm.trans h⟩
@@ -8628,8 +8659,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     have defeat := checkHeroDefeat_ttr_core paid
     exact ⟨defeat.1.trans settled.1, defeat.2.1.trans settled.2.1,
       fun hn => settled.2.2 ▸ defeat.2.2 hn⟩
-  | banishAllDefendingCards =>
-    have h := banishManyObjs_ttr ctrl false (currentDefendingCards s) s
+  | banishAllDefendingCards filter link =>
+    have h := banishManyObjs_ttr ctrl false
+      ((currentDefendingCards s link).filter fun id =>
+        filter.all fun valid => matchesPublicCombatCard s valid id) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | destroyHitLinkDefenders link =>
     obtain ⟨turn, tournament, result⟩ :=

@@ -115,6 +115,10 @@ structure LayerInfo where
   secondHeroTarget : Option PlayerId := none
   /-- Resource discount attached to the permission used to play this layer from banished. -/
   banishedResourceDiscount : Nat := 0
+  /-- The player used a banished-zone permission that waives the printed resource cost. -/
+  waivesBaseResources : Bool := false
+  /-- The player can choose a resource waiver because another play permission also applies. -/
+  banishedWaiverAlternative : Option AssetCost := none
   /-- The chosen recipient of the attack represented by this layer (CR 1.4.5). -/
   attackRecipient : Option AttackTarget := none
   /-- Attack declared in target slot 0 before paying for a card-layer (CR 5.1.4a). -/
