@@ -1143,9 +1143,17 @@ def SEA_099_R : CardDef :=
       body := .prim (.arsenalEffect (.banishToLoadNextTurn { subtypes := [.arrow] } (.power 3))) }]
     with status := .full }
 
+/-- Arcane Compliance restricts arcane damage increases on the chosen action card. -/
+def SEA_261_B : CardDef :=
+  { WTR.draftCard SEA_261_B_meta [] (some {
+      targets := [{ kind := .stackCard, filter := { types := [.action] } }]
+      requiresValidObjectTarget := true
+      body := .grant (.obj (.slot 0)) .denyArcaneDamageIncreases .thisTurn })
+    with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
-  SEA_011_R, SEA_014_B, SEA_048_B, SEA_099_R,
+  SEA_011_R, SEA_014_B, SEA_048_B, SEA_099_R, SEA_261_B,
   SEA_043, SEA_044, SEA_045,
   SEA_001, SEA_002, SEA_082, SEA_083, SEA_123,
   SEA_061_Y, SEA_093, SEA_148_B, SEA_188_Y,

@@ -1033,6 +1033,13 @@ def UPR_189_Y : CardDef :=
   { WTR.draftCard UPR_189_Y_meta [.triggered (.onChainCloseDefendingPowerAtMost 2) false none none {
     body := .prim (.draw .controller (.const 1)) }] with status := .full }
 
+/-- Conduit of Frostburn gives the next played arcane card a trigger against frozen arsenal cards. -/
+def UPR_125 : CardDef :=
+  { WTR.draftCard UPR_125_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] none false {
+      body := .grant (.player .controller) .nextArcaneCardDestroysFrozenArsenal .thisTurn } ]
+    with status := .full }
+
 /-- Frost Hex gives each controlled Frostbite its own end-phase arcane damage ability. -/
 def UPR_126_B : CardDef :=
   { WTR.draftCard UPR_126_B_meta [
@@ -1056,7 +1063,7 @@ def UPR_190_Y : CardDef :=
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
-  UPR_004, UPR_013_R, UPR_126_B, UPR_139_B, UPR_189_Y, UPR_190_Y,
+  UPR_004, UPR_013_R, UPR_125, UPR_126_B, UPR_139_B, UPR_189_Y, UPR_190_Y,
   UPR_161_R,
   UPR_048_R, UPR_091_R, UPR_159,
   UPR_102,

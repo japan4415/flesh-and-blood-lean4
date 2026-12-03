@@ -1900,6 +1900,10 @@ inductive ContinuousMod where
   | addDamageFromMatching (amount : Nat) (kind : Option DamageKind := none) (attacksOnly : Bool := false)
   /-- Increase each matching arcane damage event by an amount evaluated when the effect resolves. -/
   | addArcaneDamageFromMatching (amount : NumExpr)
+  /-- Give the next played arcane damage card a trigger to destroy a frozen arsenal card. -/
+  | nextArcaneCardDestroysFrozenArsenal
+  /-- Restrict all arcane damage increases from the selected card. -/
+  | denyArcaneDamageIncreases
   /-- Permit the next matching action card to be played as though it were an instant. -/
   | nextCardAsInstant (filter : CardFilter) (arcaneBonus : Nat := 0)
   /-- The hero may play matching arsenal cards as instants during an opponent's turn. -/

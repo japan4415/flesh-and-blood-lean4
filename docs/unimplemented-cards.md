@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **856 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **854 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -49,7 +49,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_086_R` | UPR086 | Thaw | `todo` |
 | `UPR_087_R` | UPR087 | Liquefy | `todo` |
 | `UPR_090_R` | UPR090 | Red Hot | `todo` |
-| `UPR_125` | UPR125 | Conduit of Frostburn | `todo` |
 | `UPR_138_B` | UPR138 | Channel the Bleak Expanse | `todo` |
 | `UPR_151` | UPR151 | Ghostly Touch | `todo` |
 | `UPR_152` | UPR152 | Silent Stilettos | `todo` |
@@ -487,7 +486,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_258_B` | SEA258 | Everbloom | `todo` |
 | `SEA_259_Y` | SEA259 | Consign to Cosmos | `todo` |
 | `SEA_260_R` | SEA260 | Herald of Sekem | `todo` |
-| `SEA_261_B` | SEA261 | Arcane Compliance | `todo` |
 | `SEA_262_Y` | SEA262 | Anka, Drag Under | `todo` |
 | `SEA_264_Y` | SEA264 | Sawbones, Dock Hand | `todo` |
 

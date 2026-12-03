@@ -336,6 +336,7 @@ import FabTest.DelayedArrowReturn
 import FabTest.LiveAuraEffects
 import FabTest.ArcaneFrostbiteTriggers
 import FabTest.IceAfflictions
+import FabTest.ArcaneCardEffects
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
