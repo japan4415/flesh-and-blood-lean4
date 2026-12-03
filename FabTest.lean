@@ -657,6 +657,7 @@ import FabTest.Lobotomy
 import FabTest.TremorshieldSabatons
 import FabTest.ImperialSealOfCommand
 import FabTest.Brainstorm
+import FabTest.PhantasmDestruction
 
 /-!
 # FabTest

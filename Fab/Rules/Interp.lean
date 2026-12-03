@@ -2010,6 +2010,30 @@ def destroyManyObjs (s : GameState) : List ObjId → GameState × List Event
     let (s2, es2) := destroyManyObjs s1 rest
     (s2, es1 ++ es2)
 
+/-- The represented object that Phantasm must destroy for this attack. -/
+def phantasmDestructionSource (s : GameState) (attack : ObjId) : ObjId :=
+  match (s.obj? attack).map Object.kind with
+  | some (ObjectKind.attackProxy source _) => source
+  | _ => attack
+
+/-- Destroy an attack with Phantasm, recording only actual attack action card destructions. -/
+def destroyByPhantasm (s : GameState) (attack : ObjId) : GameState × List Event :=
+  let id := phantasmDestructionSource s attack
+  let destruction := destroyObject s id
+  let destroyed := destruction.1
+  let events := destruction.2
+  let card := (s.obj? id).any fun object => match object.kind with
+    | .token _ => true
+    | _ => object.kind.isCard
+  let attack := (s.characteristics id).filter fun chars =>
+    card && chars.types.contains .action && chars.subtypes.contains .attack
+  let observed := attack.filter fun _ => events.contains (.destroyed id)
+  let history := observed.filter (·.supertypes.contains (.class_ .illusionist))
+  ({ destroyed with
+    illusionistAttackDestroyedByPhantasmThisTurn := history.toList.foldl (fun earlier chars =>
+      insertUnique chars.controller earlier) destroyed.illusionistAttackDestroyedByPhantasmThisTurn },
+    events ++ observed.toList.map (fun chars => .attackActionDestroyedByPhantasm chars.controller id))
+
 /-- Equipment open to inspection in the arena, including on the combat chain. -/
 def arenaEquipment (s : GameState) : List ObjId :=
   ((activationArenaZones s).flatMap s.zone).eraseDups.filter fun id =>
@@ -2115,6 +2139,22 @@ theorem destroyManyObjs_ttr :
             | some _ => exact moveObj_ttr_core hm
     have h2 := destroyManyObjs_ttr rest p1.1
     exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.trans h1.2.2⟩
+
+/-- Destruction by Phantasm preserves the same board invariants as an ordinary destruction. -/
+theorem destroyByPhantasm_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (id : ObjId) :
+    (destroyByPhantasm s id).1.WF ∧ (destroyByPhantasm s id).1.OwnerOk ∧
+    (destroyByPhantasm s id).1.physIds.Perm s.physIds ∧
+    (destroyByPhantasm s id).1.config = s.config ∧
+    (destroyByPhantasm s id).1.playRollback = s.playRollback := by
+  obtain ⟨hw, ho, hp, hc, hr⟩ := destroyManyObjs_inv [phantasmDestructionSource s id] hwf hok
+  exact ⟨GameState.WF.congr hw rfl rfl rfl rfl, GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
+
+/-- Phantasm's own destruction changes neither the turn nor the tournament outcome. -/
+theorem destroyByPhantasm_ttr (s : GameState) (id : ObjId) :
+    (destroyByPhantasm s id).1.turn = s.turn ∧
+    (destroyByPhantasm s id).1.tournament = s.tournament ∧
+    (destroyByPhantasm s id).1.result = s.result :=
+  destroyManyObjs_ttr [phantasmDestructionSource s id] s
 
 /-- Extract remaining damage amount from a `ProposedEvent` after replacement/prevention. -/
 def remainingDamage : ProposedEvent → Nat
@@ -8340,7 +8380,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       id := s.nextTimestamp, source := src, controller := target, stage := .prevention
       action := .boundedPrevent maximum }
     ({ s with activeReplacements := s.activeReplacements ++ [re], nextTimestamp := s.nextTimestamp + 1 }, [], [])
-  | .reactionPhantasm _ => (s, [], [])
+  | .reactionPhantasm id => let (after, events) := destroyByPhantasm s id; (after, events, [])
   | .closeCombatChain =>
     (s, [], [.combatStep .close src])
   | .preventAllDamageOnce pref filter =>
@@ -8625,7 +8665,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | heroGroup effect =>
     cases effect <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | opt _ _ | optValue _ _ | weaponAttack | arenaAttack _ | closeCombatChain | reactionPhantasm _
+  | reactionPhantasm id => exact destroyByPhantasm_inv hwf hok id
+  | opt _ _ | optValue _ _ | weaponAttack | arenaAttack _ | closeCombatChain
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | createTokenForDefendingCards _
   | eachHeroCreatesToken _ | chooseTokenRepeatedly _ _
   | ampAmount _ _ | chooseTokenToCreate _ _ | retrieveWeapon _ _ _
@@ -10055,12 +10096,15 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           · exact ⟨rfl, rfl, fun h => h⟩
     | _ => exact ⟨rfl, rfl, fun h => h⟩
   | heroGroup effect => cases effect <;> exact ⟨rfl, rfl, id⟩
+  | reactionPhantasm id =>
+    obtain ⟨ht, hc, hr⟩ := destroyByPhantasm_ttr s id
+    exact ⟨ht, hc, fun h => hr.symm.trans h⟩
   | crowdRespond _ _ | drawOnNextAttackActionHit _ | suppressNextAttackActionHit | watchRandomDiscardsForReveal _
   | opt _ _ | optValue _ _ | weaponAttack | arenaAttack _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
   | eachHeroCreatesToken _ | chooseTokenRepeatedly _ _
   | chooseTokenToCreate _ _ | retrieveWeapon _ _ _ | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
-  | closeCombatChain | reactionPhantasm _ | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokensForHeroes _ _
+  | closeCombatChain | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokensForHeroes _ _
   | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ _ =>
     exact ⟨rfl, rfl, id⟩
   | lifeGainEffect instruction =>

@@ -856,6 +856,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | .playedBloodDebtAtLeast count => decide (count ≤ s.bloodDebtCardsPlayedThisTurn.count p)
         | .discardedSixPowerThisTurn => s.discardedSixPowerThisTurn.contains p
         | .attackedWithWeaponThisTurn => s.weaponAttackersThisTurn.contains p
+        | .illusionistAttackDestroyedByPhantasmThisTurn => s.illusionistAttackDestroyedByPhantasmThisTurn.contains p
         | .weaponAttacksAtLeast count => count ≤ s.weaponAttacksThisTurn.countP (fun (player, _) => player == p)
         | .outsideHand => !fromHand
         | .arsenalOnly => fromArsenal
@@ -2576,7 +2577,7 @@ def controlledDestructionTriggers (before after : GameState) (events : List Even
     some ({ pending with effect := body }, once)
 
 /-- Collect death abilities from an Ally's public state just before it ceases to exist (CR 8.2.8a). -/
-def allyDeathTriggers (before after : GameState) : List (PendingTrigger × Bool) :=
+def allyDeathTriggers (before after : GameState) (events : List Event) : List (PendingTrigger × Bool) :=
   ((activationArenaZones before).flatMap before.zone).flatMap fun id =>
     if (after.locate id).any Zone.isArena || !(before.obj? id).any (fun obj => !obj.faceDown) then []
     else match before.characteristics id, before.objectFace? id with
@@ -2599,7 +2600,12 @@ def allyDeathTriggers (before after : GameState) : List (PendingTrigger × Bool)
         let own := if chars.abilitiesLost then [] else
           matchingCardTriggers before id owner false base.abilities fun trigger cond =>
             trigger == .onDeath && cond.all (evalCondition before owner id false)
+        let diedAttacking := events.contains (.destroyed id) &&
+          before.combat.any fun chain =>
+            chain.step != .layer && chain.step != .resolution && chain.step != .close &&
+              chain.activeLink?.any (fun link => link.attackSource == some id)
         let observed := installedCardTriggers before owner fun
+          | .onControlledAttackingAllyDies => diedAttacking
           | .onControlledAllyDeath filter => cardFaceMatches filter face
           | _ => false
         own ++ observed
@@ -2704,7 +2710,7 @@ def tokenDepartureHistory (before after : GameState) (events : List Event := [])
 def processGameStateWithDeaths (s : GameState) : GameState :=
   let cleared := clearOrphanedSubcards s
   let settled := gspRun cleared.1
-  let deaths := allyDeathTriggers s settled ++ cleared.2.flatMap (graveyardEntryTriggers settled)
+  let deaths := allyDeathTriggers s settled cleared.2 ++ cleared.2.flatMap (graveyardEntryTriggers settled)
   let queued := queueCombatStateTriggers (queueCardTriggers settled deaths)
   { settled with
     combat := queued.combat
@@ -2913,8 +2919,10 @@ def queueArenaDepartures (before after : GameState) (events : List Event) : Game
   let creations := creationHistory after events
   let creationTriggers := events.flatMap fun
     | .tokenCreated creator _ card => mentorArsenalTriggers after creator false (· == .onCreateToken card)
+    | .attackActionDestroyedByPhantasm controller _ =>
+      installedCardTriggers before controller (· == .onControlledAttackActionDestroyedByPhantasm)
     | _ => []
-  let queued := queueCardTriggers after (allyDeathTriggers before after ++ copied ++
+  let queued := queueCardTriggers after (allyDeathTriggers before after events ++ copied ++
     delayedAuraDepartureTriggers before after events ++ (events.flatMap fun event =>
     leavingArenaTriggers before event ++ destructionEventTriggers before event ++
       controlledDestructionTriggers before after events event ++
@@ -3689,7 +3697,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       if s.result.isSome || suppressed then [] else contractHeroHitTriggers prior controller target
     | event => contractBanishTriggers prior s event ++ contractCreationTriggers prior event
   let deaths := if events.isEmpty then []
-    else (before.map (fun prior => allyDeathTriggers prior s)).getD []
+    else (before.map (fun prior => allyDeathTriggers prior s events)).getD []
   let hitTriggers : Event → List (PendingTrigger × Bool)
     | .flickedDaggerHit controller target dagger => flickedDaggerHitTriggers prior observed controller target dagger
     | .heroHitOnLink attacker target attack =>
@@ -3733,6 +3741,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       installedCardTriggers s p (· == .onCharge) ++ charge
     | .transcended player =>
       installedCardTriggers observed player (· == .onControllerTranscends) (includeDefendingEquipment := true)
+    | .attackActionDestroyedByPhantasm controller _ =>
+      installedCardTriggers prior controller (· == .onControlledAttackActionDestroyedByPhantasm)
     | .fragmented attack attacker defender => fragmentEventTriggers s attack attacker defender
     | .clashWonWith winner opponent source =>
       let abilities := ((s.objectFace? source).map (·.abilities)).getD []
@@ -4731,7 +4741,7 @@ def resolvedLayerContinuation (s : GameState) (info : LayerInfo) (rest pending :
     let .prim (.reactionPhantasm attack) ← info.triggerEffect | none
     let chain ← s.combat
     let link ← chain.activeLink?
-    if link.attack == some attack && chain.step == .reaction && s.locate attack != some Zone.combatChain then
+    if link.attack == some attack && chain.step == .reaction && !linkAttackExists s link then
       some attack else none
   match close with
   | none => pending
@@ -8414,7 +8424,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
             | some (.prim (.reactionPhantasm attack)) =>
               if (s.combat.bind CombatChain.activeLink?).any (fun link =>
                   link.attack == some attack && phantasmTriggered s link) then
-                .prim (.destroy (.declared attack))
+                .prim (.reactionPhantasm attack)
               else .nop
             | some (.prim (.putGraveyardCardOnDeck player filter bottom optional bonus (some .sourceAttackPower) reveal)) =>
               let power := (info.triggerSourceAttackPower.map fun (attack, lastPower) =>
@@ -8541,7 +8551,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       some (closeWithInvalidAttack s atkId rest)
     else if phantasmHit then
       let attack := s.combat.bind CombatChain.activeLink? |>.bind (·.attack)
-      let (destroyed, events) := (attack.map (destroyObjToGraveyard s)).getD (s, [])
+      let (destroyed, events) := (attack.map (destroyByPhantasm s)).getD (s, [])
       let queued := queueArenaDepartures s destroyed events
       some ({ queued with pending := .combatStep .close atkId :: rest }, events)
     else
@@ -8704,6 +8714,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       discardedSixPowerThisTurn := []
       itemsDestroyedThisTurn := []
       destroyedCardsThisTurn := []
+      illusionistAttackDestroyedByPhantasmThisTurn := []
       tokensLeftArenaThisTurn := []
       clashesWonThisTurn := []
       intimidatedOpponentsThisTurn := []

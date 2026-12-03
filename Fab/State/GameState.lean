@@ -412,6 +412,8 @@ structure BoardSnapshot where
   itemsDestroyedThisTurn : List PlayerId := []
   /-- Public faces of arena cards destroyed this turn, with their last known controllers. -/
   destroyedCardsThisTurn : List (PlayerId × CardFace) := []
+  /-- Heroes who controlled an Illusionist attack action card destroyed by Phantasm this turn. -/
+  illusionistAttackDestroyedByPhantasmThisTurn : List PlayerId := []
   /-- The last public name of each token that left the arena this turn. -/
   tokensLeftArenaThisTurn : List (ObjId × String) := []
   /-- One entry for each clash a hero has won during this turn. -/
@@ -628,6 +630,8 @@ structure GameState where
   itemsDestroyedThisTurn : List PlayerId := []
   /-- Public faces of arena cards destroyed this turn, with their last known controllers. -/
   destroyedCardsThisTurn : List (PlayerId × CardFace) := []
+  /-- Heroes who controlled an Illusionist attack action card destroyed by Phantasm this turn. -/
+  illusionistAttackDestroyedByPhantasmThisTurn : List PlayerId := []
   /-- The last public name of each token that left the arena this turn. -/
   tokensLeftArenaThisTurn : List (ObjId × String) := []
   /-- One entry for each clash a hero has won during this turn. -/
@@ -1342,6 +1346,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     discardedSixPowerThisTurn := s.discardedSixPowerThisTurn
     itemsDestroyedThisTurn := s.itemsDestroyedThisTurn
     destroyedCardsThisTurn := s.destroyedCardsThisTurn
+    illusionistAttackDestroyedByPhantasmThisTurn := s.illusionistAttackDestroyedByPhantasmThisTurn
     tokensLeftArenaThisTurn := s.tokensLeftArenaThisTurn
     clashesWonThisTurn := s.clashesWonThisTurn
     intimidatedOpponentsThisTurn := s.intimidatedOpponentsThisTurn
@@ -1443,6 +1448,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     discardedSixPowerThisTurn := snap.discardedSixPowerThisTurn
     itemsDestroyedThisTurn := snap.itemsDestroyedThisTurn
     destroyedCardsThisTurn := snap.destroyedCardsThisTurn
+    illusionistAttackDestroyedByPhantasmThisTurn := snap.illusionistAttackDestroyedByPhantasmThisTurn
     tokensLeftArenaThisTurn := snap.tokensLeftArenaThisTurn
     clashesWonThisTurn := snap.clashesWonThisTurn
     intimidatedOpponentsThisTurn := snap.intimidatedOpponentsThisTurn

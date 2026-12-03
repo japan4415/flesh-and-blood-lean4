@@ -231,6 +231,10 @@ inductive Trigger where
   | onDeath
   /-- A matching Ally permanent controlled by this ability's controller died (CR 8.2.8a). -/
   | onControlledAllyDeath (filter : CardFilter)
+  /-- An Ally currently attacking under the controller dies. -/
+  | onControlledAttackingAllyDies
+  /-- Phantasm destroys an attack action card under the controller. -/
+  | onControlledAttackActionDestroyedByPhantasm
   /-- When this is destroyed (CR 1.10). -/
   | onDestroy
   /-- An attack destroyed this Runechant to pay its Usurp cost (CR 8.3.49). -/
