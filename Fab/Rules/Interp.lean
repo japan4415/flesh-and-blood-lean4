@@ -716,6 +716,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
           if link.attack == some src then link.discardedForPlay else none
     discarded.any (cardFaceMatches filter)
   | .weaponHitThisTurn => hasWeaponHitThisTurn s ctrl
+  | .weaponSubtypeHitThisTurn subtype => s.weaponHitSubtypesThisTurn.contains subtype
   | .tookDamageThisTurn => s.tookDamage ctrl
   | .dealtDamageThisTurn => 0 < s.damageDealtThisTurn ctrl
   | .dealtDamageToDefendingHeroThisTurn => s.attackControllerDamagedDefendingHero src
@@ -2536,6 +2537,9 @@ def recordFlickHit (s : GameState) (controller victim : PlayerId) (dagger : ObjI
     combat := if hit then s.combat.map (fun chain => chain.updateActiveLink fun link =>
       { link with flickedDaggerHits := dagger :: link.flickedDaggerHits }) else s.combat
     weaponHitsThisTurn := if hit then dagger :: s.weaponHitsThisTurn else s.weaponHitsThisTurn
+    weaponHitSubtypesThisTurn := if hit then
+      ((s.characteristics dagger).map (·.subtypes)).getD [.dagger] ++ s.weaponHitSubtypesThisTurn
+      else s.weaponHitSubtypesThisTurn
     markedPlayers := if hit && controller != victim then s.markedPlayers.filter (· != victim)
       else s.markedPlayers }
 
@@ -6643,11 +6647,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         shuffleAfter := false, searchesDeck := false, counterDistribution := some { source := src, kind } }
     (s, [], if candidates.isEmpty || maximum == 0 then []
       else [.chooseShuffleCards ctrl maximum candidates [] false (some choice)])
-  | .clearWeaponCounters kind true =>
-    (registerDelayedEffect s ctrl src (.playerEndPhase ctrl) (.prim (.clearWeaponCounters kind false)), [], [])
-  | .clearWeaponCounters kind false =>
-    let effects := (controlledWeapons s ctrl).map fun id =>
-      Effect.prim (.removeAllCounters (.declared id) kind)
+  | .clearWeaponCounters kind true subtype =>
+    (registerDelayedEffect s ctrl src (.playerEndPhase ctrl)
+      (.prim (.clearWeaponCounters kind false subtype)), [], [])
+  | .clearWeaponCounters kind false subtype =>
+    let weapons := (controlledWeapons s ctrl).filter fun id =>
+      subtype.all fun required => (s.characteristics id).any (·.subtypes.contains required)
+    let effects := weapons.map fun id => Effect.prim (.removeAllCounters (.declared id) kind)
     (s, [], if effects.isEmpty then [] else [.run ctrl src false env effects])
   | .moveCounterToEnteringPermanent kind target accepted =>
     match target with
@@ -9046,7 +9052,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | sharpenControlled _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | distributeWeaponCounters _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | clearWeaponCounters _ delayed =>
+  | clearWeaponCounters _ delayed _ =>
     cases delayed
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
@@ -10333,7 +10339,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     split <;> exact ⟨rfl, rfl, id⟩
   | sharpenControlled _ => exact ⟨rfl, rfl, id⟩
   | distributeWeaponCounters _ _ => exact ⟨rfl, rfl, id⟩
-  | clearWeaponCounters _ delayed =>
+  | clearWeaponCounters _ delayed _ =>
     cases delayed <;> exact ⟨rfl, rfl, id⟩
   | sharpen target =>
     unfold execPrim; dsimp only

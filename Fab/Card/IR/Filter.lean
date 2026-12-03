@@ -688,6 +688,8 @@ inductive Condition where
   | opposingTurn
   /-- A weapon controlled by controller has hit this turn (Braveforge Bracers). -/
   | weaponHitThisTurn
+  /-- A weapon of this subtype has hit at any point during this turn. -/
+  | weaponSubtypeHitThisTurn (subtype : Subtype)
   /-- The source's controller was actually dealt damage this turn (CR 8.5.3). -/
   | tookDamageThisTurn
   /-- The controller has dealt positive damage of any kind this turn (CR 8.5.3). -/

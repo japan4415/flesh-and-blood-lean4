@@ -353,7 +353,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .revealTopToArsenalIf p _ _ => p.wfBool numSlots
   | .addCounter o _ n | .removeCounter o _ n => o.wfBool numSlots env && n.wfBool numSlots env hasX
   | .addCounterToAttackWeapon _ count => decide (0 < numSlots ∧ 0 < count)
-  | .distributeWeaponCounters _ _ | .clearWeaponCounters _ _ => true
+  | .distributeWeaponCounters _ _ | .clearWeaponCounters _ _ _ => true
   | .removeAllCounters o _ | .clearCountersWithReward o _ _ => o.wfBool numSlots env
   | .removeWeaponCounter o _ _ _ reward =>
     o.wfBool numSlots env && reward.all (fun (player, _) => player.wfBool numSlots)

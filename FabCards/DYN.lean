@@ -1230,6 +1230,18 @@ def DYN_212_Y : CardDef :=
       .triggered (.onDealDamage 1 false) false none none { body := .prim (.gainLifeForAttackDamage .controller) } ]
     with status := .full }
 
+/-- Ironsong Pride adds a sword counter, survives a sword hit, and clears sword counters when it leaves. -/
+def DYN_072_R : CardDef :=
+  { WTR.draftCard DYN_072_R_meta [
+      .triggered .onLeaveArena false none none {
+        body := .prim (.clearWeaponCounters .plusOnePower false (some .sword)) },
+      .triggered .onStartOfEndPhase false none (some (.not_ (.weaponSubtypeHitThisTurn .sword))) {
+        body := .ifThen (.weaponSubtypeHitThisTurn .sword) .nop (.prim (.destroy .self_)) } ]
+      (some {
+        targets := [{ kind := .permanent .controller, filter := { types := [.weapon], subtypes := [.sword] } }]
+        body := .prim (.addCounter (.slot 0) .plusOnePower (.const 1)) })
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
   DYN_172, DYN_173_Y, DYN_174_R, DYN_175_B, DYN_212_Y, DYN_242_R,
@@ -1240,7 +1252,7 @@ def overrides : List CardDef := [
   DYN_002_R, DYN_003_R, DYN_004_R, DYN_089,
   DYN_005, DYN_030_R, DYN_031_Y, DYN_032_B,
   DYN_039_R, DYN_040_Y, DYN_041_B, DYN_042_R, DYN_043_Y, DYN_044_B,
-  DYN_028_B, DYN_045, DYN_067, DYN_068, DYN_071_R,
+  DYN_028_B, DYN_045, DYN_067, DYN_068, DYN_071_R, DYN_072_R,
   DYN_088, DYN_091_R, DYN_093_R, DYN_094_B, DYN_098_R, DYN_099_Y, DYN_100_B, DYN_107_R, DYN_108_Y, DYN_109_B, DYN_111_Y, DYN_112_B,
   DYN_113, DYN_114, DYN_115, DYN_148_R, DYN_149_Y, DYN_150_B, DYN_193,
   DYN_120_R, DYN_151, DYN_152, DYN_153_R, DYN_154_R, DYN_168_R, DYN_169_Y, DYN_170_B,

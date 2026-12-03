@@ -428,6 +428,8 @@ structure BoardSnapshot where
   extraBowActivationsUsed : List (ObjId × Nat × Nat) := []
   /-- Saved weapon hit history, one entry for each successful hit. -/
   weaponHitsThisTurn : List ObjId := []
+  /-- Weapon subtypes at the moment of successful hits this turn. -/
+  weaponHitSubtypesThisTurn : List Subtype := []
   /-- Saved weapon attacks and their subtypes at the attack event. -/
   weaponAttacksThisTurn : List (PlayerId × List Subtype) := []
   /-- Players who completed a Cannon activation during the current turn. -/
@@ -640,6 +642,8 @@ structure GameState where
   extraBowActivationsUsed : List (ObjId × Nat × Nat) := []
   /-- Weapon objects that have hit this turn, one entry per hit (CR 7.5.3). -/
   weaponHitsThisTurn : List ObjId := []
+  /-- Weapon subtypes at the moment of successful hits this turn. -/
+  weaponHitSubtypesThisTurn : List Subtype := []
   /-- Controller and subtypes of each actual weapon attack this turn (CR 7.2.3). -/
   weaponAttacksThisTurn : List (PlayerId × List Subtype) := []
   /-- Players who completed a Cannon activation during the current turn. -/
@@ -1331,6 +1335,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     heroAbilityActivatedThisTurn := s.heroAbilityActivatedThisTurn
     extraBowActivationsUsed := s.extraBowActivationsUsed
     weaponHitsThisTurn := s.weaponHitsThisTurn
+    weaponHitSubtypesThisTurn := s.weaponHitSubtypesThisTurn
     weaponAttacksThisTurn := s.weaponAttacksThisTurn
     cannonActivatedThisTurn := s.cannonActivatedThisTurn
     weaponActivatedThisTurn := s.weaponActivatedThisTurn
@@ -1430,6 +1435,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     heroAbilityActivatedThisTurn := snap.heroAbilityActivatedThisTurn
     extraBowActivationsUsed := snap.extraBowActivationsUsed
     weaponHitsThisTurn := snap.weaponHitsThisTurn
+    weaponHitSubtypesThisTurn := snap.weaponHitSubtypesThisTurn
     weaponAttacksThisTurn := snap.weaponAttacksThisTurn
     cannonActivatedThisTurn := snap.cannonActivatedThisTurn
     weaponActivatedThisTurn := snap.weaponActivatedThisTurn
