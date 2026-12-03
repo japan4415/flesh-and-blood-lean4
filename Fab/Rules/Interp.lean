@@ -6459,7 +6459,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let next := if offerLife && low then [.chooseModal ctrl src false env choices (some player)] else []
       ({ s with activeReplacements := s.activeReplacements ++ [protection], nextTimestamp := s.nextTimestamp + 1 },
         [], next)
-  | .preventNextDamage pref n _ onlyKind token | .preventDamageOnce pref n onlyKind token _ =>
+  | .preventNextDamage pref n _ onlyKind token _ | .preventDamageOnce pref n onlyKind token _ =>
     let target := evalPlayerRef s ctrl pref
     let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))
     if amt = 0 then
@@ -6473,6 +6473,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           action := match p with
             | .preventNextDamage .. => .shieldPrevent amt onlyKind
             | _ => .fixedPrevent amt onlyKind
+          shieldMaximumPerEvent := match p with
+            | .preventNextDamage _ _ _ _ _ maximum => maximum
+            | _ => none
           rewardToken := token.map fun card => (ctrl, card)
           onlyMatchingDamageSource := match p with
             | .preventDamageOnce _ _ _ _ filter => filter
@@ -7686,7 +7689,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           List.Perm.refl _, rfl, rfl⟩
   | preventDamageAtMost _ _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | preventNextDamage pref n _ _ _ | preventDamageOnce pref n _ _ _ =>
+  | preventNextDamage pref n _ _ _ _ | preventDamageOnce pref n _ _ _ =>
     unfold execPrim; dsimp only
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -8749,7 +8752,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · exact ⟨rfl, rfl, id⟩
     · split <;> exact ⟨rfl, rfl, id⟩
   | preventDamageAtMost _ _ => exact ⟨rfl, rfl, id⟩
-  | preventNextDamage _ _ _ _ _ | preventDamageOnce _ _ _ _ _ =>
+  | preventNextDamage _ _ _ _ _ _ | preventDamageOnce _ _ _ _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | charge pref =>
     unfold execPrim; dsimp only

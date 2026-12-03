@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,050 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,046 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -371,7 +371,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_074_B` | ROS074 | Current Funnel | `todo` |
 | `ROS_075_R` | ROS075 | Eclectic Magnetism | `todo` |
 | `ROS_076_R` | ROS076 | Gone in a Flash | `todo` |
-| `ROS_077_Y` | ROS077 | Channel Lightning Valley | `todo` |
 | `ROS_079_R` | ROS079 | Blast to Oblivion | `todo` |
 | `ROS_080_Y` | ROS080 | Blast to Oblivion | `todo` |
 | `ROS_081_B` | ROS081 | Blast to Oblivion | `todo` |
@@ -456,10 +455,8 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_215` | HNT215 | Quickdodge Flexors | `todo` |
 | `HNT_220` | HNT220 | Bunker Beard | `todo` |
 | `HNT_221_B` | HNT221 | Rotten Remains | `todo` |
-| `HNT_222_R` | HNT222 | Shelter from the Storm | `todo` |
 | `HNT_228_R` | HNT228 | Imperial Seal of Command | `todo` |
 | `HNT_229_B` | HNT229 | Relentless Pursuit | `todo` |
-| `HNT_230_R` | HNT230 | Calming Breeze | `todo` |
 | `HNT_235_R` | HNT235 | Outed | `todo` |
 | `HNT_236_Y` | HNT236 | Lay Low | `todo` |
 | `HNT_237_B` | HNT237 | Exposed | `todo` |
@@ -472,7 +469,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_253_Y` | HNT253 | Chain Reaction | `todo` |
 | `HNT_254_R` | HNT254 | Douse in Runeblood | `todo` |
 | `HNT_255_B` | HNT255 | Spur Locked | `todo` |
-| `HNT_256_Y` | HNT256 | Ring of Roses | `todo` |
 | `HNT_257_Y` | HNT257 | War Cry of Themis | `todo` |
 | `HNT_258_Y` | HNT258 | War Cry of Bellona | `todo` |
 | `HNT_261` | HNT261 | Arakni, 5L!p3d 7hRu 7h3 cR4X | `todo` |
