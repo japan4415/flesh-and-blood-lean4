@@ -511,8 +511,27 @@ def MPW_009 : CardDef :=
         [{ cost := .tapSource }, { cost := .removeCountersFrom sword .plusOnePower 1 (attacking := true) }]
         none false { body := .prim (.gainResource .controller (.const 1)) }] with status := .full }
 
+/-- Blunt Retort can take a power counter off the weapon whose attack it defended. -/
+def MPW_013 : CardDef :=
+  { WTR.draftCard MPW_013_meta [.triggered .onDefend false none (some .defendingWeaponAttack) {
+      body := .prim (.removeWeaponCounter .triggerAttackSource .plusOnePower (optional := true)) }]
+    with status := .full }
+
+/-- Reward removing a power counter from the targeted attacking weapon. -/
+def weaponCounterReaction (base : CardDef) (token : CardDef) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .activeAttackingCard, filter := { types := [.weapon] } }]
+    body := .prim (.removeWeaponCounter (.slot 0) .plusOnePower (some token.id)) })
+
+/-- Olé creates Flurry and draws if the weapon loses its counter. -/
+def MPW_046_B : CardDef := { weaponCounterReaction MPW_046_B_meta MPW_135 with status := .full }
+
+/-- Quicksilver Dance creates Blade Dance and draws if the weapon loses its counter. -/
+def MPW_047_B : CardDef := { weaponCounterReaction MPW_047_B_meta MPW_134 with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [
+  MPW_013, MPW_046_B, MPW_047_B,
   MPW_009, MPW_063_Y,
   MPW_036_B,
   DDD_006,

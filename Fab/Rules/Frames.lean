@@ -655,6 +655,7 @@ def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List Obj
 /-- Recognize a public card target that is bound directly as an object reference. -/
 def isPublicCardTarget : TargetKind → Bool
   | .combatCard | .attackingOrDefendingCard | .stackCard | .cardDefendingAttack _ | .attackOnChainOrQueue | .anyEquipment
+  | .activeAttackingCard
   | .cardInZone .controller .graveyard | .cardInZone .opposingHero .graveyard
   | .cardInZone .controller .arsenal
   | .permanent _ | .anyPermanent | .anyAura | .aura .controller | .equipmentItemOrWeapon => true
@@ -668,6 +669,8 @@ def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
     | [spec@{ kind := .anyEquipment, .. }, { kind := .hero, .. }] => some spec
     | _ => none
   if spec.minCount != 1 || spec.maxCount != some 1 then none
+  else if spec.kind == .activeAttackingCard then
+    some (matchingActiveAttackingCard? s spec.filter).toList
   else if spec.kind == .attackOnChainOrQueue then
     some ((s.zone .stack ++ s.zone .combatChain).filter (matchesAttackOnChainOrQueue s · spec.filter))
   else if spec.kind == .cardInZone .controller .graveyard then
@@ -1555,6 +1558,8 @@ def bindCombatCardTarget (target : Option ObjId) (attack : Bool) : Effect → Ef
     (target.map fun id => Effect.prim (.transform (.awaken (.declared id)))).getD .nop
   | .prim (.removeSteamCountersAndDamage (.slot 0)) =>
     (target.map fun id => Effect.prim (.removeSteamCountersAndDamage (.declared id))).getD .nop
+  | .prim (.removeWeaponCounter (.slot 0) kind reward optional) =>
+    (target.map fun id => Effect.prim (.removeWeaponCounter (.declared id) kind reward optional)).getD .nop
   | .prim (.addCounter (.slot 0) counter amount) =>
     (target.map fun id => Effect.prim (.addCounter (.declared id) counter amount)).getD .nop
   | .seq body => .seq (bindCombatCardTargetList target attack body)
@@ -4073,6 +4078,10 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         let effect := Effect.ifThen condition
           (.prim (.dealDamage kind (.seated attack.attacker) amount)) .nop
         ({ trigger with effect }, once)
+      | .prim (.removeWeaponCounter .triggerAttackSource kind reward optional), some attack =>
+        let effect := attack.attackSource.map fun id =>
+          Effect.prim (.removeWeaponCounter (.declared id) kind reward optional)
+        ({ trigger with effect := effect.getD .nop }, once)
       | .prim (.removeAllCounters .triggerAttackSource kind), some attack =>
         let effect := (attack.attackSource.or attack.attack).map fun card =>
           Effect.prim (.removeAllCounters (.declared card) kind)
@@ -5027,6 +5036,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
     (s.combat.bind CombatChain.activeLink?).any (fun link => link.targetsHero && s.isInfected link.defender)
   | some (.controlledPermanentCountGe filter minimum) =>
     decide (minimum ≤ s.visibleControlledPermanentCount p filter)
+  | some condition@(.controlledCardsGe _ _) => evalCondition s p source false condition
   | some (.publicBanishedSupertypeCountGe supertype minimum) =>
     decide (minimum ≤ s.publicBanishedSupertypeCount p supertype)
   | some (.equippedCountGe filter minimum) =>

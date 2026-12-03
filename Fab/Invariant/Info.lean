@@ -1187,9 +1187,13 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     have hzones : (fun owner => s1.zone (.player owner .graveyard)) =
         (fun owner => s2.zone (.player owner .graveyard)) := funext hgraveyard
     rw [h.turnOrder, hlife, hzones]
+  have hactiveCard (filter : CardFilter) :
+      matchingActiveAttackingCard? s1 filter = matchingActiveAttackingCard? s2 filter := by
+    simp only [matchingActiveAttackingCard?, h.combat, h.visibleZones .combatChain rfl, GameState.obj?,
+      h.objects, h.characteristics_eq, (show s1.objectFace? = s2.objectFace? from funext (fun id => (h.cardDef_face id).2))]
   have hobjectTarget (card : CardDef) (mode : Option Nat) :
       cardPlayObjectChoices s1 p card mode = cardPlayObjectChoices s2 p card mode := by
-    simp only [cardPlayObjectChoices, hchoices, hmatching, hliving, hs, hpermanentChoices,
+    simp only [cardPlayObjectChoices, hactiveCard, hchoices, hmatching, hliving, hs, hpermanentChoices,
       h.destructionCandidates_eq, h.equipmentItemOrWeaponChoices_eq, h.characteristics_eq,
       h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq,
       hgraveyard p, hopposingGraves, ha] <;> rfl
@@ -1453,6 +1457,9 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
         simp only [activationConditionMet, GameState.visibleControlledPermanentCount,
           h.playerCount, hzone, hobj, hface] <;> rfl
+      | controlledCardsGe _ _ =>
+        simp only [activationConditionMet, evalCondition, evalNumExpr, evalPlayerRef, List.flatMap_cons,
+          hstack, h.arenaContents_eq, hobjects, hfaces, h.characteristics_eq, Bool.false_and]
       | activeDefenderInfected =>
         have infected (player : PlayerId) : s1.isInfected player = s2.isInfected player := by
           have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])

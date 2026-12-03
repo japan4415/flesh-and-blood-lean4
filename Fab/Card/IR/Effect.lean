@@ -1514,6 +1514,9 @@ inductive Prim where
   | addCounter (o : ObjRef) (k : CounterKind) (n : NumExpr)
   /-- Put counters on the live weapon that is the source of the declared target attack. -/
   | addCounterToAttackWeapon (kind : CounterKind) (count : Nat)
+  /-- Remove one counter from the identified weapon, optionally awarding a token and a draw. -/
+  | removeWeaponCounter (weapon : ObjRef) (kind : CounterKind)
+      (tokenAndDraw : Option CardId := none) (optional : Bool := false)
   /-- Allocate up to the indicated number of counters among the controller's weapons. -/
   | distributeWeaponCounters (kind : CounterKind) (maximum : Nat)
   /-- Clear these counters from all controlled weapons, immediately or at the next own end phase. -/
