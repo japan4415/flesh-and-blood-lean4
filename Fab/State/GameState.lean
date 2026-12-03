@@ -234,7 +234,7 @@ structure LayerInfo where
   /-- Aura target and controller restriction rechecked when the triggered layer resolves. -/
   triggerAura : Option (PlayerId × CardFilter × ObjId) := none
   /-- Declared living object and its opposing-target restriction (CR 1.8.9). -/
-  triggerLivingTarget : Option (ObjId × Bool) := none
+  triggerLivingTarget : Option (ObjId × TargetSpec) := none
   /-- Opposing hero target of a triggered layer, rechecked on resolution. -/
   triggerOpposingHero : Option PlayerId := none
   /-- A public object target, rechecked when the card resolves. -/

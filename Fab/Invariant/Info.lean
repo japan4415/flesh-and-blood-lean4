@@ -876,6 +876,13 @@ private theorem HiddenEquiv.livingCardChoices_eq {p : PlayerId} {s1 s2 : GameSta
   unfold livingCardChoices
   simp only [h.playerCount, hpermanent, hchain, hhero, hobj, hlife, hpermanentLife]
 
+private theorem HiddenEquiv.livingTargetChoices_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (controller : PlayerId) (spec : TargetSpec) :
+    livingTargetChoices s1 controller spec = livingTargetChoices s2 controller spec := by
+  have hface : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
+  unfold livingTargetChoices
+  split <;> simp only [h.livingCardChoices_eq, hface, h.characteristics_eq]
+
 private theorem HiddenEquiv.controlsDagger_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : controlsDagger s1 = controlsDagger s2 := by
   funext player id offLink
@@ -903,7 +910,7 @@ private theorem HiddenEquiv.triggerTargetChoices_eq {p : PlayerId} {s1 s2 : Game
     · split
       · rw [haura]
       · rw [h.arenaContents_eq, htarget]
-      · rw [h.livingCardChoices_eq]
+      · rw [h.livingTargetChoices_eq]
       · rw [h.turnOrder, h.heroTargetObject_eq]
 
 private theorem HiddenEquiv.activeAttackPrintedAbilities_eq {p : PlayerId} {s1 s2 : GameState}
@@ -1321,7 +1328,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     simp only [matchesActivationTarget, hrepeated,
       h.combat, h.matchingActiveAttack_eq, hcardTarget,
       htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id,
-      h.controlsDagger_eq, hdestruction,
+      h.controlsDagger_eq, hdestruction, h.destructionCandidates_eq, h.livingTargetChoices_eq,
       hheroTarget, hbanishedTarget, hgraveTarget, htargetDefender, h.matchesAttackOnChainOrQueue_eq,
       h.attacksAboveBasePower, hattackDefenders, hpublicMatch]
   have hcanFlick (id : ObjId) : canFlickDagger s1 p id = canFlickDagger s2 p id := by
