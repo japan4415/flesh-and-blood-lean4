@@ -239,6 +239,8 @@ structure CombatChain where
   step : CombatStep
   /-- Chain links on this combat chain, head being the active link. -/
   links : List ChainLink := []
+  /-- Actual damage dealt from Dagger sources by each hero since this chain opened. -/
+  daggerDamage : List (PlayerId × Nat) := []
   /-- Defending cards whose state-based Mirage condition was already satisfied. -/
   mirageDefenders : List ObjId := []
   /-- Source and ability index of each satisfied defending-card threshold. -/

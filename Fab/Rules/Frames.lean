@@ -1093,6 +1093,8 @@ def cardStaticResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
       total + delta * Int.ofNat (controlledRunechants s p).length
     | .static_ none .self_ (.modifyPlayCostPerCharge delta) =>
       total + delta * Int.ofNat (s.chargedThisTurn.count p)
+    | .static_ none .self_ .discountByDaggerDamage =>
+      total - Int.ofNat (daggerDamageDealtOnChain s p)
     | .static_ none .self_ (.modifyPlayCostPerCounter filter kind delta) =>
       total + delta * Int.ofNat (controlledMatchingCounterTotal s p filter kind)
     | .static_ (some (.prevChainLinkNamed name)) .self_ (.modifyCost delta) =>

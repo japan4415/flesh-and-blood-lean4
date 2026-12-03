@@ -2060,6 +2060,35 @@ def recordNonArcaneDamage (s : GameState) (kind : DamageKind) (amount : Nat)
   if kind == .arcane || amount == 0 then s.nonArcaneDamageThisTurn
   else controller.toList.map (·, amount) ++ s.nonArcaneDamageThisTurn
 
+/-- An attack or an ability deals damage through the public card that is its source (CR 1.2.4). -/
+def damageSourceCardId (s : GameState) (id : ObjId) : ObjId :=
+  match (s.obj? id).map Object.kind with
+  | some (.attackProxy source _) | some (.layer source _ _ _) => source
+  | _ => id
+
+/-- Actual damage this player dealt with Daggers on the currently open combat chain. -/
+def daggerDamageDealtOnChain (s : GameState) (controller : PlayerId) : Nat :=
+  ((s.combat.bind fun chain => chain.daggerDamage.find? (·.1 == controller)).map Prod.snd).getD 0
+
+/-- Attribute completed damage to the current Dagger or its last known characteristics (CR 8.5.3a). -/
+def combatWithDaggerDamage (s : GameState) (origin : Option (PlayerId × ObjId)) (amount : Nat) :
+    Option CombatChain :=
+  if amount == 0 then s.combat else
+  match s.combat, origin with
+  | some chain, some (controller, source) =>
+    let card := damageSourceCardId s source
+    let dagger := ((s.characteristics card).map (·.subtypes.contains .dagger)).getD
+      (match (s.obj? source).map Object.kind with
+       | some (.layer _ (some lki) _ _) => lki.subtypes.contains .dagger
+       | _ => chain.links.any fun link =>
+           (link.attack == some source || link.attackSource == some card) &&
+             link.attackLki.subtypes.contains .dagger)
+    if dagger then
+      let total := daggerDamageDealtOnChain s controller + amount
+      some { chain with daggerDamage := (controller, total) :: chain.daggerDamage.filter (·.1 != controller) }
+    else s.combat
+  | _, _ => s.combat
+
 /-- Deduct resolved damage, preserving the source and recipient history. -/
 def applyResolvedDamage (s : GameState) (target : PlayerId) (kind : DamageKind)
     (amount : Nat) (origin : Option (PlayerId × ObjId)) : GameState :=
@@ -2070,6 +2099,7 @@ def applyResolvedDamage (s : GameState) (target : PlayerId) (kind : DamageKind)
   let dealt := if amount == 0 then s.heroDamageThisTurn
     else insertUnique (origin.map Prod.fst, target) s.heroDamageThisTurn
   { s.loseLife target amount with
+    combat := combatWithDaggerDamage s origin amount
     arcaneDamageThisTurn := history
     nonArcaneDamageThisTurn := recordNonArcaneDamage s kind amount (origin.map Prod.fst)
     heroDamageThisTurn := dealt
@@ -2367,12 +2397,6 @@ theorem settleDamage_ttr (s : GameState) (p : PlayerId) (kind : DamageKind) (dam
       obtain ⟨ht', htn', hr'⟩ := destroyManyObjs_ttr [dagger] recorded
       exact ⟨ht'.trans ht, htn'.trans htn, fun empty => hr (hr'.symm.trans empty)⟩
 
-/-- An attack or an ability deals damage through the public card that is its source (CR 1.2.4). -/
-def damageSourceCardId (s : GameState) (id : ObjId) : ObjId :=
-  match (s.obj? id).map Object.kind with
-  | some (.attackProxy source _) | some (.layer source _ _ _) => source
-  | _ => id
-
 /-- Printed prevention from public permanents controlled by the affected player. -/
 def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind := .physical)
     (origin : Option (PlayerId × ObjId) := none) : List ReplacementEffect :=
@@ -2458,7 +2482,10 @@ def applyArcaneBatchLosses (s : GameState) (batch : ArcaneDamageBatch) : GameSta
     s.arcaneDamageThisTurn
   let dealt := damage.foldl (fun seen (target, _) =>
     insertUnique (some batch.controller, target) seen) s.heroDamageThisTurn
-  { s with heroLife := life, arcaneDamageThisTurn := history, heroDamageThisTurn := dealt }
+  let total := (damage.map Prod.snd).sum
+  { s with
+    combat := combatWithDaggerDamage s (some (batch.controller, batch.source)) total
+    heroLife := life, arcaneDamageThisTurn := history, heroDamageThisTurn := dealt }
 
 /-- Automatic damage preserves the structural and rollback invariants. -/
 theorem applyDamageWithPrevention_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
@@ -4655,6 +4682,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
               s.arcaneDamageThisTurn
           else s.arcaneDamageThisTurn
         let settled := { hit with
+          combat := combatWithDaggerDamage s (some (ctrl, src)) amount
           arcaneDamageThisTurn := history
           nonArcaneDamageThisTurn := recordNonArcaneDamage s kind amount (some ctrl)
           physicalDamageParticipantsThisTurn := physicalDamageParticipants s kind amount (some ctrl) none
