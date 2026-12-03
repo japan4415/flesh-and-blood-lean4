@@ -183,6 +183,8 @@ structure CardFilter where
   exactDefense : Option Int := none
   /-- Optional color strip filter. -/
   color : Option ColorStrip := none
+  /-- Excluded color strips. An object without a color still matches. -/
+  excludeColors : List ColorStrip := []
   /-- Optional flag requiring a weapon attack (attack-proxy or weapon). -/
   isWeaponAttack : Bool := false
 deriving DecidableEq, Repr

@@ -1048,6 +1048,22 @@ def PEN_235_Y : CardDef := { putOnIce PEN_235_Y_meta with status := .full }
 /-- Put on Ice, blue. -/
 def PEN_236_B : CardDef := { putOnIce PEN_236_B_meta with status := .full }
 
+/-- Ion Charged strengthens Lightning or Elemental attacks with Go Again for the rest of the turn. -/
+def PEN_242_Y : CardDef :=
+  let elements : CardFilter := { anySupertypes := [.talent .lightning, .talent .elemental] }
+  { WTR.draftCard PEN_242_Y_meta [] (some {
+      body := .grant (.liveAttacks elements false) (.addPowerWithKeyword .goAgain 1) .thisTurn })
+    with status := .full }
+
+/-- Whispering Mist strengthens blue attacks and the remaining attacks with Ephemeral. -/
+def PEN_267_B : CardDef :=
+  let blue : CardFilter := { color := some .blue }
+  let ephemeral : CardFilter := { keywords := [.ephemeral], excludeColors := [.blue] }
+  { WTR.draftCard PEN_267_B_meta [] (some { body := .seqL [
+      .grant (.liveAttacks blue false) (.addPower (.const 1)) .thisTurn,
+      .grant (.liveAttacks ephemeral false) (.addPower (.const 1)) .thisTurn ] })
+    with status := .full }
+
 /-- Tough as a Rok's printed base power depends on each surviving hero's life total. -/
 def PEN_285_B : CardDef :=
   { WTR.draftCard PEN_285_B_meta [.static_ none .self_ (.definePower (.ifLessLifeThanEachOpponent 6 0))]
@@ -1063,7 +1079,7 @@ def PEN_286_Y : CardDef :=
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
-  PEN_285_B, PEN_286_Y,
+  PEN_242_Y, PEN_267_B, PEN_285_B, PEN_286_Y,
   PEN_294_R, PEN_295_Y, PEN_296_B,
   PEN_234_R, PEN_235_Y, PEN_236_B,
   PEN_228,
