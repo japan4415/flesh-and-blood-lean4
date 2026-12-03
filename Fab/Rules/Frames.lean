@@ -2998,11 +2998,12 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
   let reveals := compoundRevealTriggers prior events
   let draws := compoundDrawTriggers prior events drawFromActionCard
   let firstDamage := source.toList.flatMap fun (player, _) => firstDamageDealtTriggers prior s player events
-  let arsenalFaceUp (owner : PlayerId) (id : ObjId) :=
+  let arsenalFaceUp (owner : PlayerId) (id : ObjId) (placed : Bool) :=
     if (s.obj? id).any (!·.faceDown) && (s.characteristics id).any (!·.abilitiesLost) then
       let abilities := ((s.objectFace? id).map (·.abilities)).getD []
       matchingCardTriggers s id owner false abilities fun trigger cond =>
-        trigger == .onArsenalFaceUp && cond.all (evalCondition s owner id false)
+        (trigger == .onArsenalFaceUp || (placed && trigger == .onPlacedFaceUpIntoArsenal)) &&
+          cond.all (evalCondition s owner id false)
     else []
   let queued := queueCardTriggers (queueContractCompletions observed completions) (deaths ++ copied ++ reveals ++ draws ++ firstDamage ++ (events.flatMap fun event =>
     let standard := match event with
@@ -3081,10 +3082,10 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
             | other => other
           ({ trigger with effect }, once)
         else []
-      arsenalFaceUp owner id ++ loaded
+      arsenalFaceUp owner id true ++ loaded
     | .madePublic owner id _ =>
       if prior.locate id == some (.player owner .arsenal) && (prior.obj? id).any (·.faceDown) then
-        arsenalFaceUp owner id
+        arsenalFaceUp owner id false
       else if (prior.obj? id).any (·.faceDown) && (s.obj? id).any (!·.faceDown) then
         let controller := (s.characteristics id).map (·.controller) |>.getD owner
         if (s.equippedCardIds controller).contains id then
@@ -5661,16 +5662,19 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
             id := timestamp + 1, timestamp := ⟨timestamp + 1⟩
             target := .playTrackedCard id, op := .rebanishOnGraveyard }]
         else [permission]).getD []
-  let bonuses : List ContinuousEffect := match search.bind (·.arsenalPowerBonus) with
+  let bonuses : List ContinuousEffect := match search.bind (·.arsenalEntryBonus) with
     | none => []
-    | some (source, amount) =>
+    | some (source, bonus) =>
+      let modifier := match bonus with
+        | .power amount => EffectOp.addPower amount
+        | .keyword keyword => EffectOp.grantKeyword keyword
       let loaded := events.filterMap fun
         | .moved _ id _ (.player owner .arsenal) => if owner == p then some id else none
         | _ => none
       loaded.zipIdx.map fun (id, index) =>
         let timestamp := entered.nextTimestamp + permissions.length + index
         { id := timestamp, source, controller := p, target := .playTrackedCard id
-          op := .addPower amount, attackReactionSource := attackReactionEffectSource entered source
+          op := modifier, attackReactionSource := attackReactionEffectSource entered source
           timestamp := ⟨timestamp⟩ }
   let bonuses := bonuses ++ (search.bind (·.banishedAttackBonus)).toList.flatMap fun (source, bonus) =>
     let op := match bonus with

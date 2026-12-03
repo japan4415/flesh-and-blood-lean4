@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **917 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **913 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -498,12 +498,8 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_098_R` | SEA098 | Barbed Barrage | `todo` |
 | `SEA_099_R` | SEA099 | Return Fire | `todo` |
 | `SEA_100_R` | SEA100 | Drop the Anchor | `todo` |
-| `SEA_103_B` | SEA103 | Hook | `todo` |
-| `SEA_104_B` | SEA104 | Line | `todo` |
-| `SEA_105_B` | SEA105 | Sinker | `todo` |
 | `SEA_107_R` | SEA107 | Entangling Shot | `todo` |
 | `SEA_108_R` | SEA108 | Nettling Shot | `todo` |
-| `SEA_109_R` | SEA109 | Scouting Shot | `todo` |
 | `SEA_131_Y` | SEA131 | Loan Shark | `todo` |
 | `SEA_132_B` | SEA132 | Tip the Barkeep | `todo` |
 | `SEA_144_B` | SEA144 | Divvy Up | `todo` |

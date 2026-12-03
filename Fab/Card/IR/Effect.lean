@@ -179,8 +179,10 @@ inductive Trigger where
   | onEquipped
   /-- The card was equipped from a zone other than a graveyard. -/
   | onEquippedOutsideGraveyard
-  /-- When this card moves into its owner’s arsenal face up. -/
+  /-- When this card is put into arsenal face up or is turned face up there. -/
   | onArsenalFaceUp
+  /-- When this card is moved into arsenal face up, without turning up in place. -/
+  | onPlacedFaceUpIntoArsenal
   /-- An arrow was put face up into the controller's arsenal from their deck. -/
   | onArrowLoadedFromDeck
   /-- An activated ability or action card effect put this card face up from its owner's deck. -/
@@ -849,6 +851,14 @@ inductive ArsenalEffect where
   | banishWithDeckTop (owner : PlayerRef) (choice : Option (Option ObjId) := none)
 deriving DecidableEq, Repr
 
+/-- A modifier applied to a card that was placed into arsenal this way. -/
+inductive ArsenalEntryBonus where
+  /-- Increase the loaded card's power. -/
+  | power (amount : Int)
+  /-- Grant a keyword to the loaded card. -/
+  | keyword (keyword : KeywordInst)
+deriving DecidableEq, Repr
+
 /-- Choices offered when an effect reads the top card of a deck. -/
 inductive DeckTopLook where
   /-- Only the controller of the effect sees the top card. -/
@@ -859,6 +869,8 @@ inductive DeckTopLook where
   | mayLookAndMayBottom
   /-- Decide whether to bottom the card without looking at it. -/
   | mayBottomBlind
+  /-- Privately look, then optionally place the top card into arsenal if it is an Arrow. -/
+  | mayLoadArrow (bonus : ArsenalEntryBonus)
 deriving DecidableEq, Repr
 
 /-- Follow-up effects that use the hit recipient, damage, or both. -/
