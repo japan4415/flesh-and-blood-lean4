@@ -343,8 +343,9 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .addCounter o _ n | .removeCounter o _ n => o.wfBool numSlots env && n.wfBool numSlots env hasX
   | .addCounterToAttackWeapon _ count => decide (0 < numSlots ∧ 0 < count)
   | .distributeWeaponCounters _ _ | .clearWeaponCounters _ _ => true
-  | .removeAllCounters o _ | .clearCountersWithReward o _ _ | .removeWeaponCounter o _ _ _ =>
-    o.wfBool numSlots env
+  | .removeAllCounters o _ | .clearCountersWithReward o _ _ => o.wfBool numSlots env
+  | .removeWeaponCounter o _ _ _ reward =>
+    o.wfBool numSlots env && reward.all (fun (player, _) => player.wfBool numSlots)
   | .chooseSteamCounterRemoval p => p.wfBool numSlots
   | .choosePermanentCounterRemoval p _ _ _ _ count _ _ => p.wfBool numSlots && count.wfBool numSlots env hasX
   | .shuffleHandThenDrawFewer p _ => p.wfBool numSlots
@@ -400,7 +401,12 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .bindNumber v value cont =>
     value.wfBool numSlots env hasX && cont.wfBool numSlots (v :: env) hasX
   | .installNextBoostBanishThisTurn _ => true
-  | .onCombatClose body | .onAttackHitThisTurn _ body | .onHeroDamagedByAttackThisTurn body
+  | .onAttackHitThisTurn watch body =>
+    (match watch.weapon with
+    | .any => true
+    | .playTarget => decide (0 < numSlots)
+    | .exact _ => false) && body.wfBool 0 [] false
+  | .onCombatClose body | .onHeroDamagedByAttackThisTurn body
   | .onBoostThisTurn body | .onWeaponAttackThisTurn body | .onAttackMarkedHeroThisTurn _ body
   | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
   | .onContractCompletedThisTurn _ body => body.wfBool 0 [] false

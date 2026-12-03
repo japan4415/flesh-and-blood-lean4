@@ -1658,8 +1658,8 @@ def bindCombatCardTarget (target : Option ObjId) (attack : Bool) : Effect → Ef
     (target.map fun id => Effect.prim (.transform (.awaken (.declared id)))).getD .nop
   | .prim (.clearCountersWithReward (.slot 0) kind reward) =>
     (target.map fun id => Effect.prim (.clearCountersWithReward (.declared id) kind reward)).getD .nop
-  | .prim (.removeWeaponCounter (.slot 0) kind reward optional) =>
-    (target.map fun id => Effect.prim (.removeWeaponCounter (.declared id) kind reward optional)).getD .nop
+  | .prim (.removeWeaponCounter (.slot 0) kind reward optional follow) =>
+    (target.map fun id => Effect.prim (.removeWeaponCounter (.declared id) kind reward optional follow)).getD .nop
   | .prim (.addCounter (.slot 0) counter amount) =>
     (target.map fun id => Effect.prim (.addCounter (.declared id) counter amount)).getD .nop
   | .seq body => .seq (bindCombatCardTargetList target attack body)
@@ -2878,6 +2878,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.createToken .defendingHero token count counters) =>
     .prim (.createToken (.seated p) token count counters)
   | .prim (.discardChoice .defendingHero filter count) => .prim (.discardChoice (.seated p) filter count)
+  | .prim (.removeWeaponCounter weapon kind token optional (some (.defendingHero, reward))) =>
+    .prim (.removeWeaponCounter weapon kind token optional (some (.seated p, reward)))
   | .prim (.destroyCards .defendingHero selection) => .prim (.destroyCards (.seated p) selection)
   | .prim (.revealDeckTop (.compareAttackPower .defendingHero bonus power)) =>
     .prim (.revealDeckTop (.compareAttackPower (.seated p) bonus power))
@@ -3722,6 +3724,10 @@ def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigge
       | .prim (.sharpen .currentAttack) =>
         { trigger with effect := (link.attackSource.map fun weapon =>
             .prim (.sharpen (.declared weapon))).getD .nop }
+      | .prim (.removeWeaponCounter .triggerAttackSource kind token optional reward) =>
+        let effect := (link.attackSource.map fun weapon =>
+          Effect.prim (.removeWeaponCounter (.declared weapon) kind token optional reward)).getD .nop
+        bindHitRecipient link { trigger with effect }
       | _ => bindHitRecipient link trigger
 
 /-- Collect all delayed observers of this hit and retain observers that can fire again (CR 6.6.3). -/
@@ -3743,7 +3749,11 @@ def delayedAttackHitTriggers (s : GameState) (link : ChainLink) :
       | .suppressNextAttackActionHitThisTurn turn =>
         if turn == s.turn && (attackActionHitController? s link).isSome then some true else none
       | .attackHitThisTurn turn watch =>
-        if turn == s.turn && (!watch.hitsHero || link.targetsHero) &&
+        let weaponMatches := match watch.weapon with
+          | .any => true
+          | .playTarget => false
+          | .exact weapon => link.attackSource == some weapon
+        if turn == s.turn && weaponMatches && (!watch.hitsHero || link.targetsHero) &&
             watch.defenderTalent.all (fun talent => link.targetsHero && s.heroHasTalent link.defender talent) &&
             (!watch.controllerOnly || trigger.controller == link.attacker) && matchesAttack watch.filter
         then some watch.once else none
@@ -4268,9 +4278,9 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         let effect := Effect.ifThen condition
           (.prim (.dealDamage kind (.seated attack.attacker) amount)) .nop
         ({ trigger with effect }, once)
-      | .prim (.removeWeaponCounter .triggerAttackSource kind reward optional), some attack =>
+      | .prim (.removeWeaponCounter .triggerAttackSource kind reward optional follow), some attack =>
         let effect := attack.attackSource.map fun id =>
-          Effect.prim (.removeWeaponCounter (.declared id) kind reward optional)
+          Effect.prim (.removeWeaponCounter (.declared id) kind reward optional follow)
         ({ trigger with effect := effect.getD .nop }, once)
       | .prim (.removeAllCounters .triggerAttackSource kind), some attack =>
         let effect := (attack.attackSource.or attack.attack).map fun card =>
