@@ -942,8 +942,28 @@ def ROS_077_Y : CardDef :=
     .triggered .onFirstDamageToOpposingHeroThisTurn false none none { body := .prim (.draw .controller (.const 1)) },
     ELE.channelMaintenance (.talent .lightning) ] with status := .full }
 
+/-- Lightning Greaves gives future instant card plays Go Again for this turn. -/
+def ROS_071 : CardDef :=
+  { WTR.draftCard ROS_071_meta [.activated .instant false { resources := 1 } [{ cost := .destroySelf }] none false {
+    body := .grant (.player .controller) (.cardTypePlayGoAgain .instant) .thisTurn }]
+    with status := .full }
+
+/-- Twinkle Toes becomes available after a card with the Instant type has been played. -/
+def ROS_073 : CardDef :=
+  { WTR.draftCard ROS_073_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] (some (.playedCardTypeThisTurn .instant)) false {
+      body := .prim (.preventNextDamage .controller (.const 2) .thisTurn) }] with status := .full }
+
+/-- Current Funnel checks the most recent other action card when its attack trigger resolves. -/
+def ROS_074_B : CardDef :=
+  { WTR.draftCard ROS_074_B_meta [.triggered .onAttack false none none {
+    body := .ifThen (.previousActionCardSupertype (.talent .lightning)) (.seqL [
+      .grant .self_ (.grantKeyword .goAgain) .thisChainLink,
+      .grant (.player .controller) .nextActionGoAgain .thisTurn ]) .nop }] with status := .full }
+
 /-- Behavior overrides for the generated ROS metadata. -/
 def overrides : List CardDef := [
+  ROS_071, ROS_073, ROS_074_B,
   ROS_077_Y,
   ROS_127_R, ROS_128_Y, ROS_129_B, ROS_152_R, ROS_153_Y, ROS_154_B,
   ROS_252_R,

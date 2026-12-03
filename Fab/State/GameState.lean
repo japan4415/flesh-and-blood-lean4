@@ -259,6 +259,18 @@ structure ArcaneDamage where
   permanentTarget : Option ObjId := none
 deriving DecidableEq, Repr
 
+/-- Public characteristics when a card's play was paid for. -/
+structure CardPlayRecord where
+  /-- The player who played the card. -/
+  player : PlayerId
+  /-- The card-layer or the matching attack on the combat chain. -/
+  object : ObjId
+  /-- The functional types of the face or meld that was played. -/
+  types : List CardType
+  /-- The supertypes of the face or meld that was played. -/
+  supertypes : List Supertype
+deriving DecidableEq, Repr
+
 /-- Public facts recorded when a Sharpen effect applies (CR 8.5.58a). -/
 structure Sharpening where
   /-- The player who applied Sharpen. -/
@@ -382,6 +394,8 @@ structure BoardSnapshot where
   nonAttackActionSupertypesThisTurn : List (PlayerId × Supertype × ObjId) := []
   /-- Paid card layers by controller and color for other-card conditions. -/
   cardColorsPlayedThisTurn : List (PlayerId × ColorStrip × ObjId) := []
+  /-- Paid card plays, newest first, independent of the timing used to play them. -/
+  cardPlaysThisTurn : List CardPlayRecord := []
   /-- Players whose Transcend effect succeeded this turn. -/
   transcendedThisTurn : List PlayerId := []
   /-- Arcane damage dealt during the current turn after all prevention (CR 6.4-6.5). -/
@@ -556,6 +570,8 @@ structure GameState where
   nonAttackActionSupertypesThisTurn : List (PlayerId × Supertype × ObjId) := []
   /-- Paid card layers by controller and color for other-card conditions. -/
   cardColorsPlayedThisTurn : List (PlayerId × ColorStrip × ObjId) := []
+  /-- Paid card plays, newest first, independent of the timing used to play them. -/
+  cardPlaysThisTurn : List CardPlayRecord := []
   /-- Players whose Transcend effect succeeded this turn. -/
   transcendedThisTurn : List PlayerId := []
   /-- Arcane damage dealt during the current turn after all prevention (CR 6.4-6.5). -/
@@ -1095,6 +1111,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     supertypesPlayedThisTurn := s.supertypesPlayedThisTurn
     nonAttackActionSupertypesThisTurn := s.nonAttackActionSupertypesThisTurn
     cardColorsPlayedThisTurn := s.cardColorsPlayedThisTurn
+    cardPlaysThisTurn := s.cardPlaysThisTurn
     transcendedThisTurn := s.transcendedThisTurn
     arcaneDamageThisTurn := s.arcaneDamageThisTurn
     nonArcaneDamageThisTurn := s.nonArcaneDamageThisTurn
@@ -1175,6 +1192,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     supertypesPlayedThisTurn := snap.supertypesPlayedThisTurn
     nonAttackActionSupertypesThisTurn := snap.nonAttackActionSupertypesThisTurn
     cardColorsPlayedThisTurn := snap.cardColorsPlayedThisTurn
+    cardPlaysThisTurn := snap.cardPlaysThisTurn
     transcendedThisTurn := snap.transcendedThisTurn
     arcaneDamageThisTurn := snap.arcaneDamageThisTurn
     nonArcaneDamageThisTurn := snap.nonArcaneDamageThisTurn

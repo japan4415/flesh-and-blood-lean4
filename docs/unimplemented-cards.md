@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,039 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,036 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -365,10 +365,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_039_R` | ROS039 | Summer's Fall | `todo` |
 | `ROS_040_Y` | ROS040 | Summer's Fall | `todo` |
 | `ROS_041_B` | ROS041 | Summer's Fall | `todo` |
-| `ROS_071` | ROS071 | Lightning Greaves | `todo` |
 | `ROS_072` | ROS072 | Flash of Brilliance | `todo` |
-| `ROS_073` | ROS073 | Twinkle Toes | `todo` |
-| `ROS_074_B` | ROS074 | Current Funnel | `todo` |
 | `ROS_075_R` | ROS075 | Eclectic Magnetism | `todo` |
 | `ROS_076_R` | ROS076 | Gone in a Flash | `todo` |
 | `ROS_079_R` | ROS079 | Blast to Oblivion | `todo` |

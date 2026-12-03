@@ -407,6 +407,11 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     s.playedOtherColorThisTurn ctrl color src
   | .playedColorThisTurn color =>
     s.cardColorsPlayedThisTurn.any fun (player, playedColor, _) => player == ctrl && playedColor == color
+  | .playedCardTypeThisTurn kind =>
+    s.cardPlaysThisTurn.any (fun play => play.player == ctrl && play.types.contains kind)
+  | .previousActionCardSupertype supertype =>
+    (s.cardPlaysThisTurn.find? (fun play =>
+      play.player == ctrl && play.object != src && play.types.contains .action)).any (·.supertypes.contains supertype)
   | .sourceHasSupertype supertype => (s.characteristics src).any (·.supertypes.contains supertype)
   | .transcendedThisTurn => s.transcendedThisTurn.contains ctrl
   | .attackingMarkedHero =>
@@ -9119,6 +9124,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | bonus + 1 => some (.addDamageFromMatching (bonus + 1) (some .arcane) false)
       | .nextNonAttackActionGoAgain => some .nextNonAttackActionGoAgain
       | .nextActionGoAgain => some .nextActionGoAgain
+      | .cardTypePlayGoAgain kind => some (.cardTypePlayGoAgain kind)
       | .nextWagerPower amount anyAttack keyword =>
         match scope with
         | .player _ => some (.nextWagerPower amount anyAttack keyword)
@@ -9256,7 +9262,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .addToNextEphemeralCreation _
         | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _ _ _
         | .player player, .nextCardAsInstant _ _ | .player player, .nextNonAttackActionGoAgain
-        | .player player, .nextActionGoAgain | .player player, .nextWagerPower _ _ _
+        | .player player, .nextActionGoAgain | .player player, .cardTypePlayGoAgain _
+        | .player player, .nextWagerPower _ _ _
         | .player player, .wagerTokenBonus _
         | .player player, .nextMatchingActionGoAgain _ | .player player, .addPowerAgainstHeroTalent _ _
         | .player player, .addPowerAgainstMarkedHero _

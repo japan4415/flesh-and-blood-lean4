@@ -1702,7 +1702,9 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
         { trigger with source := atkId }
       else trigger
     cardColorsPlayedThisTurn := s2.cardColorsPlayedThisTurn.map fun (player, color, played) =>
-      (player, color, if played == layerId then atkId else played) }
+      (player, color, if played == layerId then atkId else played)
+    cardPlaysThisTurn := s2.cardPlaysThisTurn.map fun play =>
+      if play.object == layerId then { play with object := atkId } else play }
   let attackInfo := s.layerMeta.getD layerId.n { controller := attacker }
   let entry := { attackState with layerMeta := attackState.layerMeta.insert atkId.n attackInfo }
   let original := captureLki entry atkId attacker

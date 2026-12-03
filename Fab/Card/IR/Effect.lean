@@ -1754,6 +1754,8 @@ inductive ContinuousMod where
   | nextNonAttackActionGoAgain
   /-- Give Go Again to the next action card or activated action paid by this player. -/
   | nextActionGoAgain
+  /-- Give Go Again to future paid card plays that have this card type. -/
+  | cardTypePlayGoAgain (kind : CardType)
   /-- Enhance the next qualifying attack that wagers this turn. -/
   | nextWagerPower (amount : Nat) (anyAttack : Bool := false) (keyword : Option KeywordInst := none)
   /-- Add this many tokens of each kind to batches created as a wager prize. -/

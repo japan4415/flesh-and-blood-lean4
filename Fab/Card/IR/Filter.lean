@@ -624,6 +624,10 @@ inductive Condition where
   | playedOtherColorThisTurn (color : ColorStrip)
   /-- The controller successfully played a card of this color during the current turn. -/
   | playedColorThisTurn (color : ColorStrip)
+  /-- A paid card play had this functional type during the turn. -/
+  | playedCardTypeThisTurn (kind : CardType)
+  /-- The last action card played other than this object had this supertype. -/
+  | previousActionCardSupertype (supertype : Supertype)
   /-- The current effect's source has this effective supertype. -/
   | sourceHasSupertype (supertype : Supertype)
   /-- A Transcend effect controlled by this player has resolved this turn (CR 8.5.48a). -/
