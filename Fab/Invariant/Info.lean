@@ -967,7 +967,7 @@ private theorem HiddenEquiv.linkAllowsDefender_eq {p : PlayerId} {s1 s2 : GameSt
     funext previous
     simp only [GameState.linkAttackNames, hchars]
   simp only [linkAllowsDefender, linkBasePower, (h.cardDef_face id).2, h.activeAttackPrintedAbilities_eq,
-    h.combat, hchars, hnames, h.countMatchingEquippedCards_eq]
+    h.combat, hchars, hnames, h.countMatchingEquippedCards_eq] <;> rfl
 
 private theorem HiddenEquiv.activeAttackForbidsHandDefense_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) :
@@ -1143,8 +1143,8 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     simp only [heroAllowsArsenalInstant, h.active, h.visibleZones (.player p .hero) rfl,
       GameState.obj?, h.objects, h.characteristics_eq, hfaces]
   have hname (fromHand : Bool) := h.nameRestricted_eq id (some mode) true fromHand false (some p)
-  have hpermanentCount : s1.visibleControlledPermanentCount p = s2.visibleControlledPermanentCount p := by
-    funext filter exclude
+  have hpermanentCount (filter : CardFilter) :
+      s1.visibleControlledPermanentCount p filter = s2.visibleControlledPermanentCount p filter := by
     have hzone (owner : PlayerId) :
         s1.zone (.player owner .permanent) = s2.zone (.player owner .permanent) := h.visibleZones _ rfl
     have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
@@ -1154,9 +1154,9 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   rw [hh, ha, h.baseCardDef_eq id, h.withOwnedHeroClasses_eq, hs, hp, h.phase, h.active, h.combat,
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.weaponAttackersThisTurn,
     h.weaponAttacksThisTurn,
-    h.controlledChainLinkCount_eq, h.controlsNamedArenaObject_eq, hpermanentCount, h.canTakeAction_eq, h.activeEffects]
+    h.controlledChainLinkCount_eq, h.controlsNamedArenaObject_eq, h.canTakeAction_eq, h.activeEffects]
   simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower, hkindLimit,
-    harsenalTiming, h.combatResponseRestricted,
+    hpermanentCount, harsenalTiming, h.combatResponseRestricted,
     GameState.hasDealtArcaneDamage, h.arcaneDamageThisTurn, GameState.hasFusedThisTurn, h.fusedTalentsThisTurn,
     h.cardsEnteredSoulThisTurn, h.lifeLostThisTurn, h.controlledRunechants_eq,
     GameState.tookDamage, h.heroDamageThisTurn, h.combatDamageDealersThisTurn,
@@ -1261,8 +1261,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       matchesBanishedAction s1 p filter id = matchesBanishedAction s2 p filter id := by
     simp only [matchesBanishedAction, hbanished, GameState.obj?, h.objects,
       (h.cardDef_face id).2, h.characteristics_eq id]
-  have hdestruction (filter : CardFilter) :
-      permanentDestructionChoices s1 p filter = permanentDestructionChoices s2 p filter := by
+  have hdestruction (player : PlayerId) (filter : CardFilter) :
+      permanentDestructionChoices s1 player filter = permanentDestructionChoices s2 player filter := by
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
     simp only [permanentDestructionChoices, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
@@ -1308,7 +1308,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     simp only [matchesActivationTarget, hrepeated,
       h.combat, h.matchingActiveAttack_eq, hcardTarget,
       htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id,
-      h.controlsDagger_eq,
+      h.controlsDagger_eq, hdestruction,
       hheroTarget, hbanishedTarget, hgraveTarget, htargetDefender, h.matchesAttackOnChainOrQueue_eq,
       h.attacksAboveBasePower, hattackDefenders, hpublicMatch]
   have hcanFlick (id : ObjId) : canFlickDagger s1 p id = canFlickDagger s2 p id := by
