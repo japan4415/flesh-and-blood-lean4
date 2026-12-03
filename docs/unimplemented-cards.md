@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **744 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **741 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -57,9 +57,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_160_R` | UPR160 | Double Strike | `todo` |
 | `UPR_166` | UPR166 | Alluvion Constellas | `todo` |
 | `UPR_169_B` | UPR169 | Rewind | `todo` |
-| `UPR_179_R` | UPR179 | Singe | `todo` |
-| `UPR_180_Y` | UPR180 | Singe | `todo` |
-| `UPR_181_B` | UPR181 | Singe | `todo` |
 | `UPR_187_R` | UPR187 | Erase Face | `todo` |
 | `UPR_225` | UPR225 | Dragons of Legend | `todo` |
 

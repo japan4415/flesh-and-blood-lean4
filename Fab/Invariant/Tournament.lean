@@ -904,13 +904,42 @@ private theorem finishCombatDamage_ttr (s : GameState) (attack : ObjId) (amount 
           hr.symm.trans (fields.2.2 noneResult)⟩
       exact settled _ _ rfl rfl rfl
 
+private theorem applyArcaneLivingLosses_fields (batch : ArcaneDamageBatch) (s : GameState)
+    (damages : List PreparedLivingArcaneDamage) :
+    let next := (applyArcaneLivingLosses batch s damages).1
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
+  induction damages generalizing s with
+  | nil => exact ⟨rfl, rfl, rfl⟩
+  | cons damage rest ih =>
+    simp only [applyArcaneLivingLosses]
+    split
+    · exact ih s
+    · rename_i controller life _
+      let update := settleLivingDamage life damage.amount damage.shield
+      let hit := updateSingleObject s damage.target update
+      have same := updateSingleObject_ttr s damage.target update
+      split
+      · have later := ih hit
+        exact ⟨later.1.trans same.1, later.2.1.trans same.2.1, later.2.2.trans same.2.2⟩
+      · let recorded := { hit with arcaneDamageThisTurn := {
+          controller := batch.controller, source := batch.source, target := damage.controller,
+          amount := damage.amount, permanentTarget := some damage.target } :: hit.arcaneDamageThisTurn }
+        have later := ih recorded
+        exact ⟨later.1.trans same.1, later.2.1.trans same.2.1, later.2.2.trans same.2.2⟩
+
+private theorem applyArcaneBatch_fields (s : GameState) (batch : ArcaneDamageBatch) :
+    let next := (applyArcaneBatch s batch).1
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
+  let prepared := prepareLivingArcaneDamage s batch
+  let ready := { s with activeReplacements := prepared.1 }
+  exact applyArcaneLivingLosses_fields batch ready prepared.2
+
 set_option maxHeartbeats 2000000 in
 private theorem completedArcaneBatch_ttr (state : GameState) (completed : ArcaneDamageBatch)
     (rest : List Frame) :
-    let losses := applyArcaneBatchLosses state completed
+    let losses := (applyArcaneBatch state completed).1
     let damaged := checkHeroDefeat losses
-    let events := completed.settled.reverse.filterMap fun (target, amount) =>
-      if amount == 0 then none else some (Event.damageDealt target .arcane amount)
+    let events := (applyArcaneBatch state completed).2
     let recorded := queueRuleEventTriggers damaged events (before := some state)
       (source := some (completed.controller, completed.source))
     let next := { recorded with pending := if damaged.result.isSome then [] else rest }
@@ -921,7 +950,9 @@ private theorem completedArcaneBatch_ttr (state : GameState) (completed : Arcane
   obtain ⟨ht, htn, hr⟩ := queueRuleEventTriggers_fields damaged events
     (before := some state) (source := some (completed.controller, completed.source))
   obtain ⟨hd, hdn, hdr⟩ := checkHeroDefeat_ttr_core losses
-  exact ⟨ht.trans hd, htn.trans hdn, fun noneResult => hdr (hr.symm.trans noneResult)⟩
+  obtain ⟨hl, hln, hlr⟩ := applyArcaneBatch_fields state completed
+  exact ⟨ht.trans (hd.trans hl), htn.trans (hdn.trans hln),
+    fun noneResult => hlr.symm.trans (hdr (hr.symm.trans noneResult))⟩
 
 set_option maxHeartbeats 2000000 in
 private theorem finishArcaneBatch_ttr (s : GameState) (p : PlayerId)

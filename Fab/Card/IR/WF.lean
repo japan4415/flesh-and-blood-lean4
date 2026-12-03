@@ -207,9 +207,9 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishedCardEffect (.matchDeckTopInHand owner) => owner.wfBool numSlots
   | .recoverSelectedBanished _ _ _ => false
   | .dealDamage _ p n => p.wfBool numSlots && n.wfBool numSlots env hasX
-  | .dealArcaneDamageToPair p q _ => p.wfBool numSlots && q.wfBool numSlots
-  | .dealArcaneDamageToOpponents _ _
-  | .revealSelfInArsenal => true
+  | .arcaneDamageToMany (.pair p q _) => p.wfBool numSlots && q.wfBool numSlots
+  | .arcaneDamageToMany (.opponents _ _) | .revealSelfInArsenal => true
+  | .arcaneDamageToMany (.declaredHeroAndAllies amount first) => decide (amount > 0) && first.isNone
   | .dealDamageToLiving _ target amount _ => target.wfBool numSlots env && amount.wfBool numSlots env hasX
   | .amp p _ => p.wfBool numSlots
   | .ampAmount p amount => p.wfBool numSlots && amount.wfBool numSlots env hasX
