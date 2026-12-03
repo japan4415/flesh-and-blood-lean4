@@ -1866,6 +1866,8 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       else insertUnique (attacker, keyword) history) s2.attackKeywordsThisTurn
     attackRecipientsThisTurn := if newLink.targetsHero then defender :: s2.attackRecipientsThisTurn
       else s2.attackRecipientsThisTurn
+    heroAttacksThisTurn := if newLink.targetsHero then (attacker, defender) :: s2.heroAttacksThisTurn
+      else s2.heroAttacksThisTurn
     weaponAttackersThisTurn := if lki.types.contains .weapon then
       insertUnique attacker s2.weaponAttackersThisTurn else s2.weaponAttackersThisTurn
     weaponAttacksThisTurn := weaponHistory.toList ++ s2.weaponAttacksThisTurn

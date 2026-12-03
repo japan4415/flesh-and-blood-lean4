@@ -494,6 +494,10 @@ inductive Condition where
   | defendedByDefenseAtLeast (filter : CardFilter) (minimum : Nat)
   /-- The active link's defending hero is marked. -/
   | activeDefenderMarked
+  /-- The active attack's attacking hero is marked. -/
+  | activeAttackerMarked
+  /-- The controller has attacked the specified hero this turn, even on a closed chain link. -/
+  | attackedHeroThisTurn (hero : PlayerRef)
   /-- The defending hero on the active link has the given current hero name. -/
   | defendingHeroNamed (name : String)
   /-- At least one card from hand is still defending this source's link (CR 7.0.5). -/

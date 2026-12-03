@@ -496,6 +496,8 @@ structure BoardSnapshot where
   attackKeywordsThisTurn : List (PlayerId × KeywordInst) := []
   /-- The attacked hero for every actual hero-targeted attack during this turn. -/
   attackRecipientsThisTurn : List PlayerId := []
+  /-- Attacker and recipient of every attack targeting a hero this turn. -/
+  heroAttacksThisTurn : List (PlayerId × PlayerId) := []
   /-- Controllers whose weapons have entered the combat chain this turn. -/
   weaponAttackersThisTurn : List PlayerId := []
   /-- Controllers whose attack action cards have entered the combat chain this turn. -/
@@ -704,6 +706,8 @@ structure GameState where
   attackKeywordsThisTurn : List (PlayerId × KeywordInst) := []
   /-- The attacked hero for every actual hero-targeted attack during this turn. -/
   attackRecipientsThisTurn : List PlayerId := []
+  /-- Attacker and recipient of every attack targeting a hero this turn. -/
+  heroAttacksThisTurn : List (PlayerId × PlayerId) := []
   /-- Controllers whose weapons have entered the combat chain this turn. -/
   weaponAttackersThisTurn : List PlayerId := []
   /-- Controllers whose attack action cards have entered the combat chain this turn. -/
@@ -1252,6 +1256,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     attackSupertypesThisTurn := s.attackSupertypesThisTurn
     attackKeywordsThisTurn := s.attackKeywordsThisTurn
     attackRecipientsThisTurn := s.attackRecipientsThisTurn
+    heroAttacksThisTurn := s.heroAttacksThisTurn
     weaponAttackersThisTurn := s.weaponAttackersThisTurn
     attackCardAttackersThisTurn := s.attackCardAttackersThisTurn
     attackCardDefendersThisTurn := s.attackCardDefendersThisTurn
@@ -1349,6 +1354,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     attackSupertypesThisTurn := snap.attackSupertypesThisTurn
     attackKeywordsThisTurn := snap.attackKeywordsThisTurn
     attackRecipientsThisTurn := snap.attackRecipientsThisTurn
+    heroAttacksThisTurn := snap.heroAttacksThisTurn
     weaponAttackersThisTurn := snap.weaponAttackersThisTurn
     attackCardAttackersThisTurn := snap.attackCardAttackersThisTurn
     attackCardDefendersThisTurn := snap.attackCardDefendersThisTurn

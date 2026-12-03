@@ -49,7 +49,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr �
 
 /-- Check whether a `Condition` stays within `numSlots` target slots. -/
 def Condition.wfBool (numSlots : Nat) : Condition → Bool
-  | .heroInGame p | .heroRefNamed p _ => p.wfBool numSlots
+  | .heroInGame p | .heroRefNamed p _ | .attackedHeroThisTurn p => p.wfBool numSlots
   | .zoneCountGe p _ _ _ => p.wfBool numSlots
   | .zoneEmpty p _ => p.wfBool numSlots
   | .handCountLess first second => first.wfBool numSlots && second.wfBool numSlots
@@ -81,7 +81,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .firstActionNextTurn p => p.wfBool numSlots
   | .firstAttackNextTurn p | .firstAttackActionNextTurn p => p.wfBool numSlots
   | .playerActionsAndAttacks p | .attacksTargetingHero p => p.wfBool numSlots
-  | .weaponAndArsenalAttacks | .defendingCards | .matchingDefenders _ => true
+  | .weaponAndArsenalAttacks | .defendingCards | .matchingDefenders _ | .nextAttackByActiveAttacker => true
 
 /-- Check whether a `TargetKind` stays within `numSlots` target slots. -/
 def TargetKind.wfBool (numSlots : Nat) : TargetKind → Bool

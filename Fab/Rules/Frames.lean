@@ -8185,6 +8185,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       attackSupertypesThisTurn := []
       attackKeywordsThisTurn := []
       attackRecipientsThisTurn := []
+      heroAttacksThisTurn := []
       weaponAttackersThisTurn := []
       attackCardAttackersThisTurn := []
       attackCardDefendersThisTurn := []
