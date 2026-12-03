@@ -294,6 +294,14 @@ def UPR_185 : CardDef := { UPR_185_meta with status := .full }
 /-- Quelling Slippers use the standard paid Quell prevention. -/
 def UPR_186 : CardDef := { UPR_186_meta with status := .full }
 
+/-- Remove a base property from cards the hit hero owns until the end of their next turn. -/
+def ownedPropertyHitAttack (base : CardDef) (property : OwnedBaseProperty) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none none {
+    body := .grant (.player .defendingHero) (.loseOwnedBaseProperty property) .untilEndOfNextTurn }]
+
+/-- Erase Face removes the hit hero's cards' base class and talent types. -/
+def UPR_187_R : CardDef := { ownedPropertyHitAttack UPR_187_R_meta .classAndTalent with status := .full }
+
 /-- Set the life gain for a printed Healing Balm. -/
 def healingBalm (base : CardDef) (amount : Nat) : CardDef :=
   let effect : EffectDef := { body := .prim (.gainLife .controller (.const amount)) }
@@ -1148,7 +1156,7 @@ def overrides : List CardDef :=
    UPR_130_R, UPR_131_Y, UPR_132_B,
    UPR_133_R, UPR_134_Y, UPR_135_B,
    UPR_144_R, UPR_145_Y, UPR_146_B, UPR_173_R, UPR_174_Y, UPR_175_B,
-   UPR_184, UPR_185, UPR_186,
+   UPR_184, UPR_185, UPR_186, UPR_187_R,
    UPR_206_R, UPR_207_Y, UPR_208_B, UPR_215_R, UPR_216_Y, UPR_217_B]
 
 /-- Logical cards introduced in Uprising or its launch decks. -/

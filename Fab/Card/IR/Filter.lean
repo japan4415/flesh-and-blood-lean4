@@ -17,6 +17,14 @@ This module belongs to the `Card` layer and does not import `GameState`.
 
 namespace Fab
 
+/-- A printed card property that a temporary effect can remove from all cards a hero owns. -/
+inductive OwnedBaseProperty where
+  /-- The color strip, independently of the card's pitch. -/
+  | color
+  /-- Class and talent supertypes, independently of grants from other effects. -/
+  | classAndTalent
+deriving DecidableEq, Repr, Hashable
+
 /-- Lexical variable identifier bound by IR combinators such as die rolls or reveals. -/
 structure VarId where
   /-- Zero-based binder identifier. -/

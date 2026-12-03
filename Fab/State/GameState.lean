@@ -892,6 +892,16 @@ def copiedObjectFace? (s : GameState) (id : ObjId) : Option CardFace :=
 def copiableObjectFace? (s : GameState) (id : ObjId) : Option CardFace :=
   (s.copiedObjectFace? id).orElse (fun _ => s.printedObjectFace? id)
 
+/-- Remove owned base properties before independently granted properties are added (CR 6.3.6). -/
+def withOwnedBasePropertyLoss (s : GameState) (object : Object) (face : CardFace) : CardFace :=
+  if !object.kind.isCard then face else
+  let loses (property : OwnedBaseProperty) := s.activeEffects.any fun effect =>
+    effect.target == .player object.owner && effect.op == .loseOwnedBaseProperty property
+  { face with
+    color := if face.color.isSome && loses .color then none else face.color
+    supertypes := if loses .classAndTalent then face.supertypes.filter (· == .generic)
+      else face.supertypes }
+
 /-- Effects and classes granted to this card by live hero abilities, including outside the arena. -/
 def ownedCardHeroClassGrants (s : GameState) (object : Object) : List (ContinuousEffect × List Supertype) :=
   if !object.kind.isCard then [] else
@@ -901,7 +911,7 @@ def ownedCardHeroClassGrants (s : GameState) (object : Object) : List (Continuou
     match s.obj? hero, s.copiableObjectFace? hero with
     | some source, some face =>
       if source.faceDown || !(s.zone (.player source.owner .hero)).contains hero then none else
-      let live := evalCharacteristics s.activeEffects source face hero
+      let live := evalCharacteristics s.activeEffects source (s.withOwnedBasePropertyLoss source face) hero
       if live.abilitiesLost || live.controller != object.owner || !live.types.contains .hero then none
       else some (effect, live.supertypes.filter fun
         | .class_ _ => true
@@ -941,9 +951,12 @@ def withPublicFaceUpTalents (s : GameState) (id : ObjId) (face : CardFace) : Car
 
 /-- The rules-visible definition of a card or token, including supertype grants and the declared split. -/
 def cardDefOf? (s : GameState) (id : ObjId) : Option CardDef :=
-  let visible := fun face => s.withOwnedHeroClasses id (s.withPublicFaceUpTalents id face)
-  (s.declaredCardDefOf? id).map fun card =>
-    { card with front := visible card.front, back := card.back.map visible }
+  do
+    let object ← s.obj? id
+    let card ← s.declaredCardDefOf? id
+    let visible := fun face => s.withOwnedHeroClasses id
+      (s.withPublicFaceUpTalents id (s.withOwnedBasePropertyLoss object face))
+    return { card with front := visible card.front, back := card.back.map visible }
 
 /-- Current turn-scoped asset pool of player `p` (CR 1.14.2). -/
 def poolOf (s : GameState) (p : PlayerId) : AssetPool :=
@@ -1029,7 +1042,7 @@ def objectFace? (s : GameState) (id : ObjId) : Option CardFace := do
   let object ← s.obj? id
   let face ← s.copiableObjectFace? id
   let face := s.propertyStaticFace object face id
-  return s.withOwnedHeroClasses id (s.withPublicFaceUpTalents id face)
+  return s.withOwnedHeroClasses id (s.withPublicFaceUpTalents id (s.withOwnedBasePropertyLoss object face))
 
 /-- Read the face during an explicit reveal, while its zone can still be private. -/
 def revealedObjectFace? (s : GameState) (id : ObjId) : Option CardFace :=
@@ -2414,7 +2427,7 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Opti
       | .back => c.back.getD c.front
     let copied := s.copiedObjectFace? id
     let face := copied.getD face
-    let face := s.withPublicFaceUpTalents id (s.propertyStaticFace o face id)
+    let face := s.withPublicFaceUpTalents id (s.withOwnedBasePropertyLoss o (s.propertyStaticFace o face id))
     let face := { face with keywords := face.keywords ++ s.materialKeywords o }
     let classes := (s.ownedCardHeroClassGrants o).map fun (effect, supertypes) =>
       { effect with target := .obj id, op := .addSupertypes supertypes }

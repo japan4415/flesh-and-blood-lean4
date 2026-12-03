@@ -563,6 +563,7 @@ import FabTest.TalentFightsAndPirateLoot
 import FabTest.SwordHitFollowups
 import FabTest.DaggerFlickOutcomes
 import FabTest.BoostAndScrap
+import FabTest.OwnedBaseProperties
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments

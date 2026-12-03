@@ -335,6 +335,15 @@ def MST_193_Y : CardDef :=
   { WTR.draftCard MST_193_Y_meta [] (some { body := .seqL [
     bonus .red 1, bonus .yellow 2, bonus .blue 3 ] }) with status := .full }
 
+/-- Blanch, red. -/
+def MST_194_R : CardDef := { UPR.ownedPropertyHitAttack MST_194_R_meta .color with status := .full }
+
+/-- Blanch, yellow. -/
+def MST_195_Y : CardDef := { UPR.ownedPropertyHitAttack MST_195_Y_meta .color with status := .full }
+
+/-- Blanch, blue. -/
+def MST_196_B : CardDef := { UPR.ownedPropertyHitAttack MST_196_B_meta .color with status := .full }
+
 /-- Reward matching cards banished by this attack, including its own hero-hit ability. -/
 def desireAttack (base : CardDef) (filters : List CardFilter) (reward : Effect) : CardDef :=
   WTR.draftCard base [
@@ -1055,7 +1064,7 @@ def overrides : List CardDef := [
   MST_054_R, MST_055_Y, MST_056_B,
   MST_106_R, MST_107_Y, MST_108_B, MST_118_R, MST_119_Y, MST_120_B,
   MST_121_R, MST_122_Y, MST_123_B, MST_124_R, MST_125_Y, MST_126_B,
-  MST_193_Y,
+  MST_193_Y, MST_194_R, MST_195_Y, MST_196_B,
   MST_164_R, MST_165_Y, MST_166_B,
   MST_173_R, MST_174_Y, MST_175_B, MST_176_R, MST_177_Y, MST_178_B,
   MST_050, MST_057_R, MST_058_Y, MST_059_B,

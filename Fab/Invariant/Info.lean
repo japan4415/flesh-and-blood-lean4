@@ -478,12 +478,18 @@ private theorem HiddenEquiv.copiableObjectFace_eq {p : PlayerId} {s1 s2 : GameSt
   simp only [GameState.copiableObjectFace?, GameState.copiedObjectFace?, h.activeEffects,
     h.printedObjectFace_eq]
 
+private theorem HiddenEquiv.withOwnedBasePropertyLoss_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.withOwnedBasePropertyLoss = s2.withOwnedBasePropertyLoss := by
+  funext obj face
+  simp only [GameState.withOwnedBasePropertyLoss, h.activeEffects]
+
 private theorem HiddenEquiv.ownedCardHeroClassGrants_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.ownedCardHeroClassGrants = s2.ownedCardHeroClassGrants := by
   funext object
   have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp only [GameState.obj?, h.objects])
   have hhero (player : PlayerId) := h.visibleZones (.player player .hero) rfl
-  simp only [GameState.ownedCardHeroClassGrants, h.activeEffects, hobj, h.copiableObjectFace_eq, hhero]
+  simp only [GameState.ownedCardHeroClassGrants, h.activeEffects, hobj, h.copiableObjectFace_eq,
+    h.withOwnedBasePropertyLoss_eq, hhero]
 
 private theorem HiddenEquiv.withOwnedHeroClasses_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.withOwnedHeroClasses = s2.withOwnedHeroClasses := by
@@ -543,8 +549,8 @@ private theorem HiddenEquiv.withPublicFaceUpTalents_eq {p : PlayerId} {s1 s2 : G
 private theorem HiddenEquiv.ruleCardDef_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (id : ObjId) :
     s1.cardDefOf? id = s2.cardDefOf? id := by
-  simp only [GameState.cardDefOf?, h.declaredCardDef_eq id, h.withOwnedHeroClasses_eq,
-    h.withPublicFaceUpTalents_eq]
+  simp only [GameState.cardDefOf?, GameState.obj?, h.objects, h.declaredCardDef_eq id,
+    h.withOwnedHeroClasses_eq, h.withPublicFaceUpTalents_eq, h.withOwnedBasePropertyLoss_eq]
 
 private theorem HiddenEquiv.controlsNamedArenaObject_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) :
@@ -582,7 +588,7 @@ theorem HiddenEquiv.cardDef_face {p : PlayerId} {s1 s2 : GameState} (h : HiddenE
   · exact h.ruleCardDef_eq id
   · unfold GameState.objectFace?
     rw [ho, h.copiableObjectFace_eq, h.propertyStaticFace_eq, h.withOwnedHeroClasses_eq,
-      h.withPublicFaceUpTalents_eq]
+      h.withPublicFaceUpTalents_eq, h.withOwnedBasePropertyLoss_eq]
 
 private theorem HiddenEquiv.lessGoldThanOpponent_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.lessGoldThanOpponent = s2.lessGoldThanOpponent := by
@@ -877,7 +883,8 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     simp only [GameState.nonAttackActionGoAgainDenied, h.installedArenaContents_eq, h.installedStaticModifiers_eq]
   unfold GameState.characteristics GameState.characteristicsBeforeAttackKeywordDenial
   rw [hmaterial, hphysicalMaterials, ho, h.declaredCardDef_eq id, hcopied, h.ownedCardHeroClassGrants_eq, h.activeEffects,
-    hstatic, hconditional, hphase, h.propertyStaticFace_eq, h.withPublicFaceUpTalents_eq, h.visibleZones .stack rfl,
+    hstatic, hconditional, hphase, h.propertyStaticFace_eq, h.withPublicFaceUpTalents_eq,
+    h.withOwnedBasePropertyLoss_eq, h.visibleZones .stack rfl,
     h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hlost, hdenied, hobjectDenied, hgoAgain, h.config]
 
 /-- The cards and active combat link determine whether an attack target can be declared. -/
