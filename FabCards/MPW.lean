@@ -9,6 +9,19 @@ namespace FabCards.MPW
 
 open Fab FabCards.MPW.Meta
 
+/-- Dealer's Grip can boost an attack with an established wager. -/
+def MPW_019 : CardDef :=
+  { WTR.draftCard MPW_019_meta [.activated .attackReaction false { resources := 2 }
+    [{ cost := .destroySelf }] none false {
+      targets := [{ kind := .wageringAttack }]
+      body := .grant (.obj (.slot 0)) (.addPower (.const 1)) .thisChainLink }] with status := .full }
+
+/-- Into the Muck removes a non-equipment defender after its controller has wagered. -/
+def MPW_023_R : CardDef :=
+  let reaction := WTR.draftCard MPW_023_R_meta [] (some {
+    body := .prim (.chooseDefendingCardMove .banishActive CardFilter.nonEquipment) })
+  { reaction with status := .full, front := { reaction.front with playRequirement := some .wageredOnActiveLink } }
+
 /-- Match weapon attacks made with a sword. -/
 def swordAttack : CardFilter := { CardFilter.weaponAttack with subtypes := [.sword] }
 
@@ -555,7 +568,7 @@ def overrides : List CardDef := [
   MPW_106_R, MPW_107_Y, MPW_108_B,
   MPW_086_R, MPW_087_Y, MPW_088_B,
   MPW_067_Y, MPW_138, MPW_139,
-    MPW_017, MPW_032_R, MPW_048_R, MPW_050_B, MPW_064_Y,
+    MPW_017, MPW_019, MPW_023_R, MPW_032_R, MPW_048_R, MPW_050_B, MPW_064_Y,
     MPW_045_R, MPW_051_R,MPW_003, MPW_004, MPW_014, MPW_016, MPW_026_R, MPW_070_R, MPW_080_R, MPW_081_Y, MPW_082_B,
   MPW_096_R, MPW_097_Y, MPW_098_B, MPW_099_R, MPW_100_Y, MPW_101_B,
   MPW_103_R, MPW_104_Y, MPW_105_B, MPW_115_B, MPW_119_R, MPW_120_Y, MPW_121_B,

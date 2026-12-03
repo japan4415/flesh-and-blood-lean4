@@ -6737,6 +6737,15 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       s.combat.any (fun chain => chain.step == .reaction &&
         chain.activeLink?.any (fun link => link.targetsHero && link.defender == ctrl))
     (s, [], if validLink && !candidates.isEmpty then [.chooseShuffleCards ctrl 1 candidates [] false (some choice)] else [])
+  | .chooseDefendingCardMove .banishActive filter =>
+    let candidates := ((s.combat.bind CombatChain.activeLink?).toList.flatMap fun link =>
+      currentDefendingCards s (some link.linkId)).filter fun id =>
+        matchesPublicCombatCard s filter id (includeTokens := true)
+    let choice : DeckSearchChoice :=
+      { destination := .player ctrl .banished, reveal := false, mayFail := false
+        shuffleAfter := false, searchesDeck := false, banishingPlayer := some ctrl
+        banishingSource := some (ctrl, src) }
+    (s, [], if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some choice)])
   | .returnChosenDefendingCard id includePriorLinks =>
     match (defendingReturnLinks s includePriorLinks).find? (·.defending.contains id) with
     | none => (s, [], [])
@@ -8638,7 +8647,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | returnToHand _ =>
       unfold execPrim; dsimp only
       split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | joinFrom _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | joinFrom _ | banishActive => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | returnChosenDefendingCard id includePriorLinks =>
     unfold execPrim; dsimp only
     cases (defendingReturnLinks s includePriorLinks).find? (·.defending.contains id) with
@@ -9859,7 +9868,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | returnToHand _ =>
       unfold execPrim; dsimp only
       split <;> exact ⟨rfl, rfl, id⟩
-    | joinFrom _ => exact ⟨rfl, rfl, id⟩
+    | joinFrom _ | banishActive => exact ⟨rfl, rfl, id⟩
   | returnChosenDefendingCard did includePriorLinks =>
     unfold execPrim; dsimp only
     cases (defendingReturnLinks s includePriorLinks).find? (·.defending.contains did) with
