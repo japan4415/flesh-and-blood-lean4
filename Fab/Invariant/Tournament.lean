@@ -1215,7 +1215,7 @@ private theorem placeEquipmentDefender_fields {s moved : GameState} {src id : Ob
     | none => simp [hm] at h
     | some placed =>
       obtain ⟨board, current⟩ := placed
-      simp only [hm, Option.bind_some] at h
+      simp only [hm] at h
       cases h
       exact moveObj_turn_tournament_result hm
 

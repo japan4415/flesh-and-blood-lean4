@@ -1794,7 +1794,7 @@ private theorem placeEquipmentDefender_preserves {s moved : GameState} {src id :
     | none => simp [hm] at h
     | some placed =>
       obtain ⟨board, current⟩ := placed
-      simp only [hm, Option.bind_some] at h
+      simp only [hm] at h
       cases h
       exact moveObj_preserves hwf hok hrb hm
 
