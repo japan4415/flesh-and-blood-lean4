@@ -1020,9 +1020,24 @@ def PEN_232_Y : CardDef := { conquerIcyTerrain PEN_232_Y_meta with status := .fu
 /-- Conquer the Icy Terrain, blue. -/
 def PEN_233_B : CardDef := { conquerIcyTerrain PEN_233_B_meta with status := .full }
 
+/-- Put on Ice freezes the declared Allies and draws when played from arsenal. -/
+def putOnIce (card : CardDef) : CardDef := WTR.draftCard card [] (some {
+  targets := [{ kind := .livingCard, filter := { subtypes := [.ally] }, minCount := 0, maxCount := some 3 }]
+  body := .seqL [
+    .prim (.freezeChosenCard .controller .declaredAllies false),
+    .ifThen .playedFromArsenal (.prim (.draw .controller (.const 1))) .nop ] })
+
+/-- Put on Ice, red. -/
+def PEN_234_R : CardDef := { putOnIce PEN_234_R_meta with status := .full }
+/-- Put on Ice, yellow. -/
+def PEN_235_Y : CardDef := { putOnIce PEN_235_Y_meta with status := .full }
+/-- Put on Ice, blue. -/
+def PEN_236_B : CardDef := { putOnIce PEN_236_B_meta with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_234_R, PEN_235_Y, PEN_236_B,
   PEN_228,
   PEN_231_R, PEN_232_Y, PEN_233_B, PEN_318,
   PEN_153, PEN_183_R, PEN_184_Y, PEN_185_B,

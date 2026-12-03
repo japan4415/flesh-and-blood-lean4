@@ -4169,6 +4169,7 @@ def freezeCandidates (s : GameState) (player : PlayerId) (choices : FreezeChoice
   | .arsenal => arsenal
   | .ally => allies ()
   | .arsenalOrAlly => arsenal ++ allies ()
+  | .declaredAllies => []
 
 /-- Public reveal events for the cards currently in this hero's hand. -/
 def handRevealEvents (s : GameState) (player : PlayerId) : List Event :=
@@ -6300,6 +6301,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         live.types.contains .equipment && live.controller == player
     let ids := (s.heroTargetObject? player).toList ++ armor
     (freezeObjects s ctrl src ids.eraseDups, [], [])
+  | .freezeChosenCard _ .declaredAllies _ =>
+    let announced := ((s.layerMeta.get? src.n).map (·.playLivingTargets)).getD []
+    let legal := announced.filter fun id =>
+      (livingPermanent? s id).isSome && (s.characteristics id).any (·.subtypes.contains .ally)
+    (freezeObjects s ctrl src legal, [], [])
   | .freezeChosenCard target choices mayDecline =>
     let candidates := freezeCandidates s (evalPlayerRef s ctrl target) choices
     let choices := candidates.map fun id => Effect.prim (.freezeChosenObject id)
@@ -7638,6 +7644,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         change (updateSingleObject moved current transfer).physIds.Perm s.physIds
         rw [updateSingleObject_physIds moved current (f := transfer) (fun _ => rfl)]
         exact preserved
+  | freezeChosenCard _ choices _ =>
+    cases choices <;> exact
+      ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+        List.Perm.refl _, rfl, rfl⟩
   | destroyFrozenAlly ref => exact destroyManyObjs_inv (frozenAllyTargets s src ref) hwf hok
   | destroy oref =>
     unfold execPrim; dsimp only
@@ -8077,7 +8087,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | putBanishedCardOnDeckTop _ _
   | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _ _ _
-  | freezeChosenCard _ _ _ | chooseHeroToFreeze | destroyFrozenArsenal _
+  | chooseHeroToFreeze | destroyFrozenArsenal _
   | banishOneArsenal _ _ | destroyOneArsenal _ _
   | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _ _ | eachHeroMovesHeldCard _ _
   | addCounterToAttackWeapon _ _
@@ -8819,6 +8829,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         have fields := moveObj_ttr_core hm
         unfold updateSingleObject
         split <;> exact ⟨fields.1, fields.2.1, fun unchanged => fields.2.2 ▸ unchanged⟩
+  | freezeChosenCard _ choices _ => cases choices <;> exact ⟨rfl, rfl, id⟩
   | destroyFrozenAlly ref =>
     have h := destroyManyObjs_ttr (frozenAllyTargets s src ref) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
@@ -9268,7 +9279,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | putBanishedCardOnDeckTop _ _
   | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _ _ _
-  | freezeHeroAndEquipment _ | freezeChosenCard _ _ _ | freezeChosenObject _ | chooseHeroToFreeze
+  | freezeHeroAndEquipment _ | freezeChosenObject _ | chooseHeroToFreeze
   | destroyFrozenArsenal _
   | banishOneArsenal _ _ | destroyOneArsenal _ _
   | putDeclaredGraveyardOnDeckTop _

@@ -251,6 +251,8 @@ structure LayerInfo where
   playObjectTarget : Option ObjId := none
   /-- Public graveyard objects chosen when this card was announced. -/
   playGraveyardTargets : List ObjId := []
+  /-- Public living targets chosen when this card was announced. -/
+  playLivingTargets : List ObjId := []
   /-- Was Rune Gate declared to play this layer from banishment (CR 8.3.27a). -/
   runeGated : Bool := false
   /-- The waived base cost when another banished play permission also exists. -/
