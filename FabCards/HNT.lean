@@ -827,6 +827,20 @@ def HNT_081_Y : CardDef :=
 def HNT_082_B : CardDef :=
   { WTR.draftCard HNT_082_B_meta [daggerStrikeTrigger .onAttackHero (some (.activeDefenderSupertype (.talent .draconic)))] with status := .full }
 
+/-- Poisoned Blade observes hits with owned Daggers for the current combat chain. -/
+def poisonedBlade (card : CardDef) : CardDef :=
+  WTR.draftCard card [.triggered (.onOwnedSubtypeHitHeroOnChain .dagger) false none none
+    { body := .prim (.loseLife .defendingHero (.const 1)) }]
+
+/-- Poisoned Blade, red. -/
+def HNT_185_R : CardDef := { poisonedBlade HNT_185_R_meta with status := .full }
+
+/-- Poisoned Blade, yellow. -/
+def HNT_186_Y : CardDef := { poisonedBlade HNT_186_Y_meta with status := .full }
+
+/-- Poisoned Blade, blue. -/
+def HNT_187_B : CardDef := { poisonedBlade HNT_187_B_meta with status := .full }
+
 /-- Throw Yourself at Them, red. -/
 def HNT_188_R : CardDef :=
   { WTR.draftCard HNT_188_R_meta [daggerStrikeTrigger .onAttackHero none] with status := .full }
@@ -1073,7 +1087,7 @@ def overrides : List CardDef := [
   HNT_240_B,
   HNT_259_R,
   HNT_017_R, HNT_018_Y, HNT_019_B, HNT_061_R, HNT_064_R, HNT_080_R, HNT_081_Y, HNT_082_B,
-  HNT_125_Y, HNT_127_B, HNT_188_R, HNT_189_Y, HNT_190_B,
+  HNT_125_Y, HNT_127_B, HNT_185_R, HNT_186_Y, HNT_187_B, HNT_188_R, HNT_189_Y, HNT_190_B,
   HNT_032_R, HNT_033_Y, HNT_034_B, HNT_179_R, HNT_180_Y, HNT_181_B, HNT_182_R, HNT_183_Y, HNT_184_B, HNT_134_R, HNT_135_Y, HNT_136_B, HNT_137_R, HNT_138_Y, HNT_139_B, HNT_241_R, HNT_242_Y, HNT_243_B, HNT_152_R,
   HNT_199_R, HNT_200_Y, HNT_201_B,
   HNT_176_R, HNT_177_Y, HNT_178_B,

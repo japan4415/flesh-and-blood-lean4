@@ -2929,6 +2929,21 @@ def grantedAttackAbilities (s : GameState) (source : ObjId) : List Ability :=
       if (s.characteristics source).any (fun chars => effect.appliesTo chars source) then some ability else none
     | _, _ => none
 
+/-- Abilities on attacking cards that observe an owned source's hit against a hero on the chain. -/
+def ownedSubtypeHitTriggers (s : GameState) (owner target : PlayerId) (subtypes : List Subtype) :
+    List (PendingTrigger × Bool) :=
+  if subtypes.isEmpty then [] else
+  (s.combat.map (·.links)).getD [] |>.flatMap fun link =>
+    link.attack.toList.flatMap fun source =>
+      if !(s.characteristics source).any (fun chars => chars.controller == owner && !chars.abilitiesLost) then [] else
+      let abilities := activeAttackPrintedAbilities s source ++ link.grantedAbilities
+      (matchingCardTriggers s source owner link.playedFromArsenal abilities
+        (damageRecipient := some target) fun trigger condition =>
+          match trigger with
+          | .onOwnedSubtypeHitHeroOnChain subtype =>
+            subtypes.contains subtype && condition.all (evalCondition s owner source link.playedFromArsenal)
+          | _ => false).map fun (trigger, once) => (trigger.bindDefendingHero target, once)
+
 /-- Queue the dagger's hit effects and the link's first consecutive hit independently. -/
 def flickedDaggerHitTriggers (before after : GameState) (controller target : PlayerId)
     (dagger : ObjId) : List (PendingTrigger × Bool) :=
@@ -2952,7 +2967,10 @@ def flickedDaggerHitTriggers (before after : GameState) (controller target : Pla
       | .onConsecutiveHitLink minimum => minimum ≤ streak
       | _ => false
     else []
-  own ++ consecutive ++ mentorArsenalTriggers after controller false (· == .onWeaponAttackHit)
+  let observed := (before.obj? dagger).toList.flatMap fun obj =>
+    let subtypes := ((before.characteristics dagger).map (·.subtypes)).getD []
+    ownedSubtypeHitTriggers before obj.owner target subtypes
+  own ++ consecutive ++ mentorArsenalTriggers after controller false (· == .onWeaponAttackHit) ++ observed
 
 /-- Collect abilities triggered by life loss during the affected hero's turn (CR 8.5.3, 8.5.12). -/
 def ownTurnLifeLossTriggers (s : GameState) (p : PlayerId) (amount : Nat) :
@@ -3578,8 +3596,12 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
           ((link.attackSource.or link.attack).toList.flatMap
             (sourceDamageTriggers s (if damagedLink.targetsHero then some link.defender else none) amount)) ++
           (if damagedLink.targetsHero then
+            let source := damagedLink.attackSource.or damagedLink.attack
+            let owner := ((source.bind s.obj?).map (·.owner)).getD damagedLink.attackLki.owner
+            let subtypes := ((source.bind s.characteristics).map (·.subtypes)).getD damagedLink.attackLki.subtypes
             heroHitOnSourceLinkTriggers withDamage damagedLink damagedLink.attacker damagedLink.defender ++
-              heroDamagedByAttackTriggers s damagedLink.defender
+              heroDamagedByAttackTriggers s damagedLink.defender ++
+              ownedSubtypeHitTriggers withDamage owner damagedLink.defender subtypes
             else [])
         else []
       let damageTriggers := if hit && withDamage.result.isNone then

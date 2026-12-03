@@ -510,6 +510,8 @@ public import FabTest.LivingTargetSimulations
 public import FabTest.PrintedAttackModifiers
 public import FabTest.ArsenalAndHitSimulations
 
+import FabTest.OwnedDaggerHit
+
 /-!
 # FabTest
 
