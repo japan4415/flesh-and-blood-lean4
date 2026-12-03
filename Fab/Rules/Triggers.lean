@@ -44,6 +44,8 @@ structure PendingTrigger where
   damageOrigin : Option (PlayerId × ObjId) := none
   /-- Attack and last known result for a power comparison on this trigger. -/
   attackPowerCheck : Option (ObjId × Bool) := none
+  /-- Exact attack and last live power recorded for a per-defender trigger. -/
+  sourceAttackPower : Option (ObjId × Nat) := none
   /-- Untargeted mode choices declared before the trigger is stacked (CR 6.6.6a). -/
   modes : List Effect := []
   /-- When set, this player declares the mode and receives its relative effects. -/

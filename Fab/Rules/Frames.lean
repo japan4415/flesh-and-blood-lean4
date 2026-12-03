@@ -1661,8 +1661,8 @@ def bindLivingCardTargets (targets : List (Option ObjId × Option PlayerId)) : E
   | .prim (.removeCounter .self_ kind amount) => some (.prim (.removeCounter .self_ kind amount))
   | .prim (.banishCardToPlay .self_ duration rebanish) =>
     some (.prim (.banishCardToPlay .self_ duration rebanish))
-  | .prim (.putGraveyardCardOnDeck .controller filter bottom mayDecline bonus) =>
-    some (.prim (.putGraveyardCardOnDeck .controller filter bottom mayDecline bonus))
+  | .prim (.putGraveyardCardOnDeck .controller filter bottom mayDecline bonus limit reveal) =>
+    some (.prim (.putGraveyardCardOnDeck .controller filter bottom mayDecline bonus limit reveal))
   | .grant .self_ (.grantKeyword keyword) duration =>
     some (.grant .self_ (.grantKeyword keyword) duration)
   | .prim (.amp .controller amount) => some (.prim (.amp .controller amount))
@@ -2768,26 +2768,32 @@ def banishedEntryPowerTriggers (before after : GameState) (event : Event) : List
     | _ => false
   | none => []
 
-/-- Save the final power comparison when a checked attack leaves before its trigger resolves. -/
-def attackPowerChecksAfterDepartures (before after : GameState) (events : List Event) :
-    Std.ExtTreeMap Nat LayerInfo :=
+/-- Record final power and power comparisons for triggered effects when their attacks leave the chain. -/
+def rememberDepartedAttackPower (before after : GameState) (events : List Event) : GameState :=
   let departed := events.filterMap fun
     | .moved id _ .combatChain _ | .destroyed id =>
-      if before.locate id == some .combatChain && after.locate id != some .combatChain then some id else none
+      if before.locate id != some .combatChain || after.locate id == some .combatChain then none else
+      (before.combat.bind fun chain => chain.links.find? (·.attack == some id)).map (id, ·)
     | _ => none
-  if departed.isEmpty then after.layerMeta else
-  (after.zone .stack).foldl (fun metadata layer =>
+  if departed.isEmpty then after else
+  let departedLink (id : ObjId) := departed.findSome? fun (attack, link) =>
+    if id == attack then some link else none
+  let updatePower (tracked : Option (ObjId × Nat)) := tracked.map fun (attack, known) =>
+    (attack, ((departedLink attack).map (linkAttackPower before)).getD known)
+  let updateComparison (tracked : Option (ObjId × Bool)) := tracked.map fun (attack, known) =>
+    (attack, ((departedLink attack).map (linkPowerExceedsBase before)).getD known)
+  let metadata := (after.zone .stack).foldl (fun metadata layer =>
     match metadata.get? layer.n with
     | some info =>
-      match info.triggerAttackPowerCheck with
-      | some (attack, _) =>
-        if !departed.contains attack then metadata else
-        match before.combat.bind (fun chain => chain.links.find? (·.attack == some attack)) with
-        | some link => metadata.insert layer.n { info with
-            triggerAttackPowerCheck := some (attack, linkPowerExceedsBase before link) }
-        | none => metadata
-      | none => metadata
+      if info.triggerAttackPowerCheck.isNone && info.triggerSourceAttackPower.isNone then metadata else
+      metadata.insert layer.n { info with
+        triggerAttackPowerCheck := updateComparison info.triggerAttackPowerCheck
+        triggerSourceAttackPower := updatePower info.triggerSourceAttackPower }
     | none => metadata) after.layerMeta
+  { after with
+    layerMeta := metadata
+    pendingTriggers := after.pendingTriggers.map fun trigger =>
+      { trigger with sourceAttackPower := updatePower trigger.sourceAttackPower } }
 
 /-- Record creation history shared by ordinary effects and rewards from damage prevention. -/
 def creationHistory (s : GameState) (events : List Event) : List PlayerId × List (PlayerId × CardId) :=
@@ -2849,6 +2855,7 @@ def graveyardAuraDepartureTriggers (before : GameState) : Event → List (Pendin
 
 /-- Collect arena departures and prevention costs when the enclosing rule handles damage itself. -/
 def queueArenaDepartures (before after : GameState) (events : List Event) : GameState :=
+  let after := rememberDepartedAttackPower before after events
   let (names, copied) := firstDiseaseDestructionTriggers before after events
   let creations := creationHistory after events
   let creationTriggers := events.flatMap fun
@@ -2862,7 +2869,6 @@ def queueArenaDepartures (before after : GameState) (events : List Event) : Game
       wateryGraveTriggers before after event ++ emptiedCounterTriggers after event ++
       banishedEntryPowerTriggers before after event) ++ creationTriggers)
   { after with
-    layerMeta := attackPowerChecksAfterDepartures before after events
     itemsDestroyedThisTurn := itemDestructionControllers before events after.itemsDestroyedThisTurn
     destroyedCardsThisTurn := destructionHistory before after events
     tokensLeftArenaThisTurn := tokenDepartureHistory before after events
@@ -3570,9 +3576,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
   let historyCombat := match source with
     | some (_, origin) => recordAttackBanishments s adjustedCombat origin events
     | none => adjustedCombat
-  let observed := { s with
+  let observed := { (rememberDepartedAttackPower prior s events) with
     combat := historyCombat
-    layerMeta := attackPowerChecksAfterDepartures prior s events
     banishedSixPowerThisTurn := recordBanishedEntryPowers prior s events
     itemsDestroyedThisTurn := itemDestructions
     destroyedCardsThisTurn := destructionHistory prior s events
@@ -4560,9 +4565,13 @@ def attackDefendedTriggers (s : GameState) (defending : List ObjId) : List (Pend
   let triggers := gather fun
     | .onDefendedBy filter => linkDefendedByMatching s { link with defending } filter
     | _ => false
-  let eachDefendingCard := gather (· == .onEachDefendingCard)
-  let individually := defending.flatMap fun _ =>
-    eachDefendingCard.map fun (trigger, once) => (trigger.bindDefendingHero link.defender, once)
+  let individually := defending.flatMap fun defender =>
+    let matching := gather fun
+      | .onEachDefendingCard filter => filter == .any || matchesPublicCombatCard s filter defender false true
+      | _ => false
+    matching.map fun (trigger, once) =>
+      let bound := trigger.bindDefendingHero link.defender
+      ({ bound with sourceAttackPower := some (attack, linkAttackPower s link) }, once)
   let printed := triggers.map fun (trigger, once) =>
     match trigger.effect with
     | .grant .triggerAttackSource modifier duration =>
@@ -6878,6 +6887,7 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
       triggerDamageOrigin := trig.damageOrigin
       triggerModalBeneficiary := trig.modalBeneficiary
       triggerAttackPowerCheck := trig.attackPowerCheck
+      triggerSourceAttackPower := trig.sourceAttackPower
       triggerLivingTarget := living
       triggerLivingTargets := livingTargets
       invalidTargetEffect := living.bind fun (_, spec) =>
@@ -8258,6 +8268,12 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
                   link.attack == some attack && phantasmTriggered s link) then
                 .prim (.destroy (.declared attack))
               else .nop
+            | some (.prim (.putGraveyardCardOnDeck player filter bottom optional bonus (some .sourceAttackPower) reveal)) =>
+              let power := (info.triggerSourceAttackPower.map fun (attack, lastPower) =>
+                let link := if s.locate attack != some .combatChain then none else
+                  s.combat.bind fun chain => chain.links.find? (·.attack == some attack)
+                (link.map (linkAttackPower s)).getD lastPower).getD 0
+              .prim (.putGraveyardCardOnDeck player filter bottom optional bonus (some (.resolvedPower power)) reveal)
             | some teff => withGraveyardTargetShuffle s info teff
             | none => cardLayerEffect s topId info
         let (controller, source) := info.triggerDamageOrigin.getD

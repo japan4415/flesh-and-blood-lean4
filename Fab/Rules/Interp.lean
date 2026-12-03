@@ -7456,12 +7456,17 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         shuffleAfter := false, searchesDeck := false, moveFaceDown := true }
     (s, [], if candidates.isEmpty then [] else
       [.chooseShuffleCards player 1 candidates [] false (some choice)])
-  | .putGraveyardCardOnDeck pref filter putOnBottom mayDecline bonus =>
+  | .putGraveyardCardOnDeck pref filter putOnBottom mayDecline bonus maxCostExclusive reveal =>
     let player := evalPlayerRef s ctrl pref
     let candidates := (s.faceUpGraveyardContents player).filter fun id =>
-      (s.objectFace? id).any (cardFaceMatches filter)
+      match maxCostExclusive with
+      | none => (s.objectFace? id).any (cardFaceMatches filter)
+      | some .sourceAttackPower => false
+      | some (.resolvedPower power) =>
+        matchesPublicCombatCard s filter id &&
+          (s.characteristics id).any (fun chars => chars.baseCost.any (fun cost => decide (cost.resources < power)))
     let choice : DeckSearchChoice :=
-      { destination := .player player .deck, reveal := false, mayFail := mayDecline,
+      { destination := .player player .deck, reveal, mayFail := mayDecline,
         shuffleAfter := false, searchesDeck := false,
         bottomSelection := if putOnBottom then some (.moveToBottom 1) else none
         graveyardRecoveryPower := bonus.map (fun amount => (src, amount)) }
@@ -9457,7 +9462,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardForPlay _
   | putBanishedCardOnDeckTop _ _
-  | putGraveyardCardOnDeck _ _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
+  | putGraveyardCardOnDeck _ _ _ _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _ _ _ _
   | chooseHeroToFreeze | destroyFrozenArsenal _
   | banishOneArsenal _ _ | destroyOneArsenal _ _ _
@@ -10774,7 +10779,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardForPlay _
   | putBanishedCardOnDeckTop _ _
-  | putGraveyardCardOnDeck _ _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
+  | putGraveyardCardOnDeck _ _ _ _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _ _ _ _
   | freezeObject _ _ | chooseHeroToFreeze
   | destroyFrozenArsenal _
