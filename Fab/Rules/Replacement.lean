@@ -70,6 +70,8 @@ inductive ReplacementAction where
   /-- Stage C (optional): Spellvoid X — destroy source equipment to prevent up to `amt` arcane
   damage (CR 8.3.11). -/
   | spellvoidPrevent (amt : Nat)
+  /-- Spellvoid whose amount is determined from controlled equipment when applied. -/
+  | spellvoidByEquipmentNamePrevent (words : String)
   /-- Stage C (optional): destroy a Resist source to prevent damage from the matching hero (CR 8.3.47). -/
   | resistPrevent (amt : Nat)
   /-- Stage C (optional): Quell X — pay `amt` `{r}` to prevent up to `amt` damage of any kind and
@@ -222,9 +224,10 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
   | .variableArcaneBarrierPrevent, .damage target .arcane dmg _ =>
     e.controller == target && st.preventionSourceAvailable e.source && decide (0 < dmg)
   | .arcaneBarrierPrevent _, _ | .variableArcaneBarrierPrevent, _ => false
-  | .spellvoidPrevent _, .damage target .arcane dmg _ =>
+  | .spellvoidPrevent _, .damage target .arcane dmg _
+  | .spellvoidByEquipmentNamePrevent _, .damage target .arcane dmg _ =>
     e.controller == target && st.preventionSourceAvailable e.source && decide (0 < dmg)
-  | .spellvoidPrevent _, _ => false
+  | .spellvoidPrevent _, _ | .spellvoidByEquipmentNamePrevent _, _ => false
   | .resistPrevent _, .damage target _ dmg _ =>
     e.controller == target && st.preventionSourceAvailable e.source && decide (0 < dmg)
   | .quellPrevent amt, .damage target _ dmg _ =>

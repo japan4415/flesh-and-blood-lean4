@@ -83,6 +83,8 @@ inductive KeywordInst where
   | unique
   /-- Prevent up to `n` arcane damage by destroying this object (CR 8.3.11). -/
   | spellvoid (n : Nat)
+  /-- Spellvoid X, with X equal to controlled equipment matching these name words. -/
+  | spellvoidByEquipmentName (words : String)
   /-- Prevent up to `n` damage by paying `{r}` equal to `n` and destroying at end of chain (CR 8.3.19). -/
   | quell (n : Nat)
   /-- Mandatory replacement: destroy this to prevent `n` damage to your hero (CR 8.3.21). -/

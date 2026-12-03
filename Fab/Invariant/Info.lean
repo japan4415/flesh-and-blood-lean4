@@ -585,7 +585,9 @@ private theorem HiddenEquiv.propertyStaticFace_eq {p : PlayerId} {s1 s2 : GameSt
       funext (fun _ => by simp only [GameState.obj?, h.objects])
     have hface : s1.printedObjectFace? = s2.printedObjectFace? :=
       funext h.printedObjectFace_eq
+    have hcopiable : s1.copiableObjectFace? = s2.copiableObjectFace? := h.copiableObjectFace_eq
     cases value <;> simp only [GameState.propertyStaticValue, GameState.lessLifeThanEachOpponent, GameState.lifeOf,
+      GameState.controlledEquipmentWithName, GameState.controlledArenaFaces, h.arenaContents_eq, hcopiable,
       h.boostsOnChain, h.playerCount, hpitch, hpermanents, hobj, hface, h.activeEffects, h.heroLife,
       h.controlsNamedArenaObject_eq, h.paidPlayPitches, h.combat] <;> rfl
   funext obj face id

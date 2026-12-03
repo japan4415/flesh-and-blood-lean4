@@ -133,6 +133,13 @@ def ROS_144_Y : CardDef := { hocus ROS_144_Y_meta with status := .full }
 /-- Hocus Pocus, blue. -/
 def ROS_145_B : CardDef := { hocus ROS_145_B_meta with status := .full }
 
+/-- Arcanite Fortress uses the live number of Arcanite equipment for defense and Spellvoid. -/
+def ROS_211 : CardDef :=
+  let base := { ROS_211_meta with front := { ROS_211_meta.front with
+    keywords := [.spellvoidByEquipmentName "Arcanite", .guardwell] } }
+  { WTR.draftCard base [.static_ none .self_ (.defineDefense (.controlledEquipmentWithName "Arcanite"))]
+    with status := .full }
+
 /-- Widow Veil Respirator uses Arcane Barrier and Spellvoid. -/
 def ROS_239 : CardDef := { ROS_239_meta with status := .full }
 
@@ -1052,7 +1059,7 @@ def overrides : List CardDef := [
   ROS_195_R, ROS_196_Y, ROS_197_B, ROS_198_R, ROS_199_Y, ROS_200_B, ROS_201_R, ROS_202_Y, ROS_203_B,
   ROS_031_R, ROS_032_Y, ROS_042_R, ROS_043_Y, ROS_044_B, ROS_049_R, ROS_050_Y, ROS_051_B, ROS_052_R, ROS_053_Y, ROS_054_B,
   ROS_231_R, ROS_232_Y, ROS_233_B,
-  ROS_212, ROS_213, ROS_214,
+  ROS_211, ROS_212, ROS_213, ROS_214,
   ROS_133_B, ROS_182_B, ROS_230_B,
   ROS_173_R, ROS_174_Y, ROS_175_B, ROS_176_R, ROS_177_Y, ROS_178_B,
   ROS_000_B,

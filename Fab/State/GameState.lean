@@ -1028,6 +1028,22 @@ def lessLifeThanEachOpponent (s : GameState) (player : PlayerId) : Bool :=
   (allPlayers s.playerCount).all fun other =>
     other == player || s.lifeOf other ≤ 0 || s.lifeOf player < s.lifeOf other
 
+/-- Read controlled arena card types and base properties without evaluating dependent definitions. -/
+def controlledArenaFaces (s : GameState) (controller : PlayerId) (type : CardType) :
+    List (CardFace × DerivedChars) :=
+  (((activationArenaZones s).flatMap s.zone).eraseDups).filterMap fun id => do
+    let object ← s.obj? id
+    if object.faceDown then none else
+    let face ← s.copiableObjectFace? id
+    let live := evalCharacteristics s.activeEffects object face id
+    if live.controller == controller && live.types.contains type then some (face, live) else none
+
+/-- Count controlled equipment whose current name contains the specified whole words. -/
+def controlledEquipmentWithName (s : GameState) (controller : PlayerId) (words : String) : Nat :=
+  (s.controlledArenaFaces controller .equipment).countP fun (face, live) =>
+    let named := if face.name == live.name then face else { face with name := live.name, splitNames := [] }
+    named.containsNameWords words
+
 /-- Evaluate an intrinsic property definition using public board state (CR 5.4.5). -/
 def propertyStaticValue (s : GameState) (controller : PlayerId) (source : ObjId) : PropertyValue → Int
   | .boostCountPlus base => Int.ofNat (base + s.boostsOnChain.count controller)
@@ -1043,6 +1059,10 @@ def propertyStaticValue (s : GameState) (controller : PlayerId) (source : ObjId)
         let live := evalCharacteristics s.activeEffects object face id
         !object.faceDown && live.controller == controller && live.name == name
       | _, _ => false)
+  | .controlledEquipmentWithName words =>
+    Int.ofNat (s.controlledEquipmentWithName controller words)
+  | .highestControlledWeaponBasePower =>
+    ((s.controlledArenaFaces controller .weapon).filterMap (·.2.basePower)).max?.getD 0
   | .ifControlsNamedArenaObject names present absent =>
     if s.controlsNamedArenaObject controller names then present else absent
   | .opposingHigherLife =>

@@ -4015,6 +4015,10 @@ def continueDamagePrevention (s : GameState) (p : PlayerId) (effects : List Repl
       let prevented := if damage.damagePreventable then
         chosen.countP (fun id => events.contains (.destroyed id)) else 0
       [resume { result with event := .damage target kind (amount - prevented) tag }]
+  | .spellvoidByEquipmentNamePrevent words, _ =>
+    let board := (settleDamagePrevention s damage).1
+    let amount := board.controlledEquipmentWithName effect.controller words
+    [resume (applyOneReplacement damage { effect with action := .spellvoidPrevent amount })]
   | _, _ => [resume (applyOneReplacement damage effect)]
 
 /-- Apply one prevention choice at a time so the affected player can choose its order and pitch

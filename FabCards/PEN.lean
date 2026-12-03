@@ -1237,6 +1237,10 @@ def PEN_230_B : CardDef :=
     .triggered .onStartOfTurn false none none freeze,
     ELE.channelMaintenance (.talent .ice) ] with status := .full }
 
+/-- Rockyard Rodeo uses the greatest base power of a controlled weapon. -/
+def PEN_322_B : CardDef := { WTR.draftCard PEN_322_B_meta [
+  .static_ none .self_ (.definePower .highestControlledWeaponBasePower) ] with status := .full }
+
 /-- Two-Faced has the attacker draw before the defender looks at their hand and chooses a discard. -/
 def PEN_299 : CardDef :=
   { WTR.draftCard PEN_299_meta [.triggered .onDefend false none none {
@@ -1514,7 +1518,7 @@ def penCards : List CardDef :=
   PEN_243_R, PEN_244_Y, PEN_245_B,
     PEN_026_R, PEN_027_Y, PEN_028_B, PEN_246_R, PEN_248_B,
     PEN_272_B, PEN_274_B,
-    PEN_323_B, PEN_324_R, PEN_325_R, PEN_326_R,
+    PEN_322_B, PEN_323_B, PEN_324_R, PEN_325_R, PEN_326_R,
     PEN_254_R, PEN_159_R, PEN_160_Y, PEN_161_B,
     PEN_331_R, PEN_332_Y, PEN_333_B,
     PEN_005, PEN_016, PEN_075_R, PEN_076_Y, PEN_077_B, PEN_093, PEN_110,
