@@ -277,6 +277,7 @@ import FabTest.GoldCounts
 import FabTest.WagerBonuses
 import FabTest.WagerResponses
 import FabTest.WagerPrizes
+import FabTest.LightSoul
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
