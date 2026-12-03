@@ -1458,7 +1458,8 @@ def bindLivingCardTarget (target : ObjId) (hero : Option PlayerId) : Effect → 
   | .seq effects => (bindLivingCardTargetList target hero effects).map .seq
   | .bindNumber slot value body => (bindLivingCardTarget target hero body).map (.bindNumber slot value)
   | .prim (.destroy .self_) => some (.prim (.destroy .self_))
-  | .prim (.banishCardToPlay .self_ duration) => some (.prim (.banishCardToPlay .self_ duration))
+  | .prim (.banishCardToPlay .self_ duration rebanish) =>
+    some (.prim (.banishCardToPlay .self_ duration rebanish))
   | .prim (.amp .controller amount) => some (.prim (.amp .controller amount))
   | .prim (.createToken .controller token amount counters) =>
     some (.prim (.createToken .controller token amount counters))
@@ -1488,8 +1489,8 @@ def bindCombatCardTarget (target : Option ObjId) (attack : Bool) : Effect → Ef
     (target.map fun id => Effect.prim (.moveCard (.declared id) zone position faceDown)).getD .nop
   | .prim (.banish (.slot 0) faceDown) =>
     (target.map fun id => Effect.prim (.banish (.declared id) faceDown)).getD .nop
-  | .prim (.banishCardToPlay (.slot 0) duration) =>
-    (target.map fun id => Effect.prim (.banishCardToPlay (.declared id) duration)).getD .nop
+  | .prim (.banishCardToPlay (.slot 0) duration rebanish) =>
+    (target.map fun id => Effect.prim (.banishCardToPlay (.declared id) duration rebanish)).getD .nop
   | .prim (.destroy (.slot 0)) =>
     (target.map fun id => Effect.prim (.destroy (.declared id))).getD .nop
   | .prim (.transform (.targetedToken filter card (.slot 0) power)) =>
@@ -1619,13 +1620,14 @@ rekeys the object on this move, while its defense effect still applies (CR 3.0.9
 def defenseReactionEffects (effects : List ContinuousEffect) (layer card : ObjId) :
     List ContinuousEffect :=
   effects.map fun effect =>
+    let followed := effect.followPlayedCard layer card
     match effect.op with
     | .addDefense _ =>
       if effect.target == .obj layer && effect.duration == .thisChainLink then
         { effect with target := .obj card, source := if effect.source == layer then card else effect.source }
       else
-        effect
-    | _ => effect
+        followed
+    | _ => followed
 
 /-- Roll back an in-progress card play to the saved pre-play snapshot (CR 5.1.1), falling back to
 `fallback` if no snapshot was present. -/
@@ -2642,6 +2644,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .prim (.chooseSteamCounterRemoval (.seated p))
   | .onPlayerEndPhase who body =>
     .onPlayerEndPhase (if who == .defendingHero then .seated p else who) (body.bindDefendingHero p)
+  | .prim (.banishGraveyardForPlay (.choose .defendingHero filter duration)) =>
+    .prim (.banishGraveyardForPlay (.choose (.seated p) filter duration))
   | .prim (.banishArsenal .defendingHero) => .prim (.banishArsenal (.seated p))
   | .prim (.banishOneArsenal .defendingHero filter) => .prim (.banishOneArsenal (.seated p) filter)
   | .prim (.arsenalEffect (.banishWithDeckTop .defendingHero choice)) =>
@@ -4698,9 +4702,13 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
     match spec.kind with
     | .permanent _ => some (.prim (.transform (.targetedToken filter card (.declared id) power)))
     | _ => none
-  | .prim (.permitBanishedAction (.slot 0) duration) =>
+  | .prim (.permitBanishedAction (.slot 0) duration rebanish) =>
     if spec.kind == .cardInZone .controller .banished then
-      some (.prim (.permitBanishedAction (.declared id) duration))
+      some (.prim (.permitBanishedAction (.declared id) duration rebanish))
+    else none
+  | .prim (.banishCardToPlay (.slot 0) duration rebanish) =>
+    if spec.kind == .cardInZone .controller .graveyard then
+      some (.prim (.banishCardToPlay (.declared id) duration rebanish))
     else none
   | .prim (.moveCard (.slot 0) .hand .top false) =>
     if spec.kind == .cardInZone .controller .graveyard then

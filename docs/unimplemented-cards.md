@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **869 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **867 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -395,7 +395,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_007` | HNT007 | Arakni, Tarantula | `todo` |
 | `HNT_008` | HNT008 | Arakni, Trap-Door | `todo` |
 | `HNT_011` | HNT011 | Mask of Deceit | `todo` |
-| `HNT_013_B` | HNT013 | Under the Trap-Door | `todo` |
 | `HNT_014_Y` | HNT014 | Take Up the Mantle | `todo` |
 | `HNT_015_R` | HNT015 | Tarantula Toxin | `todo` |
 | `HNT_016_B` | HNT016 | Anaphylactic Shock | `todo` |
@@ -878,7 +877,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_237_R` | OMN237 | Settle the Bill | `todo` |
 | `OMN_238_B` | OMN238 | Beckon Steel | `todo` |
 | `OMN_239_Y` | OMN239 | Crash Site Salvage | `todo` |
-| `OMN_241_B` | OMN241 | Red Lure Harpoon | `todo` |
 | `OMN_243_R` | OMN243 | A Bit off the Side | `todo` |
 | `OMN_246_Y` | OMN246 | Induce Panic | `todo` |
 

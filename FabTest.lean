@@ -330,6 +330,7 @@ import FabTest.GoldTheftHistory
 import FabTest.PitchAndGraveyardRewards
 import FabTest.GoldPoweredHeroes
 import FabTest.WateryGravePlay
+import FabTest.GraveyardBanishPlay
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

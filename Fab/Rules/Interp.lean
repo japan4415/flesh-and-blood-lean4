@@ -660,6 +660,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .chargedColorForPlay color => s.chargedColorForCard src == some color
   | .boostedThisTurn n => decide (n ≤ s.boostsThisTurn.count ctrl)
   | .crankedThisTurn => s.crankedThisTurn.contains ctrl
+  | .activatedCannonThisTurn => s.cannonActivatedThisTurn.contains ctrl
   | .boostedOnChain => s.boostsOnChain.contains ctrl
   | .banishedSixPowerThisTurn => s.banishedSixPowerThisTurn.contains ctrl
   | .attacksReceivedThisTurn minimum => decide (minimum ≤ s.attackRecipientsThisTurn.count ctrl)
@@ -4901,26 +4902,30 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let reward : List Frame := if matching.isEmpty then [] else
       [.run ctrl src false env [.prim (.createToken .controller token 1)]]
     (after, .namedCard ctrl name :: reveals ++ banished, reward)
-  | .permitBanishedAction ref duration =>
+  | .permitBanishedAction ref duration rebanish =>
     match evalObjRef src ref with
     | some id =>
-      if s.locate id == some (.player ctrl .banished) &&
+      if (s.locate id).any (fun | .player _ .banished => true | _ => false) &&
           (s.obj? id).any (fun obj => obj.kind.isCard && !obj.faceDown) then
         let permission : ContinuousEffect :=
           { id := s.nextTimestamp, source := src, controller := ctrl,
             target := .obj id, op := .allowBanishedPlay none, duration,
             endAfterTurnOf := if duration == .untilEndOfNextTurn then some (ctrl, s.turn) else none,
             timestamp := ⟨s.nextTimestamp⟩ }
-        ({ s with activeEffects := s.activeEffects ++ [permission], nextTimestamp := s.nextTimestamp + 1 }, [], [])
+        let replace := { permission with
+          id := s.nextTimestamp + 1, target := .playTrackedCard id, op := .rebanishOnGraveyard
+          timestamp := ⟨s.nextTimestamp + 1⟩ }
+        let effects := if rebanish then [permission, replace] else [permission]
+        ({ s with activeEffects := s.activeEffects ++ effects, nextTimestamp := s.nextTimestamp + effects.length }, [], [])
       else (s, [], [])
     | none => (s, [], [])
-  | .banishCardToPlay ref duration =>
+  | .banishCardToPlay ref duration rebanish =>
     let (after, events) := banishManyObjs s ctrl false (evalObjRef src ref).toList
     let banished := events.findSome? fun
       | .banished _ id false _ => some id
       | _ => none
     let follow := banished.toList.map fun id =>
-      Frame.run ctrl src false env [.prim (.permitBanishedAction (.declared id) duration)]
+      Frame.run ctrl src false env [.prim (.permitBanishedAction (.declared id) duration rebanish)]
     (after, events, follow)
   | .banishUntilPowerOrDefeat minimum =>
     let (paid, events, found) := banishUntilPower ctrl minimum (s.lifeOf ctrl).toNat s
@@ -6463,14 +6468,24 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       activeEffects := banished.activeEffects ++ permissions
       nextTimestamp := banished.nextTimestamp + permissions.length }
     (withPermission, revealed ++ events, [])
-  | .banishGraveyardToPlayAsInstant filter =>
-    let candidates := (s.zone (.player ctrl .graveyard)).filter (matchesPublicCombatCard s filter ·)
-    let choice : DeckSearchChoice :=
-      { destination := .player ctrl .banished, reveal := false, mayFail := true, shuffleAfter := false
-        playableDuration := some .thisTurn, playAsInstant := true, searchesDeck := false
-        banishingPlayer := some ctrl, rebanishOnGraveyard := true }
-    (s, [], if candidates.isEmpty then [] else
-      [.chooseShuffleCards ctrl 1 candidates [] false (some choice)])
+  | .banishGraveyardForPlay instruction =>
+    let next := match instruction with
+      | .asInstant filter =>
+        let candidates := (s.zone (.player ctrl .graveyard)).filter (matchesPublicCombatCard s filter ·)
+        let choice : DeckSearchChoice :=
+          { destination := .player ctrl .banished, reveal := false, mayFail := true, shuffleAfter := false
+            playableDuration := some .thisTurn, playAsInstant := true, searchesDeck := false
+            banishingPlayer := some ctrl, rebanishOnGraveyard := true }
+        if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some choice)]
+      | .choose owner filter duration =>
+        let player := evalPlayerRef s ctrl owner
+        let cards := (s.faceUpGraveyardContents player).filter (matchesPublicCombatCard s filter ·)
+        let options := cards.map fun id => Effect.prim (.banishCardToPlay (.declared id) duration)
+        match options with
+        | [] => []
+        | [one] => [.run ctrl src false env [one]]
+        | _ => [.chooseModal ctrl src false env options]
+    (s, [], next)
   | .banishHandThenDraw pref filter drawCount =>
     let player := evalPlayerRef s ctrl pref
     let candidates := (s.zone (.player player .hand)).filter fun id =>
@@ -7073,7 +7088,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | rewardCount _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | rewardDamageDealt _ | loadArrowAndDestroySource | damageAttackerOrBottom _ _ | banishFromHandOnMatch _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | permitBanishedAction _ _ =>
+  | permitBanishedAction _ _ _ =>
     unfold execPrim
     dsimp only
     split
@@ -7811,7 +7826,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
   | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
-  | banishGraveyardToPlayAsInstant _
+  | banishGraveyardForPlay _
   | putBanishedCardOnDeckTop _ _
   | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _ _ _
@@ -7968,7 +7983,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact banishManyObjs_inv (evalPlayerRef s ctrl pref) false _ hwf hok
   | banishChosenSoulCard _ _ | banishChosenGraveyardCard | banishGraveyardActionsForArcane _ _
   | prepareBanishedAttackAgainstTalent _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | banishCardToPlay ref _ =>
+  | banishCardToPlay ref _ _ =>
     exact banishManyObjs_inv ctrl false (evalObjRef src ref).toList hwf hok
   | banishUntilPowerOrDefeat minimum =>
     let paid := (banishUntilPower ctrl minimum (s.lifeOf ctrl).toNat s).1
@@ -8288,7 +8303,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | rewardCount _ _ _ => exact ⟨rfl, rfl, id⟩
     | rewardDamageDealt _ | loadArrowAndDestroySource | damageAttackerOrBottom _ _ | banishFromHandOnMatch _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
-  | permitBanishedAction _ _ =>
+  | permitBanishedAction _ _ _ =>
     unfold execPrim
     dsimp only
     split
@@ -8953,7 +8968,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
   | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
-  | banishGraveyardToPlayAsInstant _
+  | banishGraveyardForPlay _
   | putBanishedCardOnDeckTop _ _
   | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _ _ _
@@ -9043,7 +9058,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishAttackAndDefendingCards link =>
     have h := banishManyObjs_ttr ctrl false (attackAndDefendingCards s src link) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
-  | banishCardToPlay ref _ =>
+  | banishCardToPlay ref _ _ =>
     have h := banishManyObjs_ttr ctrl false (evalObjRef src ref).toList s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banishUntilPowerOrDefeat minimum =>

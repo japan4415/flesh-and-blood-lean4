@@ -1017,6 +1017,14 @@ inductive PermanentControl where
       (gained : Bool := false) (chosen : Option ObjId := none)
 deriving DecidableEq, Repr
 
+/-- Choose a public graveyard card to banish and allow the effect's controller to play it. -/
+inductive GraveyardPlayBanish where
+  /-- Choose your own matching card to play as an instant and banish it again on graveyard entry. -/
+  | asInstant (filter : CardFilter)
+  /-- Choose a matching public card from the indicated graveyard to play at its usual timing. -/
+  | choose (owner : PlayerRef) (filter : CardFilter) (duration : Duration)
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Reveal one card from a deck and perform the specified follow-up. -/
@@ -1304,7 +1312,7 @@ inductive Prim where
   /-- Reveal the top card and, if it is an attack below the cost limit, banish it and allow playing it this turn. -/
   | revealTopAttackForPlay (costLimit : NumExpr)
   /-- Exile an optional graveyard card, allow an instant-speed play, and redirect its graveyard move. -/
-  | banishGraveyardToPlayAsInstant (filter : CardFilter)
+  | banishGraveyardForPlay (instruction : GraveyardPlayBanish)
   /-- Optionally banish one matching hand card and draw only if the move succeeds. -/
   | banishHandThenDraw (p : PlayerRef) (filter : CardFilter) (drawCount : Nat)
   /-- Reveal the top two cards and put them into hand when they satisfy the two filters in either order. -/
@@ -1546,14 +1554,18 @@ inductive Prim where
   /-- A controlled Dagger deals damage, may hit, and is then destroyed. -/
   | flickDagger (dagger : ObjRef) (target : PlayerRef) (offLink : Bool := true)
   /-- Permit the controller to play the declared banished action this turn. -/
-  | permitBanishedAction (card : ObjRef) (duration : Duration := .thisTurn)
+  | permitBanishedAction (card : ObjRef) (duration : Duration := .thisTurn) (rebanishOnGraveyard : Bool := false)
   /-- Banish the chosen card face up and allow play of the resulting object this turn. -/
-  | banishCardToPlay (card : ObjRef) (duration : Duration := .thisTurn)
+  | banishCardToPlay (card : ObjRef) (duration : Duration := .thisTurn) (rebanishOnGraveyard : Bool := false)
   /-- Repeatedly banish the deck's top card and lose one life until a card meets the power threshold. -/
   | banishUntilPowerOrDefeat (minimum : Int)
 deriving DecidableEq, Repr
 
 namespace Prim
+
+/-- Choose a matching card from your graveyard that can be played as an instant after banishment. -/
+abbrev banishGraveyardToPlayAsInstant (filter : CardFilter) : Prim :=
+  .banishGraveyardForPlay (.asInstant filter)
 
 /-- Choose and change control of a matching face-up aura, Ally, or item permanent. -/
 abbrev transferPermanent (previous next : PlayerRef) (filter : CardFilter)
