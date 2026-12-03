@@ -1744,7 +1744,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
               funext (h.canPickCardMode_eq player layerId)]
           | choosePlayHero _ layerId _ _ _ =>
             dsimp only
-            simp only [cardPlayHeroChoices, (h.cardDef_face layerId).1, h.turnOrder]
+            simp only [cardPlayHeroChoices, (h.cardDef_face layerId).1, h.turnOrder, GameState.lifeOf, h.heroLife] <;> rfl
           | choosePitch q layerId _ _ _ =>
             dsimp only
             by_cases hqp : q = p

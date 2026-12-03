@@ -1068,6 +1068,24 @@ inductive TreasureIslandEffect where
   | takeOne (accepted : Bool := false)
 deriving DecidableEq, Repr
 
+/-- The first individual damage event of a mixed arcane damage effect. -/
+inductive ArcaneDamageFirst where
+  /-- Prepare damage to the declared hero first. -/
+  | hero
+  /-- Prepare damage to this exact Ally first. -/
+  | ally (id : ObjId)
+deriving DecidableEq, Repr
+
+/-- Arcane damage to multiple living recipients, with life changes committed together. -/
+inductive ArcaneDamageInstruction where
+  /-- Deal the amount to each declared hero. -/
+  | pair (first second : PlayerRef) (amount : Nat)
+  /-- Deal the amount to every opposing hero, optionally including the controller. -/
+  | opponents (amount : Nat) (includeController : Bool := false)
+  /-- Deal the amount to the declared hero and their selected Allies. -/
+  | declaredHeroAndAllies (amount : Nat) (first : Option ArcaneDamageFirst := none)
+deriving DecidableEq, Repr
+
 /-- Reward after the controller successfully chooses and removes counters from a permanent. -/
 inductive CounterRemovalReward where
   /-- Give the controller this many resources. -/
@@ -1196,10 +1214,8 @@ inductive Prim where
   | recoverSelectedBanished (player : PlayerId) (card : ObjId) (reward : BanishedRecoveryReward)
   /-- Deal `n` damage of kind `kind` to player `p`'s hero (CR 7.5, 8.5.3). -/
   | dealDamage (kind : DamageKind) (p : PlayerRef) (n : NumExpr)
-  /-- Deal arcane damage to two declared heroes simultaneously. Targets may repeat. -/
-  | dealArcaneDamageToPair (first second : PlayerRef) (amount : Nat)
-  /-- Deal arcane damage to all living opponents simultaneously. -/
-  | dealArcaneDamageToOpponents (amount : Nat) (includeController : Bool := false)
+  /-- Deal arcane damage to more than one living recipient (CR 1.8.6d and 4.5.4a). -/
+  | arcaneDamageToMany (damage : ArcaneDamageInstruction)
   /-- Turn this instance face up in its owner's arsenal. -/
   | revealSelfInArsenal
   /-- Player `p` gains `n` life `{h}` (CR 8.5). -/
@@ -1649,7 +1665,15 @@ abbrev tapHeroOrPermanent (p : PlayerRef) (filter : CardFilter) (selected : Opti
 abbrev shuffleOneBanishedCard (filter : CardFilter) : Prim :=
   .shuffleOnePublicCard .banished filter
 
-/-- Destroy every card in a hero's arsenal, optionally creating a token for each destruction. -/
+/-- Deal arcane damage to two declared heroes. -/
+abbrev dealArcaneDamageToPair (first second : PlayerRef) (amount : Nat) : Prim :=
+  .arcaneDamageToMany (.pair first second amount)
+
+/-- Deal damage to surviving opponents, with an optional event to the controller. -/
+abbrev dealArcaneDamageToOpponents (amount : Nat) (includeController : Bool := false) : Prim :=
+  .arcaneDamageToMany (.opponents amount includeController)
+
+/-- Destroy a hero's arsenal and optionally create a token for each destroyed card. -/
 abbrev destroyArsenal (p : PlayerRef) (tokenPerCard : Option CardId := none) : Prim :=
   .destroyCards p (.arsenal tokenPerCard)
 
@@ -2355,8 +2379,8 @@ mutual
 
 /-- Whether resolving this effect can deal arcane damage from its source. -/
 def Effect.hasArcaneDamage : Effect → Bool
-  | .prim (.dealDamage .arcane _ _) | .prim (.dealArcaneDamageToPair _ _ _)
-  | .prim (.dealArcaneDamageToOpponents _ _) | .prim (.revealDeckTop (.damageAndBanish _ _ _))
+  | .prim (.dealDamage .arcane _ _) | .prim (.arcaneDamageToMany _)
+  | .prim (.revealDeckTop (.damageAndBanish _ _ _))
   | .prim (.revealActionPairsForArcane _ _)
   | .prim (.dealDamageToLiving .arcane _ _ _) => true
   | .prim (.banishGraveyardActionsForArcane amount _) => decide (0 < amount)

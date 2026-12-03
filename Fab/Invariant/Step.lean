@@ -1565,6 +1565,45 @@ private theorem applyArcaneBatchLosses_preserves {s : GameState} (hwf : s.WF) (h
     StepPreserves s (applyArcaneBatchLosses s batch) :=
   sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
 
+private theorem applyArcaneLivingLosses_preserves (batch : ArcaneDamageBatch) {s : GameState}
+    (damages : List PreparedLivingArcaneDamage) (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) :
+    StepPreserves s (applyArcaneLivingLosses batch s damages).1 := by
+  induction damages generalizing s with
+  | nil => exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+  | cons damage rest ih =>
+    simp only [applyArcaneLivingLosses]
+    split
+    · exact ih hwf hok hrb
+    · rename_i controller life _
+      let update := settleLivingDamage life damage.amount damage.shield
+      let hit := updateSingleObject s damage.target update
+      have stable := updateSingleObject_meta s damage.target update
+      have samePhys : hit.physIds.Perm s.physIds := by
+        change (updateSingleObject s damage.target update).physIds.Perm s.physIds
+        rw [updateSingleObject_physIds s damage.target (fun obj => by simp [update])]
+      have hhit : StepPreserves s hit :=
+        ⟨updateSingleObject_wf hwf damage.target update,
+          updateSingleObject_ownerOk hok damage.target (fun obj => by simp [update]),
+          GameState.RollbackOk.preserve hrb stable.1 stable.2 samePhys, samePhys, stable.1⟩
+      split
+      · exact hhit.trans (ih hhit.wf hhit.ownerOk hhit.rollbackOk)
+      · let recorded := { hit with arcaneDamageThisTurn := {
+          controller := batch.controller, source := batch.source, target := damage.controller,
+          amount := damage.amount, permanentTarget := some damage.target } :: hit.arcaneDamageThisTurn }
+        have hrecorded : StepPreserves hit recorded :=
+          sameBoard_preserves hhit.wf hhit.ownerOk hhit.rollbackOk rfl rfl rfl rfl rfl
+        exact hhit.trans (hrecorded.trans (ih hrecorded.wf hrecorded.ownerOk hrecorded.rollbackOk))
+
+private theorem applyArcaneBatch_preserves {s : GameState} (batch : ArcaneDamageBatch)
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) :
+    StepPreserves s (applyArcaneBatch s batch).1 := by
+  let prepared := prepareLivingArcaneDamage s batch
+  let ready := { s with activeReplacements := prepared.1 }
+  have hready : StepPreserves s ready := sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+  have hliving := applyArcaneLivingLosses_preserves batch prepared.2 hready.wf hready.ownerOk hready.rollbackOk
+  exact hready.trans (hliving.trans
+    (applyArcaneBatchLosses_preserves hliving.wf hliving.ownerOk hliving.rollbackOk batch))
+
 set_option maxHeartbeats 1000000 in
 private theorem finishArcaneBatch_preserves {s : GameState} {p : PlayerId}
     {result : ReplacementState} {batch : ArcaneDamageBatch} {rest : List Frame}
@@ -1586,17 +1625,16 @@ private theorem finishArcaneBatch_preserves {s : GameState} {p : PlayerId}
   let prepared := queueRuleEventTriggers preparedBoard preventionEvents (before := some s)
   split
   · let completed := { batch with settled := (p, remainingDamage result.event) :: batch.settled }
-    let losses := applyArcaneBatchLosses prepared completed
+    let losses := (applyArcaneBatch prepared completed).1
     have hlosses : StepPreserves s losses := hprepared.trans
-      (applyArcaneBatchLosses_preserves hprepared.wf hprepared.ownerOk hprepared.rollbackOk completed)
+      (applyArcaneBatch_preserves completed hprepared.wf hprepared.ownerOk hprepared.rollbackOk)
     let damaged := checkHeroDefeat losses
     obtain ⟨hconfig, hrollback⟩ := checkHeroDefeat_config_rollback losses
     have hphys : damaged.physIds.Perm losses.physIds := by simp [damaged, checkHeroDefeat_physIds]
     have hdamaged : StepPreserves s damaged := hlosses.trans
       ⟨checkHeroDefeat_wf hlosses.wf, checkHeroDefeat_ownerOk hlosses.ownerOk,
         GameState.RollbackOk.preserve hlosses.rollbackOk hconfig hrollback hphys, hphys, hconfig⟩
-    let events := completed.settled.reverse.filterMap fun (target, amount) =>
-      if amount == 0 then none else some (Event.damageDealt target .arcane amount)
+    let events := (applyArcaneBatch prepared completed).2
     have hQueued := queueRuleEventTriggers_preserves hdamaged.wf hdamaged.ownerOk hdamaged.rollbackOk events
       (before := some prepared) (source := some (batch.controller, batch.source))
     exact hdamaged.trans (hQueued.trans (pending_preserves hQueued.wf hQueued.ownerOk hQueued.rollbackOk _))

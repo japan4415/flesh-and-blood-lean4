@@ -125,7 +125,19 @@ def ReplacementEffect.isMandatory (e : ReplacementEffect) : Bool :=
   | .wardPrevent _ => true
   | _ => !e.optional
 
-/-- Arcane damage to multiple heroes whose life totals change together (CR 4.5.3a). -/
+/-- Prepared arcane damage and the counter shield, if any, used by a living arena target. -/
+structure PreparedLivingArcaneDamage where
+  /-- The exact living object whose life will change. -/
+  target : ObjId
+  /-- The target's controller when the damage was prepared. -/
+  controller : PlayerId
+  /-- Final damage after replacement effects. -/
+  amount : Nat
+  /-- Counter to remove from the target if it spent a shield. -/
+  shield : Option CounterKind := none
+deriving DecidableEq, Repr
+
+/-- Arcane damage to multiple living recipients whose life totals change together (CR 4.5.4a). -/
 structure ArcaneDamageBatch where
   /-- Player controlling the effect that initiated the batch. -/
   controller : PlayerId
@@ -135,6 +147,10 @@ structure ArcaneDamageBatch where
   remaining : List (PlayerId × Nat)
   /-- Final damage amounts waiting for simultaneous application. -/
   settled : List (PlayerId × Nat) := []
+  /-- Living targets to prepare after the hero's replacement choices. -/
+  livingRemaining : List (ObjId × Nat) := []
+  /-- Living targets prepared before the hero's replacement choices. -/
+  livingSettled : List PreparedLivingArcaneDamage := []
 deriving DecidableEq, Repr
 
 /-- State threaded through the 4-stage replacement pipeline (CR 6.4-6.5). -/

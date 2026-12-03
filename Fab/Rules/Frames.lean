@@ -1393,20 +1393,44 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
     .choosePermanentCost p layerId fromArsenal modeIdx cost (count + 1) candidates []
   | _ => .playPayCost p layerId fromArsenal modeIdx cost
 
+/-- A required hero followed by a bounded selection of living targets they control. -/
+def heroAndLivingPlaySpec? : List TargetSpec → Option TargetSpec
+  | [{ kind := .hero, filter := filter, minCount := 1, maxCount := some 1 },
+     spec@{ kind := .livingCard false, minCount := 0, maxCount := some _, .. }] =>
+    if filter == .any then some spec else none
+  | _ => none
+
 /-- Legal candidates for a hero declared before paying for a card (CR 5.1.4a). -/
 def cardPlayHeroChoices (s : GameState) (p : PlayerId) (layerId : ObjId)
     (modeIdx : Option Nat) : List PlayerId :=
   let targets := ((s.cardDefOf? layerId).map (cardPlayTargets · modeIdx)).getD []
-  if targets == [{ kind := .opposingHero }] then s.turnOrder.filter (· != p) else s.turnOrder
+  if targets == [{ kind := .opposingHero }] then s.turnOrder.filter (· != p)
+  else if (heroAndLivingPlaySpec? targets).isSome then s.turnOrder.filter (fun hero => s.lifeOf hero > 0)
+  else s.turnOrder
 
 /-- Select target declaration or cost payment after any required mode has been chosen (CR 5.1.4a). -/
 def cardPlayTargetFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
     (modeIdx : Option Nat) (cost : AssetCost) : Frame :=
   let pay := cardPaymentFrame s p layerId fromArsenal modeIdx cost
+  let chooseLiving (eligible : List ObjId) (maximum : Nat) :=
+    if maximum == 0 || eligible.isEmpty then pay else
+    let selection : DeckSearchChoice := {
+      destination := .player p .permanent, reveal := false, mayFail := true, shuffleAfter := false
+      searchesDeck := false, declarePlayTargets := some {
+        zone := .livingArena, layer := layerId, fromArsenal, modeIndex := modeIdx, cost } }
+    .chooseShuffleCards p maximum eligible [] false (some selection)
   match s.cardDefOf? layerId with
   | none => pay
   | some card =>
     let targets := cardPlayTargets card modeIdx
+    if let some spec := heroAndLivingPlaySpec? targets then
+      match (s.layerMeta.get? layerId.n).bind (·.heroTarget) with
+      | none => .choosePlayHero p layerId fromArsenal modeIdx cost
+      | some owner =>
+        let eligible := (livingTargetChoices s p spec).filter fun id =>
+          (livingPermanent? s id).any (·.1 == owner)
+        chooseLiving eligible (spec.maxCount.getD 0)
+    else
     match targets, cardPlayObjectChoices s p card modeIdx, cardWeaponTargetChoices s p card with
     | [{ kind := .cardInZone .controller .graveyard, minCount := 0, maxCount := some maximum, filter }], _, _ =>
       let graveyard := Zone.player p .graveyard
@@ -1417,20 +1441,14 @@ def cardPlayTargetFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromAr
           searchesDeck := false, declarePlayTargets := some { layer := layerId, fromArsenal, modeIndex := modeIdx, cost } }
       .chooseShuffleCards p maximum eligible [] false (some selection)
     | [spec@{ kind := .livingCard _, minCount := 0, maxCount := some maximum, .. }], _, _ =>
-      let eligible := livingTargetChoices s p spec
-      if maximum == 0 || eligible.isEmpty then pay else
-      let selection : DeckSearchChoice := {
-        destination := .player p .permanent, reveal := false, mayFail := true, shuffleAfter := false
-        searchesDeck := false, declarePlayTargets := some {
-          zone := .livingArena, layer := layerId, fromArsenal, modeIndex := modeIdx, cost } }
-      .chooseShuffleCards p maximum eligible [] false (some selection)
+      chooseLiving (livingTargetChoices s p spec) maximum
     | _, some targets, _ => .choosePlayObject p layerId fromArsenal modeIdx cost targets
     | _, none, some weapons => .choosePlayWeapon p layerId fromArsenal modeIdx cost weapons
     | _, none, none =>
       let body := cardResolveEffect card modeIdx
       let needsPair := targets == [{ kind := .hero }, { kind := .hero }] &&
         match body with
-        | .prim (.dealArcaneDamageToPair (.ownerOfSlot 0) (.ownerOfSlot 1) _) => true
+        | .prim (.arcaneDamageToMany (.pair (.ownerOfSlot 0) (.ownerOfSlot 1) _)) => true
         | _ => false
       let needsSingle := (targets == [{ kind := .hero }] || targets == [{ kind := .opposingHero }]) &&
         (body.bindHeroTarget p).isSome
@@ -1582,7 +1600,7 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
           | _ => none
         (bindLivingCardTarget target hero effect).getD .nop
     else match effect, info.heroTarget, info.secondHeroTarget with
-    | .prim (.dealArcaneDamageToPair (.ownerOfSlot 0) (.ownerOfSlot 1) amount), some first, some second =>
+    | .prim (.arcaneDamageToMany (.pair (.ownerOfSlot 0) (.ownerOfSlot 1) amount)), some first, some second =>
       .prim (.dealArcaneDamageToPair (.seated first) (.seated second) amount)
     | _, target, _ => (target.bind effect.bindHeroTarget).getD effect
 
@@ -3677,9 +3695,8 @@ def finishArcaneBatch (s : GameState) (p : PlayerId) (result : ReplacementState)
   let prepared := queueRuleEventTriggers prepared preventionEvents (before := some s)
   let batch := { batch with settled := (p, remainingDamage result.event) :: batch.settled }
   if batch.remaining.isEmpty then
-    let events := batch.settled.reverse.filterMap fun (target, amount) =>
-      if amount == 0 then none else some (.damageDealt target .arcane amount)
-    let damaged := checkHeroDefeat (applyArcaneBatchLosses prepared batch)
+    let (losses, events) := applyArcaneBatch prepared batch
+    let damaged := checkHeroDefeat losses
     let queued := queueRuleEventTriggers damaged events (before := some prepared)
       (source := some (batch.controller, batch.source))
     ({ queued with pending := if damaged.result.isSome then [] else rest }, preventionEvents ++ events)
@@ -6589,9 +6606,11 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let needSecond := targets == [{ kind := .hero }, { kind := .hero }] && info.heroTarget.isNone
       let declared := if info.heroTarget.isNone then { info with heroTarget := some hero }
         else { info with secondHeroTarget := some hero }
+      let recorded := { s with layerMeta := s.layerMeta.insert layerId.n declared }
       let next : Frame := if needSecond then .choosePlayHero p layerId fromArsenal modeIdx cost
+        else if (heroAndLivingPlaySpec? targets).isSome then cardPlayTargetFrame recorded p layerId fromArsenal modeIdx cost
         else cardPaymentFrame s p layerId fromArsenal modeIdx cost
-      some ({ s with layerMeta := s.layerMeta.insert layerId.n declared, pending := next :: rest },
+      some ({ recorded with pending := next :: rest },
         [.targetedHero layerId hero])
     else
       none

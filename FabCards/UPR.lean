@@ -347,6 +347,23 @@ def UPR_177_Y : CardDef := { readTheRipples UPR_177_Y_meta 2 with status := .ful
 /-- Read the Ripples, blue. -/
 def UPR_178_B : CardDef := { readTheRipples UPR_178_B_meta 1 with status := .full }
 
+/-- Singe deals arcane damage to one hero and a bounded selection of their Allies. -/
+def singe (base : CardDef) (maximum : Nat) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .hero },
+      { kind := .livingCard false, filter := { subtypes := [.ally] }, minCount := 0, maxCount := some maximum }]
+    body := .prim (.arcaneDamageToMany (.declaredHeroAndAllies 1)) })
+
+/-- Singe, red. -/
+def UPR_179_R : CardDef := { singe UPR_179_R_meta 3 with status := .full }
+
+/-- Singe, yellow. -/
+def UPR_180_Y : CardDef := { singe UPR_180_Y_meta 2 with status := .full }
+
+/-- Singe, blue. -/
+def UPR_181_B : CardDef := { singe UPR_181_B_meta 1 with status := .full }
+
+
 /-- Trade In, red. -/
 def UPR_212_R : CardDef := { tradeIn UPR_212_R_meta with status := .full }
 
@@ -1106,7 +1123,7 @@ def overrides : List CardDef :=
   UPR_218_R, UPR_219_Y, UPR_220_B,
   UPR_046, UPR_063_R, UPR_064_Y, UPR_065_B, UPR_069_R, UPR_070_Y, UPR_071_B,
   UPR_089_R, UPR_101_R, UPR_194_R, UPR_195_Y, UPR_196_B,
-   UPR_182, UPR_176_R, UPR_177_Y, UPR_178_B, UPR_212_R, UPR_213_Y, UPR_214_B, UPR_042, UPR_066_R, UPR_067_Y, UPR_068_B,
+   UPR_182, UPR_176_R, UPR_177_Y, UPR_178_B, UPR_179_R, UPR_180_Y, UPR_181_B, UPR_212_R, UPR_213_Y, UPR_214_B, UPR_042, UPR_066_R, UPR_067_Y, UPR_068_B,
    UPR_072_R, UPR_073_Y, UPR_074_B,
    UPR_078_R, UPR_079_Y, UPR_080_B,
    UPR_127_R, UPR_128_Y, UPR_129_B,
