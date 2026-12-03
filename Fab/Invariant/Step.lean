@@ -608,7 +608,7 @@ private theorem payActivationCards_preserves {s s' : GameState} {p : PlayerId}
         exact paymentOk.trans (queueRuleEventTriggers_preserves hw ho paymentOk.rollbackOk paid.2
           (before := some s))
 
-set_option maxHeartbeats 2000000 in
+set_option maxHeartbeats 4000000 in
 private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {payment : ActivationPayment} {rest : List Frame} {es : List Event}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
@@ -622,22 +622,9 @@ private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
   have hand := payActivationCards_preserves hwf hok hrb hhand
   have first := hand.trans (payActivationSource_preserves hand.wf hand.ownerOk hand.rollbackOk hsource)
   have hc := first.trans (payActivationPermanents_preserves first.wf first.ownerOk first.rollbackOk hpay)
-  let newUses := payment.extraBowUse.toList.map fun (grant, index) => (payment.source, grant, index)
-  let cannon := (s.characteristics payment.source).any (·.subtypes.contains .cannon)
-  let paid := {
-    committed with
-    heroAbilityActivatedThisTurn := if (s.characteristics payment.source).any (·.types.contains .hero) then
-      insertUnique p committed.heroAbilityActivatedThisTurn else committed.heroAbilityActivatedThisTurn
-    extraBowActivationsUsed := newUses ++ committed.extraBowActivationsUsed
-    cannonActivatedThisTurn := if cannon then insertUnique p committed.cannonActivatedThisTurn
-      else committed.cannonActivatedThisTurn }
+  let paid := recordPaidActivationUse s committed p payment
   have hp : StepPreserves s paid :=
     hc.trans (sameBoard_preserves hc.wf hc.ownerOk hc.rollbackOk rfl rfl rfl rfl rfl)
-  let isAttackProxy := (paid.obj? layerId).any fun layer =>
-    match layer.kind with
-    | .attackProxy _ _ => true
-    | _ => false
-  let info := paid.layerMeta.getD layerId.n { controller := p }
   let uses := if payment.tracksTurnUsage then (payment.source, payment.index) :: paid.activatedThisTurn
     else paid.activatedThisTurn
   let base := { paid with activatedThisTurn := uses }
@@ -645,18 +632,10 @@ private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
     sameBoard_preserves hp.wf hp.ownerOk hp.rollbackOk rfl rfl rfl rfl rfl
   have ha := finishPaidPlay_preserves_board hb.wf hb.ownerOk p layerId false none (dropPendingClose rest)
   have hi := finishPaidPlay_preserves_board hp.wf hp.ownerOk p layerId false none rest
-  change (if isAttackProxy && info.triggerEffect == some (.prim .allyAttack) then
-      let attack := finishPaidPlay base p layerId false none (dropPendingClose rest)
-      if info.goAgain then
-        let announced := attack.layerMeta.getD layerId.n { controller := p }
-        let metadata := { announced with attackKeywords := insertUnique .goAgain announced.attackKeywords }
-        { attack with layerMeta := attack.layerMeta.insert layerId.n metadata }
-      else attack
-    else if isAttackProxy then finishPaidPlay paid p layerId false none rest
-    else _) = s' at h
+  change finalizePaidActivation s sourcePaid paid p layerId payment rest = s' at h
+  simp only [finalizePaidActivation] at h
   split at h
-  · dsimp only at h
-    split at h
+  · split at h
     · subst s'
       exact hp.trans (hb.trans (ha.trans
         (sameBoard_preserves ha.wf ha.ownerOk ha.rollbackOk rfl rfl rfl rfl rfl)))
@@ -666,8 +645,12 @@ private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
     · subst s'
       exact hp.trans hi
     · subst s'
-      exact ⟨GameState.WF.congr hp.wf rfl rfl rfl rfl,
-        GameState.OwnerOk.congr hp.ownerOk rfl rfl, GameState.RollbackOk.of_none rfl, hp.physIds, hp.config⟩
+      let candidates := paidActivationTriggers paid p (some payment.source) (s.objectFace? payment.source)
+      have queued := queueCardTriggers_preserves hp.wf hp.ownerOk hp.rollbackOk candidates
+      exact hp.trans (queued.trans ⟨
+        GameState.WF.congr queued.wf rfl rfl rfl rfl,
+        GameState.OwnerOk.congr queued.ownerOk rfl rfl, GameState.RollbackOk.of_none rfl,
+        List.Perm.refl _, rfl⟩)
 
 private theorem startActivation_preserves {s s' : GameState} {p : PlayerId}
     {source : ObjId} {index : Nat} {target secondTarget : Option ObjId} {rest : List Frame} {es : List Event}
