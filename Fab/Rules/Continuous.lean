@@ -260,6 +260,12 @@ inductive EffectOp where
   | addArcaneDamageFromSource (amount : Nat)
   /-- Replace each arcane damage event from the attached layer with a larger one. -/
   | replaceArcaneDamageFromSource (amount : Nat)
+  /-- Pending Conduit-style effect that binds to the next played arcane damage card. -/
+  | nextArcaneCardDestroysFrozenArsenal
+  /-- This exact card has a trigger to destroy the damaged hero's frozen arsenal. -/
+  | destroyFrozenArsenalOnArcaneDamage
+  /-- This exact card's arcane damage cannot be increased. -/
+  | denyArcaneDamageIncreases
   /-- Replace each matching damage event with a larger one. -/
   | addDamageFromMatching (amount : Nat) (kind : Option DamageKind) (attacksOnly : Bool)
   /-- Stage 7: set base power `{p}` to `v` (CR 6.3.2g). -/
@@ -341,7 +347,8 @@ def EffectOp.stage : EffectOp → EffectStage
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _
-  | .replaceArcaneDamageFromSource _ | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
+  | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
+  | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .suppressPhantasm => .stage6Ability
   | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .stage8ModNumeric
   | .setBasePower _ | .scaleBasePower _ _ | .halveBasePowerRoundedUp
@@ -371,7 +378,8 @@ def EffectOp.subStage : EffectOp → SubStage
   | .addPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _
   | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
   | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ _
-  | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .addDamageFromMatching _ _ _
+  | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
+  | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _
   | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .add
   | .loseKeyword _ | .suppressPhantasm | .loseAllAbilities | .subPower _ | .subDefense _ | .subCostRes _ => .sub
@@ -422,7 +430,8 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _
-  | .replaceArcaneDamageFromSource _ | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
+  | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
+  | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .nextWagerPower _ _ _ | .wagerTokenBonus _ => c
   | .loseKeyword kw => { c with keywords := c.keywords.filter (· != kw) }
   | .suppressPhantasm => { c with keywords := c.keywords.filter (· != .phantasm) }

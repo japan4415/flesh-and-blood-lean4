@@ -1964,12 +1964,27 @@ where
       supertypes := lki.supertypes, keywords := lki.keywords, power := lki.power
       defense := lki.defense, color := lki.color }
 
+/-- Check the exact card tracked by a restriction on increasing its arcane damage. -/
+def sourceArcaneIncreasesDenied (s : GameState) (source : ObjId) : Bool :=
+  s.activeEffects.any fun effect =>
+    effect.target == .playTrackedCard source && effect.op == .denyArcaneDamageIncreases &&
+      !effect.waitsForNextTurn
+
+/-- Replacement actions excluded when the source's arcane damage cannot be increased. -/
+def ReplacementAction.increasesDamage : ReplacementAction → Bool
+  | .modifyDamage delta => decide (0 < delta)
+  | .ampDamage _ | .increaseCardArcaneDamage _ _ => true
+  | _ => false
+
 /-- Construct the event-specific replacements supplied by turn effects or active attacks. -/
 def withMatchingDamageReplacements (s : GameState) (kind : DamageKind)
     (origin : Option (PlayerId × ObjId)) (base : List ReplacementEffect) : List ReplacementEffect :=
   match origin with
   | none => base
   | some (controller, source) =>
+    if kind == .arcane && sourceArcaneIncreasesDenied s source then
+      base.filter (!·.action.increasesDamage)
+    else
     let qualifies (restriction : Option DamageKind) (attacksOnly : Bool) :=
       restriction.all (· == kind) && (!attacksOnly || s.isAttackDamageSource source)
     let ongoing := s.activeEffects.filterMap fun effect => do
@@ -2671,7 +2686,7 @@ def matchingRevealedPair (s : GameState) (first second : CardFilter) : List ObjI
 
 /-- Add bonuses bound to this damage source before applying prevention (CR 6.4). -/
 def modifiedDamageAmount (s : GameState) (source : ObjId) (kind : DamageKind) (amount : Nat) : Nat :=
-  if kind != .arcane || amount == 0 then amount else
+  if kind != .arcane || amount == 0 || sourceArcaneIncreasesDenied s source then amount else
     s.activeEffects.foldl (fun total effect =>
       match effect.target, effect.op with
       | .obj object, .addArcaneDamageFromSource additional =>
@@ -9586,6 +9601,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         match clampNonNeg (evalNumExpr s ctrl env amount (some src)) with
         | 0 => none
         | bonus + 1 => some (.addToNextArcaneCard (bonus + 1) filter consumeWithoutArcane)
+      | .nextArcaneCardDestroysFrozenArsenal => some .nextArcaneCardDestroysFrozenArsenal
+      | .denyArcaneDamageIncreases => some .denyArcaneDamageIncreases
       | .nextCardAsInstant filter bonus => some (.nextCardAsInstant filter bonus)
       | .addDamageFromMatching amount kind attacksOnly => some (.addDamageFromMatching amount kind attacksOnly)
       | .addArcaneDamageFromMatching amount =>
@@ -9729,7 +9746,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .addCostRes _
         | .player player, .discountPlayAttackingInfectedHero _ _
         | .player player, .onlyPlayFromArsenal => .player (evalPlayerRef s ctrl player)
+        | .obj ref, .denyArcaneDamageIncreases =>
+          (evalObjRef src ref).map EffectTarget.playTrackedCard |>.getD (.objects [])
         | .player player, .addToNextEphemeralCreation _
+        | .player player, .nextArcaneCardDestroysFrozenArsenal
         | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _ _ _
         | .player player, .nextCardAsInstant _ _ | .player player, .nextNonAttackActionGoAgain
         | .player player, .nextActionGoAgain | .player player, .cardTypePlayGoAgain _

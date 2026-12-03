@@ -2797,16 +2797,24 @@ def PendingTrigger.bindDefendingHero (trigger : PendingTrigger) (p : PlayerId) :
                  modes := trigger.modes.map (·.bindDefendingHero p) }
 
 /-- Collect damage triggers from the source, preserving the recipient when it was a hero. -/
-def sourceDamageTriggers (s : GameState) (hero : Option PlayerId) (amount : Nat) (source : ObjId) :
-    List (PendingTrigger × Bool) :=
+def sourceDamageTriggers (s : GameState) (hero : Option PlayerId) (amount : Nat) (source : ObjId)
+    (kind : DamageKind := .physical) : List (PendingTrigger × Bool) :=
   if !(s.locate source).any (fun zone => zone == .stack || (activationArenaZones s).contains zone) ||
       !(s.obj? source).any (fun obj => !obj.faceDown) then [] else
   match s.characteristics source with
   | some chars =>
     if chars.abilitiesLost then [] else
     let link := s.combat.bind fun chain => chain.links.find? (·.attack == some source)
+    let frozenArsenalTriggers := if kind != .arcane then [] else
+      hero.toList.flatMap fun recipient =>
+        s.activeEffects.filterMap fun effect =>
+          if effect.target == .playTrackedCard source && effect.op == .destroyFrozenArsenalOnArcaneDamage &&
+              !effect.waitsForNextTurn then
+            some (Ability.triggered (.onDealDamage 1 true) false none none {
+              body := .prim (.destroyFrozenArsenal (.seated recipient)) })
+          else none
     let abilities := ((s.objectFace? source).map (·.abilities)).getD [] ++
-      ((link.map (·.grantedAbilities)).getD [])
+      ((link.map (·.grantedAbilities)).getD []) ++ frozenArsenalTriggers
     (matchingCardTriggers s source chars.controller false abilities (damageRecipient := hero)
       fun trigger condition =>
         (match trigger with
@@ -3168,7 +3176,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
         trigger == .onWinClashRevealing && condition.all (evalCondition s winner source false)
       triggered.map fun (trigger, once) =>
         (trigger.bindDefendingHero opponent, once)
-    | .damageDealt p _ amount =>
+    | .damageDealt p kind amount =>
       if amount > 0 && s.result.isNone then
         installedCardTriggers s p (· == .onControllerDamaged) ++
           damageParticipantTriggers s (source.map Prod.fst) (some p) ++ ownTurnLifeLossTriggers s p amount ++
@@ -3176,7 +3184,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
             let abilitySource := match (prior.obj? id).map Object.kind with
               | some (.attackProxy weapon _) => weapon
               | _ => id
-            sourceDamageTriggers prior (some p) amount abilitySource ++
+            sourceDamageTriggers prior (some p) amount abilitySource kind ++
               controlledDamageTriggers s controller p amount (some id) ++
               (if prior.isAttackDamageSource id then heroDamagedByAttackTriggers prior p else []))
       else []
@@ -4139,6 +4147,10 @@ def settleNextArcaneCardEffects (effects : List ContinuousEffect) (p : PlayerId)
       if effect.controller == p && player == p && !effect.waitsForNextTurn && cardFaceMatches filter face then
         if dealsArcane then some { effect with target := .obj source, op := .addArcaneDamageFromSource amount }
         else if consumeWithoutArcane then none else some effect
+      else some effect
+    | .player player, .nextArcaneCardDestroysFrozenArsenal =>
+      if effect.controller == p && player == p && !effect.waitsForNextTurn && dealsArcane then
+        some { effect with target := .playTrackedCard source, op := .destroyFrozenArsenalOnArcaneDamage }
       else some effect
     | _, _ => some effect
 
