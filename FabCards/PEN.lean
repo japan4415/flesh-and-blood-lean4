@@ -1213,6 +1213,10 @@ def PEN_286_Y : CardDef :=
       .static_ (some .lessLifeThanEachOpponent) .self_ (.addPowerPerControlledPermanent suspense 1) ]
     with status := .full }
 
+/-- Frost Spike creates Frostbite in one exposed armor slot of any hero. -/
+def PEN_226_B : CardDef := { WTR.draftCard PEN_226_B_meta [] (some {
+  body := .prim (.equipmentOperation (.createFrostbiteAt .chooseAny)) }) with status := .full }
+
 /-- Crown of Frozen Thoughts freezes the attacking hero until their next turn starts. -/
 def PEN_227 : CardDef :=
   { WTR.draftCard PEN_227_meta [.triggered .onDefend false none none {
@@ -1444,7 +1448,7 @@ def penCards : List CardDef :=
   PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_050_B, PEN_063_B, PEN_064_R, PEN_065_R, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_287, PEN_288, PEN_316, PEN_317,
-  PEN_227, PEN_299,
+  PEN_226_B, PEN_227, PEN_299,
   PEN_242_Y, PEN_267_B, PEN_285_B, PEN_286_Y,
   PEN_294_R, PEN_295_Y, PEN_296_B,
   PEN_234_R, PEN_235_Y, PEN_236_B,

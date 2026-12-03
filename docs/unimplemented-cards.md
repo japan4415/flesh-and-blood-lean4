@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **530 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **527 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -361,7 +361,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
 | `BDD_001` | BDD001 | Bravo, Flattering Showman | `todo` |
-| `MPG_000` | MPG000 | Jarl Vetreiði | `todo` |
 | `MPG_009` | MPG009 | Hoarding of Denial | `todo` |
 | `MPG_113` | MPG113 | Base of the Mountain | `todo` |
 | `SMP_001` | SMP001 | Bolfar, Bear Hands | `todo` |
@@ -515,7 +514,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_190_B` | PEN190 | Deep Recesses of Existence | `todo` |
 | `PEN_218_R` | PEN218 | Doubling Season | `todo` |
 | `PEN_225_B` | PEN225 | Monolith of Galcia | `todo` |
-| `PEN_226_B` | PEN226 | Frost Spike | `todo` |
 | `PEN_229_B` | PEN229 | Channel Iceloch Glaze | `todo` |
 | `PEN_230_B` | PEN230 | Channel Galcia's Cradle | `todo` |
 | `PEN_249_R` | PEN249 | Haboob | `todo` |
@@ -631,5 +629,4 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `IAR_256_Y` | IAR256 | Head Banging Chorus | `todo` |
 | `IAR_257_Y` | IAR257 | Channel Stormgarden | `todo` |
 | `IAR_259_Y` | IAR259 | Chains of Consecration | `todo` |
-| `IAR_260_B` | IAR260 | Ice Aged Oak | `todo` |
 | `IAR_262_B` | IAR262 | Hoodwink | `todo` |

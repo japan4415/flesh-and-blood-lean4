@@ -2926,6 +2926,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
       filter (reward.bindDefendingHero p) onlyIfMatching
   | .prim (.destroyItemsForDamage .defendingHero selected confirmed) =>
     .prim (.destroyItemsForDamage (.seated p) selected confirmed)
+  | .prim (.equipmentOperation (.createFrostbiteAt (.eachOf .defendingHero) selected)) =>
+    .prim (.equipmentOperation (.createFrostbiteAt (.eachOf (.seated p)) selected))
   | .prim (.destroyOneArsenal .defendingHero filter reward) =>
     .prim (.destroyOneArsenal (.seated p) filter reward)
   | .prim (.chooseArsenalToTurnFaceUp .defendingHero mayDecline selected) =>
