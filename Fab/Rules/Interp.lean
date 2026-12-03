@@ -4270,6 +4270,16 @@ def heroEffectOrder (s : GameState) (controller : PlayerId) (includeController :
   (rotateTurnOrderFrom s.turnOrder controller).filter fun player =>
     decide (0 < s.lifeOf player) && (includeController || player != controller)
 
+/-- Eligible cards and their original zone for a compulsory group arsenal load. -/
+def groupArsenalLoadChoices (s : GameState) (player : PlayerId) (instruction : GroupArsenalLoad) :
+    Zone × List ObjId :=
+  let source := Zone.player player (match instruction with | .attackFromGraveyard => .graveyard | .deckTop _ => .deck)
+  let choices := if !s.hasArsenalSpace player then [] else match instruction with
+    | .attackFromGraveyard => (s.zone source).filter (fun id =>
+      (s.obj? id).any (!·.faceDown) && (s.objectFace? id).any (cardFaceMatches .attackAction))
+    | .deckTop _ => (s.zone source).take 1
+  (source, choices)
+
 /-- Freeze the chosen objects independently through the start of the controller's next turn. -/
 def freezeObjects (s : GameState) (ctrl : PlayerId) (source : ObjId) (objects : List ObjId)
     (expiresOn : Option PlayerId := none) : GameState :=
@@ -6250,6 +6260,40 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
             [.run ally.controller src false env [.prim (.createToken .controller token cost)]]
       | _ => []
     (s1, events, reward)
+  | .arsenalEffect .eachHeroLoadsHand =>
+    let order := heroEffectOrder s (s.active.getD ctrl)
+    let loads := order.map fun player => Effect.prim (.putRequiredHandArsenal (.seated player) .any none true)
+    (s, [], [.run ctrl src false env loads])
+  | .arsenalEffect (.loadForEachHero instruction remaining loaded) =>
+    let order := remaining.getD (heroEffectOrder s (s.active.getD ctrl))
+    let available := order.dropWhile fun player => (groupArsenalLoadChoices s player instruction).2.isEmpty
+    let frames := match available with
+      | [] =>
+        let effects := match instruction with
+          | .deckTop (some minimum) =>
+            if minimum ≤ loaded.length then [.grant .self_ (.grantKeyword .goAgain) .thisChainLink] else []
+          | _ => loaded.reverse.map fun player => Effect.prim (.discardChoice (.seated player) .any (.const 1))
+        [Frame.run ctrl src false env effects]
+      | player :: rest =>
+        let choices := (groupArsenalLoadChoices s player instruction).2.map fun id =>
+          Effect.prim (.arsenalEffect (.loadSelectedForHero instruction player id rest loaded))
+        match choices with
+        | [only] => [Frame.run ctrl src false env [only]]
+        | _ => [Frame.chooseModal ctrl src false env choices (some player)]
+    (s, [], frames)
+  | .arsenalEffect (.loadSelectedForHero instruction player card remaining loaded) =>
+    let (source, eligible) := groupArsenalLoadChoices s player instruction
+    let resume (loaded : List PlayerId) :=
+      Frame.run ctrl src false env [.prim (.arsenalEffect (.loadForEachHero instruction (some remaining) loaded))]
+    let destination := Zone.player player .arsenal
+    if !eligible.contains card then (s, [], [resume loaded]) else
+    match moveObj s card destination .top true with
+    | none => (s, [], [resume loaded])
+    | some (after, id) =>
+      let shown := match instruction with
+        | .attackFromGraveyard => (s.cardDefOf? card).toList.map fun face => Event.madePublic player card face.id
+        | .deckTop _ => []
+      (after, shown ++ [.moved card id source destination], [resume (player :: loaded)])
   | .arsenalEffect (.banishToLoadNextTurn filter bonus) =>
     let candidates := (s.zone (.player ctrl .hand)).filter fun id =>
       (s.objectFace? id).any (cardFaceMatches filter)
@@ -8307,6 +8351,16 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | arsenalEffect effect =>
     cases effect with
+    | loadSelectedForHero instruction player card _ _ =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · rename_i moved id hmove
+          exact ⟨moveObj_wf hwf hmove, moveObj_ownerOk hwf hok hmove,
+            moveObj_physIds hwf hmove, moveObj_config_rollback hmove⟩
     | scheduleBanishmentLoad card _ =>
       unfold execPrim
       dsimp only
@@ -9519,6 +9573,16 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
   | arsenalEffect effect =>
     cases effect with
+    | loadSelectedForHero instruction player card _ _ =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · split
+        · exact ⟨rfl, rfl, id⟩
+        · rename_i moved id hmove
+          have h := moveObj_ttr_core hmove
+          exact ⟨h.1, h.2.1, fun result => h.2.2 ▸ result⟩
     | scheduleBanishmentLoad _ _ =>
       unfold execPrim
       dsimp only

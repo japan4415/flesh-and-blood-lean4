@@ -184,6 +184,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .arsenalEffect (.scheduleBanishmentLoad ..) | .arsenalEffect (.loadFromBanishment ..) => false
   | .arsenalEffect (.addAim arrow) => arrow.isNone
   | .arsenalEffect (.banishWithDeckTop owner choice) => owner.wfBool numSlots && choice.isNone
+  | .arsenalEffect (.loadForEachHero _ remaining loaded) => remaining.isNone && loaded.isEmpty
+  | .arsenalEffect (.loadSelectedForHero ..) => false
   | .arsenalEffect _ => true
   | .concealSourceInGraveyard => true
   | .tapCards (.heroOrPermanent p _ selected) =>

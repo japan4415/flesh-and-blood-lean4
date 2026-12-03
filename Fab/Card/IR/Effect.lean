@@ -877,6 +877,14 @@ inductive ArsenalEntryBonus where
   | keyword (keyword : KeywordInst)
 deriving DecidableEq, Repr
 
+/-- Instructions that load one card for each hero and count actual arsenal entries. -/
+inductive GroupArsenalLoad where
+  /-- Put one attack action card from each hero's graveyard into their arsenal, then discard for successful loads. -/
+  | attackFromGraveyard
+  /-- Load each hero's deck top. Discard for successful loads unless a Go Again threshold is supplied. -/
+  | deckTop (goAgain : Option Nat := none)
+deriving DecidableEq, Repr
+
 /-- Instructions for cards in the arsenal or entering the arsenal. -/
 inductive ArsenalEffect where
   /-- The controller may turn a face-down arrow face up and add an aim counter. -/
@@ -901,6 +909,14 @@ inductive ArsenalEffect where
   | scheduleBanishmentLoad (card : ObjId) (bonus : ArsenalEntryBonus)
   /-- Put a tracked public banished card face up into arsenal if there is space. -/
   | loadFromBanishment (card : ObjId) (concealments : Nat) (bonus : ArsenalEntryBonus)
+  /-- Each hero must put one card from their hand into an empty arsenal, face down. -/
+  | eachHeroLoadsHand
+  /-- Each hero loads a card in turn order, recording who actually received one. -/
+  | loadForEachHero (instruction : GroupArsenalLoad) (remaining : Option (List PlayerId) := none)
+      (loaded : List PlayerId := [])
+  /-- Commit one public graveyard choice or forced top-deck move and continue loading. -/
+  | loadSelectedForHero (instruction : GroupArsenalLoad) (player : PlayerId) (card : ObjId)
+      (remaining loaded : List PlayerId)
 deriving DecidableEq, Repr
 
 /-- Follow-up after successfully pitching the top card of a deck. -/
