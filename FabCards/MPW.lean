@@ -604,8 +604,27 @@ def MPW_144_R : CardDef :=
       .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) } ]
     with status := .full }
 
-/-- Mastery Pack Warrior cards with native behavior. -/
-def overrides : List CardDef := [
+/-- Squire's Bracers strengthen the next attack by the exact sword that just hit. -/
+def DDD_005 : CardDef :=
+  let boost := Effect.grant (.nextAttackWithWeapon .triggerAttackSource) (.addPower (.const 2)) .thisTurn
+  { WTR.draftCard DDD_005_meta [
+      .triggered (.onControlledWeaponAttackHitMatching swordAttack) false none none {
+        body := .may (.destroyThen .self_ boost) .nop } ]
+    with status := .full }
+
+/-- Prepare a stronger sword attack with an on-hit effect against Warrior equipment at zero defense. -/
+def MPW_068_R : CardDef :=
+  let sword := ModScope.nextAttack swordAttack
+  let warrior := Condition.activeDefenderSupertype (.class_ .warrior)
+  let filter : CardFilter := { types := [.equipment], exactDefense := some 0 }
+  let destroy := Effect.destroyPermanentChoice .controller filter false .nop .nop (some .defendingHero)
+  { WTR.draftCard MPW_068_R_meta [] (some { body := .seqL [
+      .grant sword (.addPower (.const 4)) .thisTurn,
+      .grant sword (.grantTrigger .onHitHero (some warrior) destroy) .thisTurn ] })
+    with status := .full }
+
+/-- Implemented Mastery Pack Warrior card rules. -/
+def overrides : List CardDef := [DDD_005, MPW_068_R,
   MPW_013, MPW_046_B, MPW_047_B, MPW_144_R,
   MPW_009, MPW_063_Y,
   MPW_036_B,

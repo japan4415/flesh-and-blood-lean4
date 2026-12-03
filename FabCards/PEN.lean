@@ -1411,11 +1411,20 @@ def PEN_156_Y : CardDef :=
         body := .prim .allyAttack },
       .static_ none .self_ (.grantSpellvoid (.whileUntapped 2)) ] with status := .full }
 
-/-- Logical cards first printed in Compendium of Rathe. -/
+/-- Rend Flesh lets every sword hit on a hero spend a power counter for life loss this turn. -/
+def PEN_050_B : CardDef :=
+  let sword : CardFilter := { types := [.weapon], subtypes := [.sword] }
+  let spend := Effect.prim (.removeWeaponCounter .triggerAttackSource .plusOnePower
+    (optional := true) (onPayment := some (.defendingHero, .loseLife 2)))
+  { WTR.draftCard PEN_050_B_meta [] (some {
+      body := .onAttackHitThisTurn { filter := sword, hitsHero := true, once := false } spend })
+    with status := .full }
+
+/-- Logical cards introduced with Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
-  PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_064_R, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
+  PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_050_B, PEN_064_R, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_287, PEN_288, PEN_316, PEN_317,
   PEN_227, PEN_299,

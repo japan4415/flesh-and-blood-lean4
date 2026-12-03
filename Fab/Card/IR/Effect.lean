@@ -338,6 +338,8 @@ inductive Trigger where
   | onWeaponAttackHit
   /-- A controlled weapon matching this filter hit during the Damage Step. -/
   | onControlledWeaponHitMatching (filter : CardFilter)
+  /-- A weapon attack made by the controller hit, matching the source weapon. -/
+  | onControlledWeaponAttackHitMatching (filter : CardFilter)
   /-- An attack of the given subtype controlled by the ability's controller hit. -/
   | onAttackHitWithSubtype (subtype : Subtype)
   /-- A matching weapon attack gains the indicated keyword. -/
@@ -602,6 +604,8 @@ inductive ModScope where
   | nextTargetedWeaponAttack
   /-- The next attack with the weapon that is the source of this effect. -/
   | nextSourceWeaponAttack
+  /-- The next attack with this exact weapon, including one bound by a hit trigger. -/
+  | nextAttackWithWeapon (weapon : ObjRef)
 deriving DecidableEq, Repr
 
 /-- The outcome applied to the winner of a wager (CR 8.5.46). -/
@@ -1269,6 +1273,8 @@ inductive WeaponCounterReward where
   | destroyAura
   /-- The affected hero discards a card. -/
   | discardCard
+  /-- The affected hero loses life without taking damage. -/
+  | loseLife (amount : Nat)
 deriving DecidableEq, Repr
 
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/

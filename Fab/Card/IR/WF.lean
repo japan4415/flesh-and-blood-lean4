@@ -63,7 +63,7 @@ def Condition.wfBool (numSlots : Nat) : Condition → Bool
 /-- Check whether a `ModScope` stays within `numSlots` target slots and bound variables `env`. -/
 def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .self_ | .triggerAttackSource | .playedCard | .sourceWeaponAttacks | .nextSourceWeaponAttack => true
-  | .obj ref => ref.wfBool numSlots env
+  | .obj ref | .nextAttackWithWeapon ref => ref.wfBool numSlots env
   | .paidAttack _ => false
   | .targetedWeaponAttacks | .nextTargetedWeaponAttack => decide (0 < numSlots)
   | .nextCardPlayed _ | .nextAttackCardFromArsenal _ => true
