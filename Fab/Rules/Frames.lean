@@ -536,6 +536,8 @@ def hasBanishedPlayPermission (s : GameState) (p : PlayerId) (id : ObjId)
           s.opposingSoulNonempty p
         | .static_ (some .sourceBanishedFromHandThisTurn) .self_ .playableFromBanished =>
           (s.obj? id).any (·.banishedFromHandOnTurn == some s.turn)
+        | .static_ (some .sourceBoostBanishedThisTurn) .self_ .playableFromBanished =>
+          s.boostBanishedThisTurn.any (fun (banished, _) => banished == id)
         | _ => false
   let granted := s.activeEffects.any fun effect =>
     effect.controller == p && effect.target == .obj id && !effect.waitsForNextTurn &&

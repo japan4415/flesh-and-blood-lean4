@@ -638,6 +638,8 @@ inductive Condition where
   | faceUpArsenalCardMatches (filter : CardFilter)
   /-- This exact object entered banishment from hand during this turn. -/
   | sourceBanishedFromHandThisTurn
+  /-- This exact object entered banishment when the controller paid Boost this turn. -/
+  | sourceBoostBanishedThisTurn
   /-- The source has made an attack on the open combat chain. -/
   | sourceAttackedOnThisChain
   /-- The source has at least the given effective defense. -/

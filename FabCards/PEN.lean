@@ -14,6 +14,7 @@ public import FabCards.ARC
 public import FabCards.MST
 public import FabCards.HVY
 public import FabCards.TCC
+public import FabCards.EVO
 public import FabCards.ROS
 
 @[expose] public section
@@ -324,6 +325,22 @@ def PEN_283_Y : CardDef := { hyperInflation PEN_283_Y_meta with status := .full 
 
 /-- Hyper Inflation, blue. -/
 def PEN_284_B : CardDef := { hyperInflation PEN_284_B_meta with status := .full }
+
+/-- Ghost Protocol: Mainframe can be played after its own Boost banishment and counts equipped Evos. -/
+def PEN_063_B : CardDef :=
+  { WTR.draftCard PEN_063_B_meta [
+      .static_ (some .sourceBoostBanishedThisTurn) .self_ .playableFromBanished,
+      .static_ none .self_ (.addPower (.equippedCount .controller TCC.equippedEvo)) ]
+    with status := .full }
+
+/-- Speed Demon gains power with a live Hyper Driver and creates one when it scrapped a Driver. -/
+def PEN_065_R : CardDef :=
+  let scrapped := Condition.and_ .scrappedForPlay (.banishedForPlayMatches { nameIn := ["Hyper Driver"] } 1)
+  let driver := Effect.prim (.createToken .controller EVO.EVO_234.id 1 [(.steam, 2)])
+  { WTR.draftCard PEN_065_R_meta [
+      .static_ (some (.and_ .sourceAttacking DYN.controlsHyperDriver)) .self_ (.addPower (.const 1)),
+      .triggered .onAttack false none none { body := .ifThen scrapped driver .nop } ]
+    with status := .full }
 
 /-- Heavy Metal Hardcore reads actual Evo cards banished for Boost across the turn. -/
 def heavyMetalHardcore (base : CardDef) : CardDef :=
@@ -1424,7 +1441,7 @@ def PEN_050_B : CardDef :=
 def penCards : List CardDef :=
   let overrides := [
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
-  PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_050_B, PEN_064_R, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
+  PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_050_B, PEN_063_B, PEN_064_R, PEN_065_R, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_287, PEN_288, PEN_316, PEN_317,
   PEN_227, PEN_299,
