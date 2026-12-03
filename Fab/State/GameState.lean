@@ -2686,7 +2686,13 @@ def linkAttackNames (s : GameState) (link : ChainLink) : List String :=
   let fallback := if link.attackLki.names.isEmpty then [link.attackLki.name] else link.attackLki.names
   (((link.attackSource.or link.attack).bind s.characteristics).map DerivedChars.allNames).getD fallback
 
-/-- Whether an arena source forbids using the indicated card by name (CR 2.7.5, 6.2.2a). -/
+/-- Whether any public card in a graveyard shares one of these nonempty names. -/
+def graveyardSharesCardName (s : GameState) (player : PlayerId) (names : List String) : Bool :=
+  let names := (names.filter (!·.isEmpty)).map String.toLower
+  (s.faceUpGraveyardContents player).any fun id =>
+    (s.characteristics id).any fun chars => chars.allNames.any (fun name => names.contains name.toLower)
+
+/-- Whether a current effect forbids using the indicated card by name (CR 2.7.5, 6.2.2a). -/
 def isCardNameRestricted (s : GameState) (id : ObjId) (declaration : Option MeldMode := none)
     (forPlay : Bool := false) (fromHand : Bool := false) (forPitch : Bool := false)
     (announcing : Option PlayerId := none) : Bool :=
@@ -2708,6 +2714,12 @@ def isCardNameRestricted (s : GameState) (id : ObjId) (declaration : Option Meld
         | .playerThroughNextTurn (.seated hero) => forPlay && announcing == some hero
         | .playerThroughNextTurn _ => false
       applies && names.any (fun exposedName => exposedName.toLower == name.toLower)
+    | .cantPlayGraveyardNamedDefenseReaction =>
+      forPlay && !effect.waitsForNextTurn &&
+        (s.characteristics id).any (·.types.contains .defenseReaction) &&
+        match announcing, effect.target with
+        | some player, .player affected => player == affected && s.graveyardSharesCardName player names
+        | _, _ => false
     | _ => false
 
 /-- Check the affected player’s base-cost restriction for playing and pitching. -/

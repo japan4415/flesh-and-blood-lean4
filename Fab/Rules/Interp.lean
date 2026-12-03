@@ -11287,6 +11287,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .extraBowActivations count => some (.extraBowActivations count)
       | .cantCreateDiseaseTokens => some .cantCreateDiseaseTokens
       | .cantReceiveOpposingTokens => some .cantReceiveOpposingTokens
+      | .cantPlayGraveyardNamedDefenseReaction =>
+        match scope with
+        | .player _ => some .cantPlayGraveyardNamedDefenseReaction
+        | _ => none
       | .onlyPlayFromArsenal =>
         match scope with
         | .player _ => some .onlyPlayFromArsenal
@@ -11465,7 +11469,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .discountPlayAttackingInfectedHero _ _
         | .player player, .discountNextAttackTargetingHeroName _ _
         | .player player, .onlyPlayFromArsenal | .player player, .onlyPlayWithSupertype _
-        | .player player, .forbidOpponentWeaponAttacks => .player (evalPlayerRef s ctrl player)
+        | .player player, .forbidOpponentWeaponAttacks
+        | .player player, .cantPlayGraveyardNamedDefenseReaction => .player (evalPlayerRef s ctrl player)
         | .obj ref, .denyArcaneDamageIncreases =>
           (evalObjRef src ref).map EffectTarget.playTrackedCard |>.getD (.objects [])
         | .player player, .addToNextEphemeralCreation _ | .player player, .extraNextSharpen _

@@ -2456,6 +2456,8 @@ inductive ContinuousMod where
   | cantGainOwnedCardGoAgain
   /-- The affected player cannot pitch or play cards with the given base resource cost. -/
   | cantPitchOrPlayBaseCost (cost : Nat)
+  /-- Prohibit playing defense reactions sharing a name with a card in the player's graveyard. -/
+  | cantPlayGraveyardNamedDefenseReaction
   /-- Equipment the affected player controls loses and cannot gain activated abilities. -/
   | disableEquipmentActivations
   /-- This arena card grants another arsenal zone while its controller has a face-up arsenal card. -/
@@ -2634,6 +2636,8 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) (slot : Nat := 0) 
   match effect with
   | .prim op => (bindPrimitive op).map .prim
   | .seq effects => (effects.bindHeroTarget hero slot).map .seq
+  | .grant (.player (.ownerOfSlot index)) mod duration =>
+    if index == slot then some (.grant (.player (.seated hero)) mod duration) else none
   | .bindNumber bindVar value body => (body.bindHeroTarget hero slot).map (.bindNumber bindVar value)
   | .bindBanishTopCount (.ownerOfSlot index) count filter var body onlyIfMatched =>
     if index != slot then none else
