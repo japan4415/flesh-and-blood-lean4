@@ -38,7 +38,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr �
   | .handCount p | .controlledEquipment p | .equippedCount p _ => p.wfBool numSlots
   | .chainHits | .attackHitsOnChain | .weaponHitsOnChain _ | .weaponAttackHitsThisTurn
   | .chainBoostCount | .turnBoostCount | .pitchedMatchingCountThisTurn _ | .departedTokenCountThisTurn _
-  | .chainLinksWithSupertype _ | .otherMatchingChainCards _ | .controlledCardsNamed _ _ => true
+  | .chainLinksWithSupertype _ | .otherMatchingChainCards _ | .controlledCardsNamed _ _ | .clashWinsThisTurn _ => true
   | .allGraveyardsCountPlus _ _ => true
   | .subtractBanishedWithKeyword _ _ => true
   | .halfRoundDown v | .subtractBound _ v | .sourceArcaneDamageSince v => env.contains v
@@ -292,7 +292,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     p.wfBool numSlots && price.all (·.wfBool numSlots env hasX) && maximum.all (·.wfBool numSlots env hasX)
   | .putHandArsenal p _ _ _ | .putRequiredHandArsenal p _ _ _ | .returnArsenalToHand p => p.wfBool numSlots
   | .loadEmptyArsenals | .heaveToArsenal _ _ => true
-  | .searchDeckToTop p _ bound _ => p.wfBool numSlots && bound.all (·.wfBool numSlots env hasX)
+  | .searchDeckToTop p _ bound _ _ => p.wfBool numSlots && bound.all (·.wfBool numSlots env hasX)
   | .lookAtDeckTop player mode =>
     player.wfBool numSlots && match mode with
     | .pitchFromPrefix count _ _ => 0 < count

@@ -365,6 +365,8 @@ inductive NumExpr where
   | pitchedMatchingCountThisTurn (filter : CardFilter)
   /-- Arena departures during the current turn of tokens with this public name. -/
   | departedTokenCountThisTurn (name : String)
+  /-- Clashes won by the controller this turn, multiplied by this factor. -/
+  | clashWinsThisTurn (factor : Nat)
   /-- Count distinct defending cards still on the combat chain, optionally only those opponents control. -/
   | defendingCardsOnChain (opposingOnly : Bool := false)
   /-- Count cards in every pitch zone, multiplied by this factor. -/

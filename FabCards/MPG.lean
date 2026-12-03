@@ -17,6 +17,22 @@ def MPG_024_Y : CardDef := { WTR.draftCard MPG_024_Y_meta [] (some {
 def MPG_025_R : CardDef :=
   { HVY.defendAndClash MPG_025_R_meta .loserDiscards with status := .full }
 
+/-- Clash of Bravado lets the winner destroy one Aura controlled by the other hero. -/
+def MPG_015_Y : CardDef :=
+  { HVY.defendAndClash MPG_015_Y_meta .destroyLosersAura with status := .full }
+
+/-- Pec Perfect clashes once for every defending card, with the loser's top card at stake. -/
+def MPG_017_R : CardDef :=
+  { WTR.draftCard MPG_017_R_meta [.triggered .onEachDefendingCard false none none {
+      body := .prim (.clash .defendingHero .destroyLosersDeckTop) }] with status := .full }
+
+/-- Daily Grind grants defending attack actions a clash and destroys itself at the start of turn. -/
+def MPG_022_B : CardDef :=
+  { WTR.draftCard MPG_022_B_meta [
+      .static_ none (.allMatching .controller CardFilter.attackAction)
+        (.grantTrigger .onDefend none (.prim (.clash .attackingHero .destroyLosersDeckTop))),
+      .triggered .onStartOfTurn false none none { body := .prim (.destroy .self_) } ] with status := .full }
+
 /-- Only a Guardian attack triggers Clash of Mountains. -/
 def clashOfMountains (base : CardDef) : CardDef :=
   HVY.defendAndClash base (.winnerToken WTR.WTR_075.id) (.onDefendAttack (.attackSupertype (.class_ .guardian)))
@@ -298,7 +314,7 @@ def MPG_034_R : CardDef :=
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
-  BDD_008_R, MPG_028_R, MPG_032_R, MPG_034_R,
+  BDD_008_R, MPG_015_Y, MPG_017_R, MPG_022_B, MPG_028_R, MPG_032_R, MPG_034_R,
   MPG_004, MPG_018_R, MPG_020_B, MPG_027_R, MPG_030_Y,
   MPG_103_R, MPG_104_Y, MPG_105_B,
   MPG_021_B,

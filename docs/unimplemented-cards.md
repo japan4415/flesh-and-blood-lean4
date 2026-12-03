@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **634 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **628 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -199,7 +199,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_048` | HVY048 | Victor Goldmane | `todo` |
 | `HVY_053` | HVY053 | Gauntlets of Iron Will | `todo` |
 | `HVY_059_Y` | HVY059 | The Golden Son | `todo` |
-| `HVY_060_B` | HVY060 | Boast | `todo` |
 | `HVY_061_R` | HVY061 | Trounce | `todo` |
 | `HVY_090` | HVY090 | Kassai of the Golden Sand | `todo` |
 | `HVY_091` | HVY091 | Kassai | `todo` |
@@ -434,10 +433,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SMP_032` | SMP032 | Tremor of Anticipation | `todo` |
 | `MPG_013_B` | MPG013 | Ley Line of the Old Ones | `todo` |
 | `MPG_014_Y` | MPG014 | Break Stature | `todo` |
-| `MPG_015_Y` | MPG015 | Clash of Bravado | `todo` |
 | `MPG_016_B` | MPG016 | Headbutt | `todo` |
-| `MPG_017_R` | MPG017 | Pec Perfect | `todo` |
-| `MPG_022_B` | MPG022 | Daily Grind | `todo` |
 | `MPG_023_B` | MPG023 | Seismic Shelter | `todo` |
 | `MPG_026_R` | MPG026 | Blinding of the Old Ones | `todo` |
 | `MPG_029_Y` | MPG029 | Annexation of All Things Known | `todo` |
@@ -473,13 +469,11 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_076_Y` | SUP076 | Liar's Charm | `todo` |
 | `SUP_077_Y` | SUP077 | Truth or Trickery | `todo` |
 | `SUP_081_R` | SUP081 | Bully Tactics | `todo` |
-| `SUP_082_Y` | SUP082 | Fix the Match | `todo` |
 | `SUP_083_Y` | SUP083 | Battered, Beaten, and Broken | `todo` |
 | `SUP_087_B` | SUP087 | The Old Switcheroo | `todo` |
 | `SUP_089_R` | SUP089 | Fight Dirty | `todo` |
 | `SUP_093_B` | SUP093 | Overturn the Results | `todo` |
 | `SUP_094_Y` | SUP094 | Cheap Shot | `todo` |
-| `SUP_127_R` | SUP127 | Reckless Stampede | `todo` |
 | `SUP_129_Y` | SUP129 | Challenge the Alpha | `todo` |
 | `SUP_130_R` | SUP130 | Disturb the Peace | `todo` |
 | `SUP_133_Y` | SUP133 | Smash with Big Rock | `todo` |

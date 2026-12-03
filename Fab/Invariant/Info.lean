@@ -348,6 +348,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   tokensControlledThisTurn : s1.tokensControlledThisTurn = s2.tokensControlledThisTurn
   /-- Both states agree on public token departures this turn. -/
   tokensLeftArenaThisTurn : s1.tokensLeftArenaThisTurn = s2.tokensLeftArenaThisTurn
+  /-- Both states agree on public clash outcomes this turn. -/
+  clashesWonThisTurn : s1.clashesWonThisTurn = s2.clashesWonThisTurn
   /-- Both states agree on the shared macro and its visible counters. -/
   treasureIsland : s1.treasureIsland = s2.treasureIsland
   /-- Same public history of non-attack action plays this turn. -/
@@ -705,7 +707,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
       funext player filter
       simp only [GameState.pitchedMatchingCountThisTurn, h.pitchedCardFacesThisTurn]
     rw [hobj, (h.cardDef_face source).1, h.activeEffects, h.combat, h.visibleZones .combatChain rfl, hcount,
-      h.active, h.tokensLeftArenaThisTurn]
+      h.active, h.tokensLeftArenaThisTurn, h.clashesWonThisTurn]
   have hpower : s1.defendingAgainstPowerEffects id = s2.defendingAgainstPowerEffects id := by
     have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun source => (h.cardDef_face source).2)
@@ -2024,6 +2026,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
       dieResultsThisTurn := rfl,
       objectsCreatedThisTurn := rfl, tokensControlledThisTurn := rfl, tokensLeftArenaThisTurn := rfl,
+      clashesWonThisTurn := rfl,
       treasureIsland := rfl, playedFromBanishmentThisTurn := rfl,
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl, cardNamesPlayedThisTurn := rfl,
       nonAttackActionSupertypesThisTurn := rfl,
@@ -2149,6 +2152,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
       dieResultsThisTurn := rfl,
       objectsCreatedThisTurn := rfl, tokensControlledThisTurn := rfl, tokensLeftArenaThisTurn := rfl,
+      clashesWonThisTurn := rfl,
       treasureIsland := rfl, playedFromBanishmentThisTurn := rfl,
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl, cardNamesPlayedThisTurn := rfl,
       nonAttackActionSupertypesThisTurn := rfl,
