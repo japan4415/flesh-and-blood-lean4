@@ -414,6 +414,8 @@ structure BoardSnapshot where
   auraActivityThisTurn : List PlayerId := []
   /-- Public card and token creations by actor and card identity this turn. -/
   objectsCreatedThisTurn : List (PlayerId × CardId) := []
+  /-- Token identities controlled by each player at any point this turn. -/
+  tokensControlledThisTurn : List (PlayerId × CardId) := []
   /-- Public supertypes of cards when their announced play completed this turn. -/
   supertypesPlayedThisTurn : List (PlayerId × Supertype) := []
   /-- Paid non-attack action card layers by controller and effective supertype. -/
@@ -606,6 +608,8 @@ structure GameState where
   auraActivityThisTurn : List PlayerId := []
   /-- Public card and token creations by actor and card identity this turn. -/
   objectsCreatedThisTurn : List (PlayerId × CardId) := []
+  /-- Token identities controlled by each player at any point this turn. -/
+  tokensControlledThisTurn : List (PlayerId × CardId) := []
   /-- Public supertypes of cards when their announced play completed this turn. -/
   supertypesPlayedThisTurn : List (PlayerId × Supertype) := []
   /-- Paid non-attack action card layers by controller and effective supertype. -/
@@ -1159,6 +1163,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     cardNamesPlayedThisTurn := s.cardNamesPlayedThisTurn
     auraActivityThisTurn := s.auraActivityThisTurn
     objectsCreatedThisTurn := s.objectsCreatedThisTurn
+    tokensControlledThisTurn := s.tokensControlledThisTurn
     supertypesPlayedThisTurn := s.supertypesPlayedThisTurn
     nonAttackActionSupertypesThisTurn := s.nonAttackActionSupertypesThisTurn
     cardColorsPlayedThisTurn := s.cardColorsPlayedThisTurn
@@ -1248,6 +1253,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     cardNamesPlayedThisTurn := snap.cardNamesPlayedThisTurn
     auraActivityThisTurn := snap.auraActivityThisTurn
     objectsCreatedThisTurn := snap.objectsCreatedThisTurn
+    tokensControlledThisTurn := snap.tokensControlledThisTurn
     supertypesPlayedThisTurn := snap.supertypesPlayedThisTurn
     nonAttackActionSupertypesThisTurn := snap.nonAttackActionSupertypesThisTurn
     cardColorsPlayedThisTurn := snap.cardColorsPlayedThisTurn
@@ -2411,6 +2417,14 @@ def lifeAfterHeroCopy (s changed : GameState) (player : PlayerId) (hero : ObjId)
 def rolledDieResult (s : GameState) (p : PlayerId) (minimum maximum : Nat) : Bool :=
   s.dieResultsThisTurn.any fun (player, result) => player == p && decide (minimum ≤ result ∧ result ≤ maximum)
 
+/-- Capture token control before any start-of-turn effects remove or move tokens. -/
+def currentTokenControllers (s : GameState) : List (PlayerId × CardId) :=
+  ((activationArenaZones s).flatMap s.zone).filterMap fun id => do
+    let object ← s.obj? id
+    let .token token := object.kind | none
+    let chars ← s.characteristics id
+    return (chars.controller, token)
+
 /-- Start effects waiting for this player's next turn, before start-of-turn triggers (CR 4.2.2). -/
 def startTurnEffects (s : GameState) : GameState :=
   let expires := fun (e : ContinuousEffect) => e.duration == .untilStartOfNextTurn && s.active == some e.controller
@@ -2422,7 +2436,9 @@ def startTurnEffects (s : GameState) : GameState :=
     (s.active.bind fun p => (s.heroTargetObject? p).map (fun id =>
       s.heroLife.insert p.n (s.lifeAfterHeroCopy changed p id))).getD s.heroLife
     else s.heroLife
-  { changed with heroLife := life }
+  { changed with
+    heroLife := life
+    tokensControlledThisTurn := (currentTokenControllers changed).eraseDups }
 
 /-- Expire effects that finish with this turn, after the end-phase refill (CR 4.4.4). -/
 def finishTurnEffects (s : GameState) : GameState :=

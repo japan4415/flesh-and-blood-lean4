@@ -434,6 +434,8 @@ structure DeckSearchChoice where
   searchesDeck : Bool := true
   /-- Fixed number of cards to draw if the selected cards actually move. -/
   drawOnSelection : Nat := 0
+  /-- Defense reward bound to the source when a selected arsenal card is bottomed. -/
+  arsenalBottomDefense : Option (ObjId × Int) := none
   /-- Source and token to create only after a selected card actually changes zones. -/
   tokenOnSelection : Option (ObjId × CardId) := none
   /-- Controller and source of a draw triggered by this selection. -/
@@ -532,7 +534,7 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
     else if let some plan := choice.decomposing then
       selected.isEmpty || (selected.length == 3 && plan.canComplete selected [])
     else if let some reveal := choice.revealHandChoice then
-      selected.length == reveal.count
+      (choice.mayFail && selected.isEmpty) || selected.length == reveal.count
     else if let some count := choice.topSelection then
       selected.length == count
     else match choice.bottomSelection with

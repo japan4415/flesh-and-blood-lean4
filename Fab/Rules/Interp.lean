@@ -688,6 +688,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .controlledAuraDestroyedThisTurn =>
     s.destroyedCardsThisTurn.any fun (player, face) => player == ctrl && face.hasSubtype .aura
   | .createdObjectThisTurn card => s.objectsCreatedThisTurn.contains (ctrl, card)
+  | .controlledTokenThisTurn card => s.tokensControlledThisTurn.contains (ctrl, card)
   | .stoleGoldThisTurn => s.stoleGoldThisTurn.contains ctrl
   | .createdCardThisTurn => s.createdCardThisTurn ctrl
   | .playedSupertypeThisTurn supertype => s.supertypesPlayedThisTurn.contains (ctrl, supertype)
@@ -6015,6 +6016,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let next := if s.hasArsenalSpace ctrl then top.toList.map (fun id =>
       Frame.run ctrl src false env [.prim (.moveCard (.declared id) .arsenal .top false)]) else []
     (s, [], next)
+  | .arsenalEffect (.bottomFaceUpForDefense amount) =>
+    let cards := (s.zone (.player ctrl .arsenal)).filter fun id => (s.obj? id).any (!·.faceDown)
+    let selection : DeckSearchChoice := {
+      destination := .player ctrl .deck, reveal := false, mayFail := false,
+      shuffleAfter := false, searchesDeck := false, moveFaceDown := true,
+      bottomSelection := some (.moveToBottom 1), drawOnSelection := 1,
+      drawSource := some (ctrl, src), arsenalBottomDefense := some (src, amount) }
+    (s, [], if cards.isEmpty then [] else [.chooseShuffleCards ctrl 1 cards [] false (some selection)])
   | .arsenalEffect .bottomOneCard =>
     let bottom (id : ObjId) := Effect.prim (.moveCard (.declared id) .deck .bottom true)
     (s, [], arsenalCardChoice s ctrl ctrl src env bottom)
@@ -6393,18 +6402,25 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .revealHandSubset pref count allOffTurn followUp =>
     let player := evalPlayerRef s ctrl pref
     let hand := s.zone (.player player .hand)
-    let quantity := if allOffTurn && s.active.any (· != ctrl) then hand.length else min count hand.length
+    let optionalFilter := match followUp with
+      | .optionalTokenFromMatchingCard filter _ => some filter
+      | _ => none
+    let candidates := hand.filter fun id => optionalFilter.all fun filter =>
+      (s.objectFace? id).any (cardFaceMatches filter)
+    let quantity := if allOffTurn && s.active.any (· != ctrl) then candidates.length
+      else min count candidates.length
     let inspect := match followUp with
       | .discardMatchingAfterCannon _ _ => s.cannonActivatedThisTurn.contains ctrl
       | _ => false
     let selection : DeckSearchChoice := {
-      destination := .player player .hand, reveal := false, mayFail := false,
+      destination := .player player .hand, reveal := false, mayFail := optionalFilter.isSome,
       shuffleAfter := false, searchesDeck := false,
       viewedCards := if inspect then some hand else none
       revealHandChoice := some ⟨quantity, player, ctrl, src, followUp⟩ }
-    let next : List Frame := if quantity == 0 then [] else if quantity == hand.length && !inspect then
-      [.run ctrl src false env [.prim (.finishHandReveal player hand followUp)]]
-      else [.chooseShuffleCards (if inspect then ctrl else player) quantity hand [] false (some selection)]
+    let next : List Frame := if quantity == 0 then []
+      else if quantity == hand.length && !inspect && optionalFilter.isNone then
+        [.run ctrl src false env [.prim (.finishHandReveal player hand followUp)]]
+      else [.chooseShuffleCards (if inspect then ctrl else player) quantity candidates [] false (some selection)]
     (s, [], next)
   | .finishHandReveal owner chosen followUp =>
     let hand := s.zone (.player owner .hand)
@@ -6428,6 +6444,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
             else [effectDrawFrame ctrl src ctrl 1]
           else []
         | none => []
+      | .optionalTokenFromMatchingCard filter token =>
+        if cards.any (fun (_, card) => cardFaceMatches filter card.front) then
+          [.run ctrl src false env [.prim (.createToken .controller token 1)]]
+        else []
       | .discardMatchingAfterCannon filter token =>
         (cards.head?.filter fun (_, card) => cardFaceMatches filter card.front).toList.map fun (id, _) =>
           Frame.run ctrl src false env [.prim (.discardInspectedCard owner id false (some token))]

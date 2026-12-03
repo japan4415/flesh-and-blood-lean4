@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **845 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **835 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -498,10 +498,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPG_004` | MPG004 | Testament of Valahai | `todo` |
 | `MPG_009` | MPG009 | Hoarding of Denial | `todo` |
 | `MPG_113` | MPG113 | Base of the Mountain | `todo` |
-| `MPG_114` | MPG114 | Sunkwater Lookout | `todo` |
-| `MPG_115` | MPG115 | Sunkwater Exoshell | `todo` |
-| `MPG_116` | MPG116 | Sunkwater Pincers | `todo` |
-| `MPG_117` | MPG117 | Sunkwater Scalers | `todo` |
 | `SMP_001` | SMP001 | Bolfar, Bear Hands | `todo` |
 | `SMP_003` | SMP003 | Fightmaster Kox | `todo` |
 | `SMP_004` | SMP004 | Groundbreaker Crix | `todo` |
@@ -552,9 +548,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPG_031_Y` | MPG031 | Annexation of the Forge | `todo` |
 | `MPG_032_R` | MPG032 | Fault Line | `todo` |
 | `MPG_034_R` | MPG034 | Renounce Grandeur | `todo` |
-| `MPG_035_R` | MPG035 | Aftershock | `todo` |
-| `MPG_036_Y` | MPG036 | Aftershock | `todo` |
-| `MPG_037_B` | MPG037 | Aftershock | `todo` |
 | `MPG_045_B` | MPG045 | Promising Terrain | `todo` |
 | `MPG_046_B` | MPG046 | Tectonic Instability | `todo` |
 | `MPG_047_Y` | MPG047 | Clash of Heads | `todo` |
@@ -565,9 +558,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPG_103_R` | MPG103 | Geyser of Seismic Stirrings | `todo` |
 | `MPG_104_Y` | MPG104 | Geyser of Seismic Stirrings | `todo` |
 | `MPG_105_B` | MPG105 | Geyser of Seismic Stirrings | `todo` |
-| `MPG_109_R` | MPG109 | Crash and Bash | `todo` |
-| `MPG_110_Y` | MPG110 | Crash and Bash | `todo` |
-| `MPG_111_B` | MPG111 | Crash and Bash | `todo` |
 | `MPG_126_R` | MPG126 | Call for Backup | `todo` |
 | `MPG_127_B` | MPG127 | Captain of the Guard | `todo` |
 
