@@ -620,10 +620,18 @@ inductive ClashAward where
   | sourceDefenseOnWin (defense : Nat)
 deriving DecidableEq, Repr
 
-/-- Instructions for turning selected cards in a banished zone face down. -/
-structure BanishedConcealChoice where
-  /-- Whose banished zone provides the public cards. -/
-  target : PlayerRef
+/-- Public zones that can supply cards to turn face down. -/
+inductive PublicConcealScope where
+  /-- Face-up banished cards belonging to this player. -/
+  | banished (player : PlayerRef)
+  /-- Face-up cards in this graveyard, or in any graveyard when no player is specified. -/
+  | graveyard (player : Option PlayerRef)
+deriving DecidableEq, Repr
+
+/-- Instructions for turning a selection of public cards face down together. -/
+structure PublicConcealChoice where
+  /-- Which public zones provide the cards. -/
+  scope : PublicConcealScope
   /-- Characteristics required to choose a card. -/
   filter : CardFilter := .any
   /-- Maximum number of distinct objects to turn face down. -/
@@ -632,6 +640,14 @@ structure BanishedConcealChoice where
   optional : Bool := false
   /-- Create a token for each actually concealed card matching this additional filter. -/
   reward : Option (CardFilter × CardId) := none
+deriving DecidableEq, Repr
+
+/-- Stages of a public selection that turns the chosen cards face down. -/
+inductive PublicConcealment where
+  /-- Select eligible cards without modifying them. -/
+  | choose (choice : PublicConcealChoice) (selected : List ObjId := [])
+  /-- Turn the chosen cards face down and reward their previous properties. -/
+  | finish (choice : PublicConcealChoice) (selected : List ObjId)
 deriving DecidableEq, Repr
 
 /-- A granted window to play an object created in a banished zone (CR 5.1.1a). -/
@@ -877,10 +893,6 @@ deriving DecidableEq, Repr
 inductive BanishedCardEffect where
   /-- Turn face-up cards in the indicated hero's banished zone face down. -/
   | concealAll (player : PlayerRef)
-  /-- Choose face-up cards in the appropriate banished zone before turning them face down. -/
-  | chooseToConceal (choice : BanishedConcealChoice) (selected : List ObjId := [])
-  /-- Turn the chosen cards face down and create any reward from their previous properties. -/
-  | concealChosen (choice : BanishedConcealChoice) (selected : List ObjId)
   /-- Give a chosen face-up card in banishment power or Go Again until end of turn. -/
   | grant (filter : CardFilter) (bonus : BanishedCardBonus) (chosen : Option ObjId := none)
   /-- Look at one opponent's deck and let the controller play matching cards from their banishment. -/
@@ -1019,9 +1031,8 @@ inductive Prim where
   | banishedCardEffect (instruction : BanishedCardEffect)
   /-- Turn the exact source object of Watery Grave face-down if still in its owner's graveyard. -/
   | concealSourceInGraveyard
-  /-- Optionally turn a public graveyard card face down and reward a match with a token. -/
-  | concealGraveyardCard (p : PlayerRef) (filter : CardFilter) (token : CardId)
-      (selected : Option ObjId := none)
+  /-- Select one or more public cards to turn face down. -/
+  | concealPublicCards (instruction : PublicConcealment)
   /-- Choose a card in the player's banished zone and return it to its owner's graveyard. -/
   | recoverBanished (player : PlayerRef) (optional : Bool) (reward : BanishedRecoveryReward := .none)
   /-- Resolve the declared return and check the revealed card for a Zombie reward. -/

@@ -884,9 +884,25 @@ def PEN_241_R : CardDef :=
       (.may (.discardChosen .controller instant instant reward .nop) .nop) .nop }]
     with status := .full }
 
+/-- Tentacular Toll conceals chosen Ally cards simultaneously and creates one Gold for each. -/
+def tentacularToll (base : CardDef) (limit : Nat) : CardDef :=
+  WTR.draftCard base [] (some { body := .prim (.concealPublicCards (.choose {
+    scope := .graveyard (some .controller), filter := { subtypes := [.ally] },
+    limit, optional := true, reward := some (.any, DYN.DYN_243.id) })) })
+
+/-- Tentacular Toll, red. -/
+def PEN_162_R : CardDef := { tentacularToll PEN_162_R_meta 3 with status := .full }
+
+/-- Tentacular Toll, yellow. -/
+def PEN_163_Y : CardDef := { tentacularToll PEN_163_Y_meta 2 with status := .full }
+
+/-- Tentacular Toll, blue. -/
+def PEN_164_B : CardDef := { tentacularToll PEN_164_B_meta 1 with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_162_R, PEN_163_Y, PEN_164_B,
   PEN_100_R, PEN_101_Y, PEN_102_B, PEN_103_R, PEN_104_Y, PEN_105_B, PEN_241_R,
   PEN_255_R, PEN_256_R, PEN_257_R, PEN_258_R, PEN_259_R, PEN_260_R,
   PEN_269_B, PEN_270_B, PEN_271_B, PEN_273_B,

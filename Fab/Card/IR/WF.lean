@@ -173,14 +173,17 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .arsenalEffect (.banishWithDeckTop owner choice) => owner.wfBool numSlots && choice.isNone
   | .arsenalEffect _ => true
   | .concealSourceInGraveyard => true
-  | .concealGraveyardCard p _ _ selected | .tapHeroOrPermanent p _ selected =>
+  | .tapHeroOrPermanent p _ selected =>
     p.wfBool numSlots && selected.isNone
   | .destroyControlledRunechants | .putTopIntoArsenal => true
   | .destroyAllArsenals | .destroyRandomArenaItem => true
   | .destroyItemsForDamage p selected confirmed => p.wfBool numSlots && selected.isEmpty && !confirmed
-  | .banishedCardEffect (.chooseToConceal choice selected) =>
-    choice.target.wfBool numSlots && decide (0 < choice.limit) && selected.isEmpty
-  | .banishedCardEffect (.concealChosen _ _) => false
+  | .concealPublicCards (.choose choice selected) =>
+    let validScope := match choice.scope with
+      | .banished player => player.wfBool numSlots
+      | .graveyard player => player.all (·.wfBool numSlots)
+    validScope && decide (0 < choice.limit) && selected.isEmpty
+  | .concealPublicCards (.finish _ _) => false
   | .recoverBanished _ _ _ => true
   | .banishedCardEffect (.grant _ _ chosen) => chosen.isNone
   | .banishedCardEffect (.borrowFromOpponent _ chosen) => chosen.isNone

@@ -68,7 +68,9 @@ def SEA_130_R : CardDef :=
 /-- Turn a public graveyard card face down on a hit, rewarding yellow. -/
 def pilferTheWreck (base : CardDef) : CardDef :=
   { WTR.draftCard base [.triggered .onHitHero false none none {
-      body := .prim (.concealGraveyardCard .defendingHero { color := some .yellow } DYN.DYN_243.id) }] with
+      body := .prim (.concealPublicCards (.choose {
+        scope := .graveyard (some .defendingHero), optional := true,
+        reward := some ({ color := some .yellow }, DYN.DYN_243.id) })) }] with
     status := .full }
 
 /-- Pilfer the Wreck, red. -/
@@ -670,8 +672,30 @@ def SEA_088_Y : CardDef :=
     .ifThen (.faceUpArsenalCardMatches yellow) (.prim (.createToken .controller DYN.DYN_243.id 1)) .nop ] })
     with status := .full }
 
+/-- Turn a graveyard card face down and create Gold if it was yellow. -/
+def concealGraveyardForGold (optional : Bool) : Effect :=
+  .prim (.concealPublicCards (.choose {
+    scope := .graveyard none, optional, reward := some ({ color := some .yellow }, DYN.DYN_243.id) }))
+
+/-- Sunken Treasure can choose a public card from any graveyard when it defends. -/
+def SEA_133_B : CardDef :=
+  { WTR.draftCard SEA_133_B_meta [.triggered .onDefend false none none {
+    body := concealGraveyardForGold true }] with status := .full }
+
+/-- Sea Floor Salvage conceals a card from any graveyard if able. -/
+def SEA_146_B : CardDef :=
+  { WTR.draftCard SEA_146_B_meta [] (some { body := concealGraveyardForGold false }) with status := .full }
+
+/-- Scrub the Deck makes Gold if the destroyed top card was yellow. -/
+def SEA_147_B : CardDef :=
+  { WTR.draftCard SEA_147_B_meta [] (some {
+    targets := [{ kind := .hero }]
+    body := .destroyDeckTop (.ownerOfSlot 0) { color := some .yellow }
+      (.prim (.createToken .controller DYN.DYN_243.id 1)) }) with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_133_B, SEA_146_B, SEA_147_B,
   SEA_088_Y,
   SEA_021_B,
   SEA_084, SEA_206_R, SEA_207_Y, SEA_208_B,
