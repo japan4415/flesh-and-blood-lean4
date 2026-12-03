@@ -763,6 +763,10 @@ def cardDefenseOnLink (s : GameState) (link : ChainLink) (id : ObjId) : Int :=
       | .static_ condition .self_ (.modifyMatchingDefendersDefense filter amount) =>
         if cardFaceMatches filter card && condition.all (evalCondition s link.attacker attack link.playedFromArsenal) then
           delta + amount else delta
+      | .static_ condition .self_ (.modifyMatchingDefendersDefenseAtPower minimum filter amount) =>
+        if cardFaceMatches filter card && minimum ≤ linkAttackPower s link &&
+            condition.all (evalCondition s link.attacker attack link.playedFromArsenal) then
+          delta + amount else delta
       | _ => delta) weaponModifier
     base + modifier
   | _, _, _ => base

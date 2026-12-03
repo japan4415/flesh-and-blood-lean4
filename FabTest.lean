@@ -604,3 +604,5 @@ import FabTest.DiscardAndBladeEffects
 
 Test driver for `lake test`. Tests are checked at build time (`#guard`, `example ... := by decide`).
 -/
+
+import FabTest.TowerThresholds

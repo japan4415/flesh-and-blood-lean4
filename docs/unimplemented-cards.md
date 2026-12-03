@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **509 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **507 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -144,8 +144,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `TCC_011_R` | TCC011 | Apocalypse Automaton | `todo` |
 | `TCC_027` | TCC027 | Brevant, Civic Protector | `todo` |
 | `TCC_029` | TCC029 | Bastion of Duty | `todo` |
-| `TCC_034_R` | TCC034 | Colossal Bearing | `todo` |
-| `TCC_035_R` | TCC035 | Lay Down the Law | `todo` |
 | `TCC_048_B` | TCC048 | Chivalry | `todo` |
 | `TCC_088_R` | TCC088 | Mauling Qi | `todo` |
 

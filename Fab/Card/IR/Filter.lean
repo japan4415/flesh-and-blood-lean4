@@ -203,6 +203,8 @@ structure CardFilter where
   missingBaseDefense : Bool := false
   /-- Match an exact defense value, including zero, when one is specified. -/
   exactDefense : Option Int := none
+  /-- Maximum printed or effective defense (inclusive). -/
+  maxDefense : Option Int := none
   /-- Optional color strip filter. -/
   color : Option ColorStrip := none
   /-- Excluded color strips. An object without a color still matches. -/
