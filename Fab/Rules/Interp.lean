@@ -6823,6 +6823,19 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       id := s.nextTimestamp, source := src, controller := ctrl, target := .player ctrl
       op := .waiveBanishedZoneResources owner filter, duration := .thisTurn, timestamp := ⟨s.nextTimestamp⟩ }
     ({ s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }, [], [])
+  | .banishedCardEffect (.searchDeckForSameName duration names) =>
+    let deck := Zone.player ctrl .deck
+    let required := names.getD []
+    let candidates := (s.zone deck).filter fun id =>
+      (s.characteristics id).any fun card =>
+        let available := card.allNames.map CardFace.nameWords
+        !required.isEmpty && required.all (fun name => available.contains (CardFace.nameWords name))
+    let choice : DeckSearchChoice := {
+      destination := .player ctrl .banished, reveal := false, mayFail := true
+      playableDuration := some duration, banishingPlayer := some ctrl }
+    let next := if candidates.isEmpty then [.chanceShuffle deck]
+      else [.chooseShuffleCards ctrl 1 candidates [] false (some choice)]
+    (s, [], next)
   | .banishedCardEffect (.matchDeckTopInHand pref) =>
     let owner := evalPlayerRef s ctrl pref
     let (after, events) := banishManyObjs s ctrl false ((s.zone (.player owner .deck)).take 1)
@@ -9168,6 +9181,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       split <;> try split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | matchDeckTopInHand pref =>
       exact banishManyObjs_inv ctrl false ((s.zone (.player (evalPlayerRef s ctrl pref) .deck)).take 1) hwf hok
+    | searchDeckForSameName _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | grant _ _ _ | allowZonePlay _ _ => exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     | concealAll pref =>
@@ -10428,6 +10442,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banishedCardEffect instruction =>
     cases instruction with
+    | searchDeckForSameName _ _ => exact ⟨rfl, rfl, id⟩
     | grant _ _ _ | allowZonePlay _ _ => exact ⟨rfl, rfl, id⟩
     | matchDeckTopInHand pref =>
       have h := banishManyObjs_ttr ctrl false ((s.zone (.player (evalPlayerRef s ctrl pref) .deck)).take 1) s
