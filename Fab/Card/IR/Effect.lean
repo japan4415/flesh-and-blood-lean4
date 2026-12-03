@@ -1552,8 +1552,9 @@ inductive Prim where
   | increasePlayedArcaneDamage (layer : ObjId) (amount : Nat)
   /-- Multiply or divide the base power of the attack action card that caused this trigger. -/
   | scalePlayedAttackBasePower (layer : Option ObjId) (numerator denominator : Nat)
-  /-- Choose up to the given number of matching permanents and destroy them in one effect. -/
+  /-- Choose and destroy up to this many matching permanents, optionally creating a token for each. -/
   | choosePermanentsToDestroy (filter : CardFilter) (limit : NumExpr) (selected : List ObjId := [])
+      (createPerDestroyed : Option CardId := none)
   /-- Internal continuation adding to the selection of distinct opposing Diseases. -/
   | selectCure (award : CureAward) (selected : List ObjId)
   /-- Internal continuation that destroys the chosen Disease cards together. -/

@@ -332,7 +332,7 @@ private def smashChoices (state : GameState) : List ObjId :=
   match state.pending with
   | .chooseModal _ _ _ _ modes _ :: _ =>
     (modes.drop 1).filterMap fun mode => match mode with
-      | .prim (.choosePermanentsToDestroy _ (.const _) selected) => selected.getLast?
+      | .prim (.choosePermanentsToDestroy _ (.const _) selected _) => selected.getLast?
       | _ => none
   | _ => []
 
