@@ -4082,7 +4082,7 @@ private theorem performInvocationTransformation_inv {s s' : GameState} {player :
 
 /-- Whether a layer is eligible to have Go Again under active player restrictions (CR 8.3.5). -/
 def layerCanGainGoAgain (s : GameState) (id : ObjId) (p : PlayerId) : Bool :=
-  if (s.layerMeta.get? id.n).any (·.attackGoAgainForbidden) then false
+  if s.ownedCardGoAgainDenied id || (s.layerMeta.get? id.n).any (·.attackGoAgainForbidden) then false
   else if s.nonAttackActionGoAgainDenied && (s.obj? id).any (·.kind.isCard) &&
       (s.characteristics id).any (fun chars => chars.types.contains .action && !chars.subtypes.contains .attack) then false
   else if (s.afflictionModifiers p).contains .denyAttackGainedGoAgain &&
@@ -10885,6 +10885,7 @@ def actionPhaseRestriction? (scope : ModScope) (mod : ContinuousMod) : Option (P
   | .hero player, .cantDrawCards => some (player, .cantDrawCards)
   | .hero player, .cantGainLife => some (player, .cantGainLife)
   | .playerActionsAndAttacks player, .cantGainGoAgain => some (player, .cantGainGoAgain)
+  | .player player, .cantGainOwnedCardGoAgain => some (player, .cantGainOwnedCardGoAgain)
   | .playerActionsAndAttacks player, .cantGainAttackActionPower => some (player, .cantGainAttackActionPower)
   | .playerActionsAndAttacks player, .prohibitAttackActionBasePowerLE limit =>
     some (player, .prohibitAttackActionBasePowerLE limit)

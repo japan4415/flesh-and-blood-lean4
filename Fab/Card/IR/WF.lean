@@ -531,7 +531,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .loseAllAbilities | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations
   | .extraBowInstantActivation | .extraArsenalWithFaceUpCard => true
   | .extraBowActivations count => decide (0 < count)
-  | .cantGainGoAgain | .cantGainAttackActionPower | .cantGainOwnOrReactionPower | .forbidOpponentWeaponAttacks
+  | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantGainAttackActionPower | .cantGainOwnOrReactionPower | .forbidOpponentWeaponAttacks
   | .prohibitAttackActionBasePowerLE _
   | .limitActions _ | .limitNonAttackActionCards _ | .limitEachActionCardKind _ | .cantPitchColor _ => true
   | .cantDrawCards | .cantGainLife | .preventLifeGain _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantPlayFromBanished

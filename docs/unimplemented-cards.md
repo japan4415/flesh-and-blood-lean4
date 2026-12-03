@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **488 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **487 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -412,7 +412,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_094_Y` | SUP094 | Cheap Shot | `todo` |
 | `SUP_133_Y` | SUP133 | Smash with Big Rock | `todo` |
 | `SUP_134_Y` | SUP134 | Song of Sinew | `todo` |
-| `SUP_170_Y` | SUP170 | No Tall Tales | `todo` |
 | `SUP_215_R` | SUP215 | Cutting Retort | `todo` |
 | `SUP_216_B` | SUP216 | Overcrowded | `todo` |
 | `SUP_217_Y` | SUP217 | Kick the Hornet's Nest | `todo` |

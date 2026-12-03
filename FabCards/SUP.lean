@@ -897,6 +897,12 @@ def SUP_129_Y : CardDef :=
         body := .discardChosen .defendingHero .any WTR.power6Filter penalty .nop } ]
     with status := .full }
 
+/-- No Tall Tales restricts the hit hero's owned cards during their next action phase at Tower power. -/
+def SUP_170_Y : CardDef :=
+  { stagedAttack SUP_170_Y_meta (.onHitHeroAtPower 13)
+      (.grant (.player .defendingHero) .cantGainOwnedCardGoAgain .nextActionPhase)
+    with status := .full }
+
 /-- Cut a Long Story Short makes the hit hero discard their hand at Tower power. -/
 def SUP_172_Y : CardDef :=
   { stagedAttack SUP_172_Y_meta (.onHitHeroAtPower 13) (.prim (.discardHand .defendingHero))
@@ -1234,7 +1240,7 @@ def supCards : List CardDef :=
   SUP_254_R,
   SUP_025_B, SUP_088_B, SUP_142_R, SUP_181_R, SUP_182_Y, SUP_183_B, SUP_185_R, SUP_207_B, SUP_208_B, SUP_209_B,
   SUP_015_B, SUP_030_Y, SUP_031_R, SUP_032_B, SUP_035_B, SUP_097_B, SUP_210_R,
-  SUP_128_R, SUP_129_Y, SUP_172_Y, SUP_173_Y, SUP_174_Y, SUP_192_Y, SUP_193_Y, SUP_194_Y, SUP_246_Y,
+  SUP_128_R, SUP_129_Y, SUP_170_Y, SUP_172_Y, SUP_173_Y, SUP_174_Y, SUP_192_Y, SUP_193_Y, SUP_194_Y, SUP_246_Y,
   SUP_005_R, SUP_014_B, SUP_018, SUP_019_Y, SUP_024_R, SUP_061_Y, SUP_080, SUP_123_Y,
   SUP_055_B, SUP_117_B,
   SUP_039_Y, SUP_110_R,
