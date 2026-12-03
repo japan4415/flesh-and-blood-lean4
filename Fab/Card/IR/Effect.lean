@@ -392,6 +392,8 @@ inductive Trigger where
   | onDefendTogether (requirements : List DefendingCompanion)
   /-- At least one card in the same defense event matches the filter (CR 7.0.5e). -/
   | onDefendedBy (filter : CardFilter)
+  /-- At least one card from hand joined this attack's link in a single defense event. -/
+  | onDefendedFromHand
   /-- Trigger once for each matching defender newly added to this attack's link. -/
   | onEachDefendingCard (filter : CardFilter := .any)
   /-- A matching attack you control is defended by at least one card from hand in the same event. -/
@@ -1345,6 +1347,16 @@ inductive GraveyardDeckCostLimit where
   | resolvedPower (power : Nat)
 deriving DecidableEq, Repr
 
+/-- Recipient choice for creating one token per living hero. -/
+inductive HeroTokenRecipients where
+  /-- Give the token to all eligible heroes, optionally excluding the effect controller. -/
+  | all (includeController : Bool)
+  /-- The effect controller chooses any number of living heroes. -/
+  | chooseAny
+  /-- Continue collecting choices before creating tokens for the chosen heroes. -/
+  | choosing (remaining selected : List PlayerId)
+deriving DecidableEq, Repr
+
 /-- A life gain instruction or its one-use replacement. -/
 inductive LifeGainEffect where
   /-- Gain life after applying the next relevant replacement effect. -/
@@ -1820,8 +1832,8 @@ inductive Prim where
       (selected : Option ObjId := none)
   /-- Banish the controller's top card and give the source attack its banished card's base power. -/
   | banishTopForAttackPower (losePitch : Bool := false)
-  /-- Create the named token for each living hero, optionally skipping the controller. -/
-  | createTokenForEachHero (token : CardId) (includeController : Bool := true)
+  /-- Create the named token under each hero indicated by the recipient instruction. -/
+  | createTokensForHeroes (token : CardId) (recipients : HeroTokenRecipients)
   /-- Each living hero creates their own token (CR 1.9.2c). -/
   | eachHeroCreatesToken (token : CardId)
   /-- Each living hero draws one card, starting with the controller of the effect (CR 1.9.2c). -/
@@ -1961,6 +1973,10 @@ abbrev dealArcaneDamageToOpponents (amount : Nat) (includeController : Bool := f
 /-- Destroy a hero's arsenal and optionally create a token for each destroyed card. -/
 abbrev destroyArsenal (p : PlayerRef) (tokenPerCard : Option CardId := none) : Prim :=
   .destroyCards p (.arsenal tokenPerCard)
+
+/-- Create one token under each living hero's control. -/
+@[match_pattern] abbrev createTokenForEachHero (token : CardId) (includeController : Bool := true) : Prim :=
+  .createTokensForHeroes token (.all includeController)
 
 /-- Give the specified hero life (CR 8.5). -/
 @[match_pattern] abbrev gainLife (player : PlayerRef) (amount : NumExpr) : Prim :=
