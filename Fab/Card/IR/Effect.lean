@@ -720,6 +720,10 @@ inductive NamedCardModifier where
   | strengthenAttacks
   /-- Cards with the chosen name gain Illusionist until end of turn. -/
   | grantIllusionist
+  /-- The next attack action card played this turn gains the chosen name. -/
+  | nameNextAttackAction
+  /-- The source card gains the chosen name while it remains on the combat chain. -/
+  | nameSource
 deriving DecidableEq, Repr
 
 /-- Follow-up selected after the controller counts matching revealed cards. -/
@@ -841,6 +845,8 @@ inductive Prim where
   | nameCardForChain (name : Option String := none)
   /-- Name a card and apply the selected continuous effect to cards with that name. -/
   | modifyCardsByName (modifier : NamedCardModifier) (name : Option String := none)
+  /-- Give the source the names of a card chosen on the open combat chain. -/
+  | gainNamesFromChain
   /-- Name a card and banish its matches from all opposing graveyards. -/
   | banishNamedOpposingGraveyardCards (name : Option String := none)
   /-- Banish top cards through the first one that lacks the name chosen by this source. -/
@@ -1590,6 +1596,8 @@ inductive ContinuousMod where
   | addDefenseOnNextDefend (delta : NumExpr)
   /-- Set base defense, before defense counters and modifiers (CR 6.3.2g). -/
   | setBaseDefense (value : Int)
+  /-- Give the affected card additional names without replacing its other names. -/
+  | addNames (names : List String)
   /-- Modify a matching card's defense while it defends the source attack (CR 6.3.2h). -/
   | modifyMatchingDefendersDefense (filter : CardFilter) (delta : Int)
   /-- Modify the defense of cards defending matching attacks controlled by this source's controller. -/

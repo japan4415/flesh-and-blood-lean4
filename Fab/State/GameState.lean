@@ -1303,7 +1303,7 @@ def controlledAttackDefenderEffects (s : GameState) (arena : List ObjId) (id : O
       let face := s.withOwnedHeroClasses attack (s.propertyStaticFace obj printed attack)
       let live := evalCharacteristics s.activeEffects obj face attack
       some (live.controller, { face with
-        name := live.name, types := live.types, subtypes := live.subtypes, supertypes := live.supertypes
+        name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes, supertypes := live.supertypes
         keywords := live.keywords, power := live.power, defense := live.defense, cost := live.baseCost })
     match attacked with
     | none => []
@@ -1512,6 +1512,7 @@ def controlledGoldCount (s : GameState) (player : PlayerId) : Nat :=
       let live := evalCharacteristics s.activeEffects object face id
       live.controller == player && ({ face with
         name := live.name
+        splitNames := live.names
         abilities := if live.abilitiesLost then [] else face.abilities }).isGold
     | _, _ => false
 
@@ -2146,6 +2147,11 @@ def pitchPowerExceedsBase (s : GameState) (controller : PlayerId) (id : ObjId) :
     (s.zone (.player controller .pitch)).any fun pitched =>
       ((s.characteristics pitched).bind (·.power)).any (fun power => decide (base < power))
 
+/-- Read the attack's current names, or the captured names after its object leaves. -/
+def linkAttackNames (s : GameState) (link : ChainLink) : List String :=
+  let fallback := if link.attackLki.names.isEmpty then [link.attackLki.name] else link.attackLki.names
+  (((link.attackSource.or link.attack).bind s.characteristics).map DerivedChars.allNames).getD fallback
+
 /-- Whether an arena source forbids using the indicated card by name (CR 2.7.5, 6.2.2a). -/
 def isCardNameRestricted (s : GameState) (id : ObjId) (declaration : Option MeldMode := none)
     (forPlay : Bool := false) (fromHand : Bool := false) (forPitch : Bool := false)
@@ -2154,8 +2160,8 @@ def isCardNameRestricted (s : GameState) (id : ObjId) (declaration : Option Meld
   let names := match s.baseCardDefOf? id with
     | some card =>
       if card.splitRight.isSome then card.splitNames mode
-      else ((s.characteristics id).map DerivedChars.name).toList
-    | none => ((s.characteristics id).map DerivedChars.name).toList
+      else ((s.characteristics id).map DerivedChars.allNames).getD []
+    | none => ((s.characteristics id).map DerivedChars.allNames).getD []
   s.activeEffects.any fun effect =>
     match effect.op with
     | .restrictCardName name scope =>

@@ -721,9 +721,23 @@ def PEN_301_B : CardDef :=
     .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) }]
   { aura with front := { aura.front with instantTiming := some .higherLifeThanEachOpponent }, status := .full }
 
+/-- Become the Bottle gains the names of a public card selected on the combat chain. -/
+def becomeTheBottle (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none none { body := .prim .gainNamesFromChain }]
+
+/-- Become the Bottle, red. -/
+def PEN_037_R : CardDef := { becomeTheBottle PEN_037_R_meta with status := .full }
+
+/-- Become the Bottle, yellow. -/
+def PEN_038_Y : CardDef := { becomeTheBottle PEN_038_Y_meta with status := .full }
+
+/-- Become the Bottle, blue. -/
+def PEN_039_B : CardDef := { becomeTheBottle PEN_039_B_meta with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_037_R, PEN_038_Y, PEN_039_B,
   PEN_301_B,
   PEN_186_R, PEN_187_Y, PEN_188_B,
   PEN_089_R, PEN_090_Y, PEN_091_B, PEN_194_Y, PEN_195_R, PEN_196_Y, PEN_197_B,

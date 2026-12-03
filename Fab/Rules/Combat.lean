@@ -285,7 +285,7 @@ def linkDefenseConditionalGoAgain (s : GameState) (link : ChainLink) : Bool :=
         | .static_ (some (.defendedByMatching filter)) .self_ (.grantKeyword .goAgain) =>
           linkDefendedByMatching s link filter
         | .static_ (some (.prevChainLinkNamed name)) .self_ (.grantKeyword .goAgain) =>
-          (s.combat.bind (·.prevLinkOf? attack)).any (fun previous => previous.attackLki.name == name)
+          (s.combat.bind (·.prevLinkOf? attack)).any (fun previous => (s.linkAttackNames previous).contains name)
         | .static_ (some .attackingHeroWithSoul) .self_ (.grantKeyword .goAgain) =>
           link.targetsHero && !(s.zone (.player link.defender .soul)).isEmpty
         | _ => false
@@ -319,7 +319,7 @@ def attackSourceGrantsGoAgain (s : GameState) (link : ChainLink) : Bool :=
     let effective := match live with
       | none => card
       | some chars => { card with
-          name := chars.name, supertypes := chars.supertypes, subtypes := chars.subtypes,
+          name := chars.name, splitNames := chars.names, supertypes := chars.supertypes, subtypes := chars.subtypes,
           types := chars.types, power := chars.power, keywords := chars.keywords }
     cardFaceMatches filter effective
   let allies := link.attackSource.toList.filter fun id =>
@@ -410,7 +410,7 @@ def linkConditionalPowerBonuses (s : GameState) (link : ChainLink) (powerGrantsG
           if link.targetsHero && !(s.zone (.player link.defender .soul)).isEmpty then
             total + adjust amount else total
         | .static_ (some (.prevChainLinkNamed name)) .self_ (.addPower amount) =>
-          if (s.combat.bind (·.prevLinkOf? source)).any (fun link => link.attackLki.name == name) then
+          if (s.combat.bind (·.prevLinkOf? source)).any (fun link => (s.linkAttackNames link).contains name) then
             total + adjust (evalNumExpr s link.attacker [] amount (some source)) else total
         | _ => total) 0
 
@@ -671,7 +671,7 @@ def cardDefenseOnLink (s : GameState) (link : ChainLink) (id : ObjId) : Int :=
   | some attack, some face, some live =>
     let abilities := activeAttackPrintedAbilities s attack ++ link.grantedAbilities
     let card := { face with
-      name := live.name, types := live.types, subtypes := live.subtypes
+      name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes
       supertypes := live.supertypes, keywords := live.keywords, color := live.color }
     let modifier := abilities.foldl (fun delta ability =>
       match ability with
@@ -780,7 +780,7 @@ def linkCanAddNonBlockDefense (s : GameState) (link : ChainLink) : Bool :=
 /-- Check the defending card against live restrictions declared by this attack. -/
 def linkAllowsDefender (s : GameState) (link : ChainLink) (id : ObjId) : Bool :=
   let abilities := (link.attack.map (activeAttackPrintedAbilities s)).getD [] ++ link.grantedAbilities
-  let preceding := (link.attack.bind fun attack => s.combat.bind (·.prevLinkOf? attack)).map (·.attackLki.name)
+  let preceding := (link.attack.bind fun attack => s.combat.bind (·.prevLinkOf? attack)).map (s.linkAttackNames)
   let defender := s.characteristics id
   let countLinks (_ : Unit) := ((s.combat.map (·.links)).getD []).countP fun current =>
     let source := current.attackSource.or current.attack
@@ -792,11 +792,11 @@ def linkAllowsDefender (s : GameState) (link : ChainLink) (id : ObjId) : Bool :=
       defender.any (fun chars =>
         chars.types.contains .action && chars.subtypes.contains .attack == attackCards)
     | .static_ (some (.prevChainLinkNamed name)) .self_ .capDefenderBasePowerByChainLinks =>
-      preceding != some name || !defender.any fun chars =>
+      !(preceding.any (·.contains name)) || !defender.any fun chars =>
         chars.types.contains .action && chars.subtypes.contains .attack && chars.basePower.any fun power =>
           decide (Int.ofNat (countLinks ()) < power)
     | .static_ (some (.prevChainLinkNamed name)) .self_ .minimumDefenderCostByChainLinks =>
-      preceding != some name ||
+      !(preceding.any (·.contains name)) ||
         !((defender.bind (·.baseCost)).any fun cost => decide (cost.resources < countLinks ()))
     | .static_ none .self_ (.minimumAttackDefenderCostByEquipped filter) =>
       !defender.any fun chars =>

@@ -846,8 +846,30 @@ def OUT_052_R : CardDef :=
   { WTR.draftCard OUT_052_R_meta [.triggered .onAttack false none none {
       body := .prim (.modifyCardsByName .strengthenAttacks) }] with status := .full }
 
+/-- Be Like Water may pay a resource after a hit to gain one of its three printed names. -/
+def beLikeWater (base : CardDef) : CardDef :=
+  let choices := ["Head Jab", "Surging Strike", "Twin Twisters"].map fun name =>
+    Effect.grant .self_ (.addNames [name]) .thisCombatChain
+  WTR.draftCard base [.triggered .onHit false none none {
+    body := .mayPayResources .controller 1 (.chooseOneL choices) }]
+
+/-- Be Like Water, red. -/
+def OUT_068_R : CardDef := { beLikeWater OUT_068_R_meta with status := .full }
+
+/-- Be Like Water, yellow. -/
+def OUT_069_Y : CardDef := { beLikeWater OUT_069_Y_meta with status := .full }
+
+/-- Be Like Water, blue. -/
+def OUT_070_B : CardDef := { beLikeWater OUT_070_B_meta with status := .full }
+
+/-- Mask of Many Faces prepares an additional name for the next played attack action. -/
+def OUT_049 : CardDef :=
+  { WTR.draftCard OUT_049_meta [.activated .instant false { resources := 1 } [{ cost := .destroySelf }]
+      none false { body := .prim (.modifyCardsByName .nameNextAttackAction) }] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_049, OUT_068_R, OUT_069_Y, OUT_070_B,
   OUT_052_R,
   OUT_005, OUT_007, OUT_009, OUT_101_R, OUT_106_Y,
   OUT_091, OUT_092, OUT_103_B, OUT_104_B, OUT_107_Y, OUT_108_Y,

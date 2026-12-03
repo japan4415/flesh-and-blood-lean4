@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,202 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,194 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -116,7 +116,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_003` | OUT003 | Arakni, Solitary Confinement | `todo` |
 | `OUT_011` | OUT011 | Redback Shroud | `todo` |
 | `OUT_012_R` | OUT012 | Infiltrate | `todo` |
-| `OUT_049` | OUT049 | Mask of Many Faces | `todo` |
 | `OUT_050_Y` | OUT050 | Cyclone Roundhouse | `todo` |
 | `OUT_051_B` | OUT051 | Dishonor | `todo` |
 | `OUT_053_Y` | OUT053 | Wander With Purpose | `todo` |
@@ -130,9 +129,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_065_R` | OUT065 | Back Heel Kick | `todo` |
 | `OUT_066_Y` | OUT066 | Back Heel Kick | `todo` |
 | `OUT_067_B` | OUT067 | Back Heel Kick | `todo` |
-| `OUT_068_R` | OUT068 | Be Like Water | `todo` |
-| `OUT_069_Y` | OUT069 | Be Like Water | `todo` |
-| `OUT_070_B` | OUT070 | Be Like Water | `todo` |
 | `OUT_100_Y` | OUT100 | Amplifying Arrow | `todo` |
 | `OUT_102_B` | OUT102 | Buzzsaw Trap | `todo` |
 | `OUT_140` | OUT140 | Mask of Shifting Perspectives | `todo` |
@@ -586,7 +582,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_244` | HNT244 | Marked | `todo` |
 | `HNT_247` | HNT247 | Tremorshield Sabatons | `todo` |
 | `HNT_248_B` | HNT248 | Roiling Fissure | `todo` |
-| `HNT_249_B` | HNT249 | Retrace the Past | `todo` |
 | `HNT_252` | HNT252 | Enchanted Quiver | `todo` |
 | `HNT_253_Y` | HNT253 | Chain Reaction | `todo` |
 | `HNT_254_R` | HNT254 | Douse in Runeblood | `todo` |
@@ -997,9 +992,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_025_B` | PEN025 | Distant Rumbling | `todo` |
 | `PEN_034_R` | PEN034 | Gentle Breeze | `todo` |
 | `PEN_035_R` | PEN035 | Tigrine Reflex | `todo` |
-| `PEN_037_R` | PEN037 | Become the Bottle | `todo` |
-| `PEN_038_Y` | PEN038 | Become the Bottle | `todo` |
-| `PEN_039_B` | PEN039 | Become the Bottle | `todo` |
 | `PEN_040_R` | PEN040 | Become the Cup | `todo` |
 | `PEN_041_Y` | PEN041 | Become the Cup | `todo` |
 | `PEN_042_B` | PEN042 | Become the Cup | `todo` |

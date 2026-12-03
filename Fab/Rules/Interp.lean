@@ -144,7 +144,7 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
       some id != source && (s.obj? id).any (fun obj => obj.kind.isCard && !obj.faceDown) &&
         match s.objectFace? id, s.characteristics id with
         | some face, some chars => chars.controller == ctrl && cardFaceMatches filter
-          { face with name := chars.name, types := chars.types, subtypes := chars.subtypes,
+          { face with name := chars.name, splitNames := chars.names, types := chars.types, subtypes := chars.subtypes,
                       supertypes := chars.supertypes, power := chars.basePower, cost := chars.baseCost,
                       keywords := chars.keywords, color := chars.color, defense := chars.baseDefense }
         | _, _ => false)
@@ -190,7 +190,7 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
         current.controller == player &&
           ((includeFrozen && s.isFrozen id) || filters.any fun criterion =>
             cardFaceMatches criterion { face with
-              name := current.name, color := current.color, types := current.types, subtypes := current.subtypes
+              name := current.name, splitNames := current.names, color := current.color, types := current.types, subtypes := current.subtypes
               supertypes := current.supertypes, power := current.power, defense := current.defense
               cost := current.cost, keywords := current.keywords })
       | _, _ => false)
@@ -258,7 +258,7 @@ def matchingActiveAttackingCard? (s : GameState) (filter : CardFilter) : Option 
   let granted := if link.attack == some id then link.grantedKeywords else []
   let keywords := if chars.abilitiesLost then [] else chars.keywords ++ granted
   if cardFaceMatches filter { face with
-      name := chars.name, keywords, types := chars.types,
+      name := chars.name, splitNames := chars.names, keywords, types := chars.types,
       subtypes := chars.subtypes, supertypes := chars.supertypes } then some id else none
 
 /-- Report the transition to zero counters on a public arena object (CR 6.6.5c). -/
@@ -303,7 +303,7 @@ def permanentDestructionChoices (s : GameState) (player : PlayerId) (filter : Ca
         filter.exactDefense.all (fun value => chars.defense == some value) &&
         filter.exactBasePower.all (fun value => chars.basePower == some value) &&
         cardFaceMatches { filter with exactDefense := none, exactBasePower := none } { face with
-          name := chars.name, types := chars.types, subtypes := chars.subtypes,
+          name := chars.name, splitNames := chars.names, types := chars.types, subtypes := chars.subtypes,
           supertypes := chars.supertypes, keywords := chars.keywords, power := chars.power
           abilities := if filter.goldObject && chars.abilitiesLost then [] else face.abilities }
     | _, _, _ => false
@@ -338,7 +338,7 @@ def linkDefendedByMatching (s : GameState) (link : ChainLink) (filter : CardFilt
     if !(s.zone .combatChain).contains id || (s.obj? id).any (·.faceDown) then false else
     match s.objectFace? id, s.characteristics id with
     | some face, some live => cardFaceMatches filter { face with
-        name := live.name, types := live.types, subtypes := live.subtypes,
+        name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes,
         supertypes := live.supertypes, keywords := live.keywords, power := live.power }
     | _, _ => false
 
@@ -480,8 +480,11 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .controlledChainLinksGe supertype minimum => decide (minimum ≤ s.controlledChainLinkCount ctrl supertype)
   | .prevChainLinkNamed name =>
     match s.combat.bind CombatChain.prevLink? with
-    | some prev => prev.attackLki.name == name
+    | some prev => (s.linkAttackNames prev).contains name
     | none => false
+  | .prevChainLinkNameContains phrase =>
+    (s.combat.bind CombatChain.prevLink?).any fun prev =>
+      ({ name := "", splitNames := s.linkAttackNames prev } : CardFace).containsNameWords phrase
   | .precedingAttackActionColor color =>
     (s.combat.bind (·.prevLinkOf? src)).any fun link =>
       let live := s.liveChainLinkChars link
@@ -1696,7 +1699,7 @@ def destructionCandidates (s : GameState) (filter : CardFilter) : List ObjId :=
       !object.faceDown && !filter.isWeaponAttack &&
         filter.exactBasePower.all (fun power => chars.basePower == some power) &&
         cardFaceMatches { filter with exactBasePower := none } { face with
-        name := chars.name, color := chars.color, types := chars.types, subtypes := chars.subtypes
+        name := chars.name, splitNames := chars.names, color := chars.color, types := chars.types, subtypes := chars.subtypes
         supertypes := chars.supertypes, keywords := chars.keywords, cost := chars.cost
         power := chars.power, defense := chars.baseDefense }
     | _, _, _ => false
@@ -1845,7 +1848,7 @@ where
     let face ← s.objectFace? id
     let live ← s.characteristics id
     return { face with
-      name := live.name, supertypes := live.supertypes, types := live.types
+      name := live.name, splitNames := live.names, supertypes := live.supertypes, types := live.types
       subtypes := live.subtypes, keywords := live.keywords, cost := live.cost
       power := live.power, defense := live.baseDefense, color := live.color }
   snapshotFace (lki : LkiSnapshot) : Option CardFace := do
@@ -3996,7 +3999,7 @@ def matchesPublicCombatCard (s : GameState) (filter : CardFilter) (id : ObjId)
     match s.objectFace? id, s.characteristics id with
     | some face, some live =>
       let effective := { face with
-        name := live.name, types := live.types
+        name := live.name, splitNames := live.names, types := live.types
         subtypes := live.subtypes, supertypes := live.supertypes, color := live.color
         keywords := live.keywords, cost := live.baseCost, power := live.power, defense := live.defense }
       cardFaceMatches filter (if announced then announcedFace s id effective else effective)
@@ -4165,7 +4168,7 @@ def matchesPublicArsenalFilter (s : GameState) (filter : CardFilter) (id : ObjId
     match s.objectFace? id, s.characteristics id with
     | some face, some chars => cardFaceMatches filter
         { face with
-          name := chars.name, types := chars.types, subtypes := chars.subtypes,
+          name := chars.name, splitNames := chars.names, types := chars.types, subtypes := chars.subtypes,
           supertypes := chars.supertypes, power := chars.basePower, cost := chars.baseCost,
           keywords := chars.keywords, color := chars.color, defense := chars.baseDefense }
     | _, _ => false
@@ -4421,17 +4424,27 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       Effect.prim (.modifyCardsByName modifier (some name))
     (s, [], if choices.isEmpty then [] else [.chooseModal ctrl src false env choices])
   | .modifyCardsByName modifier (some name) =>
-    let (filter, op, duration) := match modifier with
+    let (target, op, duration) := match modifier with
       | .strengthenAttacks =>
-        ({ nameIn := [name], types := [.action], subtypes := [.attack] : CardFilter },
+        (EffectTarget.matchingAllCards { nameIn := [name], types := [.action], subtypes := [.attack] },
           EffectOp.addPower 1, Duration.thisCombatChain)
       | .grantIllusionist =>
-        ({ nameIn := [name] }, .addSupertype (.class_ .illusionist), .thisTurn)
+        (.matchingAllCards { nameIn := [name] }, .addSupertype (.class_ .illusionist), .thisTurn)
+      | .nameNextAttackAction => (.nextAttackCard .attackAction, .addNames [name], .thisTurn)
+      | .nameSource => (.obj src, .addNames [name], .thisCombatChain)
     let granted : ContinuousEffect := {
       id := s.nextTimestamp, source := src, controller := ctrl,
-      target := .matchingAllCards filter, op, duration, timestamp := ⟨s.nextTimestamp⟩ }
+      target, op, duration, timestamp := ⟨s.nextTimestamp⟩ }
     ({ s with activeEffects := s.activeEffects ++ [granted], nextTimestamp := s.nextTimestamp + 1 },
       [.namedCard ctrl name], [])
+  | .gainNamesFromChain =>
+    let choices := (s.zone .combatChain).filterMap fun target => do
+      let object ← s.obj? target
+      if object.faceDown || !object.kind.isCard then none
+      else (s.characteristics target).map fun chars =>
+        Effect.grant .self_ (.addNames chars.allNames) .thisCombatChain
+    let rest := if choices.isEmpty then [] else [.chooseModal ctrl src false env choices]
+    (s, [], rest)
   | .restrictNamedCard none scope =>
     let choices := (knownCardNames s).map fun name => Effect.prim (.restrictNamedCard (some name) scope)
     if choices.isEmpty then (s, [], []) else (s, [], [.chooseModal ctrl src false env choices])
@@ -5070,7 +5083,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         (s.characteristics id).any (fun chars =>
           chars.controller == player && chars.types.any (fun type => type != .hero) &&
             (s.objectFace? id).any (fun base => cardFaceMatches filter { base with
-              name := chars.name, supertypes := chars.supertypes, types := chars.types,
+              name := chars.name, splitNames := chars.names, supertypes := chars.supertypes, types := chars.types,
               subtypes := chars.subtypes, keywords := chars.keywords, color := chars.color,
               cost := chars.cost, power := chars.power, defense := chars.defense }))
     let options := candidates.map fun id => Effect.prim (.addCounter (.declared id) kind (.const amount))
@@ -6555,6 +6568,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | some _ =>
       cases modifier <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+  | gainNamesFromChain => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | restrictNamedCard name scope =>
     cases name with
     | none =>
@@ -7720,6 +7734,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases name with
     | none => exact ⟨rfl, rfl, id⟩
     | some _ => cases modifier <;> exact ⟨rfl, rfl, id⟩
+  | gainNamesFromChain => exact ⟨rfl, rfl, id⟩
   | restrictNamedCard name scope =>
     cases name with
     | none => unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
@@ -8850,6 +8865,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | _ => none
       | .addDefense d | .addDefenseOnNextDefend d => some (.addDefense (evalNumExpr s ctrl env d (some src)))
       | .setBaseDefense value => some (.setBaseDefense value)
+      | .addNames names => some (.addNames names)
       | .addIntellect d => some (.addIntellect d)
       | .setBaseIntellect value => some (.setBaseIntellect (evalNumExpr s ctrl env value (some src)))
       | .additionalWeaponAttack => some .allowWeaponAttack
@@ -8999,7 +9015,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .self_, .addPower _ | .obj .self_, .addPower _ =>
           if s.locate src == some .stack || (s.locate src == some (.player ctrl .arsenal) &&
               (s.obj? src).any (fun card => !card.faceDown)) then .playTrackedCard src else .obj src
-        | .self_, .setBaseDefense _ | .obj .self_, .setBaseDefense _ => .obj src
+        | .self_, .setBaseDefense _ | .obj .self_, .setBaseDefense _
+        | .self_, .addNames _ | .obj .self_, .addNames _ => .obj src
         | .self_, .grantKeyword _ | .obj .self_, .grantKeyword _
         | .self_, .addDefense _ | .obj .self_, .addDefense _
         | .self_, .grantAttackAbility _ | .obj .self_, .grantAttackAbility _ =>
@@ -9282,7 +9299,7 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       hand.head?.any fun id =>
         match s.objectFace? id, s.characteristics id with
         | some face, some live => cardFaceMatches filter { face with
-            name := live.name, types := live.types, subtypes := live.subtypes,
+            name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes,
             supertypes := live.supertypes, keywords := live.keywords,
             power := live.power, cost := live.cost, color := live.color, defense := live.baseDefense }
         | _, _ => false

@@ -86,6 +86,8 @@ structure DerivedChars where
   controller : PlayerId
   /-- Effective card name (Stage 3) (CR 2.6, 6.3.2c). -/
   name : String
+  /-- All current names when the card has more names than its display name. -/
+  names : List String := []
   /-- Effective color strip (Stage 3) (CR 2.8, 6.3.2c). -/
   color : Option ColorStrip := none
   /-- Effective card types (Stage 4) (CR 2.10, 6.3.2d). -/
@@ -122,10 +124,15 @@ structure DerivedChars where
   abilitiesLost : Bool := false
 deriving DecidableEq, Repr
 
+/-- Names used to match card names independently of the display name. -/
+def DerivedChars.allNames (chars : DerivedChars) : List String :=
+  if chars.names.isEmpty then [chars.name] else chars.names
+
 /-- Initialize `DerivedChars` from an object's base controller and active `CardFace` (CR 2.0). -/
 def DerivedChars.ofBase (o : Object) (face : CardFace) : DerivedChars :=
   { controller := o.controller
     name := face.name
+    names := face.splitNames
     color := face.color
     types := face.types
     subtypes := face.subtypes
@@ -148,6 +155,8 @@ inductive EffectOp where
   | setController (p : PlayerId)
   /-- Stage 3: change card name (CR 6.3.2c). -/
   | setName (name : String)
+  /-- Stage 3: add names to those the object already has. -/
+  | addNames (names : List String)
   /-- Stage 3: change color strip (CR 6.3.2c). -/
   | setColor (c : Option ColorStrip)
   /-- Stage 4: add card type `t` (CR 6.3.2d). -/
@@ -316,7 +325,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack => .stage6Ability
   | .copyFace _ => .stage1Copy
   | .setController _ => .stage2Controller
-  | .setName _ | .setColor _ => .stage3NameColorText
+  | .setName _ | .addNames _ | .setColor _ => .stage3NameColorText
   | .addType _ | .addSubtype _ | .setSubtypes _ => .stage4TypeSubtype
   | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ => .stage5Supertype
   | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .loseKeyword _ | .loseAllAbilities
@@ -352,7 +361,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ | .setBaseIntellect _ => .set
   | .scaleBasePower _ _ | .halveBasePowerRoundedUp | .mulPower _ | .divPower _ => .mulDiv
-  | .addType _ | .addSubtype _ | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _
+  | .addNames _ | .addType _ | .addSubtype _ | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _
   | .addPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _
   | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
   | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ _
@@ -374,6 +383,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .copyFace face =>
     { c with
       name := face.name
+      names := face.splitNames
       color := face.color
       types := face.types
       subtypes := face.subtypes
@@ -388,7 +398,8 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
       intellect := face.intellect.map Int.ofNat
       life := face.life }
   | .setController p => { c with controller := p }
-  | .setName n => { c with name := n }
+  | .setName n => { c with name := n, names := [] }
+  | .addNames names => { c with names := (c.allNames ++ names).eraseDups }
   | .setColor col => { c with color := col }
   | .addType t => { c with types := insertUnique t c.types }
   | .addSubtype st => { c with subtypes := insertUnique st c.subtypes }
@@ -531,7 +542,7 @@ deriving DecidableEq, Repr
 /-- Whether `target` currently matches object `id` with derived characteristics `c`. -/
 def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bool :=
   let matchesCard (filter : CardFilter) (power : Option Int) := !filter.isWeaponAttack && cardFaceMatches filter {
-    name := c.name, types := c.types, subtypes := c.subtypes,
+    name := c.name, splitNames := c.names, types := c.types, subtypes := c.subtypes,
     supertypes := c.supertypes, color := c.color, keywords := c.keywords,
     cost := c.baseCost, power }
   match t with

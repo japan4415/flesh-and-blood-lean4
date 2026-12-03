@@ -948,7 +948,10 @@ private theorem HiddenEquiv.linkAllowsDefender_eq {p : PlayerId} {s1 s2 : GameSt
     (h : HiddenEquiv p s1 s2) (link : ChainLink) (id : ObjId) :
     linkAllowsDefender s1 link id = linkAllowsDefender s2 link id := by
   have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
-  simp only [linkAllowsDefender, h.activeAttackPrintedAbilities_eq, h.combat, hchars,
+  have hnames : s1.linkAttackNames = s2.linkAttackNames := by
+    funext previous
+    simp only [GameState.linkAttackNames, hchars]
+  simp only [linkAllowsDefender, h.activeAttackPrintedAbilities_eq, h.combat, hchars, hnames,
     h.countMatchingEquippedCards_eq]
 
 private theorem HiddenEquiv.activeAttackForbidsHandDefense_eq {p : PlayerId} {s1 s2 : GameState}
