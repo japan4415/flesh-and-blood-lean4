@@ -654,6 +654,7 @@ import FabTest.Dishonor
 import FabTest.MercurialSkies
 import FabTest.FortitudeOfAnvilheim
 import FabTest.Lobotomy
+import FabTest.TremorshieldSabatons
 
 /-!
 # FabTest
