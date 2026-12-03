@@ -947,29 +947,34 @@ def DTD_231_B : CardDef :=
   { WTR.draftCard DTD_231_B_meta [] (some { body := .prim (.lifeGainEffect .installLossReplacement) })
     with status := .full }
 
-/-- An action with Go Again that shares its token through Unity. -/
-def unityTokenAction (base : CardDef) (token : CardId) (body : Effect) : CardDef :=
+/-- An action that shares its token through Unity. -/
+def unityTokenAction (base : CardDef) (token : CardId) (body : Effect) (goAgain : Bool) : CardDef :=
   let card := WTR.defendTogether base [{ fromHand := true }] (.prim (.createTokensForHeroes token .chooseAny))
   { card with front := { card.front with
-      keywords := card.front.keywords ++ [.goAgain]
+      keywords := if goAgain then card.front.keywords ++ [.goAgain] else card.front.keywords
       playEffect := some { body } } }
 
 /-- Anthem of Spring strengthens the next attack action and shares Embodiment of Earth through Unity. -/
 def DTD_196_B : CardDef :=
   { unityTokenAction DTD_196_B_meta ELE.ELE_109.id
-      (.grant (.nextCardPlayed .attackAction) (.addPower (.const 1)) .thisTurn)
+      (.grant (.nextCardPlayed .attackAction) (.addPower (.const 1)) .thisTurn) true
+    with status := .full }
+
+/-- Northern Winds freezes a limited selection per hero and shares Spellbane Aegis through Unity. -/
+def DTD_197_B : CardDef :=
+  { unityTokenAction DTD_197_B_meta DYN.DYN_246.id (.prim (.freezeHero .controller (.equipmentItemsAndAllies))) false
     with status := .full }
 
 /-- Call Down the Lightning gives attacks a damage trigger when defended by cards from hand. -/
 def DTD_198_Y : CardDef :=
   let damage := Effect.prim (.dealDamage .generic .defendingHero (.const 1))
   { unityTokenAction DTD_198_Y_meta ELE.ELE_110.id
-      (.grant (.allAttacks .any) (.grantTrigger .onDefendedFromHand none damage) .thisTurn)
+      (.grant (.allAttacks .any) (.grantTrigger .onDefendedFromHand none damage) .thisTurn) true
     with status := .full }
 
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  DTD_196_B, DTD_198_Y, DTD_231_B,
+  DTD_196_B, DTD_197_B, DTD_198_Y, DTD_231_B,
   DTD_107_B, DTD_108_Y,
   DTD_219_R,
   DTD_001, DTD_002, DTD_005_Y, DTD_006_Y, DTD_007_Y, DTD_008_Y,
