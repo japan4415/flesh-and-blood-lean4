@@ -1030,6 +1030,14 @@ def UPR_048_R : CardDef :=
     .triggered .onHitHero false none (some (controls 3)) {
       body := .prim (.draw .controller (.const 3)) } ] with status := .full }
 
+/-- Red Hot reveals cards for each controlled Draconic link and damages its declared target. -/
+def UPR_090_R : CardDef :=
+  let body : Effect := .prim (.revealDeckTop (.damageTargetThenShuffle draconicLinkCount
+    { color := some .red } .generic (.inl (.slot 0))))
+  { WTR.draftCard UPR_090_R_meta [
+      .triggered .onAttack false none (some (.chainLinkAtLeast 4))
+        { targets := [{ kind := .livingCard }], body } ] with status := .full }
+
 /-- Rise Up has Dominate and live Phoenix Flame power at link four or later. -/
 def UPR_091_R : CardDef :=
   { WTR.draftCard UPR_091_R_meta [
@@ -1143,7 +1151,7 @@ def overrides : List CardDef :=
   [UPR_050_R, UPR_160_R, UPR_005_R,
   UPR_004, UPR_013_R, UPR_087_R, UPR_125, UPR_126_B, UPR_139_B, UPR_189_Y, UPR_190_Y,
   UPR_161_R,
-  UPR_048_R, UPR_091_R, UPR_159,
+  UPR_048_R, UPR_090_R, UPR_091_R, UPR_159,
   UPR_102,
   UPR_094_R, UPR_136, UPR_183, UPR_191_R, UPR_192_Y, UPR_193_B,
   UPR_200_R, UPR_201_Y, UPR_202_B,

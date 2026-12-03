@@ -927,6 +927,9 @@ inductive DeckTopRevealEffect where
   | banishFromHandOnMatch (owner : PlayerRef) (filter : CardFilter)
   /-- Reveal up to this many of the controller's top cards and count those matching the filter. -/
   | rewardCount (count : Nat) (filter : CardFilter) (reward : RevealedCountReward)
+  /-- Deal damage to one declared living target equal to the number matching, then shuffle. -/
+  | damageTargetThenShuffle (count : NumExpr) (filter : CardFilter) (kind : DamageKind)
+      (target : Sum ObjRef PlayerId)
 deriving DecidableEq, Repr
 
 /-- Destination for a batch of private choices made by all heroes (CR 1.8.6a). -/

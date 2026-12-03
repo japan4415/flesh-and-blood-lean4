@@ -113,4 +113,45 @@ private def rupture (oldLinks : Nat) : Option Bool := do
 #guard rupture 2 == some true
 #guard rupture 3 == some true
 
+private def redHotTarget (links : Nat) (targetAlly : Bool) (colors : List ColorStrip) : Option Bool := do
+  let redHot := UPR.UPR_090_R
+  let hero : CardDef := {
+    id := ⟨"Red Hot fixture hero"⟩, front := { name := "Fixture Hero", types := [.hero], life := some 40 } }
+  let initial := { initial with cards := ⟨[redHot, hero, ally, spell .red, spell .blue]⟩ }
+  let (s, heroId) ← placeCard initial opponent .hero hero
+  let (s, allyId) ← placeCard s opponent .permanent ally
+  let (s, strike) ← placeInHand s payer redHot
+  let (board, deck) ← colors.reverse.foldlM (fun (state, inserted) color => do
+    let (after, id) ← placeCard state payer .deck (spell color)
+    return (after, id :: inserted)) (s, [])
+  let linksBefore : List ChainLink := (List.range links).map fun index =>
+    { linkId := ⟨index + 30⟩, attacker := payer, defender := opponent
+      attackLki := {
+        cardId := none, name := "Fixture earlier link", owner := payer, controller := payer,
+        supertypes := if index == 0 then [.talent .draconic] else [] } }
+  let ready := { board with combat := some { step := .resolution, links := linksBefore } }
+  let attacking ← attackHero ready (.playCard strike)
+  if links < 3 then
+    return attacking.pendingTriggers.isEmpty && attacking.zone (.player payer .deck) == deck
+  let [trigger] := attacking.pendingTriggers | none
+  let target := if targetAlly then allyId else heroId
+  let declared ← runActions attacking
+    [act (.pickTriggerStart payer), act (.pickTrigger trigger.id none (some target)), act .pass]
+  let (damaged, events) ← (step 64 declared (other .pass)).toOption
+  let destination := Zone.player payer .deck
+  let .chanceShuffle shuffle :: _ := damaged.pending | none
+  let (shuffled, _) ← (step 64 damaged ⟨.chance, .shuffleOrder deck.reverse⟩).toOption
+  let amount := (colors.take 2).count .red
+  let inflicted := if targetAlly then Event.damageDealtToLivingCard allyId .generic amount
+    else .damageDealt opponent .generic amount
+  return redHot.wfBool && shuffle == destination && revealedIds events == deck.take 2 &&
+    (amount == 0 || events.contains inflicted) && shuffled.zone destination == deck.reverse &&
+    damaged.lifeOf opponent == (if targetAlly then 40 else 40 - Int.ofNat amount) &&
+    (livingPermanent? damaged allyId).any (fun (_, life) => life == if targetAlly then 6 - Int.ofNat amount else 6)
+
+#guard redHotTarget 2 false [.red] == some true
+#guard redHotTarget 3 false [.red, .blue, .red] == some true
+#guard redHotTarget 3 true [.red] == some true
+#guard redHotTarget 3 true [.blue] == some true
+
 end FabTest.DragonRevealCounts
