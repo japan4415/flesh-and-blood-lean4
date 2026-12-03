@@ -525,6 +525,7 @@ import FabTest.FifthFromTop
 import FabTest.AttackPaymentAndArrows
 import FabTest.Doomsaying
 import FabTest.AttackAndActivationPitch
+import FabTest.InvokeSuraya
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments

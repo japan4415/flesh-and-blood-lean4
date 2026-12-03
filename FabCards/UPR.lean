@@ -592,16 +592,19 @@ def UPR_037_Y : CardDef := { skitteringSands UPR_037_Y_meta 2 with status := .fu
 /-- Skittering Sands, blue. -/
 def UPR_038_B : CardDef := { skitteringSands UPR_038_B_meta 1 with status := .full }
 
-/-- Invoke a Dragon by selecting an Ash to use as the material for its back face. -/
-def invokeDragon (base : CardDef) (abilities : List Ability) : CardDef :=
-  let ash : CardFilter := { subtypes := [.ash] }
+/-- An Invocation targets the material it will transform into its back-face permanent. -/
+def invokeWithMaterial (base : CardDef) (material : CardFilter) (abilities : List Ability) : CardDef :=
   { base with
     front := { base.front with
       keywords := (.goAgain :: base.front.keywords).eraseDups
       playEffect := some {
-        targets := [{ kind := .permanent .controller, filter := ash }]
-        body := .prim (.transform (.invocation ash (.slot 0))) } }
+        targets := [{ kind := .permanent .controller, filter := material }]
+        body := .prim (.transform (.invocation material (.slot 0))) } }
     back := base.back.map (fun face => { face with abilities }) }
+
+/-- Invoke a Dragon by selecting an Ash to use as the material for its back face. -/
+def invokeDragon (base : CardDef) (abilities : List Ability) : CardDef :=
+  invokeWithMaterial base { subtypes := [.ash] } abilities
 
 /-- Dracona Optimai reveals three cards and deals arcane damage for each red card. -/
 def UPR_006_R : CardDef :=
