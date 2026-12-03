@@ -1958,7 +1958,7 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
       · rename_i moved layerId hm
         simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         let declaration := if (s.baseCardDefOf? id).any (·.splitRight.isSome) then some mode else none
-        let select (obj : Object) := { obj with splitPlay := declaration }
+        let select (obj : Object) := { obj with controller := p, splitPlay := declaration }
         have hm' := moveObj_turn_tournament_result hm
         have ht := updateSingleObject_ttr moved layerId select
         exact ⟨ht.1.trans hm'.1, ht.2.1.trans hm'.2.1, ht.2.2.trans hm'.2.2⟩
