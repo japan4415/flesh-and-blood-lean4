@@ -1653,6 +1653,11 @@ def triggerAuraChoices (s : GameState) (p : PlayerId) (filter : CardFilter) : Li
   (destructionCandidates s { filter with subtypes := .aura :: filter.subtypes }).filter fun id =>
     (s.characteristics id).any (·.controller == p)
 
+/-- Match defending cards by their current public face and defending status (CR 1.8.5). -/
+def defendingTargetChoices (s : GameState) (filter : CardFilter) : List ObjId :=
+  (combatDefenderChoices s .any).eraseDups.filter fun id =>
+    matchesPublicCombatCard s filter id (includeTokens := true)
+
 /-- Legal declarations for a pending trigger. Equipment defending on the chain is in the arena. -/
 def PendingTrigger.targetChoices (t : PendingTrigger) (s : GameState) :
     List (Option PlayerId × Option ObjId) :=
@@ -1660,6 +1665,8 @@ def PendingTrigger.targetChoices (t : PendingTrigger) (s : GameState) :
     let attacks := ((s.zone .stack ++ s.zone .combatChain).filter
       (matchesAttackOnChainOrQueue s · spec.filter)).eraseDups
     (none, none) :: attacks.map (fun attack => (none, some attack))
+  else if let some filter := t.defendingTarget then
+    (defendingTargetChoices s filter).map fun id => (none, some id)
   else if let some offLink := t.daggerTarget then
     ((activationArenaZones s).flatMap s.zone |>.filter (controlsDagger s t.controller · offLink)).map
       fun id => (none, some id)
@@ -1728,6 +1735,14 @@ def attackTriggerSpec? (effect : EffectDef) : Option TargetSpec := do
     if spec == { kind := .attackOnChainOrQueue, filter := spec.filter, minCount := 0 } then some spec else none
   | _ => none
 
+/-- Identify a triggered defense modifier that needs a single defending card. -/
+def defendingTriggerFilter? (effect : EffectDef) : Option CardFilter := do
+  let [{ kind := .cardDefendingAttack attack, filter, minCount := 1, maxCount := some 1 }] := effect.targets | none
+  if attack != .any then none else
+    match effect.body with
+    | .grant (.obj (.slot 0)) (.addDefense _) .thisChainLink => some filter
+    | _ => none
+
 /-- Check the Dagger declaration for an optional flick followed by mandatory destruction. -/
 def daggerTriggerTarget? (effect : EffectDef) : Option Bool := do
   let [{ kind := .dagger .controller offLink, minCount := 1, maxCount := some 1, filter := filter }] :=
@@ -1765,6 +1780,7 @@ def auraTriggerFilter? (effect : EffectDef) : Option CardFilter := do
 def supportsTriggerTargets (effect : EffectDef) (damageRecipient : Option PlayerId := none) : Bool :=
   effect.targets.isEmpty || (livingTriggerSpec? effect).isSome || (attackTriggerSpec? effect).isSome ||
     anyEquipmentTrigger effect || (daggerTriggerTarget? effect).isSome ||
+    (defendingTriggerFilter? effect).isSome ||
     (effect.targets == [{ kind := .hero }] &&
       (effect.body.needsHeroObjectDeclaration || (effect.body.bindHeroTarget ⟨0⟩).isSome)) ||
     (effect.targets == [{ kind := .opposingHero }] &&
@@ -1804,6 +1820,7 @@ def matchingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId
           attackTarget := target
           optionalAttackTarget := spec.filter (·.minCount == 0)
           daggerTarget := daggerTriggerTarget? eff
+          defendingTarget := defendingTriggerFilter? eff
           livingTarget := livingTriggerSpec? eff }, once)
       else none
     | _ => none
@@ -4585,6 +4602,14 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
     | .cardDefendingSource _ | .cardDefendingAttack _ =>
       some (.grant (.obj (.declared id)) modifier .thisCombatChain)
     | _ => none
+  | .grant (.obj (.slot 0)) modifier@(.addDefense _) .thisTurn =>
+    match spec.kind with
+    | .cardDefendingAttack _ => some (.grant (.obj (.declared id)) modifier .thisTurn)
+    | _ => none
+  | .prim (.addCounter (.slot 0) kind amount) =>
+    match spec.kind with
+    | .livingCard _ => some (.prim (.addCounter (.declared id) kind amount))
+    | _ => none
   | .grant (.obj (.slot 0)) .putOnDeckBottomInsteadOfGraveyard .thisTurn =>
     if spec.kind == .attackAction then some (.grant (.obj (.declared id)) .putOnDeckBottomInsteadOfGraveyard .thisTurn)
     else none
@@ -5849,6 +5874,8 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
     else trig.attackTarget
   let declared := if trig.optionalAttackTarget.isSome then
     some ((selectedAttack.map fun (_, target) => bindCombatCardTarget (some target) true trig.effect).getD .nop)
+  else if trig.defendingTarget.isSome then
+    some (bindCombatCardTarget equipment false trig.effect)
   else if trig.livingTarget.isSome then some .nop
   else if trig.effect.needsHeroObjectDeclaration then
     (hero.bind s.heroTargetObject?).map (fun target => Effect.prim (.copyHeroUntilNextTurn (.declared target)))
@@ -5870,11 +5897,13 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
         equipment.map (fun target => (player, target, counter))
       triggerDagger := trig.daggerTarget.bind fun offLink => equipment.map (·, offLink)
       triggerGraveyard := trig.graveyardTargets.map fun (_, filter) => (filter, graveyard)
-      triggerAttackTarget := selectedAttack }
+      triggerAttackTarget := selectedAttack
+      triggerDefenseTarget := trig.defendingTarget.bind fun filter => equipment.map (filter, ·) }
   let s2 := { s1 with pendingTriggers := remTrigs, layerMeta := s1.layerMeta.insert lid.n info }
   let objectEvent := match living with
     | some (target, _) => [Event.targetedLivingCard lid target]
     | none => if trig.optionalAttackTarget.isSome then []
+      else if trig.defendingTarget.isSome then (equipment.map (.targetedDefendingCard lid)).toList
       else if trig.auraTarget.isSome then (equipment.map (.targetedAura lid)).toList
       else if trig.daggerTarget.isSome then equipment.toList.map fun id =>
         if (s.characteristics id).any (·.types.contains .weapon) then .targetedWeapon lid id
@@ -7093,6 +7122,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
                 if spec.kind == .attackOnChainOrQueue then matchesAttackOnChainOrQueue s target spec.filter
                 else (s.combat.bind CombatChain.activeLink?).any
                   (fun link => matchingActiveAttack s link spec == some target)) ||
+              !(info.triggerDefenseTarget.all fun (filter, target) =>
+                (defendingTargetChoices s filter).contains target) ||
               !(info.triggerLivingTarget.all fun (target, spec) =>
                 (livingTargetChoices s info.controller spec).contains target) ||
               (info.triggerEffect.isSome && !info.heroTarget.all s.turnOrder.contains) ||

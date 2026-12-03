@@ -926,9 +926,25 @@ def SUP_272 : CardDef :=
       body := .prim (.addCounterToControlledPermanent { subtypes := [.aura], keywords := [.suspense] }
         suspenseCounter 1) }] with status := .full }
 
+/-- Dramatic Pause declares one defending action card when the Aura enters the arena. -/
+def dramaticPause (base : CardDef) (amount : Nat) : CardDef :=
+  suspenseAura base [.triggered .onEnterArena false none none {
+    targets := [{ kind := .cardDefendingAttack .any, filter := { types := [.action] } }]
+    body := .grant (.obj (.slot 0)) (.addDefense (.const (Int.ofNat amount))) .thisChainLink }]
+
+/-- Dramatic Pause, red. -/
+def SUP_198_R : CardDef := { dramaticPause SUP_198_R_meta 3 with status := .full }
+
+/-- Dramatic Pause, yellow. -/
+def SUP_199_Y : CardDef := { dramaticPause SUP_199_Y_meta 2 with status := .full }
+
+/-- Dramatic Pause, blue. -/
+def SUP_200_B : CardDef := { dramaticPause SUP_200_B_meta 1 with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_198_R, SUP_199_Y, SUP_200_B,
   SUP_272,
   SUP_046_R, SUP_047_Y, SUP_048_B, SUP_164_R, SUP_165_Y, SUP_166_B,
   SUP_254_R,

@@ -966,8 +966,45 @@ def SEA_204_Y : CardDef := { moneyOrYourLife SEA_204_Y_meta with status := .full
 /-- Money or Your Life?, blue. -/
 def SEA_205_B : CardDef := { moneyOrYourLife SEA_205_B_meta with status := .full }
 
+/-- Moray le Fay can attack or pay to place a power counter on a declared Ally. -/
+def SEA_051_Y : CardDef :=
+  { WTR.draftCard SEA_051_Y_meta [
+      pirateAttack 0,
+      .activated .instant false { resources := 1 } [{ cost := .tapSource }] none false {
+        targets := [{ kind := .livingCard, filter := { subtypes := [.ally] } }]
+        body := .prim (.addCounter (.slot 0) .plusOnePower (.const 1)) } ] with status := .full }
+
+/-- Big Game Trophy Shot strengthens the next arrow, with a hit reward only for a Harpoon. -/
+def SEA_087_Y : CardDef :=
+  let arrow := ModScope.nextAttack { subtypes := [.arrow] }
+  let harpoon := Condition.attackMatchesAtStart { nameContains := some "Harpoon" }
+  let gold := Effect.prim (.createToken .controller DYN.DYN_243.id 1)
+  { WTR.draftCard SEA_087_Y_meta [] (some { body := .seqL [
+      .grant arrow (.addPower (.const 4)) .thisTurn,
+      .grant arrow (.grantTrigger .onHitHero (some harpoon) gold) .thisTurn,
+      .prim (.draw .controller (.const 1)),
+      .prim (.discardChoice .controller .any (.const 1)) ] }) with status := .full }
+
+/-- Platinum Amulet gives the chosen defending card one defense for the turn. -/
+def SEA_194_B : CardDef :=
+  { WTR.draftCard SEA_194_B_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] none false {
+      targets := [{ kind := .cardDefendingAttack .any }]
+      body := .grant (.obj (.slot 0)) (.addDefense (.const 1)) .thisTurn } ] with status := .full }
+
+/-- Bam Bam can destroy an item itself or give the same hit trigger to club attacks this turn. -/
+def SEA_250_Y : CardDef :=
+  let clubs := ModScope.allAttacks { CardFilter.weaponAttack with subtypes := [.club] }
+  let smash := Effect.destroyPermanentChoice .controller { subtypes := [.item] }
+    false .nop .nop (some .defendingHero)
+  { WTR.draftCard SEA_250_Y_meta [
+      .triggered .onHitHero false none none { body := smash },
+      .activated .instant false {} [{ cost := .discardSelf }] none false {
+        body := .grant clubs (.grantTrigger .onHitHero none smash) .thisTurn } ] with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_051_Y, SEA_087_Y, SEA_194_B, SEA_250_Y,
   SEA_132_B, SEA_176_B, SEA_177_B, SEA_178_B, SEA_203_R, SEA_204_Y, SEA_205_B,
   SEA_085_R, SEA_086_R, SEA_089_B, SEA_090_B, SEA_091_B,
   SEA_059_Y, SEA_100_R, SEA_107_R, SEA_108_R, SEA_191_B, SEA_193_B,

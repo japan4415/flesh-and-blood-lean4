@@ -458,8 +458,18 @@ def MPW_145_Y : CardDef :=
   { WTR.draftCard MPW_145_Y_meta [.triggered .onDefend false none none {
     body := .prim (.removeAllCounters .triggerAttackSource .plusOnePower) }] with status := .full }
 
+/-- Below the Belt strengthens the next sword attack and threatens a Warrior's arsenal. -/
+def MPW_059_R : CardDef :=
+  let sword := ModScope.nextAttack swordAttack
+  let warrior := Condition.activeDefenderSupertype (.class_ .warrior)
+  let destroy := Effect.prim (.destroyOneArsenal .defendingHero)
+  { WTR.draftCard MPW_059_R_meta [] (some { body := .seqL [
+      .grant sword (.addPower (.const 4)) .thisTurn,
+      .grant sword (.grantTrigger .onHitHero (some warrior) destroy) .thisTurn ] }) with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [
+  MPW_059_R,
   MPW_145_Y,
   MPW_008, MPW_015, MPW_039_R, MPW_040_Y, MPW_041_B,
   MPW_053_R, MPW_054_Y, MPW_055_B, MPW_073_R, MPW_074_R,
