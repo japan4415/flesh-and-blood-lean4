@@ -109,6 +109,8 @@ structure DelayedAttackHit where
   requirePowerAboveBase : Bool := false
   /-- An optional identity restriction in addition to the attack filter. -/
   weapon : DelayedHitWeapon := .any
+  /-- Also observe each hit dealt by a flicked Dagger. Requires a recurring effect. -/
+  includeFlickedDaggers : Bool := false
 deriving DecidableEq, Repr
 
 /-- A property that must match an earlier card banished by the same source. -/

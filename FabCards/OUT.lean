@@ -998,8 +998,19 @@ def OUT_186_R : CardDef :=
       body := .prim (.banishedCardEffect (.revealAttackForPowerLoss 7)) }]
     with status := .full }
 
+/-- Mask of Shifting Perspectives watches every Dagger hit for the rest of the turn. -/
+def OUT_140 : CardDef :=
+  let watch : DelayedAttackHit := {
+    filter := { types := [.weapon], subtypes := [.dagger] }
+    controllerOnly := false
+    once := false
+    includeFlickedDaggers := true }
+  { WTR.draftCard OUT_140_meta [.activated .attackReaction false {} [{ cost := .destroySelf }] none false {
+      body := .onAttackHitThisTurn watch (.prim (.cycleHandOnDeckBottom 1)) }]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
-def overrides : List CardDef := [OUT_186_R,
+def overrides : List CardDef := [OUT_186_R, OUT_140,
   OUT_159_Y, OUT_160_Y, OUT_161_Y,
   OUT_003,
   OUT_182,

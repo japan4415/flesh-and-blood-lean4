@@ -422,7 +422,9 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
     (match watch.weapon with
     | .any => true
     | .playTarget => decide (0 < numSlots)
-    | .exact _ => false) && body.wfBool 0 [] false
+    | .exact _ => false) &&
+      (!watch.includeFlickedDaggers || (!watch.once && !watch.damageFromAttack && !watch.requirePowerAboveBase)) &&
+      body.wfBool 0 [] false
   | .onCombatClose body | .onHeroDamagedByAttackThisTurn body
   | .onBoostThisTurn body | .onWeaponAttackThisTurn body | .onAttackMarkedHeroThisTurn _ body
   | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
