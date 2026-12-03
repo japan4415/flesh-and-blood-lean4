@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **490 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **488 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -393,7 +393,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_064` | SUP064 | Kayo, Strong-arm | `todo` |
 | `SUP_071` | SUP071 | Lyath Goldmane, Vile Savant | `todo` |
 | `SUP_072` | SUP072 | Lyath Goldmane | `todo` |
-| `SUP_168` | SUP168 | Ironfist Revelation | `todo` |
 | `SUP_259` | SUP259 | Bait | `todo` |
 | `SUP_007_Y` | SUP007 | Numbskull Charm | `todo` |
 | `SUP_012_R` | SUP012 | Cries of Encore | `todo` |
@@ -413,7 +412,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_094_Y` | SUP094 | Cheap Shot | `todo` |
 | `SUP_133_Y` | SUP133 | Smash with Big Rock | `todo` |
 | `SUP_134_Y` | SUP134 | Song of Sinew | `todo` |
-| `SUP_167_R` | SUP167 | Bark Obscenities | `todo` |
 | `SUP_170_Y` | SUP170 | No Tall Tales | `todo` |
 | `SUP_215_R` | SUP215 | Cutting Retort | `todo` |
 | `SUP_216_B` | SUP216 | Overcrowded | `todo` |

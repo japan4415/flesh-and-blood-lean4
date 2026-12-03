@@ -540,6 +540,8 @@ inductive EffectTarget where
   | nextAttack (filter : CardFilter)
   /-- Wait for a paid attack with the selected extra payment. -/
   | nextAttackWithCost (kind : AttackCostKind)
+  /-- Wait for an attack to enter the chain targeting a hero with this class. -/
+  | nextAttackTargetingHeroClass (class_ : ClassType)
   /-- The next paid attack of a specific affected player (Debilitate). -/
   | nextAttackBy (p : PlayerId)
   /-- Additional resources for the specified player's next played or activated action. -/
@@ -590,7 +592,7 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .objects ids => ids.contains id
   | .player _ | .cardPlaysBy _ _ _ | .nextDefendingHeroPlay _ | .weaponAttacks _ | .nextAttackCard _ _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
   | .nextWeaponAttack _ | .nextDefend _ | .nextDefendGroup _ _ | .nextMatchingDefender _ _ | .nextDefendObject _ | .allAttacks _ | .attacksTargetingHero _
-  | .allFaceUpArsenalAttacks _ | .chainAttacks | .nextHeroEndPhase _ _
+  | .allFaceUpArsenalAttacks _ | .chainAttacks | .nextHeroEndPhase _ _ | .nextAttackTargetingHeroClass _
   | .attackDefenders _ _ | .nextAttackWithCost _ | .attackSubtypeOrdinal _ _ | .liveAttacks _ _ => false
   | .matchingCard controller filter | .matchingControlledCard controller filter =>
     c.controller == controller && matchesCard filter c.power

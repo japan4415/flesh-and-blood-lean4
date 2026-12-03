@@ -7184,21 +7184,25 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let next := arsenalCardChoice s ctrl (evalPlayerRef s ctrl pref) src env
       (fun id => .prim (.banish (.declared id) false)) (fun id => filter.all (fun f => matchesPublicArsenalFilter s f id))
     (s, [], next)
-  | .chooseArsenalToTurnFaceUp pref mayDecline selected =>
+  | .chooseArsenalToTurnFaceUp pref mayDecline selected filter counter =>
     let target := evalPlayerRef s ctrl pref
-    let hidden (id : ObjId) := (s.obj? id).any (·.faceDown)
+    let eligible (id : ObjId) :=
+      (s.obj? id).any (·.faceDown) &&
+        filter.all (fun required => (s.revealedObjectFace? id).any (cardFaceMatches required))
     match selected with
     | none =>
       let next := arsenalCardChoice s ctrl target src env
-        (fun id => .prim (.chooseArsenalToTurnFaceUp pref mayDecline (some id))) hidden mayDecline
+        (fun id => .prim (.chooseArsenalToTurnFaceUp pref mayDecline (some id) filter counter)) eligible mayDecline
       (s, [], next)
     | some id =>
-      if s.locate id != some (.player target .arsenal) || !hidden id then (s, [], []) else
+      if s.locate id != some (.player target .arsenal) || !eligible id then (s, [], []) else
       match s.cardDefOf? id with
       | none => (s, [], [])
       | some card =>
         let exposed := updateSingleObject s id (fun obj => { obj with faceDown := false })
-        (exposed, [.madePublic target id card.id], [])
+        let next := counter.toList.map fun kind =>
+          Frame.run ctrl src false env [.prim (.addCounter (.declared id) kind (.const 1))]
+        (exposed, [.madePublic target id card.id], next)
   | .banishArsenal pref =>
     let target := evalPlayerRef s ctrl pref
     let (after, events) := banishManyObjs s ctrl false (s.zone (.player target .arsenal))
@@ -8786,7 +8790,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           obtain ⟨w, o, p, c, r⟩ := settleCardCrank_inv cw co recipient id (pay.getD false)
           exact ⟨w, o, p.trans (cp.trans (moveObj_physIds hwf hm)), c.trans (cc.trans moveMeta.1),
             r.trans (cr.trans moveMeta.2)⟩
-  | chooseArsenalToTurnFaceUp _ _ selected | exposeArsenalDefenseReaction selected =>
+  | chooseArsenalToTurnFaceUp _ _ selected _ _ | exposeArsenalDefenseReaction selected =>
     cases selected with
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some id =>
@@ -10108,7 +10112,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           obtain ⟨ct, cn, cr⟩ := countedFields
           obtain ⟨pt, pn, pr⟩ := settleCardCrank_ttr counted recipient id (pay.getD false)
           exact ⟨pt.trans (ct.trans mt), pn.trans (cn.trans mn), fun none => (pr.trans (cr.trans mr)).symm.trans none⟩
-  | chooseArsenalToTurnFaceUp _ _ selected | exposeArsenalDefenseReaction selected =>
+  | chooseArsenalToTurnFaceUp _ _ selected _ _ | exposeArsenalDefenseReaction selected =>
     cases selected with
     | none => exact ⟨rfl, rfl, id⟩
     | some id =>
@@ -11222,6 +11226,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | some op =>
       let target : EffectTarget := match scope, op with
         | .nextCardPlayed filter, .addCostPerRunechant _ => .cardPlaysBy ctrl filter true
+        | .nextAttackTargetingHeroClass class_, .addPower _ => .nextAttackTargetingHeroClass class_
         | .nextAttackByActiveAttacker, .addPower _ =>
           ((s.combat.bind CombatChain.activeLink?).map fun link => EffectTarget.nextAttackBy link.attacker)
             |>.getD (.objects [])
