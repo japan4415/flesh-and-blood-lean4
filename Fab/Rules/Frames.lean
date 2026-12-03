@@ -2955,6 +2955,8 @@ def sourceDamageTriggers (s : GameState) (hero : Option PlayerId) (amount : Nat)
         let trigger := match trigger.effect with
           | .prim (.attackHitReward (.createToken player token)) =>
             { trigger with effect := .prim (.createToken player token amount) }
+          | .prim (.attackHitReward (.gainLife player)) =>
+            { trigger with effect := .prim (.gainLife player (.const (Int.ofNat amount))) }
           | _ => trigger
         ((hero.map trigger.bindDefendingHero).getD trigger, once)
   | none => []

@@ -1216,9 +1216,23 @@ def DYN_175_B : CardDef :=
           (.ifThen (.sourceCounterLt doom 1) (.prim (.destroy .self_)) (.seqL [remove, damage])) .nop } ]
     with status := .full }
 
+/-- Invoke Suraya transforms a controlled Spectral Shield into the Archangel of Knowledge. -/
+def DYN_212_Y : CardDef :=
+  let shield : CardFilter := { nameIn := ["Spectral Shield"], types := [.token], subtypes := [.aura] }
+  let light : CardFilter := { supertypes := [.talent .light] }
+  let arcane := Effect.prim (.dealDamageToLiving .arcane (.slot 0) (.const 1))
+  let payment := Effect.banishChosen .controller .soul true light arcane .nop light
+  { UPR.invokeWithMaterial DYN_212_Y_meta shield [
+      .activated .action true { resources := 2, actionPoints := 1 } [] none false { body := .prim .allyAttack },
+      .triggered .onAttack false none none {
+        targets := [{ kind := .livingCard }]
+        body := payment },
+      .triggered (.onDealDamage 1 false) false none none { body := .prim (.gainLifeForAttackDamage .controller) } ]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
-  DYN_172, DYN_173_Y, DYN_174_R, DYN_175_B, DYN_242_R,
+  DYN_172, DYN_173_Y, DYN_174_R, DYN_175_B, DYN_212_Y, DYN_242_R,
   DYN_029_B,
   DYN_213,
   DYN_171,
