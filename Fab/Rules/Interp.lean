@@ -6273,6 +6273,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
             [.run ally.controller src false env [.prim (.createToken .controller token cost)]]
       | _ => []
     (s1, events, reward)
+  | .arsenalEffect (.bottomEachArsenal token) =>
+    let effects := (heroEffectOrder s (s.active.getD ctrl)).flatMap fun player =>
+      Effect.prim (.putHeldCardsOnDeckBottom (.seated player)) ::
+        token.toList.map (fun card => .prim (.createToken (.seated player) card 1))
+    (s, [], [.run ctrl src false env effects])
   | .arsenalEffect .eachHeroLoadsHand =>
     let order := heroEffectOrder s (s.active.getD ctrl)
     let loads := order.map fun player => Effect.prim (.putRequiredHandArsenal (.seated player) .any none true)

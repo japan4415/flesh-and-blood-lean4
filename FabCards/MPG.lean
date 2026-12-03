@@ -267,9 +267,17 @@ def MPG_030_Y : CardDef :=
         body := .prim (.transferPermanent .defendingHero .controller { subtypes := [.aura] }) }]
     with status := .full }
 
+/-- Fault Line gains power with an occupied arsenal and clears every arsenal when it crushes. -/
+def MPG_032_R : CardDef :=
+  { WTR.draftCard MPG_032_R_meta [
+      .static_ (some (.not_ (.zoneEmpty .controller .arsenal))) .self_ (.addPower (.const 1)),
+      .triggered .onCrush false none none {
+        body := .prim (.arsenalEffect .bottomEachArsenal) } ] with status := .full }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
+  MPG_032_R,
   MPG_004, MPG_018_R, MPG_020_B, MPG_027_R, MPG_030_Y,
   MPG_103_R, MPG_104_Y, MPG_105_B,
   MPG_021_B,

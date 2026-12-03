@@ -911,6 +911,8 @@ inductive ArsenalEffect where
   | loadFromBanishment (card : ObjId) (concealments : Nat) (bonus : ArsenalEntryBonus)
   /-- Each hero must put one card from their hand into an empty arsenal, face down. -/
   | eachHeroLoadsHand
+  /-- Each hero puts all their arsenal cards on the bottom of their deck and can receive a token. -/
+  | bottomEachArsenal (token : Option CardId := none)
   /-- Each hero loads a card in turn order, recording who actually received one. -/
   | loadForEachHero (instruction : GroupArsenalLoad) (remaining : Option (List PlayerId) := none)
       (loaded : List PlayerId := [])
