@@ -261,6 +261,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   weaponAttacksThisTurn : s1.weaponAttacksThisTurn = s2.weaponAttacksThisTurn
   /-- Paid Cannon activations are public. -/
   cannonActivatedThisTurn : s1.cannonActivatedThisTurn = s2.cannonActivatedThisTurn
+  /-- Actual Gold thefts are public turn history. -/
+  stoleGoldThisTurn : s1.stoleGoldThisTurn = s2.stoleGoldThisTurn
   /-- Same history of actual attacks by each weapon object. -/
   weaponSourcesAttackedThisTurn : s1.weaponSourcesAttackedThisTurn = s2.weaponSourcesAttackedThisTurn
   /-- Same attack action card participation during combat this turn. -/
@@ -1869,7 +1871,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
       attacksThisTurn := rfl, attackNamesThisTurn := rfl, attackSupertypesThisTurn := rfl,
       weaponAttacksThisTurn := rfl,
-      cannonActivatedThisTurn := rfl,
+      cannonActivatedThisTurn := rfl, stoleGoldThisTurn := rfl,
       weaponSourcesAttackedThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
@@ -1983,7 +1985,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
       attacksThisTurn := rfl, attackNamesThisTurn := rfl, attackSupertypesThisTurn := rfl,
       weaponAttacksThisTurn := rfl,
-      cannonActivatedThisTurn := rfl,
+      cannonActivatedThisTurn := rfl, stoleGoldThisTurn := rfl,
       weaponSourcesAttackedThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,

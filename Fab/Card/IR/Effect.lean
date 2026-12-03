@@ -994,6 +994,9 @@ inductive PermanentControl where
   /-- The effect controller chooses a matching permanent. -/
   | transfer (previous next : PlayerRef) (filter : CardFilter)
       (drawIfUnchanged : Bool) (chosen : Option ObjId)
+  /-- Take one Gold token from the indicated player, optionally creating a token if none is taken. -/
+  | stealGold (previous : PlayerRef) (createIfUnchanged : Option CardId := none)
+      (chosen : Option ObjId := none)
   /-- Give a selected Gold token to another hero and put the source on the bottom of its owner's deck. -/
   | giveGold (recipient : Option PlayerId := none) (chosen : Option ObjId := none)
   /-- A hero takes damage unless they give a Gold token. A Thief repeats the instruction. -/
