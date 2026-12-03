@@ -557,6 +557,9 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .fusedForPlay => !(s.fusedTalentsForCard src).isEmpty
   | .fusedThisTurn talent => s.hasFusedThisTurn ctrl talent
   | .controllerHasTalent talent => s.heroHasTalent ctrl talent
+  | .defendingHeroHasTalent talent =>
+    (s.combat.bind CombatChain.activeLink?).any fun link =>
+      link.targetsHero && s.heroHasTalent link.defender talent
   | .chosenBanishMatches _ => false
   | .turnedArsenalCardMatches _ => false
   | .heroInGame who =>

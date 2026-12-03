@@ -846,8 +846,27 @@ def HVY_098 : CardDef :=
         targets := [{ kind := .weaponAttack }]
         body := .prim (.wager (.slot 0) (.tokens [DYN.DYN_243.id])) } ] with status := .full }
 
+/-- Stacked in Your Favor improves attack cards used for defense and cycles a card in upkeep. -/
+def stackedInYourFavor (base : CardDef) (bonus : Int) : CardDef :=
+  WTR.draftCard base [
+    .static_ none (.allMatching .controller .attackAction) (.addDefenseWhileDefending bonus),
+    .triggered .onStartOfTurn false none none { body := .seqL [
+      .prim (.destroy .self_),
+      .prim (.draw .controller (.const 1)),
+      .prim (.putHandOnDeck .controller .top) ] } ]
+
+/-- Stacked in Your Favor, red. -/
+def HVY_068_R : CardDef := { stackedInYourFavor HVY_068_R_meta 3 with status := .full }
+
+/-- Stacked in Your Favor, yellow. -/
+def HVY_069_Y : CardDef := { stackedInYourFavor HVY_069_Y_meta 2 with status := .full }
+
+/-- Stacked in Your Favor, blue. -/
+def HVY_070_B : CardDef := { stackedInYourFavor HVY_070_B_meta 1 with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  HVY_068_R, HVY_069_Y, HVY_070_B,
   HVY_007, HVY_045, HVY_046, HVY_055, HVY_096, HVY_098,
   HVY_106_R, HVY_107_Y, HVY_108_B, HVY_109_R, HVY_110_Y, HVY_111_B, HVY_112_R, HVY_113_Y, HVY_114_B, HVY_115_R, HVY_116_Y, HVY_117_B, HVY_118_R, HVY_119_Y, HVY_120_B, HVY_216_R, HVY_217_Y, HVY_218_B,
   HVY_140_R, HVY_160_R, HVY_180_R, HVY_197,

@@ -867,8 +867,25 @@ def OUT_049 : CardDef :=
   { WTR.draftCard OUT_049_meta [.activated .instant false { resources := 1 } [{ cost := .destroySelf }]
       none false { body := .prim (.modifyCardsByName .nameNextAttackAction) }] with status := .full }
 
+/-- Spinning Wheel Kick rewards either of its two preceding attack names. -/
+def spinningWheelKick (base : CardDef) : CardDef :=
+  let combo := some (Condition.or_ (.prevChainLinkNamed "Twin Twisters") (.prevChainLinkNamed "Spinning Wheel Kick"))
+  WTR.draftCard base [
+    .static_ combo .self_ (.addPower (.const 1)),
+    .triggered .onHit false none combo { body := .prim (.moveCard .self_ .deck .bottom true) } ]
+
+/-- Spinning Wheel Kick, red. -/
+def OUT_062_R : CardDef := { spinningWheelKick OUT_062_R_meta with status := .full }
+
+/-- Spinning Wheel Kick, yellow. -/
+def OUT_063_Y : CardDef := { spinningWheelKick OUT_063_Y_meta with status := .full }
+
+/-- Spinning Wheel Kick, blue. -/
+def OUT_064_B : CardDef := { spinningWheelKick OUT_064_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_062_R, OUT_063_Y, OUT_064_B,
   OUT_049, OUT_068_R, OUT_069_Y, OUT_070_B,
   OUT_052_R,
   OUT_005, OUT_007, OUT_009, OUT_101_R, OUT_106_Y,

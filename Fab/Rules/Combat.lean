@@ -412,6 +412,10 @@ def linkConditionalPowerBonuses (s : GameState) (link : ChainLink) (powerGrantsG
         | .static_ (some (.prevChainLinkNamed name)) .self_ (.addPower amount) =>
           if (s.combat.bind (·.prevLinkOf? source)).any (fun link => (s.linkAttackNames link).contains name) then
             total + adjust (evalNumExpr s link.attacker [] amount (some source)) else total
+        | .static_ (some (.or_ (.prevChainLinkNamed first) (.prevChainLinkNamed second))) .self_ (.addPower amount) =>
+          let qualifies := (s.combat.bind (·.prevLinkOf? source)).any fun prev =>
+            (s.linkAttackNames prev).any ([first, second].contains ·)
+          if qualifies then total + adjust (evalNumExpr s link.attacker [] amount (some source)) else total
         | _ => total) 0
 
 /-- Power granted by an arena ability while base power is below the number of matching links. -/
