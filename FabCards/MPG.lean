@@ -210,6 +210,21 @@ def MPG_116 : CardDef := { sunkwater MPG_116_meta with status := .full }
 /-- Sunkwater Scalers. -/
 def MPG_117 : CardDef := { sunkwater MPG_117_meta with status := .full }
 
+/-- Geyser makes a Seismic Surge at its controller's end phase while its energy lasts. -/
+def geyserOfSeismicStirrings (base : CardDef) (energy : Nat) : CardDef :=
+  let charged := { base with front := { base.front with entryCounters := [(.energy, energy)] } }
+  WTR.draftCard charged [
+    .triggered (.onCountersEmptied .energy) false none none { body := .prim (.destroy .self_) },
+    .triggered .onStartOfEndPhase false none none { body := .seqL [
+      .prim (.removeCounter .self_ .energy (.const 1)),
+      .prim (.createToken .controller WTR.WTR_075.id 1) ] } ]
+
+/-- Geyser of Seismic Stirrings, red. -/
+def MPG_103_R : CardDef := { geyserOfSeismicStirrings MPG_103_R_meta 3 with status := .full }
+/-- Geyser of Seismic Stirrings, yellow. -/
+def MPG_104_Y : CardDef := { geyserOfSeismicStirrings MPG_104_Y_meta 2 with status := .full }
+/-- Geyser of Seismic Stirrings, blue. -/
+def MPG_105_B : CardDef := { geyserOfSeismicStirrings MPG_105_B_meta 1 with status := .full }
 /-- Visit Anvilheim repairs one equipped Guardian off-hand using its paid X. -/
 def MPG_021_B : CardDef := { WTR.draftCard MPG_021_B_meta [] (some {
   body := .prim (.choosePermanentCounterRemoval .controller .minusOneDefense
@@ -219,6 +234,7 @@ def MPG_021_B : CardDef := { WTR.draftCard MPG_021_B_meta [] (some {
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
+  MPG_103_R, MPG_104_Y, MPG_105_B,
   MPG_021_B,
   MPG_047_Y, MPG_048_Y, MPG_049_Y, MPG_050_Y, MPG_051_Y,
   MPG_035_R, MPG_036_Y, MPG_037_B, MPG_109_R, MPG_110_Y, MPG_111_B,
