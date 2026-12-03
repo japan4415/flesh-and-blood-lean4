@@ -508,6 +508,12 @@ def PEN_205_R : CardDef :=
     .static_ (some (matched .ice)) .self_ (.grantKeyword .dominate) ]
     (some { body := .nop, extraCosts := [{ cost := .banishHandCard .any }] }) with status := .full }
 
+/-- Colors of Aria gains three talents whenever it is publicly face up. -/
+def PEN_206_R : CardDef :=
+  { PEN_206_R_meta with
+    front := { PEN_206_R_meta.front with faceUpTalents := [.earth, .ice, .lightning] }
+    status := .full }
+
 /-- Frosthaven Sheath gives Frostbite to the attacking hero after a paid Ice pitch. -/
 def PEN_207_R : CardDef := { WTR.draftCard PEN_207_R_meta [] (some {
     body := talentPitchReward .ice .attackingHero ELE.ELE_111.id }) with status := .full }
@@ -1373,7 +1379,7 @@ def penCards : List CardDef :=
   PEN_066_B, PEN_106,
   PEN_108,
   PEN_147_R, PEN_148_Y, PEN_149_B,
-  PEN_201_R, PEN_202_R, PEN_203_R, PEN_204_R, PEN_205_R, PEN_207_R, PEN_208_R, PEN_209_R, PEN_210_R, PEN_211_R, PEN_212_R,
+  PEN_201_R, PEN_202_R, PEN_203_R, PEN_204_R, PEN_205_R, PEN_206_R, PEN_207_R, PEN_208_R, PEN_209_R, PEN_210_R, PEN_211_R, PEN_212_R,
   PEN_128_R,
   PEN_007_Y, PEN_009_R, PEN_010_Y, PEN_011_B,
   PEN_048_R,

@@ -913,10 +913,35 @@ def withOwnedHeroClasses (s : GameState) (id : ObjId) (face : CardFace) : CardFa
   let classes := ((s.obj? id).toList.flatMap s.ownedCardHeroClassGrants).flatMap Prod.snd
   { face with supertypes := classes.foldl (fun kinds kind => insertUnique kind kinds) face.supertypes }
 
-/-- The rules-visible definition of a card or token, including class grants and the declared split. -/
+/-- The public face-up objects in a hero's banished zone. -/
+def faceUpBanishedContents (s : GameState) (player : PlayerId) : List ObjId :=
+  (s.zone (.player player .banished)).filter fun id => (s.obj? id).any (!·.faceDown)
+
+/-- The public cards in an arsenal, independently of any face-down cards there. -/
+def faceUpArsenalContents (s : GameState) (owner : PlayerId) : List ObjId :=
+  (s.zone (.player owner .arsenal)).filter fun id => (s.obj? id).any (!·.faceDown)
+
+/-- Face-up characteristics are visible in public zones and on public cards in mixed zones. -/
+def hasPublicFace (s : GameState) (id : ObjId) : Bool :=
+  (s.obj? id).any fun obj =>
+    !obj.faceDown &&
+      (((activationArenaZones s).flatMap s.zone).contains id || (s.zone .stack).contains id ||
+       (allPlayers s.playerCount).any (fun player => (s.zone (.player player .soul)).contains id) ||
+       (s.zone (.player obj.owner .pitch)).contains id ||
+       (s.zone (.player obj.owner .graveyard)).contains id ||
+       (s.zone (.player obj.owner .subcards)).contains id ||
+       (s.faceUpArsenalContents obj.owner).contains id ||
+       (s.faceUpBanishedContents obj.owner).contains id)
+
+/-- Apply the intrinsic talents of a card currently showing its public face. -/
+def withPublicFaceUpTalents (s : GameState) (id : ObjId) (face : CardFace) : CardFace :=
+  if !face.faceUpTalents.isEmpty && s.hasPublicFace id then face.withFaceUpTalents else face
+
+/-- The rules-visible definition of a card or token, including supertype grants and the declared split. -/
 def cardDefOf? (s : GameState) (id : ObjId) : Option CardDef :=
+  let visible := fun face => s.withOwnedHeroClasses id (s.withPublicFaceUpTalents id face)
   (s.declaredCardDefOf? id).map fun card =>
-    { card with front := s.withOwnedHeroClasses id card.front, back := card.back.map (s.withOwnedHeroClasses id) }
+    { card with front := visible card.front, back := card.back.map visible }
 
 /-- Current turn-scoped asset pool of player `p` (CR 1.14.2). -/
 def poolOf (s : GameState) (p : PlayerId) : AssetPool :=
@@ -1001,7 +1026,12 @@ def propertyStaticFace (s : GameState) (object : Object) (face : CardFace) (id :
 def objectFace? (s : GameState) (id : ObjId) : Option CardFace := do
   let object ← s.obj? id
   let face ← s.copiableObjectFace? id
-  return s.withOwnedHeroClasses id (s.propertyStaticFace object face id)
+  let face := s.propertyStaticFace object face id
+  return s.withOwnedHeroClasses id (s.withPublicFaceUpTalents id face)
+
+/-- Read the face during an explicit reveal, while its zone can still be private. -/
+def revealedObjectFace? (s : GameState) (id : ObjId) : Option CardFace :=
+  (s.objectFace? id).map CardFace.withFaceUpTalents
 
 /-- Whether one of this hero's living opponents has a card in their soul. -/
 def opposingSoulNonempty (s : GameState) (p : PlayerId) : Bool :=
@@ -1900,10 +1930,6 @@ def opposingBanishEntriesAtLeast (s : GameState) (player : PlayerId) (minimum : 
   s.turnOrder.any (fun opponent => opponent != player && s.lifeOf opponent > 0 &&
     minimum ≤ s.cardsEnteredBanishedThisTurn.count opponent)
 
-/-- The public face-up objects in a hero's banished zone. -/
-def faceUpBanishedContents (s : GameState) (player : PlayerId) : List ObjId :=
-  (s.zone (.player player .banished)).filter fun id => (s.obj? id).any (!·.faceDown)
-
 /-- Objects available to effects that specify cards in the public graveyard (CR 3.0.4e). -/
 def faceUpGraveyardContents (s : GameState) (player : PlayerId) : List ObjId :=
   (s.zone (.player player .graveyard)).filter fun id => (s.obj? id).any (!·.faceDown)
@@ -2374,7 +2400,7 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Opti
       | .back => c.back.getD c.front
     let copied := s.copiedObjectFace? id
     let face := copied.getD face
-    let face := s.propertyStaticFace o face id
+    let face := s.withPublicFaceUpTalents id (s.propertyStaticFace o face id)
     let face := { face with keywords := face.keywords ++ s.materialKeywords o }
     let classes := (s.ownedCardHeroClassGrants o).map fun (effect, supertypes) =>
       { effect with target := .obj id, op := .addSupertypes supertypes }
