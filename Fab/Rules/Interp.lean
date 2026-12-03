@@ -4163,11 +4163,14 @@ def handRevealEvents (s : GameState) (player : PlayerId) : List Event :=
   (s.zone (.player player .hand)).filterMap fun id =>
     (s.cardDefOf? id).map (fun card => .revealed player id card.id)
 
-/-- Recheck the exact frozen Ally at resolution, in case it left during the damage effect. -/
+/-- Whether the object remains a public, living and frozen Ally. -/
+def isFrozenAlly (s : GameState) (id : ObjId) : Bool :=
+  s.isFrozen id && (livingPermanent? s id).isSome &&
+    (s.characteristics id).any (·.subtypes.contains .ally)
+
+/-- Recheck the exact frozen Ally at resolution (CR 1.8.5a). -/
 def frozenAllyTargets (s : GameState) (source : ObjId) (ref : ObjRef) : List ObjId :=
-  (evalObjRef source ref).toList.filter fun id =>
-    s.isFrozen id && (livingPermanent? s id).isSome &&
-      (s.characteristics id).any (·.subtypes.contains .ally)
+  (evalObjRef source ref).toList.filter (isFrozenAlly s)
 
 /-- Match a public target card's live properties during declaration and resolution (CR 1.8.5a). -/
 def matchesPublicCombatCard (s : GameState) (filter : CardFilter) (id : ObjId)
@@ -5727,13 +5730,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let damage := Effect.prim (.dealDamage .generic (.seated controller) (.const 2))
       some (if 2 ≤ object.counterCount .steam then [clear, damage] else [clear])
     (s, [], next.toList.map (Frame.run ctrl src false env))
-  | .choosePermanentCounterRemoval player kind filter maximum optional =>
+  | .choosePermanentCounterRemoval player kind filter maximum optional count equippedOnly =>
+    let amount := evalNumExpr s ctrl env count (some src)
     let target := evalPlayerRef s ctrl player
-    let candidates := (destructionCandidates s filter).filter fun id =>
+    let candidates := if equippedOnly then
+        (s.equippedCardIds target).filter (matchesPublicCombatCard s filter ·)
+      else destructionCandidates s filter
+    let eligible := candidates.filter fun id =>
       (s.characteristics id).any (fun card =>
         card.controller == target && maximum.all (fun cap => card.baseDefense.any (fun base => base ≤ cap))) &&
       (s.obj? id).any (fun object => 0 < object.counterCount kind)
-    let options := candidates.map fun id => Effect.prim (.removeCounter (.declared id) kind (.const 1))
+    let options := if amount ≤ 0 then [] else
+      eligible.map fun id => Effect.prim (.removeCounter (.declared id) kind (.const amount))
     (s, [], if options.isEmpty then [] else
       [.chooseModal ctrl src false env (if optional then options ++ [.nop] else options)])
   | .removeAllCounters oref k =>
@@ -8203,7 +8211,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     obtain ⟨hw, ho, hp, hc, hr⟩ := banishManyObjs_inv ctrl false ids hwf hok
     exact ⟨GameState.WF.congr hw rfl rfl rfl rfl,
       GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
-  | chooseSteamCounterRemoval _ | choosePermanentCounterRemoval _ _ _ _ _ | removeSteamCountersAndDamage _ =>
+  | chooseSteamCounterRemoval _ | choosePermanentCounterRemoval _ _ _ _ _ _ _ | removeSteamCountersAndDamage _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | shuffleHandThenDrawFewer player _ =>
     let target := evalPlayerRef s ctrl player
@@ -9335,7 +9343,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | putPitchOnTop =>
     have h := moveManyObjs_ttr (.player ctrl .deck) .top true (s.zone (.player ctrl .pitch)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
-  | chooseSteamCounterRemoval _ | choosePermanentCounterRemoval _ _ _ _ _ | removeSteamCountersAndDamage _ =>
+  | chooseSteamCounterRemoval _ | choosePermanentCounterRemoval _ _ _ _ _ _ _ | removeSteamCountersAndDamage _ =>
     exact ⟨rfl, rfl, id⟩
   | shuffleHandThenDrawFewer player _ =>
     let target := evalPlayerRef s ctrl player

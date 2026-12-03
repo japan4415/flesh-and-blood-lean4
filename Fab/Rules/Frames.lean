@@ -4661,6 +4661,7 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
     spec.filter == .any && controlsDagger s (evalPlayerRef s p who) id offLink
   | .hero => spec.filter == .any && (activationHeroTarget? s id).isSome
   | .livingCard _ => (livingTargetChoices s p spec).contains id
+  | .frozenAlly => isFrozenAlly s id && matchesPublicCombatCard s spec.filter id (includeTokens := true)
   | .opposingHero => spec.filter == .any && (activationHeroTarget? s id).any (· != p)
   | .heroWithRepeatedCardPlay =>
     spec.filter == .any && (activationHeroTarget? s id).any (heroRepeatedCardName s)
@@ -4757,6 +4758,8 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
     match spec.kind with
     | .cardDefendingAttack _ => some (.grant (.obj (.declared id)) modifier .thisTurn)
     | _ => none
+  | .prim (.destroyFrozenAlly (.slot 0)) =>
+    if spec.kind == .frozenAlly then some (.prim (.destroyFrozenAlly (.declared id))) else none
   | .prim (.addCounter (.slot 0) kind amount) =>
     match spec.kind with
     | .livingCard _ => some (.prim (.addCounter (.declared id) kind amount))

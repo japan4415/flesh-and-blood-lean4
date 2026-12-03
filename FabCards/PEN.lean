@@ -1000,6 +1000,12 @@ def PEN_318 : CardDef :=
         body := .grant (.obj (.slot 0)) (.denyAttackKeyword .dominate) .thisCombatChain } ]
     with status := .full }
 
+/-- Shattering Grasp sacrifices itself to destroy a declared frozen Ally. -/
+def PEN_228 : CardDef :=
+  { WTR.draftCard PEN_228_meta [
+    .activated .action false {} [{ cost := .destroySelf }] none true {
+      targets := [{ kind := .frozenAlly }]
+      body := .prim (.destroyFrozenAlly (.slot 0)) } ] with status := .full }
 /-- A hero hit can force a payment to protect a frozen arsenal card or permanent. -/
 def conquerIcyTerrain (base : CardDef) : CardDef :=
   WTR.draftCard base [
@@ -1017,6 +1023,7 @@ def PEN_233_B : CardDef := { conquerIcyTerrain PEN_233_B_meta with status := .fu
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_228,
   PEN_231_R, PEN_232_Y, PEN_233_B, PEN_318,
   PEN_153, PEN_183_R, PEN_184_Y, PEN_185_B,
   PEN_290_Y,
