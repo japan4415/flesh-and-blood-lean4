@@ -666,6 +666,37 @@ def SUP_110_R : CardDef :=
   { WTR.draftCard SUP_110_R_meta
       [.static_ (some (.crowdResponseThisTurn .boo)) .self_ (.addPower (.const 3))] with status := .full }
 
+/-- At six live power, Smashing Ground can destroy one card in the hero's arsenal on hit. -/
+def SUP_132_B : CardDef :=
+  { WTR.draftCard SUP_132_B_meta [.triggered (.onHitHeroAtPower 6) false none none {
+      body := .prim (.destroyOneArsenal .defendingHero) } ] with status := .full }
+
+/-- Flex Speed gets Go Again while it has six or more power. -/
+def flexSpeed (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ (.goAgainAtPower 6)]
+
+/-- Flex Speed, red. -/
+def SUP_146_R : CardDef := { flexSpeed SUP_146_R_meta with status := .full }
+
+/-- Flex Speed, yellow. -/
+def SUP_147_Y : CardDef := { flexSpeed SUP_147_Y_meta with status := .full }
+
+/-- Flex Speed, blue. -/
+def SUP_148_B : CardDef := { flexSpeed SUP_148_B_meta with status := .full }
+
+/-- Flex Strength gains three power once it reaches six without this bonus. -/
+def flexStrength (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ (.addPowerAtThreshold 6 3)]
+
+/-- Flex Strength, red. -/
+def SUP_149_R : CardDef := { flexStrength SUP_149_R_meta with status := .full }
+
+/-- Flex Strength, yellow. -/
+def SUP_150_Y : CardDef := { flexStrength SUP_150_Y_meta with status := .full }
+
+/-- Flex Strength, blue. -/
+def SUP_151_B : CardDef := { flexStrength SUP_151_B_meta with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
@@ -677,7 +708,8 @@ def supCards : List CardDef :=
   SUP_220_R,
   SUP_043_R, SUP_044_Y, SUP_045_B, SUP_161_R, SUP_162_Y, SUP_163_B,
   SUP_003, SUP_011, SUP_065, SUP_073, SUP_008_R, SUP_016_B, SUP_070_B, SUP_078_Y, SUP_105_B,
-  SUP_131_B, SUP_233_R, SUP_234_Y, SUP_235_B,
+  SUP_131_B, SUP_132_B, SUP_146_R, SUP_147_Y, SUP_148_B, SUP_149_R, SUP_150_Y, SUP_151_B,
+  SUP_233_R, SUP_234_Y, SUP_235_B,
   SUP_004_Y, SUP_022_R, SUP_084_B,
   SUP_023_Y,
   SUP_214, SUP_275, SUP_075_B,

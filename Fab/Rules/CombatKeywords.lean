@@ -56,9 +56,7 @@ def triggersPhantasmDef (s : GameState) (id : ObjId) : Bool :=
     dc.types.contains .action &&
     dc.subtypes.contains .attack &&
     !(dc.supertypes.contains (.class_ .illusionist)) &&
-    match dc.power with
-    | some p => decide (6 ≤ p)
-    | none => false
+    (objEffectivePower s id).any (fun power => 6 ≤ power)
   | none => false
 
 /-- **Phantasm** (CR 8.3.13): true iff `link`'s attack has `Phantasm` and is defended by a

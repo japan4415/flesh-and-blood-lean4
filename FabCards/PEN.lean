@@ -687,6 +687,14 @@ def PEN_199_Y : CardDef := { fastingCarcass PEN_199_Y_meta .yellow with status :
 /-- Fasting Carcass, blue. -/
 def PEN_200_B : CardDef := { fastingCarcass PEN_200_B_meta .blue with status := .full }
 
+/-- Chain of Brutality gets Go Again and a hero-hit trigger while at six or more power. -/
+def PEN_297_R : CardDef :=
+  { WTR.draftCard PEN_297_R_meta [
+      .static_ none .self_ (.goAgainAtPower 6),
+      .triggered (.onHitHeroAtPower 6) false none none {
+        body := .grant (.nextCardPlayed .attackAction) (.nextPlayedCardBasePower 6) .thisTurn } ]
+    with status := .full }
+
 /-- Limbs of Lignum Vitae gains defense with at least four public banished Earth cards. -/
 def PEN_216 : CardDef :=
   { WTR.draftCard PEN_216_meta [.static_ (some ROS.fourBanishedEarth) .self_ (.addDefense (.const 1))]
@@ -696,7 +704,7 @@ def PEN_216 : CardDef :=
 def penCards : List CardDef :=
   let overrides := [
   PEN_089_R, PEN_090_Y, PEN_091_B, PEN_194_Y, PEN_195_R, PEN_196_Y, PEN_197_B,
-  PEN_198_R, PEN_199_Y, PEN_200_B, PEN_216,
+  PEN_198_R, PEN_199_Y, PEN_200_B, PEN_216, PEN_297_R,
   PEN_068_B, PEN_069_B, PEN_070_B, PEN_071_B,
   PEN_137, PEN_138, PEN_139, PEN_140, PEN_142_R, PEN_144_R, PEN_145_Y, PEN_146_B,
   PEN_051_R, PEN_052_Y, PEN_053_B, PEN_291_R, PEN_292_Y, PEN_293_B,

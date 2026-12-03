@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,264 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,256 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -917,7 +917,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_128_R` | SUP128 | Show of Strength | `todo` |
 | `SUP_129_Y` | SUP129 | Challenge the Alpha | `todo` |
 | `SUP_130_R` | SUP130 | Disturb the Peace | `todo` |
-| `SUP_132_B` | SUP132 | Smashing Ground | `todo` |
 | `SUP_133_Y` | SUP133 | Smash with Big Rock | `todo` |
 | `SUP_134_Y` | SUP134 | Song of Sinew | `todo` |
 | `SUP_135_R` | SUP135 | Strongest Survive | `todo` |
@@ -925,12 +924,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_137_B` | SUP137 | Strongest Survive | `todo` |
 | `SUP_139_B` | SUP139 | Visit the Boneyard | `todo` |
 | `SUP_142_R` | SUP142 | Familiar Stench | `todo` |
-| `SUP_146_R` | SUP146 | Flex Speed | `todo` |
-| `SUP_147_Y` | SUP147 | Flex Speed | `todo` |
-| `SUP_148_B` | SUP148 | Flex Speed | `todo` |
-| `SUP_149_R` | SUP149 | Flex Strength | `todo` |
-| `SUP_150_Y` | SUP150 | Flex Strength | `todo` |
-| `SUP_151_B` | SUP151 | Flex Strength | `todo` |
 | `SUP_164_R` | SUP164 | Vigorous Smashup | `todo` |
 | `SUP_165_Y` | SUP165 | Vigorous Smashup | `todo` |
 | `SUP_166_B` | SUP166 | Vigorous Smashup | `todo` |
@@ -1160,7 +1153,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_294_R` | PEN294 | Stadium Security | `todo` |
 | `PEN_295_Y` | PEN295 | Stadium Security | `todo` |
 | `PEN_296_B` | PEN296 | Stadium Security | `todo` |
-| `PEN_297_R` | PEN297 | Chain of Brutality | `todo` |
 | `PEN_298_Y` | PEN298 | Walk in My Shoes | `todo` |
 | `PEN_301_B` | PEN301 | Leave 'Em Speechless | `todo` |
 | `PEN_302_R` | PEN302 | Snarky Prick | `todo` |

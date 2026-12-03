@@ -3066,6 +3066,7 @@ def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigge
         let matchesEvent := match trigger with
           | .onHit => link.hit
           | .onHitHero | .onHitHeroCheckPower => link.hit && link.targetsHero
+          | .onHitHeroAtPower minimum => link.hit && link.targetsHero && minimum ≤ linkAttackPower s link
           | .onHitAboveBasePower heroOnly =>
             link.hit && (!heroOnly || link.targetsHero) && linkPowerExceedsBase s link
           | .onConsecutiveHitLink minimum => link.hit && minimum ≤ consecutiveChainHits s
