@@ -873,8 +873,47 @@ def SEA_109_R : CardDef :=
   { WTR.draftCard SEA_109_R_meta [.triggered .onPlacedFaceUpIntoArsenal false none none {
     body := .may (.prim .lookAtOwnDeckTop) .nop }] with status := .full }
 
+/-- Kelpie can pay to tap a declared Hero or Ally instead of using its own attack. -/
+def SEA_059_Y : CardDef :=
+  { WTR.draftCard SEA_059_Y_meta [pirateAttack 0,
+    .activated .action false { actionPoints := 1, resources := 1 } [{ cost := .tapSource }] none true {
+      targets := [{ kind := .livingCard }]
+      body := .prim (.tapCards (.selected (.slot 0) true)) } ] with status := .full }
+
+/-- Drop the Anchor strengthens the next Arrow and taps the hit hero and their Allies. -/
+def SEA_100_R : CardDef :=
+  let next := ModScope.nextAttack { subtypes := [.arrow] }
+  let tap := Effect.prim (.tapCards (.heroesAndAllies (some .defendingHero)))
+  { WTR.draftCard SEA_100_R_meta [] (some { body := .seqL [
+    .grant next (.addPower (.const 3)) .thisTurn,
+    .grant next (.grantTrigger .onHitHero none tap) .thisTurn ] }) with status := .full }
+
+/-- Declare an optional living target when the Arrow enters arsenal face up. -/
+def tapFromArsenal (base : CardDef) (filter : CardFilter) : CardDef :=
+  WTR.draftCard base [.triggered .onPlacedFaceUpIntoArsenal false none none {
+    targets := [{ kind := .livingCard, filter, minCount := 0 }]
+    body := .prim (.tapCards (.selected (.slot 0) true)) }]
+
+/-- Entangling Shot can tap a declared Hero. -/
+def SEA_107_R : CardDef := { tapFromArsenal SEA_107_R_meta { types := [.hero] } with status := .full }
+
+/-- Nettling Shot can tap a declared Ally. -/
+def SEA_108_R : CardDef := { tapFromArsenal SEA_108_R_meta { subtypes := [.ally] } with status := .full }
+
+/-- Onyx Amulet taps each Hero and Ally at the same time. -/
+def SEA_191_B : CardDef :=
+  { wateryAmulet SEA_191_B_meta (.prim (.tapCards (.heroesAndAllies))) true with status := .full }
+
+/-- Pearl Amulet untaps the public permanent declared when the ability is activated. -/
+def SEA_193_B : CardDef :=
+  { WTR.draftCard SEA_193_B_meta [
+    .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none true {
+      targets := [{ kind := .anyPermanent }]
+      body := .prim (.tapCards (.selected (.slot 0) false)) } ] with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_059_Y, SEA_100_R, SEA_107_R, SEA_108_R, SEA_191_B, SEA_193_B,
   SEA_103_B, SEA_104_B, SEA_105_B, SEA_109_R,
   SEA_080,
   SEA_006, SEA_013_R, SEA_136_Y, SEA_145_B, SEA_150_B, SEA_216_R,

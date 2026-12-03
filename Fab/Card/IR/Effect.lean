@@ -873,6 +873,16 @@ inductive DeckTopLook where
   | mayLoadArrow (bonus : ArsenalEntryBonus)
 deriving DecidableEq, Repr
 
+/-- Ways a resolving effect determines which permanents change tap state. -/
+inductive TapInstruction where
+  /-- Choose the specified hero or one of their matching permanents. -/
+  | heroOrPermanent (player : PlayerRef) (filter : CardFilter) (selected : Option ObjId := none)
+  /-- Change the tap state of a declared object in the arena. -/
+  | selected (target : ObjRef) (tapped : Bool)
+  /-- Tap all Heroes and Allies, optionally limited to those controlled by one player. -/
+  | heroesAndAllies (controller : Option PlayerRef := none)
+deriving DecidableEq, Repr
+
 /-- Follow-up effects that use the hit recipient, damage, or both. -/
 inductive AttackHitReward where
   /-- Create a token for each point of damage dealt. -/
@@ -998,7 +1008,7 @@ inductive Prim where
   /-- Process public announcement or a face-up change to an equipped card. -/
   | equipmentFace (step : EquipmentFaceEffect)
   /-- Tap the indicated hero or a matching permanent they control. -/
-  | tapHeroOrPermanent (p : PlayerRef) (filter : CardFilter) (selected : Option ObjId := none)
+  | tapCards (instruction : TapInstruction)
   /-- The crowd cheers or boos the given heroes (CR 8.5.57). -/
   | crowdRespond (audience : CrowdAudience) (response : CrowdResponse)
   /-- Increase every opposing hero's card and ability payments until this turn ends. -/
@@ -1505,6 +1515,10 @@ inductive Prim where
 deriving DecidableEq, Repr
 
 namespace Prim
+
+/-- Tap the specified hero or one matching permanent they control. -/
+abbrev tapHeroOrPermanent (p : PlayerRef) (filter : CardFilter) (selected : Option ObjId := none) : Prim :=
+  .tapCards (.heroOrPermanent p filter selected)
 
 /-- Shuffle exactly one matching face-up banished card into the controller's deck, if able. -/
 abbrev shuffleOneBanishedCard (filter : CardFilter) : Prim :=

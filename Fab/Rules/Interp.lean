@@ -1128,6 +1128,47 @@ theorem tapObject_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (id : ObjId
   exact ⟨updateSingleObject_wf hwf id _, updateSingleObject_ownerOk hok id (fun _ => rfl),
          updateSingleObject_physIds s id (fun _ => rfl), hm.1, hm.2⟩
 
+/-- Tap or untap the indicated public arena objects together (CR 8.5.55-56). -/
+def changeTapStates (s : GameState) (targets : List ObjId) (tapped : Bool) : GameState × List Event :=
+  let arena := (activationArenaZones s).flatMap s.zone
+  let changed := targets.eraseDups.filter fun id =>
+    arena.contains id &&
+      (s.obj? id).any (fun object =>
+        !object.faceDown && object.kind.cardId?.isSome && object.tapped != tapped) &&
+      (tapped || !s.untapForbidden id)
+  let after := s.mapObjects (fun object => { object with tapped }) (fun id => !changed.contains id)
+  let events := changed.filterMap fun id =>
+    (s.characteristics id).map fun chars =>
+      if tapped then Event.tapped chars.controller id else Event.untapped chars.controller id
+  (after, events)
+
+private theorem changeTapStates_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (targets : List ObjId) (tapped : Bool) :
+    let after := (changeTapStates s targets tapped).1
+    after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧
+      after.config = s.config ∧ after.playRollback = s.playRollback := by
+  unfold changeTapStates
+  dsimp only
+  let update (object : Object) : Object := { object with tapped }
+  refine ⟨GameState.mapObjects_wf hwf update _,
+    GameState.mapObjects_ownerOk hok (f := update) (fun _ => rfl) _, ?_, rfl, rfl⟩
+  rw [GameState.mapObjects_physIds s (f := update) (fun _ => rfl) _]
+
+private theorem changeTapStates_ttr (s : GameState) (targets : List ObjId) (tapped : Bool) :
+    let after := (changeTapStates s targets tapped).1
+    after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result :=
+  ⟨rfl, rfl, rfl⟩
+
+/-- Living Heroes and Allies available to an instruction affecting all of them. -/
+def heroesAndAlliesForTap (s : GameState) (controller : Option PlayerId) : List ObjId :=
+  let heroes := (allPlayers s.playerCount).filter fun player =>
+    decide (0 < s.lifeOf player) && controller.all (· == player)
+  let heroCards := heroes.flatMap fun player => s.zone (.player player .hero)
+  let allies := ((activationArenaZones s).flatMap s.zone).filter fun id =>
+    (livingPermanent? s id).any (fun (player, _) => controller.all (· == player)) &&
+      (s.characteristics id).any (·.subtypes.contains .ally)
+  heroCards ++ allies
+
 /-- The source can change its visibility only while it is the same graveyard object (CR 8.3.41). -/
 def wateryGraveObject (s : GameState) (owner : PlayerId) (source : ObjId) : List ObjId :=
   if s.locate source == some (.player owner .graveyard) then [source] else []
@@ -5705,7 +5746,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (concealCards s (s.zone (.player target .banished)), [], [])
   | .concealSourceInGraveyard =>
     (concealCards s (wateryGraveObject s ctrl src), [], [])
-  | .tapHeroOrPermanent pref filter selected =>
+  | .tapCards (.heroOrPermanent pref filter selected) =>
     let player := evalPlayerRef s ctrl pref
     let candidates := heroAndMatchingPermanents s player filter
     match selected with
@@ -5719,6 +5760,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       if candidates.contains id && (s.obj? id).any (!·.tapped) then
         (tapObject s id, [.tapped player id], [])
       else (s, [], [])
+  | .tapCards (.selected target tapped) =>
+    let (after, events) := changeTapStates s (evalObjRef src target).toList tapped
+    (after, events, [])
+  | .tapCards (.heroesAndAllies player) =>
+    let (after, events) := changeTapStates s (heroesAndAlliesForTap s (player.map (evalPlayerRef s ctrl))) true
+    (after, events, [])
   | .destroyControlledRunechants =>
     let (s1, events) := destroyManyObjs s (controlledRunechants s ctrl)
     (s1, events, [])
@@ -7528,19 +7575,25 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     obtain ⟨hw, ho, hp, hc, hr⟩ := concealCards_inv (wateryGraveObject s ctrl src) hwf hok
     have hperm : (concealCards s (wateryGraveObject s ctrl src)).physIds.Perm s.physIds := by rw [hp]
     exact ⟨hw, ho, hperm, hc, hr⟩
-  | tapHeroOrPermanent _ _ selected =>
-    cases selected with
-    | none =>
-      unfold execPrim
-      dsimp only
-      split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | some id =>
-      unfold execPrim
-      dsimp only
-      split
-      · obtain ⟨hw, ho, hp, hc, hr⟩ := tapObject_inv hwf hok id
-        exact ⟨hw, ho, by rw [hp], hc, hr⟩
-      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | tapCards instruction =>
+    cases instruction with
+    | selected target tapped =>
+      exact changeTapStates_inv hwf hok (evalObjRef src target).toList tapped
+    | heroesAndAllies player =>
+      exact changeTapStates_inv hwf hok (heroesAndAlliesForTap s (player.map (evalPlayerRef s ctrl))) true
+    | heroOrPermanent _ _ selected =>
+      cases selected with
+      | none =>
+        unfold execPrim
+        dsimp only
+        split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some id =>
+        unfold execPrim
+        dsimp only
+        split
+        · obtain ⟨hw, ho, hp, hc, hr⟩ := tapObject_inv hwf hok id
+          exact ⟨hw, ho, by rw [hp], hc, hr⟩
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | destroyControlledRunechants =>
     exact destroyManyObjs_inv (controlledRunechants s ctrl) hwf hok
   | putTopIntoArsenal =>
@@ -8618,19 +8671,28 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | concealSourceInGraveyard =>
     obtain ⟨ht, htn, hr⟩ := concealCards_ttr (wateryGraveObject s ctrl src) s
     exact ⟨ht, htn, fun h => hr.symm.trans h⟩
-  | tapHeroOrPermanent _ _ selected =>
-    cases selected with
-    | none =>
-      unfold execPrim
-      dsimp only
-      split <;> exact ⟨rfl, rfl, id⟩
-    | some card =>
-      unfold execPrim
-      dsimp only
-      split
-      · unfold tapObject updateSingleObject
-        cases s.objects[card.n]? <;> exact ⟨rfl, rfl, id⟩
-      · exact ⟨rfl, rfl, id⟩
+  | tapCards instruction =>
+    cases instruction with
+    | selected target tapped =>
+      obtain ⟨ht, htn, hr⟩ := changeTapStates_ttr s (evalObjRef src target).toList tapped
+      exact ⟨ht, htn, fun noneResult => hr.symm.trans noneResult⟩
+    | heroesAndAllies player =>
+      obtain ⟨ht, htn, hr⟩ := changeTapStates_ttr s
+        (heroesAndAlliesForTap s (player.map (evalPlayerRef s ctrl))) true
+      exact ⟨ht, htn, fun noneResult => hr.symm.trans noneResult⟩
+    | heroOrPermanent _ _ selected =>
+      cases selected with
+      | none =>
+        unfold execPrim
+        dsimp only
+        split <;> exact ⟨rfl, rfl, id⟩
+      | some card =>
+        unfold execPrim
+        dsimp only
+        split
+        · unfold tapObject updateSingleObject
+          cases s.objects[card.n]? <;> exact ⟨rfl, rfl, id⟩
+        · exact ⟨rfl, rfl, id⟩
   | destroyControlledRunechants =>
     have h := destroyManyObjs_ttr (controlledRunechants s ctrl) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩

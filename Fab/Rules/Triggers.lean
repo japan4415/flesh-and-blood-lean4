@@ -52,8 +52,8 @@ structure PendingTrigger where
   equipmentTarget : Option (Option PlayerId × Option CounterKind) := none
   /-- Controller and additional characteristics of the aura this trigger must target. -/
   auraTarget : Option (PlayerId × CardFilter) := none
-  /-- One living target, optionally restricted to other heroes and their Allies. -/
-  livingTargetOpposingOnly : Option Bool := none
+  /-- Declaration rules for zero or one public living target. -/
+  livingTarget : Option TargetSpec := none
   /-- Whether the trigger must choose one opposing hero. -/
   requiresOpposingHero : Bool := false
   /-- Number and filter of graveyard cards to target before the trigger is stacked. -/

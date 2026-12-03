@@ -172,8 +172,10 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .arsenalEffect (.banishWithDeckTop owner choice) => owner.wfBool numSlots && choice.isNone
   | .arsenalEffect _ => true
   | .concealSourceInGraveyard => true
-  | .tapHeroOrPermanent p _ selected =>
+  | .tapCards (.heroOrPermanent p _ selected) =>
     p.wfBool numSlots && selected.isNone
+  | .tapCards (.selected target _) => target.wfBool numSlots env
+  | .tapCards (.heroesAndAllies controller) => controller.all (PlayerRef.wfBool numSlots)
   | .destroyControlledRunechants | .putTopIntoArsenal => true
   | .destroyAllArsenals | .destroyRandomArenaItem => true
   | .destroyItemsForDamage p selected confirmed => p.wfBool numSlots && selected.isEmpty && !confirmed

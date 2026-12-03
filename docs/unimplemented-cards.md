@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **913 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **907 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -487,7 +487,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_048_B` | SEA048 | Chart the High Seas | `todo` |
 | `SEA_050_Y` | SEA050 | Chum, Friendly First Mate | `todo` |
 | `SEA_051_Y` | SEA051 | Moray le Fay | `todo` |
-| `SEA_059_Y` | SEA059 | Kelpie, Tangled Mess | `todo` |
 | `SEA_061_Y` | SEA061 | Scooba, Salty Sea Dog | `todo` |
 | `SEA_085_R` | SEA085 | King Kraken Harpoon | `todo` |
 | `SEA_086_R` | SEA086 | King Shark Harpoon | `todo` |
@@ -497,9 +496,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_091_B` | SEA091 | Yellow Fin Harpoon | `todo` |
 | `SEA_098_R` | SEA098 | Barbed Barrage | `todo` |
 | `SEA_099_R` | SEA099 | Return Fire | `todo` |
-| `SEA_100_R` | SEA100 | Drop the Anchor | `todo` |
-| `SEA_107_R` | SEA107 | Entangling Shot | `todo` |
-| `SEA_108_R` | SEA108 | Nettling Shot | `todo` |
 | `SEA_131_Y` | SEA131 | Loan Shark | `todo` |
 | `SEA_132_B` | SEA132 | Tip the Barkeep | `todo` |
 | `SEA_144_B` | SEA144 | Divvy Up | `todo` |
@@ -518,8 +514,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_177_B` | SEA177 | Mutiny on the Nimbus Sovereign | `todo` |
 | `SEA_178_B` | SEA178 | Mutiny on the Swiftwater | `todo` |
 | `SEA_188_Y` | SEA188 | Midas Touch | `todo` |
-| `SEA_191_B` | SEA191 | Onyx Amulet | `todo` |
-| `SEA_193_B` | SEA193 | Pearl Amulet | `todo` |
 | `SEA_194_B` | SEA194 | Platinum Amulet | `todo` |
 | `SEA_201_R` | SEA201 | Jack Be Nimble | `todo` |
 | `SEA_202_R` | SEA202 | Jack Be Quick | `todo` |
