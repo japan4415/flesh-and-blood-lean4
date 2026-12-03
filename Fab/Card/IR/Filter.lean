@@ -153,6 +153,8 @@ structure CardFilter where
   requiresSpecialization : Bool := false
   /-- Limit to cards with a Contract ability. -/
   requiresContract : Bool := false
+  /-- Require a functional Ward keyword, regardless of its current value. -/
+  requiresWard : Bool := false
   /-- When non-empty, card name must appear in this list (e.g., Lord of Wind, Nimblism). -/
   nameIn : List String := []
   /-- Match a Gold object, including an object with a functional counts-as-Gold ability. -/
