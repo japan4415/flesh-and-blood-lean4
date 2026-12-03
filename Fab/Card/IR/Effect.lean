@@ -1316,6 +1316,8 @@ inductive ShufflePublicScope where
   | oneFrom (source : ZoneRef)
   /-- Move every matching permanent controlled by the effect controller. -/
   | allControlledPermanents
+  /-- Sample without replacement, then return the matching cards and optionally gain life for them. -/
+  | sampleGraveyard (remaining : Nat) (selected : List ObjId := []) (gainLifePerReturn : Bool := false)
 deriving DecidableEq, Repr
 
 /-- Select a card that joins or leaves the active chain link as a defender. -/

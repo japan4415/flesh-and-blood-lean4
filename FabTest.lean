@@ -643,3 +643,4 @@ import FabTest.BurdensOfThePast
 import FabTest.Amnesia
 import FabTest.ExpendableLimbs
 import FabTest.StarStruck
+import FabTest.DigUpDinner
