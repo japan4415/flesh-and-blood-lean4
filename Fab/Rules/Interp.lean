@@ -1014,6 +1014,9 @@ def tokenCreationCount (s : GameState) (p : PlayerId) (token : CardId) (amount :
     (s.activeEffects.any fun effect => match effect.target, effect.op with
       | .player affected, .cantCreateTokenSubtype subtype =>
         affected == player && !effect.waitsForNextTurn && face.hasSubtype subtype
+      | .player affected, .cantCreateAurasWithNames names =>
+        affected == player && !effect.waitsForNextTurn && face.hasSubtype .aura &&
+          face.names.any (fun name => names.any (fun restricted => name.toLower == restricted.toLower))
       | _, _ => false) ||
     s.hasArenaStaticModifier (fun | .cantCreateTokenSubtype subtype => face.hasSubtype subtype | _ => false)
   if amount == 0 || opponentForbidden || subtypeForbidden ||
@@ -1324,7 +1327,7 @@ def cardDestructionChoices (s : GameState) (p : PlayerId) : CardDestruction → 
   | .allyAtCost (.declared id) _ =>
     if (livingPermanent? s id).isSome && (s.characteristics id).any (·.subtypes.contains .ally) then [id]
     else []
-  | .allyAtCost _ _ | .frozenArsenalOrPermanent | .weakenEquipment _ _ _
+  | .allyAtCost _ _ | .frozenArsenalOrPermanent | .weakenEquipment _ _ _ | .banDestroyedAuraNames _
   | .eachHeroChooses _ | .eachHeroDestroys .. | .chooseHeroes .. | .collectPermanents .. => []
 
 /-- The source can change its visibility only while it is the same graveyard object (CR 8.3.41). -/
@@ -6767,6 +6770,31 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let frozen := s.frozenArsenalCards target ++ (permanentDestructionChoices s target .any).filter s.isFrozen
     let effects := frozen.map fun id => Effect.prim (.destroy (.declared id))
     (s, [], if effects.isEmpty then [] else [.chooseModal ctrl src false env (.nop :: effects)])
+  | .destroyCards pref (.banDestroyedAuraNames selected) =>
+    let target := evalPlayerRef s ctrl pref
+    let tokens := permanentDestructionChoices s target { types := [.token], subtypes := [.aura] }
+    match selected with
+    | none =>
+      let choices := tokens.map fun id => Effect.prim (.destroyCards (.seated target) (.banDestroyedAuraNames (some id)))
+      let frames := match choices with
+        | [] => []
+        | [only] => [.run ctrl src false env [only]]
+        | _ => [.chooseModal ctrl src false env choices]
+      (s, [], frames)
+    | some id =>
+      let (destroyed, events) := destroyManyObjs s (tokens.filter (· == id))
+      let names := if events.contains (.destroyed id) then
+        ((s.characteristics id).map DerivedChars.allNames |>.getD []).filter (!·.isEmpty)
+        else []
+      let added : List ContinuousEffect :=
+        if names.isEmpty then [] else [{
+          id := destroyed.nextTimestamp, source := src, controller := ctrl
+          target := .player target, op := .cantCreateAurasWithNames names
+          duration := .untilEndOfNextTurn, endAfterTurnOf := some (target, s.turn)
+          timestamp := ⟨destroyed.nextTimestamp⟩ }]
+      ({ destroyed with
+          activeEffects := destroyed.activeEffects ++ added
+          nextTimestamp := destroyed.nextTimestamp + added.length }, events, [])
   | .destroyCards pref (.weakenEquipment amount filter equippedOnly) =>
     let effects := weakenEquipmentChoices s (evalPlayerRef s ctrl pref) amount filter equippedOnly
     let frames := match effects with
@@ -8998,6 +9026,13 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases selection with
     | frozenArsenalOrPermanent | weakenEquipment _ _ _ | eachHeroChooses _ | eachHeroDestroys _ _ | chooseHeroes _ _ _ | collectPermanents _ _ _ _ _ _ =>
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | banDestroyedAuraNames selected =>
+      cases selected with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some id =>
+        let tokens := permanentDestructionChoices s (evalPlayerRef s ctrl pref) { types := [.token], subtypes := [.aura] }
+        obtain ⟨hw, ho, hp, hc, hr⟩ := destroyManyObjs_inv (tokens.filter (· == id)) hwf hok
+        exact ⟨GameState.WF.congr hw rfl rfl rfl rfl, GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
     | _ => exact destroyManyObjs_inv (cardDestructionChoices s (evalPlayerRef s ctrl pref) _) hwf hok
   | banishArsenal pref =>
     exact banishManyObjs_inv ctrl false (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) hwf hok
@@ -10236,6 +10271,13 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases selection with
     | frozenArsenalOrPermanent | weakenEquipment _ _ _ | eachHeroChooses _ | eachHeroDestroys _ _ | chooseHeroes _ _ _ | collectPermanents _ _ _ _ _ _ =>
       exact ⟨rfl, rfl, id⟩
+    | banDestroyedAuraNames selected =>
+      cases selected with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some id =>
+        let tokens := permanentDestructionChoices s (evalPlayerRef s ctrl pref) { types := [.token], subtypes := [.aura] }
+        have h := destroyManyObjs_ttr (tokens.filter (· == id)) s
+        exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
     | arsenal token => exact preserved (.arsenal token)
     | deckTop count => exact preserved (.deckTop count)
     | permanents filter => exact preserved (.permanents filter)

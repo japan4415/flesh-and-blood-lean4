@@ -611,3 +611,4 @@ import FabTest.ReactionTaxAndAuraDefense
 import FabTest.SeismicGuardAndTokens
 import FabTest.HeadbuttAndLeyLine
 import FabTest.TectonicInstability
+import FabTest.BreakStature

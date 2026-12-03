@@ -1138,6 +1138,8 @@ inductive CardDestruction where
   | frozenArsenalOrPermanent
   /-- Put defense penalties on one chosen equipment, destroying it at zero defense. -/
   | weakenEquipment (amount : Nat) (filter : CardFilter := .any) (equippedOnly : Bool := false)
+  /-- Destroy a chosen Aura token and prohibit that hero from making Auras with the destroyed names. -/
+  | banDestroyedAuraNames (selected : Option ObjId := none)
   /-- Each living hero chooses and destroys their own matching permanent in turn order. -/
   | eachHeroChooses (filter : CardFilter)
   /-- Each living hero chooses the required number of permanents, then destroy all selections. -/
