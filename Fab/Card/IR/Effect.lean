@@ -2104,6 +2104,8 @@ inductive Effect where
       (onlyIfMatching : Bool := false)
   /-- Each opponent chooses a matching permanent they control and destroys it. -/
   | opponentsDestroyPermanent (filter : CardFilter)
+  /-- Choose two distinct names in the controller's graveyard. An opponent selects one to banish. -/
+  | chooseGraveyardSplit (filter : CardFilter) (first : Option ObjId := none)
   /-- Deal one simultaneous damage event to each opposing living hero. -/
   | damageOpposingHeroes (kind : DamageKind) (amount : Nat)
   /-- Optionally pay by destroying a chosen set of controlled permanents. -/
