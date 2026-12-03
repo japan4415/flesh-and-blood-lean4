@@ -1113,6 +1113,16 @@ def UPR_005_R : CardDef :=
       body := .prim (.dealArcaneDamageToOpponents 1) },
     WTR.graveyardMaintenance (.named "raze") { color := some .red } ] with status := .full }
 
+/-- Rewind returns an unresolved non-attack action to its owner and grants that hero an action point. -/
+def UPR_169_B : CardDef :=
+  { WTR.draftCard UPR_169_B_meta [] (some {
+      targets := [{ kind := .stackCard, filter := { types := [.action], excludeSubtypes := [.attack] } }]
+      requiresValidObjectTarget := true
+      body := .seqL [
+        .prim (.moveCard (.slot 0) .hand .top false),
+        .prim (.gainAP (.ownerOfSlot 0) (.const 1)) ] })
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [UPR_005_R,
@@ -1141,7 +1151,7 @@ def overrides : List CardDef :=
   UPR_016_R, UPR_017_R,
   UPR_036_R, UPR_037_Y, UPR_038_B, UPR_049_R, UPR_060_R, UPR_061_Y, UPR_062_B,
   UPR_092_R, UPR_093_R, UPR_098_R,
-  UPR_168_B,
+  UPR_168_B, UPR_169_B,
   UPR_188_R, UPR_203_R, UPR_204_Y, UPR_205_B,
   UPR_021_R, UPR_022_Y, UPR_023_B,
   UPR_027_R, UPR_028_Y, UPR_029_B,

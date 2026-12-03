@@ -1781,6 +1781,9 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
           let bound := bindCombatCardTarget selected followsAttack effect
           if targets == [{ kind := .anyEquipment }, { kind := .hero }] then
             (info.heroTarget.bind (fun hero => bound.bindHeroTarget hero 1)).getD bound
+          else if targets.any (·.kind == .stackCard) then
+            let owner := (selected.bind s.obj?).map (·.owner)
+            (owner.bind bound.bindHeroTarget).getD bound
           else bound
       else if !valid then .nop
       else
