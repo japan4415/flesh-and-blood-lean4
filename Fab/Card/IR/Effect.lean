@@ -2048,6 +2048,8 @@ inductive ContinuousMod where
   | modifyPlayCostPerRunechant (delta : Int)
   /-- Discount matching attack action cards paid toward an infected hero. -/
   | discountPlayAttackingInfectedHero (filter : CardFilter) (amount : Nat)
+  /-- Discount the next attack the player pays for which targets this hero name. -/
+  | discountNextAttackTargetingHeroName (name : String) (amount : Nat)
   /-- A face-up arena object counts as a Runechant without changing name or other properties. -/
   | countsAsRunechant
   /-- A face-up arena object counts as Gold without gaining that name or type. -/

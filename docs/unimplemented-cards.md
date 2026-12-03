@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **651 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **649 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -340,7 +340,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_117_B` | HNT117 | Provoke | `todo` |
 | `HNT_118_Y` | HNT118 | Sharpened Senses | `todo` |
 | `HNT_143` | HNT143 | Dragonscaler Flight Path | `todo` |
-| `HNT_145` | HNT145 | Heart of Vengeance | `todo` |
 | `HNT_149_R` | HNT149 | Oath of Loyalty | `todo` |
 | `HNT_169` | HNT169 | Leap Frog Vocal Sac | `todo` |
 | `HNT_170` | HNT170 | Leap Frog Slime Skin | `todo` |
@@ -535,7 +534,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_079` | PEN079 | Concealed Nerve Gas | `todo` |
 | `PEN_080` | PEN080 | Concealed Pathogen | `todo` |
 | `PEN_081` | PEN081 | Concealed Sedative | `todo` |
-| `PEN_082` | PEN082 | Bolt'n Boots | `todo` |
 | `PEN_095` | PEN095 | Beckoning Haunt | `todo` |
 | `PEN_109` | PEN109 | Gloves of Erasure | `todo` |
 | `PEN_122` | PEN122 | Touch of Reality | `todo` |

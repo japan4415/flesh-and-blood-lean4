@@ -10154,6 +10154,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         if 0 ≤ d then some (.addCostRes d.toNat) else some (.subCostRes (-d).toNat)
       | .modifyPlayCostPerRunechant amount => some (.addCostPerRunechant amount)
       | .discountPlayAttackingInfectedHero filter amount => some (.discountPlayAttackingInfectedHero filter amount)
+      | .discountNextAttackTargetingHeroName name amount => some (.discountNextAttackTargetingHeroName name amount)
       | .addToNextEphemeralCreation amount => some (.addToNextEphemeralCreation amount)
       | .extraNextSharpen subtype => some (.extraNextSharpen subtype)
       | .addTokenCreation token amount => some (.addTokenCreation token amount)
@@ -10309,6 +10310,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           | _ => .objects []
         | .player player, .addCostRes _
         | .player player, .discountPlayAttackingInfectedHero _ _
+        | .player player, .discountNextAttackTargetingHeroName _ _
         | .player player, .onlyPlayFromArsenal | .player player, .onlyPlayWithSupertype _ => .player (evalPlayerRef s ctrl player)
         | .obj ref, .denyArcaneDamageIncreases =>
           (evalObjRef src ref).map EffectTarget.playTrackedCard |>.getD (.objects [])
