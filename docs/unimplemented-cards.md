@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **902 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **895 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -492,7 +492,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_098_R` | SEA098 | Barbed Barrage | `todo` |
 | `SEA_099_R` | SEA099 | Return Fire | `todo` |
 | `SEA_131_Y` | SEA131 | Loan Shark | `todo` |
-| `SEA_132_B` | SEA132 | Tip the Barkeep | `todo` |
 | `SEA_144_B` | SEA144 | Divvy Up | `todo` |
 | `SEA_148_B` | SEA148 | Shifting Tides | `todo` |
 | `SEA_149_Y` | SEA149 | Not So Fast | `todo` |
@@ -505,16 +504,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_173_R` | SEA173 | Chart a Course | `todo` |
 | `SEA_174_Y` | SEA174 | Chart a Course | `todo` |
 | `SEA_175_B` | SEA175 | Chart a Course | `todo` |
-| `SEA_176_B` | SEA176 | Mutiny on the Battalion Barque | `todo` |
-| `SEA_177_B` | SEA177 | Mutiny on the Nimbus Sovereign | `todo` |
-| `SEA_178_B` | SEA178 | Mutiny on the Swiftwater | `todo` |
 | `SEA_188_Y` | SEA188 | Midas Touch | `todo` |
 | `SEA_194_B` | SEA194 | Platinum Amulet | `todo` |
 | `SEA_201_R` | SEA201 | Jack Be Nimble | `todo` |
 | `SEA_202_R` | SEA202 | Jack Be Quick | `todo` |
-| `SEA_203_R` | SEA203 | Money or Your Life? | `todo` |
-| `SEA_204_Y` | SEA204 | Money or Your Life? | `todo` |
-| `SEA_205_B` | SEA205 | Money or Your Life? | `todo` |
 | `SEA_209_B` | SEA209 | Clap 'Em in Irons | `todo` |
 | `SEA_211_B` | SEA211 | Tit for Tat | `todo` |
 | `SEA_250_Y` | SEA250 | Bam Bam | `todo` |

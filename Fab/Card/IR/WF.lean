@@ -129,8 +129,14 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     layer.isNone && decide (0 < numerator ∧ 0 < denominator)
   | .choosePermanentsToDestroy _ limit selected =>
     selected.isEmpty && limit.wfBool numSlots env hasX
-  | .transferPermanent previous next _ _ chosen =>
-    previous.wfBool numSlots && next.wfBool numSlots && chosen.isNone
+  | .permanentControl selection =>
+    match selection with
+    | .transfer previous next _ _ chosen =>
+      previous.wfBool numSlots && next.wfBool numSlots && chosen.isNone
+    | .giveGold recipient chosen => recipient.isNone && chosen.isNone
+    | .demandGold victim damage remaining chosen =>
+      victim.wfBool numSlots && damage > 0 && remaining.isNone && chosen.isNone
+    | .raidGold _ remaining gained chosen => remaining.isNone && !gained && chosen.isNone
   | .wager attack _ => attack.wfBool numSlots env
   | .awardWager _ _ _ _ _ => false
   | .banishTopDeckForEachHero _ | .createTokenForEachHero _ _ | .cure _ _ => true

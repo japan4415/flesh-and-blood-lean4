@@ -933,8 +933,42 @@ def SEA_090_B : CardDef := { goFish SEA_090_B_meta { color := some .red } with s
 /-- Yellow Fin Harpoon catches yellow cards. -/
 def SEA_091_B : CardDef := { goFish SEA_091_B_meta { color := some .yellow } with status := .full }
 
+/-- Tip the Barkeep creates rum, then offers an optional Gold gift to another hero. -/
+def SEA_132_B : CardDef :=
+  { WTR.draftCard SEA_132_B_meta [] (some { body := .seqL [
+      .prim (.createToken .controller SEA_245.id 1), .prim (.permanentControl (.giveGold))] })
+    with status := .full }
+
+/-- Mutiny takes Gold from each eligible hero and rewards a successful transfer. -/
+def mutiny (base : CardDef) (bonus : GoldRaidReward) : CardDef :=
+  WTR.draftCard base [] (some { body := .prim (.permanentControl (.raidGold bonus)) })
+
+/-- Mutiny on the Battalion Barque strengthens the next attack by two. -/
+def SEA_176_B : CardDef := { mutiny SEA_176_B_meta (.power 2) with status := .full }
+
+/-- Mutiny on the Nimbus Sovereign grants Overpower to the next attack. -/
+def SEA_177_B : CardDef := { mutiny SEA_177_B_meta (.keyword .overpower) with status := .full }
+
+/-- Mutiny on the Swiftwater grants Go Again to the next attack. -/
+def SEA_178_B : CardDef := { mutiny SEA_178_B_meta (.keyword .goAgain) with status := .full }
+
+/-- The hero hit by this attack chooses between transferring Gold and taking damage. -/
+def moneyOrYourLife (base : CardDef) : CardDef :=
+  WTR.draftCard base [ .triggered .onHitHero false none none {
+    body := .prim (.permanentControl (.demandGold .defendingHero 2)) } ]
+
+/-- Money or Your Life?, red. -/
+def SEA_203_R : CardDef := { moneyOrYourLife SEA_203_R_meta with status := .full }
+
+/-- Money or Your Life?, yellow. -/
+def SEA_204_Y : CardDef := { moneyOrYourLife SEA_204_Y_meta with status := .full }
+
+/-- Money or Your Life?, blue. -/
+def SEA_205_B : CardDef := { moneyOrYourLife SEA_205_B_meta with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_132_B, SEA_176_B, SEA_177_B, SEA_178_B, SEA_203_R, SEA_204_Y, SEA_205_B,
   SEA_085_R, SEA_086_R, SEA_089_B, SEA_090_B, SEA_091_B,
   SEA_059_Y, SEA_100_R, SEA_107_R, SEA_108_R, SEA_191_B, SEA_193_B,
   SEA_103_B, SEA_104_B, SEA_105_B, SEA_109_R,
