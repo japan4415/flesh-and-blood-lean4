@@ -1223,10 +1223,18 @@ def PEN_001 : CardDef :=
       .static_ (some (.pitchedForCurrentPlay WTR.power6Filter)) .sourceWeaponAttacks
         (.addPower (.const 1)) ] with status := .full }
 
+/-- Synapse Sparkcap taps and banishes an Evo from hand to create a Ponder. -/
+def PEN_057 : CardDef :=
+  { WTR.draftCard PEN_057_meta [
+      .activated .action false { actionPoints := 1 }
+        [{ cost := .tapSource }, { cost := .banishHandCard { subtypes := [.evo] } }] none false {
+          body := .prim (.createToken .controller DYN.DYN_244.id 1) } ]
+    with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
-  PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
+  PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
   PEN_003, PEN_171_R, PEN_172_Y, PEN_173_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_288, PEN_317,

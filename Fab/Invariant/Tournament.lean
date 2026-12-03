@@ -1756,7 +1756,7 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
     (h : paySelectedHandCardCost s p layerId id fromArsenal modeIdx cost rest = some (s', es)) :
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
   cases cost with
-  | reserveForActivation _ =>
+  | reserveForActivation _ _ =>
     unfold paySelectedHandCardCost at h
     obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
     exact ⟨rfl, rfl, rfl⟩

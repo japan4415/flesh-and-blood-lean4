@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **644 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **643 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -523,7 +523,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_030` | PEN030 | Mask of the Swarming Claw | `todo` |
 | `PEN_032` | PEN032 | Dyed Silk Sleeves | `todo` |
 | `PEN_043` | PEN043 | Templar Spellbane | `todo` |
-| `PEN_057` | PEN057 | Synapse Sparkcap | `todo` |
 | `PEN_058` | PEN058 | mBrio Base Vizier | `todo` |
 | `PEN_060` | PEN060 | mBrio Base Digits | `todo` |
 | `PEN_078` | PEN078 | Farflight Longbow | `todo` |

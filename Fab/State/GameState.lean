@@ -91,6 +91,8 @@ structure ActivationPayment where
   cureController : Option PlayerId := none
   /-- Destination of an additional card reserved from the payer's hand. -/
   handDestination : Option ActivationHandDestination := none
+  /-- Required characteristics of the reserved hand card. -/
+  handFilter : CardFilter := .any
   /-- Distinct matching hand cards to discard as an activation cost. -/
   discardHandCost : Option (CardFilter × Nat) := none
   /-- Distinct cards to banish from the payer's soul as an activation cost. -/

@@ -155,8 +155,8 @@ deriving DecidableEq, Repr
 inductive HandCardCost where
   /-- Place the chosen card in the deck at the given position. -/
   | putOnDeck (position : Pos) (fromArsenal : Bool := false)
-  /-- Reserve a card to put at the bottom of its owner's deck during activation payment. -/
-  | reserveForActivation (assets : AssetCost)
+  /-- Reserve a matching hand card for an activation before pitching any other cards. -/
+  | reserveForActivation (assets : AssetCost) (filter : CardFilter := .any)
   /-- Put the chosen card into the hero's soul by charging. -/
   | charge
   /-- Discard a chosen matching card. -/
