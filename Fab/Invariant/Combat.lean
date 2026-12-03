@@ -325,7 +325,14 @@ private theorem gameStateProcess_bookkeeping_fixedPoint (before t : GameState)
   split at hfp
   · cases hfp
   · rename_i hnd
-    simp only [hnd]
+    have hnonArena : nonArenaNonPhys ready = nonArenaNonPhys t := rfl
+    have clearBookkeeping (combat : Option CombatChain) :
+        gspPermanentsToClear { ready with combat := combat.map (fun chain =>
+          { chain with mirageDefenders := mirage, defendedThresholds := thresholds }) } =
+        gspPermanentsToClear { t with combat } := by
+      cases combat <;> rfl
+    have hclear : gspPermanentsToClear ready = gspPermanentsToClear t := clearBookkeeping t.combat
+    simp only [hnd, Bool.false_eq_true, ↓reduceIte, hnonArena, hclear]
     change (match nonArenaNonPhys t with
       | id :: _ => some (removeNonPhysObj ready id)
       | [] =>
