@@ -11531,6 +11531,33 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
           banishContinuation := some ⟨ctrl, src, fromArsenal, env, classify, ifMatches, otherwise⟩ }
       [.chooseShuffleCards chooser 1 candidates [] false (some choice)]
     ({ s with pending := follow ++ [.run ctrl src fromArsenal env more] ++ rest }, [])
+  | .chooseGraveyardSplit filter first :: more =>
+    let graveyard := (s.zone (.player ctrl .graveyard)).filter (matchesPublicCombatCard s filter ·)
+    let names (id : ObjId) :=
+      ((s.characteristics id).map DerivedChars.allNames |>.getD []).map CardFace.nameWords
+    let continuation := Frame.run ctrl src fromArsenal env more
+    let offer (choices : List Effect) := match choices with
+      | [] => []
+      | [only] => [.run ctrl src fromArsenal env [only]]
+      | _ => [.chooseModal ctrl src fromArsenal env choices]
+    let banish (id : ObjId) := Effect.prim (.banish (.declared id) false)
+    let choice := match first.filter graveyard.contains with
+      | none => offer (graveyard.map fun id => .chooseGraveyardSplit filter (some id))
+      | some first =>
+        let firstNames := names first
+        let other := graveyard.filter fun id =>
+          let otherNames := names id
+          id != first && !(firstNames.all otherNames.contains && otherNames.all firstNames.contains)
+        if other.isEmpty then offer [banish first] else
+          offer (other.map fun second =>
+            let move (banished top : ObjId) := Effect.seqL [
+              banish banished, .prim (.moveCard (.declared top) .deck .top false)]
+            let enemies := (heroEffectOrder s ctrl false).map fun rival =>
+              Effect.chooseOneL [move first second, move second first] (.seated rival)
+            match enemies with
+            | [only] => only
+            | _ => Effect.chooseOneL enemies)
+    ({ s with pending := choice ++ (continuation :: rest) }, [])
   | .damageOpposingHeroes kind amount :: more =>
     let frames := opposingDamageBatchFrames s ctrl src kind amount
     ({ s with pending := frames ++ [.run ctrl src fromArsenal env more] ++ rest }, [])
@@ -11627,7 +11654,7 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
-    | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
+    | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact GameState.WF.congr hwf rfl rfl rfl rfl
     | pitchGraveyardCard filter selected =>
@@ -11678,7 +11705,7 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
-    | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
+    | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact GameState.OwnerOk.congr hok rfl rfl
     | pitchGraveyardCard filter selected =>
@@ -11730,7 +11757,7 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
-    | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
+    | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact List.Perm.refl _
     | pitchGraveyardCard filter selected =>
@@ -11783,7 +11810,7 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
-    | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
+    | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact ⟨rfl, rfl⟩
     | pitchGraveyardCard filter selected =>

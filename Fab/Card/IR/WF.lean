@@ -434,6 +434,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
     player.wfBool numSlots && controller.all (PlayerRef.wfBool numSlots) &&
       ifDestroyed.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX
   | .opponentsDestroyPermanent _ | .damageOpposingHeroes _ _ => true
+  | .chooseGraveyardSplit _ first => first.isNone
   | .finishDestroyPermanentChoice _ _ _ _ _ | .payDestroyedPermanents _ _ _ _ _ => false
   | .mayDestroyPermanentsToPay player _ count reward =>
     player.wfBool numSlots && decide (count > 0) && reward.wfBool numSlots env hasX

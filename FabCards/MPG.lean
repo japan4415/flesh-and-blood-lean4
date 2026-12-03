@@ -374,6 +374,12 @@ def MPG_014_Y : CardDef :=
         body := .prim (.destroyCards .defendingHero .banDestroyedAuraNames) } ]
     with status := .full }
 
+/-- Call for Backup lets an opponent choose which of two differently named graveyard cards to banish. -/
+def MPG_126_R : CardDef :=
+  { WTR.draftCard MPG_126_R_meta [
+      .triggered .onDefend false none none { body := .chooseGraveyardSplit .attackAction } ]
+    with status := .full }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
@@ -390,7 +396,7 @@ def mpgCards : List CardDef :=
   MPG_019_B,
   MPG_076_R, MPG_077_Y, MPG_078_B, MPG_079_R, MPG_080_Y, MPG_081_B,
   MPG_082_R, MPG_083_Y, MPG_084_B, MPG_091_R, MPG_092_Y, MPG_093_B,
-  MPG_009, MPG_012, MPG_013_B, MPG_014_Y, MPG_016_B, MPG_023_B, MPG_045_B, MPG_046_B,
+  MPG_009, MPG_012, MPG_013_B, MPG_014_Y, MPG_016_B, MPG_023_B, MPG_045_B, MPG_046_B, MPG_126_R,
   MPG_006,MPG_038_R, MPG_039_Y, MPG_040_B, MPG_033_R, MPG_024_Y, MPG_025_R, MPG_061_R, MPG_062_Y, MPG_063_B]
   Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
 

@@ -605,6 +605,7 @@ import FabTest.SeismicGuardAndTokens
 import FabTest.HeadbuttAndLeyLine
 import FabTest.TectonicInstability
 import FabTest.BreakStature
+import FabTest.CallForBackup
 
 /-!
 # FabTest
