@@ -112,12 +112,16 @@ private def timidity (arrow : CardDef) (hit : Bool) : Option Bool := do
   let granted ← runActions ready (⟨.player opponent, .playCard fixture.attackReaction⟩ :: passBoth.reverse)
   let secondLink ← granted.combat.bind CombatChain.activeLink?
   let expired := granted.finishTurnEffects
+  let grantedAfterExpiry := applyChainLinkMod expired opponent fixture.attackReaction [] (.obj .currentAttack)
+    (.grantKeyword .dominate) .thisChainLink
+  let refreshedLink ← grantedAfterExpiry.combat.bind CombatChain.activeLink?
   return !fixture.beforeNext.attackKeywordDenied opponent .dominate &&
     linkHasKeyword weapon weaponLink .dominate == !hit &&
     linkHasKeyword first firstLink .dominate == !hit &&
     (first.characteristics firstId).any (·.keywords.contains .dominate) == !hit &&
     linkHasKeyword granted secondLink .dominate == !hit &&
-    linkHasKeyword expired secondLink .dominate
+    linkHasKeyword expired secondLink .dominate == !hit &&
+    linkHasKeyword grantedAfterExpiry refreshedLink .dominate
 
 #guard [FabCards.EVR.EVR_097_R, FabCards.EVR.EVR_098_Y, FabCards.EVR.EVR_099_B].all
   (fun card => [true, false].all fun hit => timidity card hit == some true)
