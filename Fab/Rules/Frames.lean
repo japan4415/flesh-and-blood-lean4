@@ -3567,7 +3567,13 @@ def compoundDrawTriggers (s : GameState) (events : List Event) (fromActionCard :
       if s.active == some player then installedCardTriggers s player (· == .onDrawDuringOwnActionPhase)
       else []
     else []
-  singleDraws ++ (drawn.eraseDups.flatMap fun player =>
+  let gainedDraws := if s.phase == .actionPhase then drawn.flatMap fun player =>
+    (s.heroTargetObject? player).toList.flatMap fun hero =>
+      let abilities := grantedAttackAbilities s hero
+      matchingCardTriggers s hero player false abilities fun kind condition =>
+        kind == .onDrawDuringActionPhase && condition.all (evalCondition s player hero false)
+    else []
+  singleDraws ++ gainedDraws ++ (drawn.eraseDups.flatMap fun player =>
     let count := drawn.count player
     let self := if fromActionCard then installedCardTriggers s player (· == .onDrawFromActionCard) else []
     let others := if s.phase == .actionPhase then
