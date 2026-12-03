@@ -1637,7 +1637,7 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
           | some attackId =>
             simp only [ha, Option.map_some, Option.getD_some, Option.some.injEq, Prod.mk.injEq] at h
             obtain ⟨rfl, -⟩ := h
-            obtain ⟨ht, hc, hr⟩ := destroyObjToGraveyard_ttr s attackId
+            obtain ⟨ht, hc, hr⟩ := destroyByPhantasm_ttr s attackId
             exact timeLimitBounded_of_eq hb ht hc (fun he => hr ▸ he)
         · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
           exact timeLimitBounded_of_eq hb rfl rfl id

@@ -1141,6 +1141,20 @@ def UPR_050_R : CardDef :=
         .grant (.obj (.slot 0)) (.addPower (.const 1)) .thisChainLink,
         .prim (.chooseDefendingCardMove (.banishBelowChainLinks draconic) .nonEquipment) ] }) with status := .full }
 
+/-- Silent Stilettos can trade three resources and itself for an action point after a relevant death. -/
+def UPR_152 : CardDef :=
+  let reward := Effect.seqL [.prim (.destroy .self_), .prim (.gainAP .controller (.const 1))]
+  let body := Effect.mayPayResources .controller 3 reward
+  { WTR.draftCard UPR_152_meta [
+      .triggered .onControlledAttackingAllyDies false none none { body },
+      .triggered .onControlledAttackActionDestroyedByPhantasm false none none { body } ] with status := .full }
+
+/-- Frightmare requires an Illusionist attack action lost to Phantasm earlier that turn. -/
+def UPR_153_R : CardDef :=
+  { UPR_153_R_meta with
+    front := { UPR_153_R_meta.front with playRequirement := some .illusionistAttackDestroyedByPhantasmThisTurn }
+    status := .full }
+
 /-- Double Strike can be replayed on its open chain without its own resolution trigger. -/
 def UPR_160_R : CardDef :=
   { WTR.draftCard UPR_160_R_meta [.triggered .onChainLinkResolves false none (some .sourceAttacking) {
@@ -1148,7 +1162,7 @@ def UPR_160_R : CardDef :=
 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
-  [UPR_050_R, UPR_160_R, UPR_005_R,
+  [UPR_050_R, UPR_152, UPR_153_R, UPR_160_R, UPR_005_R,
   UPR_004, UPR_013_R, UPR_087_R, UPR_125, UPR_126_B, UPR_139_B, UPR_189_Y, UPR_190_Y,
   UPR_161_R,
   UPR_048_R, UPR_090_R, UPR_091_R, UPR_159,

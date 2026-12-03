@@ -21,6 +21,8 @@ inductive Event where
   | moved (oldId newId : ObjId) (src dst : Zone)
   /-- A destroy instruction succeeded on this object, identified before it left its zone (CR 8.5.4). -/
   | destroyed (source : ObjId)
+  /-- Phantasm destroyed an attack action card controlled by this hero. -/
+  | attackActionDestroyedByPhantasm (controller : PlayerId) (source : ObjId)
   /-- A public permanent changed controller without leaving the arena (CR 8.5.35). -/
   | changedControl (id : ObjId) (previous next : PlayerId)
   /-- An equipment card has changed its equipped zone while remaining on the combat chain. -/

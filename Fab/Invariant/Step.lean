@@ -2190,11 +2190,11 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
           | some attackId =>
             simp only [ha, Option.map_some, Option.getD_some, Option.some.injEq, Prod.mk.injEq] at h
             obtain ⟨rfl, -⟩ := h
-            obtain ⟨hw, ho, hp, hc, hr⟩ := destroyObjToGraveyard_inv hwf hok attackId
-            have applied : StepPreserves s (destroyObjToGraveyard s attackId).1 :=
+            obtain ⟨hw, ho, hp, hc, hr⟩ := destroyByPhantasm_inv hwf hok attackId
+            have applied : StepPreserves s (destroyByPhantasm s attackId).1 :=
               ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
             have queued := queueArenaDepartures_preserves hw ho applied.rollbackOk s
-              (destroyObjToGraveyard s attackId).2
+              (destroyByPhantasm s attackId).2
             exact applied.trans (queued.trans
               (sameBoard_preserves queued.wf queued.ownerOk queued.rollbackOk rfl rfl rfl rfl rfl))
         · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
