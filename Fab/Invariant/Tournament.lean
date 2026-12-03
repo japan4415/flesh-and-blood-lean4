@@ -2245,8 +2245,7 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
     · cases h
   · -- chooseHandToDeck handToDeckPick
     split at h
-    · dsimp only at h
-      split at h
+    · split at h
       · cases h
       · rename_i hm
         simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
