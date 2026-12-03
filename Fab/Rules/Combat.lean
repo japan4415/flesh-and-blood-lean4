@@ -142,25 +142,26 @@ def linkWeaponAttackModifiers (s : GameState) (link : ChainLink) : List EffectOp
     | .weaponAttacks source => if link.attackSource == some source then some effect.op else none
     | _ => none
 
-/-- Live power modifiers from heroes for attacks they control (CR 6.2.3). -/
+/-- Live power modifiers from heroes or their installed permanents (CR 6.2.3). -/
 def heroAttackPower (s : GameState) (link : ChainLink) : Int :=
   let adjust := permittedPowerDelta (attackPowerGainForbidden s link)
   let attacker := ((link.attackSource.or link.attack).bind s.characteristics).map (·.controller) |>.getD link.attacker
-  let heroes := (allPlayers s.playerCount).flatMap fun player => s.zone (.player player .hero)
-  heroes.foldl (fun total id =>
-    let hero := s.characteristics id
-    if (s.obj? id).any (fun obj => !obj.faceDown) && hero.any (!·.abilitiesLost) then
+  let sources := (allPlayers s.playerCount).flatMap fun player =>
+    s.zone (.player player .hero) ++ s.zone (.player player .permanent)
+  sources.foldl (fun total id =>
+    let source := s.characteristics id
+    if (s.obj? id).any (fun obj => !obj.faceDown) && source.any (!·.abilitiesLost) then
       let abilities := ((s.objectFace? id).map (·.abilities)).getD []
       abilities.foldl (fun power ability =>
         match ability with
         | .static_ condition (.attackOrdinal ordinal) (.addPower amount) =>
-          if hero.any (·.controller == link.attacker) && ordinal == link.turnAttackOrdinal &&
+          if source.any (·.controller == link.attacker) && ordinal == link.turnAttackOrdinal &&
               condition.all (evalCondition s link.attacker id false) then
             power + adjust (evalNumExpr s link.attacker [] amount)
           else power
         | .static_ (some (.and_ .chargedThisTurn (.defendedByMatching defenders)))
             (.allAttacks attacks) (.addPower (.const amount)) =>
-          if hero.any (·.controller == attacker) && attacks == .any && s.chargedThisTurn.contains attacker &&
+          if source.any (fun chars => chars.types.contains .hero && chars.controller == attacker) && attacks == .any && s.chargedThisTurn.contains attacker &&
               link.attack.any (s.zone .combatChain).contains &&
               !((link.attackSource.or link.attack).bind s.characteristics).any (·.powerLocked) &&
               linkDefendedByMatching s link defenders then
