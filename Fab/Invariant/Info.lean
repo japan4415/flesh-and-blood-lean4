@@ -337,6 +337,7 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   dieResultsThisTurn : s1.dieResultsThisTurn = s2.dieResultsThisTurn
   /-- Both states agree on public token creation this turn. -/
   objectsCreatedThisTurn : s1.objectsCreatedThisTurn = s2.objectsCreatedThisTurn
+  /-- Both states agree on which tokens each hero has controlled this turn. -/
   tokensControlledThisTurn : s1.tokensControlledThisTurn = s2.tokensControlledThisTurn
   /-- Same public history of non-attack action plays this turn. -/
   nonAttackActionsThisTurn : s1.nonAttackActionsThisTurn = s2.nonAttackActionsThisTurn
@@ -794,7 +795,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         h.nonAttackActionsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.itemsDestroyedThisTurn,
         h.attackRecipientsThisTurn, h.discardedCardForPlay, h.chargedThisTurn, h.transcendedThisTurn,
         h.supertypesPlayedThisTurn,
-        h.boostsThisTurn, h.objectsCreatedThisTurn, h.tokensControlledThisTurn, h.playedCardFromBanished, h.chargedColorForCard,
+        h.boostsThisTurn, h.objectsCreatedThisTurn, h.playedCardFromBanished, h.chargedColorForCard,
         h.cardsEnteredBanishedThisTurn, h.drewCardThisTurn, h.auraActivityThisTurn, h.crowdResponsesThisTurn,
         h.alliesEnteredGraveyardThisTurn,
         hpreceding, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl, hpitch, hgrave, hface, hinstant, houtside,
