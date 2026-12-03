@@ -864,12 +864,16 @@ def ROS_013 : CardDef := { verdance ROS_013_meta 8 with status := .full }
 /-- Young Verdance. -/
 def ROS_014 : CardDef := { verdance ROS_014_meta 4 with status := .full }
 
-/-- Attach a Shock half to a split card whose left side has no declarations. -/
-def meldWithShock (base : CardDef) (left : Effect) : CardDef :=
+/-- Attach a Shock half to a split card, keeping each half's own targets. -/
+def meldWithShock (base : CardDef) (left : Effect) (targets : List TargetSpec := []) : CardDef :=
   let shock := { targets := [{ kind := .livingCard }], body := arcaneToLiving 1 : EffectDef }
   { base with
-    front := { base.front with playEffect := some { body := left } }
+    front := { base.front with playEffect := some { targets, body := left } }
     splitRight := base.splitRight.map fun face => { face with playEffect := some shock } }
+
+/-- Comet Storm and Shock each deal damage to their own chosen living target. -/
+def ROS_024_R : CardDef :=
+  { meldWithShock ROS_024_R_meta (arcaneToLiving 5) [{ kind := .livingCard }] with status := .full }
 
 /-- Burn Up watches for one later attack to hit a hero. Shock deals immediate damage. -/
 def ROS_012_R : CardDef :=
@@ -1054,7 +1058,7 @@ def overrides : List CardDef := [
   ROS_134_R, ROS_135_Y, ROS_136_B,
   ROS_223_R, ROS_224_Y, ROS_225_B,
   ROS_089_R, ROS_090_Y, ROS_091_B,
-  ROS_022_Y, ROS_070_B, ROS_161_B, ROS_226_B,
+  ROS_022_Y, ROS_024_R, ROS_070_B, ROS_161_B, ROS_226_B,
   ROS_003, ROS_124_R, ROS_125_Y, ROS_126_B, ROS_140_R, ROS_141_Y,
   ROS_142_B, ROS_149_R, ROS_150_Y, ROS_151_B,
   ROS_117_R, ROS_121_R, ROS_122_Y, ROS_123_B,

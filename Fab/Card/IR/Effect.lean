@@ -1494,7 +1494,7 @@ inductive Prim where
   | putBanishedCardOnDeckTop (p : PlayerRef) (filter : CardFilter)
   /-- Choose a matching card in any graveyard and put it on the bottom of its owner's deck. -/
   | putFromAnyGraveyardOnBottom (filter : CardFilter) (mayDecline : Bool := false)
-      (reward : Option CardId := none)
+      (reward : Option CardId := none) (maxCostExclusive : Option NumExpr := none)
   /-- Choose one matching card from the controller's graveyard and return it to their hand. -/
   | recoverGraveyardCard (filter : CardFilter) (mayDecline : Bool)
       (keywordOnRecovery : Option KeywordInst := none) (maxCostExclusive : Option NumExpr := none)
@@ -1676,8 +1676,8 @@ inductive Prim where
   | banishSoulAndLoseLife (p : PlayerRef)
   /-- Choose a card in this player's Soul and banish it face up. -/
   | banishChosenSoulCard (owner : PlayerRef) (mayDecline : Bool)
-  /-- Choose a card from any graveyard during resolution and banish it face up. -/
-  | banishChosenGraveyardCard
+  /-- Choose matching cards from any graveyard during resolution and banish them face up. -/
+  | banishChosenGraveyardCard (count : NumExpr := .const 1) (anyFilters : List CardFilter := [.any])
   /-- Banish up to two cards from one opposing graveyard. A positive amount rewards a pair of different action types. -/
   | banishGraveyardActionsForArcane (amount : Nat) (owner : Option PlayerId := none)
   /-- Choose a face-up banished attack to play this turn, with a bonus against a hero of this talent. -/

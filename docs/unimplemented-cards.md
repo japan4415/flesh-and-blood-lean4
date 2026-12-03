@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **536 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **533 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -272,7 +272,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_015` | ROS015 | Staff of Verdant Shoots | `todo` |
 | `ROS_021` | ROS021 | Volzar, the Lightning Rod | `todo` |
 | `ROS_023_Y` | ROS023 | Null | `todo` |
-| `ROS_024_R` | ROS024 | Comet Storm | `todo` |
 | `ROS_034_B` | ROS034 | Earth's Embrace | `todo` |
 | `ROS_072` | ROS072 | Flash of Brilliance | `todo` |
 | `ROS_075_R` | ROS075 | Eclectic Magnetism | `todo` |
@@ -355,8 +354,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_253_R` | SEA253 | Escalate Bloodshed | `todo` |
 | `SEA_254_R` | SEA254 | Deny Redemption | `todo` |
 | `SEA_256_R` | SEA256 | Riddle with Regret | `todo` |
-| `SEA_258_B` | SEA258 | Everbloom | `todo` |
-| `SEA_259_Y` | SEA259 | Consign to Cosmos | `todo` |
 | `SEA_260_R` | SEA260 | Herald of Sekem | `todo` |
 | `SEA_262_Y` | SEA262 | Anka, Drag Under | `todo` |
 | `SEA_264_Y` | SEA264 | Sawbones, Dock Hand | `todo` |

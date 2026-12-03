@@ -566,6 +566,7 @@ import FabTest.BoostAndScrap
 import FabTest.OwnedBaseProperties
 import FabTest.RosettaAuraMovement
 import FabTest.RosettaInstantLink
+import FabTest.MeldTargetsAndGraveyards
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments

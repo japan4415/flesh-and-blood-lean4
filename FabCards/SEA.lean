@@ -3,6 +3,7 @@ module
 public import FabCards.SEA.Meta
 public import FabCards.ARC
 public import FabCards.DYN
+public import FabCards.ROS
 
 @[expose] public section
 
@@ -171,6 +172,18 @@ def SEA_231_B : CardDef := { strikeGold SEA_231_B_meta with status := .full }
 
 /-- Claw of Vynserakai is a one-resource dagger with Spellvoid. -/
 def SEA_257 : CardDef := { WTR.draftCard SEA_257_meta [WTR.weaponAttackAbility 1] with status := .full }
+
+/-- Everbloom chooses a graveyard action using the life gained before this half resolves. -/
+def SEA_258_B : CardDef :=
+  let recover := Effect.prim (.putFromAnyGraveyardOnBottom { types := [.action] } false none
+    (some (.lifeGainedThisTurn .controller)))
+  { ROS.meldWithLife SEA_258_B_meta recover with status := .full }
+
+/-- Consign to Cosmos counts all of the hero's arcane damage before selecting graveyard cards. -/
+def SEA_259_Y : CardDef :=
+  let banish := Effect.prim (.banishChosenGraveyardCard .arcaneDamageTotalThisTurn
+    [{ types := [.instant] }, { subtypes := [.aura] }])
+  { ROS.meldWithShock SEA_259_Y_meta banish with status := .full }
 
 /-- Redspine Manta taps to put a chosen arrow from hand into arsenal face up. -/
 def SEA_094 : CardDef :=
@@ -1281,7 +1294,7 @@ def overrides : List CardDef := [AGB_027_B, AGB_028_B, SEA_211_B,
   SEA_185, SEA_094, SEA_097, SEA_182,
   SEA_092_B, SEA_102_R, SEA_106_R, SEA_110_R, SEA_126, SEA_127, SEA_128, SEA_129,
   SEA_152_R, SEA_153_Y, SEA_154_B, SEA_166_R, SEA_167_Y, SEA_168_B,
-  SEA_229_R, SEA_230_Y, SEA_231_B, SEA_257]
+  SEA_229_R, SEA_230_Y, SEA_231_B, SEA_257, SEA_258_B, SEA_259_Y]
 
 /-- Logical cards first printed in High Seas or its launch Armory deck. -/
 def seaCards : List CardDef :=

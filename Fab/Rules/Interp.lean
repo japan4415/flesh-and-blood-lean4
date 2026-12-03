@@ -216,6 +216,9 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     Int.ofNat (s.arcaneDamageThisTurn.foldl (fun total hit =>
       if hit.controller == ctrl && hit.target != ctrl && hit.permanentTarget.isNone then total + hit.amount
       else total) 0)
+  | .arcaneDamageTotalThisTurn =>
+    Int.ofNat (s.arcaneDamageThisTurn.foldl (fun total hit =>
+      if hit.controller == ctrl then total + hit.amount else total) 0)
   | .sourceArcaneDamage => Int.ofNat ((source.map s.arcaneDamageFrom).getD 0)
   | .sourceArcaneDamageSince previous =>
     Int.ofNat ((source.map s.arcaneDamageFrom).getD 0) - lookupVar env previous
@@ -6961,9 +6964,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       { destination := deck, reveal, mayFail := filter != .any || bound.isSome, putOnTopAfterShuffle := true }
     (s, [], if (s.zone deck).isEmpty then [.chanceShuffle deck]
       else [.chooseShuffleCards player 1 candidates [] false (some choice)])
-  | .putFromAnyGraveyardOnBottom filter mayDecline reward =>
+  | .putFromAnyGraveyardOnBottom filter mayDecline reward limit =>
     let cards := (allPlayers s.playerCount).flatMap fun player => s.zone (.player player .graveyard)
-    let candidates := cards.filter (matchesPublicCombatCard s filter ·)
+    let bound := limit.map (evalNumExpr s ctrl env · (some src))
+    let candidates := cards.filter fun id =>
+      matchesPublicCombatCard s filter id &&
+        bound.all fun maximum => ((s.characteristics id).bind (·.baseCost)).any fun cost =>
+          Int.ofNat cost.resources < maximum
     let next :=
       if candidates.isEmpty then []
       else if mayDecline || reward.isSome then
@@ -7752,9 +7759,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       searchesDeck := false
       banishingPlayer := some ctrl }
     (s, [], if cards.isEmpty then [] else [.chooseShuffleCards ctrl 1 cards [] false (some choice)])
-  | .banishChosenGraveyardCard =>
+  | .banishChosenGraveyardCard amount filters =>
     let cards := (allPlayers s.playerCount).flatMap fun player =>
-      (s.zone (.player player .graveyard)).filter fun id => (s.obj? id).any (!·.faceDown)
+      (s.zone (.player player .graveyard)).filter fun id =>
+        filters.any (matchesPublicCombatCard s · id)
+    let count := min (evalNumExpr s ctrl env amount (some src)).toNat cards.length
     let choice : DeckSearchChoice := {
       destination := .player ctrl .banished
       reveal := false
@@ -7762,7 +7771,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       shuffleAfter := false
       searchesDeck := false
       banishingPlayer := some ctrl }
-    (s, [], if cards.isEmpty then [] else [.chooseShuffleCards ctrl 1 cards [] false (some choice)])
+    (s, [], if count == 0 then [] else [.chooseShuffleCards ctrl count cards [] false (some choice)])
   | .banishGraveyardActionsForArcane amount owner =>
     let opponents := s.turnOrder.filter fun player => player != ctrl && 0 < s.lifeOf player &&
       !(s.zone (.player player .graveyard)).isEmpty
@@ -8899,7 +8908,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | banishGraveyardForPlay _
   | putBanishedCardOnDeckTop _ _
   | putGraveyardCardOnDeck _ _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
-  | putFromAnyGraveyardOnBottom _ _ _
+  | putFromAnyGraveyardOnBottom _ _ _ _
   | chooseHeroToFreeze | destroyFrozenArsenal _
   | banishOneArsenal _ _ | destroyOneArsenal _ _ _
   | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _ _ | eachHeroMovesHeldCard _ _
@@ -9061,7 +9070,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact banishManyObjs_inv (evalPlayerRef s ctrl pref) false _ hwf hok
   | banishSoulAndLoseLife pref =>
     exact banishManyObjs_inv (evalPlayerRef s ctrl pref) false _ hwf hok
-  | banishChosenSoulCard _ _ | banishChosenGraveyardCard | banishGraveyardActionsForArcane _ _
+  | banishChosenSoulCard _ _ | banishChosenGraveyardCard _ _ | banishGraveyardActionsForArcane _ _
   | prepareBanishedAttackAgainstTalent _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | banishCardToPlay ref _ _ =>
     exact banishManyObjs_inv ctrl false (evalObjRef src ref).toList hwf hok
@@ -10142,7 +10151,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishGraveyardForPlay _
   | putBanishedCardOnDeckTop _ _
   | putGraveyardCardOnDeck _ _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
-  | putFromAnyGraveyardOnBottom _ _ _
+  | putFromAnyGraveyardOnBottom _ _ _ _
   | freezeChosenObject _ | chooseHeroToFreeze
   | destroyFrozenArsenal _
   | banishOneArsenal _ _ | destroyOneArsenal _ _ _
@@ -10234,7 +10243,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let target := evalPlayerRef s ctrl pref
     have h := banishManyObjs_ttr target false (s.zone (.player target .soul)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
-  | banishChosenSoulCard _ _ | banishChosenGraveyardCard | banishGraveyardActionsForArcane _ _
+  | banishChosenSoulCard _ _ | banishChosenGraveyardCard _ _ | banishGraveyardActionsForArcane _ _
   | prepareBanishedAttackAgainstTalent _ _ _ => exact ⟨rfl, rfl, id⟩
   | banishAttackAndDefendingCards link =>
     have h := banishManyObjs_ttr ctrl false (attackAndDefendingCards s src link) s
