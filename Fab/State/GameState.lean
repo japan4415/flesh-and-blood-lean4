@@ -35,6 +35,8 @@ inductive ActivationHandDestination where
   | deckBottom
   /-- Banish the selected card face down before an activation is passed priority. -/
   | banishedFaceDown
+  /-- Banish the selected card face up before an activation is passed priority. -/
+  | banishedFaceUp
   /-- Discard the selected card before the activation is passed priority. -/
   | discard
 deriving DecidableEq, Repr

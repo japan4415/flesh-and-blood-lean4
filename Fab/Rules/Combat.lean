@@ -688,16 +688,23 @@ def cardDefenseOnLink (s : GameState) (link : ChainLink) (id : ObjId) : Int :=
   let base := (objEffectiveDefense s id).getD 0
   match link.attack, s.objectFace? id, s.characteristics id with
   | some attack, some face, some live =>
-    let abilities := activeAttackPrintedAbilities s attack ++ link.grantedAbilities
+    let granted := if (s.zone .combatChain).contains attack && !(s.obj? attack).any (·.faceDown) &&
+        !(s.characteristics attack).any (·.abilitiesLost) then link.grantedAbilities else []
+    let abilities := activeAttackPrintedAbilities s attack ++ granted
     let card := { face with
       name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes
       supertypes := live.supertypes, keywords := live.keywords, color := live.color }
+    let weaponModifier := (sourceWeaponAttackModifiers s link).foldl (fun delta modifier =>
+      match modifier with
+      | .modifyMatchingDefendersDefense filter amount =>
+        if cardFaceMatches filter card then delta + amount else delta
+      | _ => delta) 0
     let modifier := abilities.foldl (fun delta ability =>
       match ability with
       | .static_ condition .self_ (.modifyMatchingDefendersDefense filter amount) =>
         if cardFaceMatches filter card && condition.all (evalCondition s link.attacker attack link.playedFromArsenal) then
           delta + amount else delta
-      | _ => delta) 0
+      | _ => delta) weaponModifier
     base + modifier
   | _, _, _ => base
 

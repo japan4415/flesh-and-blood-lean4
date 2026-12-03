@@ -417,8 +417,45 @@ def MPW_100_Y : CardDef := { checkRaise MPW_100_Y_meta 3 with status := .full }
 /-- Check-Raise, blue. -/
 def MPW_101_B : CardDef := { checkRaise MPW_101_B_meta 2 with status := .full }
 
+/-- Modify the defense of attack or defense reactions defending the associated attack. -/
+def penalizeReactionDefense : ContinuousMod :=
+  .modifyMatchingDefendersDefense { anyTypes := [.attackReaction, .defenseReaction] } (-1)
+
+/-- Durendal weakens reactions during its attacks while it has a power counter. -/
+def MPW_008 : CardDef :=
+  { WTR.draftCard MPW_008_meta [
+    WTR.weaponAttackAbility 1,
+    .static_ (some (.not_ (.sourceCounterLt .plusOnePower 1))) .sourceWeaponAttacks penalizeReactionDefense ]
+    with status := .full }
+
+/-- Duelist Gauntlets give the declared Sword attack the reaction-defense penalty. -/
+def MPW_015 : CardDef :=
+  { WTR.draftCard MPW_015_meta [
+    .activated .attackReaction false { resources := 1 } [{ cost := .destroySelf }] none false {
+      targets := [{ kind := .weaponAttack, filter := { subtypes := [.sword] } }]
+      body := .grant (.obj (.slot 0)) penalizeReactionDefense .thisChainLink } ] with status := .full }
+
+/-- Strengthen a weapon attack and penalize defending reactions when its weapon was sharpened. -/
+def displayOfArtistry (base : CardDef) (power : Int) : CardDef :=
+  let target := ModScope.obj (.slot 0)
+  WTR.draftCard base [] (some {
+    targets := [WTR.targetWeaponAttack]
+    body := .seqL [
+      .grant target (.addPower (.const power)) .thisChainLink,
+      .ifThen .attackSourceSharpened (.grant target penalizeReactionDefense .thisChainLink) .nop ] })
+
+/-- Display of Artistry, red. -/
+def MPW_039_R : CardDef := { displayOfArtistry MPW_039_R_meta 3 with status := .full }
+
+/-- Display of Artistry, yellow. -/
+def MPW_040_Y : CardDef := { displayOfArtistry MPW_040_Y_meta 2 with status := .full }
+
+/-- Display of Artistry, blue. -/
+def MPW_041_B : CardDef := { displayOfArtistry MPW_041_B_meta 1 with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [
+  MPW_008, MPW_015, MPW_039_R, MPW_040_Y, MPW_041_B,
   MPW_053_R, MPW_054_Y, MPW_055_B, MPW_073_R, MPW_074_R,
   MPW_140, MPW_141, MPW_142, MPW_143,
   MPW_071_B,

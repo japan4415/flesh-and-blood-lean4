@@ -4560,6 +4560,7 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
         (spec.kind == .attackAction && duration == .thisCombatChain) ||
           (spec.kind == .anyAttack && duration == .thisChainLink)
       | .grantTrigger .onHitHero _ _ _ => spec.kind == .attackAction && duration == .thisChainLink
+      | .modifyMatchingDefendersDefense _ _ => spec.kind == .weaponAttack && duration == .thisChainLink
       | _ => false
     if supported then some (.grant (.paidAttack id) mod duration) else none
   | .prim (.substituteAttack (.slot 0) none) =>
@@ -4786,7 +4787,9 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         s.combat.any fun cc => cc.step == .reaction && cc.activeLink?.any (fun link => link.attacker == p)
       | .defenseReaction => canActivateDefenseReaction s p && !combatResponseRestricted s p
     let bottomHand := extra == [{ cost := .putHandCardOnDeckBottom }, { cost := .destroySelf }]
-    let banishOther := extra == [{ cost := .banishHandCardFaceDown }]
+    let banishOtherDown := extra == [{ cost := .banishHandCardFaceDown }]
+    let banishOtherUp := extra == [{ cost := .banishHandCard .any }]
+    let banishOther := banishOtherDown || banishOtherUp
     let discardOther := extra == [{ cost := .discardChoice .any 1 }]
     let destroySelf : ExtraCostSpec := { cost := .destroySelf }
     let sacrificesSource := extra.contains destroySelf
@@ -4799,7 +4802,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | [{ cost := .banishCardsFromSoul (n + 1), optional := false, cond := none }] =>
         if n + 1 ≤ (s.zone (.player p .soul)).length then some (n + 1) else none
       | _ => none
-    let handDestination := if banishOther then some ActivationHandDestination.banishedFaceDown
+    let handDestination := if banishOtherDown then some ActivationHandDestination.banishedFaceDown
+      else if banishOtherUp then some .banishedFaceUp
       else if discardOther then some .discard
       else if bottomHand then some .deckBottom else none
     let sourceAttacks := s.combat.any (fun chain => chain.links.any (·.attack == some source))
@@ -5089,13 +5093,14 @@ def payActivationSingleHand (s : GameState) (p : PlayerId) (layerId : ObjId)
     some (queueRuleEventTriggers recorded paid.2 (before := some s), paid.2)
   else
     let faceDown := destination == .banishedFaceDown
-    let zone := Zone.player p (if faceDown then .banished else .deck)
-    let (paid, current) ← moveObj s selected zone (if faceDown then .top else .bottom) faceDown
+    let banished := faceDown || destination == .banishedFaceUp
+    let zone := Zone.player p (if banished then .banished else .deck)
+    let (paid, current) ← moveObj s selected zone (if banished then .top else .bottom) faceDown
     let events := [Event.moved selected current hand zone] ++
-      (if faceDown then [.banished p current true (some p)] else [])
+      (if banished then [.banished p current faceDown (some p)] else [])
     let updated := { info with
       activationHandCard := none
-      activationBanishedCard := if faceDown then some current else none }
+      activationBanishedCard := if banished then some current else none }
     some ({ paid with layerMeta := paid.layerMeta.insert layerId.n updated }, events)
 
 /-- Pay the selected hand discard together with the activation's other costs. -/
@@ -6814,6 +6819,14 @@ def resolveCombatEffectConditions (s : GameState) (source : ObjId) : List Effect
     let qualifies := (s.combat.bind CombatChain.activeLink?).any fun link =>
       link.defending.any fun id => matchesPublicCombatCard s filter id (includeTokens := true) &&
         decide (Int.ofNat minimum ≤ cardDefenseOnLink s link id)
+    .ifThen (if qualifies then .always else .not_ .always) yes no :: more
+  | .ifThen (.sourceDefenseAtLeast minimum) yes no :: more =>
+    let defending := s.combat.bind fun chain => chain.links.find? (·.defending.contains source)
+    let defense := if (s.zone .combatChain).contains source then
+        (defending.map fun link => cardDefenseOnLink s link source).orElse
+          (fun _ => (s.characteristics source).bind (·.defense))
+      else (s.characteristics source).bind (·.defense)
+    let qualifies := defense.any (fun value => decide (Int.ofNat minimum ≤ value))
     .ifThen (if qualifies then .always else .not_ .always) yes no :: more
   | .prim (.revealDeckTop (.compareAttackPower player bonus none)) :: more =>
     let link := (s.combat.bind CombatChain.activeLink?).filter fun link =>

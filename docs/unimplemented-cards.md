@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **978 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **967 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -560,9 +560,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_209_B` | SEA209 | Clap 'Em in Irons | `todo` |
 | `SEA_211_B` | SEA211 | Tit for Tat | `todo` |
 | `SEA_216_R` | SEA216 | Blow for a Blow | `todo` |
-| `SEA_223_R` | SEA223 | Rally the Coast Guard | `todo` |
-| `SEA_224_Y` | SEA224 | Rally the Coast Guard | `todo` |
-| `SEA_225_B` | SEA225 | Rally the Coast Guard | `todo` |
 | `SEA_250_Y` | SEA250 | Bam Bam | `todo` |
 | `SEA_251_B` | SEA251 | Surface Shaking | `todo` |
 | `SEA_252_R` | SEA252 | Preach Modesty | `todo` |
@@ -989,10 +986,8 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DDD_006` | DDD006 | Cutting Couriers | `todo` |
 | `MPW_005` | MPW005 | Zenith Blade | `todo` |
 | `MPW_007` | MPW007 | Golden Grail | `todo` |
-| `MPW_008` | MPW008 | Durendal | `todo` |
 | `MPW_009` | MPW009 | Paragon Plate | `todo` |
 | `MPW_013` | MPW013 | Blunt Retort | `todo` |
-| `MPW_015` | MPW015 | Duelist Gauntlets | `todo` |
 | `MPW_018` | MPW018 | Heart of Bladehold | `todo` |
 | `MPW_019` | MPW019 | Dealer's Grip | `todo` |
 | `MPW_138` | MPW138 | Clip Flexor | `todo` |
@@ -1008,9 +1003,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPW_036_B` | MPW036 | Lessons Learned | `todo` |
 | `MPW_037_Y` | MPW037 | Stand Tall | `todo` |
 | `MPW_038_B` | MPW038 | Backside of the Blade | `todo` |
-| `MPW_039_R` | MPW039 | Display of Artistry | `todo` |
-| `MPW_040_Y` | MPW040 | Display of Artistry | `todo` |
-| `MPW_041_B` | MPW041 | Display of Artistry | `todo` |
 | `MPW_046_B` | MPW046 | Olé | `todo` |
 | `MPW_047_B` | MPW047 | Quicksilver Dance | `todo` |
 | `MPW_052_B` | MPW052 | Shove Off | `todo` |
@@ -1062,9 +1054,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `IAR_120_Y` | IAR120 | Embrace Sin | `todo` |
 | `IAR_144_B` | IAR144 | Sonata Dystopia | `todo` |
 | `IAR_170_R` | IAR170 | Harbinger of Destruction | `todo` |
-| `IAR_171_R` | IAR171 | Rally the Shadow Horde | `todo` |
-| `IAR_172_Y` | IAR172 | Rally the Shadow Horde | `todo` |
-| `IAR_173_B` | IAR173 | Rally the Shadow Horde | `todo` |
 | `IAR_179_B` | IAR179 | Dimenxxional Ferryman | `todo` |
 | `IAR_180_R` | IAR180 | Planar Chaos | `todo` |
 | `IAR_191_R` | IAR191 | Permanent Interment | `todo` |
