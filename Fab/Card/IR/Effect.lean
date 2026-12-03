@@ -1438,7 +1438,7 @@ inductive Prim where
   | banishNamedDeckTop (p : PlayerRef) (token : CardId) (chosen : Option String := none)
   /-- Resolve the automatic Fragment ability for a defended attack (CR 8.3.43). -/
   | resolveFragment (defender : PlayerId)
-  /-- Apply the automatic Decay ability to its source (CR 8.3.45). -/
+  /-- Put a -1 life counter on the source if it is still living, as with Decay (CR 8.3.45). -/
   | resolveDecay
   /-- Optionally destroy one controlled Item to produce the printed reward. -/
   | galvanize (reward : GalvanizeReward)
