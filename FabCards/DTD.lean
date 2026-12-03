@@ -976,9 +976,24 @@ def DTD_198_Y : CardDef :=
 def DTD_216 : CardDef :=
   { WTR.draftCard DTD_216_meta [MON.illusionistAuraWeapons 5 2 false true] with status := .full }
 
+/-- An optional yellow Charge watches attack action card hits on the entire open chain. -/
+def yellowChargeChainReward (base : CardDef) (reward : Effect) : CardDef :=
+  WTR.draftCard base [] (some {
+    extraCosts := [{ cost := .chargeHandCard, optional := true }]
+    body := .ifThen (.chargedColorForPlay .yellow) (.onAttackActionHitsThisChain reward) .nop })
+
+/-- Beckoning Light optionally recovers an attack action card on each qualifying hit. -/
+def DTD_051_R : CardDef :=
+  { yellowChargeChainReward DTD_051_R_meta (.prim (.putGraveyardCardOnDeck .controller .attackAction))
+    with status := .full }
+
+/-- Spirit of War creates Courage for each qualifying hit. -/
+def DTD_052_R : CardDef :=
+  { yellowChargeChainReward DTD_052_R_meta (.prim (.createToken .controller DTD_232.id 1)) with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  DTD_196_B, DTD_197_B, DTD_198_Y, DTD_216, DTD_231_B,
+  DTD_051_R, DTD_052_R, DTD_196_B, DTD_197_B, DTD_198_Y, DTD_216, DTD_231_B,
   DTD_107_B, DTD_108_Y,
   DTD_219_R,
   DTD_001, DTD_002, DTD_005_Y, DTD_006_Y, DTD_007_Y, DTD_008_Y,

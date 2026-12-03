@@ -1501,7 +1501,10 @@ owner's graveyard, remove attack-proxies, expire chain-scoped continuous effects
 def closeCombatChainStep (s : GameState) : GameState × List Event :=
   let (s1, es) := closeChainList s (combatCloseOrder s)
   let s2 := (s1.expireEffects .thisChainLink).expireEffects .thisCombatChain
-  ({ s2 with combat := none, boostsOnChain := [] }, es)
+  ({ s2 with
+    combat := none
+    boostsOnChain := []
+    delayedTriggers := s2.delayedTriggers.filter (·.watch != .attackActionHitsThisChain) }, es)
 
 /-- `closeChainObj` preserves `WF`. -/
 theorem closeChainObj_wf {s : GameState} (hwf : s.WF) (id : ObjId) :

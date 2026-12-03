@@ -3946,6 +3946,7 @@ def delayedAttackHitTriggers (s : GameState) (link : ChainLink) :
       match trigger.watch with
       | .nextAttackActionHitThisTurn turn =>
         if turn == s.turn && attackActionHitController? s link == some trigger.controller then some true else none
+      | .attackActionHitsThisChain => (attackActionHitController? s link).map (fun _ => false)
       | .suppressNextAttackActionHitThisTurn turn =>
         if turn == s.turn && (attackActionHitController? s link).isSome then some true else none
       | .attackHitThisTurn turn watch =>
@@ -8560,6 +8561,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       boostBanishedThisTurn := []
       delayedTriggers := s.delayedTriggers.filter fun trigger =>
         match trigger.watch with
+        | .attackActionHitsThisChain => false
         | .boostThisTurn turn | .nextAttackActionHitThisTurn turn | .suppressNextAttackActionHitThisTurn turn
         | .attackHitThisTurn turn _
         | .heroDamagedByAttackThisTurn turn | .weaponAttackThisTurn turn | .attackMarkedHeroThisTurn turn _

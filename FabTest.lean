@@ -630,6 +630,7 @@ import FabTest.Hurl
 import FabTest.UnityEarthLightning
 import FabTest.NorthernWinds
 import FabTest.RealityRefractor
+import FabTest.ChainChargeRewards
 
 /-!
 # FabTest

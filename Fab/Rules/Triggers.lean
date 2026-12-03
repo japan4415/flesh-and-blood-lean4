@@ -151,6 +151,8 @@ inductive DelayedTriggerWatch where
   | attackMarkedHeroThisTurn (turn : Nat) (once : Bool)
   /-- Trigger once on the controller's next attack action card hit during the specified turn. -/
   | nextAttackActionHitThisTurn (turn : Nat)
+  /-- Trigger on each attack action card hit until this combat chain closes. -/
+  | attackActionHitsThisChain
   /-- One attack action hit consumes the suppression, even if no effects would have triggered. -/
   | suppressNextAttackActionHitThisTurn (turn : Nat)
   /-- Observe qualifying hits on this turn, using the printed repeat behavior. -/
