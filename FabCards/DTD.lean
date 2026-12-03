@@ -628,9 +628,15 @@ def DTD_169_R : CardDef :=
   { WTR.draftCard DTD_169_R_meta [.triggered .onAttack false none none {
     body := .prim (.banishTopForAttackPower (losePitch := true)) }] with status := .full }
 
+/-- Censor prevents the hero it hit from playing the chosen name through their next turn. -/
+def DTD_226_R : CardDef :=
+  { WTR.draftCard DTD_226_R_meta [.triggered .onHitHero false none none {
+      body := .prim (.restrictNamedCard none (.playerThroughNextTurn .defendingHero)) }]
+    with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  DTD_000_Y, DTD_054_Y, DTD_055_Y, DTD_056_Y,
+  DTD_000_Y, DTD_226_R, DTD_054_Y, DTD_055_Y, DTD_056_Y,
   DTD_169_R,
   DTD_165, DTD_166, DTD_167, DTD_168,
   DTD_142_B, DTD_171, DTD_193,

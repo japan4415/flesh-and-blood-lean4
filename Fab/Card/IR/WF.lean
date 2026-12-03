@@ -98,7 +98,9 @@ def TargetSpec.wfBool (numSlots : Nat) (t : TargetSpec) : Bool :=
 
 /-- Check whether a `Prim` stays within `numSlots`, `env`, and `hasX`. -/
 def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Bool
-  | .restrictNamedCard name _ => name.all fun value => !value.isEmpty
+  | .restrictNamedCard name scope => name.all (!·.isEmpty) &&
+    (match scope with | .playerThroughNextTurn player => player.wfBool numSlots | _ => true)
+  | .modifyCardsByName _ name => name.isNone
   | .nameCardForChain name | .banishNamedOpposingGraveyardCards name => name.isNone
   | .banishThroughFirstOtherName p => p.wfBool numSlots
   | .banishNamedDeckTop p _ none => p.wfBool numSlots

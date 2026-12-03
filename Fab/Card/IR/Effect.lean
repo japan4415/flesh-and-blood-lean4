@@ -706,6 +706,20 @@ inductive NameRestriction where
   | whileSourceInArena
   /-- Prohibit playing the named card until the effect controller's next turn starts. -/
   | playUntilNextTurn
+  /-- While the source is in the arena, the named card cannot be played from hand. -/
+  | playFromHand
+  /-- While the source is in the arena, the named card cannot be pitched from any zone or played from hand. -/
+  | pitchOrPlayFromHand
+  /-- The specified hero cannot play the named card until the end of their next turn. -/
+  | playerThroughNextTurn (hero : PlayerRef)
+deriving DecidableEq, Repr
+
+/-- The continuous effect that follows naming a card. -/
+inductive NamedCardModifier where
+  /-- Other attack action cards with the chosen name have +1 power on this combat chain. -/
+  | strengthenAttacks
+  /-- Cards with the chosen name gain Illusionist until end of turn. -/
+  | grantIllusionist
 deriving DecidableEq, Repr
 
 /-- Follow-up selected after the controller counts matching revealed cards. -/
@@ -825,6 +839,8 @@ inductive Prim where
   | restrictNamedCard (name : Option String := none) (scope : NameRestriction := .whileSourceInArena)
   /-- Name a card and remember the declaration for this attack until the combat chain closes. -/
   | nameCardForChain (name : Option String := none)
+  /-- Name a card and apply the selected continuous effect to cards with that name. -/
+  | modifyCardsByName (modifier : NamedCardModifier) (name : Option String := none)
   /-- Name a card and banish its matches from all opposing graveyards. -/
   | banishNamedOpposingGraveyardCards (name : Option String := none)
   /-- Banish top cards through the first one that lacks the name chosen by this source. -/

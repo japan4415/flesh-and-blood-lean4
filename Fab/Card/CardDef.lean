@@ -96,6 +96,8 @@ inductive InstantTiming where
   | afterCardEnteredSoul
   /-- At least one hero lost life during the current turn. -/
   | afterHeroLifeLoss
+  /-- The announcing hero has more life than every other hero in the game. -/
+  | higherLifeThanEachOpponent
 deriving DecidableEq, Repr
 
 /-- One face of a card (front face, back face of a double-faced card, or right half of a split

@@ -740,6 +740,8 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | .afterFusion => s.hasFusedThisTurn p
         | .afterCardEnteredSoul => s.cardsEnteredSoulThisTurn.contains p
         | .afterHeroLifeLoss => !s.lifeLostThisTurn.isEmpty
+        | .higherLifeThanEachOpponent =>
+          s.turnOrder.all fun hero => hero == p || s.lifeOf hero ≤ 0 || s.lifeOf p > s.lifeOf hero
       let hasTimingPermission := printedTiming || (fromArsenal && heroAllowsArsenalInstant s p c.front) ||
         s.activeEffects.any (·.appliesNextInstant p c.front)
       let basePower := if registered.splitRight.isSome then c.front.power
@@ -752,7 +754,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
           (!c.front.hasSubtype .attack && nonAttackActionLimitReached s p))
       let restrictedResponse := (c.front.hasType .instant || c.front.hasType .defenseReaction || asInstant ||
           (c.front.hasType .action && canPlayFromBanished s p id true)) && combatResponseRestricted s p
-      if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) (forPlay := true) ||
+      if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) (forPlay := true) (fromHand := fromHand) (announcing := some p) ||
           !c.isDeckCardType || !meetsRequirement || !hasSingleDiscardPlayCost s p id c || !hasPermanentPlayCost s p c ||
           !canReserveRandomBanishCost s p id c || !hasArsenalBottomPlayCost s p id c ||
           !hasSelectedBanishPlayCost s p c ||
@@ -2503,6 +2505,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     let chooser := if chooser == .defendingHero then PlayerRef.seated p else chooser
     .discardChosen chooser eligible classify (yes.bindDefendingHero p) (no.bindDefendingHero p)
   | .prim (.loseLife .defendingHero amount) => .prim (.loseLife (.seated p) amount)
+  | .prim (.restrictNamedCard name (.playerThroughNextTurn .defendingHero)) =>
+    .prim (.restrictNamedCard name (.playerThroughNextTurn (.seated p)))
   | .prim (.banishSoulAndLoseLife .defendingHero) => .prim (.banishSoulAndLoseLife (.seated p))
   | .prim (.loseLifeForActionPlays .defendingHero amount) =>
     .prim (.loseLifeForActionPlays (.seated p) amount)
@@ -5489,7 +5493,7 @@ def allowedShuffleMovers (s : GameState) (player : PlayerId) (search : Option De
     | some link =>
       if link.defender != player || !link.targetsHero then [] else
       movers.filter fun id =>
-        (s.zone (.player player .deck)).contains id && !s.isCardNameRestricted id (forPlay := true) &&
+        (s.zone (.player player .deck)).contains id && !s.isCardNameRestricted id (forPlay := true) (announcing := some player) &&
           linkAllowsDefender s link id && (s.characteristics id).any (fun card =>
             card.defense.isSome &&
               (card.types.contains .block || linkCanAddNonBlockDefense s link) &&
