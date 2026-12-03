@@ -59,6 +59,22 @@ theorem transcendCard_yields_back_face {s s' : GameState} {id id' : ObjId} {es :
               sF.withOwnedBasePropertyLoss { o with faceState := .back } face =
                 s.withOwnedBasePropertyLoss o face := by
             simp only [GameState.withOwnedBasePropertyLoss, heffects]
+          have hmodular : sF.withModularSubtype = s.withModularSubtype := by
+            have hzones : sF.zones = s.zones := by
+              unfold sF updateSingleObject
+              rw [hoRaw]
+            have hconfig : sF.config = s.config := by
+              unfold sF updateSingleObject
+              rw [hoRaw]
+            have hcombat : sF.combat = s.combat := by
+              unfold sF updateSingleObject
+              rw [hoRaw]
+            funext object face
+            have hcount : sF.playerCount = s.playerCount := by simp only [GameState.playerCount, hconfig]
+            have hzone : sF.zone = s.zone := by
+              funext zone
+              simp only [GameState.zone, hzones]
+            simp only [GameState.withModularSubtype, GameState.equippedArmorZone?, hcount, hzone, hcombat]
           have hdecl : sF.declaredCardDefOf? id = s.declaredCardDefOf? id := by
             simp only [GameState.declaredCardDefOf?, GameState.baseCardDefOf?, hoF, ho, hcards,
               Option.bind_eq_bind, Option.bind_some]
@@ -68,7 +84,7 @@ theorem transcendCard_yields_back_face {s s' : GameState} {id id' : ObjId} {es :
             cases hd : s.declaredCardDefOf? id <;>
               simp only [GameState.cardDefOf?, hoF, ho, hdecl, hd, Option.bind_eq_bind, Option.bind_some,
                 Option.bind_none, Option.pure_def, Option.any_some, Option.any_none,
-                GameState.withOwnedHeroClasses, GameState.withPublicFaceUpTalents, hbase]
+                GameState.withOwnedHeroClasses, GameState.withPublicFaceUpTalents, hbase, hmodular]
           have hnot : (sF.cardDefOf? id).any (fun card => card.front.hasSubtype .invocation) = false := by
             exact (sameFront (·.contains .invocation)).trans notInvocation
           have hfigment : (sF.cardDefOf? id).any (fun card => card.front.hasSubtype .figment && card.back.isSome) = false := by
@@ -77,7 +93,7 @@ theorem transcendCard_yields_back_face {s s' : GameState} {id id' : ObjId} {es :
               simp only [GameState.cardDefOf?, hoF, ho, hdecl, hd, Option.bind_eq_bind, Option.bind_some,
                 Option.bind_none, Option.pure_def, Option.any_some, Option.any_none, Option.isSome_map,
                 GameState.withOwnedHeroClasses, GameState.withPublicFaceUpTalents, CardFace.hasSubtype,
-                hbase]
+                hbase, hmodular]
           cases hm : moveObj sF id (.player o.owner .hand) .top false with
           | none => rw [hm] at h; cases h
           | some res =>

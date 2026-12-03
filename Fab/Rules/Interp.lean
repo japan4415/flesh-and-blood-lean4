@@ -4852,6 +4852,42 @@ def equipmentFaceStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (action : 
         | _ => (s, [], [])
   | _, _ => (s, [], [])
 
+/-- Empty replacement slots for a modular card, including those occupied by chain defenders. -/
+def modularEquipChoices (s : GameState) (ctrl : PlayerId) (src : ObjId)
+    (allowOpponent : Bool) : List (PlayerId × EquipSlot) :=
+  match s.equippedArmorZone? src with
+  | none => []
+  | some (_, current) =>
+    if !(s.obj? src).any (!·.faceDown) ||
+        !(s.characteristics src).any (fun face => face.types.contains .equipment) then [] else
+    let players := if allowOpponent then livingPlayers s else [ctrl]
+    players.flatMap fun player =>
+      ([.head, .chest, .arms, .legs] : List EquipSlot).filterMap fun slot =>
+        if equipSlotZone player slot == .player player current || (equippedArmor? s player slot).isSome
+        then none else some (player, slot)
+
+/-- Re-equip the same arena object, transferring its control if it changes players' zones. -/
+def moveModularEquipment (s : GameState) (ctrl : PlayerId) (src : ObjId) (allowOpponent : Bool)
+    (destination : Option (PlayerId × EquipSlot)) : GameState × List Event × List Frame :=
+  let choices := modularEquipChoices s ctrl src allowOpponent
+  match destination with
+  | none =>
+    let options := choices.map fun choice =>
+      Effect.prim (.equipmentOperation (.moveModular allowOpponent (some choice)))
+    (s, [], if options.isEmpty then [] else [.chooseModal ctrl src false [] options])
+  | some (player, slot) =>
+    if !(choices.contains (player, slot)) then (s, [], []) else
+    let zone := equipSlotZone player slot
+    match s.locate src with
+    | none => (s, [], [])
+    | some origin =>
+      match applyRuleMove s src origin zone .top false with
+      | none => (s, [], [])
+      | some (moved, id, events) =>
+        let previous := ((s.characteristics src).map (·.controller)).getD ctrl
+        let changed := if previous == player then [] else [Event.changedControl id previous player]
+        (updateSingleObject moved id (fun object => { object with controller := player }), events ++ changed, [])
+
 /-- The relevant links when a return effect may choose a defending card. -/
 def defendingReturnLinks (s : GameState) (includePriorLinks : Bool)
     (exactLink : Option LinkId := none) : List ChainLink :=
@@ -5581,7 +5617,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         match moveRuleObj s source zone .top false with
         | none => (s, [], [])
         | some (equipped, id) => (equipped, ruleMoveEvents s source id (.player ctrl .graveyard) zone, [])
-  | .equipmentFace change => equipmentFaceStep s ctrl src change
+  | .equipmentOperation (.face change) => equipmentFaceStep s ctrl src change
+  | .equipmentOperation (.moveModular allowOpponent destination) =>
+    moveModularEquipment s ctrl src allowOpponent destination
   | .crowdRespond audience response =>
     let players := match audience with
       | .player player => [evalPlayerRef s ctrl player]
@@ -8174,30 +8212,54 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           have fields := moveObj_config_rollback hmove
           exact ⟨moveObj_wf hwf hmove, moveObj_ownerOk hwf hok hmove,
             moveObj_physIds hwf hmove, fields.1, fields.2⟩
-  | equipmentFace action =>
-    cases action with
-    | announceOptionalStartTrigger index =>
-      unfold execPrim equipmentFaceStep
-      dsimp only
-      split
-      · split
+  | equipmentOperation operation =>
+    cases operation with
+    | moveModular allowOpponent destination =>
+      cases destination with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some selected =>
+        obtain ⟨player, slot⟩ := selected
+        dsimp only [execPrim, moveModularEquipment]
+        split
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-        · split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
-            GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | turnSourceFaceUp =>
-      unfold execPrim equipmentFaceStep
-      dsimp only
-      split
-      · split
+        · split
+          · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+          · split
+            · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+            · rename_i moved id events hm
+              obtain ⟨hw, ho, hp, hc, hr⟩ := applyRuleMove_inv hwf hok hm
+              let change := fun object : Object => { object with controller := player }
+              have fields := updateSingleObject_meta moved id change
+              have phys : (updateSingleObject moved id change).physIds.Perm s.physIds := by
+                rw [updateSingleObject_physIds moved id (f := change) (fun _ => rfl)]
+                exact hp
+              exact ⟨updateSingleObject_wf hw id change,
+                updateSingleObject_ownerOk ho id (f := change) (fun _ => rfl), phys,
+                fields.1.trans hc, fields.2.trans hr⟩
+    | face action =>
+      cases action with
+      | announceOptionalStartTrigger index =>
+        unfold execPrim equipmentFaceStep
+        dsimp only
+        split
+        · split
+          · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+          · split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+              GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-        · let expose := fun obj : Object => { obj with faceDown := false }
-          have hm := updateSingleObject_meta s src expose
-          have hp := updateSingleObject_physIds s src (f := expose) (fun _ => rfl)
-          exact ⟨updateSingleObject_wf hwf src expose,
-            updateSingleObject_ownerOk hok src (f := expose) (fun _ => rfl),
-            by change (updateSingleObject s src expose).physIds.Perm s.physIds; rw [hp], hm.1, hm.2⟩
-      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | turnSourceFaceUp =>
+        unfold execPrim equipmentFaceStep
+        dsimp only
+        split
+        · split
+          · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+          · let expose := fun obj : Object => { obj with faceDown := false }
+            have hm := updateSingleObject_meta s src expose
+            have hp := updateSingleObject_physIds s src (f := expose) (fun _ => rfl)
+            exact ⟨updateSingleObject_wf hwf src expose,
+              updateSingleObject_ownerOk hok src (f := expose) (fun _ => rfl),
+              by change (updateSingleObject s src expose).physIds.Perm s.physIds; rw [hp], hm.1, hm.2⟩
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | untapHero pref =>
     let player := evalPlayerRef s ctrl pref
     exact untapOne_inv hwf hok player (s.zone (.player player .hero)).head?
@@ -9471,25 +9533,43 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | some _ =>
           have fields := moveObj_ttr_core hmove
           exact ⟨fields.1, fields.2.1, fun hr => fields.2.2 ▸ hr⟩
-  | equipmentFace action =>
-    cases action with
-    | announceOptionalStartTrigger index =>
-      unfold execPrim equipmentFaceStep
-      dsimp only
-      split
-      · split
+  | equipmentOperation operation =>
+    cases operation with
+    | moveModular allowOpponent destination =>
+      cases destination with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some selected =>
+        obtain ⟨player, slot⟩ := selected
+        dsimp only [execPrim, moveModularEquipment]
+        split
         · exact ⟨rfl, rfl, id⟩
-        · split <;> exact ⟨rfl, rfl, id⟩
-      · exact ⟨rfl, rfl, id⟩
-    | turnSourceFaceUp =>
-      unfold execPrim equipmentFaceStep
-      dsimp only
-      split
-      · split
+        · split
+          · exact ⟨rfl, rfl, id⟩
+          · split
+            · exact ⟨rfl, rfl, id⟩
+            · rename_i moved current events hm
+              obtain ⟨turn, tournament, result⟩ := applyRuleMove_ttr hm
+              unfold updateSingleObject
+              split <;> exact ⟨turn, tournament, fun hr => result ▸ hr⟩
+    | face action =>
+      cases action with
+      | announceOptionalStartTrigger index =>
+        unfold execPrim equipmentFaceStep
+        dsimp only
+        split
+        · split
+          · exact ⟨rfl, rfl, id⟩
+          · split <;> exact ⟨rfl, rfl, id⟩
         · exact ⟨rfl, rfl, id⟩
-        · unfold updateSingleObject
-          split <;> exact ⟨rfl, rfl, id⟩
-      · exact ⟨rfl, rfl, id⟩
+      | turnSourceFaceUp =>
+        unfold execPrim equipmentFaceStep
+        dsimp only
+        split
+        · split
+          · exact ⟨rfl, rfl, id⟩
+          · unfold updateSingleObject
+            split <;> exact ⟨rfl, rfl, id⟩
+        · exact ⟨rfl, rfl, id⟩
   | untapHero pref =>
     let player := evalPlayerRef s ctrl pref
     exact untapOne_ttr s player (s.zone (.player player .hero)).head?

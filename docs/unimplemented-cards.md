@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **533 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **530 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -165,7 +165,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVO_008` | EVO008 | Teklovossen | `todo` |
 | `EVO_010_R` | EVO010 | Singularity | `todo` |
 | `EVO_011` | EVO011 | Hyper-X3 | `todo` |
-| `EVO_013` | EVO013 | Adaptive Plating | `todo` |
 | `EVO_026_B` | EVO026 | Evo Steel Soul Memory | `todo` |
 | `EVO_027_B` | EVO027 | Evo Steel Soul Processor | `todo` |
 | `EVO_028_B` | EVO028 | Evo Steel Soul Controller | `todo` |
@@ -283,7 +282,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_211` | ROS211 | Arcanite Fortress | `todo` |
 | `ROS_219_B` | ROS219 | Truce | `todo` |
 | `ROS_243_R` | ROS243 | Splatter Skull | `todo` |
-| `ROS_246` | ROS246 | Adaptive Dissolver | `todo` |
 | `ROS_247_B` | ROS247 | Plan for the Worst | `todo` |
 
 ## HNT
@@ -418,7 +416,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_071` | SUP071 | Lyath Goldmane, Vile Savant | `todo` |
 | `SUP_072` | SUP072 | Lyath Goldmane | `todo` |
 | `SUP_168` | SUP168 | Ironfist Revelation | `todo` |
-| `SUP_253` | SUP253 | Adaptive Alpha Mold | `todo` |
 | `SUP_259` | SUP259 | Bait | `todo` |
 | `SUP_000_B` | SUP000 | Authority of Ataya | `todo` |
 | `SUP_007_Y` | SUP007 | Numbskull Charm | `todo` |

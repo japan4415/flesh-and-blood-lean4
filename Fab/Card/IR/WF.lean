@@ -161,8 +161,9 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .draw p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .finishDraw _ => false
   | .untapHero p => p.wfBool numSlots
-  | .equipmentFace .turnSourceFaceUp => true
-  | .equipmentFace (.announceOptionalStartTrigger _) => false
+  | .equipmentOperation (.face .turnSourceFaceUp) => true
+  | .equipmentOperation (.face (.announceOptionalStartTrigger _)) => false
+  | .equipmentOperation (.moveModular _ destination) => destination.isNone
   | .crowdRespond (.player p) _ => p.wfBool numSlots
   | .crowdRespond (.heroesWith _) _ => true
   | .equipFromGraveyard target => target.wfBool numSlots env

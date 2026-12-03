@@ -150,6 +150,10 @@ def ROS_245_R : CardDef := { WTR.draftCard ROS_245_R_meta [] (some {
     body := .ifThen (.prevChainLinkNamed "Surging Strike")
       (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) .nop }) with status := .full }
 
+/-- Adaptive Dissolver can change its occupied armor slot. -/
+def ROS_246 : CardDef :=
+  { WTR.draftCard ROS_246_meta [WTR.modularEquipmentAction] with status := .full }
+
 /-- Calming Gesture deploys a Spectral Shield while retaining its printed Arcane Barrier until destroyed. -/
 def ROS_250 : CardDef := { WTR.draftCard ROS_250_meta [
     .activated .instant false { resources := 1 } [{ cost := .destroySelf }] none false {
@@ -1071,7 +1075,7 @@ def overrides : List CardDef := [
   ROS_084_B, ROS_088_B, ROS_061_R, ROS_062_Y, ROS_063_B, ROS_067_R, ROS_068_Y,
   ROS_069_B, ROS_094_B, ROS_110_R, ROS_111_Y, ROS_112_B, ROS_116,
   ROS_143_R, ROS_144_Y, ROS_145_B, ROS_239, ROS_240, ROS_241,
-  ROS_242, ROS_245_R, ROS_250]
+  ROS_242, ROS_245_R, ROS_246, ROS_250]
 
 /-- Logical cards first printed in Rosetta and its launch decks. -/
 def rosCards : List CardDef :=

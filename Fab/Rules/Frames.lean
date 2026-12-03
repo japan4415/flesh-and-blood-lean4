@@ -2135,7 +2135,7 @@ def cloakedStartOffers (s : GameState) (p : PlayerId) : List Frame :=
     abilities.zipIdx.filterMap fun
       | (.triggered .onOptionalStartOfTurnFaceDownEquipped false none none _, index) =>
         some (.chooseMay p source false []
-          (.prim (.equipmentFace (.announceOptionalStartTrigger index))) .nop)
+          (.prim (.equipmentOperation (.face (.announceOptionalStartTrigger index)))) .nop)
       | _ => none
 
 /-- Collect triggers when the player finishes paying an activated ability (CR 5.2.2). -/

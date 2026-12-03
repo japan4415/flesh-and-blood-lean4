@@ -180,7 +180,7 @@ def view (p : PlayerId) (s : GameState) : PlayerView :=
     playedFromBanishmentThisTurn := s.playedFromBanishmentThisTurn
     tournament := s.tournament
     pending := s.pending.filterMap fun frame => do
-      if let .chooseMay owner _ _ _ (.prim (.equipmentFace (.announceOptionalStartTrigger _))) _ := frame then
+      if let .chooseMay owner _ _ _ (.prim (.equipmentOperation (.face (.announceOptionalStartTrigger _)))) _ := frame then
         if owner != p then none else some frame
       else
       some (match frame with
@@ -546,11 +546,24 @@ private theorem HiddenEquiv.withPublicFaceUpTalents_eq {p : PlayerId} {s1 s2 : G
     hzone .pitch (fun _ => rfl), hzone .graveyard (fun _ => rfl), hzone .subcards (fun _ => rfl),
     harsenal, hbanished] <;> rfl
 
+private theorem HiddenEquiv.withModularSubtype_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.withModularSubtype = s2.withModularSubtype := by
+  have installed (id : ObjId) (player : PlayerId) :
+      (GameState.armorZoneKinds.find? fun kind => (s1.zone (.player player kind)).contains id) =
+        (GameState.armorZoneKinds.find? fun kind => (s2.zone (.player player kind)).contains id) := by
+    simp only [GameState.armorZoneKinds, List.find?_cons, List.find?_nil,
+      h.visibleZones (.player player .head) rfl, h.visibleZones (.player player .chest) rfl,
+      h.visibleZones (.player player .arms) rfl, h.visibleZones (.player player .legs) rfl]
+  funext id face
+  simp only [GameState.withModularSubtype, GameState.equippedArmorZone?, h.playerCount,
+    installed, h.visibleZones .combatChain rfl, h.combat]
+
 private theorem HiddenEquiv.ruleCardDef_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (id : ObjId) :
     s1.cardDefOf? id = s2.cardDefOf? id := by
   simp only [GameState.cardDefOf?, GameState.obj?, h.objects, h.declaredCardDef_eq id,
-    h.withOwnedHeroClasses_eq, h.withPublicFaceUpTalents_eq, h.withOwnedBasePropertyLoss_eq]
+    h.withOwnedHeroClasses_eq, h.withPublicFaceUpTalents_eq, h.withOwnedBasePropertyLoss_eq,
+    h.withModularSubtype_eq]
 
 private theorem HiddenEquiv.controlsNamedArenaObject_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) :
@@ -588,7 +601,7 @@ theorem HiddenEquiv.cardDef_face {p : PlayerId} {s1 s2 : GameState} (h : HiddenE
   · exact h.ruleCardDef_eq id
   · unfold GameState.objectFace?
     rw [ho, h.copiableObjectFace_eq, h.propertyStaticFace_eq, h.withOwnedHeroClasses_eq,
-      h.withPublicFaceUpTalents_eq, h.withOwnedBasePropertyLoss_eq]
+      h.withPublicFaceUpTalents_eq, h.withOwnedBasePropertyLoss_eq, h.withModularSubtype_eq]
 
 private theorem HiddenEquiv.lessGoldThanOpponent_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.lessGoldThanOpponent = s2.lessGoldThanOpponent := by
@@ -708,7 +721,8 @@ private theorem HiddenEquiv.countMatchingEquippedCards_eq {p : PlayerId} {s1 s2 
     s1.countMatchingEquippedCards player filter = s2.countMatchingEquippedCards player filter := by
   have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
   simp only [GameState.countMatchingEquippedCards, h.equippedCardIds_eq, hobj, h.copiableObjectFace_eq,
-    h.withOwnedHeroClasses_eq, h.propertyStaticFace_eq, h.activeEffects]
+    h.withOwnedHeroClasses_eq, h.withModularSubtype_eq, h.withOwnedBasePropertyLoss_eq,
+    h.propertyStaticFace_eq, h.activeEffects]
 
 private theorem HiddenEquiv.installedStaticModifiers_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.installedStaticModifiers = s2.installedStaticModifiers := by
@@ -884,7 +898,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
   unfold GameState.characteristics GameState.characteristicsBeforeAttackKeywordDenial
   rw [hmaterial, hphysicalMaterials, ho, h.declaredCardDef_eq id, hcopied, h.ownedCardHeroClassGrants_eq, h.activeEffects,
     hstatic, hconditional, hphase, h.propertyStaticFace_eq, h.withPublicFaceUpTalents_eq,
-    h.withOwnedBasePropertyLoss_eq, h.visibleZones .stack rfl,
+    h.withOwnedBasePropertyLoss_eq, h.withModularSubtype_eq, h.visibleZones .stack rfl,
     h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hlost, hdenied, hobjectDenied, hgoAgain, h.config]
 
 /-- The cards and active combat link determine whether an attack target can be declared. -/
