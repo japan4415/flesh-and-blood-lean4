@@ -334,6 +334,7 @@ import FabTest.GraveyardBanishPlay
 import FabTest.DeckPitchAndCogs
 import FabTest.DelayedArrowReturn
 import FabTest.LiveAuraEffects
+import FabTest.ArcaneFrostbiteTriggers
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

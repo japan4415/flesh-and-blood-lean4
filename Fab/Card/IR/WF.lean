@@ -381,6 +381,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
   | .onContractCompletedThisTurn _ body => body.wfBool 0 [] false
   | .onNextTalentFusionThisTurn _ body => body.wfBool 1 [] false
+  | .onNextHeroArcaneDamageCreate _ => true
   | .onPlayerEndPhase p body => p.wfBool numSlots && body.wfBool 0 [] false
   | .decompose reward => reward.wfBool numSlots env hasX
   | .banishChosen p zone _ _ ifMatches otherwise _ =>

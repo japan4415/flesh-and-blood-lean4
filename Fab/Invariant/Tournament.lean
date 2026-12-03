@@ -354,7 +354,7 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | onContractCompletedThisTurn _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ | onCombatClose _
     | onHeroDamagedByAttackThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _
     | onPlayerEndPhase _ _
-    | onNextTalentFusionThisTurn _ _ | heave _ _ =>
+    | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | heave _ _ =>
       exact ⟨rfl, rfl, id⟩
     | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref
@@ -1416,7 +1416,7 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
           match moveObj s1 layerId .combatChain .top false with
           | some (sMoved, id') =>
             let cc' := sMoved.combat.map fun cc => cc.updateActiveLink fun l =>
-              l.addDefender id' (!info.fromArsenal && !info.fromBanished) false
+              l.addDefender id' (!info.fromArsenal && !info.fromBanished && !info.fromGraveyard) false
             ({ sMoved with
                 combat := cc'
                 activeEffects := defenseReactionEffects

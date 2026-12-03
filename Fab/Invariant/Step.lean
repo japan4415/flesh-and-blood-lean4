@@ -162,11 +162,12 @@ theorem mem_playCardCandidateIds_of_canPlayCard {s : GameState} {p : PlayerId} {
   · rename_i hor
     simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hor
     simp only [playCardCandidateIds, List.mem_append]
-    rcases hor.2 with (hh | ha) | hb
-    · exact Or.inl (Or.inl hh)
-    · exact Or.inl (Or.inr ha)
+    rcases hor.2 with ((hh | ha) | hb) | hg
+    · exact Or.inl (Or.inl (Or.inl hh))
+    · exact Or.inl (Or.inl (Or.inr ha))
     · simp only [canPlayFromBanished, Bool.and_eq_true, List.contains_iff_mem] at hb
-      exact Or.inr hb.1.1
+      exact Or.inl (Or.inr hb.1.1)
+    · exact Or.inr hg.2
   · cases h
 
 /-- Helper: `canPitchCard` implies `id` is in `p`'s hand. -/
@@ -1992,7 +1993,7 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
           match moveObj s1 layerId .combatChain .top false with
           | some (sMoved, id') =>
             let cc' := sMoved.combat.map fun cc => cc.updateActiveLink fun l =>
-              l.addDefender id' (!info.fromArsenal && !info.fromBanished) false
+              l.addDefender id' (!info.fromArsenal && !info.fromBanished && !info.fromGraveyard) false
             ({ sMoved with
                 combat := cc'
                 activeEffects := defenseReactionEffects
@@ -3068,11 +3069,15 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
               exact ⟨Zone.valid_stack s.playerCount, by intro heq; cases heq⟩
             have hmem := mem_playCardCandidateIds_of_canPlayCard hcan
             simp only [playCardCandidateIds, List.mem_append] at hmem
-            rcases hmem with (hh | ha) | hb
+            rcases hmem with ((hh | ha) | hb) | hg
             · exact fromZone q .hand hh
             · exact fromZone q .arsenal ha
             · obtain ⟨owner, _, membership⟩ := List.mem_flatMap.mp hb
               exact fromZone owner .banished (List.mem_filter.mp membership).1
+            · unfold wateryGravePlayCandidates at hg
+              split at hg
+              · exact fromZone q .graveyard (List.mem_filter.mp (List.mem_filter.mp hg).1).1
+              · cases hg
           cases hm' : moveObj s id .stack .top false with
           | none => rw [hm'] at hm; simp at hm
           | some _ => rfl

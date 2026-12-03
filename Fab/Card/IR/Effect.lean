@@ -1733,6 +1733,8 @@ inductive Effect where
   | onNextActionCardThisTurn (minCost : Nat) (body : Effect)
   /-- Trigger on the controller's next Fusion of this talent, declaring a hero target at that time. -/
   | onNextTalentFusionThisTurn (talent : Talent) (heroEffect : Effect)
+  /-- When the controller next deals arcane damage to a hero this turn, give that hero one token per damage. -/
+  | onNextHeroArcaneDamageCreate (token : CardId)
   /-- Resolve once when the controller next plays a matching card from banishment this turn. -/
   | onNextBanishedCardThisTurn (filter : CardFilter) (body : Effect)
   /-- Discard the first card in a randomized hand, then execute the branch matching its face. -/

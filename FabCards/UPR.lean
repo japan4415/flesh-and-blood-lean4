@@ -109,6 +109,18 @@ def UPR_105_R : CardDef :=
   { ELE.singleTalentFusion UPR_105_R_meta .ice [] (.ifThen (.fusedWith .ice) fused ordinary)
       [{ kind := .hero }] with status := .full }
 
+/-- A fused Sigil creates one Frostbite for each point of the next arcane damage dealt to a hero. -/
+def sigilOfPermafrost (base : CardDef) : CardDef :=
+  ELE.singleTalentFusion base .ice []
+    (.ifThen (.fusedWith .ice) (.onNextHeroArcaneDamageCreate ELE.ELE_111.id) .nop)
+
+/-- Sigil of Permafrost, red. -/
+def UPR_106_R : CardDef := { sigilOfPermafrost UPR_106_R_meta with status := .full }
+/-- Sigil of Permafrost, yellow. -/
+def UPR_107_Y : CardDef := { sigilOfPermafrost UPR_107_Y_meta with status := .full }
+/-- Sigil of Permafrost, blue. -/
+def UPR_108_B : CardDef := { sigilOfPermafrost UPR_108_B_meta with status := .full }
+
 /-- Ice Eternal creates X Frostbites and, when fused, counts all those now controlled by its target. -/
 def UPR_109_B : CardDef :=
   let hero := PlayerRef.ownerOfSlot 0
@@ -1037,7 +1049,7 @@ def overrides : List CardDef :=
   UPR_102,
   UPR_094_R, UPR_136, UPR_183, UPR_191_R, UPR_192_Y, UPR_193_B,
   UPR_200_R, UPR_201_Y, UPR_202_B,
-  UPR_104_R, UPR_105_R, UPR_109_B, UPR_110_R, UPR_111_Y, UPR_112_B,
+  UPR_104_R, UPR_105_R, UPR_106_R, UPR_107_Y, UPR_108_B, UPR_109_B, UPR_110_R, UPR_111_Y, UPR_112_B,
   UPR_140_B, UPR_141_R, UPR_142_Y, UPR_143_B,
   UPR_116_R, UPR_117_Y, UPR_118_B, UPR_119_R, UPR_120_Y, UPR_121_B, UPR_137, UPR_147_R, UPR_148_Y, UPR_149_B,
   UPR_113_R, UPR_114_Y, UPR_115_B, UPR_122_R, UPR_123_Y, UPR_124_B, UPR_170_R, UPR_171_Y, UPR_172_B,

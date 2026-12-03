@@ -3027,6 +3027,30 @@ def equippedObjectTriggers (s : GameState) (player : PlayerId) (id : ObjId)
         condition.all (evalCondition s player id false)
   else []
 
+/-- Consume delayed token effects on the first actual positive arcane damage to a hero. -/
+def nextHeroArcaneDamageTriggers (s : GameState) (events : List Event)
+    (source : Option (PlayerId × ObjId)) : List DelayedTrigger × List (PendingTrigger × Bool) :=
+  if s.result.isSome then (s.delayedTriggers, []) else
+  match source, events.findSome? (fun
+    | .damageDealt hero .arcane (amount + 1) => some (hero, amount + 1)
+    | _ => none) with
+  | some (player, _), some (hero, amount) =>
+    let (ready, waiting) := s.delayedTriggers.partition fun trigger =>
+      trigger.controller == player && (match trigger.watch with
+        | .nextHeroArcaneDamageThisTurn turn _ => turn == s.turn
+        | _ => false)
+    let triggered := ready.filterMap fun trigger =>
+      match trigger.watch with
+      | .nextHeroArcaneDamageThisTurn _ token =>
+        some ({
+          id := trigger.id, source := trigger.source, controller := trigger.controller
+          sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
+          effect := .prim (.createToken (.seated hero) token amount) : PendingTrigger
+        }, false)
+      | _ => none
+    (waiting, triggered)
+  | _, _ => (s.delayedTriggers, [])
+
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
     (fromActionOrActivation : Bool := false) (before : Option GameState := none)
@@ -3089,7 +3113,10 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
         (trigger == .onArsenalFaceUp || (placed && trigger == .onPlacedFaceUpIntoArsenal)) &&
           cond.all (evalCondition s owner id false)
     else []
-  let queued := queueCardTriggers (queueContractCompletions observed completions) (deaths ++ copied ++ reveals ++ draws ++ crankProgress.2 ++ firstDamage ++ (events.flatMap fun event =>
+  let arcane := nextHeroArcaneDamageTriggers observed events source
+  let observed := { observed with delayedTriggers := arcane.1 }
+  let queued := queueCardTriggers (queueContractCompletions observed completions)
+    (deaths ++ copied ++ reveals ++ draws ++ crankProgress.2 ++ firstDamage ++ arcane.2 ++ (events.flatMap fun event =>
     let standard := match event with
     | .discarded p id => discardEventTriggers observed p id (events.contains (.discardedAtRandom p id))
     | .pitched p id _ _ =>
@@ -7499,7 +7526,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         | .attackHitThisTurn turn _
         | .heroDamagedByAttackThisTurn turn | .weaponAttackThisTurn turn | .attackMarkedHeroThisTurn turn _
         | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _
-        | .nextTalentFusionThisTurn turn _
+        | .nextTalentFusionThisTurn turn _ | .nextHeroArcaneDamageThisTurn turn _
         | .randomDiscardForRevealThisTurn turn _ | .nextBoostBanishThisTurn turn _
         | .contractCompletedThisTurn turn _ | .firstDiseaseDestructionThisTurn turn => turn != s.turn
         | .actionCardThroughNextTurn hero created | .activatedAbilityThroughNextTurn hero created =>
