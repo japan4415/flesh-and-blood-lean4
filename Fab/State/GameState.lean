@@ -81,8 +81,8 @@ structure ActivationPayment where
   isAttackReaction : Bool := false
   /-- Whether the announced ability is a Defense Reaction (CR 7.4). -/
   isDefenseReaction : Bool := false
-  /-- The activating player, permanent, and tap state to change as an additional cost. -/
-  tapTarget : Option (PlayerId × ObjId × Bool) := none
+  /-- The payer and each permanent whose tap state changes as an additional cost. -/
+  tapTargets : List (PlayerId × ObjId × Bool) := []
   /-- Banish the source in hand instead of discarding it. -/
   banishHandSource : Bool := false
   /-- Controlled permanents required to pay for this activation. -/

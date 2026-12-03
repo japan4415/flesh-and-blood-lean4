@@ -616,3 +616,4 @@ import FabTest.CallForBackup
 import FabTest.ShapelessForm
 import FabTest.AnnexationOfTheForge
 import FabTest.SuspenseAuraDepartures
+import FabTest.MagmaticAndDigits

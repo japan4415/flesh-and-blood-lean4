@@ -577,6 +577,10 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       compare owned (s.controlledEquipmentCount player) == ordering
   | .crowdResponseThisTurn response => s.crowdResponsesThisTurn.contains (ctrl, response)
   | .sourceEquippedFaceDown => (s.equippedCardIds ctrl).contains src && (s.obj? src).any (·.faceDown)
+  | .sourceCanTap =>
+    ((activationArenaZones s).flatMap s.zone).contains src &&
+      (s.obj? src).any (fun object => !object.faceDown && !object.tapped) &&
+      (s.characteristics src).any (·.controller == ctrl)
   | .sourceInArena bound =>
     (s.locate (bound.getD src)).any fun
       | .player _ .soul => false

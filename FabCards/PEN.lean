@@ -1478,6 +1478,22 @@ def PEN_050_B : CardDef :=
       body := .onAttackHitThisTurn { filter := sword, hitsHero := true, once := false } spend })
     with status := .full }
 
+/-- Magmatic Carapace offers a simultaneous tap and resource payment after its controller plays an Aura. -/
+def PEN_017 : CardDef :=
+  { WTR.draftCard PEN_017_meta [
+      .triggered (.onPlayCard { subtypes := [.aura] }) false none none {
+        body := .ifThen .sourceCanTap (.mayPayResources .controller 1 (.seqL [
+          .prim (.tapCards (.selected .self_ true)), .prim (.createToken .controller WTR.WTR_075.id 1) ])) .nop } ]
+    with status := .full }
+
+/-- mBrio Base Digits taps itself and a controlled Cog to gain defense. -/
+def PEN_060 : CardDef :=
+  { WTR.draftCard PEN_060_meta [
+      .activated .instant false {} [
+        { cost := .tapSource }, { cost := .setPermanentTapped { subtypes := [.cog] } true } ]
+        none false { body := .grant .self_ (.addDefense (.const 1)) .thisTurn } ]
+    with status := .full }
+
 /-- While it is attacking, Shapeless Form gives the exact ephemeral attack action played an additional name. -/
 def PEN_264_B : CardDef :=
   let ephemeralAttack := { CardFilter.attackAction with keywords := [.ephemeral] }
@@ -1489,7 +1505,7 @@ def PEN_264_B : CardDef :=
 /-- Logical cards introduced with Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
-  PEN_264_B,
+  PEN_017, PEN_060, PEN_264_B,
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
   PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_050_B, PEN_063_B, PEN_064_R, PEN_065_R, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,

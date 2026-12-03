@@ -406,21 +406,23 @@ private theorem payActivationSourceCosts_preserves {s paid : GameState}
               have hp := moveObj_preserves hwf hok hrb hm
               exact hp.trans (sameBoard_preserves hp.wf hp.ownerOk hp.rollbackOk rfl rfl rfl rfl rfl)
 
-set_option maxHeartbeats 1000000 in
-private theorem payActivationSource_preserves {s paid : GameState}
-    {payment : ActivationPayment} {events : List Event} (hwf : s.WF) (hok : s.OwnerOk)
-    (hrb : s.RollbackOk) (h : payActivationSource s payment = some (paid, events)) :
+private theorem payActivationTaps_preserves (taps : List (PlayerId × ObjId × Bool))
+    {s paid : GameState} {events : List Event} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) (h : payActivationTaps s taps = some (paid, events)) :
     StepPreserves s paid := by
-  unfold payActivationSource at h
-  split at h
-  · exact payActivationSourceCosts_preserves hwf hok hrb h
-  · rename_i player id tapped _
+  induction taps generalizing s paid events with
+  | nil =>
+    cases h
+    exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+  | cons tap rest ih =>
+    obtain ⟨player, id, tapped⟩ := tap
+    simp only [payActivationTaps] at h
     obtain ⟨changed, ht, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨⟨spent, spentEvents⟩, hs, h⟩ := Option.bind_eq_some_iff.mp h
+    cases h
     unfold payActivationTapCost at ht
     split at ht
     · cases ht
-      obtain ⟨⟨spent, spentEvents⟩, hs, h⟩ := Option.bind_eq_some_iff.mp h
-      cases h
       let change (object : Object) : Object := { object with tapped }
       have hWf := updateSingleObject_wf hwf id change
       have hOwner := updateSingleObject_ownerOk hok id (f := change) (fun _ => rfl)
@@ -429,8 +431,19 @@ private theorem payActivationSource_preserves {s paid : GameState}
         rw [updateSingleObject_physIds s id (f := change) (fun _ => rfl)]
       have hNext : StepPreserves s (updateSingleObject s id change) :=
         ⟨hWf, hOwner, GameState.RollbackOk.preserve hrb hConfig hRollback hPerm, hPerm, hConfig⟩
-      exact hNext.trans (payActivationSourceCosts_preserves hWf hOwner hNext.rollbackOk hs)
+      exact hNext.trans (ih hWf hOwner hNext.rollbackOk hs)
     · cases ht
+
+private theorem payActivationSource_preserves {s paid : GameState}
+    {payment : ActivationPayment} {events : List Event} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) (h : payActivationSource s payment = some (paid, events)) :
+    StepPreserves s paid := by
+  unfold payActivationSource at h
+  obtain ⟨⟨changed, tapEvents⟩, ht, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨⟨spent, paidEvents⟩, hs, h⟩ := Option.bind_eq_some_iff.mp h
+  cases h
+  have before := payActivationTaps_preserves payment.tapTargets hwf hok hrb ht
+  exact before.trans (payActivationSourceCosts_preserves before.wf before.ownerOk before.rollbackOk hs)
 
 set_option maxHeartbeats 600000 in
 private theorem finishPaidPlay_preserves_board {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
