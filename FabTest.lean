@@ -275,6 +275,7 @@ import FabTest.ConditionalCardRewards
 import FabTest.AttackPowerThresholds
 import FabTest.GoldCounts
 import FabTest.WagerBonuses
+import FabTest.WagerResponses
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

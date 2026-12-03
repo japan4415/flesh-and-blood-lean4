@@ -135,6 +135,8 @@ inductive Trigger where
   | onHeroHitOnSourceLink
   /-- A controlled attack has won its first wager. -/
   | onControlledAttackFirstWagerWin
+  /-- A controlled attack declares a wager. -/
+  | onControlledAttackWagers
   /-- When this attack deals at least 4 damage to a hero (CR 8.4.2). -/
   | onCrush
   /-- General damage threshold trigger: deals at least `minDmg` damage. -/
@@ -526,6 +528,10 @@ inductive WagerPrize where
   | loseLife (amount : Nat)
   /-- Have the winner discard a card they choose. -/
   | discard
+  /-- The winner destroys a card of their choice in their own arsenal. -/
+  | destroyOwnArsenal
+  /-- The winner gets one intellect during their next End Phase. -/
+  | nextEndPhaseIntellect
 deriving DecidableEq, Repr
 
 /-- The ability that follows the destruction of the chosen Item (CR 8.4.12). -/

@@ -493,6 +493,20 @@ def HVY_238_Y : CardDef :=
 def HVY_051 : CardDef :=
   { WTR.draftCard HVY_051_meta [.static_ none .self_ .countsAsGold] with status := .full }
 
+/-- Betsy can pay to strengthen the exact attack that wagered. -/
+def betsy (base : CardDef) : CardDef :=
+  let attack := ModScope.obj .currentAttack
+  WTR.draftCard base [.triggered .onControlledAttackWagers false none none {
+    body := .mayPayResources .controller 2 (.seqL [
+      .grant attack (.addPower (.const 1)) .thisChainLink,
+      .grant attack (.grantKeyword .overpower) .thisChainLink ]) }]
+
+/-- Betsy, Skin in the Game. -/
+def HVY_045 : CardDef := { betsy HVY_045_meta with status := .full }
+
+/-- Betsy, young. -/
+def HVY_046 : CardDef := { betsy HVY_046_meta with status := .full }
+
 /-- Olympia creates Gold for the first wager won by each controlled attack. -/
 def olympia (base : CardDef) : CardDef :=
   WTR.draftCard base [.triggered .onControlledAttackFirstWagerWin false none none {
@@ -816,9 +830,16 @@ def HVY_096 : CardDef :=
     WTR.weaponAttackAbility 1,
     .static_ (some .defendingWeaponAttack) .self_ (.addDefense (.const 2)) ] with status := .full }
 
+/-- Prized Galea sacrifices itself to wager a Gold on a controlled weapon attack. -/
+def HVY_098 : CardDef :=
+  { WTR.draftCard HVY_098_meta [
+      .activated .attackReaction false { resources := 1 } [{ cost := .destroySelf }] none false {
+        targets := [{ kind := .weaponAttack }]
+        body := .prim (.wager (.slot 0) (.tokens [DYN.DYN_243.id])) } ] with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  HVY_007, HVY_055, HVY_096,
+  HVY_007, HVY_045, HVY_046, HVY_055, HVY_096, HVY_098,
   HVY_106_R, HVY_107_Y, HVY_108_B, HVY_109_R, HVY_110_Y, HVY_111_B, HVY_112_R, HVY_113_Y, HVY_114_B, HVY_115_R, HVY_116_Y, HVY_117_B, HVY_118_R, HVY_119_Y, HVY_120_B, HVY_216_R, HVY_217_Y, HVY_218_B,
   HVY_140_R, HVY_160_R, HVY_180_R, HVY_197,
   HVY_010,

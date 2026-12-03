@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,238 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,233 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -312,8 +312,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_012_Y` | HVY012 | Send Packing | `todo` |
 | `HVY_014_R` | HVY014 | Cast Bones | `todo` |
 | `HVY_016_R` | HVY016 | No Fear | `todo` |
-| `HVY_045` | HVY045 | Betsy, Skin in the Game | `todo` |
-| `HVY_046` | HVY046 | Betsy | `todo` |
 | `HVY_047` | HVY047 | Victor Goldmane, High and Mighty | `todo` |
 | `HVY_048` | HVY048 | Victor Goldmane | `todo` |
 | `HVY_050` | HVY050 | Miller's Grindstone | `todo` |
@@ -329,7 +327,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_091` | HVY091 | Kassai | `todo` |
 | `HVY_095` | HVY095 | Hot Streak | `todo` |
 | `HVY_097` | HVY097 | Grains of Bloodspill | `todo` |
-| `HVY_098` | HVY098 | Prized Galea | `todo` |
 | `HVY_099` | HVY099 | Hood of Red Sand | `todo` |
 | `HVY_102_Y` | HVY102 | Shift the Tide of Battle | `todo` |
 | `HVY_103_B` | HVY103 | Up the Ante | `todo` |
@@ -1257,7 +1254,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPW_025_Y` | MPW025 | Point of Escalation | `todo` |
 | `MPW_027_R` | MPW027 | All In | `todo` |
 | `MPW_028_B` | MPW028 | And Again... | `todo` |
-| `MPW_029_Y` | MPW029 | Bluff Catcher | `todo` |
 | `MPW_030_Y` | MPW030 | Drawn to the Blade | `todo` |
 | `MPW_031_B` | MPW031 | Honed for Honor | `todo` |
 | `MPW_033_B` | MPW033 | Rake Back | `todo` |
@@ -1268,7 +1264,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPW_039_R` | MPW039 | Display of Artistry | `todo` |
 | `MPW_040_Y` | MPW040 | Display of Artistry | `todo` |
 | `MPW_041_B` | MPW041 | Display of Artistry | `todo` |
-| `MPW_042_B` | MPW042 | Donkey | `todo` |
 | `MPW_046_B` | MPW046 | Olé | `todo` |
 | `MPW_047_B` | MPW047 | Quicksilver Dance | `todo` |
 | `MPW_052_B` | MPW052 | Shove Off | `todo` |
