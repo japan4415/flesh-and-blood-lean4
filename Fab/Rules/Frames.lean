@@ -3339,7 +3339,25 @@ def flickedDaggerHitTriggers (before after : GameState) (controller target : Pla
     | .onControlledWeaponHitMatching filter => matchesPublicCombatCard before filter dagger false true
     | .onControlledHitMarkedHero => target != controller && isPlayerMarked before target
     | _ => false).map fun (trigger, once) => (trigger.bindDefendingHero target, once)
-  own ++ consecutive ++ mentorArsenalTriggers after controller false (· == .onWeaponAttackHit) ++ observed ++ arena
+  let delayed := before.delayedTriggers.filterMap fun trigger => do
+    let .attackHitThisTurn turn watch := trigger.watch | none
+    let weaponMatches := match watch.weapon with
+      | .any => true
+      | .playTarget => false
+      | .exact weapon => weapon == dagger
+    if turn == before.turn && watch.includeFlickedDaggers && !watch.once && weaponMatches &&
+        (!watch.controllerOnly || trigger.controller == controller) &&
+        watch.defenderTalent.all (before.heroHasTalent target) &&
+        matchesPublicCombatCard before watch.filter dagger false true then
+      some ({
+        id := trigger.id
+        source := trigger.source
+        controller := trigger.controller
+        sourceLki := trigger.sourceLki.getD (captureLki before trigger.source trigger.controller)
+        effect := trigger.effect.bindDefendingHero target : PendingTrigger }, false)
+    else none
+  own ++ consecutive ++ mentorArsenalTriggers after controller false (· == .onWeaponAttackHit) ++
+    observed ++ arena ++ delayed
 
 /-- Collect abilities triggered by life loss during the affected hero's turn (CR 8.5.3, 8.5.12). -/
 def ownTurnLifeLossTriggers (s : GameState) (p : PlayerId) (amount : Nat) :
