@@ -2705,6 +2705,12 @@ def sourceDamageTriggers (s : GameState) (hero : Option PlayerId) (amount : Nat)
         ((hero.map trigger.bindDefendingHero).getD trigger, once)
   | none => []
 
+/-- Collect each participant's triggers for one positive damage event. -/
+def damageParticipantTriggers (s : GameState) (controller target : Option PlayerId) :
+    List (PendingTrigger × Bool) :=
+  (controller.toList ++ target.toList).eraseDups.flatMap fun player =>
+    installedCardTriggers s player (· == .onControllerDealsOrReceivesDamage) (includeAttackingAuras := true)
+
 /-- Collect arena abilities observing positive damage to an opponent by a controlled source. -/
 def controlledDamageTriggers (s : GameState) (controller target : PlayerId) (amount : Nat) (source : Option ObjId) :
     List (PendingTrigger × Bool) :=
@@ -2981,7 +2987,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | .damageDealt p _ amount =>
       if amount > 0 && s.result.isNone then
         installedCardTriggers s p (· == .onControllerDamaged) ++
-          ownTurnLifeLossTriggers s p amount ++
+          damageParticipantTriggers s (source.map Prod.fst) (some p) ++ ownTurnLifeLossTriggers s p amount ++
           source.toList.flatMap (fun (controller, id) =>
             let abilitySource := match (prior.obj? id).map Object.kind with
               | some (.attackProxy weapon _) => weapon
@@ -2990,6 +2996,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
               controlledDamageTriggers s controller p amount (some id) ++
               (if prior.isAttackDamageSource id then heroDamagedByAttackTriggers prior p else []))
       else []
+    | .damageDealtToLivingCard _ _ amount =>
+      if amount > 0 && s.result.isNone then damageParticipantTriggers s (source.map Prod.fst) none else []
     | .lifeLost p amount => ownTurnLifeLossTriggers s p amount
     | .lifeGained p amount =>
       if amount > 0 && s.active == some p && s.result.isNone then
@@ -3328,12 +3336,16 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
               heroDamagedByAttackTriggers s damagedLink.defender
             else [])
         else []
-      let damageTriggers := if hit && withDamage.result.isNone && damagedLink.targetsHero then
+      let damageTriggers := if hit && withDamage.result.isNone then
         let controller := ((link.attackSource.or link.attack).bind s.characteristics).map (·.controller)
-        installedCardTriggers withDamage damagedLink.defender (· == .onControllerDamaged) ++
-          ownTurnLifeLossTriggers withDamage damagedLink.defender amount ++
-          controlledDamageTriggers withDamage (controller.getD link.attacker) damagedLink.defender amount
-            (link.attackSource.or link.attack)
+          |>.getD link.attacker
+        let recipient := if damagedLink.targetsHero then some damagedLink.defender else none
+        damageParticipantTriggers withDamage (some controller) recipient ++
+          (if damagedLink.targetsHero then
+            installedCardTriggers withDamage damagedLink.defender (· == .onControllerDamaged) ++
+            ownTurnLifeLossTriggers withDamage damagedLink.defender amount ++
+            controlledDamageTriggers withDamage controller damagedLink.defender amount (link.attackSource.or link.attack)
+          else [])
         else []
       let cleared : GameState := { withDamage with markedPlayers := withDamage.markedPlayers.filter fun p =>
         !(hit && link.targetsHero && link.attacker != link.defender && p == link.defender) }

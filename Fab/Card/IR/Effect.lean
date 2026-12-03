@@ -267,6 +267,8 @@ inductive Trigger where
   | onAttackActionHitHeroWithSupertype (kind : Supertype)
   /-- The controlling hero was actually dealt positive damage after prevention. -/
   | onControllerDamaged
+  /-- The controller dealt damage or damage was dealt to their hero. -/
+  | onControllerDealsOrReceivesDamage
   /-- The controller gained positive life during their own turn (CR 2.5). -/
   | onControllerGainsLifeDuringOwnTurn
   /-- The controller's final result on a die is within this inclusive interval. -/
@@ -1593,6 +1595,8 @@ inductive Effect where
   | destroyThen (object : ObjRef) (reward : Effect)
   /-- Destroy the top card of a deck and apply the reward if the destroyed card matches. -/
   | destroyDeckTop (player : PlayerRef) (filter : CardFilter) (reward : Effect)
+  /-- Each opponent chooses a matching permanent they control and destroys it. -/
+  | opponentsDestroyPermanent (filter : CardFilter)
   /-- Optionally pay by destroying a chosen set of controlled permanents. -/
   | mayDestroyPermanentsToPay (player : PlayerRef) (filter : CardFilter) (count : Nat) (reward : Effect)
   /-- Settle the declared destruction payment, executing the reward on success. -/

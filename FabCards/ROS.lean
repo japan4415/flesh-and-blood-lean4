@@ -903,8 +903,42 @@ def ROS_222_R : CardDef := { exposeThenBanishFromArsenal ROS_222_R_meta
 def ROS_252_R : CardDef :=
   { UPR.ashMaterial ROS_252_R_meta "Ouvia" with status := .full }
 
+/-- Condemn to Slaughter gives the next Runeblade attack a bonus before the aura choices. -/
+def condemnToSlaughter (base : CardDef) (bonus : Int) : CardDef :=
+  let runeblade : CardFilter := { supertypes := [.class_ .runeblade] }
+  let aura : CardFilter := { subtypes := [.aura] }
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextAttack runeblade) (.addPower (.const bonus)) .thisTurn,
+    .destroyPermanentChoice .controller aura true (.opponentsDestroyPermanent aura) .nop ] })
+
+/-- Condemn to Slaughter, red. -/
+def ROS_127_R : CardDef := { condemnToSlaughter ROS_127_R_meta 3 with status := .full }
+
+/-- Condemn to Slaughter, yellow. -/
+def ROS_128_Y : CardDef := { condemnToSlaughter ROS_128_Y_meta 2 with status := .full }
+
+/-- Condemn to Slaughter, blue. -/
+def ROS_129_B : CardDef := { condemnToSlaughter ROS_129_B_meta 1 with status := .full }
+
+/-- Arcane Cussing breaks on damage and leaves Runechants only during its controller's turn. -/
+def arcaneCussing (base : CardDef) (count : Nat) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onControllerDealsOrReceivesDamage false none none { body := .prim (.destroy .self_) },
+    .triggered .onLeaveArena false none (some (.and_ .sourceInstalledPermanent (.not_ .opposingTurn))) {
+      body := .prim (.createToken .controller ARC.runechantToken.id count) } ]
+
+/-- Arcane Cussing, red. -/
+def ROS_152_R : CardDef := { arcaneCussing ROS_152_R_meta 3 with status := .full }
+
+/-- Arcane Cussing, yellow. -/
+def ROS_153_Y : CardDef := { arcaneCussing ROS_153_Y_meta 2 with status := .full }
+
+/-- Arcane Cussing, blue. -/
+def ROS_154_B : CardDef := { arcaneCussing ROS_154_B_meta 1 with status := .full }
+
 /-- Behavior overrides for the generated ROS metadata. -/
 def overrides : List CardDef := [
+  ROS_127_R, ROS_128_Y, ROS_129_B, ROS_152_R, ROS_153_Y, ROS_154_B,
   ROS_252_R,
   ROS_120_R, ROS_169_B, ROS_220_R, ROS_221_R, ROS_222_R,
   ROS_248_R,
