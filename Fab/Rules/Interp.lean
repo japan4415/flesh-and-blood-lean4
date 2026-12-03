@@ -3459,7 +3459,8 @@ def tokenCanCrank (s : GameState) (recipient : PlayerId) (token : CardId)
 /-- Commit an adjusted token batch, observing each actual creation and Crank payment. -/
 def finishTokenEntry (s : GameState) (src : ObjId) (creator recipient : PlayerId) (token : CardId)
     (count cranked : Nat) (entryCounters : List (CounterKind × Nat) := [])
-    (reward : Option TokenCounterReward := none) : GameState × List Event × List Frame :=
+    (reward : Option TokenCounterReward := none) (goAgainThreshold : Option Nat := none) :
+    GameState × List Event × List Frame :=
   let after := createTokens s recipient token count cranked .permanent entryCounters
   let created := after.nextId - s.nextId
   let paid := min cranked created
@@ -3482,18 +3483,22 @@ def finishTokenEntry (s : GameState) (src : ObjId) (creator recipient : PlayerId
       Frame.run recipient id false [] [
         .ifThen (.controlsOtherPermanent bonus.other) .nop
           (.prim (.addCounter .self_ bonus.kind (.const (Int.ofNat bonus.count)))) ]
-  (after, events, frames ++ counters)
+  let goAgain := if goAgainThreshold.any (· ≤ created) then
+    [Frame.run creator src false [] [.grant .self_ (.grantKeyword .goAgain) .thisChainLink]]
+    else []
+  (after, events, frames ++ counters ++ goAgain)
 
 /-- Apply creation restrictions and obtain any Crank choices before entering (CR 8.3.29, 8.5.2). -/
 def createTokenBatch (s : GameState) (src : ObjId) (creator recipient : PlayerId) (token : CardId)
     (requested : Nat) (entryCounters : List (CounterKind × Nat) := [])
-    (reward : Option TokenCounterReward := none) : GameState × List Event × List Frame :=
+    (reward : Option TokenCounterReward := none) (goAgainThreshold : Option Nat := none) :
+    GameState × List Event × List Frame :=
   let count := tokenCreationCount s recipient token requested (some creator)
   if count == 0 || !tokenCanCrank s recipient token entryCounters then
-    finishTokenEntry s src creator recipient token count 0 entryCounters reward
+    finishTokenEntry s src creator recipient token count 0 entryCounters reward goAgainThreshold
   else
     let choices := (List.range (count + 1)).map fun cranked =>
-      Effect.prim (.finishTokenEntry creator token count cranked entryCounters reward)
+      Effect.prim (.finishTokenEntry creator token count cranked entryCounters reward goAgainThreshold)
     (s, [], [.chooseModal recipient src false [] choices])
 
 /-- Count available weapon zones, including equipment currently on the combat chain. -/
@@ -6128,8 +6133,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let equipped := createTokens s ctrl token count 0 .weapon
     let created := equipped.nextId - s.nextId
     (equipped, List.replicate created (.tokenCreated ctrl ctrl token), [])
-  | .finishTokenEntry creator token count cranked counters reward =>
-    finishTokenEntry s src creator ctrl token count (min count cranked) counters reward
+  | .finishTokenEntry creator token count cranked counters reward goAgainThreshold =>
+    finishTokenEntry s src creator ctrl token count (min count cranked) counters reward goAgainThreshold
   | .declareCardCrank card =>
     let metadata := if let some info := s.layerMeta.get? card.n then
       s.layerMeta.insert card.n { info with crankOnEntry := true } else s.layerMeta
@@ -6208,10 +6213,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     | some id =>
       if candidates.contains id then (addEquipmentRestriction s ctrl src id .preventDefending none, [], [])
       else (s, [], [])
-  | .createTokenAmount pref tokId amount =>
+  | .createTokenAmount pref tokId amount goAgainThreshold =>
     let target := evalPlayerRef s ctrl pref
     let n := clampNonNeg (evalNumExpr s ctrl env amount (some src))
-    createTokenBatch s src ctrl target tokId n
+    createTokenBatch s src ctrl target tokId n (goAgainThreshold := goAgainThreshold)
   | .chooseTokenRepeatedly tokens count =>
     let remaining := clampNonNeg (evalNumExpr s ctrl env count (some src))
     let choices := tokens.map fun token => Effect.seqL [
@@ -8934,7 +8939,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         createTokens_ownerOk _ _ _ hwf hok 0 .permanent counters,
         createTokens_physIds _ _ _ hwf 0 .permanent counters, hm.1, hm.2⟩
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | createTokenAmount pref token amount =>
+  | createTokenAmount pref token amount _ =>
     let recipient := evalPlayerRef s ctrl pref
     let requested := clampNonNeg (evalNumExpr s ctrl env amount (some src))
     let count := tokenCreationCount s recipient token requested (some ctrl)
@@ -9033,7 +9038,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
                 change (updateSingleObject s id expose).physIds.Perm s.physIds
                 rw [updateSingleObject_physIds s id (f := expose) (fun _ => rfl)],
               hm.1, hm.2⟩
-  | finishTokenEntry _ token count cranked counters _ =>
+  | finishTokenEntry _ token count cranked counters _ _ =>
     have hm := createTokens_meta ctrl token count s (min count cranked) .permanent counters
     exact ⟨createTokens_wf _ _ _ hwf _ .permanent counters, createTokens_ownerOk _ _ _ hwf hok _ .permanent counters,
       createTokens_physIds _ _ _ hwf _ .permanent counters, hm.1, hm.2⟩
@@ -10301,7 +10306,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · have h := createTokens_ttr recipient token count s 0 .permanent counters
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
     · exact ⟨rfl, rfl, id⟩
-  | createTokenAmount pref token amount =>
+  | createTokenAmount pref token amount _ =>
     let recipient := evalPlayerRef s ctrl pref
     let requested := clampNonNeg (evalNumExpr s ctrl env amount (some src))
     let count := tokenCreationCount s recipient token requested (some ctrl)
@@ -10381,7 +10386,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           | exact ⟨rfl, rfl, fun empty => empty⟩
           | unfold updateSingleObject
             cases s.objects[id.n]? <;> exact ⟨rfl, rfl, fun empty => empty⟩
-  | finishTokenEntry _ token count cranked counters _ =>
+  | finishTokenEntry _ token count cranked counters _ _ =>
     have h := createTokens_ttr ctrl token count s (min count cranked) .permanent counters
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | treasureIsland _ => exact ⟨rfl, rfl, id⟩
