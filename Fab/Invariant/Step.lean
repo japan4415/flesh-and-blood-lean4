@@ -649,7 +649,8 @@ private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
     · subst s'
       exact hp.trans hi
     · subst s'
-      let candidates := paidActivationTriggers paid p (some payment.source) (s.objectFace? payment.source)
+      let candidates := paidActivationTriggers paid p (some payment.source) (s.objectFace? payment.source) ++
+        opposingAttackReactionTriggers paid p payment.isAttackReaction
       have queued := queueCardTriggers_preserves hp.wf hp.ownerOk hp.rollbackOk candidates
       exact hp.trans (queued.trans ⟨
         GameState.WF.congr queued.wf rfl rfl rfl rfl,

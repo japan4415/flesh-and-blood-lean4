@@ -1206,11 +1206,8 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     have hmatching (filter : CardFilter) :
         matchesPublicCombatCard s1 filter id = matchesPublicCombatCard s2 filter id := by
       simp only [matchesPublicCombatCard, hobj, hface, h.characteristics_eq] <;> rfl
-    have hallMatching (filter : CardFilter) (card : ObjId) :
-        matchesPublicCombatCard s1 filter card = matchesPublicCombatCard s2 filter card := by
-      simp only [matchesPublicCombatCard, hobj, hface, h.characteristics_eq] <;> rfl
     simp only [canPlayFromBanished, hasBanishedPlayPermission, heroAllowsBanishedPlay, canRuneGate,
-      banishedPlayCandidates, banishedPlayWaivesResources, hmatching, hallMatching, h.heroTargetObject_eq,
+      banishedPlayCandidates, banishedPlayWaivesResources, hmatching, h.heroTargetObject_eq,
       hb, hobj, hface, h.playerCount, hpublic,
       h.characteristics_eq, h.combat, h.activeEffects, h.controlledRunechants_eq, h.nonAttackActionsThisTurn,
       h.banishedSixPowerThisTurn, h.boostBanishedThisTurn, GameState.opposingSoulNonempty, h.turnOrder, GameState.lifeOf, h.turn,
