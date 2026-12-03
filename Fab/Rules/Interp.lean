@@ -5930,6 +5930,39 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
             [.run ally.controller src false env [.prim (.createToken .controller token cost)]]
       | _ => []
     (s1, events, reward)
+  | .arsenalEffect (.banishToLoadNextTurn filter bonus) =>
+    let candidates := (s.zone (.player ctrl .hand)).filter fun id =>
+      (s.objectFace? id).any (cardFaceMatches filter)
+    let selection : DeckSearchChoice := {
+      destination := .player ctrl .banished, reveal := false, mayFail := true,
+      shuffleAfter := false, searchesDeck := false, banishingPlayer := some ctrl,
+      banishingSource := some (ctrl, src), delayedArsenalEntry := some (src, bonus) }
+    (s, [], if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some selection)])
+  | .arsenalEffect (.scheduleBanishmentLoad card bonus) =>
+    match s.obj? card with
+    | some object =>
+      let delayed := registerDelayedEffect s ctrl src (.nextPlayerStartPhase ctrl s.turn)
+        (.prim (.arsenalEffect (.loadFromBanishment card object.concealments bonus)))
+      (delayed, [], [])
+    | none => (s, [], [])
+  | .arsenalEffect (.loadFromBanishment card concealments bonus) =>
+    let origin := Zone.player ctrl .banished
+    let destination := Zone.player ctrl .arsenal
+    if s.locate card == some origin && s.hasArsenalSpace ctrl &&
+        (s.obj? card).any (fun object => !object.faceDown && object.concealments == concealments) then
+      match moveObj s card destination .top false with
+      | none => (s, [], [])
+      | some (moved, id) =>
+        let op := match bonus with
+          | .power amount => EffectOp.addPower amount
+          | .keyword granted => EffectOp.grantKeyword granted
+        let modifier : ContinuousEffect := {
+          id := moved.nextTimestamp, source := src, controller := ctrl,
+          target := .playTrackedCard id, op, duration := .thisTurn, timestamp := ⟨moved.nextTimestamp⟩ }
+        ({ moved with
+            activeEffects := moved.activeEffects ++ [modifier]
+            nextTimestamp := moved.nextTimestamp + 1 }, [.moved card id origin destination], [])
+    else (s, [], [])
   | .arsenalEffect .turnFaceUp =>
     let eligible (id : ObjId) :=
       (s.obj? id).any (·.faceDown) && (s.objectFace? id).any (·.hasSubtype .arrow)
@@ -7857,6 +7890,23 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | arsenalEffect effect =>
     cases effect with
+    | scheduleBanishmentLoad card _ =>
+      unfold execPrim
+      dsimp only
+      split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+        GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+    | loadFromBanishment card concealments bonus =>
+      unfold execPrim
+      dsimp only
+      split
+      · split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · rename_i moved id hmove
+          have fields := moveObj_config_rollback hmove
+          have ids := moveObj_physIds hwf hmove
+          exact ⟨GameState.WF.congr (moveObj_wf hwf hmove) rfl rfl rfl rfl,
+            GameState.OwnerOk.congr (moveObj_ownerOk hwf hok hmove) rfl rfl, ids, fields.1, fields.2⟩
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | banishWithDeckTop who choice =>
       cases choice with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -9020,6 +9070,20 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
   | arsenalEffect effect =>
     cases effect with
+    | scheduleBanishmentLoad _ _ =>
+      unfold execPrim
+      dsimp only
+      split <;> exact ⟨rfl, rfl, id⟩
+    | loadFromBanishment _ _ _ =>
+      unfold execPrim
+      dsimp only
+      split
+      · split
+        · exact ⟨rfl, rfl, id⟩
+        · rename_i moved id hmove
+          have h := moveObj_ttr_core hmove
+          exact ⟨h.1, h.2.1, fun result => h.2.2 ▸ result⟩
+      · exact ⟨rfl, rfl, id⟩
     | banishWithDeckTop who choice =>
       cases choice with
       | none => exact ⟨rfl, rfl, id⟩

@@ -332,6 +332,7 @@ import FabTest.GoldPoweredHeroes
 import FabTest.WateryGravePlay
 import FabTest.GraveyardBanishPlay
 import FabTest.DeckPitchAndCogs
+import FabTest.DelayedArrowReturn
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

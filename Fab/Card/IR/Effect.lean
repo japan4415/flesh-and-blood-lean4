@@ -843,6 +843,14 @@ inductive HeldCardMove where
   | banish
 deriving DecidableEq, Repr
 
+/-- A modifier applied to a card that was placed into arsenal this way. -/
+inductive ArsenalEntryBonus where
+  /-- Increase the loaded card's power. -/
+  | power (amount : Int)
+  /-- Grant a keyword to the loaded card. -/
+  | keyword (keyword : KeywordInst)
+deriving DecidableEq, Repr
+
 /-- Instructions for cards in the arsenal or entering the arsenal. -/
 inductive ArsenalEffect where
   /-- The controller may turn a face-down arrow face up and add an aim counter. -/
@@ -859,14 +867,12 @@ inductive ArsenalEffect where
   | bottomOneCard
   /-- Banish a hero's deck top and optionally an arsenal card in the same instruction. -/
   | banishWithDeckTop (owner : PlayerRef) (choice : Option (Option ObjId) := none)
-deriving DecidableEq, Repr
-
-/-- A modifier applied to a card that was placed into arsenal this way. -/
-inductive ArsenalEntryBonus where
-  /-- Increase the loaded card's power. -/
-  | power (amount : Int)
-  /-- Grant a keyword to the loaded card. -/
-  | keyword (keyword : KeywordInst)
+  /-- Optionally banish a hand card to load at the start of the controller's next turn. -/
+  | banishToLoadNextTurn (filter : CardFilter) (bonus : ArsenalEntryBonus)
+  /-- Schedule the load of the exact card that moved to banishment. -/
+  | scheduleBanishmentLoad (card : ObjId) (bonus : ArsenalEntryBonus)
+  /-- Put a tracked public banished card face up into arsenal if there is space. -/
+  | loadFromBanishment (card : ObjId) (concealments : Nat) (bonus : ArsenalEntryBonus)
 deriving DecidableEq, Repr
 
 /-- Choices offered when an effect reads the top card of a deck. -/
