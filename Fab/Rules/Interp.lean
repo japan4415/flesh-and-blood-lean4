@@ -5990,7 +5990,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           let moves := matchingCards.map fun id => Effect.prim (.moveCard (.declared id) .hand .top false)
           [.run ctrl src false env moves]
       ({ s with unopenedBoosters := remaining }, [.boosterOpened ctrl cards], after)
-  | .retrieveWeapon filter source =>
+  | .retrieveWeapon filter source mayDecline =>
     let candidates := match source with
       | .graveyardAtResourceCost => s.faceUpGraveyardContents ctrl
       | .inventory => s.zone (.player ctrl .inventory)
@@ -6003,8 +6003,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       if source == .inventory then equip else .mayPayResources .controller 1 equip
     let follow := match options with
       | [] => []
-      | [only] => [Frame.run ctrl src false env [only]]
-      | _ => [.chooseModal ctrl src false env (if source == .inventory then options else .nop :: options)]
+      | [only] => if !mayDecline then [Frame.run ctrl src false env [only]] else
+          [.chooseModal ctrl src false env [.nop, only]]
+      | _ => [.chooseModal ctrl src false env (if mayDecline || source != .inventory then .nop :: options else options)]
     (s, [], follow)
   | .equipEvo slot =>
     match equipEvo s ctrl src slot with
@@ -8627,7 +8628,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | opt _ _ | optValue _ _ | weaponAttack | arenaAttack _ | closeCombatChain | reactionPhantasm _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | createTokenForDefendingCards _
   | eachHeroCreatesToken _ | chooseTokenRepeatedly _ _
-  | ampAmount _ _ | chooseTokenToCreate _ _ | retrieveWeapon _ _
+  | ampAmount _ _ | chooseTokenToCreate _ _ | retrieveWeapon _ _ _
   | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokensForHeroes _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -10058,7 +10059,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | opt _ _ | optValue _ _ | weaponAttack | arenaAttack _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
   | eachHeroCreatesToken _ | chooseTokenRepeatedly _ _
-  | chooseTokenToCreate _ _ | retrieveWeapon _ _ | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
+  | chooseTokenToCreate _ _ | retrieveWeapon _ _ _ | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | closeCombatChain | reactionPhantasm _ | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokensForHeroes _ _
   | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ _ =>
     exact ⟨rfl, rfl, id⟩
@@ -11208,6 +11209,7 @@ def actionPhaseRestriction? (scope : ModScope) (mod : ContinuousMod) : Option (P
   match scope, mod with
   | .hero player, .cantDrawCards => some (player, .cantDrawCards)
   | .hero player, .cantGainLife => some (player, .cantGainLife)
+  | .hero player, .loseAllAbilities => some (player, .loseAllAbilities)
   | .playerActionsAndAttacks player, .cantGainGoAgain => some (player, .cantGainGoAgain)
   | .player player, .cantGainOwnedCardGoAgain => some (player, .cantGainOwnedCardGoAgain)
   | .playerActionsAndAttacks player, .cantGainAttackActionPower => some (player, .cantGainAttackActionPower)

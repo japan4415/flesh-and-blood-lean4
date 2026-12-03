@@ -1468,6 +1468,7 @@ inductive Prim where
   | equipEvo (slot : EquipSlot)
   /-- Choose a matching weapon in your graveyard and optionally pay one resource to equip it. -/
   | retrieveWeapon (filter : CardFilter) (source : WeaponRetrievalSource := .graveyardAtResourceCost)
+      (mayDecline : Bool := false)
   /-- Choose controlled matching permanents to untap (CR 8.5.56). -/
   | untapPermanents (p : PlayerRef) (filter : CardFilter) (maximum : Nat) (optional : Bool)
   /-- Runtime continuation carrying one chosen permanent. -/
