@@ -4570,6 +4570,7 @@ def attackDefendedTriggers (s : GameState) (defending : List ObjId) : List (Pend
     else collect source printed matchesEvent ++ collect attack link.grantedAbilities matchesEvent
   let triggers := gather fun
     | .onDefendedBy filter => linkDefendedByMatching s { link with defending } filter
+    | .onDefendedFromHand => defending.any link.defendingFromHand.contains
     | _ => false
   let individually := defending.flatMap fun defender =>
     let matching := gather fun

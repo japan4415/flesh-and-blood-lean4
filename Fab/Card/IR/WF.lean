@@ -146,7 +146,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     | .raidGold _ remaining gained chosen => remaining.isNone && !gained && chosen.isNone
   | .wager attack _ => attack.wfBool numSlots env
   | .awardWager _ _ _ _ _ => false
-  | .banishTopDeckForEachHero _ | .createTokenForEachHero _ _ | .cure _ _ => true
+  | .createTokensForHeroes _ (.choosing _ _) => false
+  | .banishTopDeckForEachHero _ | .createTokensForHeroes _ _ | .cure _ _ => true
   | .eachHeroCreatesToken _ | .drawForEachHero _ | .gainLifeForEachHero _
   | .bottomGraveyardCardForEachOtherHero _ => true
   | .banishAllDefendingCards _ link _ => link.isNone

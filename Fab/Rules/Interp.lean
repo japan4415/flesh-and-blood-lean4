@@ -6245,10 +6245,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       if zone == .deck then Effect.prim (.banishTopDeck (.seated player) 1 false)
       else .banishChosen (.seated player) zone false .any .nop .nop
     (s, [], [.run ctrl src false env effects])
-  | .createTokenForEachHero token includeController =>
-    let players := heroEffectOrder s ctrl includeController
-    let effects := players.map fun player => Effect.prim (.createToken (.seated player) token 1)
-    (s, [], [.run ctrl src false [] effects])
+  | .createTokensForHeroes token recipients =>
+    let createFor (players : List PlayerId) : List Frame :=
+      [.run ctrl src false [] (players.map fun player => .prim (.createToken (.seated player) token 1))]
+    let next := match recipients with
+      | .all includeController => createFor (heroEffectOrder s ctrl includeController)
+      | .chooseAny =>
+        [.run ctrl src false env [.prim (.createTokensForHeroes token (.choosing (heroEffectOrder s ctrl) []))]]
+      | .choosing [] selected => createFor selected.reverse
+      | .choosing (hero :: rest) selected =>
+        let nextChoice (players : List PlayerId) := Effect.prim (.createTokensForHeroes token (.choosing rest players))
+        [.chooseModal ctrl src false env [nextChoice (hero :: selected), nextChoice selected]]
+    (s, [], next)
   | .eachHeroCreatesToken token =>
     (s, [], (heroEffectOrder s ctrl).map fun player =>
       .run player src false [] [.prim (.createToken .controller token 1)])
@@ -8478,7 +8486,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
   | ampAmount _ _ | chooseTokenToCreate _ _ | retrieveWeapon _
   | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
-  | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ _ =>
+  | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokensForHeroes _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | destroySelfAtEndPhase | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
@@ -9892,7 +9900,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
   | chooseTokenToCreate _ _ | retrieveWeapon _ | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
-  | closeCombatChain | reactionPhantasm _ | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
+  | closeCombatChain | reactionPhantasm _ | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokensForHeroes _ _
   | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ _ =>
     exact ⟨rfl, rfl, id⟩
   | lifeGainEffect instruction =>
