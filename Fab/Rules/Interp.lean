@@ -3583,6 +3583,9 @@ def layerCanGainGoAgain (s : GameState) (id : ObjId) (p : PlayerId) : Bool :=
   if (s.layerMeta.get? id.n).any (·.attackGoAgainForbidden) then false
   else if s.nonAttackActionGoAgainDenied && (s.obj? id).any (·.kind.isCard) &&
       (s.characteristics id).any (fun chars => chars.types.contains .action && !chars.subtypes.contains .attack) then false
+  else if (s.afflictionModifiers p).contains .denyAttackGainedGoAgain &&
+      ((s.obj? id).any (fun obj => match obj.kind with | .attackProxy _ _ => true | _ => false) ||
+        (s.characteristics id).any (·.subtypes.contains .attack)) then false
   else if !s.hasActionPhaseEffect p .cantGainGoAgain then true else
   match (s.obj? id).map Object.kind with
   | some (.attackProxy _ _) => false
@@ -9373,10 +9376,15 @@ def grantFirstWateryGraveGoAgain (s : GameState) (p : PlayerId) : Bool :=
       (s.characteristics id).any (fun chars => chars.controller == p && !chars.abilitiesLost) &&
       (s.objectFace? id).any (fun face => face.abilities.contains (.static_ none .self_ .firstWateryGravePlayGoAgain))
 
-/-- Check both turn-wide restrictions and a restriction on this exact attack (CR 6.2, 8.3.5). -/
-def attackCannotGainGoAgain (s : GameState) (link : ChainLink) : Bool :=
+/-- Check restrictions that remove Go Again, including printed Go Again (CR 6.2, 8.3.5). -/
+def attackCannotHaveGoAgain (s : GameState) (link : ChainLink) : Bool :=
   link.goAgainForbidden || s.hasActionPhaseEffect link.attacker .cantGainGoAgain ||
     linkAttackKeywordDenied s link .goAgain
+
+/-- Check restrictions on an attack gaining Go Again from an effect (CR 6.2, 8.3.5). -/
+def attackCannotGainGoAgain (s : GameState) (link : ChainLink) : Bool :=
+  attackCannotHaveGoAgain s link ||
+    (s.afflictionModifiers link.attacker).contains .denyAttackGainedGoAgain
 
 /-- Record an exact attack's keyword restriction while that attack remains on the stack or chain. -/
 def attackObjectKeywordDenial (s : GameState) (ctrl : PlayerId) (src : ObjId)

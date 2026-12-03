@@ -823,6 +823,8 @@ inductive Frame where
   /-- Announce the required public object target before paying for a play (CR 5.1.4a). -/
   | choosePlayObject (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
       (modeIdx : Option Nat) (cost : AssetCost) (candidates : List ObjId)
+  /-- Choose which opponent receives the resolving Affliction (CR 8.2.11c). -/
+  | chooseAfflictionController (p : PlayerId) (layerId : ObjId) (candidates : List PlayerId)
 deriving DecidableEq, Repr
 
 /-- Whether a frame is an automatic work frame processed by `microStep`. -/

@@ -1140,6 +1140,11 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
       exact rollbackPlay_preserves hwf hok hrb _
     · cases h
+  · -- chooseAfflictionController pickHeroTarget
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+      exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+    · cases h
   · -- chooseArcaneDamageOrder pickHeroTarget
     split at h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
@@ -1976,6 +1981,9 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
       have hSettled := processGameStateWithDeaths_core hMarked.wf hMarked.ownerOk hMarked.rollbackOk
       exact hMarked.trans (hSettled.trans
         (afterPermanentEntry_preserves hSettled.wf hSettled.ownerOk hSettled.rollbackOk [] rest))
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+      exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     let info := s.layerMeta.getD layerId.n { controller := s.active.getD ⟨0⟩ }
     let isDefReact := isDefenseReactionLayer s layerId
@@ -2006,17 +2014,12 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
             match o.kind with
             | .layer _ _ _ _ => (removeNonPhysObj s1 layerId, [])
             | _ =>
-              let isPerm :=
-                match s1.cardDefOf? layerId with
-                | some c => c.front.hasSubtype .aura || c.front.hasSubtype .item ||
-                    c.front.hasSubtype .landmark || c.front.hasSubtype .ally ||
-                    c.front.hasSubtype .ash || c.front.hasSubtype .invocation
-                | none => false
-              let dst := if isPerm then Zone.player info.controller .permanent
-                         else Zone.player o.owner .graveyard
+              let receiver := resolvedPermanentController s1 layerId info
+              let dst := (receiver.map (fun player => Zone.player player .permanent)).getD
+                (.player o.owner .graveyard)
               match moveRuleObj s1 layerId dst .top false with
               | some (sMoved, id') =>
-                let (entered, crankEvents) := settleCardCrank sMoved info.controller id' (isPerm && info.crankOnEntry)
+                let (entered, crankEvents) := settleCardCrank sMoved info.controller id' (receiver.isSome && info.crankOnEntry)
                 (entered, ruleMoveEvents s1 layerId id' .stack dst ++ crankEvents)
               | none => (s1, [])
           | none => (s1, [])
@@ -2049,12 +2052,8 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
               | none => exact StepPreserves.refl hp1.wf hp1.ownerOk hp1.rollbackOk
               | some res =>
                 have moved := moveObj_preserves hp1.wf hp1.ownerOk hp1.rollbackOk hm
-                let isPermanent := match s1.cardDefOf? layerId with
-                  | some card => card.front.hasSubtype .aura || card.front.hasSubtype .item ||
-                      card.front.hasSubtype .landmark || card.front.hasSubtype .ally ||
-                      card.front.hasSubtype .ash || card.front.hasSubtype .invocation
-                  | none => false
-                let payCrank := isPermanent && info.crankOnEntry
+                let receiver := resolvedPermanentController s1 layerId info
+                let payCrank := receiver.isSome && info.crankOnEntry
                 have crank := settleCardCrank_inv moved.wf moved.ownerOk info.controller res.2 payCrank
                 obtain ⟨w, o, p, c, r⟩ := crank
                 exact moved.trans ⟨w, o, GameState.RollbackOk.preserve moved.rollbackOk c r p, p, c⟩
@@ -2581,7 +2580,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
     | choosePlayHero p _ _ _ _ =>
       cases actor <;> cases kind <;> simp [Actor.isPlayer]
       all_goals grind
-    | chooseArcaneDamageOrder p _ _ _ =>
+    | chooseArcaneDamageOrder p _ _ _ | chooseAfflictionController p _ _ =>
       cases actor <;> cases kind <;> simp [Actor.isPlayer]
       all_goals grind
     | choosePlayWeapon p _ _ _ _ candidates | choosePlayObject p _ _ _ _ candidates =>
@@ -3198,7 +3197,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         exact False.elim hlf
     | choosePlayHero p _ _ _ _ =>
       cases actor <;> cases kind <;> simp_all
-    | chooseArcaneDamageOrder p _ _ _ | choosePlayWeapon p _ _ _ _ _
+    | chooseArcaneDamageOrder p _ _ _ | chooseAfflictionController p _ _ | choosePlayWeapon p _ _ _ _ _
     | choosePlayObject p _ _ _ _ _ =>
       cases actor <;> cases kind <;> simp_all
     | choosePitch p _ _ _ _ =>
@@ -3630,7 +3629,9 @@ theorem microStep_isSome {s : GameState} {f : Frame} {rest : List Frame}
     · rfl
   | finishResolve _ =>
     dsimp only
-    split <;> rfl
+    split
+    · rfl
+    · split <;> rfl
   | combatStep cs _ =>
     cases cs with
     | layer => rfl

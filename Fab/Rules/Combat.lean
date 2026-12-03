@@ -361,6 +361,14 @@ def firstAttackPhantasmSuppressed (s : GameState) (link : ChainLink) : Bool :=
           link.attackLki.supertypes.contains supertype && !link.priorAttackSupertypes.contains supertype
         | _ => false
 
+/-- Unconditional printed Go Again remains under a restriction on gaining it. -/
+def linkHasPrintedGoAgain (s : GameState) (link : ChainLink) : Bool :=
+  match link.attack.bind s.characteristics with
+  | some chars =>
+    !chars.abilitiesLost && chars.keywords.contains .goAgain &&
+      link.attack.any fun id => (s.objectFace? id).any (·.keywords.contains .goAgain)
+  | none => link.printedGoAgainAtEntry
+
 /-- Keywords determined before effects that compare the current attack's power (CR 6.3.2a). -/
 def linkHasKeywordBeforePowerComparison (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
   if kw != .goAgain && linkAttackKeywordDenied s link kw then false
@@ -368,7 +376,9 @@ def linkHasKeywordBeforePowerComparison (s : GameState) (link : ChainLink) (kw :
       link.attack.any (fun id => s.activeEffects.any (fun effect =>
         effect.target == .playTrackedCard id && effect.op == .suppressPhantasm && !effect.waitsForNextTurn)))
       then false
-  else if kw = .goAgain ∧ attackCannotGainGoAgain s link then false else
+  else if kw = .goAgain ∧ attackCannotGainGoAgain s link then
+    !attackCannotHaveGoAgain s link && linkHasPrintedGoAgain s link
+  else
     let live := link.attack.bind s.characteristics
     let objectKeyword := (live.map (fun chars => chars.keywords.contains kw)).getD
       (link.attackLki.keywords.contains kw)
@@ -1777,6 +1787,8 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       powerForFewerDefenders := attackInfo.attackPowerForFewerDefenders
       grantedKeywords := attackInfo.attackKeywords
       goAgainForbidden := attackInfo.attackGoAgainForbidden
+      printedGoAgainAtEntry := (entry.objectFace? atkId).any (·.keywords.contains .goAgain) &&
+        (entry.characteristics atkId).any (·.keywords.contains .goAgain)
       firstWateryGravePlay := attackInfo.firstWateryGravePlay
       grantedAbilities := attackInfo.attackAbilities
       grantedPowerAbilities := attackInfo.attackPowerAbilities }

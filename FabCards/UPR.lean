@@ -1033,6 +1033,19 @@ def UPR_189_Y : CardDef :=
   { WTR.draftCard UPR_189_Y_meta [.triggered (.onChainCloseDefendingPowerAtMost 2) false none none {
     body := .prim (.draw .controller (.const 1)) }] with status := .full }
 
+/-- Frost Hex gives each controlled Frostbite its own end-phase arcane damage ability. -/
+def UPR_126_B : CardDef :=
+  { WTR.draftCard UPR_126_B_meta [
+    .static_ none .self_ (.endPhaseDamageFromControlledPermanents
+      { nameIn := ["Frostbite"], types := [.token] } 1) ] with status := .full }
+
+/-- Hypothermia suppresses acquired attack Go Again until the afflicted hero's end phase. -/
+def UPR_139_B : CardDef :=
+  { WTR.draftCard UPR_139_B_meta [
+    .static_ none .self_ .denyAttackGainedGoAgain,
+    .triggered .onStartOfEndPhase false none none { body := .prim (.destroy .self_) } ]
+    with status := .full }
+
 /-- Fog Down applies to all non-attack action cards until this aura leaves the arena. -/
 def UPR_190_Y : CardDef :=
   { WTR.draftCard UPR_190_Y_meta [
@@ -1043,7 +1056,7 @@ def UPR_190_Y : CardDef :=
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
-  UPR_004, UPR_013_R, UPR_189_Y, UPR_190_Y,
+  UPR_004, UPR_013_R, UPR_126_B, UPR_139_B, UPR_189_Y, UPR_190_Y,
   UPR_161_R,
   UPR_048_R, UPR_091_R, UPR_159,
   UPR_102,
