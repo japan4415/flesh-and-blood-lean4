@@ -844,7 +844,7 @@ private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
     (h : paySelectedHandCardCost s p layerId id fromArsenal modeIdx cost rest = some (s', es)) :
     StepPreserves s s' := by
   cases cost with
-  | reserveForActivation _ =>
+  | reserveForActivation _ _ =>
     unfold paySelectedHandCardCost at h
     obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
@@ -3316,7 +3316,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
           have hmem := hcan.1
           unfold paySelectedHandCardCost
           cases cost with
-          | reserveForActivation _ => rfl
+          | reserveForActivation _ _ => rfl
           | banish _ => dsimp only; split <;> rfl
           | putOnDeck position arsenalCost =>
             dsimp only

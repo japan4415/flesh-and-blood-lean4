@@ -1594,8 +1594,14 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have hdiscount : firstHeroActivationDiscount s1 p id = firstHeroActivationDiscount s2 p id := by
       simp only [firstHeroActivationDiscount, h.active, h.heroAbilityActivatedThisTurn, h.soulEntryNamesThisTurn,
         h.characteristics_eq, h.arenaContents_eq, hobjects, hfaces]
+    have hmatched : matchesActivationHandFilter s1 = matchesActivationHandFilter s2 := by
+      funext filter selected
+      simp only [matchesActivationHandFilter, hfaces]
+    have hreserved (cost : AssetCost) (filter : CardFilter) :
+        canPitchForActivationHandCost s1 p cost filter = canPitchForActivationHandCost s2 p cost filter := by
+      simp only [canPitchForActivationHandCost, hh, hmatched, hcanPitch]
     simp only [hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hdiscount, hturn, hsurcharge,
-      hdestruction, hgraveTarget,
+      hdestruction, hgraveTarget, hreserved, hmatched,
       h.combatResponseRestricted, canActivateDefenseReaction, h.combat, hdiscardCount,
       h.visibleZones (.player p .soul) rfl,
       hhero, htaps, htappedChoices, hcounterChoices, hattackOwner, hcures, htokens, hcrank, h.cards, hsubcards, hprepared,
@@ -1854,10 +1860,10 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                 rw [hzone]
                 cases cost with
                 | putOnDeck _ _ | charge => rfl
-                | reserveForActivation _ =>
+                | reserveForActivation _ _ =>
                   have hpitch : canPitchCard s1 q = canPitchCard s2 q := funext h.canPitchCard_eq
-                  simp only [hh, canPitchForCost, GameState.poolOf, h.pools,
-                    pitchableCards, hpitch] <;> rfl
+                  simp only [hh, canPitchForCost, GameState.poolOf, h.pools, pitchableCards, hpitch,
+                    matchesActivationHandFilter, (h.cardDef_face id).2] <;> rfl
                 | reveal filter | discard filter | banish filter =>
                   simp [revealCostCard?,
                     (h.cardDef_face id).1, (h.cardDef_face id).2]

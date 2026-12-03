@@ -4307,12 +4307,24 @@ def revealCostCard? (s : GameState) (id : ObjId) (filter : CardFilter) : Option 
   let face ← s.objectFace? id
   if cardFaceMatches filter face then (s.cardDefOf? id).map (·.id) else none
 
+/-- Test the characteristics required by a reserved activation hand cost. -/
+def matchesActivationHandFilter (s : GameState) (filter : CardFilter) (id : ObjId) : Bool :=
+  filter == .any || (s.objectFace? id).any (cardFaceMatches filter)
+
+/-- Check for a matching hand payment that leaves a card available to pitch. -/
+def canPitchForActivationHandCost (s : GameState) (p : PlayerId) (cost : AssetCost)
+    (filter : CardFilter) : Bool :=
+  (s.zone (.player p .hand)).any fun chosen =>
+    matchesActivationHandFilter s filter chosen && canPitchForCost s p cost (some chosen)
+
 /-- A cost card must be in the payer's corresponding private zone (CR 5.1.9). -/
 def canPickHandCostCard (s : GameState) (p : PlayerId) (cost : HandCardCost) (id : ObjId) : Bool :=
   (s.zone (.player p cost.zoneKind)).contains id &&
     match cost with
     | .putOnDeck _ _ | .charge => true
-    | .reserveForActivation assets => (s.poolOf p).canPay assets || canPitchForCost s p assets (some id)
+    | .reserveForActivation assets filter =>
+      matchesActivationHandFilter s filter id &&
+        ((s.poolOf p).canPay assets || canPitchForCost s p assets (some id))
     | .reveal filter | .discard filter | .banish filter => (revealCostCard? s id filter).isSome
 
 /-- Find the source and index of a limited weapon attack when its payment completes (CR 5.2.2). -/
@@ -5322,8 +5334,10 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | .defenseReaction => canActivateDefenseReaction s p && !combatResponseRestricted s p
     let bottomHand := extra == [{ cost := .putHandCardOnDeckBottom }, { cost := .destroySelf }]
     let banishOtherDown := extra == [{ cost := .banishHandCardFaceDown }]
-    let banishOtherUp := extra == [{ cost := .banishHandCard .any }]
-    let banishOther := banishOtherDown || banishOtherUp
+    let banishFilter := match extra with
+      | [{ cost := .banishHandCard filter, optional := false, cond := none }] => some filter
+      | _ => none
+    let banishOther := banishOtherDown || banishFilter.isSome
     let discardOther := extra == [{ cost := .discardChoice .any 1 }]
     let destroySelf : ExtraCostSpec := { cost := .destroySelf }
     let sacrificesSource := extra.contains destroySelf
@@ -5344,13 +5358,15 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       if banishesSource && origin.isArena && obj.kind.isCard && (soulCosts.isEmpty || banishSoulCost.isSome)
       then some p else none
     let handDestination := if banishOtherDown then some ActivationHandDestination.banishedFaceDown
-      else if banishOtherUp then some .banishedFaceUp
+      else if banishFilter.isSome then some .banishedFaceUp
       else if discardOther then some .discard
     else if chargeOther then some .charge
       else if bottomHand then some .deckBottom else none
     let sourceAttacks := s.combat.any (fun chain => chain.links.any (·.attack == some source))
-    let canReserveHand := handDestination.isNone || (!(s.zone (.player p .hand)).isEmpty &&
-      (!bottomHand || speed == .action || (origin == .combatChain && sourceAttacks)))
+    let handFilter := banishFilter.getD .any
+    let canReserveHand := handDestination.isNone ||
+      ((s.zone (.player p .hand)).any (matchesActivationHandFilter s handFilter) &&
+        (!bottomHand || speed == .action || (origin == .combatChain && sourceAttacks)))
     let usesSubcardCost := extra == [{ cost := .destroySubcard }]
     let subcard := if usesSubcardCost && origin.isArena then
       target.filter (activationSubcardChoices s source).contains else none
@@ -5438,11 +5454,11 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let cost := { cost with resources }
     some (speed, limit.isSome, extraUse.map (fun grant => (grant.id, grant.abilityIndex)),
       cost, destroy, bottomSource, banishArenaSource, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
-      tap, banishHand, destroyPermanents, cureController, handDestination, addCounters, createToken,
+      tap, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
       discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp, counterPayment))
   let (speed, tracksUsage, extraBowUse, cost, destroy, bottomSource, banishArenaSource, removeCounters, arsenalCard,
     bottomCard, goAgain, body, declared, graveyard,
-    tap, banishHand, destroyPermanents, cureController, handDestination, addCounters, createToken,
+    tap, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
     discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp, counterPayment) := terms
   let isAction := speed == .action
   let cost := { cost with resources := cost.resources + paymentResourceSurcharge s p }
@@ -5452,8 +5468,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
   let cost := { cost with resources := cost.resources - firstHeroActivationDiscount s p source }
   let pool := s.poolOf p
   let reserved := if fromHand then some source else none
-  let canPitch := if handDestination.isSome then
-      (s.zone (.player p .hand)).any (fun chosen => canPitchForCost s p cost (some chosen))
+  let canPitch := if handDestination.isSome then canPitchForActivationHandCost s p cost handFilter
     else canPitchForCost s p cost reserved
   if cost.actionPoints ≤ pool.actionPoints && (pool.canPay cost || canPitch) then
     let payment : ActivationPayment :=
@@ -5465,7 +5480,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         isAttackReaction := speed == .attackReaction
         isDefenseReaction := speed == .defenseReaction
         tapTarget := tap.map (fun (id, tapped) => (p, id, tapped)), banishHandSource := banishHand, destroyPermanents
-        cureController, handDestination, addCounters, createToken, discardHandCost, banishSoulCost,
+        cureController, handDestination, handFilter, addCounters, createToken, discardHandCost, banishSoulCost,
         destroySubcard := subcard }
     some ⟨payment, cost, goAgain, body, declared, graveyard⟩
   else none
@@ -5661,7 +5676,7 @@ def payActivationSingleHand (s : GameState) (p : PlayerId) (layerId : ObjId)
   let info ← s.layerMeta.get? layerId.n
   let selected ← info.activationHandCard
   let hand := Zone.player p .hand
-  if !(s.zone hand).contains selected then none else
+  if !(s.zone hand).contains selected || !matchesActivationHandFilter s payment.handFilter selected then none else
   if destination == .discard then
     let paid := discardManyObjs s p [selected]
     let updated := { info with activationHandCard := none }
@@ -5831,7 +5846,7 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
           shuffleAfter := false, searchesDeck := false, activationCardCost := some (layerId, plan.cost, count) }
       .chooseShuffleCards p count candidates [] false (some selection)
     else if plan.payment.handDestination.isSome then
-      Frame.chooseHandCardCost p layerId false none (.reserveForActivation plan.cost)
+      Frame.chooseHandCardCost p layerId false none (.reserveForActivation plan.cost plan.payment.handFilter)
     else match plan.payment.destroyPermanents with
       | none => Frame.playPayCost p layerId false none plan.cost
       | some (filter, count) =>
@@ -6471,7 +6486,7 @@ def paySelectedHandCardCost (s : GameState) (p : PlayerId) (layerId id : ObjId)
     (fromArsenal : Bool) (modeIdx : Option Nat) (cost : HandCardCost) (rest : List Frame) :
     Option (GameState × List Event) :=
   match cost with
-  | .reserveForActivation assets =>
+  | .reserveForActivation assets _ =>
     let info := s.layerMeta.getD layerId.n { controller := p }
     some ({ s with
       layerMeta := s.layerMeta.insert layerId.n { info with activationHandCard := some id }
