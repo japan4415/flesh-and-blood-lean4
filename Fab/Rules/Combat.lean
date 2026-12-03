@@ -1153,7 +1153,8 @@ def weaponAttackCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
   let linked := ((s.combat.map (·.links)).getD []).filterMap fun link =>
     if link.attacker == p then link.attackSource else none
   let auras := if s.active == some p then
-    ((activationArenaZones s).flatMap s.zone).filter fun id => (s.auraWeaponGrant? id).isSome
+    ((activationArenaZones s).flatMap s.zone).filter fun id =>
+      (s.auraWeaponGrant? id).isSome && (s.characteristics id).any (·.controller == p)
     else []
   (s.zone (.player p .weapon) ++ (linked.filter (s.zone .combatChain).contains) ++ auras).eraseDups
 

@@ -972,9 +972,13 @@ def DTD_198_Y : CardDef :=
       (.grant (.allAttacks .any) (.grantTrigger .onDefendedFromHand none damage) .thisTurn) true
     with status := .full }
 
+/-- Reality Refractor makes controlled Illusionist Auras five-power weapons in every phase. -/
+def DTD_216 : CardDef :=
+  { WTR.draftCard DTD_216_meta [MON.illusionistAuraWeapons 5 2 false true] with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  DTD_196_B, DTD_197_B, DTD_198_Y, DTD_231_B,
+  DTD_196_B, DTD_197_B, DTD_198_Y, DTD_216, DTD_231_B,
   DTD_107_B, DTD_108_Y,
   DTD_219_R,
   DTD_001, DTD_002, DTD_005_Y, DTD_006_Y, DTD_007_Y, DTD_008_Y,

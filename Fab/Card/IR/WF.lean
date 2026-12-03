@@ -551,7 +551,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .additionalWeaponAttack | .allowSecondWeaponAttack | .addPowerPerNonEquipmentDefender _
   | .addPowerPerEquipmentDefender _ | .addPowerPerDefenderWithPower _ _
   | .addPowerPerControlledPermanent _ _ | .addPowerIfOnlyAttackerEquippedMatching _ _ => true
-  | .aurasAsWeapons _ _ _ => true
+  | .aurasAsWeapons _ _ _ _ => true
   | .doubleDamageToHero | .forbidDamagePrevention | .suppressHitTriggers | .suppressAttackActionHitTriggers
   | .countsAsRunechant | .countsAsGold | .modifyPlayCostPerRunechant _ => true
   | .playableFromBanished | .playWateryGraveAfterColor _ | .firstWateryGravePlayGoAgain

@@ -1656,13 +1656,13 @@ def controlledAttackDefenderEffects (s : GameState) (arena : List ObjId) (id : O
 
 /-- Read the active printed weapon grant for an aura, using characteristics before this grant. -/
 def auraWeaponGrant? (s : GameState) (id : ObjId) : Option (ObjId × Int × Nat × Bool) := do
-  if s.phase != .actionPhase then none else
   let object ← s.obj? id
   let printed ← s.copiableObjectFace? id
   let face := s.withOwnedHeroClasses id (s.propertyStaticFace object printed id)
   let live := evalCharacteristics s.activeEffects object face id
   if object.faceDown || !live.subtypes.contains .aura ||
-      s.active != some live.controller || !((activationArenaZones s).flatMap s.zone).contains id then none else
+      !((activationArenaZones s).flatMap s.zone).contains id then none else
+  let ownActionPhase := s.phase == .actionPhase && s.active == some live.controller
   let aura := { face with
     types := live.types, subtypes := live.subtypes, supertypes := live.supertypes
     keywords := live.keywords, power := live.power }
@@ -1673,8 +1673,9 @@ def auraWeaponGrant? (s : GameState) (id : ObjId) : Option (ObjId × Int × Nat 
     let chars := evalCharacteristics s.activeEffects gear face provider
     if gear.faceDown || chars.abilitiesLost || chars.controller != live.controller then none else
     face.abilities.findSome? fun
-      | .static_ none (.allMatching .controller filter) (.aurasAsWeapons power cost goAgain) =>
-        if cardFaceMatches filter aura then some (provider, power, cost, goAgain) else none
+      | .static_ none (.allMatching .controller filter) (.aurasAsWeapons power cost goAgain always) =>
+        if (always || ownActionPhase) && cardFaceMatches filter aura then some (provider, power, cost, goAgain)
+        else none
       | _ => none
 
 /-- The aura's live weapon type and base power occupy their usual characteristic layers. -/
