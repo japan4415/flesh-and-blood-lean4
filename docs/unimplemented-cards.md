@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **440 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **437 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -232,9 +232,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_034_B` | ROS034 | Earth's Embrace | `todo` |
 | `ROS_072` | ROS072 | Flash of Brilliance | `todo` |
 | `ROS_075_R` | ROS075 | Eclectic Magnetism | `todo` |
-| `ROS_085_R` | ROS085 | Electromagnetic Somersault | `todo` |
-| `ROS_086_Y` | ROS086 | Electromagnetic Somersault | `todo` |
-| `ROS_087_B` | ROS087 | Electromagnetic Somersault | `todo` |
 | `ROS_118_B` | ROS118 | Machinations of Dominion | `todo` |
 | `ROS_219_B` | ROS219 | Truce | `todo` |
 | `ROS_243_R` | ROS243 | Splatter Skull | `todo` |

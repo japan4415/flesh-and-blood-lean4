@@ -7439,6 +7439,26 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s, [], banishDefendingCardFrame ctrl src candidates false)
   | .chooseDefendingCardMove (.banishBelowChainLinks _ resolved) _ =>
     (s, [], banishDefendingCardFrame ctrl src (resolved.getD []) true)
+  | .chooseDefendingCardMove (.returnAtLinkResolution picked confirmed) filter =>
+    let active := s.combat.filter fun chain =>
+      chain.step != .layer && chain.step != .resolution && chain.step != .close
+    match active.bind CombatChain.activeLink? with
+    | none => (s, [], [])
+    | some link =>
+      let attacking := link.attack.toList.filter (s.zone .combatChain).contains
+      let candidates := (attacking ++ currentDefendingCards s (some link.linkId))
+        |>.filter (matchesPublicCombatCard s filter ·) |>.eraseDups
+      let selected := (picked.filter candidates.contains).eraseDups
+      let remaining := candidates.filter (!selected.contains ·)
+      if confirmed || selected.length >= 2 || remaining.isEmpty then
+        if selected.isEmpty then (s, [], []) else
+          let body := Effect.seqL (selected.map fun id => .prim (.moveCard (.declared id) .hand .top false))
+          (registerDelayedEffect s ctrl src (.combatLinkResolves link.linkId) body, [], [])
+      else
+        let choose (ids : List ObjId) (done : Bool) :=
+          Effect.prim (.chooseDefendingCardMove (.returnAtLinkResolution ids done) filter)
+        let choices := choose selected true :: remaining.map (fun id => choose (selected ++ [id]) false)
+        (s, [], [.chooseModal ctrl src false env choices])
   | .returnChosenDefendingCard id includePriorLinks exactLink =>
     match (defendingReturnLinks s includePriorLinks exactLink).find? (·.defending.contains id) with
     | none => (s, [], [])
@@ -9481,6 +9501,13 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | chooseDefendingCardMove movement _ =>
     cases movement with
     | returnToHand _ _ | joinFrom _ | banishActive | banishBelowChainLinks _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | returnAtLinkResolution _ _ =>
+      unfold execPrim
+      dsimp only
+      repeat' first
+        | exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+            List.Perm.refl _, rfl, rfl⟩
+        | split
   | returnChosenDefendingCard id includePriorLinks exactLink =>
     unfold execPrim; dsimp only
     cases (defendingReturnLinks s includePriorLinks exactLink).find? (·.defending.contains id) with
@@ -10789,6 +10816,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | chooseDefendingCardMove movement _ =>
     cases movement with
     | returnToHand _ _ | joinFrom _ | banishActive | banishBelowChainLinks _ _ => exact ⟨rfl, rfl, id⟩
+    | returnAtLinkResolution _ _ =>
+      unfold execPrim
+      dsimp only
+      repeat' first | exact ⟨rfl, rfl, id⟩ | split
   | returnChosenDefendingCard did includePriorLinks exactLink =>
     unfold execPrim; dsimp only
     cases (defendingReturnLinks s includePriorLinks exactLink).find? (·.defending.contains did) with

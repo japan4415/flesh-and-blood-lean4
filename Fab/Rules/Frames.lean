@@ -8556,11 +8556,20 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
             s1.setPool link.attacker ((s1.poolOf link.attacker).addActionPoints 1)
           else
             s1
+        let (ready, waiting) := if cc.step == .resolution then ([], s.delayedTriggers) else
+          s.delayedTriggers.partition (·.watch == .combatLinkResolves link.linkId)
+        let delayed := ready.map fun trigger =>
+          let pending : PendingTrigger := {
+            id := trigger.id, source := trigger.source, controller := trigger.controller
+            sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
+            effect := trigger.effect }
+          (pending, false)
         let triggers := if cc.step == .resolution then [] else combatLinkResolutionTriggers s link
-        let queued := queueCardTriggers s2 triggers
+        let queued := queueCardTriggers { s2 with delayedTriggers := waiting } (triggers ++ delayed)
         let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
         some ({ s2 with
                   pendingTriggers := queued.pendingTriggers
+                  delayedTriggers := queued.delayedTriggers
                   triggeredThisTurn := queued.triggeredThisTurn
                   nextTimestamp := queued.nextTimestamp
                   pending := flush ++ (.gameStateProcess :: .priority tp 0 :: .combatStep .close atkId :: rest) }, [])
@@ -8637,7 +8646,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       boostBanishedThisTurn := []
       delayedTriggers := s.delayedTriggers.filter fun trigger =>
         match trigger.watch with
-        | .attackActionHitsThisChain => false
+        | .attackActionHitsThisChain | .combatLinkResolves _ => false
         | .boostThisTurn turn | .nextAttackActionHitThisTurn turn | .suppressNextAttackActionHitThisTurn turn
         | .attackHitThisTurn turn _
         | .heroDamagedByAttackThisTurn turn | .weaponAttackThisTurn turn | .attackMarkedHeroThisTurn turn _
