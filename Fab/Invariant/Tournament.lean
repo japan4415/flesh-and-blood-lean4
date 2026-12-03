@@ -1543,8 +1543,15 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
               (.dealDamageToLiving .physical (.declared target)
                 (.const (Int.ofNat (linkDamageBeforePrevention s link))) (linkDamagePreventable s link))
             obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
-            obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr output.1 atkId _ rest
-            exact timeLimitBounded_of_eq hb (ht'.trans turnEq) (htn'.trans timeEq) (resultEq ∘ hr')
+            let queued := queueRuleEventTriggers output.1 output.2.1 (before := some s)
+            let amount := (output.2.1.findSome? fun
+              | .damageDealtToLivingCard _ .physical n => some n
+              | _ => none).getD 0
+            obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr queued atkId amount rest
+            have fields := queueRuleEventTriggers_fields output.1 output.2.1 (before := some s)
+            exact timeLimitBounded_of_eq hb (ht'.trans (fields.1.trans turnEq))
+              (htn'.trans (fields.2.1.trans timeEq))
+              (fun hn => resultEq (fields.2.2.symm.trans (hr' hn)))
           | none =>
             rw [ht] at h
             cases hp : damagePreventionFrame? s link.defender .physical

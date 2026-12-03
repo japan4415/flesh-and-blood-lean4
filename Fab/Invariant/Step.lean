@@ -2137,7 +2137,12 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
             obtain ⟨hw, ho, hp, hcfg, hr⟩ := houtput
             have applied : StepPreserves s output.1 :=
               ⟨hw, ho, GameState.RollbackOk.preserve hrb hcfg hr hp, hp, hcfg⟩
-            exact applied.trans (finishCombatDamage_preserves hw ho applied.rollbackOk _ _ _)
+            let dealt := output.2.1.findSome? fun
+              | .damageDealtToLivingCard _ .physical n => some n
+              | _ => none
+            have queued := queueRuleEventTriggers_preserves hw ho applied.rollbackOk output.2.1 (before := some s)
+            exact applied.trans (queued.trans
+              (finishCombatDamage_preserves queued.wf queued.ownerOk queued.rollbackOk atkId (dealt.getD 0) rest))
           | none =>
             rw [ht] at h
             cases hp : damagePreventionFrame? s link.defender .physical
