@@ -1681,6 +1681,19 @@ def bindCombatCardTargetList (target : Option ObjId) (attack : Bool) : EffectLis
 
 end
 
+/-- Bind one separately declared living target using its live legality at resolution. -/
+def playLivingTargetBinding (s : GameState) (info : LayerInfo) (spec : TargetSpec) (index : Nat) :
+    Option ObjId × Option PlayerId :=
+  let target := info.playLivingTargets[index]?.filter (livingTargetChoices s info.controller spec).contains
+  (target, target.bind fun id => s.turnOrder.find? (fun player => s.isHeroTarget player id))
+
+/-- A melded pair of living targets has no effect if neither declaration is still legal. -/
+def meldedLivingTargetsInvalid (s : GameState) (layer : ObjId) (info : LayerInfo) : Bool :=
+  (s.obj? layer).any (·.splitPlay == some .both) &&
+    ((s.cardDefOf? layer).bind (fun card => pairedLivingTargetSpecs (cardPlayTargets card info.modeIdx))).any
+      fun (right, left) => (playLivingTargetBinding s info right 0).1.isNone &&
+        (playLivingTargetBinding s info left 1).1.isNone
+
 /-- Read the card-layer's resolution effect with its declared target bound. -/
 def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effect :=
   match s.cardDefOf? layerId with
@@ -1699,12 +1712,14 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
     else if let .prim (.flickDagger (.slot 0) target offLink outcome) := effect then
       (info.weaponTarget.map fun id => Effect.prim (.flickDagger (.declared id) target offLink outcome)).getD .nop
     else if let some (first, second) := pairedLivingTargetSpecs targets then
-      let binding (spec : TargetSpec) (index : Nat) :=
-        let allowed := livingTargetChoices s info.controller spec
-        let target := info.playLivingTargets[index]?.filter allowed.contains
-        let hero := target.bind fun id => s.turnOrder.find? (fun player => s.isHeroTarget player id)
-        (target, hero)
-      (bindLivingCardTargets [binding first 0, binding second 1] effect).getD .nop
+      (bindLivingCardTargets [playLivingTargetBinding s info first 0, playLivingTargetBinding s info second 1]
+        effect).getD .nop
+    else if melded && !info.playLivingTargets.isEmpty then
+      match targets with
+      | [spec] =>
+        let (target, hero) := playLivingTargetBinding s info spec (if info.meldRightResolved then 1 else 0)
+        if target.isSome then (bindLivingCardTarget target hero effect).getD .nop else .nop
+      | _ => .nop
     else if let some target := info.playObjectTarget then
       let valid := (cardPlayObjectChoices s info.controller card info.modeIdx).any (·.contains target)
       let targetsAttack := targets.any (·.kind == .attackOnChainOrQueue)
@@ -1774,7 +1789,8 @@ def resolvedLayerGoAgain (s : GameState) (layerId : ObjId) (info : LayerInfo) : 
         chars.keywords.contains .goAgain
   let watery := info.firstWateryGravePlay && grantFirstWateryGraveGoAgain s info.controller
   s.active == some info.controller && s.phase == .actionPhase &&
-    (info.goAgain || acquired || watery) && layerCanGainGoAgain s layerId info.controller
+    (info.goAgain || acquired || watery) && layerCanGainGoAgain s layerId info.controller &&
+    !meldedLivingTargetsInvalid s layerId info
 
 /-- Recheck whether a defense reaction can become a defender when it resolves (CR 5.3.2b). -/
 def canResolveDefenseReaction (s : GameState) (layerId : ObjId) (info : LayerInfo) : Bool :=
@@ -7990,8 +8006,9 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       else
         let info := s.layerMeta.getD topId.n
           { controller := s.active.getD ⟨0⟩ }
+        let invalidMeld := meldedLivingTargetsInvalid s topId info
         let eff :=
-          if (isDefenseReactionLayer s topId && !canResolveDefenseReaction s topId info) ||
+          if invalidMeld || (isDefenseReactionLayer s topId && !canResolveDefenseReaction s topId info) ||
               (info.isDefenseReactionActivation && !canActivateDefenseReaction s info.controller) ||
               (!info.activationTargetConditional &&
                 !(info.activationTarget.all fun (spec, target) => match spec.kind with
@@ -8043,7 +8060,10 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         let crank := if (s.cardDefOf? topId).any (·.front.hasSubtype .item) &&
             physicalCardCanCrank s topId controller then
           [Effect.may (.prim (.declareCardCrank topId)) .nop] else []
+        let layers := if invalidMeld then
+          s.layerMeta.insert topId.n { info with meldRightResolved := true } else s.layerMeta
         some ({ s with
+                  layerMeta := layers
                   pending := .run controller source info.fromArsenal [] (eff :: crank) ::
                     .finishResolve topId :: rest },
               [])

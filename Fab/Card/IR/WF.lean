@@ -34,7 +34,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr �
   | .defendingCardsOnTargetAttack _ _ | .attacksWithTargetWeapon _ => decide (0 < numSlots)
   | .xValue | .xValuePlus _ => hasX
   | .sourceCounterCount _ | .sourceArcaneDamage | .banishedForPlayCount _ | .chargedForPlayCount _
-  | .scrapCountTimes _ => true
+  | .scrapCountTimes _ | .arcaneDamageTotalThisTurn => true
   | .varVal v => env.contains v
   | .handCount p | .controlledEquipment p | .equippedCount p _ => p.wfBool numSlots
   | .chainHits | .attackHitsOnChain | .weaponHitsOnChain _ | .weaponAttackHitsThisTurn
@@ -318,7 +318,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .destroyFrozenArsenal player => player.wfBool numSlots
   | .destroyFrozenAlly target => target.wfBool numSlots env
   | .banishHandAttackForPlay limit _ | .revealTopAttackForPlay limit => limit.wfBool numSlots env hasX
-  | .revealOpposingHands | .putFromAnyGraveyardOnBottom _ _ _ => true
+  | .revealOpposingHands => true
+  | .putFromAnyGraveyardOnBottom _ _ _ limit => limit.all (·.wfBool numSlots env hasX)
   | .putChosenDeckCardOnTop p _ | .reload p
   | .putGraveyardCardOnDeck p _ _ _ _ | .putBanishedCardOnDeckTop p _
   | .inspectAndDiscardFromHand p _ _ | .revealHand p | .revealHandThenMove p _ _
@@ -362,7 +363,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .charge p => p.wfBool numSlots
   | .banishFromSoul p _ | .banishSoulAndLoseLife p => p.wfBool numSlots
   | .banishChosenSoulCard p _ => p.wfBool numSlots
-  | .banishChosenGraveyardCard | .prepareBanishedAttackAgainstTalent _ _ _ => true
+  | .prepareBanishedAttackAgainstTalent _ _ _ => true
+  | .banishChosenGraveyardCard count _ => count.wfBool numSlots env hasX
   | .banishGraveyardActionsForArcane _ owner => owner.isNone
   | .banishTopDeck p _ _ => p.wfBool numSlots
   | .banishTopWithPlayPermission _ duration source =>
