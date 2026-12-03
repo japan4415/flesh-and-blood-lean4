@@ -892,7 +892,7 @@ def HNT_072_R : CardDef :=
 def HNT_154_R : CardDef :=
   { WTR.draftCard HNT_154_R_meta [
     .static_ none .self_ (.modifyPlayCostPerChainLink (.talent .draconic) (-1)) ]
-    (some { body := .prim (.banishTopWithPlayPermission { color := some .red } .thisTurn true) })
+    (some { body := .prim (.banishTopWithPlayPermission { color := some .red } .thisTurn .revealThroughMatch) })
     with status := .full }
 
 /-- Blessing of Vynserakai makes the next attack Draconic and gives it three power. -/

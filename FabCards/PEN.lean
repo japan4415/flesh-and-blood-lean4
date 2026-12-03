@@ -779,9 +779,15 @@ def PEN_055_Y : CardDef := { cutAndCarve PEN_055_Y_meta 2 with status := .full }
 /-- Cut n' Carve, blue. -/
 def PEN_056_B : CardDef := { cutAndCarve PEN_056_B_meta 3 with status := .full }
 
+/-- Tome of Pandemonium lets its player play the cards it banishes from each hero's deck this turn. -/
+def PEN_277_Y : CardDef :=
+  { WTR.draftCard PEN_277_Y_meta [] (some {
+    body := .prim (.banishTopWithPlayPermission .any .thisTurn .eachTop) }) with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_277_Y,
   PEN_054_R, PEN_055_Y, PEN_056_B,
   PEN_129_B,
   PEN_181_Y, PEN_217_Y, PEN_237_B,

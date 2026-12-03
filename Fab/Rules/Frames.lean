@@ -458,14 +458,18 @@ def cardWeaponTargetChoices (s : GameState) (p : PlayerId) (card : CardDef) : Op
               cost := chars.baseCost }
         | _, _ => false)
 
+/-- Public banished objects may be played by another hero if an effect grants that permission. -/
+def banishedPlayCandidates (s : GameState) : List ObjId :=
+  (allPlayers s.playerCount).flatMap fun owner => s.zone (.player owner .banished)
+
 /-- Card IDs that might supply plays during priority (CR 5.1.1a). -/
 def playCardCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
-  s.zone (.player p .hand) ++ s.zone (.player p .arsenal) ++ s.zone (.player p .banished)
+  s.zone (.player p .hand) ++ s.zone (.player p .arsenal) ++ banishedPlayCandidates s
 
 /-- A face-up banished card needs an applicable origin permission (CR 5.1.1a). -/
 def hasBanishedPlayPermission (s : GameState) (p : PlayerId) (id : ObjId)
     (asInstant : Bool := false) : Bool :=
-  let printed := !asInstant &&
+  let printed := !asInstant && (s.zone (.player p .banished)).contains id &&
     (s.characteristics id).any (fun chars => !chars.abilitiesLost) &&
     (s.objectFace? id).any fun face =>
       face.abilities.any fun ability =>
@@ -488,7 +492,7 @@ def hasBanishedPlayPermission (s : GameState) (p : PlayerId) (id : ObjId)
       | .allowBanishedPlay attack =>
         !asInstant && attack.all (fun source => ((s.combat.bind CombatChain.activeLink?).bind (·.attack)) == some source)
       | _ => false
-  (s.zone (.player p .banished)).contains id &&
+  (banishedPlayCandidates s).contains id &&
     (s.obj? id).any (fun obj => !obj.faceDown) && (printed || granted)
 
 /-- Check Rune Gate using only face-up Runechants the acting player currently controls (CR 8.3.27). -/
@@ -502,8 +506,7 @@ def canRuneGate (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
 
 /-- Check origin permission, or a specific grant to play the banished card at instant speed. -/
 def canPlayFromBanished (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool := false) : Bool :=
-  (s.zone (.player p .banished)).contains id &&
-    (s.obj? id).any (fun object => !object.faceDown) &&
+  (banishedPlayCandidates s).contains id &&
     !(s.activeEffects.any fun effect =>
       effect.target == .player p && effect.op == .cantPlayFromBanished && !effect.waitsForNextTurn) &&
     (hasBanishedPlayPermission s p id asInstant || (!asInstant && canRuneGate s p id))
@@ -2514,6 +2517,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
       .prim (.banishedCardEffect (.chooseToConceal { choice with target := .seated p } selected))
     else .prim (.banishedCardEffect (.chooseToConceal choice selected))
   | .prim (.banishTopDeck .defendingHero count faceDown) => .prim (.banishTopDeck (.seated p) count faceDown)
+  | .prim (.banishTopWithPlayPermission filter duration (.top .defendingHero)) =>
+    .prim (.banishTopWithPlayPermission filter duration (.top (.seated p)))
   | .prim (.lookDeckToBanish .defendingHero count filter mayDecline permission) =>
     .prim (.lookDeckToBanish (.seated p) count filter mayDecline permission)
   | .prim (.banishSameNameFromDeckTop .defendingHero count) =>
@@ -5852,7 +5857,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       | none => none
       | some (board, layerId) =>
         let declaration := if original.any (·.splitRight.isSome) then some mode else none
-        let moved := updateSingleObject board layerId (fun obj => { obj with splitPlay := declaration })
+        let moved := updateSingleObject board layerId (fun obj =>
+          { obj with controller := p, splitPlay := declaration })
         let fromHand := srcZone == .player p .hand
         let faceUpFromArsenal := fromArsenal && (s.obj? id).any (fun obj => !obj.faceDown)
         let layerMeta := if discount = 0 && !canGate && !fromBanished && !faceUpFromArsenal && !fromHand then

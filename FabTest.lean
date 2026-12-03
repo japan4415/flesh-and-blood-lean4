@@ -289,6 +289,7 @@ import FabTest.TurnAuraPayoffs
 import FabTest.GraveyardUpkeep
 import FabTest.ComboBanishment
 import FabTest.PreparedAttackPayoffs
+import FabTest.OpposingBanishedPlays
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

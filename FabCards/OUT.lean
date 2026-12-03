@@ -925,8 +925,15 @@ def OUT_179 : CardDef :=
         .grant (.nextCardPlayed .attackAction) (.addPower (.const (-1))) .thisTurn,
         .grant (.nextCardCosts .attackAction 1) (.modifyCost (-1)) .thisTurn ] } ] with status := .full }
 
+/-- Infiltrate allows the attacker to play the exact top card banished from the damaged hero's deck. -/
+def OUT_012_R : CardDef :=
+  { WTR.draftCard OUT_012_R_meta [.triggered .onHitHero false none none {
+    body := .prim (.banishTopWithPlayPermission .any .untilEndOfNextTurn (.top .defendingHero)) } ]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_012_R,
   OUT_179,
   OUT_053_Y,
   OUT_011,
