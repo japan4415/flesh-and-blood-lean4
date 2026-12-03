@@ -392,8 +392,8 @@ inductive Trigger where
   | onDefendTogether (requirements : List DefendingCompanion)
   /-- At least one card in the same defense event matches the filter (CR 7.0.5e). -/
   | onDefendedBy (filter : CardFilter)
-  /-- Trigger once for each defending card newly added to this attack's link. -/
-  | onEachDefendingCard
+  /-- Trigger once for each matching defender newly added to this attack's link. -/
+  | onEachDefendingCard (filter : CardFilter := .any)
   /-- A matching attack you control is defended by at least one card from hand in the same event. -/
   | onControlledAttackDefendedFromHand (filter : CardFilter)
   /-- The number of cards defending this attack reaches the specified minimum (CR 6.6.5c). -/
@@ -1333,6 +1333,14 @@ inductive WeaponCounterReward where
   | loseLife (amount : Nat)
 deriving DecidableEq, Repr
 
+/-- Optional upper bound on the resource cost of a card put on deck from a graveyard. -/
+inductive GraveyardDeckCostLimit where
+  /-- Compare with the triggering attack's power. -/
+  | sourceAttackPower
+  /-- Compare with the value obtained at resolution. -/
+  | resolvedPower (power : Nat)
+deriving DecidableEq, Repr
+
 /-- A life gain instruction or its one-use replacement. -/
 inductive LifeGainEffect where
   /-- Gain life after applying the next relevant replacement effect. -/
@@ -1557,6 +1565,7 @@ inductive Prim where
   /-- Put a matching card from the player's graveyard at an end of their deck. -/
   | putGraveyardCardOnDeck (p : PlayerRef) (filter : CardFilter) (putOnBottom : Bool := false)
       (mayDecline : Bool := true) (attackBonus : Option Int := none)
+      (maxCostExclusive : Option GraveyardDeckCostLimit := none) (reveal : Bool := false)
   /-- Optionally put one matching public card from the player's banished zone on top of their deck. -/
   | putBanishedCardOnDeckTop (p : PlayerRef) (filter : CardFilter)
   /-- Choose a matching card in any graveyard and put it on the bottom of its owner's deck. -/

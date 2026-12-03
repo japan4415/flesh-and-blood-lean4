@@ -333,8 +333,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishHandAttackForPlay limit _ | .revealTopAttackForPlay limit => limit.wfBool numSlots env hasX
   | .revealOpposingHands => true
   | .putFromAnyGraveyardOnBottom _ _ _ limit => limit.all (·.wfBool numSlots env hasX)
-  | .putChosenDeckCardOnTop p _ | .reload p
-  | .putGraveyardCardOnDeck p _ _ _ _ | .putBanishedCardOnDeckTop p _
+  | .putGraveyardCardOnDeck p _ _ _ _ _ _ => p.wfBool numSlots
+  | .putChosenDeckCardOnTop p _ | .reload p | .putBanishedCardOnDeckTop p _
   | .inspectAndDiscardFromHand p _ _ | .revealHand p | .revealHandThenMove p _ _
   | .revealHandSubset p _ _ _ | .revealAndDiscardHand p _ _
   | .lookAtPrivateEquipmentOrArsenal p | .inspectAndBanishFromHand p _ _

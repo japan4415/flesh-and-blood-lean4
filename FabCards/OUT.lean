@@ -1009,8 +1009,17 @@ def OUT_140 : CardDef :=
       body := .onAttackHitThisTurn watch (.prim (.cycleHandOnDeckBottom 1)) }]
     with status := .full }
 
+/-- Give and Take offers one graveyard retrieval for each action card that defends it. -/
+def OUT_185_R : CardDef :=
+  let action : CardFilter := { types := [.action] }
+  { WTR.draftCard OUT_185_R_meta [
+      .triggered (.onEachDefendingCard action) false none none {
+        body := .prim (.putGraveyardCardOnDeck .controller action
+          (maxCostExclusive := some .sourceAttackPower) (reveal := true)) }]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
-def overrides : List CardDef := [OUT_186_R, OUT_140,
+def overrides : List CardDef := [OUT_186_R, OUT_140, OUT_185_R,
   OUT_159_Y, OUT_160_Y, OUT_161_Y,
   OUT_003,
   OUT_182,

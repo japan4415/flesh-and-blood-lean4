@@ -241,6 +241,8 @@ structure LayerInfo where
   triggerModalBeneficiary : Option PlayerId := none
   /-- Attack and last known result for a delayed comparison before resolving this layer. -/
   triggerAttackPowerCheck : Option (ObjId × Bool) := none
+  /-- Exact attack and last live power for effects that read it during resolution. -/
+  triggerSourceAttackPower : Option (ObjId × Nat) := none
   /-- A paid activation whose attack reaction layer is cleared when combat closes. -/
   isAttackReactionActivation : Bool := false
   /-- A paid Defense Reaction activation, applicable while the hero is being attacked. -/
