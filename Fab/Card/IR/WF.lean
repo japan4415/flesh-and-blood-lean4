@@ -176,7 +176,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .crowdRespond (.player p) _ => p.wfBool numSlots
   | .crowdRespond (.heroesWith _) _ => true
   | .equipFromGraveyard target => target.wfBool numSlots env
-  | .retrieveWeapon _ _ | .equipEvo _ => true
+  | .retrieveWeapon _ _ _ | .equipEvo _ => true
   | .taxOpposingPaymentsThisTurn amount | .taxCardPlaysThisTurn amount _ _
   | .taxNextDefendingHeroPlay _ amount | .discountCardPlaysOnLink _ amount _ => decide (0 < amount)
   | .untapPermanents p _ _ _ => p.wfBool numSlots

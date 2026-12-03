@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **431 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **430 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -422,7 +422,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_112_R` | PEN112 | Temporal Wobble | `todo` |
 | `PEN_121_Y` | PEN121 | Embody Greatness | `todo` |
 | `PEN_127_R` | PEN127 | Lunar Mirage | `todo` |
-| `PEN_141_R` | PEN141 | Lobotomy | `todo` |
 | `PEN_143_R` | PEN143 | Mist Hunter | `todo` |
 | `PEN_157_Y` | PEN157 | Bubba-Lubba, Run Aground | `todo` |
 | `PEN_169_R` | PEN169 | Cheating Scoundrel | `todo` |

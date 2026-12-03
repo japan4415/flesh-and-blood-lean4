@@ -653,6 +653,7 @@ import FabTest.ElectromagneticSomersault
 import FabTest.Dishonor
 import FabTest.MercurialSkies
 import FabTest.FortitudeOfAnvilheim
+import FabTest.Lobotomy
 
 /-!
 # FabTest
