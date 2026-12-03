@@ -185,6 +185,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .destroyCards p (.chooseHeroes _ _ selected) => p.wfBool numSlots && selected.isEmpty
   | .destroyCards p (.eachHeroDestroys _ count) => p.wfBool numSlots && count.wfBool numSlots env hasX
   | .destroyCards _ (.collectPermanents ..) => false
+  | .destroyCards p (.banDestroyedAuraNames selected) => p.wfBool numSlots && selected.isNone
   | .destroyCards p _ | .destroyOneArsenal p _ _ | .banishArsenal p | .banishOneArsenal p _
   | .banishedCardEffect (.concealAll p) => p.wfBool numSlots
   | .chooseArsenalToTurnFaceUp p _ selected => p.wfBool numSlots && selected.isNone
