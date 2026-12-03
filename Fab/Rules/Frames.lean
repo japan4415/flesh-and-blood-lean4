@@ -5634,21 +5634,21 @@ def EffectList.bindArsenalCostFace (face : Option CardFace) : EffectList → Eff
 
 end
 
-/-- Finish an activation after paying its assets and effect-costs (CR 5.2.2b). -/
-def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
-    (payment : ActivationPayment) (rest : List Frame) : Option (GameState × List Event) := do
-  let (cardsPaid, cardEvents) ← payActivationCards s p layerId payment
-  let (paidSource, sourceEvents) ← payActivationSource cardsPaid payment
-  let (committed, destroyedEvents) ← payActivationPermanents paidSource p layerId payment
+/-- Record the activation in the turn histories once its costs have been paid. -/
+def recordPaidActivationUse (s committed : GameState) (p : PlayerId) (payment : ActivationPayment) : GameState :=
   let newUses := payment.extraBowUse.toList.map fun (grant, index) => (payment.source, grant, index)
   let cannon := (s.characteristics payment.source).any (·.subtypes.contains .cannon)
-  let paid := {
+  {
     committed with
     heroAbilityActivatedThisTurn := if (s.characteristics payment.source).any (·.types.contains .hero) then
       insertUnique p committed.heroAbilityActivatedThisTurn else committed.heroAbilityActivatedThisTurn
     extraBowActivationsUsed := newUses ++ committed.extraBowActivationsUsed
     cannonActivatedThisTurn := if cannon then insertUnique p committed.cannonActivatedThisTurn
       else committed.cannonActivatedThisTurn }
+
+/-- Complete payment bookkeeping and put the ability or attack on the stack. -/
+def finalizePaidActivation (s paidSource paid : GameState) (p : PlayerId) (layerId : ObjId)
+    (payment : ActivationPayment) (rest : List Frame) : GameState :=
   let info := paid.layerMeta.getD layerId.n { controller := p }
   let uses := if payment.tracksTurnUsage then (payment.source, payment.index) :: paid.activatedThisTurn
     else paid.activatedThisTurn
@@ -5656,7 +5656,7 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
     match layer.kind with
     | .attackProxy _ _ => true
     | _ => false
-  let finished := if isAttackProxy && info.triggerEffect == some (.prim .allyAttack) then
+  if isAttackProxy && info.triggerEffect == some (.prim .allyAttack) then
       let attack := finishPaidPlay { paid with activatedThisTurn := uses } p layerId false none
         (dropPendingClose rest)
       if info.goAgain then
@@ -5687,6 +5687,15 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
                     goAgain := info.goAgain || fromNextAction }
         playRollback := none
         pending := flush ++ (.priority p 0 :: rest) }
+
+/-- Finish an activation after paying its assets and effect-costs (CR 5.2.2b). -/
+def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
+    (payment : ActivationPayment) (rest : List Frame) : Option (GameState × List Event) := do
+  let (cardsPaid, cardEvents) ← payActivationCards s p layerId payment
+  let (paidSource, sourceEvents) ← payActivationSource cardsPaid payment
+  let (committed, destroyedEvents) ← payActivationPermanents paidSource p layerId payment
+  let paid := recordPaidActivationUse s committed p payment
+  let finished := finalizePaidActivation s paidSource paid p layerId payment rest
   return (finished, cardEvents ++ sourceEvents ++ destroyedEvents)
 
 /-- Announce an activation and enter the normal asset payment procedure (CR 5.2.2). -/
