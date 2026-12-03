@@ -3298,6 +3298,9 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
         face.power.any (fun power => decide (6 ≤ power))) then p :: players else players
     | _ => players) s.discardedSixPowerThisTurn
   let creations := creationHistory s events
+  let clashes := events.filterMap fun
+    | .clashed _ _ winner => winner
+    | _ => none
   let crankPayments := events.foldl (fun cranked event =>
     match event with
     | .cranked player _ => insertUnique player cranked
@@ -3320,6 +3323,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     banishedSixPowerThisTurn := recordBanishedEntryPowers prior s events
     itemsDestroyedThisTurn := itemDestructions
     destroyedCardsThisTurn := destructionHistory prior s events
+    clashesWonThisTurn := clashes ++ s.clashesWonThisTurn
     tokensLeftArenaThisTurn := (before.map (fun old => tokenDepartureHistory old s events)).getD
       s.tokensLeftArenaThisTurn
     discardedSixPowerThisTurn := history
@@ -3483,6 +3487,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     banishedSixPowerThisTurn := observed.banishedSixPowerThisTurn
     itemsDestroyedThisTurn := itemDestructions
     destroyedCardsThisTurn := observed.destroyedCardsThisTurn
+    clashesWonThisTurn := observed.clashesWonThisTurn
     tokensLeftArenaThisTurn := observed.tokensLeftArenaThisTurn
     discardedSixPowerThisTurn := history
     destroyedDiseaseNamesThisTurn := names
@@ -4121,13 +4126,26 @@ def EffectList.bindAttackingHero (p : PlayerId) : EffectList → EffectList
 
 end
 
+/-- Abilities granted to this defender by public permanents controlled by the defender. -/
+def arenaGrantedDefendAbilities (s : GameState) (defender : PlayerId) (source : ObjId) : List Ability :=
+  ((installedArenaZones s).flatMap s.zone).flatMap fun provider =>
+    if (s.obj? provider).any (!·.faceDown) &&
+        (s.characteristics provider).any (fun face => face.controller == defender && !face.abilitiesLost) then
+      ((s.objectFace? provider).map (·.abilities)).getD [] |>.filterMap fun
+        | .static_ none (.allMatching .controller filter) (.grantTrigger .onDefend cond body targets) =>
+          if matchesPublicCombatCard s filter source then
+            some (.triggered .onDefend false none cond { body, targets })
+          else none
+        | _ => none
+    else []
+
 /-- Collect a card's abilities after it becomes a defender on the active link (CR 7.0.5a). -/
 def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
     (fromArsenal : Bool := false) (together : List ObjId := []) : List (PendingTrigger × Bool) :=
   let fragment := fragmentDefendTriggers s source
   if (s.obj? source).any (·.faceDown) || (s.characteristics source).any (·.abilitiesLost) then fragment
   else
-    let abilities := ((s.objectFace? source).map (·.abilities)).getD []
+    let abilities := ((s.objectFace? source).map (·.abilities)).getD [] ++ arenaGrantedDefendAbilities s defender source
     let link := s.combat.bind CombatChain.activeLink?
     let matchesDefense : Trigger → Bool
       | .onDefend => true
@@ -8038,6 +8056,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       itemsDestroyedThisTurn := []
       destroyedCardsThisTurn := []
       tokensLeftArenaThisTurn := []
+      clashesWonThisTurn := []
       intimidatedOpponentsThisTurn := []
       pitchedCardFacesThisTurn := []
       beatenChestThisTurn := []

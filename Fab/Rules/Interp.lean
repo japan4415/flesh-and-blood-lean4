@@ -114,6 +114,7 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
   | .equippedCount p filter => s.countMatchingEquippedCards (evalPlayerRef s ctrl p) filter
   | .chainBoostCount => Int.ofNat (s.boostsOnChain.count ctrl)
   | .turnBoostCount => Int.ofNat (s.boostsThisTurn.count ctrl)
+  | .clashWinsThisTurn factor => Int.ofNat (factor * s.clashesWonThisTurn.count ctrl)
   | .departedTokenCountThisTurn name =>
     Int.ofNat (s.tokensLeftArenaThisTurn.countP (fun (_, token) => token == name))
   | .pitchedMatchingCountThisTurn filter =>
@@ -3289,6 +3290,13 @@ def clashResolution (s : GameState) (ctrl opposing : PlayerId) (src : ObjId) (aw
       let (resolver, effects) : PlayerId × List Effect := match award with
         | .winnerToken token => (player, [.prim (.createToken .controller token 1)])
         | .loserDiscards => (player, [.prim (.discardChoice (.seated (otherHero player)) .any (.const 1))])
+        | .destroyLosersAura =>
+          (player, [.destroyPermanentChoice .controller { subtypes := [.aura] } false .nop .nop
+            (some (.seated (otherHero player)))])
+        | .destroyLosersDeckTop =>
+          (player, [.destroyDeckTop (.seated (otherHero player)) .any .nop])
+        | .winnerDamageAndEachMayBottom amount =>
+          (player, [.prim (.dealDamage .generic (.seated (otherHero player)) (.const (Int.ofNat amount)))])
         | .loserEquipmentCounterOrLife subtype =>
           let loser := otherHero player
           let gear := (s.equippedCardIds loser).filter fun id =>
@@ -3309,10 +3317,13 @@ def clashResolution (s : GameState) (ctrl opposing : PlayerId) (src : ObjId) (aw
       if effects.isEmpty then [] else [Frame.run resolver src false [] effects]
     let winningCard := winner.bind fun player =>
       ((s.zone (.player player .deck)).head?).map (.clashWonWith player (otherHero player))
-    let bottom := if mayBottomOwnReveal then
-      ((s.zone (.player ctrl .deck)).head?).toList.map fun id =>
-        Frame.run ctrl src false [] [.may (.prim (.putChosenDeckCardsOnBottom .controller [id])) .nop]
-      else []
+    let revealers := match award with
+      | .winnerDamageAndEachMayBottom _ =>
+        (rotateTurnOrderFrom s.turnOrder (s.active.getD ctrl)).filter (fun player => player == ctrl || player == opposing)
+      | _ => if mayBottomOwnReveal then [ctrl] else []
+    let bottom := revealers.filterMap fun player =>
+      ((s.zone (.player player .deck)).head?).map fun id =>
+        Frame.run player src false [] [.may (.prim (.putChosenDeckCardsOnBottom .controller [id])) .nop]
     (first.toList ++ second.toList ++ [.clashed ctrl opposing winner] ++ winningCard.toList,
       continuation ++ bottom)
 
@@ -5692,8 +5703,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         Effect.prim (.chooseOpposingTokensStep tokens createUnchosen rest choices)
       (s, [], [.chooseModal ctrl src false env effects (some chooser)])
   | .clash opposing award mayBottom =>
-    let (reveals, continuation) := clashResolution s ctrl (evalPlayerRef s ctrl opposing) src award mayBottom
-    (s, reveals, continuation)
+    let opponent := match opposing with
+      | .defendingHero =>
+        (s.combat.bind fun chain => chain.links.find? fun (link : ChainLink) =>
+          link.targetsHero && (link.attack == some src || link.attackSource == some src)).map ChainLink.defender
+      | _ => some (evalPlayerRef s ctrl opposing)
+    let resolution := (opponent.map (fun player => clashResolution s ctrl player src award mayBottom)).getD ([], [])
+    (s, resolution.1, resolution.2)
   | .destroySelfAtEndPhase =>
     let delayed : DelayedTrigger := {
       id := s.nextTimestamp, controller := ctrl, source := src
@@ -6663,7 +6679,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           { destination, reveal := false, mayFail := false, shuffleAfter := false, searchesDeck := false }
         some (.chooseShuffleCards ctrl 1 candidates [] false (some choice))
     (s, revealed, next.toList)
-  | .searchDeckToTop pref filter bound strict =>
+  | .searchDeckToTop pref filter bound strict reveal =>
     let player := evalPlayerRef s ctrl pref
     let deck := Zone.player player .deck
     let cap := bound.map fun maximum =>
@@ -6674,7 +6690,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         cardFaceMatches filter face &&
           cap.all (fun maximum => face.cost.any fun cost => Int.ofNat cost.resources ≤ maximum)
     let choice : DeckSearchChoice :=
-      { destination := deck, reveal := true, mayFail := true, putOnTopAfterShuffle := true }
+      { destination := deck, reveal, mayFail := filter != .any || bound.isSome, putOnTopAfterShuffle := true }
     (s, [], if (s.zone deck).isEmpty then [.chanceShuffle deck]
       else [.chooseShuffleCards player 1 candidates [] false (some choice)])
   | .putFromAnyGraveyardOnBottom filter mayDecline reward =>
@@ -8516,7 +8532,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | some _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | putHandArsenal _ _ _ _ | putRequiredHandArsenal _ _ _ _ | loadArrowWithBonus _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | searchDeckToTop _ _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
+  | searchDeckToTop _ _ _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
   | lookDeckToBanish _ _ _ _ _ | banishSameNameFromDeckTop _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | arsenalEffect effect =>
@@ -9724,7 +9740,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | some _ => exact ⟨rfl, rfl, id⟩
   | putHandArsenal _ _ _ _ | putRequiredHandArsenal _ _ _ _ | loadArrowWithBonus _ =>
     exact ⟨rfl, rfl, id⟩
-  | searchDeckToTop _ _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
+  | searchDeckToTop _ _ _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
   | lookDeckToBanish _ _ _ _ _ | banishSameNameFromDeckTop _ _ =>
     exact ⟨rfl, rfl, id⟩
   | revealTopToHandIf pref filter _ =>

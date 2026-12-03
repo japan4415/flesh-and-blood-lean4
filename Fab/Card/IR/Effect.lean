@@ -648,6 +648,12 @@ inductive ClashAward where
   | winnerToken (token : CardId)
   /-- The other hero discards a card of their choice. -/
   | loserDiscards
+  /-- The winner destroys an Aura controlled by the losing hero. -/
+  | destroyLosersAura
+  /-- The winner destroys the top card of the losing hero's deck. -/
+  | destroyLosersDeckTop
+  /-- The winner deals damage to the loser, then both heroes may bottom their own reveal. -/
+  | winnerDamageAndEachMayBottom (amount : Nat)
   /-- The losing hero penalizes equipped gear of this subtype or loses one life. -/
   | loserEquipmentCounterOrLife (subtype : Subtype)
   /-- If the initiating hero wins, their source gains this defense until the turn ends. -/
@@ -1390,7 +1396,7 @@ inductive Prim where
   | revealTopAndRecoverSameColorItem
   /-- Search for one matching card, optionally bounded by resource cost, and put it on top after shuffling. -/
   | searchDeckToTop (p : PlayerRef) (f : CardFilter) (maxCost : Option NumExpr := none)
-      (strictMaximum : Bool := false)
+      (strictMaximum : Bool := false) (reveal : Bool := true)
   /-- Place a selected object still in its player's deck at the top. -/
   | putChosenDeckCardOnTop (p : PlayerRef) (id : ObjId)
   /-- Put a matching card from the player's graveyard at an end of their deck. -/

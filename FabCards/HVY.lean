@@ -948,6 +948,11 @@ def HVY_212_Y : CardDef :=
         .ifThen .playedFromArsenal (.prim (.draw .controller (.const 1))) .nop ] })
     with status := .full }
 
+/-- Boast has two additional defense per clash its controller has won this turn. -/
+def HVY_060_B : CardDef :=
+  { WTR.draftCard HVY_060_B_meta [
+    .static_ (some .sourceDefending) .self_ (.addDefense (.clashWinsThisTurn 2)) ] with status := .full }
+
 /-- Aether Arc rewards the caster once for each opposing hero actually dealt damage. -/
 def HVY_252_B : CardDef :=
   { WTR.draftCard HVY_252_B_meta [] (some {
@@ -963,7 +968,7 @@ def HVY_253_Y : CardDef :=
 
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  HVY_212_Y, HVY_252_B, HVY_253_Y,
+  HVY_060_B, HVY_212_Y, HVY_252_B, HVY_253_Y,
   HVY_058_R, HVY_104_R, HVY_213_R, HVY_214_Y, HVY_215_B,
   HVY_195,
   HVY_097, HVY_142_R,

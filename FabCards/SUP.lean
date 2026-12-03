@@ -1113,10 +1113,22 @@ def SUP_219_B : CardDef :=
     Effect.ifThen (.controlledTokenThisTurn id) (.prim (.createToken .controller id 1)) .nop
   { WTR.draftCard SUP_219_B_meta [] (some { body := .seqL create }) with status := .full }
 
+/-- Fix the Match secretly selects a top card, then awards Might for each clash on defense. -/
+def SUP_082_Y : CardDef :=
+  { WTR.draftCard SUP_082_Y_meta [
+      .triggered .onAttack false none none { body := .prim (.searchDeckToTop .controller .any (reveal := false)) },
+      .triggered .onEachDefendingCard false none none {
+        body := .prim (.clash .defendingHero (.winnerToken TCC.TCC_105.id)) } ] with status := .full }
+
+/-- Reckless Stampede rewards a clash win with damage and lets both heroes bottom their reveal. -/
+def SUP_127_R : CardDef :=
+  { WTR.draftCard SUP_127_R_meta [.triggered .onEachDefendingCard false none none {
+      body := .prim (.clash .defendingHero (.winnerDamageAndEachMayBottom 1)) }] with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
-  SUP_001, SUP_002, SUP_009, SUP_010, SUP_218_R, SUP_219_B,
+  SUP_001, SUP_002, SUP_009, SUP_010, SUP_082_Y, SUP_127_R, SUP_218_R, SUP_219_B,
   SUP_096_B, SUP_139_B, SUP_211, SUP_252_Y,
   SUP_265_Y,
   SUP_260_R,

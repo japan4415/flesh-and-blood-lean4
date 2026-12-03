@@ -404,6 +404,8 @@ structure BoardSnapshot where
   destroyedCardsThisTurn : List (PlayerId × CardFace) := []
   /-- The last public name of each token that left the arena this turn. -/
   tokensLeftArenaThisTurn : List (ObjId × String) := []
+  /-- One entry for each clash a hero has won during this turn. -/
+  clashesWonThisTurn : List PlayerId := []
   /-- Heroes who intimidated another hero in this turn (CR 8.5.10a). -/
   intimidatedOpponentsThisTurn : List PlayerId := []
   /-- Public faces as pitched, retained even if the pitched cards leave that zone. -/
@@ -610,6 +612,8 @@ structure GameState where
   destroyedCardsThisTurn : List (PlayerId × CardFace) := []
   /-- The last public name of each token that left the arena this turn. -/
   tokensLeftArenaThisTurn : List (ObjId × String) := []
+  /-- One entry for each clash a hero has won during this turn. -/
+  clashesWonThisTurn : List PlayerId := []
   /-- Heroes who intimidated another hero in this turn (CR 8.5.10a). -/
   intimidatedOpponentsThisTurn : List PlayerId := []
   /-- Public faces as pitched, retained even if the pitched cards leave that zone. -/
@@ -1202,6 +1206,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     itemsDestroyedThisTurn := s.itemsDestroyedThisTurn
     destroyedCardsThisTurn := s.destroyedCardsThisTurn
     tokensLeftArenaThisTurn := s.tokensLeftArenaThisTurn
+    clashesWonThisTurn := s.clashesWonThisTurn
     intimidatedOpponentsThisTurn := s.intimidatedOpponentsThisTurn
     pitchedCardFacesThisTurn := s.pitchedCardFacesThisTurn
     beatenChestThisTurn := s.beatenChestThisTurn
@@ -1298,6 +1303,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     itemsDestroyedThisTurn := snap.itemsDestroyedThisTurn
     destroyedCardsThisTurn := snap.destroyedCardsThisTurn
     tokensLeftArenaThisTurn := snap.tokensLeftArenaThisTurn
+    clashesWonThisTurn := snap.clashesWonThisTurn
     intimidatedOpponentsThisTurn := snap.intimidatedOpponentsThisTurn
     pitchedCardFacesThisTurn := snap.pitchedCardFacesThisTurn
     beatenChestThisTurn := snap.beatenChestThisTurn
@@ -1413,6 +1419,9 @@ def arenaCombatSourceEffects (s : GameState) (defending participating : Bool) (s
       | .static_ none .self_ (.addDefense (.pitchedMatchingCountThisTurn filter)) =>
         if inArsenal then none else some (fun player =>
           (.obj source, .addDefense (Int.ofNat (s.pitchedMatchingCountThisTurn player filter))))
+      | .static_ (some .sourceDefending) .self_ (.addDefense (.clashWinsThisTurn factor)) =>
+        if inArsenal || !defending then none else some (fun player =>
+          (.obj source, .addDefense (Int.ofNat (factor * s.clashesWonThisTurn.count player))))
       | .static_ none .self_ (.addDefense (.departedTokenCountThisTurn name)) =>
         if inArsenal then none else some (fun _ =>
           (.obj source, .addDefense (Int.ofNat (s.tokensLeftArenaThisTurn.countP (fun (_, token) => token == name)))))
