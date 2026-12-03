@@ -2104,6 +2104,8 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
     | .static_ (some condition@(.handCountEq _)) .self_ (.addDefense (.const amount))
     | .static_ (some condition@(.controlledPermanentCountGe _ _)) .self_ (.addDefense (.const amount)) =>
       some (condition, EffectOp.addDefense amount)
+    | .static_ (some condition@(.controlledTokenThisTurn _)) .self_ (.addPower (.const amount)) =>
+      some (condition, EffectOp.addPower amount)
     | .static_ (some condition@(.controlledTokenThisTurn _)) .self_ (.addDefense (.const amount)) =>
       some (condition, EffectOp.addDefense amount)
     | .static_ (some condition@(.controlledTokenThisTurn _)) .self_ (.grantKeyword keyword) =>

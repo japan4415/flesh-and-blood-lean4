@@ -1112,6 +1112,8 @@ def cardStaticResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
       if evalCondition s p ⟨0⟩ false condition then total + delta else total
     | .static_ (some .lessGoldThanOpponent) .self_ (.modifyCost delta) =>
       if s.lessGoldThanOpponent p then total + delta else total
+    | .static_ (some (.controlledTokenThisTurn token)) .self_ (.modifyCost delta) =>
+      if s.tokensControlledThisTurn.contains (p, token) then total + delta else total
     | .static_ (some .drewCardThisTurn) .self_ (.modifyCost delta) =>
       if s.drewCardThisTurn.contains p then total + delta else total
     | .static_ (some (.crowdResponseThisTurn response)) .self_ (.modifyCost delta) =>
@@ -3012,7 +3014,11 @@ def flickedDaggerHitTriggers (before after : GameState) (controller target : Pla
   let observed := (before.obj? dagger).toList.flatMap fun obj =>
     let subtypes := ((before.characteristics dagger).map (·.subtypes)).getD []
     ownedSubtypeHitTriggers before obj.owner target subtypes
-  own ++ consecutive ++ mentorArsenalTriggers after controller false (· == .onWeaponAttackHit) ++ observed
+  let arena := (installedCardTriggers before controller fun
+    | .onControlledWeaponHitMatching filter => matchesPublicCombatCard before filter dagger false true
+    | .onControlledHitMarkedHero => target != controller && isPlayerMarked before target
+    | _ => false).map fun (trigger, once) => (trigger.bindDefendingHero target, once)
+  own ++ consecutive ++ mentorArsenalTriggers after controller false (· == .onWeaponAttackHit) ++ observed ++ arena
 
 /-- Collect abilities triggered by life loss during the affected hero's turn (CR 8.5.3, 8.5.12). -/
 def ownTurnLifeLossTriggers (s : GameState) (p : PlayerId) (amount : Nat) :
@@ -3431,6 +3437,7 @@ def installedHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigg
     let heroHits := if link.targetsHero then
       (installedCardTriggers s attack.controller fun
         | .onControlledAttackHitsHero => true
+        | .onControlledHitMarkedHero => link.attacker != link.defender && isPlayerMarked s link.defender
         | .onAttackActionHitHeroWithSupertype kind => isAction && attack.supertypes.contains kind
         | _ => false).map fun (trigger, once) => (trigger.bindDefendingHero link.defender, once)
       else []
@@ -4135,7 +4142,7 @@ def attackDefendedTriggers (s : GameState) (defending : List ObjId) : List (Pend
     | .grant .triggerAttackSource modifier duration =>
       let effect := link.attackSource.map fun weapon => Effect.grant (.obj (.declared weapon)) modifier duration
       ({ trigger with effect := effect.getD .nop }, once)
-    | _ => (trigger, once)
+    | _ => (trigger.bindDefendingHero link.defender, once)
   return printed ++ individually ++ controlledAttackDefenseTriggers s link attack source defending
 
 /-- Collect defense triggers for a reaction that joined the active link (CR 7.4.2d). -/

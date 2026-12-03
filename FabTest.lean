@@ -517,7 +517,10 @@ public import FabTest.PrintedAttackModifiers
 public import FabTest.ArsenalAndHitSimulations
 
 import FabTest.OwnedDaggerHit
+import FabTest.HeroPermanentChoices
 import FabTest.CrowdAndGuardianRecovery
+import FabTest.HeavyHittersAttackConditions
+import FabTest.HuntedDaggerRewards
 import FabTest.SteamAndBloodDebtEffects
 import FabTest.FirstKeywordAttacks
 import FabTest.PenConditionalCardEffects

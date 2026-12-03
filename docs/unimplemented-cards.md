@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **692 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **682 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -73,7 +73,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_121_B` | DYN121 | Regicide | `todo` |
 | `DYN_172` | DYN172 | Annals of Sutcliffe | `todo` |
 | `DYN_173_Y` | DYN173 | Cryptic Crossing | `todo` |
-| `DYN_174_R` | DYN174 | Diabolic Ultimatum | `todo` |
 | `DYN_175_B` | DYN175 | Looming Doom | `todo` |
 | `DYN_192` | DYN192 | Surgent Aethertide | `todo` |
 | `DYN_196_B` | DYN196 | Brainstorm | `todo` |
@@ -82,7 +81,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_222_Y` | DYN222 | Tranquil Passing | `todo` |
 | `DYN_223_B` | DYN223 | Tranquil Passing | `todo` |
 | `DYN_241_R` | DYN241 | Imperial Ledger | `todo` |
-| `DYN_242_R` | DYN242 | Imperial Warhorn | `todo` |
 
 ## OUT
 
@@ -208,7 +206,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_047` | HVY047 | Victor Goldmane, High and Mighty | `todo` |
 | `HVY_048` | HVY048 | Victor Goldmane | `todo` |
 | `HVY_053` | HVY053 | Gauntlets of Iron Will | `todo` |
-| `HVY_058_R` | HVY058 | Primed to Fight | `todo` |
 | `HVY_059_Y` | HVY059 | The Golden Son | `todo` |
 | `HVY_060_B` | HVY060 | Boast | `todo` |
 | `HVY_061_R` | HVY061 | Trounce | `todo` |
@@ -218,7 +215,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_099` | HVY099 | Hood of Red Sand | `todo` |
 | `HVY_102_Y` | HVY102 | Shift the Tide of Battle | `todo` |
 | `HVY_103_B` | HVY103 | Up the Ante | `todo` |
-| `HVY_104_R` | HVY104 | Commanding Performance | `todo` |
 | `HVY_105_Y` | HVY105 | Raise an Army | `todo` |
 | `HVY_136_B` | HVY136 | Talk a Big Game | `todo` |
 | `HVY_199` | HVY199 | Confront Adversity | `todo` |
@@ -229,9 +225,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_209_B` | HVY209 | Ripple Away | `todo` |
 | `HVY_210_R` | HVY210 | Standing Order | `todo` |
 | `HVY_212_Y` | HVY212 | Seduce Secrets | `todo` |
-| `HVY_213_R` | HVY213 | Down But Not Out | `todo` |
-| `HVY_214_Y` | HVY214 | Down But Not Out | `todo` |
-| `HVY_215_B` | HVY215 | Down But Not Out | `todo` |
 | `HVY_245` | HVY245 | Graven Call | `todo` |
 | `HVY_246_B` | HVY246 | Coercive Tendency | `todo` |
 | `HVY_248_B` | HVY248 | Evo Magneto | `todo` |
@@ -348,8 +341,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_057_R` | HNT057 | Blood Runs Deep | `todo` |
 | `HNT_058_R` | HNT058 | Ignite | `todo` |
 | `HNT_073_B` | HNT073 | Prowess of Agility | `todo` |
-| `HNT_098` | HNT098 | Fang, Dracai of Blades | `todo` |
-| `HNT_099` | HNT099 | Fang | `todo` |
 | `HNT_100` | HNT100 | Obsidian Fire Vein | `todo` |
 | `HNT_102_R` | HNT102 | Long Whisker Loyalty | `todo` |
 | `HNT_115` | HNT115 | Kabuto of Imperial Authority | `todo` |
@@ -362,7 +353,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_147` | HNT147 | Path of Vengeance | `todo` |
 | `HNT_148` | HNT148 | Coat of Allegiance | `todo` |
 | `HNT_149_R` | HNT149 | Oath of Loyalty | `todo` |
-| `HNT_168` | HNT168 | Blood Splattered Vest | `todo` |
 | `HNT_169` | HNT169 | Leap Frog Vocal Sac | `todo` |
 | `HNT_170` | HNT170 | Leap Frog Slime Skin | `todo` |
 | `HNT_171` | HNT171 | Leap Frog Gloves | `todo` |

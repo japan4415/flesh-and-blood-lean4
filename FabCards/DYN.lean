@@ -687,6 +687,13 @@ def pitchedAttackAction : Condition := .pitchedForCurrentPlay .attackAction
 def pitchedNonAttackAction : Condition :=
   .pitchedForCurrentPlay { types := [.action], excludeSubtypes := [.attack] }
 
+/-- Diabolic Ultimatum resolves the pitched attack and non-attack instructions in order. -/
+def DYN_174_R : CardDef :=
+  let destroy (subtype : Subtype) := Effect.prim (.destroyCards .controller (.eachHeroChooses { subtypes := [subtype] }))
+  { WTR.draftCard DYN_174_R_meta [] (some { body := .seqL [
+      .ifThen pitchedAttackAction (destroy .ally) .nop,
+      .ifThen pitchedNonAttackAction (destroy .aura) .nop ] }) with status := .full }
+
 /-- Deathly Duet can earn both the attack bonus and the Runechants from one payment. -/
 def deathlyDuet (base : CardDef) : CardDef :=
   WTR.draftCard base [.triggered .onAttack false none none { body := .seqL [
@@ -736,6 +743,14 @@ def DYN_240_R : CardDef :=
           .ifThen (.controllerHasTalent .royal) (.prim .revealOpposingHands) .nop,
           .prim (.restrictNamedCard none .playUntilNextTurn) ] }]
     with status := .full }
+
+/-- Imperial Warhorn collects one permanent from each chosen hero before destroying them. -/
+def DYN_242_R : CardDef :=
+  let filter : CardFilter := { anySubtypes := [.ally, .aura, .item, .landmark] }
+  let destroy (royal : Bool) := Effect.prim (.destroyCards .controller (.chooseHeroes filter royal))
+  { WTR.draftCard DYN_242_R_meta [
+      .activated .action false { actionPoints := 1, resources := 1 } [{ cost := .destroySelf }] none false {
+        body := .ifThen (.controllerHasTalent .royal) (destroy true) (destroy false) }] with status := .full }
 
 /-- Reduce equipment defense while the source is attacking on any link of this combat chain. -/
 def scramblePulse (base : CardDef) : CardDef :=
@@ -1166,6 +1181,7 @@ def DYN_029_B : CardDef :=
 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_174_R, DYN_242_R,
   DYN_029_B,
   DYN_213,
   DYN_171,

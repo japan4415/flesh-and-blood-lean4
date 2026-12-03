@@ -1088,8 +1088,36 @@ def HNT_261 : CardDef :=
   { WTR.draftCard HNT_261_meta [.static_ none .self_ (.firstAttackWithKeywordGoAgain .stealth false)]
     with status := .full }
 
+/-- Fang rewards each hit against a marked hero and discounts Dagger attacks with three Fealty. -/
+def fang (card : CardDef) : CardDef :=
+  let dagger : CardFilter := { subtypes := [.dagger] }
+  let fealty : CardFilter := { types := [.token], nameIn := ["Fealty"] }
+  WTR.draftCard card [
+    .triggered .onControlledHitMarkedHero false none none {
+      body := .prim (.createToken .controller HNT_167.id 1) },
+    .static_ (some (.controlledPermanentCountGe fealty 3)) (.allAttacks dagger) (.modifyCost (-1)) ]
+
+/-- Fang, Dracai of Blades. -/
+def HNT_098 : CardDef := { fang HNT_098_meta with status := .full }
+
+/-- Fang. -/
+def HNT_099 : CardDef := { fang HNT_099_meta with status := .full }
+
+/-- Blood Splattered Vest can reward Dagger hits until its third stain breaks it. -/
+def HNT_168 : CardDef :=
+  let stain := CounterKind.named "stain"
+  let reward := Effect.seqL [
+    .prim (.gainResource .controller (.const 1)), .prim (.addCounter .self_ stain (.const 1)) ]
+  let body := Effect.ifThen .sourceInArena (.seqL [
+    .may reward .nop,
+    .ifThen (.not_ (.sourceCounterLt stain 3)) (.prim (.destroy .self_)) .nop ]) .nop
+  { WTR.draftCard HNT_168_meta [
+      .triggered (.onControlledWeaponHitMatching { subtypes := [.dagger] }) false none none { body } ]
+    with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_098, HNT_099, HNT_168,
   HNT_261,
   HNT_051_R,
   HNT_013_B,
