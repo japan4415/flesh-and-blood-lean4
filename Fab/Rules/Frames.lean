@@ -2468,6 +2468,19 @@ def graveyardEntryTriggers (s : GameState) : Event → List (PendingTrigger × B
       else []
   | _ => []
 
+/-- Compare public arena objects around a rule event, preserving departed token identities. -/
+def tokenDepartureHistory (before after : GameState) (events : List Event := []) :
+    List (ObjId × String) :=
+  let remaining := (activationArenaZones after).flatMap after.zone
+  let departures := ((activationArenaZones before).flatMap before.zone).filterMap fun id => do
+    let object ← before.obj? id
+    let .token _ := object.kind | none
+    if object.faceDown || remaining.contains id || events.any (fun
+        | .transformedToken token _ => token == id
+        | _ => false) then none
+    else (before.characteristics id).map (fun face => (id, face.name))
+  departures.foldl (fun history entry => insertUnique entry history) after.tokensLeftArenaThisTurn
+
 /-- Complete state checks and queue abilities from cards cleared during them. -/
 def processGameStateWithDeaths (s : GameState) : GameState :=
   let cleared := clearOrphanedSubcards s
@@ -2643,6 +2656,7 @@ def queueArenaDepartures (before after : GameState) (events : List Event) : Game
     layerMeta := attackPowerChecksAfterDepartures before after events
     itemsDestroyedThisTurn := itemDestructionControllers before events after.itemsDestroyedThisTurn
     destroyedCardsThisTurn := destructionHistory before after events
+    tokensLeftArenaThisTurn := tokenDepartureHistory before after events
     banishedSixPowerThisTurn := recordBanishedEntryPowers before after events
     destroyedDiseaseNamesThisTurn := names
     auraActivityThisTurn := creations.1
@@ -3305,6 +3319,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     banishedSixPowerThisTurn := recordBanishedEntryPowers prior s events
     itemsDestroyedThisTurn := itemDestructions
     destroyedCardsThisTurn := destructionHistory prior s events
+    tokensLeftArenaThisTurn := (before.map (fun old => tokenDepartureHistory old s events)).getD
+      s.tokensLeftArenaThisTurn
     discardedSixPowerThisTurn := history
     auraActivityThisTurn := creations.1
     crankedThisTurn := crankPayments
@@ -3466,6 +3482,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     banishedSixPowerThisTurn := observed.banishedSixPowerThisTurn
     itemsDestroyedThisTurn := itemDestructions
     destroyedCardsThisTurn := observed.destroyedCardsThisTurn
+    tokensLeftArenaThisTurn := observed.tokensLeftArenaThisTurn
     discardedSixPowerThisTurn := history
     destroyedDiseaseNamesThisTurn := names
     auraActivityThisTurn := creations.1
@@ -3826,6 +3843,7 @@ def finishArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replacemen
           triggeredThisTurn := queued.triggeredThisTurn
           itemsDestroyedThisTurn := queued.itemsDestroyedThisTurn
           destroyedCardsThisTurn := queued.destroyedCardsThisTurn
+          tokensLeftArenaThisTurn := queued.tokensLeftArenaThisTurn
           destroyedDiseaseNamesThisTurn := queued.destroyedDiseaseNamesThisTurn
           auraActivityThisTurn := queued.auraActivityThisTurn
           objectsCreatedThisTurn := queued.objectsCreatedThisTurn
@@ -8018,6 +8036,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       discardedSixPowerThisTurn := []
       itemsDestroyedThisTurn := []
       destroyedCardsThisTurn := []
+      tokensLeftArenaThisTurn := []
       intimidatedOpponentsThisTurn := []
       pitchedCardFacesThisTurn := []
       beatenChestThisTurn := []

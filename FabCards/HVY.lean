@@ -948,6 +948,14 @@ def HVY_212_Y : CardDef :=
         .ifThen .playedFromArsenal (.prim (.draw .controller (.const 1))) .nop ] })
     with status := .full }
 
+/-- Aether Arc rewards the caster once for each opposing hero actually dealt damage. -/
+def HVY_252_B : CardDef :=
+  { WTR.draftCard HVY_252_B_meta [] (some {
+      body := .bindNumber ⟨0⟩ .sourceArcaneHeroHits (.seqL [
+        .prim (.dealArcaneDamageToOpponents 1),
+        .prim (.createTokenAmount .controller DYN.DYN_244.id (.sourceArcaneHeroHits (some ⟨0⟩))) ]) })
+    with status := .full }
+
 /-- Dissolve Reality clears each hero's arsenal and gives each hero a Ponder. -/
 def HVY_253_Y : CardDef :=
   { WTR.draftCard HVY_253_Y_meta [] (some {
@@ -955,7 +963,7 @@ def HVY_253_Y : CardDef :=
 
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  HVY_212_Y, HVY_253_Y,
+  HVY_212_Y, HVY_252_B, HVY_253_Y,
   HVY_058_R, HVY_104_R, HVY_213_R, HVY_214_Y, HVY_215_B,
   HVY_195,
   HVY_097, HVY_142_R,

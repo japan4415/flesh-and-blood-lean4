@@ -346,6 +346,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   objectsCreatedThisTurn : s1.objectsCreatedThisTurn = s2.objectsCreatedThisTurn
   /-- Both states agree on which tokens each hero has controlled this turn. -/
   tokensControlledThisTurn : s1.tokensControlledThisTurn = s2.tokensControlledThisTurn
+  /-- Both states agree on public token departures this turn. -/
+  tokensLeftArenaThisTurn : s1.tokensLeftArenaThisTurn = s2.tokensLeftArenaThisTurn
   /-- Both states agree on the shared macro and its visible counters. -/
   treasureIsland : s1.treasureIsland = s2.treasureIsland
   /-- Same public history of non-attack action plays this turn. -/
@@ -697,7 +699,8 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     have hcount : s1.pitchedMatchingCountThisTurn = s2.pitchedMatchingCountThisTurn := by
       funext player filter
       simp only [GameState.pitchedMatchingCountThisTurn, h.pitchedCardFacesThisTurn]
-    rw [hobj, (h.cardDef_face source).1, h.activeEffects, h.combat, h.visibleZones .combatChain rfl, hcount, h.active]
+    rw [hobj, (h.cardDef_face source).1, h.activeEffects, h.combat, h.visibleZones .combatChain rfl, hcount,
+      h.active, h.tokensLeftArenaThisTurn]
   have hpower : s1.defendingAgainstPowerEffects id = s2.defendingAgainstPowerEffects id := by
     have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun source => (h.cardDef_face source).2)
@@ -2015,7 +2018,8 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       playedWateryGraveFromGraveyardThisTurn := rfl, alliesEnteredGraveyardThisTurn := rfl,
       instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
       dieResultsThisTurn := rfl,
-      objectsCreatedThisTurn := rfl, tokensControlledThisTurn := rfl, treasureIsland := rfl, playedFromBanishmentThisTurn := rfl,
+      objectsCreatedThisTurn := rfl, tokensControlledThisTurn := rfl, tokensLeftArenaThisTurn := rfl,
+      treasureIsland := rfl, playedFromBanishmentThisTurn := rfl,
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl, cardNamesPlayedThisTurn := rfl,
       nonAttackActionSupertypesThisTurn := rfl,
       attackActionCardsPlayedThisTurn := rfl,
@@ -2139,7 +2143,8 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       playedWateryGraveFromGraveyardThisTurn := rfl, alliesEnteredGraveyardThisTurn := rfl,
       instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
       dieResultsThisTurn := rfl,
-      objectsCreatedThisTurn := rfl, tokensControlledThisTurn := rfl, treasureIsland := rfl, playedFromBanishmentThisTurn := rfl,
+      objectsCreatedThisTurn := rfl, tokensControlledThisTurn := rfl, tokensLeftArenaThisTurn := rfl,
+      treasureIsland := rfl, playedFromBanishmentThisTurn := rfl,
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl, cardNamesPlayedThisTurn := rfl,
       nonAttackActionSupertypesThisTurn := rfl,
       attackActionCardsPlayedThisTurn := rfl,
