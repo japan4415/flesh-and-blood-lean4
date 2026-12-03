@@ -550,6 +550,8 @@ inductive ModScope where
   | matchingDefenders (filter : CardFilter)
   /-- The next weapon attack with the weapon declared in the card's target slot. -/
   | nextTargetedWeaponAttack
+  /-- The next attack with the weapon that is the source of this effect. -/
+  | nextSourceWeaponAttack
 deriving DecidableEq, Repr
 
 /-- The outcome applied to the winner of a wager (CR 8.5.46). -/

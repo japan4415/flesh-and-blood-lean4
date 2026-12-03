@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **929 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **923 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -465,7 +465,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_001` | SEA001 | Puffin, Hightail | `todo` |
 | `SEA_002` | SEA002 | Puffin | `todo` |
 | `SEA_003` | SEA003 | Polly Cranka | `todo` |
-| `SEA_006` | SEA006 | Cogwerx Blunderbuss | `todo` |
 | `SEA_007` | SEA007 | Spitfire | `todo` |
 | `SEA_043` | SEA043 | Gravy Bones, Shipwrecked Looter | `todo` |
 | `SEA_044` | SEA044 | Gravy Bones | `todo` |
@@ -486,7 +485,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_005_Y` | SEA005 | Jolly Bludger | `todo` |
 | `SEA_011_R` | SEA011 | Cogwerx Dovetail | `todo` |
 | `SEA_012_R` | SEA012 | Palantir Aeronought | `todo` |
-| `SEA_013_R` | SEA013 | Cog in the Machine | `todo` |
 | `SEA_014_B` | SEA014 | Cogwerx Workshop | `todo` |
 | `SEA_048_B` | SEA048 | Chart the High Seas | `todo` |
 | `SEA_050_Y` | SEA050 | Chum, Friendly First Mate | `todo` |
@@ -510,12 +508,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_109_R` | SEA109 | Scouting Shot | `todo` |
 | `SEA_131_Y` | SEA131 | Loan Shark | `todo` |
 | `SEA_132_B` | SEA132 | Tip the Barkeep | `todo` |
-| `SEA_136_Y` | SEA136 | HMS Marlin | `todo` |
 | `SEA_144_B` | SEA144 | Divvy Up | `todo` |
-| `SEA_145_B` | SEA145 | Portside Exchange | `todo` |
 | `SEA_148_B` | SEA148 | Shifting Tides | `todo` |
 | `SEA_149_Y` | SEA149 | Not So Fast | `todo` |
-| `SEA_150_B` | SEA150 | Throw Caution to the Wind | `todo` |
 | `SEA_151_Y` | SEA151 | Lost in Transit | `todo` |
 | `SEA_155_R` | SEA155 | Expedition to Azuro Keys | `todo` |
 | `SEA_156_R` | SEA156 | Expedition to Blackwater Strait | `todo` |
@@ -539,7 +534,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_205_B` | SEA205 | Money or Your Life? | `todo` |
 | `SEA_209_B` | SEA209 | Clap 'Em in Irons | `todo` |
 | `SEA_211_B` | SEA211 | Tit for Tat | `todo` |
-| `SEA_216_R` | SEA216 | Blow for a Blow | `todo` |
 | `SEA_250_Y` | SEA250 | Bam Bam | `todo` |
 | `SEA_251_B` | SEA251 | Surface Shaking | `todo` |
 | `SEA_252_R` | SEA252 | Preach Modesty | `todo` |

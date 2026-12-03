@@ -800,8 +800,58 @@ def SEA_054_R : CardDef := { crewModifier SEA_054_R_meta .onAttack (.grantKeywor
 /-- Hoist 'Em Up can tap an Ally to gain defense when defending. -/
 def SEA_055_R : CardDef := { crewModifier SEA_055_R_meta .onDefend (.addDefense (.const 1)) with status := .full }
 
+/-- The Blunderbuss can tap a Cog to prepare its own next attack. -/
+def SEA_006 : CardDef :=
+  { WTR.draftCard SEA_006_meta [
+    .activated .action false { actionPoints := 1, resources := 2 } [{ cost := .tapSource }]
+      none false { body := .prim .weaponAttack },
+    .activated .instant false {} [{ cost := .setPermanentTapped { subtypes := [.cog] } true }]
+      none false { body := .grant .nextSourceWeaponAttack (.grantKeyword .goAgain) .thisTurn } ]
+    with status := .full }
+
+/-- Cog in the Machine can recycle itself by tapping a Cog after creating two. -/
+def SEA_013_R : CardDef :=
+  { WTR.draftCard SEA_013_R_meta [] (some { body := .seqL [
+    .prim (.createToken .controller SEA_042.id 2),
+    .mayTapPermanent { subtypes := [.cog] } (.prim (.moveCard .self_ .deck .bottom true)) ] })
+    with status := .full }
+
+/-- HMS Marlin gains both High Tide modifiers and destroys the hit hero's top card. -/
+def SEA_136_Y : CardDef :=
+  let power := (highTide SEA_136_Y_meta (.addPower (.const 1))).front.abilities
+  let overwhelm := (highTide SEA_136_Y_meta (.grantKeyword .overpower)).front.abilities
+  { WTR.draftCard SEA_136_Y_meta (power ++ overwhelm ++ [
+    .triggered .onHitHero false none none {
+      body := .prim (.destroyCards .defendingHero (.deckTop 1)) } ]) with status := .full }
+
+/-- Portside Exchange draws after discarding and creates a Gold if the discarded card was yellow. -/
+def SEA_145_B : CardDef :=
+  let draw := Effect.prim (.draw .controller (.const 1))
+  let gold := Effect.prim (.createToken .controller DYN.DYN_243.id 1)
+  let exchange := Effect.discardChosen .controller .any { color := some .yellow } (.seqL [draw, gold]) draw
+  { WTR.draftCard SEA_145_B_meta [] (some {
+    body := .ifThen (.zoneEmpty .controller .hand) draw exchange })
+    with status := .full }
+
+/-- Throw Caution to the Wind prevents damage from one event based on the revealed pitch value. -/
+def SEA_150_B : CardDef :=
+  { WTR.draftCard SEA_150_B_meta [] (some {
+    body := .bindRevealTopPitch .controller ⟨0⟩
+      (.prim (.preventDamageOnce .controller (.varVal ⟨0⟩) none none)) }) with status := .full }
+
+/-- Blow for a Blow can have Go Again and declares a living target when it hits. -/
+def SEA_216_R : CardDef :=
+  let base := WTR.scarForAScar SEA_216_R_meta
+  { base with
+    front := { base.front with abilities := base.front.abilities ++ [
+      .triggered .onHit false none none {
+        targets := [{ kind := .livingCard }]
+        body := .prim (.dealDamageToLiving .physical (.slot 0) (.const 1)) } ] }
+    status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_006, SEA_013_R, SEA_136_Y, SEA_145_B, SEA_150_B, SEA_216_R,
   SEA_015_R, SEA_016_Y, SEA_017_B, SEA_018_R, SEA_019_Y, SEA_020_B, SEA_023_B,
   SEA_053_R, SEA_054_R, SEA_055_R,
   SEA_009, SEA_024_R, SEA_025_Y, SEA_026_B, SEA_027_R, SEA_028_Y, SEA_029_B,
