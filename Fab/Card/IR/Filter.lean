@@ -516,6 +516,8 @@ inductive Condition where
   | drewCardThisTurn
   /-- True for the source attack when its current link is at least this number. -/
   | chainLinkAtLeast (minimum : Nat)
+  /-- The source card was played when at least this many links had been declared. -/
+  | playedAtChainLinkAtLeast (minimum : Nat)
   /-- `Reprise`: defending hero defended with a card from hand this chain link (CR 8.3.8). -/
   | defendedFromHandThisLink
   /-- Current attack is defended by fewer than `n` non-equipment cards (Barraging Beatdown/Brawnhide). -/

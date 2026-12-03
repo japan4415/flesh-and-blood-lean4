@@ -1000,10 +1000,24 @@ def PEN_318 : CardDef :=
         body := .grant (.obj (.slot 0)) (.denyAttackKeyword .dominate) .thisCombatChain } ]
     with status := .full }
 
+/-- A hero hit can force a payment to protect a frozen arsenal card or permanent. -/
+def conquerIcyTerrain (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onHitHero false none none {
+      body := .unlessPayResources .defendingHero 2
+        (.prim (.destroyCards .defendingHero .frozenArsenalOrPermanent)) } ]
+
+/-- Conquer the Icy Terrain, red. -/
+def PEN_231_R : CardDef := { conquerIcyTerrain PEN_231_R_meta with status := .full }
+/-- Conquer the Icy Terrain, yellow. -/
+def PEN_232_Y : CardDef := { conquerIcyTerrain PEN_232_Y_meta with status := .full }
+/-- Conquer the Icy Terrain, blue. -/
+def PEN_233_B : CardDef := { conquerIcyTerrain PEN_233_B_meta with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
-  PEN_318,
+  PEN_231_R, PEN_232_Y, PEN_233_B, PEN_318,
   PEN_153, PEN_183_R, PEN_184_Y, PEN_185_B,
   PEN_290_Y,
   PEN_029, PEN_031, PEN_033, PEN_179, PEN_240,

@@ -4306,6 +4306,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       fromBanished := (s.layerMeta.get? layerId.n).any (·.fromBanished)
       fromGraveyard
       firstWateryGravePlay
+      paidChainLink := ((s.combat.bind CombatChain.activeLink?).map (·.linkId.n)).getD 0
       modeIdx := modeIdx
       heroTarget := (s.layerMeta.get? layerId.n).bind (·.heroTarget)
       secondHeroTarget := (s.layerMeta.get? layerId.n).bind (·.secondHeroTarget)

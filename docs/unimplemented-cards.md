@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **835 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **830 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -47,7 +47,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_045` | UPR045 | Fai | `todo` |
 | `UPR_050_R` | UPR050 | Combustion Point | `todo` |
 | `UPR_086_R` | UPR086 | Thaw | `todo` |
-| `UPR_087_R` | UPR087 | Liquefy | `todo` |
 | `UPR_090_R` | UPR090 | Red Hot | `todo` |
 | `UPR_138_B` | UPR138 | Channel the Bleak Expanse | `todo` |
 | `UPR_151` | UPR151 | Ghostly Touch | `todo` |
@@ -399,7 +398,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_057_R` | HNT057 | Blood Runs Deep | `todo` |
 | `HNT_058_R` | HNT058 | Ignite | `todo` |
 | `HNT_073_B` | HNT073 | Prowess of Agility | `todo` |
-| `HNT_076_R` | HNT076 | Art of the Dragon: Scale | `todo` |
 | `HNT_098` | HNT098 | Fang, Dracai of Blades | `todo` |
 | `HNT_099` | HNT099 | Fang | `todo` |
 | `HNT_100` | HNT100 | Obsidian Fire Vein | `todo` |
@@ -755,9 +753,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_226_B` | PEN226 | Frost Spike | `todo` |
 | `PEN_229_B` | PEN229 | Channel Iceloch Glaze | `todo` |
 | `PEN_230_B` | PEN230 | Channel Galcia's Cradle | `todo` |
-| `PEN_231_R` | PEN231 | Conquer the Icy Terrain | `todo` |
-| `PEN_232_Y` | PEN232 | Conquer the Icy Terrain | `todo` |
-| `PEN_233_B` | PEN233 | Conquer the Icy Terrain | `todo` |
 | `PEN_234_R` | PEN234 | Put on Ice | `todo` |
 | `PEN_235_Y` | PEN235 | Put on Ice | `todo` |
 | `PEN_236_B` | PEN236 | Put on Ice | `todo` |

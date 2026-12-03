@@ -99,6 +99,8 @@ deriving DecidableEq, Repr
 structure LayerInfo where
   /-- Opponent chosen during resolution to control the entering Affliction (CR 8.2.11c). -/
   afflictionController : Option PlayerId := none
+  /-- Combat link number when payment of this card finished, zero outside combat. -/
+  paidChainLink : Nat := 0
   /-- Player who played or activated this layer. -/
   controller : PlayerId
   /-- Whether the controller chose to remove a steam counter as this card enters. -/
