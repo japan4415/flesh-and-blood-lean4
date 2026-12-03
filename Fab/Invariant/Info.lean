@@ -1630,6 +1630,9 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   have hturn : canTurnArsenalCardFaceUp s1 p = canTurnArsenalCardFaceUp s2 p := by
     funext id
     simp only [canTurnArsenalCardFaceUp, ha, GameState.obj?, h.objects, (h.cardDef_face id).1]
+  have hbottomArsenal : canBottomArsenalActivation s1 p = canBottomArsenalActivation s2 p := by
+    funext id faceDownOnly
+    simp only [canBottomArsenalActivation, hturn, ha, (h.cardDef_face id).1]
   have hsurcharge : activationPermanentSurcharge s1 p = activationPermanentSurcharge s2 p := by
     funext extra
     unfold activationPermanentSurcharge
@@ -1697,7 +1700,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have hreserved (cost : AssetCost) (filter : CardFilter) :
         canPitchForActivationHandCost s1 p cost filter = canPitchForActivationHandCost s2 p cost filter := by
       simp only [canPitchForActivationHandCost, hh, hmatched, hcanPitch]
-    simp only [hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hdiscount, hturn, hsurcharge,
+    simp only [hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hdiscount, hturn, hbottomArsenal, hsurcharge,
       hdestruction, hgraveTarget, hreserved, hmatched,
       h.combatResponseRestricted, canActivateDefenseReaction, h.combat, hdiscardCount,
       h.visibleZones (.player p .soul) rfl,

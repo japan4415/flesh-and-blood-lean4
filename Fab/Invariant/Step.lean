@@ -280,11 +280,11 @@ private theorem pending_preserves {s : GameState}
   sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
 
 set_option maxHeartbeats 1000000 in
-private theorem payActivationSourceCosts_preserves {s paid : GameState}
+private theorem payActivationCostsAfterArsenal_preserves {s paid : GameState}
     {payment : ActivationPayment} {events : List Event} (hwf : s.WF) (hok : s.OwnerOk)
-    (hrb : s.RollbackOk) (h : payActivationSourceCosts s payment = some (paid, events)) :
+    (hrb : s.RollbackOk) (h : payActivationCostsAfterArsenal s payment = some (paid, events)) :
     StepPreserves s paid := by
-  unfold payActivationSourceCosts at h
+  unfold payActivationCostsAfterArsenal at h
   split at h
   · rename_i token _
     obtain ⟨controller, _, h⟩ := Option.bind_eq_some_iff.mp h
@@ -303,7 +303,7 @@ private theorem payActivationSourceCosts_preserves {s paid : GameState}
       exact created.trans (queueRuleEventTriggers_preserves created.wf created.ownerOk created.rollbackOk costEvents
         (before := some s))
   · split at h
-    · rename_i _ p id _
+    · rename_i p id _
       split at h
       · obtain ⟨_, _, h⟩ := Option.bind_eq_some_iff.mp h
         cases h
@@ -315,11 +315,6 @@ private theorem payActivationSourceCosts_preserves {s paid : GameState}
         have hperm : (updateSingleObject s id expose).physIds.Perm s.physIds := by rw [hp]
         exact ⟨hw, ho, GameState.RollbackOk.preserve hrb hm.1 hm.2 hperm, hperm, hm.1⟩
       · cases h
-    · split at h
-      · cases h
-      · obtain ⟨⟨next, _⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
-        cases h
-        exact moveObj_preserves hwf hok hrb hm
     · split at h
       · obtain ⟨_, _, h⟩ := Option.bind_eq_some_iff.mp h
         dsimp only at h
@@ -405,6 +400,21 @@ private theorem payActivationSourceCosts_preserves {s paid : GameState}
               cases h
               have hp := moveObj_preserves hwf hok hrb hm
               exact hp.trans (sameBoard_preserves hp.wf hp.ownerOk hp.rollbackOk rfl rfl rfl rfl rfl)
+
+private theorem payActivationSourceCosts_preserves {s paid : GameState}
+    {payment : ActivationPayment} {events : List Event} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) (h : payActivationSourceCosts s payment = some (paid, events)) :
+    StepPreserves s paid := by
+  unfold payActivationSourceCosts at h
+  split at h
+  · exact payActivationCostsAfterArsenal_preserves hwf hok hrb h
+  · split at h
+    · cases h
+    · obtain ⟨⟨_, _⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨⟨_, _⟩, hs, h⟩ := Option.bind_eq_some_iff.mp h
+      cases h
+      have moved := moveObj_preserves hwf hok hrb hm
+      exact moved.trans (payActivationCostsAfterArsenal_preserves moved.wf moved.ownerOk moved.rollbackOk hs)
 
 private theorem payActivationTaps_preserves (taps : List (PlayerId × ObjId × Bool))
     {s paid : GameState} {events : List Event} (hwf : s.WF) (hok : s.OwnerOk)

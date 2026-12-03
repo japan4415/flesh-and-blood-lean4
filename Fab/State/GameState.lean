@@ -75,8 +75,8 @@ structure ActivationPayment where
   turnArsenalFaceUp : Option (PlayerId × ObjId) := none
   /-- This activation turns its face-down equipment source face up. -/
   turnEquipmentFaceUp : Bool := false
-  /-- Player and the face-down arsenal card reserved to put on the bottom of the deck. -/
-  bottomFaceDownArsenal : Option (PlayerId × ObjId) := none
+  /-- Player, reserved arsenal card, and whether it must remain face down until payment. -/
+  bottomArsenalCard : Option (PlayerId × ObjId × Bool) := none
   /-- Whether the announced ability is an Attack Reaction (CR 7.4). -/
   isAttackReaction : Bool := false
   /-- Whether the announced ability is a Defense Reaction (CR 7.4). -/

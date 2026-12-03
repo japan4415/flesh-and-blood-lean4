@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **469 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **468 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -91,7 +91,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_148_R` | OUT148 | Hurl | `todo` |
 | `OUT_149_Y` | OUT149 | Hurl | `todo` |
 | `OUT_150_B` | OUT150 | Hurl | `todo` |
-| `OUT_157` | OUT157 | Mask of Malicious Manifestations | `todo` |
 | `OUT_174` | OUT174 | Vambrace of Determination | `todo` |
 | `OUT_183_R` | OUT183 | Amnesia | `todo` |
 | `OUT_187_B` | OUT187 | Burdens of the Past | `todo` |
