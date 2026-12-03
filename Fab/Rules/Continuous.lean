@@ -258,6 +258,8 @@ inductive EffectOp where
   | nextMatchingActionGoAgain (supertypes : List Supertype)
   /-- The affected object can untap only when it has this supertype. -/
   | cantUntapUnless (supertype : Supertype)
+  /-- Skip this hero's next untap during their end-phase turn actions. -/
+  | skipHeroEndPhaseUntap
   /-- Permit the affected player to defend with attack action cards in their arsenal. -/
   | allowAttackActionDefendFromArsenal
   /-- Cards with this name cannot be pitched, played, or defend while the source is in the arena. -/
@@ -368,7 +370,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
   | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
-  | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .suppressPhantasm => .stage6Ability
+  | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .skipHeroEndPhaseUntap | .suppressPhantasm => .stage6Ability
   | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .stage8ModNumeric
   | .setBasePower _ | .scaleBasePower _ _ | .halveBasePowerRoundedUp
   | .setBaseDefense _ | .setBaseCostRes _ | .setBaseIntellect _ => .stage7BaseNumeric
@@ -389,7 +391,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .prohibitAttackActionBasePowerLE _ | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
-  | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens | .cantUntapUnless _ => .restrict
+  | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens | .cantUntapUnless _ | .skipHeroEndPhaseUntap => .restrict
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ | .setBaseIntellect _ => .set
   | .scaleBasePower _ _ | .halveBasePowerRoundedUp | .mulPower _ | .divPower _ => .mulDiv
@@ -452,7 +454,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
   | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
-  | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .nextWagerPower _ _ _ | .wagerTokenBonus _ => c
+  | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .skipHeroEndPhaseUntap | .nextWagerPower _ _ _ | .wagerTokenBonus _ => c
   | .loseKeyword kw => { c with keywords := c.keywords.filter (· != kw) }
   | .suppressPhantasm => { c with keywords := c.keywords.filter (· != .phantasm) }
   | .loseAllAbilities => { c with keywords := [], abilitiesLost := true }

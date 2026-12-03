@@ -1106,6 +1106,20 @@ def SUP_130_R : CardDef :=
         body := .destroyPermanentChoice .controller aura false .nop .nop (some .defendingHero) } ]
     with status := .full }
 
+/-- Turn Heads targets a Brute hero on leaving the arena and skips their next end-phase untap. -/
+def SUP_176_B : CardDef :=
+  { suspenseAura SUP_176_B_meta [.triggered .onLeaveArena false none none {
+      targets := [{ kind := .livingCard false, filter := { types := [.hero], supertypes := [.class_ .brute] } }]
+      body := .ifThen (.heroInGame (.ownerOfSlot 0))
+        (.prim (.tapCards (.heroSkipNextEndPhaseUntap (.ownerOfSlot 0)))) .nop }]
+    with status := .full }
+
+/-- Who Blinks First can destroy an installed Aura controlled by a Guardian hero. -/
+def SUP_177_B : CardDef :=
+  { suspenseAura SUP_177_B_meta [.triggered .onLeaveArena false none none {
+      body := .prim (.destroyCards .controller (.destroyAuraOfHeroClass .guardian)) }]
+    with status := .full }
+
 /-- Angelic Attendant awakens a controlled Figment, then goes to its controller's Soul. -/
 def SUP_265_Y : CardDef :=
   { WTR.draftCard SUP_265_Y_meta [] (some {
@@ -1227,7 +1241,7 @@ def supCards : List CardDef :=
   SUP_214, SUP_247, SUP_248, SUP_249, SUP_250, SUP_273, SUP_274, SUP_275, SUP_075_B,
     SUP_036_R, SUP_037_Y, SUP_038_B, SUP_098_R, SUP_099_Y, SUP_100_B,
     SUP_221_R, SUP_222_R, SUP_223_R, SUP_224_R, SUP_225_Y, SUP_226_B,
-    SUP_000_B, SUP_027_R, SUP_028_Y, SUP_029_B, SUP_067_R, SUP_130_R,
+    SUP_000_B, SUP_027_R, SUP_028_Y, SUP_029_B, SUP_067_R, SUP_130_R, SUP_176_B, SUP_177_B,
     SUP_040_R, SUP_041_Y, SUP_042_B,
     SUP_049_R, SUP_050_Y, SUP_051_B,
     SUP_057_R, SUP_058_Y, SUP_059_B,

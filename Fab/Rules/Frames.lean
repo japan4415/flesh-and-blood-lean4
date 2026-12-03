@@ -8425,7 +8425,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       some ({ s with pending := .choosePitchOrder p :: rest }, [])
   | .endTurnCleanup tp :: rest =>
     let s0 := resetAlliesLife s
-    let s1 := untapPlayer s0 tp s0.untapForbidden
+    let s1 := untapPlayer s0 tp (fun id => s0.untapForbidden id || s0.skipsHeroEndPhaseUntap id)
     let s2 := { s1 with
       pools := ∅
       activeReplacements := []

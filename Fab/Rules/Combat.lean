@@ -324,12 +324,6 @@ def linkBoostConditionalKeyword (s : GameState) (link : ChainLink) (kw : Keyword
       | .static_ (some .boostedOnChain) .self_ (.grantKeyword keyword) => keyword == kw
       | _ => false
 
-/-- Installed auras that remain in the arena while serving as an attack source. -/
-def installedAurasOnChain (s : GameState) : List ObjId :=
-  let sources := ((s.combat.map (·.links)).getD []).filterMap (·.attackSource)
-  sources.eraseDups.filter fun id =>
-    (s.zone .combatChain).contains id && (s.characteristics id).any (·.subtypes.contains .aura)
-
 /-- Check live Go Again granted by a face-up source in the attacker's arena. -/
 def attackSourceGrantsGoAgain (s : GameState) (link : ChainLink) : Bool :=
   let source := link.attackSource.or link.attack

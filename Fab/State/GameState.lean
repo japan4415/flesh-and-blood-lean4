@@ -2695,6 +2695,11 @@ def expireEffects (s : GameState) (dur : Duration) : GameState :=
 def isScheduledEffectTurn (s : GameState) (e : ContinuousEffect) : Bool :=
   e.endAfterTurnOf.any fun (p, createdTurn) => s.active == some p && decide (createdTurn < s.turn)
 
+/-- Whether a temporary effect skips this hero's end-phase untap (CR 4.4.4). -/
+def skipsHeroEndPhaseUntap (s : GameState) (id : ObjId) : Bool :=
+  s.activeEffects.any fun effect =>
+    effect.target == .obj id && effect.op == .skipHeroEndPhaseUntap && s.isScheduledEffectTurn effect
+
 /-- Preserve accumulated life changes when a hero's copyable base life changes (CR 2.5.3). -/
 def lifeAfterHeroCopy (s changed : GameState) (player : PlayerId) (hero : ObjId) : Int :=
   let oldBase := (s.copiableObjectFace? hero).bind (·.life)
