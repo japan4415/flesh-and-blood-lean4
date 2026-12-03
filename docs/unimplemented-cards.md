@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **819 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **808 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -452,7 +452,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_007` | SEA007 | Spitfire | `todo` |
 | `SEA_095` | SEA095 | Sealace Sarong | `todo` |
 | `SEA_124` | SEA124 | Sticky Fingers | `todo` |
-| `SEA_247` | SEA247 | Treasure Island | `todo` |
 | `SEA_255` | SEA255 | Burn Bare | `todo` |
 | `AGB_027_B` | AGB027 | Loot the Arsenal | `todo` |
 | `AGB_028_B` | AGB028 | Loot the Hold | `todo` |
@@ -460,17 +459,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_012_R` | SEA012 | Palantir Aeronought | `todo` |
 | `SEA_050_Y` | SEA050 | Chum, Friendly First Mate | `todo` |
 | `SEA_098_R` | SEA098 | Barbed Barrage | `todo` |
-| `SEA_144_B` | SEA144 | Divvy Up | `todo` |
 | `SEA_149_Y` | SEA149 | Not So Fast | `todo` |
-| `SEA_151_Y` | SEA151 | Lost in Transit | `todo` |
-| `SEA_155_R` | SEA155 | Expedition to Azuro Keys | `todo` |
-| `SEA_156_R` | SEA156 | Expedition to Blackwater Strait | `todo` |
-| `SEA_157_R` | SEA157 | Expedition to Dreadfall Reach | `todo` |
-| `SEA_158_R` | SEA158 | Expedition to Horizon's Mantle | `todo` |
-| `SEA_172_R` | SEA172 | Thiev'n Varmints | `todo` |
-| `SEA_173_R` | SEA173 | Chart a Course | `todo` |
-| `SEA_174_Y` | SEA174 | Chart a Course | `todo` |
-| `SEA_175_B` | SEA175 | Chart a Course | `todo` |
 | `SEA_201_R` | SEA201 | Jack Be Nimble | `todo` |
 | `SEA_202_R` | SEA202 | Jack Be Quick | `todo` |
 | `SEA_209_B` | SEA209 | Clap 'Em in Irons | `todo` |

@@ -3126,7 +3126,8 @@ def handArsenalFrames (s : GameState) (player : PlayerId) (source : ObjId)
 /-- Deduplicate the full card names available to a naming effect (CR 8.5.21). -/
 def knownCardNames (s : GameState) : List String :=
   (s.cards.cards.flatMap fun card =>
-    card.front.name :: (card.back.map (·.name)).toList ++ (card.splitRight.map (·.name)).toList)
+    (card.front :: card.back.toList ++ card.splitRight.toList).filterMap fun face =>
+      if face.hasType .macro then none else some face.name)
     |>.filter (fun name => !name.isEmpty)
     |>.eraseDups
 
@@ -4533,6 +4534,30 @@ def preparePermanentControl (s : GameState) (ctrl : PlayerId) (src : ObjId)
         else modes (candidates.map fun id => effect (.raidGold reward (some eligible) gained (some id)))
       | some id => select giving ctrl candidates id (resume true) (resume false) true
 
+/-- Prepare a shared macro counter change and any Gold tokens it awards (TRP A.7). -/
+def resolveTreasureIsland (s : GameState) (ctrl : PlayerId) (src : ObjId)
+    (env : List (VarId × Int)) (instruction : TreasureIslandEffect) : Option TreasureIsland × List Frame :=
+  match s.treasureIsland with
+  | none => (none, [])
+  | some island =>
+    let thief := (s.zone (.player ctrl .hero)).any fun id =>
+      (s.characteristics id).any (·.supertypes.contains (.class_ .thief))
+    let claim (requested : Nat) (reward : Bool) :=
+      let amount := min island.gold requested
+      let frames := if reward && amount > 0 then
+          [Frame.run ctrl src false env [.prim (.createToken .controller ⟨"DYN_243"⟩ amount)]]
+        else []
+      (some { island with gold := island.gold - amount }, frames)
+    let offer (choice : TreasureIslandEffect) :=
+      (some island, [Frame.chooseModal ctrl src false env [.prim (.treasureIsland choice), .nop]])
+    match instruction with
+    | .addGold false => (some { island with gold := island.gold + 1 }, [])
+    | .addGold true => offer (.addGold false)
+    | .claimDamage amount => claim amount true
+    | .divvyUp => claim (if thief then island.gold else (island.gold + 1) / 2) true
+    | .takeOne false => if island.gold == 0 then (some island, []) else offer (.takeOne true)
+    | .takeOne true => claim 1 thief
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -4965,7 +4990,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let follow := banished.toList.map fun id =>
       Frame.run ctrl src false env [.prim (.permitBanishedAction (.declared id) duration rebanish)]
     (after, events, follow)
-  | .banishUntilPowerOrDefeat minimum =>
+  | .banishedCardEffect (.untilPowerOrDefeat minimum) =>
     let (paid, events, found) := banishUntilPower ctrl minimum (s.lifeOf ctrl).toNat s
     let follow := found.toList.map fun card =>
       Frame.run ctrl src false env [.prim (.moveCard (.declared card) .hand .top false)]
@@ -5443,6 +5468,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         defense bonus ++ gold ++ again
     let followUp := if destroyed then [Frame.run ctrl src false env effects] else []
     (after, events, followUp)
+  | .treasureIsland instruction =>
+    let (island, follow) := resolveTreasureIsland s ctrl src env instruction
+    ({ s with treasureIsland := island }, [], follow)
   | .resolveDecay =>
     match livingPermanent? s src with
     | none => (s, [], [])
@@ -7544,6 +7572,9 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     have hm := createTokens_meta ctrl token count s (min count cranked) .permanent counters
     exact ⟨createTokens_wf _ _ _ hwf _ .permanent counters, createTokens_ownerOk _ _ _ hwf hok _ .permanent counters,
       createTokens_physIds _ _ _ hwf _ .permanent counters, hm.1, hm.2⟩
+  | treasureIsland _ =>
+    exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+      List.Perm.refl _, rfl, rfl⟩
   | resolveDecay =>
     unfold execPrim
     dsimp only
@@ -7857,6 +7888,16 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       obtain ⟨hw, ho, hp, hc, hr⟩ := concealCards_inv ids hwf hok
       have hperm : (concealCards s ids).physIds.Perm s.physIds := by rw [hp]
       exact ⟨hw, ho, hperm, hc, hr⟩
+    | untilPowerOrDefeat minimum =>
+      let paid := (banishUntilPower ctrl minimum (s.lifeOf ctrl).toNat s).1
+      obtain ⟨hw, ho, hp, hc, hr⟩ := banishUntilPower_inv ctrl minimum (s.lifeOf ctrl).toNat hwf hok
+      have metadata := checkHeroDefeat_config_rollback paid
+      exact ⟨checkHeroDefeat_wf hw, checkHeroDefeat_ownerOk ho,
+        by
+          change (checkHeroDefeat paid).physIds.Perm s.physIds
+          rw [checkHeroDefeat_physIds]
+          exact hp,
+        metadata.1.trans hc, metadata.2.trans hr⟩
   | concealCloakedEquipment _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | concealPublicCards instruction =>
     cases instruction with
@@ -8175,16 +8216,6 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | prepareBanishedAttackAgainstTalent _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | banishCardToPlay ref _ _ =>
     exact banishManyObjs_inv ctrl false (evalObjRef src ref).toList hwf hok
-  | banishUntilPowerOrDefeat minimum =>
-    let paid := (banishUntilPower ctrl minimum (s.lifeOf ctrl).toNat s).1
-    obtain ⟨hw, ho, hp, hc, hr⟩ := banishUntilPower_inv ctrl minimum (s.lifeOf ctrl).toNat hwf hok
-    have metadata := checkHeroDefeat_config_rollback paid
-    exact ⟨checkHeroDefeat_wf hw, checkHeroDefeat_ownerOk ho,
-      by
-        change (checkHeroDefeat paid).physIds.Perm s.physIds
-        rw [checkHeroDefeat_physIds]
-        exact hp,
-      metadata.1.trans hc, metadata.2.trans hr⟩
   | banishAttackAndDefendingCards _ | banishTopForAttackPower _ =>
     exact banishManyObjs_inv ctrl false _ hwf hok
   | banishAllDefendingCards filter link playable =>
@@ -8739,6 +8770,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | finishTokenEntry _ token count cranked counters _ =>
     have h := createTokens_ttr ctrl token count s (min count cranked) .permanent counters
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | treasureIsland _ => exact ⟨rfl, rfl, id⟩
   | resolveDecay =>
     unfold execPrim
     dsimp only
@@ -9004,6 +9036,12 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | concealAll pref =>
       obtain ⟨ht, htn, hr⟩ := concealCards_ttr (s.zone (.player (evalPlayerRef s ctrl pref) .banished)) s
       exact ⟨ht, htn, fun h => hr.symm.trans h⟩
+    | untilPowerOrDefeat minimum =>
+      let paid := (banishUntilPower ctrl minimum (s.lifeOf ctrl).toNat s).1
+      have settled := banishUntilPower_ttr ctrl minimum (s.lifeOf ctrl).toNat s
+      have defeat := checkHeroDefeat_ttr_core paid
+      exact ⟨defeat.1.trans settled.1, defeat.2.1.trans settled.2.1,
+        fun hn => settled.2.2 ▸ defeat.2.2 hn⟩
   | concealCloakedEquipment _ => exact ⟨rfl, rfl, id⟩
   | concealPublicCards instruction =>
     cases instruction with
@@ -9297,12 +9335,6 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishCardToPlay ref _ _ =>
     have h := banishManyObjs_ttr ctrl false (evalObjRef src ref).toList s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
-  | banishUntilPowerOrDefeat minimum =>
-    let paid := (banishUntilPower ctrl minimum (s.lifeOf ctrl).toNat s).1
-    have settled := banishUntilPower_ttr ctrl minimum (s.lifeOf ctrl).toNat s
-    have defeat := checkHeroDefeat_ttr_core paid
-    exact ⟨defeat.1.trans settled.1, defeat.2.1.trans settled.2.1,
-      fun hn => settled.2.2 ▸ defeat.2.2 hn⟩
   | banishAllDefendingCards filter link playable =>
     have h := banishManyObjs_ttr ctrl false
       ((currentDefendingCards s link).filter fun id =>
@@ -9794,6 +9826,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .chainAttacks, .addPower _ => .chainAttacks
         | .attackingCards filter controllerOnly, .addPower _ =>
           .attackingCards (if controllerOnly then some ctrl else none) filter
+        | .attackOrdinal ordinal, .addPower _ => .attackSubtypeOrdinal ordinal []
         | .attackSubtypeOrdinal ordinal subtypes, .addPower _ => .attackSubtypeOrdinal ordinal subtypes
         | .liveAttacks filter only, .addPower _
         | .liveAttacks filter only, .grantKeyword _ => .liveAttacks filter only

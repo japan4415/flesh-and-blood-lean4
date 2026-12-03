@@ -295,6 +295,14 @@ structure Sharpening where
   wasSword : Bool
 deriving DecidableEq, Repr
 
+/-- Shared Treasure Island macro, outside every player's card objects (CR 1.5). -/
+structure TreasureIsland where
+  /-- Reserved identity used only as the source of triggered layers. -/
+  source : ObjId
+  /-- Gold counters currently on the shared macro. -/
+  gold : Nat := 0
+deriving DecidableEq, Repr
+
 /-- Snapshot of mutable board state saved at the start of playing a card so illegal or unpayable
 plays roll back cleanly to the exact pre-play state (CR 5.1.1). -/
 structure BoardSnapshot where
@@ -418,6 +426,8 @@ structure BoardSnapshot where
   objectsCreatedThisTurn : List (PlayerId × CardId) := []
   /-- Token identities controlled by each player at any point this turn. -/
   tokensControlledThisTurn : List (PlayerId × CardId) := []
+  /-- The shared High Seas macro and its visible gold counters, when in use. -/
+  treasureIsland : Option TreasureIsland := none
   /-- Public supertypes of cards when their announced play completed this turn. -/
   supertypesPlayedThisTurn : List (PlayerId × Supertype) := []
   /-- Paid non-attack action card layers by controller and effective supertype. -/
@@ -612,6 +622,8 @@ structure GameState where
   objectsCreatedThisTurn : List (PlayerId × CardId) := []
   /-- Token identities controlled by each player at any point this turn. -/
   tokensControlledThisTurn : List (PlayerId × CardId) := []
+  /-- The shared High Seas macro and its visible gold counters, when in use. -/
+  treasureIsland : Option TreasureIsland := none
   /-- Public supertypes of cards when their announced play completed this turn. -/
   supertypesPlayedThisTurn : List (PlayerId × Supertype) := []
   /-- Paid non-attack action card layers by controller and effective supertype. -/
@@ -1166,6 +1178,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     auraActivityThisTurn := s.auraActivityThisTurn
     objectsCreatedThisTurn := s.objectsCreatedThisTurn
     tokensControlledThisTurn := s.tokensControlledThisTurn
+    treasureIsland := s.treasureIsland
     supertypesPlayedThisTurn := s.supertypesPlayedThisTurn
     nonAttackActionSupertypesThisTurn := s.nonAttackActionSupertypesThisTurn
     cardColorsPlayedThisTurn := s.cardColorsPlayedThisTurn
@@ -1256,6 +1269,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     auraActivityThisTurn := snap.auraActivityThisTurn
     objectsCreatedThisTurn := snap.objectsCreatedThisTurn
     tokensControlledThisTurn := snap.tokensControlledThisTurn
+    treasureIsland := snap.treasureIsland
     supertypesPlayedThisTurn := snap.supertypesPlayedThisTurn
     nonAttackActionSupertypesThisTurn := snap.nonAttackActionSupertypesThisTurn
     cardColorsPlayedThisTurn := snap.cardColorsPlayedThisTurn

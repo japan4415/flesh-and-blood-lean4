@@ -950,7 +950,7 @@ inductive BanishedCardBonus where
   | goAgain
 deriving DecidableEq, Repr
 
-/-- Instructions that inspect or modify cards already in the banished zone. -/
+/-- Instructions that banish cards or modify cards already in banishment. -/
 inductive BanishedCardEffect where
   /-- Turn face-up cards in the indicated hero's banished zone face down. -/
   | concealAll (player : PlayerRef)
@@ -962,6 +962,8 @@ inductive BanishedCardEffect where
   | allowZonePlay (owner : PlayerId) (filter : CardFilter)
   /-- Banish a hero's top card, then inspect their hand for another card of that color. -/
   | matchDeckTopInHand (owner : PlayerRef)
+  /-- Banish cards and lose life until the power threshold is met or the hero is defeated. -/
+  | untilPowerOrDefeat (minimum : Int)
 deriving DecidableEq, Repr
 
 /-- The deck cards that an instruction banishes and makes playable. -/
@@ -1050,8 +1052,22 @@ inductive GraveyardPlayBanish where
   | choose (owner : PlayerRef) (filter : CardFilter) (duration : Duration)
 deriving DecidableEq, Repr
 
+/-- Mutations and rewards that explicitly refer to the shared Treasure Island macro. -/
+inductive TreasureIslandEffect where
+  /-- Add a gold counter, optionally chosen by the instruction's controller. -/
+  | addGold (optional : Bool := false)
+  /-- Remove up to this much gold and award that many Gold tokens. -/
+  | claimDamage (amount : Nat)
+  /-- Take half, rounded up, or take all the gold when the controller is a Thief. -/
+  | divvyUp
+  /-- The controller may remove one counter. Only a Thief earns a Gold token. -/
+  | takeOne (accepted : Bool := false)
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
+  /-- Put or remove gold counters on the shared macro if it is in play. -/
+  | treasureIsland (instruction : TreasureIslandEffect)
   /-- Reveal one card from a deck and perform the specified follow-up. -/
   | revealDeckTop (effect : DeckTopRevealEffect)
   /-- Carry out an instruction involving a card in arsenal or entering the arsenal. -/
@@ -1583,11 +1599,13 @@ inductive Prim where
   | permitBanishedAction (card : ObjRef) (duration : Duration := .thisTurn) (rebanishOnGraveyard : Bool := false)
   /-- Banish the chosen card face up and allow play of the resulting object this turn. -/
   | banishCardToPlay (card : ObjRef) (duration : Duration := .thisTurn) (rebanishOnGraveyard : Bool := false)
-  /-- Repeatedly banish the deck's top card and lose one life until a card meets the power threshold. -/
-  | banishUntilPowerOrDefeat (minimum : Int)
 deriving DecidableEq, Repr
 
 namespace Prim
+
+/-- Banish cards and lose life until the power threshold is met or the hero is defeated. -/
+abbrev banishUntilPowerOrDefeat (minimum : Int) : Prim :=
+  .banishedCardEffect (.untilPowerOrDefeat minimum)
 
 /-- Choose a matching card from your graveyard that can be played as an instant after banishment. -/
 abbrev banishGraveyardToPlayAsInstant (filter : CardFilter) : Prim :=

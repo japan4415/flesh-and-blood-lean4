@@ -61,6 +61,8 @@ structure GameConfig where
   banList : FormatBanList := .empty
   /-- Unique cards with an official basic, common, or rare printing for Silver Age. -/
   silverAgeEligible : List (String × Option Nat) := []
+  /-- Product used for a limited event, including Blitz preconstructed decks (TRP A.7). -/
+  limitedSet : Option SetCode := none
 deriving DecidableEq, Repr
 
 /-- Standard 1v1 Classic Constructed configuration. -/
