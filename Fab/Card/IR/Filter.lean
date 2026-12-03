@@ -225,6 +225,8 @@ inductive TargetKind where
   | anyAttack
   /-- An attack on any open combat-chain link or on the stack. -/
   | attackOnChainOrQueue
+  /-- An attack on the chain or stack matching an attack filter, or made by a source matching a source filter. -/
+  | attackMatching (filters sourceFilters : List CardFilter)
   /-- An attack on the combat chain or stack whose current power exceeds its base power. -/
   | attackAboveBasePower
   /-- The attacking card on the active link, including a weapon used as an attack-source (CR 7.2.2b). -/

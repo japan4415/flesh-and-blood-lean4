@@ -906,10 +906,42 @@ def DTD_228_B : CardDef :=
         (.prim (.preventNextDamage .controller (.const 3) .thisTurn)) .nop })
     with status := .full }
 
+/-- Shaden Death Hydra deals less damage to its controller for each public Blood Debt card in banishment. -/
+def DTD_108_Y : CardDef :=
+  { WTR.draftCard DTD_108_Y_meta [.triggered .onAttack false none none {
+      body := .prim (.dealDamage .generic .controller (.subtractBanishedWithKeyword 13 .bloodDebt)) } ]
+    with status := .full }
+
+/-- Lost in Thought finds an attack in the chosen hero's hand and gives that hero a Ponder. -/
+def DTD_219_R : CardDef :=
+  { WTR.draftCard DTD_219_R_meta [] (some {
+    targets := [{ kind := .hero }]
+    body := .prim (.inspectAndBottomHandCard (.ownerOfSlot 0) .attackAction (.revealForToken DYN.DYN_244.id)) })
+    with status := .full }
+
+/-- Luminaris gives one Angel attack or Herald attack action card Go Again. -/
+def DTD_003 : CardDef :=
+  let angel : CardFilter := { subtypes := [.angel] }
+  let herald : CardFilter := { CardFilter.attackAction with nameContains := some "Herald" }
+  { WTR.draftCard DTD_003_meta [
+    .activated .instant true { resources := 2 } [] none false {
+      targets := [{ kind := .attackMatching [herald] [angel] }]
+      body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink } ] with status := .full }
+
+/-- Empyrean Rapture discounts the first hero activation after a Herald enters Soul and can gain Ward. -/
+def DTD_004 : CardDef :=
+  { WTR.draftCard DTD_004_meta [
+    .static_ none .self_ (.discountFirstHeroActivationAfterSoulEntry "Herald" 2),
+    .activated .instant true { resources := 1 } [] none false {
+      body := .grant .self_ (.grantKeyword (.ward 1)) .thisTurn } ] with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  DTD_108_Y,
+  DTD_219_R,
   DTD_001, DTD_002, DTD_005_Y, DTD_006_Y, DTD_007_Y, DTD_008_Y,
   DTD_009_Y, DTD_010_Y, DTD_011_Y, DTD_012_Y,
+  DTD_003, DTD_004,
   DTD_075, DTD_076, DTD_077, DTD_078, DTD_136,
   DTD_053_Y, DTD_210, DTD_217,
   DTD_060_R, DTD_061_Y, DTD_062_B,

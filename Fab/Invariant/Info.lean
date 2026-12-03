@@ -318,6 +318,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   cardsEnteredSoulThisTurn : s1.cardsEnteredSoulThisTurn = s2.cardsEnteredSoulThisTurn
   /-- Public colors known to have entered each hero's soul agree. -/
   colorsEnteredSoulThisTurn : s1.colorsEnteredSoulThisTurn = s2.colorsEnteredSoulThisTurn
+  /-- Public Soul entry names agree. -/
+  soulEntryNamesThisTurn : s1.soulEntryNamesThisTurn = s2.soulEntryNamesThisTurn
   /-- Colors of face-up cards entering a graveyard are public. -/
   colorsEnteredGraveyardThisTurn : s1.colorsEnteredGraveyardThisTurn = s2.colorsEnteredGraveyardThisTurn
   /-- The first paid Watery Grave play from a player's graveyard is public history. -/
@@ -415,6 +417,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   tournament : s1.tournament = s2.tournament
   /-- Same public history of this turn's limited activations. -/
   activatedThisTurn : s1.activatedThisTurn = s2.activatedThisTurn
+  /-- Public hero activation history agrees. -/
+  heroAbilityActivatedThisTurn : s1.heroAbilityActivatedThisTurn = s2.heroAbilityActivatedThisTurn
   /-- Extra bow activations are public along with their grants. -/
   extraBowActivationsUsed : s1.extraBowActivationsUsed = s2.extraBowActivationsUsed
   /-- Same active continuous effects. -/
@@ -1563,7 +1567,11 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have hdiscardCount (filter : CardFilter) :
         countMatchingInZone s1 p .hand filter = countMatchingInZone s2 p .hand filter := by
       simp only [countMatchingInZone, zoneOfRef, hh, hfaces] <;> rfl
-    simp only [hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hturn, hsurcharge, hdestruction, hgraveTarget,
+    have hdiscount : firstHeroActivationDiscount s1 p id = firstHeroActivationDiscount s2 p id := by
+      simp only [firstHeroActivationDiscount, h.active, h.heroAbilityActivatedThisTurn, h.soulEntryNamesThisTurn,
+        h.characteristics_eq, h.arenaContents_eq, hobjects, hfaces]
+    simp only [hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hdiscount, hturn, hsurcharge,
+      hdestruction, hgraveTarget,
       h.combatResponseRestricted, canActivateDefenseReaction, h.combat, hdiscardCount,
       h.visibleZones (.player p .soul) rfl,
       hhero, htaps, htappedChoices, hattackOwner, hcures, htokens, hcrank, h.cards, hsubcards, hprepared,
@@ -1935,7 +1943,8 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       physicalDamageParticipantsThisTurn := rfl,
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
       tournament := rfl, chargedThisTurn := rfl, fusedTalentsThisTurn := rfl,
-      activatedThisTurn := rfl, extraBowActivationsUsed := rfl, activeEffects := rfl,
+      activatedThisTurn := rfl, heroAbilityActivatedThisTurn := rfl, extraBowActivationsUsed := rfl,
+      activeEffects := rfl,
       boostsThisTurn := rfl, boostCardsPlayedThisTurn := rfl, crankedThisTurn := rfl, crankEventsThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
@@ -1967,7 +1976,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
         unfold GameState.discardedCardForPlay GameState.reorder
         rw [GameState.zone_setZone_ne s (show Zone.stack ≠ .player q .deck from by intro he; cases he) l] <;> rfl,
       cardsEnteredBanishedThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
-      colorsEnteredSoulThisTurn := rfl, colorsEnteredGraveyardThisTurn := rfl,
+      colorsEnteredSoulThisTurn := rfl, soulEntryNamesThisTurn := rfl, colorsEnteredGraveyardThisTurn := rfl,
       playedWateryGraveFromGraveyardThisTurn := rfl, alliesEnteredGraveyardThisTurn := rfl,
       instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
       dieResultsThisTurn := rfl,
@@ -2050,7 +2059,8 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       physicalDamageParticipantsThisTurn := rfl,
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
       tournament := rfl, chargedThisTurn := rfl, fusedTalentsThisTurn := rfl,
-      activatedThisTurn := rfl, extraBowActivationsUsed := rfl, activeEffects := rfl,
+      activatedThisTurn := rfl, heroAbilityActivatedThisTurn := rfl, extraBowActivationsUsed := rfl,
+      activeEffects := rfl,
       boostsThisTurn := rfl, boostCardsPlayedThisTurn := rfl, crankedThisTurn := rfl, crankEventsThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
@@ -2082,7 +2092,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
         unfold GameState.discardedCardForPlay
         rw [GameState.zone_setZone_ne s (show Zone.stack ≠ .player q .hand from by intro he; cases he) l] <;> rfl,
       cardsEnteredBanishedThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
-      colorsEnteredSoulThisTurn := rfl, colorsEnteredGraveyardThisTurn := rfl,
+      colorsEnteredSoulThisTurn := rfl, soulEntryNamesThisTurn := rfl, colorsEnteredGraveyardThisTurn := rfl,
       playedWateryGraveFromGraveyardThisTurn := rfl, alliesEnteredGraveyardThisTurn := rfl,
       instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
       dieResultsThisTurn := rfl,

@@ -1028,10 +1028,20 @@ inductive CardDestruction where
   | weakenEquipment (amount : Nat)
 deriving DecidableEq, Repr
 
+/-- Follow-up to choosing a card from an inspected hand for the bottom of its owner's deck. -/
+inductive HandBottomReward where
+  /-- The hand's owner draws a card even if their hand was empty. -/
+  | draw
+  /-- Reveal the selected card, then its owner creates the token after it moves. -/
+  | revealForToken (token : CardId)
+deriving DecidableEq, Repr
+
 /-- Source of a card chosen for the bottom of its owner's deck. -/
 inductive DeckBottomSource where
   /-- Choose from the arsenal, optionally using its owner as the chooser. -/
   | arsenal (ownerChooses : Bool := false)
+  /-- Choose an arsenal card, then draw and create the token if it is put on deck bottom. -/
+  | arsenalForDrawAndToken (token : CardId)
   /-- The player chooses a permanent they control matching the filter. -/
   | permanent (filter : CardFilter)
 deriving DecidableEq, Repr
@@ -1376,7 +1386,7 @@ inductive Prim where
   /-- Privately inspect the given hand and choose a matching card for its owner to discard. -/
   | inspectAndDiscardFromHand (owner : PlayerRef) (filter : CardFilter) (drawForChooser : Bool := false)
   /-- Look at this hero's hand and put one card on the bottom of their deck. They then draw a card. -/
-  | inspectAndBottomHandCardThenDraw (owner : PlayerRef)
+  | inspectAndBottomHandCard (owner : PlayerRef) (filter : CardFilter) (reward : HandBottomReward)
   /-- The controller chooses a card to move from hand to soul and receives matching rewards. -/
   | putHandCardIntoSoul (optional : Bool) (reward : SoulEntryReward)
   /-- Discard a previously selected object still in the indicated owner's hand. -/
@@ -1701,6 +1711,10 @@ abbrev dealArcaneDamageToOpponents (amount : Nat) (includeController : Bool := f
 /-- Destroy a hero's arsenal and optionally create a token for each destroyed card. -/
 abbrev destroyArsenal (p : PlayerRef) (tokenPerCard : Option CardId := none) : Prim :=
   .destroyCards p (.arsenal tokenPerCard)
+
+/-- Inspect a hand, put a card on deck bottom, and have its owner draw. -/
+abbrev inspectAndBottomHandCardThenDraw (player : PlayerRef) : Prim :=
+  .inspectAndBottomHandCard player .any .draw
 
 /-- The effect controller chooses an arsenal card of this hero to put on the bottom. -/
 abbrev putArsenalOnDeckBottom (p : PlayerRef) : Prim :=
@@ -2158,6 +2172,8 @@ inductive ContinuousMod where
   | firstAttackActionOfSupertypePower (supertype : Supertype) (amount : Int)
   /-- Discount the first card with a positive cost property played each turn. -/
   | discountFirstCardWithPositiveCost (amount : Nat)
+  /-- Discount the first hero ability on the owner's turn after a card with this name phrase entered their Soul. -/
+  | discountFirstHeroActivationAfterSoulEntry (namePhrase : String) (amount : Nat)
   /-- Non-attack action cards cannot have Go Again while this permanent is in the arena. -/
   | denyNonAttackActionGoAgain
   /-- Attacks this Affliction's controller controls cannot gain Go Again. -/
@@ -2336,6 +2352,8 @@ where
     if index == slot then some (.revealHandThenMove (.seated hero) filter destination) else none
   | .lookAtDeckTop (.ownerOfSlot index) mode =>
     if index == slot then some (.lookAtDeckTop (.seated hero) mode) else none
+  | .inspectAndBottomHandCard (.ownerOfSlot index) filter reward =>
+    if index == slot then some (.inspectAndBottomHandCard (.seated hero) filter reward) else none
   | .lookAtHand (.ownerOfSlot index) =>
     if index == slot then some (.lookAtHand (.seated hero)) else none
   | .intimidate (.ownerOfSlot index) =>

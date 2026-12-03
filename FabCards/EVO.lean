@@ -972,8 +972,19 @@ def EVO_235 : CardDef :=
       body := .grant (.obj (.slot 0)) (.addDefense (.const (-1))) .thisCombatChain } ]
     with status := .full }
 
+/-- Symbiosis Shot spends steam to attack and gains steam from controlled Mechanologist item entries. -/
+def EVO_003 : CardDef :=
+  let item : CardFilter := { supertypes := [.class_ .mechanologist], subtypes := [.item] }
+  let add := Effect.prim (.addCounter .self_ .steam (.const 1))
+  { WTR.draftCard EVO_003_meta [
+    .activated .action false { actionPoints := 1 } [{ cost := .removeCounters .steam 1 }]
+      none false { body := .prim .weaponAttack },
+    .triggered (.onControlledPermanentEnters item) false none none {
+      body := .ifThen (.sourceCounterLt .steam 6) (.may add .nop) .nop } ] with status := .full }
+
 /-- Behavior overrides for the generated EVO metadata. -/
 def overrides : List CardDef := [
+  EVO_003,
   EVO_235,
   EVO_246_R,
   EVO_034_Y, EVO_035_Y, EVO_036_Y, EVO_037_Y, EVO_046_Y, EVO_047_Y, EVO_048_Y, EVO_049_Y,
