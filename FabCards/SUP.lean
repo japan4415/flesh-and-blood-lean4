@@ -1100,10 +1100,23 @@ def SUP_009 : CardDef := { pleiades SUP_009_meta with status := .full }
 /-- Pleiades. -/
 def SUP_010 : CardDef := { pleiades SUP_010_meta with status := .full }
 
+/-- Unwavering Resolve gains power with an empty deck and Go Again against three defenders. -/
+def SUP_218_R : CardDef :=
+  { WTR.draftCard SUP_218_R_meta [
+    .static_ (some (.zoneEmpty .controller .deck)) .self_ (.addPower (.const 4)),
+    .static_ (some (.defendedByCardCountGe 3)) .self_ (.grantKeyword .goAgain) ] with status := .full }
+
+/-- Beat the Same Drum repeats each token type its caster controlled earlier in this turn. -/
+def SUP_219_B : CardDef :=
+  let tokens := [HVY.HVY_240.id, SUP_239.id, TCC.TCC_105.id, SUP_241.id, TCC.TCC_107.id]
+  let create := tokens.map fun id =>
+    Effect.ifThen (.controlledTokenThisTurn id) (.prim (.createToken .controller id 1)) .nop
+  { WTR.draftCard SUP_219_B_meta [] (some { body := .seqL create }) with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
-  SUP_001, SUP_002, SUP_009, SUP_010,
+  SUP_001, SUP_002, SUP_009, SUP_010, SUP_218_R, SUP_219_B,
   SUP_096_B, SUP_139_B, SUP_211, SUP_252_Y,
   SUP_265_Y,
   SUP_260_R,

@@ -76,7 +76,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .allMatching p _ => p.wfBool numSlots
   | .allMatchingCards _ | .allOpposingMatchingCards _ => true
   | .allOwnedMatchingCards p _ => p.wfBool numSlots
-  | .arenaObjectsOfType p _ => p.wfBool numSlots
+  | .arenaObjectsOfType p _ _ => p.wfBool numSlots
   | .hero p | .player p => p.wfBool numSlots
   | .firstActionNextTurn p => p.wfBool numSlots
   | .firstAttackNextTurn p | .firstAttackActionNextTurn p => p.wfBool numSlots
@@ -495,7 +495,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .loseAllAbilities | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations
   | .extraBowInstantActivation | .extraArsenalWithFaceUpCard => true
   | .extraBowActivations count => decide (0 < count)
-  | .cantGainGoAgain | .cantGainAttackActionPower | .cantGainOwnOrReactionPower
+  | .cantGainGoAgain | .cantGainAttackActionPower | .cantGainOwnOrReactionPower | .forbidOpponentWeaponAttacks
   | .prohibitAttackActionBasePowerLE _
   | .limitActions _ | .limitNonAttackActionCards _ | .limitEachActionCardKind _ | .cantPitchColor _ => true
   | .cantDrawCards | .cantGainLife | .preventLifeGain _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantPlayFromBanished

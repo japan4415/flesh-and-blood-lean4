@@ -217,6 +217,8 @@ inductive EffectOp where
   | cantGainAttackActionPower
   /-- Stage 8: forbid gains from the affected object's own effects or Attack Reaction cards. -/
   | cantGainOwnOrReactionPower
+  /-- Stage 6: prevent the designated player's opponents from announcing weapon attacks. -/
+  | forbidOpponentWeaponAttacks
   /-- Restrict the affected player from playing attack actions up to a base power limit. -/
   | prohibitAttackActionBasePowerLE (limit : Int)
   /-- The affected player can pay for this many more actions. -/
@@ -351,7 +353,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addType _ | .addSubtype _ | .setSubtypes _ => .stage4TypeSubtype
   | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ => .stage5Supertype
   | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources | .loseKeyword _ | .loseAllAbilities
-  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _
+  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _ | .forbidOpponentWeaponAttacks
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _
@@ -376,7 +378,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .extraBowInstantActivation | .extraBowActivations _ => .add
   | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .freeze | .cantGainAttackActionPower
   | .denyAttackKeyword _
-  | .cantGainOwnOrReactionPower
+  | .cantGainOwnOrReactionPower | .forbidOpponentWeaponAttacks
   | .prohibitAttackActionBasePowerLE _ | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
@@ -435,7 +437,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
   | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _
-  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _
+  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _ | .forbidOpponentWeaponAttacks
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantReceiveOpposingTokens

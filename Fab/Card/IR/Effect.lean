@@ -556,8 +556,8 @@ inductive ModScope where
   | allOpposingMatchingCards (f : CardFilter)
   /-- Cards owned by a given player, regardless of their current controller. -/
   | allOwnedMatchingCards (p : PlayerRef) (f : CardFilter)
-  /-- All arena objects of the given type controlled by player `p` when the effect is generated. -/
-  | arenaObjectsOfType (p : PlayerRef) (kind : CardType)
+  /-- All arena objects of the given type and optional subtype controlled by `p` at resolution. -/
+  | arenaObjectsOfType (p : PlayerRef) (kind : CardType) (subtype : Option Subtype := none)
   /-- Player `p`'s hero (Helm of Isen's Peak, Crush Confidence). -/
   | hero (p : PlayerRef)
   /-- Player `p` directly, for restrictions on their choices. -/
@@ -2188,6 +2188,8 @@ inductive ContinuousMod where
   | cantGainAttackActionPower
   /-- Attack actions cannot gain power from themselves or from Attack Reaction cards. -/
   | cantGainOwnOrReactionPower
+  /-- Opponents of the specified player cannot initiate a weapon attack. -/
+  | forbidOpponentWeaponAttacks
   /-- The affected player cannot play cards from their banished zone. -/
   | cantPlayFromBanished
   /-- The affected player cannot play attack action cards with this much base power or less. -/

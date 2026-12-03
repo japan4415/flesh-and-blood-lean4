@@ -546,6 +546,8 @@ inductive Condition where
   | defendedFromHandThisLink
   /-- Current attack is defended by fewer than `n` non-equipment cards (Barraging Beatdown/Brawnhide). -/
   | defendedByFewerNonEquip (n : Nat)
+  /-- The source attack is defended by at least this many cards, including equipment. -/
+  | defendedByCardCountGe (minimum : Nat)
   /-- The source is an attack that is currently defended by at least one card. -/
   | defendedByAnyCard
   /-- The source attack is currently defended by at least one action card. -/

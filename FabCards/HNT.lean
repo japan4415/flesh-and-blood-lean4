@@ -1157,10 +1157,15 @@ def HNT_148 : CardDef :=
           .grant (.player .controller) (.onlyPlayWithSupertype (.talent .draconic)) .thisTurn ] } ]
     with status := .full }
 
+/-- Kabuto of Imperial Authority prohibits opponents from starting weapon attacks once it defends. -/
+def HNT_115 : CardDef :=
+  { WTR.draftCard HNT_115_meta [.triggered .onDefend false none none {
+    body := .grant (.player .controller) .forbidOpponentWeaponAttacks .thisTurn }] with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
   HNT_000_B, HNT_144, HNT_145, HNT_146, HNT_147, HNT_148,
-  HNT_098, HNT_099, HNT_168,
+  HNT_098, HNT_099, HNT_115, HNT_168,
   HNT_261,
   HNT_051_R,
   HNT_013_B,

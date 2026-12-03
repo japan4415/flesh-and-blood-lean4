@@ -975,10 +975,17 @@ def OMN_149_R : CardDef :=
         (.may (.discardChosen .controller instant instant reward .nop) .nop) .nop }]
     with status := .full }
 
+/-- A Bit off the Side grants each controlled Axe a discard trigger for the turn. -/
+def OMN_243_R : CardDef :=
+  let axes := ModScope.arenaObjectsOfType .controller .weapon (some .axe)
+  let discard := Effect.prim (.discardChoice .defendingHero .any (.const 1))
+  { WTR.draftCard OMN_243_R_meta [] (some {
+    body := .grant axes (.grantTrigger .onHitHero none discard) .thisTurn }) with status := .full }
+
 /-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
-  OMN_149_R,
+  OMN_149_R, OMN_243_R,
     OMN_159_R, OMN_190_R, OMN_191_Y, OMN_192_B,
     OMN_088_R, OMN_089_Y, OMN_090_B,
     OMN_065_R, OMN_066_Y, OMN_067_B, OMN_112_R, OMN_113_Y, OMN_114_B,

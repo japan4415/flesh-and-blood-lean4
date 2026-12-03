@@ -620,6 +620,9 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .defendedByMatching filter =>
     s.combat.any fun chain => chain.links.any fun link =>
       (link.attack == some src || link.attackSource == some src) && linkDefendedByMatching s link filter
+  | .defendedByCardCountGe minimum =>
+    s.combat.any fun chain => chain.links.any fun link =>
+      link.attack == some src && minimum ≤ link.defending.countP (s.zone .combatChain).contains
   | .defendedByFewerNonEquip n =>
     match s.combat.bind CombatChain.activeLink? with
     | some cur => decide (nonEquipmentDefenderCount s cur < n)
@@ -10268,6 +10271,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       match mod with
       | .addPower d => some (.addPower (evalNumExpr s ctrl env d (some src)))
       | .cantGainOwnOrReactionPower => some .cantGainOwnOrReactionPower
+      | .forbidOpponentWeaponAttacks => some .forbidOpponentWeaponAttacks
       | .addPowerWithKeyword keyword amount =>
         match scope with
         | .nextAttacks _ _ => some (.grantAttackAbility (.static_ none .self_ (.addPowerWithKeyword keyword amount)))
@@ -10365,7 +10369,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           if dur == .thisCombatChain && trigger == .onChainClose then
             some (.grantAttackAbility ability)
           else none
-        | .nextAttack _ | .nextCardPlayed _ | .paidAttack _ | .allAttacks _ | .allMatching _ _ | .obj (.declared _) =>
+        | .nextAttack _ | .nextCardPlayed _ | .paidAttack _ | .allAttacks _ | .allMatching _ _
+        | .arenaObjectsOfType _ _ _ | .obj (.declared _) =>
           some (.grantAttackAbility ability)
         | .obj (.slot 0) =>
           weaponTarget.map (fun _ => .grantAttackAbility ability)
@@ -10453,7 +10458,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .addCostRes _
         | .player player, .discountPlayAttackingInfectedHero _ _
         | .player player, .discountNextAttackTargetingHeroName _ _
-        | .player player, .onlyPlayFromArsenal | .player player, .onlyPlayWithSupertype _ => .player (evalPlayerRef s ctrl player)
+        | .player player, .onlyPlayFromArsenal | .player player, .onlyPlayWithSupertype _
+        | .player player, .forbidOpponentWeaponAttacks => .player (evalPlayerRef s ctrl player)
         | .obj ref, .denyArcaneDamageIncreases =>
           (evalObjRef src ref).map EffectTarget.playTrackedCard |>.getD (.objects [])
         | .player player, .addToNextEphemeralCreation _ | .player player, .extraNextSharpen _
@@ -10506,12 +10512,13 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           (weaponTarget.map EffectTarget.nextWeaponAttack).getD (.objects [])
         | .nextSourceWeaponAttack, .grantKeyword _ => .nextWeaponAttack src
         | .triggerAttackSource, _ => .objects []
-        | .arenaObjectsOfType player kind, _ =>
+        | .arenaObjectsOfType player kind subtype, _ =>
           let affected := evalPlayerRef s ctrl player
           let arena := (allZones s.playerCount).filter Zone.isArena
           .objects ((arena.flatMap s.zone).filter fun id =>
             (s.obj? id).any (fun obj => !obj.faceDown) &&
-            (s.characteristics id).any (fun c => c.controller == affected && c.types.contains kind))
+            (s.characteristics id).any (fun c =>
+              c.controller == affected && c.types.contains kind && subtype.all c.subtypes.contains))
         | _, _ => .matching (ctrl := some ctrl)
       let eff : ContinuousEffect :=
         { id := s.nextTimestamp
