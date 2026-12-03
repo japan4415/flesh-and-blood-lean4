@@ -645,6 +645,7 @@ import FabTest.WarmongersDiplomacy
 import FabTest.SoulbondResolve
 import FabTest.CombustionPoint
 import FabTest.DoubleStrike
+import FabTest.MarkedHeroContracts
 
 /-!
 # FabTest

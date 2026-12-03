@@ -2928,15 +2928,20 @@ def contractBanishTriggers (before after : GameState) : Event → List (PendingT
       | _ => false
   | _ => []
 
+/-- Evaluate hit Contracts before the hit removes a mark from its recipient. -/
+def contractHeroHitTriggers (s : GameState) (attacker defender : PlayerId) : List (PendingTrigger × Bool) :=
+  activeAttackContractTriggers s attacker fun _ trigger =>
+    match trigger with
+    | .onCompleteHitContract .infected => s.isInfected defender
+    | .onCompleteHitContract (.hasSupertype supertype) =>
+      (s.zone (.player defender .hero)).any fun hero =>
+        (s.characteristics hero).any (·.supertypes.contains supertype)
+    | .onCompleteHitContract (.markedHeroNamed name) => s.markedPlayers.contains defender && heroNamed s defender name
+    | _ => false
+
 /-- A hit can fulfill a Contract carried by any of the attacker's active attacking cards. -/
 def contractHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigger × Bool) :=
-  activeAttackContractTriggers s link.attacker fun _ trigger =>
-    match trigger with
-    | .onCompleteHitContract .infected => link.targetsHero && s.isInfected link.defender
-    | .onCompleteHitContract (.hasSupertype supertype) =>
-      link.targetsHero && (s.zone (.player link.defender .hero)).any fun hero =>
-        (s.characteristics hero).any (·.supertypes.contains supertype)
-    | _ => false
+  if link.targetsHero then contractHeroHitTriggers s link.attacker link.defender else []
 
 /-- A disease creation may complete each matching Contract for its actual creator. -/
 def contractCreationTriggers (before : GameState) (event : Event) : List (PendingTrigger × Bool) :=
@@ -3600,8 +3605,11 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     objectsCreatedThisTurn := creations.2
     tokensControlledThisTurn := tokenControlHistory s events }
   let (names, copied) := firstDiseaseDestructionTriggers prior s events
-  let completions := events.flatMap fun event =>
-    contractBanishTriggers prior s event ++ contractCreationTriggers prior event
+  let suppressed := (s.combat.bind CombatChain.activeLink?).any (·.hitTriggersSuppressed)
+  let completions := events.flatMap fun
+    | .flickedDaggerHit controller target _ =>
+      if s.result.isSome || suppressed then [] else contractHeroHitTriggers prior controller target
+    | event => contractBanishTriggers prior s event ++ contractCreationTriggers prior event
   let deaths := if events.isEmpty then []
     else (before.map (fun prior => allyDeathTriggers prior s)).getD []
   let hitTriggers : Event → List (PendingTrigger × Bool)
@@ -3611,7 +3619,6 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       | some link => heroHitOnSourceLinkTriggers s link attacker target
       | none => []
     | _ => []
-  let suppressed := (s.combat.bind CombatChain.activeLink?).any (·.hitTriggersSuppressed)
   let observed := consumeSuppressedTriggerUses observed suppressed (events.flatMap hitTriggers)
   let reveals := compoundRevealTriggers prior events
   let draws := compoundDrawTriggers prior events drawFromActionCard
