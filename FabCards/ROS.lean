@@ -936,8 +936,15 @@ def ROS_153_Y : CardDef := { arcaneCussing ROS_153_Y_meta 2 with status := .full
 /-- Arcane Cussing, blue. -/
 def ROS_154_B : CardDef := { arcaneCussing ROS_154_B_meta 1 with status := .full }
 
+/-- Channel Lightning Valley draws after the controller first damages an opposing hero. -/
+def ROS_077_Y : CardDef :=
+  { WTR.draftCard ROS_077_Y_meta [
+    .triggered .onFirstDamageToOpposingHeroThisTurn false none none { body := .prim (.draw .controller (.const 1)) },
+    ELE.channelMaintenance (.talent .lightning) ] with status := .full }
+
 /-- Behavior overrides for the generated ROS metadata. -/
 def overrides : List CardDef := [
+  ROS_077_Y,
   ROS_127_R, ROS_128_Y, ROS_129_B, ROS_152_R, ROS_153_Y, ROS_154_B,
   ROS_252_R,
   ROS_120_R, ROS_169_B, ROS_220_R, ROS_221_R, ROS_222_R,

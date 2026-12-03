@@ -937,8 +937,26 @@ def HNT_191_R : CardDef := { defendToMark HNT_191_R_meta (.attackKeyword .goAgai
 /-- Den of the Spider reacts to an attack with power above its base. -/
 def HNT_214_R : CardDef := { defendToMark HNT_214_R_meta .attackAboveBasePower with status := .full }
 
+/-- Prevent one point from each of the next three damage events this turn. -/
+def threeSmallShields : Effect :=
+  .prim (.preventNextDamage .controller (.const 3) .thisTurn (maximumPerEvent := some 1))
+
+/-- Shelter from the Storm can be discarded from hand to set up its three shields. -/
+def HNT_222_R : CardDef :=
+  { WTR.draftCard HNT_222_R_meta [.discardFromHand { body := threeSmallShields }] with status := .full }
+
+/-- Calming Breeze sets up the same three shields when played. -/
+def HNT_230_R : CardDef :=
+  { WTR.draftCard HNT_230_R_meta [] (some { body := threeSmallShields }) with status := .full }
+
+/-- Ring of Roses responds to the controller's first actual arcane damage each turn. -/
+def HNT_256_Y : CardDef :=
+  { WTR.draftCard HNT_256_Y_meta [.triggered .onFirstArcaneDamageThisTurn false none none {
+    body := .prim (.gainLife .controller (.const 1)) }] with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_222_R, HNT_230_R, HNT_256_Y,
   HNT_052_R, HNT_161_R, HNT_162_R, HNT_165_R, HNT_191_R, HNT_214_R,
   HNT_163_R,
   HNT_072_R, HNT_154_R,

@@ -906,14 +906,15 @@ private theorem completedArcaneBatch_ttr (state : GameState) (completed : Arcane
     let damaged := checkHeroDefeat losses
     let events := completed.settled.reverse.filterMap fun (target, amount) =>
       if amount == 0 then none else some (Event.damageDealt target .arcane amount)
-    let recorded := queueRuleEventTriggers damaged events (source := some (completed.controller, completed.source))
+    let recorded := queueRuleEventTriggers damaged events (before := some state)
+      (source := some (completed.controller, completed.source))
     let next := { recorded with pending := if damaged.result.isSome then [] else rest }
     next.turn = state.turn ∧ next.tournament = state.tournament ∧
       (next.result = none → state.result = none) := by
   intro losses damaged events recorded next
   dsimp only [next]
   obtain ⟨ht, htn, hr⟩ := queueRuleEventTriggers_fields damaged events
-    (source := some (completed.controller, completed.source))
+    (before := some state) (source := some (completed.controller, completed.source))
   obtain ⟨hd, hdn, hdr⟩ := checkHeroDefeat_ttr_core losses
   exact ⟨ht.trans hd, htn.trans hdn, fun noneResult => hdr (hr.symm.trans noneResult)⟩
 
@@ -944,26 +945,41 @@ private theorem finishArcaneBatch_ttr (s : GameState) (p : PlayerId)
       (prepared.result = none → s.result = none)
     exact ⟨beforeDamage.1, beforeDamage.2.1, fun hr => beforeDamage.2.2.symm.trans hr⟩
 
+private theorem queueCardTriggers_fields (s : GameState) (triggers : List (PendingTrigger × Bool)) :
+    let queued := queueCardTriggers s triggers
+    queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result := by
+  unfold queueCardTriggers
+  exact ⟨rfl, rfl, rfl⟩
+
 private theorem finishArcaneDamage_ttr (s : GameState) (p : PlayerId)
     (effects : List ReplacementEffect) (damage : ReplacementState) (rest : List Frame)
     (attack : Option ObjId) :
     let next := (finishArcaneDamage s p effects damage rest attack).1
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
-  let result := applyReplacementStage .outcome [] effects damage
-  let outcome := settleDamage s p (preventionDamageKind damage) result
-  let settled := outcome.1
-  obtain ⟨ht, htn, hr⟩ := settleDamage_ttr s p (preventionDamageKind damage) result
   unfold finishArcaneDamage
-  dsimp only
-  split
-  · exact finishArcaneBatch_ttr s p result _ rest
-  · split
-    · let queued := queueArenaDepartures s settled outcome.2
-      obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr queued _ (remainingDamage result.event) rest
-      have q := queueArenaDepartures_fields s settled outcome.2
-      exact ⟨ht'.trans (q.1.trans ht), htn'.trans (q.2.1.trans htn),
-        fun hn => hr (q.2.2.symm.trans (hr' hn))⟩
-    · exact ⟨ht, htn, hr⟩
+  generalize applyReplacementStage .outcome [] effects damage = result
+  cases batch : result.batch with
+  | some value =>
+    simp only [batch]
+    exact finishArcaneBatch_ttr s p result value rest
+  | none =>
+    simp only [batch]
+    have preserved := settleDamage_ttr s p (preventionDamageKind damage) result
+    generalize settleDamage s p (preventionDamageKind damage) result = outcome at preserved ⊢
+    rcases outcome with ⟨settled, events⟩
+    obtain ⟨ht, htn, hr⟩ := preserved
+    cases attack with
+    | none => exact ⟨ht, htn, hr⟩
+    | some id =>
+      let departures := queueArenaDepartures s settled events
+      let firstDamage := result.damageSource.toList.flatMap fun (player, _) =>
+        firstDamageDealtTriggers s settled player events
+      let queued := queueCardTriggers departures firstDamage
+      obtain ⟨ft, ftn, fr⟩ := finishCombatDamage_ttr queued id (remainingDamage result.event) rest
+      obtain ⟨qt, qtn, qr⟩ := queueCardTriggers_fields departures firstDamage
+      obtain ⟨dt, dtn, dr⟩ := queueArenaDepartures_fields s settled events
+      exact ⟨ft.trans (qt.trans (dt.trans ht)), ftn.trans (qtn.trans (dtn.trans htn)),
+        fun hn => hr (dr.symm.trans (qr.symm.trans (fr hn)))⟩
 
 private theorem advanceArcaneDamage_ttr (s : GameState) (p : PlayerId)
     (effects : List ReplacementEffect) (damage : ReplacementState) (stage : ArcaneDamageStep)
@@ -1572,7 +1588,8 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
                   (preventable := linkDamagePreventable s link) with
               | mk settled events =>
                 rw [hd] at h httr
-                let queued := queueArenaDepartures s settled events
+                let departures := queueArenaDepartures s settled events
+                let queued := queueCardTriggers departures (firstDamageDealtTriggers s settled link.attacker events)
                 let amount := (events.reverse.findSome? fun
                   | .damageDealt _ .physical n => some n
                   | _ => none).getD 0

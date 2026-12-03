@@ -105,6 +105,8 @@ structure ReplacementEffect where
   action : ReplacementAction
   /-- Whether the affected player may decline this effect; Ward is always mandatory (CR 8.3.21). -/
   optional : Bool := false
+  /-- For a shield, the maximum it can prevent on any one damage event. -/
+  shieldMaximumPerEvent : Option Nat := none
   /-- For a source-specific shield, the exact card whose damage it can prevent. -/
   onlyDamageSource : Option ObjId := none
   /-- Source characteristics required by a prevention effect. -/
@@ -264,10 +266,12 @@ def applyOneReplacement (st : ReplacementState) (e : ReplacementEffect) : Replac
       resourcesPaid := st.resourcesPaid + amt
       quellMarked := st.quellMarked ++ [e.source] }
   | .shieldPrevent amt _, .damage target kind dmg tag =>
+    let maximum := e.shieldMaximumPerEvent.map (min amt) |>.getD amt
     { stUsed with
-      event := .damage target kind (remaining dmg amt) tag
-      preventionRewards := rewards dmg amt
-      shieldRemainders := (e.id, if st.damagePreventable then amt - dmg else amt) :: stUsed.shieldRemainders }
+      event := .damage target kind (remaining dmg maximum) tag
+      preventionRewards := rewards dmg maximum
+      shieldRemainders := (e.id, if st.damagePreventable then amt - min dmg maximum else amt) ::
+        stUsed.shieldRemainders }
   | .fixedPrevent amt _, .damage target kind dmg tag =>
     { stUsed with event := .damage target kind (remaining dmg amt) tag, preventionRewards := rewards dmg amt }
   | .fixedPreventAll, .damage target kind dmg tag

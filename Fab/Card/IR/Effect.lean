@@ -283,6 +283,10 @@ inductive Trigger where
   | onControllerLosesLifeDuringOwnTurn
   /-- A controlled source actually dealt positive damage to an opposing hero. -/
   | onControlledSourceDamagesOpponent
+  /-- The controller dealt arcane damage for the first time this turn, including to an ally. -/
+  | onFirstArcaneDamageThisTurn
+  /-- The controller dealt damage to an opposing hero for the first time this turn. -/
+  | onFirstDamageToOpposingHeroThisTurn
   /-- A controlled source deals exactly the indicated damage to an opposing hero. -/
   | onControlledSourceDamagesOpponentFor (amount : Nat)
   /-- Observe damage to an opposing hero from a controlled card satisfying the filter. -/
@@ -1276,6 +1280,7 @@ inductive Prim where
   /-- Create a prevention shield for player `p` preventing the next `n` damage during `dur` (Bone Head Barrier). -/
   | preventNextDamage (p : PlayerRef) (n : NumExpr) (dur : Duration)
       (onlyKind : Option DamageKind := none) (firstToken : Option CardId := none)
+      (maximumPerEvent : Option Nat := none)
   /-- Prevent up to `n` damage from the next single event this turn (CR 6.4.10i). -/
   | preventDamageOnce (p : PlayerRef) (n : NumExpr)
       (onlyKind : Option DamageKind := none) (firstToken : Option CardId := none)

@@ -1411,8 +1411,8 @@ def bindLivingCardTarget (target : ObjId) (hero : Option PlayerId) : Effect → 
   | .prim (.amp .controller amount) => some (.prim (.amp .controller amount))
   | .prim (.createToken .controller token amount counters) =>
     some (.prim (.createToken .controller token amount counters))
-  | .prim (.preventNextDamage .controller count duration kind token) =>
-    some (.prim (.preventNextDamage .controller count duration kind token))
+  | .prim (.preventNextDamage .controller count duration kind token maximum) =>
+    some (.prim (.preventNextDamage .controller count duration kind token maximum))
   | .nop => some .nop
   | _ => none
 
@@ -2715,6 +2715,22 @@ def livingDamageReceiverTriggers (s : GameState) (target : ObjId) : List (Pendin
         trigger == .onThisDealsOrReceivesDamage && condition.all (evalCondition s chars.controller target false)
   | _, _ => []
 
+/-- Collect first-damage abilities once per damage instruction, including simultaneous damage. -/
+def firstDamageDealtTriggers (before after : GameState) (player : PlayerId) (events : List Event) :
+    List (PendingTrigger × Bool) :=
+  if after.result.isSome then [] else
+  let firstArcane := !before.hasDealtArcaneDamage player false && events.any (fun
+    | .damageDealt _ .arcane amount | .damageDealtToLivingCard _ .arcane amount => decide (0 < amount)
+    | _ => false)
+  let firstOpposingHero := !before.heroDamageThisTurn.any (fun (source, target) =>
+    source == some player && target != player) && events.any (fun
+    | .damageDealt target _ amount => target != player && decide (0 < amount)
+    | _ => false)
+  installedCardTriggers after player (fun
+    | .onFirstArcaneDamageThisTurn => firstArcane
+    | .onFirstDamageToOpposingHeroThisTurn => firstOpposingHero
+    | _ => false) (includeAttackingAuras := true)
+
 /-- Collect each participant's triggers for one positive damage event. -/
 def damageParticipantTriggers (s : GameState) (controller target : Option PlayerId) :
     List (PendingTrigger × Bool) :=
@@ -2964,13 +2980,14 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
   let observed := consumeSuppressedTriggerUses observed suppressed (events.flatMap hitTriggers)
   let reveals := compoundRevealTriggers prior events
   let draws := compoundDrawTriggers prior events drawFromActionCard
+  let firstDamage := source.toList.flatMap fun (player, _) => firstDamageDealtTriggers prior s player events
   let arsenalFaceUp (owner : PlayerId) (id : ObjId) :=
     if (s.obj? id).any (!·.faceDown) && (s.characteristics id).any (!·.abilitiesLost) then
       let abilities := ((s.objectFace? id).map (·.abilities)).getD []
       matchingCardTriggers s id owner false abilities fun trigger cond =>
         trigger == .onArsenalFaceUp && cond.all (evalCondition s owner id false)
     else []
-  let queued := queueCardTriggers (queueContractCompletions observed completions) (deaths ++ copied ++ reveals ++ draws ++ (events.flatMap fun event =>
+  let queued := queueCardTriggers (queueContractCompletions observed completions) (deaths ++ copied ++ reveals ++ draws ++ firstDamage ++ (events.flatMap fun event =>
     let standard := match event with
     | .discarded p id => discardEventTriggers observed p id (events.contains (.discardedAtRandom p id))
     | .pitched p id _ _ =>
@@ -3409,7 +3426,8 @@ def finishArcaneBatch (s : GameState) (p : PlayerId) (result : ReplacementState)
     let events := batch.settled.reverse.filterMap fun (target, amount) =>
       if amount == 0 then none else some (.damageDealt target .arcane amount)
     let damaged := checkHeroDefeat (applyArcaneBatchLosses prepared batch)
-    let queued := queueRuleEventTriggers damaged events (source := some (batch.controller, batch.source))
+    let queued := queueRuleEventTriggers damaged events (before := some prepared)
+      (source := some (batch.controller, batch.source))
     ({ queued with pending := if damaged.result.isSome then [] else rest }, preventionEvents ++ events)
   else
     ({ prepared with pending := nextArcaneBatchFrame prepared batch ++ rest }, preventionEvents)
@@ -3424,8 +3442,10 @@ def finishArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replacemen
     let (settled, events) := settleDamage s p (preventionDamageKind damage) result
     let finished := match attack with
       | some id =>
-        let queued := queueArenaDepartures s settled events
-        finishCombatDamage queued id (remainingDamage result.event) rest
+        let afterDepartures := queueArenaDepartures s settled events
+        let firstDamage := result.damageSource.toList.flatMap fun (player, _) =>
+          firstDamageDealtTriggers s settled player events
+        finishCombatDamage (queueCardTriggers afterDepartures firstDamage) id (remainingDamage result.event) rest
       | none =>
         let queued := queueRuleEventTriggers settled events (before := some s) (source := result.damageSource)
         { settled with
@@ -7114,8 +7134,9 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
             let dealt := events.reverse.findSome? fun
               | .damageDealt _ .physical n => some n
               | _ => none
-            let queued := queueArenaDepartures s settled events
-            some (finishCombatDamage queued atkId (dealt.getD 0) rest, events)
+            let afterDepartures := queueArenaDepartures s settled events
+            let firstDamage := firstDamageDealtTriggers s settled link.attacker events
+            some (finishCombatDamage (queueCardTriggers afterDepartures firstDamage) atkId (dealt.getD 0) rest, events)
     | none => some (finishCombatDamage s atkId 0 rest, [])
   | .combatStep .resolution atkId :: rest =>
     let tp := s.active.getD ⟨0⟩
