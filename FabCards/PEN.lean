@@ -969,9 +969,15 @@ def PEN_240 : CardDef :=
     .activated .instant false {} [{ cost := .destroySelf }] (some (.playedCardTypeThisTurn .instant)) false {
       body := .prim (.preventNextDamage .controller (.const 2) .thisTurn) } ] with status := .full }
 
+/-- Emboldened by the Crowd costs zero after its player is cheered this turn. -/
+def PEN_290_Y : CardDef :=
+  { WTR.draftCard PEN_290_Y_meta [
+    .static_ (some (.crowdResponseThisTurn .cheer)) .self_ (.modifyCost (-3)) ] with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_290_Y,
   PEN_029, PEN_031, PEN_033, PEN_179, PEN_240,
   PEN_265, PEN_266, PEN_268_B,
   PEN_094, PEN_152, PEN_154,

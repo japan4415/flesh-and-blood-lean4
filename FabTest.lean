@@ -314,6 +314,7 @@ import FabTest.SuperSlamPowerThresholds
 import FabTest.SuperSlamDefenderChoices
 import FabTest.DefendingActivationArtistry
 import FabTest.ClashBottomAndGrindstone
+import FabTest.TargetsAndAttackEffects
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

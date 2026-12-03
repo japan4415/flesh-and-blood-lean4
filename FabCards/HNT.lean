@@ -1038,8 +1038,16 @@ def HNT_239_B : CardDef :=
     targets := [{ kind := .anyAttack, filter := { maxPower := some 3 } }]
     body := .grant (.obj (.slot 0)) (.addPower (.const 1)) .thisChainLink }) with status := .full }
 
+/-- Declare a living target as the attack trigger enters the stack, then check for Draconic on resolution. -/
+def HNT_075_R : CardDef :=
+  let damage := Effect.prim (.dealDamageToLiving .physical (.slot 0) (.const 2))
+  { WTR.draftCard HNT_075_R_meta [.triggered .onAttack false none none {
+    targets := [{ kind := .livingCard }]
+    body := .ifThen (.sourceHasSupertype (.talent .draconic)) damage .nop }] with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_075_R,
   HNT_235_R, HNT_238_B, HNT_239_B,
   HNT_222_R, HNT_230_R, HNT_256_Y,
   HNT_052_R, HNT_161_R, HNT_162_R, HNT_165_R, HNT_191_R, HNT_214_R,

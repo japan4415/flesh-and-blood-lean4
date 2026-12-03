@@ -453,8 +453,14 @@ def MPW_040_Y : CardDef := { displayOfArtistry MPW_040_Y_meta 2 with status := .
 /-- Display of Artistry, blue. -/
 def MPW_041_B : CardDef := { displayOfArtistry MPW_041_B_meta 1 with status := .full }
 
+/-- Thwart removes the power counters from the card making the attack it defends. -/
+def MPW_145_Y : CardDef :=
+  { WTR.draftCard MPW_145_Y_meta [.triggered .onDefend false none none {
+    body := .prim (.removeAllCounters .triggerAttackSource .plusOnePower) }] with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [
+  MPW_145_Y,
   MPW_008, MPW_015, MPW_039_R, MPW_040_Y, MPW_041_B,
   MPW_053_R, MPW_054_Y, MPW_055_B, MPW_073_R, MPW_074_R,
   MPW_140, MPW_141, MPW_142, MPW_143,
