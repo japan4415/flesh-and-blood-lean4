@@ -246,7 +246,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .attackHitReward (.destroyEquipmentWithDefenseCounter p _) => p.wfBool numSlots
   | .attackHitReward (.damageAnotherAlly hit) => hit.isNone
   | .attackHitReward (.destroySourceAndDefendingEquipment chosen) => chosen.isNone
-  | .attackHitReward .banishTopDeck => true
+  | .attackHitReward .banishTopDeck | .attackHitReward .discardUnlessRevealStronger => true
   | .createCard p _ count _ => p.wfBool numSlots && count.wfBool numSlots env hasX
   | .createDistinctTokenCopies source target _ => source.wfBool numSlots && target.wfBool numSlots
   | .finishTokenEntry _ _ _ _ _ _ => false

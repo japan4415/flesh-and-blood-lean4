@@ -790,6 +790,8 @@ inductive HandRevealFollowUp where
   | discardMatchingAfterCannon (filter : CardFilter) (token : CardId)
   /-- Optionally reveal a matching card and create a token if it was revealed. -/
   | optionalTokenFromMatchingCard (filter : CardFilter) (token : CardId)
+  /-- Discard a card unless a card with power above the captured hit damage is revealed. -/
+  | discardUnlessPowerAbove (damage : Nat)
 deriving DecidableEq, Repr
 
 /-- Destination of a card chosen by the effect controller after revealing a hand. -/
@@ -984,6 +986,8 @@ inductive AttackHitReward where
   | gainLife (player : PlayerRef)
   /-- Banish one of the defending hero's top cards per point of damage dealt. -/
   | banishTopDeck
+  /-- Let the hit hero reveal a card with more power than the damage dealt or discard. -/
+  | discardUnlessRevealStronger
   /-- Deal the actual hit damage to an optional different ally of the hit controller. -/
   | damageAnotherAlly (hit : Option (PlayerId × Option ObjId × Nat) := none)
   /-- Destroy equipment with a -1 defense counter controlled by this hero. -/

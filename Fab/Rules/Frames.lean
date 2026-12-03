@@ -3619,6 +3619,9 @@ def bindHitRecipient (link : ChainLink) (trigger : PendingTrigger) : PendingTrig
     { trigger with effect := .prim (.attackHitReward (.damageAnotherAlly (some hit))) }
   | .prim (.attackHitReward (.destroyEquipmentWithDefenseCounter .defendingHero all)) =>
     { trigger with effect := .prim (.attackHitReward (.destroyEquipmentWithDefenseCounter (.seated link.defender) all)) }
+  | .prim (.attackHitReward .discardUnlessRevealStronger) =>
+    let follow := HandRevealFollowUp.discardUnlessPowerAbove link.damageDealt
+    { trigger with effect := .prim (.revealHandSubset (.seated link.defender) 1 false follow) }
   | _ => trigger.bindDefendingHero link.defender
 
 /-- Collect hit triggers on the attacking weapon or Ally, including weapon hit ordinals (CR 6.6.5d). -/

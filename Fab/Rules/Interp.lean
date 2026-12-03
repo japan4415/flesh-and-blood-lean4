@@ -7027,20 +7027,28 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let optionalFilter := match followUp with
       | .optionalTokenFromMatchingCard filter _ => some filter
       | _ => none
-    let candidates := hand.filter fun id => optionalFilter.all fun filter =>
-      (s.objectFace? id).any (cardFaceMatches filter)
+    let minimumPower := match followUp with
+      | .discardUnlessPowerAbove damage => some (Int.ofNat (damage + 1))
+      | _ => none
+    let optional := optionalFilter.isSome || minimumPower.isSome
+    let candidates := hand.filter fun id =>
+      optionalFilter.all (fun filter => (s.objectFace? id).any (cardFaceMatches filter)) &&
+        minimumPower.all (fun minimum =>
+          (s.characteristics id).any (fun card => card.power.any (fun power => minimum ≤ power)))
     let quantity := if allOffTurn && s.active.any (· != ctrl) then candidates.length
       else min count candidates.length
     let inspect := match followUp with
       | .discardMatchingAfterCannon _ _ => s.cannonActivatedThisTurn.contains ctrl
       | _ => false
     let selection : DeckSearchChoice := {
-      destination := .player player .hand, reveal := false, mayFail := optionalFilter.isSome,
+      destination := .player player .hand, reveal := false, mayFail := optional,
       shuffleAfter := false, searchesDeck := false,
       viewedCards := if inspect then some hand else none
       revealHandChoice := some ⟨quantity, player, ctrl, src, followUp⟩ }
-    let next : List Frame := if quantity == 0 then []
-      else if quantity == hand.length && !inspect && optionalFilter.isNone then
+    let next : List Frame := if quantity == 0 then
+        if minimumPower.isSome && !hand.isEmpty then
+          [.run ctrl src false env [.prim (.discardChoice (.seated player) .any (.const 1))]] else []
+      else if quantity == hand.length && !inspect && !optional then
         [.run ctrl src false env [.prim (.finishHandReveal player hand followUp)]]
       else [.chooseShuffleCards (if inspect then ctrl else player) quantity candidates [] false (some selection)]
     (s, [], next)
@@ -7069,6 +7077,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | .optionalTokenFromMatchingCard filter token =>
         if cards.any (fun (_, card) => cardFaceMatches filter card.front) then
           [.run ctrl src false env [.prim (.createToken .controller token 1)]]
+        else []
+      | .discardUnlessPowerAbove _ =>
+        if cards.isEmpty then
+          [.run ctrl src false env [.prim (.discardChoice (.seated owner) .any (.const 1))]]
         else []
       | .discardMatchingAfterCannon filter token =>
         (cards.head?.filter fun (_, card) => cardFaceMatches filter card.front).toList.map fun (id, _) =>
