@@ -532,7 +532,7 @@ private theorem HiddenEquiv.propertyStaticFace_eq {p : PlayerId} {s1 s2 : GameSt
       funext (fun _ => by simp only [GameState.obj?, h.objects])
     have hface : s1.printedObjectFace? = s2.printedObjectFace? :=
       funext h.printedObjectFace_eq
-    cases value <;> simp only [GameState.propertyStaticValue, GameState.lifeOf,
+    cases value <;> simp only [GameState.propertyStaticValue, GameState.lessLifeThanEachOpponent, GameState.lifeOf,
       h.boostsOnChain, h.playerCount, hpitch, hpermanents, hobj, hface, h.activeEffects, h.heroLife,
       h.controlsNamedArenaObject_eq, h.paidPlayPitches, h.combat] <;> rfl
   funext obj face id

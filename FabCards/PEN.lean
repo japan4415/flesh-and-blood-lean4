@@ -1048,9 +1048,22 @@ def PEN_235_Y : CardDef := { putOnIce PEN_235_Y_meta with status := .full }
 /-- Put on Ice, blue. -/
 def PEN_236_B : CardDef := { putOnIce PEN_236_B_meta with status := .full }
 
+/-- Tough as a Rok's printed base power depends on each surviving hero's life total. -/
+def PEN_285_B : CardDef :=
+  { WTR.draftCard PEN_285_B_meta [.static_ none .self_ (.definePower (.ifLessLifeThanEachOpponent 6 0))]
+    with status := .full }
+
+/-- Energy of the Audience gains power for controlled Suspense Auras while its controller trails every other hero. -/
+def PEN_286_Y : CardDef :=
+  let suspense : CardFilter := { subtypes := [.aura], keywords := [.suspense] }
+  { WTR.draftCard PEN_286_Y_meta [
+      .static_ (some .lessLifeThanEachOpponent) .self_ (.addPowerPerControlledPermanent suspense 1) ]
+    with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_285_B, PEN_286_Y,
   PEN_294_R, PEN_295_Y, PEN_296_B,
   PEN_234_R, PEN_235_Y, PEN_236_B,
   PEN_228,

@@ -315,6 +315,8 @@ inductive PropertyValue where
   | ifControlsNamedArenaObject (names : List String) (present absent : Int)
   /-- The number of opposing living heroes with more life than this card's controller. -/
   | opposingHigherLife
+  /-- Choose the base property by whether every other living hero has more life. -/
+  | ifLessLifeThanEachOpponent (lowest otherwise : Int)
   /-- Select a base value by how many matching cards were pitched to play this exact card. -/
   | playPitchTiers (filter : CardFilter) (tiers : List Int)
 deriving DecidableEq, Repr
@@ -572,6 +574,8 @@ inductive Condition where
   | intimidatedOpponentThisTurn
   /-- Controller has strictly less life than an opposing hero (Heart of Fyendal, Scar for a Scar). -/
   | lessLifeThanOpponent
+  /-- Every other living hero has strictly more life than the controller. -/
+  | lessLifeThanEachOpponent
   /-- The controller controls fewer Gold objects than a living opponent. -/
   | lessGoldThanOpponent
   /-- An opposing hero of this talent has strictly less life than the controller. -/

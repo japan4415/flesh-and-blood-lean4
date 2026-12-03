@@ -85,6 +85,11 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
             let armor := attack.defending.countP fun id =>
               (s.zone .combatChain).contains id && (s.characteristics id).any (·.types.contains .equipment)
             if scope.isSelf then total + adjust (delta * Int.ofNat armor) else total
+          | .static_ condition .self_ (.addPowerPerControlledPermanent filter delta) =>
+            if condition.all (evalCondition s chars.controller id attack.playedFromArsenal) then
+              let count := (permanentDestructionChoices s chars.controller filter).length
+              total + adjust (delta * Int.ofNat count)
+            else total
           | .static_ none scope (.addPowerPerDefenderWithPower minimum delta) =>
             let qualifying := attack.defending.countP fun defender =>
               (s.zone .combatChain).contains defender &&

@@ -909,6 +909,11 @@ def controlsNamedArenaObject (s : GameState) (player : PlayerId) (names : List S
         (if live.name == face.name then face.names.any names.contains else names.contains live.name)
     | _, _ => false
 
+/-- Whether every other hero still in the game has more life than the player. -/
+def lessLifeThanEachOpponent (s : GameState) (player : PlayerId) : Bool :=
+  (allPlayers s.playerCount).all fun other =>
+    other == player || s.lifeOf other ≤ 0 || s.lifeOf player < s.lifeOf other
+
 /-- Evaluate an intrinsic property definition using public board state (CR 5.4.5). -/
 def propertyStaticValue (s : GameState) (controller : PlayerId) (source : ObjId) : PropertyValue → Int
   | .boostCountPlus base => Int.ofNat (base + s.boostsOnChain.count controller)
@@ -929,6 +934,8 @@ def propertyStaticValue (s : GameState) (controller : PlayerId) (source : ObjId)
   | .opposingHigherLife =>
     Int.ofNat ((allPlayers s.playerCount).countP fun player =>
       player != controller && decide (0 < s.lifeOf player ∧ s.lifeOf controller < s.lifeOf player))
+  | .ifLessLifeThanEachOpponent lowest otherwise =>
+    if s.lessLifeThanEachOpponent controller then lowest else otherwise
   | .playPitchTiers filter tiers =>
     let paying := (s.layerMeta.get? source.n).map (·.pitchedForPlay)
     let onChain := (s.combat.bind fun chain => chain.links.find? (·.attack == some source)).map (·.pitchedForPlay)
