@@ -222,6 +222,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishedCardEffect (.borrowFromOpponent _ chosen) => chosen.isNone
   | .banishedCardEffect (.allowZonePlay _ _) => false
   | .banishedCardEffect (.matchDeckTopInHand owner) => owner.wfBool numSlots
+  | .banishedCardEffect (.searchDeckForSameName _ names) => names.isNone
   | .recoverSelectedBanished _ _ _ => false
   | .dealDamage _ p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .arcaneDamageToMany (.fromHero target amount) => target.wfBool numSlots && decide (amount > 0)

@@ -306,6 +306,9 @@ def linkDefenseConditionalGoAgain (s : GameState) (link : ChainLink) : Bool :=
           linkDefendedByMatching s link filter
         | .static_ (some (.prevChainLinkNamed name)) .self_ (.grantKeyword .goAgain) =>
           (s.combat.bind (·.prevLinkOf? attack)).any (fun previous => (s.linkAttackNames previous).contains name)
+        | .static_ (some (.prevChainLinkNameContains word)) .self_ (.grantKeyword .goAgain) =>
+          (s.combat.bind (·.prevLinkOf? attack)).any fun prior =>
+            ({ name := "", splitNames := s.linkAttackNames prior } : CardFace).containsNameWords word
         | .static_ (some .attackingHeroWithSoul) .self_ (.grantKeyword .goAgain) =>
           link.targetsHero && !(s.zone (.player link.defender .soul)).isEmpty
         | _ => false

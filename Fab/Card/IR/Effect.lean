@@ -1086,6 +1086,8 @@ inductive BanishedCardEffect where
   | allowZonePlay (owner : PlayerId) (filter : CardFilter)
   /-- Banish a hero's top card, then inspect their hand for another card of that color. -/
   | matchDeckTopInHand (owner : PlayerRef)
+  /-- Search for a card sharing the chosen banishment's names, then grant play permission. -/
+  | searchDeckForSameName (duration : Duration) (names : Option (List String) := none)
   /-- Banish cards and lose life until the power threshold is met or the hero is defeated. -/
   | untilPowerOrDefeat (minimum : Int)
 deriving DecidableEq, Repr

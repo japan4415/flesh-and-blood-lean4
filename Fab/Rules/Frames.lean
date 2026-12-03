@@ -1201,6 +1201,10 @@ def cardStaticResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
     | .static_ (some (.prevChainLinkNamed name)) .self_ (.modifyCost delta) =>
       if (s.combat.bind CombatChain.activeLink?).any (fun prior => (s.linkAttackNames prior).contains name) then
         total + delta else total
+    | .static_ (some (.prevChainLinkNameContains word)) .self_ (.modifyCost delta) =>
+      if (s.combat.bind CombatChain.activeLink?).any (fun prior =>
+          ({ name := "", splitNames := s.linkAttackNames prior } : CardFace).containsNameWords word) then
+        total + delta else total
     | .static_ (some .attackingMarkedHero) .self_ (.modifyCost delta) =>
       if (s.combat.bind CombatChain.activeLink?).any (fun link =>
         link.targetsHero && isPlayerMarked s link.defender) then total + delta else total
@@ -6488,6 +6492,8 @@ def Effect.bindChosenBanishFace (face : Option CardFace) : Effect → Effect
     else no.bindChosenBanishFace face
   | .ifThen condition yes no =>
     .ifThen condition (yes.bindChosenBanishFace face) (no.bindChosenBanishFace face)
+  | .prim (.banishedCardEffect (.searchDeckForSameName duration none)) =>
+    .prim (.banishedCardEffect (.searchDeckForSameName duration (face.map CardFace.names)))
   | .seq effects => .seq (effects.bindChosenBanishFace face)
   | other => other
 
@@ -6701,7 +6707,9 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     (search.bind (·.keywordOnHandMove)).toList.map fun (source, keyword) =>
       Frame.run p source false [] [.grant .self_ (.grantKeyword keyword) .thisChainLink]
   let afterBanish := (continuation.bind fun plan => banished.head?.map fun id =>
-    let face := entered.objectFace? id
+    let face := (entered.objectFace? id).map fun printed =>
+      ((entered.characteristics id).map fun live =>
+        { printed with name := live.name, splitNames := live.names }).getD printed
     let branch := if face.any (cardFaceMatches plan.classify) then plan.ifMatches else plan.otherwise
     Frame.run plan.controller plan.source plan.fromArsenal plan.env [branch.bindChosenBanishFace face]).toList
   let crankEntry := (chosenCrankPermanent? s search selected).toList.map fun (player, card, kind) =>

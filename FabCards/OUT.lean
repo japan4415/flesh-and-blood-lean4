@@ -554,6 +554,25 @@ def OUT_169_Y : CardDef := { virulentTouch OUT_169_Y_meta with status := .full }
 /-- Virulent Touch, blue. -/
 def OUT_170_B : CardDef := { virulentTouch OUT_170_B_meta with status := .full }
 
+/-- Bonds of Ancestry follows a Gustwave, then may banish a Combo card to search for the same name. -/
+def bondsOfAncestry (base : CardDef) : CardDef :=
+  let combo := some (Condition.prevChainLinkNameContains "Gustwave")
+  let search := Effect.prim (.banishedCardEffect (.searchDeckForSameName .thisCombatChain))
+  WTR.draftCard base [
+    .static_ combo .self_ (.modifyCost (-2)),
+    .static_ combo .self_ (.grantKeyword .goAgain),
+    .triggered .onAttack false none combo {
+      body := .banishChosen .controller .graveyard true .any search .nop WTR.comboFilter } ]
+
+/-- Bonds of Ancestry, red. -/
+def OUT_056_R : CardDef := { bondsOfAncestry OUT_056_R_meta with status := .full }
+
+/-- Bonds of Ancestry, yellow. -/
+def OUT_057_Y : CardDef := { bondsOfAncestry OUT_057_Y_meta with status := .full }
+
+/-- Bonds of Ancestry, blue. -/
+def OUT_058_B : CardDef := { bondsOfAncestry OUT_058_B_meta with status := .full }
+
 /-- Descendent Gustwave gets its Combo power and resource reduction after Surging Strike. -/
 def descendentGustwave (base : CardDef) : CardDef :=
   let combo := some (Condition.prevChainLinkNamed "Surging Strike")
@@ -997,7 +1016,7 @@ def overrides : List CardDef := [
   OUT_228_R, OUT_229_Y, OUT_230_B, OUT_231_R, OUT_232_Y, OUT_233_B,
   OUT_013_R,
   OUT_001, OUT_002, OUT_014_Y, OUT_139,
-  OUT_074_R, OUT_075_Y, OUT_076_B,
+  OUT_056_R, OUT_057_Y, OUT_058_B, OUT_074_R, OUT_075_Y, OUT_076_B,
   OUT_018_R, OUT_019_Y, OUT_020_B, OUT_021_R, OUT_022_R, OUT_023_R, OUT_158,
   OUT_162_R, OUT_163_Y, OUT_164_B, OUT_168_R, OUT_169_Y, OUT_170_B,
   OUT_033_R, OUT_034_Y, OUT_035_B,
