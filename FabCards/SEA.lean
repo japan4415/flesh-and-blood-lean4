@@ -1056,8 +1056,46 @@ def SEA_188_Y : CardDef :=
     targets := [{ kind := .livingCard, filter := { subtypes := [.ally] } }]
     body := .prim (.destroyCards .controller (.allyAtCost (.slot 0) DYN.DYN_243.id)) }) with status := .full }
 
+/-- A hero activation that taps and destroys one controlled Gold as an atomic payment. -/
+def spendGoldAction (body : Effect) (goAgain : Bool) : Ability :=
+  .activated .action false { actionPoints := 1 }
+    [{ cost := .tapSource }, { cost := .destroyPermanent .gold 1 }] none goAgain { body }
+
+/-- Puffin creates Golden Cogs and draws on the second Crank each turn. -/
+def puffin (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    spendGoldAction (.prim (.createToken .controller SEA_042.id 1)) false,
+    .triggered (.onCranked 2) false none none { body := .prim (.draw .controller (.const 1)) } ]
+
+/-- Puffin, Hightail. -/
+def SEA_001 : CardDef := { puffin SEA_001_meta with status := .full }
+
+/-- Puffin. -/
+def SEA_002 : CardDef := { puffin SEA_002_meta with status := .full }
+
+/-- Marlynn creates a Goldfin Harpoon and offers a face-up arrow load for each eligible draw. -/
+def marlynn (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    spendGoldAction (.prim (.createCard .controller SEA_093.id (.const 1) .hand)) true,
+    .triggered .onDrawDuringOwnActionPhase false none none {
+      body := .prim (.putHandArsenal .controller { subtypes := [.arrow] } false) } ]
+
+/-- Marlynn, Treasure Hunter. -/
+def SEA_082 : CardDef := { marlynn SEA_082_meta with status := .full }
+
+/-- Marlynn. -/
+def SEA_083 : CardDef := { marlynn SEA_083_meta with status := .full }
+
+/-- Scurv creates rum and gains a resource whenever a paid activation comes from Goldkiss Rum. -/
+def SEA_123 : CardDef :=
+  { WTR.draftCard SEA_123_meta [
+    spendGoldAction (.prim (.createToken .controller SEA_245.id 1)) true,
+    .triggered (.onActivateAbilityFrom { nameIn := ["Goldkiss Rum"] }) false none none {
+      body := .prim (.gainResource .controller (.const 1)) } ] with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_001, SEA_002, SEA_082, SEA_083, SEA_123,
   SEA_061_Y, SEA_093, SEA_148_B, SEA_188_Y,
   SEA_125, SEA_131_Y, SEA_184,
   SEA_051_Y, SEA_087_Y, SEA_194_B, SEA_250_Y,

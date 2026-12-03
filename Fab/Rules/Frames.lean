@@ -1868,8 +1868,8 @@ def cloakedStartOffers (s : GameState) (p : PlayerId) : List Frame :=
       | _ => none
 
 /-- Collect triggers when the player finishes paying an activated ability (CR 5.2.2). -/
-def paidActivationTriggers (s : GameState) (p : PlayerId) (activated : Option ObjId := none) :
-    List (PendingTrigger × Bool) :=
+def paidActivationTriggers (s : GameState) (p : PlayerId) (activated : Option ObjId := none)
+    (sourceFace : Option CardFace := none) : List (PendingTrigger × Bool) :=
   let recurring := s.delayedTriggers.filterMap fun trigger =>
     match trigger.watch with
     | .activatedAbilityThroughNextTurn hero _ =>
@@ -1880,7 +1880,11 @@ def paidActivationTriggers (s : GameState) (p : PlayerId) (activated : Option Ob
     | _ => none
   let own := activated.toList.flatMap fun source =>
     (installedCardTriggers s p (· == .onSelfActivateAbility)).filter (fun (trigger, _) => trigger.source == source)
-  installedCardTriggers s p (· == .onActivateAbility) ++ own ++ recurring
+  let observations := installedCardTriggers s p fun
+    | .onActivateAbility => true
+    | .onActivateAbilityFrom filter => sourceFace.any (cardFaceMatches filter)
+    | _ => false
+  observations ++ own ++ recurring
 
 /-- Match the printed abilities of a mentor in its owner's arsenal (Monarch errata). -/
 def mentorArsenalTriggers (s : GameState) (p : PlayerId) (facingDown : Bool)
@@ -2971,7 +2975,11 @@ def compoundDrawTriggers (s : GameState) (events : List Event) (fromActionCard :
   let drawn := events.filterMap fun
     | .drawn p _ => some p
     | _ => none
-  drawn.eraseDups.flatMap fun player =>
+  let singleDraws := if s.phase == .actionPhase then drawn.flatMap fun player =>
+      if s.active == some player then installedCardTriggers s player (· == .onDrawDuringOwnActionPhase)
+      else []
+    else []
+  singleDraws ++ (drawn.eraseDups.flatMap fun player =>
     let count := drawn.count player
     let self := if fromActionCard then installedCardTriggers s player (· == .onDrawFromActionCard) else []
     let others := if s.phase == .actionPhase then
@@ -2982,7 +2990,7 @@ def compoundDrawTriggers (s : GameState) (events : List Event) (fromActionCard :
       let effect := match trigger.effect with
         | .prim (.createToken recipient token _ counters) => .prim (.createToken recipient token count counters)
         | other => other
-      ({ trigger with effect }, once)
+      ({ trigger with effect }, once))
 
 /-- Collect the functional abilities of an object that has just been equipped (CR 8.5.41). -/
 def equippedObjectTriggers (s : GameState) (player : PlayerId) (id : ObjId)
@@ -3010,6 +3018,12 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     match event with
     | .cranked player _ => insertUnique player cranked
     | _ => cranked) s.crankedThisTurn
+  let crankProgress := events.foldl (fun (history, triggers) event =>
+    match event with
+    | .cranked player _ =>
+      let ordinal := history.count player + 1
+      (player :: history, triggers ++ installedCardTriggers s player (· == .onCranked ordinal))
+    | _ => (history, triggers)) (s.crankEventsThisTurn, [])
   let prior := before.getD s
   let itemDestructions := itemDestructionControllers prior events s.itemsDestroyedThisTurn
   let adjustedCombat := combatWithDepartingAttackGoAgain prior s events
@@ -3025,6 +3039,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     discardedSixPowerThisTurn := history
     auraActivityThisTurn := creations.1
     crankedThisTurn := crankPayments
+    crankEventsThisTurn := crankProgress.1
     objectsCreatedThisTurn := creations.2 }
   let (names, copied) := firstDiseaseDestructionTriggers prior s events
   let completions := events.flatMap fun event =>
@@ -3050,7 +3065,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
         (trigger == .onArsenalFaceUp || (placed && trigger == .onPlacedFaceUpIntoArsenal)) &&
           cond.all (evalCondition s owner id false)
     else []
-  let queued := queueCardTriggers (queueContractCompletions observed completions) (deaths ++ copied ++ reveals ++ draws ++ firstDamage ++ (events.flatMap fun event =>
+  let queued := queueCardTriggers (queueContractCompletions observed completions) (deaths ++ copied ++ reveals ++ draws ++ crankProgress.2 ++ firstDamage ++ (events.flatMap fun event =>
     let standard := match event with
     | .discarded p id => discardEventTriggers observed p id (events.contains (.discardedAtRandom p id))
     | .pitched p id _ _ =>
@@ -3172,6 +3187,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     destroyedDiseaseNamesThisTurn := names
     auraActivityThisTurn := creations.1
     crankedThisTurn := crankPayments
+    crankEventsThisTurn := crankProgress.1
     objectsCreatedThisTurn := creations.2
     delayedTriggers := queued.delayedTriggers
     pendingTriggers := queued.pendingTriggers
@@ -5296,7 +5312,8 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
     else if isAttackProxy then
       finishPaidPlay paid p layerId false none rest
     else
-      let queued := queueCardTriggers paid (paidActivationTriggers paid p (some payment.source))
+      let sourceFace := s.objectFace? payment.source
+      let queued := queueCardTriggers paid (paidActivationTriggers paid p (some payment.source) sourceFace)
       let resolvedEffect := match payment.turnArsenalFaceUp with
         | some (_, card) => info.triggerEffect.map (Effect.bindArsenalCostFace (paidSource.objectFace? card))
         | none => info.triggerEffect
@@ -7409,6 +7426,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       boostsThisTurn := []
       boostCardsPlayedThisTurn := []
       crankedThisTurn := []
+      crankEventsThisTurn := []
       boostsOnChain := []
       boostBanishedThisTurn := []
       delayedTriggers := s.delayedTriggers.filter fun trigger =>

@@ -99,6 +99,8 @@ structure CanonicalBoard where
   alliesEnteredGraveyardThisTurn : List PlayerId
   /-- Players who have completed a Cannon activation. -/
   cannonActivatedThisTurn : List PlayerId
+  /-- Counts Crank events that can unlock an ordinal trigger. -/
+  crankEventsThisTurn : List PlayerId
   /-- A player actually stole Gold during the current turn. -/
   stoleGoldThisTurn : List PlayerId
   /-- Identifies attacks that can still be the first of their supertype this turn. -/
@@ -120,6 +122,7 @@ def canonicalBoard (s : GameState) : CanonicalBoard :=
     colorsEnteredSoulThisTurn := s.colorsEnteredSoulThisTurn
     alliesEnteredGraveyardThisTurn := s.alliesEnteredGraveyardThisTurn
     cannonActivatedThisTurn := s.cannonActivatedThisTurn
+    crankEventsThisTurn := s.crankEventsThisTurn
     stoleGoldThisTurn := s.stoleGoldThisTurn
     attackSupertypesThisTurn := s.attackSupertypesThisTurn }
 
