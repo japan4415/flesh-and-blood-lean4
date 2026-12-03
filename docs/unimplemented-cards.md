@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,161 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,152 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -600,7 +600,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_018_R` | SEA018 | Cogwerx Zeppelin | `todo` |
 | `SEA_019_Y` | SEA019 | Cogwerx Zeppelin | `todo` |
 | `SEA_020_B` | SEA020 | Cogwerx Zeppelin | `todo` |
-| `SEA_021_B` | SEA021 | Copper Cog | `todo` |
 | `SEA_023_B` | SEA023 | Pinion Sentry | `todo` |
 | `SEA_024_R` | SEA024 | Cloud Skiff | `todo` |
 | `SEA_025_Y` | SEA025 | Cloud Skiff | `todo` |
@@ -750,7 +749,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPG_035_R` | MPG035 | Aftershock | `todo` |
 | `MPG_036_Y` | MPG036 | Aftershock | `todo` |
 | `MPG_037_B` | MPG037 | Aftershock | `todo` |
-| `MPG_044_B` | MPG044 | Draw a Crowd | `todo` |
 | `MPG_045_B` | MPG045 | Promising Terrain | `todo` |
 | `MPG_046_B` | MPG046 | Tectonic Instability | `todo` |
 | `MPG_047_Y` | MPG047 | Clash of Heads | `todo` |
@@ -811,7 +809,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_046_R` | SUP046 | Tough Smashup | `todo` |
 | `SUP_047_Y` | SUP047 | Tough Smashup | `todo` |
 | `SUP_048_B` | SUP048 | Tough Smashup | `todo` |
-| `SUP_055_B` | SUP055 | Cheers! | `todo` |
 | `SUP_056_Y` | SUP056 | Heroic Grit | `todo` |
 | `SUP_061_Y` | SUP061 | Darling of the Crowd | `todo` |
 | `SUP_062_B` | SUP062 | Not So Mighty | `todo` |
@@ -832,7 +829,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_097_B` | SUP097 | Concealed Object | `todo` |
 | `SUP_104_B` | SUP104 | Goon Battery | `todo` |
 | `SUP_106_B` | SUP106 | Goon Tactics | `todo` |
-| `SUP_117_B` | SUP117 | Booze! | `todo` |
 | `SUP_123_Y` | SUP123 | Disdainful Delight | `todo` |
 | `SUP_124_B` | SUP124 | Not So Tuff | `todo` |
 | `SUP_127_R` | SUP127 | Reckless Stampede | `todo` |
@@ -1011,7 +1007,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_176_B` | PEN176 | Submerge | `todo` |
 | `PEN_177_Y` | PEN177 | Herald of Victoria | `todo` |
 | `PEN_178_Y` | PEN178 | Roaring Beam | `todo` |
-| `PEN_181_Y` | PEN181 | Blessing of Bellona | `todo` |
 | `PEN_182_Y` | PEN182 | Blessing of Themis | `todo` |
 | `PEN_183_R` | PEN183 | Duty Bound Blitz | `todo` |
 | `PEN_184_Y` | PEN184 | Duty Bound Blitz | `todo` |
@@ -1024,7 +1019,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_204_R` | PEN204 | Voltic Veil | `todo` |
 | `PEN_205_R` | PEN205 | Elemental Strike | `todo` |
 | `PEN_206_R` | PEN206 | Colors of Aria | `todo` |
-| `PEN_217_Y` | PEN217 | Channel the Skybreaker | `todo` |
 | `PEN_218_R` | PEN218 | Doubling Season | `todo` |
 | `PEN_225_B` | PEN225 | Monolith of Galcia | `todo` |
 | `PEN_226_B` | PEN226 | Frost Spike | `todo` |
@@ -1036,7 +1030,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_234_R` | PEN234 | Put on Ice | `todo` |
 | `PEN_235_Y` | PEN235 | Put on Ice | `todo` |
 | `PEN_236_B` | PEN236 | Put on Ice | `todo` |
-| `PEN_237_B` | PEN237 | Sigil of Voltaris | `todo` |
 | `PEN_238_R` | PEN238 | Strike Twice | `todo` |
 | `PEN_241_R` | PEN241 | Astravolt Elemental | `todo` |
 | `PEN_242_Y` | PEN242 | Ion Charged | `todo` |
@@ -1158,7 +1151,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_239_Y` | OMN239 | Crash Site Salvage | `todo` |
 | `OMN_241_B` | OMN241 | Red Lure Harpoon | `todo` |
 | `OMN_243_R` | OMN243 | A Bit off the Side | `todo` |
-| `OMN_244_Y` | OMN244 | Blessing of Aegis | `todo` |
 | `OMN_245_R` | OMN245 | Draco Fire | `todo` |
 | `OMN_246_Y` | OMN246 | Induce Panic | `todo` |
 
@@ -1260,7 +1252,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `IAR_255_R` | IAR255 | Fresh from the Forge | `todo` |
 | `IAR_256_Y` | IAR256 | Head Banging Chorus | `todo` |
 | `IAR_257_Y` | IAR257 | Channel Stormgarden | `todo` |
-| `IAR_258_Y` | IAR258 | Blessing of Suraya | `todo` |
 | `IAR_259_Y` | IAR259 | Chains of Consecration | `todo` |
 | `IAR_260_B` | IAR260 | Ice Aged Oak | `todo` |
 | `IAR_262_B` | IAR262 | Hoodwink | `todo` |

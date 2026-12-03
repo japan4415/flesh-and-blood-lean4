@@ -654,8 +654,16 @@ def SEA_165_Y : CardDef :=
   { WTR.draftCard SEA_165_Y_meta [
       .static_ (some .lessGoldThanOpponent) .self_ (.modifyCost (-2)) ] with status := .full }
 
+/-- Copper Cog has the same upkeep choice as Golden Cog, with two starting steam counters. -/
+def SEA_021_B : CardDef :=
+  { SEA_021_B_meta with
+    front := { SEA_021_B_meta.front with
+      entryCounters := [(.steam, 2)], abilities := SEA_042.front.abilities }
+    status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_021_B,
   SEA_084, SEA_206_R, SEA_207_Y, SEA_208_B,
   SEA_130_R, SEA_138_R, SEA_139_Y, SEA_140_B, SEA_141_R, SEA_142_Y, SEA_143_B,
   SEA_198_R, SEA_199_Y, SEA_200_B, SEA_235_R, SEA_236_Y, SEA_237_B,

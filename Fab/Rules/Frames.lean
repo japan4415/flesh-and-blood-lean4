@@ -2920,6 +2920,10 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
             matchingCardTriggers s id chars.controller false abilities (fun trigger condition =>
               trigger == .onEnterArena && condition.all (evalCondition s chars.controller id false))
       | none => []
+    | .moved _ id _ (.player owner .soul) =>
+      if (s.obj? id).any (·.kind.isCard) then
+        installedCardTriggers s owner (· == .onCardEnteredSoul)
+      else []
     | .moved _ id origin (.player owner .arsenal) =>
       let loaded := if origin == .player owner .deck &&
           matchesPublicArsenalFilter s { subtypes := [.arrow] } id then
