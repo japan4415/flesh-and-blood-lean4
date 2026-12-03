@@ -1123,9 +1123,19 @@ def UPR_169_B : CardDef :=
         .prim (.gainAP (.ownerOfSlot 0) (.const 1)) ] })
     with status := .full }
 
+/-- Combustion Point strengthens the attack and can banish a defender below the live Draconic link count. -/
+def UPR_050_R : CardDef :=
+  let draconic := Supertype.talent .draconic
+  let filter := { CardFilter.attackAction with anySupertypes := [draconic, .class_ .ninja] }
+  { WTR.draftCard UPR_050_R_meta [] (some {
+      targets := [{ kind := .anyAttack, filter }]
+      body := .seqL [
+        .grant (.obj (.slot 0)) (.addPower (.const 1)) .thisChainLink,
+        .prim (.chooseDefendingCardMove (.banishBelowChainLinks draconic) .nonEquipment) ] }) with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
-  [UPR_005_R,
+  [UPR_050_R, UPR_005_R,
   UPR_004, UPR_013_R, UPR_087_R, UPR_125, UPR_126_B, UPR_139_B, UPR_189_Y, UPR_190_Y,
   UPR_161_R,
   UPR_048_R, UPR_091_R, UPR_159,

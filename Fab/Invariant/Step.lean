@@ -1851,7 +1851,7 @@ private theorem runEffectWithTriggers_preserves {s : GameState}
     (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) (env : List (VarId × Int))
     (todo : List Effect) (rest : List Frame) :
     StepPreserves s (runEffectWithTriggers s ctrl src fromArsenal env todo rest).1 := by
-  let todo := resolveCombatEffectConditions s src todo
+  let todo := resolveCombatEffectConditions s ctrl src todo
   let ran := runResolvedEffectStep s ctrl src fromArsenal env todo rest
   let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
   have hRun := runResolvedEffectStep_preserves hwf hok hrb ctrl src fromArsenal env todo rest
