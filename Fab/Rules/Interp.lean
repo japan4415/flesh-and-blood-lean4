@@ -11557,7 +11557,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           if dur == .thisCombatChain && trigger == .onChainClose then
             some (.grantAttackAbility ability)
           else none
-        | .nextAttack _ | .nextCardPlayed _ | .paidAttack _ | .allAttacks _ | .allMatching _ _
+        | .hero _ | .nextAttack _ | .nextCardPlayed _ | .paidAttack _ | .allAttacks _ | .allMatching _ _
         | .arenaObjectsOfType _ _ _ | .obj (.declared _) =>
           some (.grantAttackAbility ability)
         | .obj (.slot 0) =>
@@ -11677,6 +11677,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .allowAttackActionDefendFromArsenal | .player player, .extraDieIgnoreLowest
         | .player player, .cantCreateDiseaseTokens | .player player, .cantReceiveOpposingTokens =>
           .player (evalPlayerRef s ctrl player)
+        | .hero player, .grantAttackAbility _
         | .hero player, .addIntellect _ | .hero player, .setBaseIntellect _
         | .hero player, .cantUntapUnless _ =>
           .objects (s.zone (.player (evalPlayerRef s ctrl player) .hero))

@@ -611,6 +611,13 @@ def DYN_228_Y : CardDef :=
 def DYN_229_B : CardDef :=
   { spectralPlayKeyword DYN_229_B_meta .overpower with status := .full }
 
+/-- Brainstorm gives the hero a separately targeted arcane trigger for each draw during the action phase. -/
+def DYN_196_B : CardDef :=
+  let damage : Effect := .prim (.dealDamageToLiving .arcane (.slot 0) (.const 1))
+  let ability := ContinuousMod.grantTrigger .onDrawDuringActionPhase none damage [{ kind := .livingCard }]
+  { WTR.draftCard DYN_196_B_meta []
+      (some { body := .grant (.hero .controller) ability .thisTurn }) with status := .full }
+
 /-- Aether Quickening, red. -/
 def DYN_197_R : CardDef :=
   { ARC.surgeGoAgain DYN_197_R_meta 4 with status := .full }
@@ -1274,7 +1281,7 @@ def overrides : List CardDef := [
   DYN_226_B, DYN_227_R, DYN_228_Y, DYN_229_B,
   DYN_079_R, DYN_080_Y, DYN_081_B, DYN_046, DYN_123_B,
   DYN_194_Y, DYN_206_R, DYN_207_Y, DYN_208_B,
-  DYN_197_R, DYN_198_Y, DYN_199_B,
+  DYN_196_B, DYN_197_R, DYN_198_Y, DYN_199_B,
   DYN_200_R, DYN_201_Y, DYN_202_B, DYN_209_R, DYN_210_Y, DYN_211_B,
   DYN_047_R, DYN_065, DYN_048_B, DYN_049_Y, DYN_050_R, DYN_051_Y, DYN_052_B, DYN_053_R, DYN_054_Y, DYN_055_B, DYN_062_R, DYN_063_Y, DYN_064_B,
   DYN_006, DYN_007_R, DYN_008_R, DYN_009_Y, DYN_010_R, DYN_011_Y, DYN_012_B,

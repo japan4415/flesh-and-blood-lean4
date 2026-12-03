@@ -305,6 +305,8 @@ inductive Trigger where
   | onDrawFromActionCard
   /-- One trigger for each card the controller draws during their own action phase. -/
   | onDrawDuringOwnActionPhase
+  /-- The controller draws a card during an action phase, including an opponent's. -/
+  | onDrawDuringActionPhase
   /-- At the start of any end phase, affect each hero with enough matching pitch cards. -/
   | onEachEndPhaseWithPitch (filter : CardFilter) (minimum : Nat)
   /-- When an attack action card you control hits (Katsu). -/
