@@ -1197,10 +1197,18 @@ def PEN_175_Y : CardDef := { submerge PEN_175_Y_meta with status := .full }
 /-- Submerge, blue. -/
 def PEN_176_B : CardDef := { submerge PEN_176_B_meta with status := .full }
 
+/-- Bolt'n Boots grants Go Again to an arrow attack whose power exceeds its base. -/
+def PEN_082 : CardDef :=
+  { WTR.draftCard PEN_082_meta [
+      .activated .attackReaction false { resources := 1 } [{ cost := .destroySelf }] none false {
+        targets := [{ kind := .attackAboveBasePower, filter := { subtypes := [.arrow] } }]
+        body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink } ]
+    with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
-  PEN_023_R, PEN_024_Y, PEN_025_B, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
+  PEN_023_R, PEN_024_Y, PEN_025_B, PEN_082, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
   PEN_003, PEN_171_R, PEN_172_Y, PEN_173_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_288, PEN_317,

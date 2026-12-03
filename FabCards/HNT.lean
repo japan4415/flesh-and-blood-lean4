@@ -1122,6 +1122,13 @@ def HNT_144 : CardDef :=
         targets := [{ kind := .heroWithName "Arakni" }]
         body := .prim (.markHero (.ownerOfSlot 0)) } ] with status := .full }
 
+/-- Heart of Vengeance discounts the next paid attack against a hero named Arakni. -/
+def HNT_145 : CardDef :=
+  { WTR.draftCard HNT_145_meta [
+      .activated .instant false {} [{ cost := .destroySelf }] none false {
+        body := .grant (.player .controller) (.discountNextAttackTargetingHeroName "Arakni" 1) .thisTurn } ]
+    with status := .full }
+
 /-- A Vengeance reaction improves the chosen attack against a hero named Arakni. -/
 def vengeanceReaction (card : CardDef) (modifier : ContinuousMod) : CardDef :=
   WTR.draftCard card [
@@ -1152,7 +1159,7 @@ def HNT_148 : CardDef :=
 
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
-  HNT_000_B, HNT_144, HNT_146, HNT_147, HNT_148,
+  HNT_000_B, HNT_144, HNT_145, HNT_146, HNT_147, HNT_148,
   HNT_098, HNT_099, HNT_168,
   HNT_261,
   HNT_051_R,

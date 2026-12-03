@@ -1231,8 +1231,29 @@ def modifiedCardPlayCost (s : GameState) (p : PlayerId) (card : CardDef)
     (base + cardResourceAdjustment s p card fromBanished - Int.ofNat (banishedDiscount + firstDiscount))
   { printed with resources }
 
-/-- Apply recipient-dependent discounts after attack targets have been declared (CR 5.1.4, 5.1.7). -/
-def attackRecipientPaymentCost (s : GameState) (p : PlayerId) (layer : ObjId) (cost : AssetCost) : AssetCost :=
+/-- The chosen attack recipient, or the only eligible hero when no choice is needed. -/
+def attackRecipientForPayment? (s : GameState) (p : PlayerId) (layer : ObjId) : Option AttackTarget :=
+  ((s.layerMeta.get? layer.n).bind (·.attackRecipient)).orElse fun _ =>
+    match attackRecipientChoices s p with
+    | [.hero hero] => some (.hero hero)
+    | _ => none
+
+/-- Identify the one-use discounts that apply to this attack's declared hero. -/
+def namedHeroAttackDiscounts (s : GameState) (p : PlayerId) (layer : ObjId) : List (Nat × Nat) :=
+  let available := s.activeEffects.filterMap fun effect =>
+    if effect.target == .player p && !effect.waitsForNextTurn then
+      match effect.op with
+      | .discountNextAttackTargetingHeroName name amount => some (effect.id, name, amount)
+      | _ => none
+    else none
+  if available.isEmpty || !isAttackLayer s layer then [] else
+    match attackRecipientForPayment? s p layer with
+    | some (.hero hero) => available.filterMap fun (id, name, amount) =>
+      if heroNamed s hero name then some (id, amount) else none
+    | _ => []
+
+/-- Apply ongoing discounts on cards attacking an infected hero. -/
+def infectedHeroAttackPaymentCost (s : GameState) (p : PlayerId) (layer : ObjId) (cost : AssetCost) : AssetCost :=
   match (s.obj? layer).any (·.kind.isCard), s.objectFace? layer with
   | true, some face =>
     if !face.hasType .action || !face.hasSubtype .attack then cost else
@@ -1243,15 +1264,16 @@ def attackRecipientPaymentCost (s : GameState) (p : PlayerId) (layer : ObjId) (c
           total + amount else total
       | _ => total) 0
     if discount == 0 then cost else
-    let recipient := (s.layerMeta.get? layer.n).bind (·.attackRecipient)
-    let target := recipient.orElse fun _ =>
-      match attackRecipientChoices s p with
-      | [.hero hero] => some (.hero hero)
-      | _ => none
-    match target with
+    match attackRecipientForPayment? s p layer with
     | some (.hero hero) => if s.isInfected hero then { cost with resources := cost.resources - discount } else cost
     | _ => cost
   | _, _ => cost
+
+/-- Apply recipient-dependent discounts after attack targets have been declared (CR 5.1.4, 5.1.7). -/
+def attackRecipientPaymentCost (s : GameState) (p : PlayerId) (layer : ObjId) (cost : AssetCost) : AssetCost :=
+  let cost := infectedHeroAttackPaymentCost s p layer cost
+  let namedDiscount := (namedHeroAttackDiscounts s p layer).foldl (fun total (_, amount) => total + amount) 0
+  { cost with resources := cost.resources - namedDiscount }
 
 /-- Number of play-time modes (`ModeSpec`s) declared on `c`'s `playEffect` (CR 5.1.2a). -/
 def cardModeCount (c : CardDef) : Nat :=
@@ -4521,6 +4543,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       attackPowerAbilities := ((s.layerMeta.get? layerId.n).map (·.attackPowerAbilities)).getD []
       goAgain := hasGoAgain }
   let (updatedInfo, remainingEffects) := consumeNextAttackEffects s layerId info
+  let usedNamedDiscounts := (namedHeroAttackDiscounts s p layerId).map Prod.fst
+  let remainingEffects := remainingEffects.filter (fun effect => !usedNamedDiscounts.contains effect.id)
   let remainingEffects := if isCard then remainingEffects.filterMap fun effect =>
     match effect.target with
     | .cardPlaysBy _ _ true | .nextDefendingHeroPlay _ =>
