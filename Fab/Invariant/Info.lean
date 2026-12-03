@@ -1255,8 +1255,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       matchesBanishedAction s1 p filter id = matchesBanishedAction s2 p filter id := by
     simp only [matchesBanishedAction, hbanished, GameState.obj?, h.objects,
       (h.cardDef_face id).2, h.characteristics_eq id]
-  have hdestruction (filter : CardFilter) :
-      permanentDestructionChoices s1 p filter = permanentDestructionChoices s2 p filter := by
+  have hdestruction (player : PlayerId) (filter : CardFilter) :
+      permanentDestructionChoices s1 player filter = permanentDestructionChoices s2 player filter := by
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
     simp only [permanentDestructionChoices, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
@@ -1302,7 +1302,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     simp only [matchesActivationTarget, hrepeated,
       h.combat, h.matchingActiveAttack_eq, hcardTarget,
       htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id,
-      h.controlsDagger_eq,
+      h.controlsDagger_eq, hdestruction,
       hheroTarget, hbanishedTarget, hgraveTarget, htargetDefender, h.matchesAttackOnChainOrQueue_eq,
       h.attacksAboveBasePower, hattackDefenders, hpublicMatch]
   have hcanFlick (id : ObjId) : canFlickDagger s1 p id = canFlickDagger s2 p id := by
