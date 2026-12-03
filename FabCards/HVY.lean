@@ -896,8 +896,15 @@ def HVY_142_R : CardDef :=
         (.prim (.putGraveyardCardOnDeck .controller .attackAction)) .nop }]
     with status := .full }
 
+/-- Balance of Justice may be destroyed to draw once an opponent has drawn at least two cards. -/
+def HVY_195 : CardDef :=
+  { WTR.draftCard HVY_195_meta [.activated .instant false {} [{ cost := .destroySelf }]
+      (some (.opponentDrewCards 2)) false { body := .prim (.draw .controller (.const 1)) }]
+    with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  HVY_195,
   HVY_097, HVY_142_R,
   HVY_050,
   HVY_161_R,

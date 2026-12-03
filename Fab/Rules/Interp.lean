@@ -700,6 +700,12 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     hasPlayedOtherNonAttackAction s ctrl src supertype
   | .instantEnteredGraveyardThisTurn => s.instantsEnteredGraveyardThisTurn.contains ctrl
   | .drewCardThisTurn => s.drewCardThisTurn.contains ctrl
+  | .attackingHeroDrewCards minimum =>
+    (s.combat.bind CombatChain.activeLink?).any fun link =>
+      decide (minimum ≤ s.drewCardThisTurn.count link.attacker)
+  | .opponentDrewCards minimum =>
+    s.turnOrder.any fun hero =>
+      hero != ctrl && decide (0 < s.lifeOf hero ∧ minimum ≤ s.drewCardThisTurn.count hero)
 
 /-- Resolve an `ObjRef` to a concrete `ObjId` if available. -/
 def evalObjRef (src : ObjId) : ObjRef → Option ObjId

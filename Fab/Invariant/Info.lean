@@ -1471,6 +1471,9 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       | publicBanishedSupertypeCountGe supertype minimum =>
         simp only [activationConditionMet, h.publicBanishedSupertypeCount_eq]
       | opposingTurn => simp only [activationConditionMet, evalCondition, h.active]
+      | opponentDrewCards _ =>
+        simp only [activationConditionMet, evalCondition, GameState.lifeOf, h.turnOrder,
+          h.drewCardThisTurn, h.heroLife] <;> rfl
       | compareLifeToOtherHeroes _ =>
         simp only [activationConditionMet, evalCondition, GameState.lifeOf, h.playerCount, h.heroLife] <;> rfl
       | crowdResponseThisTurn _ =>

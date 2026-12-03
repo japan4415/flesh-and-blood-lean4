@@ -22,7 +22,7 @@ def drawOne (s : GameState) (p : PlayerId) : GameState × List Event :=
     | top :: _ =>
       match moveObj s top (.player p .hand) .top false with
       | some (s', id') =>
-        ({ s' with drewCardThisTurn := insertUnique p s'.drewCardThisTurn },
+        ({ s' with drewCardThisTurn := p :: s'.drewCardThisTurn },
           [.moved top id' (.player p .deck) (.player p .hand), .drawn p id'])
       | none => (s, [])
 
@@ -122,7 +122,7 @@ theorem drawOne_lengths_of_ownerOk {s : GameState} {p : PlayerId} {top : ObjId} 
   have ho_eq : o1 = o := by rw [ho] at ho1; exact Option.some.inj ho1.symm
   have hdst : d = .player p .hand := by
     rw [hd, ho_eq, hown]; simp [Zone.normalize, ZoneKind.isArena]
-  have heq : (drawOne s p).1 = { s' with drewCardThisTurn := insertUnique p s'.drewCardThisTurn } := by
+  have heq : (drawOne s p).1 = { s' with drewCardThisTurn := p :: s'.drewCardThisTurn } := by
     unfold drawOne
     simp only [hallowed, Bool.false_eq_true, ↓reduceIte, hdeck, hm]
   rw [heq]

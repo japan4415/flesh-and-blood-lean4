@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **741 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **736 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -138,9 +138,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_051_R` | DTD051 | Beckoning Light | `todo` |
 | `DTD_052_R` | DTD052 | Spirit of War | `todo` |
 | `DTD_053_Y` | DTD053 | Prayer of Bellona | `todo` |
-| `DTD_060_R` | DTD060 | V for Valor | `todo` |
-| `DTD_061_Y` | DTD061 | V for Valor | `todo` |
-| `DTD_062_B` | DTD062 | V for Valor | `todo` |
 | `DTD_075` | DTD075 | Radiant View | `todo` |
 | `DTD_076` | DTD076 | Radiant Raiment | `todo` |
 | `DTD_077` | DTD077 | Radiant Touch | `todo` |
@@ -173,7 +170,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_216` | DTD216 | Reality Refractor | `todo` |
 | `DTD_217` | DTD217 | Diadem of Dreamstate | `todo` |
 | `DTD_219_R` | DTD219 | Lost in Thought | `todo` |
-| `DTD_228_B` | DTD228 | Hold the Line | `todo` |
 | `DTD_229_Y` | DTD229 | Hack to Reality | `todo` |
 | `DTD_230_B` | DTD230 | Warmonger's Diplomacy | `todo` |
 | `DTD_231_B` | DTD231 | Poison the Well | `todo` |
@@ -251,7 +247,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_104_R` | HVY104 | Commanding Performance | `todo` |
 | `HVY_105_Y` | HVY105 | Raise an Army | `todo` |
 | `HVY_136_B` | HVY136 | Talk a Big Game | `todo` |
-| `HVY_195` | HVY195 | Balance of Justice | `todo` |
 | `HVY_199` | HVY199 | Confront Adversity | `todo` |
 | `HVY_200` | HVY200 | Embrace Adversity | `todo` |
 | `HVY_201` | HVY201 | Overcome Adversity | `todo` |

@@ -39,6 +39,8 @@ inductive ActivationHandDestination where
   | banishedFaceUp
   /-- Discard the selected card before the activation is passed priority. -/
   | discard
+  /-- Charge the reserved card to the activating hero's soul. -/
+  | charge
 deriving DecidableEq, Repr
 
 /-- Source and effect-cost declared for an activation before asset payment (CR 5.2.2b). -/
@@ -366,7 +368,7 @@ structure BoardSnapshot where
   instantsEnteredGraveyardThisTurn : List PlayerId := []
   /-- Whether a card has entered any graveyard this turn. -/
   cardEnteredGraveyardThisTurn : Bool := false
-  /-- Players who drew at least one card on this turn. -/
+  /-- One entry per card successfully drawn in the current turn. -/
   drewCardThisTurn : List PlayerId := []
   /-- Controllers who paid a boost cost this turn, with one entry per cost (CR 8.3.9). -/
   boostsThisTurn : List PlayerId := []
@@ -564,7 +566,7 @@ structure GameState where
   instantsEnteredGraveyardThisTurn : List PlayerId := []
   /-- Whether a card has entered any graveyard this turn. -/
   cardEnteredGraveyardThisTurn : Bool := false
-  /-- Players who drew at least one card on this turn. -/
+  /-- One entry per card successfully drawn in the current turn. -/
   drewCardThisTurn : List PlayerId := []
   /-- Controllers who paid a boost cost this turn, with one entry per cost (CR 8.3.9). -/
   boostsThisTurn : List PlayerId := []
