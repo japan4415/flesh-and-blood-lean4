@@ -3578,7 +3578,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | _ => (history, triggers)) (s.crankEventsThisTurn, [])
   let prior := before.getD s
   let itemDestructions := itemDestructionControllers prior events s.itemsDestroyedThisTurn
-  let adjustedCombat := combatWithDepartingAttackGoAgain prior s events
+  let adjustedCombat := combatWithDepartingAttackLki prior s events
   let historyCombat := match source with
     | some (_, origin) => recordAttackBanishments s adjustedCombat origin events
     | none => adjustedCombat

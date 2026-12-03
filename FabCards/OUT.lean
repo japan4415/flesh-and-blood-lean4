@@ -1054,8 +1054,13 @@ def OUT_187_B : CardDef :=
         .ifThen (.zoneCountGe target .graveyard reactions 10) (.prim (.draw .controller (.const 1))) .nop ]) .nop })
     with status := .full }
 
+/-- Amnesia removes every name from the hit hero's cards and tokens until the attacker's next turn. -/
+def OUT_183_R : CardDef :=
+  { WTR.draftCard OUT_183_R_meta [.triggered .onHitHero false none none {
+      body := .grant (.player .defendingHero) .loseOwnedNames .untilStartOfNextTurn }] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
-def overrides : List CardDef := [OUT_187_B, OUT_186_R, OUT_140, OUT_185_R, OUT_157, OUT_148_R, OUT_149_Y, OUT_150_B,
+def overrides : List CardDef := [OUT_183_R, OUT_187_B, OUT_186_R, OUT_140, OUT_185_R, OUT_157, OUT_148_R, OUT_149_Y, OUT_150_B,
   OUT_159_Y, OUT_160_Y, OUT_161_Y,
   OUT_003,
   OUT_182,

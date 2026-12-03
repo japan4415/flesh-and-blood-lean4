@@ -705,17 +705,24 @@ def combatResponseRestricted (s : GameState) (player : PlayerId) : Bool :=
         | _ => false)) &&
       !linkHasDefenderWithPowerAtLeast s link (linkAttackPower s link)
 
-/-- Preserve available Go Again when an effect moves the attack off its link (CR 3.5.4b). -/
-def combatWithDepartingAttackGoAgain (before after : GameState) (events : List Event) : Option CombatChain :=
+/-- Preserve live names and available Go Again when an effect moves the attack off its link (CR 3.5.4b). -/
+def combatWithDepartingAttackLki (before after : GameState) (events : List Event) : Option CombatChain :=
   let departed := events.filterMap fun
     | .moved id _ .combatChain dst => if dst == .combatChain then none else some id
     | _ => none
   if departed.isEmpty then after.combat else
     after.combat.map fun chain =>
       let links := chain.links.map fun link =>
-        if link.attack.any departed.contains && linkHasKeyword before link .goAgain then
-          { link with grantedKeywords := insertUnique .goAgain link.grantedKeywords }
-        else link
+        let leaves := link.attack.any departed.contains
+        let namedSourceLeaves := (link.attackSource.or link.attack).any departed.contains
+        let keywords := if leaves && linkHasKeyword before link .goAgain then
+          insertUnique .goAgain link.grantedKeywords
+          else link.grantedKeywords
+        let snapshot := if namedSourceLeaves then
+          let names := before.linkAttackNames link
+          { link.attackLki with name := names.head?.getD "", names }
+          else link.attackLki
+        { link with grantedKeywords := keywords, attackLki := snapshot }
       { chain with links }
 
 /-- The public effective power of the current attack, when there is an active link. -/

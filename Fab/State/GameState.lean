@@ -938,8 +938,16 @@ def withModularSubtype (s : GameState) (id : ObjId) (face : CardFace) : CardFace
       face.subtypes.filter (fun subtype => (Subtype.toEquipSlot? subtype).isNone) ++
         ((s.equippedArmorZone? id).bind (armorZoneSubtype ∘ Prod.snd)).toList }
 
+/-- Whether the hero's cards and tokens currently lack names. -/
+def losesOwnedNames (s : GameState) (owner : PlayerId) : Bool :=
+  s.activeEffects.any fun effect =>
+    effect.target == .player owner && effect.op == .loseOwnedNames && !effect.waitsForNextTurn
+
 /-- Remove owned base properties before independently granted properties are added (CR 6.3.6). -/
 def withOwnedBasePropertyLoss (s : GameState) (object : Object) (face : CardFace) : CardFace :=
+  let face := if object.kind.cardId?.isSome && s.losesOwnedNames object.owner then
+    { face with name := "", splitNames := [] }
+    else face
   if !object.kind.isCard then face else
   let loses (property : OwnedBaseProperty) := s.activeEffects.any fun effect =>
     effect.target == .player object.owner && effect.op == .loseOwnedBaseProperty property
@@ -2567,6 +2575,9 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Opti
     let name (_ : Unit) := (evalCharacteristics effects o face id).name
     let materials := s.physicalMaterialEffects id o name
     let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects ++ materials) o face id
+    let chars := if o.kind.cardId?.isSome && s.losesOwnedNames o.owner then
+      { chars with name := "", names := [] }
+      else chars
     let hasOmensSpellvoid := s.config.usesOmensOfArcana && !o.faceDown && !chars.abilitiesLost &&
       chars.types.contains .token && chars.name == "Lightning Flow" &&
       ((activationArenaZones s).flatMap s.zone).contains id
@@ -2683,7 +2694,8 @@ def pitchPowerExceedsBase (s : GameState) (controller : PlayerId) (id : ObjId) :
 
 /-- Read the attack's current names, or the captured names after its object leaves. -/
 def linkAttackNames (s : GameState) (link : ChainLink) : List String :=
-  let fallback := if link.attackLki.names.isEmpty then [link.attackLki.name] else link.attackLki.names
+  let fallback := (if link.attackLki.names.isEmpty then [link.attackLki.name]
+    else link.attackLki.names).filter (!·.isEmpty)
   (((link.attackSource.or link.attack).bind s.characteristics).map DerivedChars.allNames).getD fallback
 
 /-- Whether any public card in a graveyard shares one of these nonempty names. -/
@@ -2697,7 +2709,8 @@ def isCardNameRestricted (s : GameState) (id : ObjId) (declaration : Option Meld
     (forPlay : Bool := false) (fromHand : Bool := false) (forPitch : Bool := false)
     (announcing : Option PlayerId := none) : Bool :=
   let mode := declaration.or ((s.obj? id).bind (·.splitPlay))
-  let names := match s.baseCardDefOf? id with
+  let names := if (s.obj? id).any (fun object => s.losesOwnedNames object.owner) then [] else
+    match s.baseCardDefOf? id with
     | some card =>
       if card.splitRight.isSome then card.splitNames mode
       else ((s.characteristics id).map DerivedChars.allNames).getD []

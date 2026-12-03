@@ -482,10 +482,15 @@ private theorem HiddenEquiv.copiableObjectFace_eq {p : PlayerId} {s1 s2 : GameSt
   simp only [GameState.copiableObjectFace?, GameState.copiedObjectFace?, h.activeEffects,
     h.printedObjectFace_eq]
 
+private theorem HiddenEquiv.losesOwnedNames_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.losesOwnedNames = s2.losesOwnedNames := by
+  funext owner
+  simp only [GameState.losesOwnedNames, h.activeEffects]
+
 private theorem HiddenEquiv.withOwnedBasePropertyLoss_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.withOwnedBasePropertyLoss = s2.withOwnedBasePropertyLoss := by
   funext obj face
-  simp only [GameState.withOwnedBasePropertyLoss, h.activeEffects]
+  simp only [GameState.withOwnedBasePropertyLoss, h.losesOwnedNames_eq, h.activeEffects]
 
 private theorem HiddenEquiv.ownedCardHeroClassGrants_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.ownedCardHeroClassGrants = s2.ownedCardHeroClassGrants := by
@@ -923,7 +928,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     hstatic, hconditional, hphase, h.propertyStaticFace_eq, h.withPublicFaceUpTalents_eq,
     h.withOwnedBasePropertyLoss_eq, h.withModularSubtype_eq, h.visibleZones .stack rfl,
     h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hlost, hdenied,
-    h.attackObjectKeywordDenials_eq id, h.ownedCardGoAgainDenied_eq id, hgoAgain, h.config]
+    h.attackObjectKeywordDenials_eq id, h.ownedCardGoAgainDenied_eq id, hgoAgain, h.config, h.losesOwnedNames_eq]
 
 /-- The cards and active combat link determine whether an attack target can be declared. -/
 private theorem HiddenEquiv.matchingActiveAttack_eq {p : PlayerId} {s1 s2 : GameState}
@@ -977,7 +982,7 @@ private theorem HiddenEquiv.nameRestricted_eq {p : PlayerId} {s1 s2 : GameState}
     simp only [GameState.graveyardSharesCardName, GameState.faceUpGraveyardContents,
       h.visibleZones (.player player .graveyard) rfl, GameState.obj?, h.objects, h.characteristics_eq]
   delta GameState.isCardNameRestricted
-  rw [h.activeEffects, h.arenaContents_eq, h.characteristics_eq id, ho, h.baseCardDef_eq id, hgrave]
+  rw [h.activeEffects, h.arenaContents_eq, h.characteristics_eq id, ho, h.baseCardDef_eq id, hgrave, h.losesOwnedNames_eq]
 
 private theorem HiddenEquiv.canTakeAction_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.canTakeAction p = s2.canTakeAction p := by
