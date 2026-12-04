@@ -833,3 +833,7 @@ import FabTest.DeathmatchArena
 import FabTest.GravenGaslight
 import FabTest.CombatAuraPower
 import FabTest.HavocWrap
+import FabTest.DynasticDiadem
+import FabTest.BubbaLubba
+import FabTest.PoundOfFlesh
+import FabTest.MyrkhellirHelm
