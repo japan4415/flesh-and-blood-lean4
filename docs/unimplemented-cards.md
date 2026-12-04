@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **317 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **314 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -97,7 +97,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_099` | HVY099 | Hood of Red Sand | `todo` |
 | `HVY_102_Y` | HVY102 | Shift the Tide of Battle | `todo` |
 | `HVY_103_B` | HVY103 | Up the Ante | `todo` |
-| `HVY_105_Y` | HVY105 | Raise an Army | `todo` |
 | `HVY_136_B` | HVY136 | Talk a Big Game | `todo` |
 | `HVY_199` | HVY199 | Confront Adversity | `todo` |
 | `HVY_200` | HVY200 | Embrace Adversity | `todo` |
@@ -109,8 +108,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_246_B` | HVY246 | Coercive Tendency | `todo` |
 | `HVY_248_B` | HVY248 | Evo Magneto | `todo` |
 | `HVY_249_R` | HVY249 | Judge, Jury, Executioner | `todo` |
-| `HVY_250_B` | HVY250 | Reel In | `todo` |
-| `HVY_251_R` | HVY251 | Sonata Galaxia | `todo` |
 | `HVY_254` | HVY254 | Luminaris, Angel's Glow | `todo` |
 
 ## MST

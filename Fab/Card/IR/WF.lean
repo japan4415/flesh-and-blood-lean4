@@ -354,8 +354,9 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .chooseDefendingCardMove (.joinFrom origin) _ => origin == .hand || origin == .arsenal
   | .chooseDefendingCardMove (.banishBelowChainLinks _ resolved) _ => resolved.isNone
   | .chooseDefendingCardMove (.returnAtLinkResolution selected confirmed) _ => selected.isEmpty && !confirmed
-  | .searchDeck p _ _ _ _ _ _ price maximum =>
-    p.wfBool numSlots && price.all (·.wfBool numSlots env hasX) && maximum.all (·.wfBool numSlots env hasX)
+  | .searchDeck p _ _ _ _ _ _ price maximum topCount =>
+    p.wfBool numSlots && price.all (·.wfBool numSlots env hasX) &&
+      maximum.all (·.wfBool numSlots env hasX) && topCount.all (·.wfBool numSlots env hasX)
   | .putHandArsenal p _ _ _ | .putRequiredHandArsenal p _ _ _ | .returnArsenalToHand p => p.wfBool numSlots
   | .loadEmptyArsenals | .heaveToArsenal _ _ => true
   | .searchDeckToTop p _ bound _ _ => p.wfBool numSlots && bound.all (·.wfBool numSlots env hasX)
@@ -630,7 +631,9 @@ end
 
 /-- Whether an extra-cost list declares `{x}` (binding `NumExpr.xValue`). -/
 def hasXCost (ecs : List ExtraCostSpec) : Bool :=
-  ecs.any fun ec => ec.cost == .payX
+  ecs.any fun ec => match ec.cost with
+    | .payX | .destroyVariablePermanents _ => true
+    | _ => false
 
 /-- Static well-formedness check for a `ModeSpec`. -/
 def ModeSpec.wfBool (m : ModeSpec) (hasX : Bool) : Bool :=

@@ -8169,7 +8169,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
                 if entry.linkId == link.linkId then entry.removeDefender id isAction else entry }
             ({ s1 with combat := cc' }, [.moved id id' .combatChain (.player o.owner .hand)], [])
       else (s, [], [])
-  | .searchDeck pref f maxCount dstRef reveal playable shuffleAfter exactCost maxCost =>
+  | .searchDeck pref f maxCount dstRef reveal playable shuffleAfter exactCost maxCost topCount =>
     let target := evalPlayerRef s ctrl pref
     let price := exactCost.map (fun expr => clampNonNeg (evalNumExpr s ctrl env expr (some src)))
     let filter := match maxCost with
@@ -8180,7 +8180,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     match zoneOfRef target dstRef with
     | none => (s, [], [])
     | some dstZ =>
-      let matching := (s.zone (.player target .deck)).filter fun id =>
+      let deck := s.zone (.player target .deck)
+      let viewed := topCount.map fun expr => deck.take (clampNonNeg (evalNumExpr s ctrl env expr (some src)))
+      let matching := (viewed.getD deck).filter fun id =>
         match s.objectFace? id with
         | some face => cardFaceMatches filter face && price.all (fun n => face.cost.any (·.resources == n))
         | none => false
@@ -8188,11 +8190,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let choice : DeckSearchChoice :=
         { destination := dstZ
           reveal := reveal
-          mayFail := filter != CardFilter.any || price.isSome
+          mayFail := filter != CardFilter.any || price.isSome || viewed.isSome
           shuffleAfter := shuffleAfter
           playableDuration := playable
+          viewedCards := viewed
+          searchesDeck := viewed.isNone
           banishingPlayer := if dstRef == .banished then some ctrl else none }
-      let follow := if maxCount == some 0 || (s.zone (.player target .deck)).isEmpty then
+      let follow := if maxCount == some 0 || (viewed.getD deck).isEmpty then
           if shuffleAfter then [.chanceShuffle (.player target .deck)] else []
         else [.chooseShuffleCards target limit matching [] false (some choice)]
       (s, [], follow)
@@ -10396,7 +10400,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
                    GameState.OwnerOk.congr (moveObj_ownerOk hwf hok hm) rfl rfl,
                    hp, hmeta.1, hmeta.2⟩
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | searchDeck pref f maxCount dstRef _ _ _ _ _ =>
+  | searchDeck pref f maxCount dstRef _ _ _ _ _ _ =>
     unfold execPrim; dsimp only
     cases zoneOfRef (evalPlayerRef s ctrl pref) dstRef with
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -11897,7 +11901,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
             have h := moveObj_ttr_core hm
             exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
       · exact ⟨rfl, rfl, id⟩
-  | searchDeck pref f maxCount dstRef _ _ _ _ _ =>
+  | searchDeck pref f maxCount dstRef _ _ _ _ _ _ =>
     unfold execPrim; dsimp only
     cases zoneOfRef (evalPlayerRef s ctrl pref) dstRef with
     | none => exact ⟨rfl, rfl, id⟩
