@@ -974,13 +974,14 @@ private theorem payActivationPermanentBanishment_ttr {s s' : GameState} {p : Pla
         split
         · exact ⟨rfl, rfl, rfl⟩
         · unfold removeNonPhysObj
-          cases paid.1.locate current <;> cases paid.1.obj? current <;>
-            first | (exact ⟨rfl, rfl, rfl⟩) | (split <;> exact ⟨rfl, rfl, rfl⟩)
+          split
+          · split <;> exact ⟨rfl, rfl, rfl⟩
+          · exact ⟨rfl, rfl, rfl⟩
       let events := if retained then paid.2 else paid.2.filter fun
         | .banished .. => false
         | _ => true
       let metadata := state.layerMeta.getD layerId.n { controller := p }
-      let body := match metadata.triggerEffect with
+      let body : Option Effect := match metadata.triggerEffect with
         | some (.prim (.transform (.returnActivationBanishedPermanent counter))) =>
           some (if retained then .prim (.putCrankPermanent current p (some counter)) else .nop)
         | other => other

@@ -757,15 +757,15 @@ private theorem payActivationPermanentBanishment_preserves {s s' : GameState}
         unfold state
         split
         · exact StepPreserves.refl moved.wf moved.ownerOk moved.rollbackOk
-        · have meta := removeNonPhysObj_meta paid.1 current
+        · have metaInfo := removeNonPhysObj_meta paid.1 current
           have cards := removeNonPhysObj_physIds moved.wf current
           exact ⟨removeNonPhysObj_wf moved.wf current, removeNonPhysObj_ownerOk moved.ownerOk current,
-            GameState.RollbackOk.preserve moved.rollbackOk meta.1 meta.2 cards, cards, meta.1⟩
+            GameState.RollbackOk.preserve moved.rollbackOk metaInfo.1 metaInfo.2 cards, cards, metaInfo.1⟩
       let events := if retained then paid.2 else paid.2.filter fun
         | .banished .. => false
         | _ => true
       let metadata := state.layerMeta.getD layerId.n { controller := p }
-      let body := match metadata.triggerEffect with
+      let body : Option Effect := match metadata.triggerEffect with
         | some (.prim (.transform (.returnActivationBanishedPermanent counter))) =>
           some (if retained then .prim (.putCrankPermanent current p (some counter)) else .nop)
         | other => other
