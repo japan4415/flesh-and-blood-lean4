@@ -241,6 +241,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     target.wfBool numSlots env && decide (amount > 0)
   | .arcaneDamageToMany (.pair p q _) => p.wfBool numSlots && q.wfBool numSlots
   | .arcaneDamageToMany (.opponents _ _) | .revealSelfInArsenal => true
+  | .arcaneDamageToMany (.chosenOpponent amount) => decide (amount > 0)
   | .arcaneDamageToMany (.declaredHeroAndAllies amount first) => decide (amount > 0) && first.isNone
   | .arcaneDamageToMany (.livingObjects amount targets first) =>
     decide (amount > 0 && numSlots = 1) && targets.isEmpty && first.isNone
@@ -574,6 +575,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .countsAsRunechant | .countsAsGold | .modifyPlayCostPerRunechant _ => true
   | .playableFromBanished | .playWateryGraveAfterColor _ | .firstWateryGravePlayGoAgain
   | .firstAttackActionOfSupertypePower _ _ | .denyNonAttackActionGoAgain
+  | .firstArcaneCardBonusFromSourceDamage
   | .denyAttackGainedGoAgain | .endPhaseDamageFromControlledPermanents _ _ => true
   | .discountFirstCardWithPositiveCost amount => decide (0 < amount)
   | .discountFirstHeroActivationAfterSoulEntry name amount => !name.isEmpty && decide (0 < amount)

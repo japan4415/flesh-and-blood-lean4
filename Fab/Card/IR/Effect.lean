@@ -1298,6 +1298,8 @@ inductive ArcaneDamageInstruction where
   | pair (first second : PlayerRef) (amount : Nat)
   /-- Deal the amount to every opposing hero, optionally including the controller. -/
   | opponents (amount : Nat) (includeController : Bool := false)
+  /-- Choose one opposing hero as this damage effect resolves. -/
+  | chosenOpponent (amount : Nat)
   /-- Deal the amount to the declared hero and their selected Allies. -/
   | declaredHeroAndAllies (amount : Nat) (first : Option ArcaneDamageFirst := none)
   /-- Deal the same amount simultaneously to the declared living objects. -/
@@ -2615,6 +2617,8 @@ inductive ContinuousMod where
   | firstWateryGravePlayGoAgain
   /-- The first matching attack action card played each turn has a live power bonus. -/
   | firstAttackActionOfSupertypePower (supertype : Supertype) (amount : Int)
+  /-- Add this installed source's arcane damage this turn to the first arcane damage card played. -/
+  | firstArcaneCardBonusFromSourceDamage
   /-- Discount the first card with a positive cost property played each turn. -/
   | discountFirstCardWithPositiveCost (amount : Nat)
   /-- Discount the first hero ability on the owner's turn after a card with this name phrase entered their Soul. -/

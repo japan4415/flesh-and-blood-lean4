@@ -5259,7 +5259,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       let x := updatedInfo.variableResources.getD 0 * ((card.map (·.front.xCostFactor)).getD 0)
       {
         player := p, object := layerId, types := chars.types, subtypes := chars.subtypes
-        supertypes := chars.supertypes, baseResourceCost := printed + x })) ++ s.cardPlaysThisTurn
+        supertypes := chars.supertypes, baseResourceCost := printed + x, arcaneEffect := dealsArcane })) ++
+      s.cardPlaysThisTurn
     pending := flush ++ (.priority p 0 :: rest) }
 
 /-- The actual outcome of one or more declared Boost costs. -/

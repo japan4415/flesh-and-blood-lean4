@@ -313,6 +313,8 @@ structure CardPlayRecord where
   supertypes : List Supertype
   /-- The card's cost property, including declared X but before payment modifiers (CR 2.2.4). -/
   baseResourceCost : Nat := 0
+  /-- The declared face and mode included an arcane damage effect when played. -/
+  arcaneEffect : Bool := false
 deriving DecidableEq, Repr
 
 /-- Public facts recorded when a Sharpen effect applies (CR 8.5.58a). -/
