@@ -3200,6 +3200,20 @@ def matchingRevealedPair (s : GameState) (first second : CardFilter) : List ObjI
     else []
   | _ => []
 
+/-- Sum the functional staff bonuses for this player's first arcane damage card of the turn. -/
+def firstArcaneCardDamageBonus (s : GameState) (source : ObjId) : Nat :=
+  match s.cardPlaysThisTurn.find? (·.object == source) with
+  | some played =>
+    let first := s.cardPlaysThisTurn.reverse.find? fun card =>
+      card.player == played.player && card.arcaneEffect
+    if !(first.any (·.object == source)) then 0 else
+      ((activationArenaZones s).flatMap s.zone).foldl (fun amount staff =>
+        let grants := (s.installedStaticModifiers staff).any fun
+          | (controller, _, .self_, .firstArcaneCardBonusFromSourceDamage) => controller == played.player
+          | _ => false
+        if grants then amount + s.arcaneDamageFrom staff else amount) 0
+  | none => 0
+
 /-- Add bonuses bound to this damage source before applying prevention (CR 6.4). -/
 def modifiedDamageAmount (s : GameState) (source : ObjId) (kind : DamageKind) (amount : Nat) : Nat :=
   if kind != .arcane || amount == 0 || sourceArcaneIncreasesDenied s source then amount else
@@ -3207,7 +3221,7 @@ def modifiedDamageAmount (s : GameState) (source : ObjId) (kind : DamageKind) (a
       match effect.target, effect.op with
       | .obj object, .addArcaneDamageFromSource additional =>
         if object == source && !effect.waitsForNextTurn then total + additional else total
-      | _, _ => total) amount
+      | _, _ => total) (amount + firstArcaneCardDamageBonus s source)
 
 /-- **Transcend** (CR 8.5.48): flip double-faced card `id` from `.front` to `.back` and move it to
 its owner's hand, preserving `faceState = .back` on the newly created hand object so its back face
@@ -5641,6 +5655,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s, [], frames)
   | .arcaneDamageToMany (.opponents amount includeController) =>
     (s, [], opposingDamageBatchFrames s ctrl src .arcane amount includeController)
+  | .arcaneDamageToMany (.chosenOpponent amount) =>
+    let choices := (livingPlayers s).filter (· != ctrl) |>.map fun hero =>
+      Effect.prim (.dealDamage .arcane (.seated hero) (.const (Int.ofNat amount)))
+    let frames := match choices with
+      | [] => []
+      | [only] => [.run ctrl src false env [only]]
+      | _ => [.chooseModal ctrl src false env choices]
+    (s, [], frames)
   | .arcaneDamageToMany (.declaredHeroAndAllies amount first) =>
     let plan := mixedArcaneDamagePlan s ctrl src env amount first
     ({ s with activeReplacements := plan.1 }, [], plan.2)
@@ -8872,7 +8894,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | arcaneDamageToMany instruction =>
     cases instruction with
     | fromHero | fromHeroToLiving | pair => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | opponents => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | opponents | chosenOpponent => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | declaredHeroAndAllies =>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
         List.Perm.refl _, rfl, rfl⟩

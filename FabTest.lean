@@ -670,6 +670,7 @@ import FabTest.HuntedWeaponSupport
 import FabTest.ReactionLinkHistory
 import FabTest.OathOfLoyalty
 import FabTest.ImperialLedger
+import FabTest.SurgentAethertide
 
 /-!
 # FabTest
