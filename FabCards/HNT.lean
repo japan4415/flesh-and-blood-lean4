@@ -44,6 +44,18 @@ def HNT_012_R : CardDef := { WTR.draftCard HNT_012_R_meta [
     .triggered .onHitHero false none none { body := .prim (.loseLife .defendingHero (.const 1)) } ]
   with status := .full }
 
+/-- Tarantula Toxin targets a Dagger attack, a defender against Stealth, or one of each. -/
+def HNT_015_R : CardDef :=
+  let dagger : TargetSpec := { kind := .attackOnChainOrQueue, filter := { subtypes := [.dagger] } }
+  let defender : TargetSpec := { kind := .cardDefendingAttack { keywords := [.stealth] } }
+  let power := Effect.grant (.obj (.slot 0)) (.addPower (.const 3)) .thisChainLink
+  let defense (slot : Nat) := Effect.grant (.obj (.slot slot)) (.addDefense (.const (-3))) .thisTurn
+  { WTR.draftCard HNT_015_R_meta [] (some {
+      modes := [
+        { targets := [dagger], body := power },
+        { targets := [defender], body := defense 0 },
+        { targets := [dagger, defender], body := .seqL [power, defense 1] }] }) with status := .full }
+
 /-- Attach the Mark on hit trigger to an attack card. -/
 def markingAttack (base : CardDef) : CardDef :=
   WTR.draftCard base [markOnHit]
@@ -1390,7 +1402,7 @@ def overrides : List CardDef := [
   HNT_098, HNT_099, HNT_115, HNT_168,
   HNT_261,
   HNT_051_R,
-  HNT_013_B,
+  HNT_013_B, HNT_015_R,
   HNT_075_R,
   HNT_235_R, HNT_236_Y, HNT_238_B, HNT_239_B, HNT_244,
   HNT_222_R, HNT_229_B, HNT_230_R, HNT_256_Y,
