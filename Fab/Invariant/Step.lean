@@ -3528,11 +3528,12 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
               apply moveObj_isSome hwf (Zone.valid_player hq .hand) hmem
               intro o _
               unfold soulEntryDestination
+              dsimp only
               split
               · change (.player q .permanent : Zone).Valid s.playerCount ∧
-                  .player q .hand ≠ .player q .permanent
+                  Zone.player q .hand ≠ Zone.player q .permanent
                 exact ⟨Zone.valid_player hq .permanent, by intro heq; cases heq⟩
-              · change (.player q .soul : Zone).Valid s.playerCount ∧ .player q .hand ≠ .player q .soul
+              · change (.player q .soul : Zone).Valid s.playerCount ∧ Zone.player q .hand ≠ Zone.player q .soul
                 exact ⟨Zone.valid_player hq .soul, by intro heq; cases heq⟩
             cases heq : moveObj s id (soulEntryDestination s id q) .bottom false with
             | none => simp [heq] at hm
