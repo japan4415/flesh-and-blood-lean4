@@ -819,3 +819,4 @@ import FabTest.AnaphylacticShock
 import FabTest.MiragingMetamorph
 import FabTest.LionclawMaul
 import FabTest.GauntletOfSwordAndSorcery
+import FabTest.Aphrodias

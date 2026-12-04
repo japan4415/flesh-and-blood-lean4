@@ -537,6 +537,8 @@ structure BoardSnapshot where
   cardNamesPlayedThisTurn : List (PlayerId × String) := []
   /-- Players who have played or created at least one Aura this turn. -/
   auraActivityThisTurn : List PlayerId := []
+  /-- Players under whose control an aura entered the arena with a holo counter this turn. -/
+  holoAuraEnteredThisTurn : List PlayerId := []
   /-- One entry per Aura created by each player this turn. -/
   auraCreationsThisTurn : List PlayerId := []
   /-- Public card and token creations by actor and card identity this turn. -/
@@ -785,6 +787,8 @@ structure GameState where
   cardNamesPlayedThisTurn : List (PlayerId × String) := []
   /-- Players who have played or created at least one Aura this turn. -/
   auraActivityThisTurn : List PlayerId := []
+  /-- Players under whose control an aura entered the arena with a holo counter this turn. -/
+  holoAuraEnteredThisTurn : List PlayerId := []
   /-- One entry per Aura created by each player this turn. -/
   auraCreationsThisTurn : List PlayerId := []
   /-- Public card and token creations by actor and card identity this turn. -/
@@ -1516,6 +1520,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     bloodDebtCardsPlayedThisTurn := s.bloodDebtCardsPlayedThisTurn
     cardNamesPlayedThisTurn := s.cardNamesPlayedThisTurn
     auraActivityThisTurn := s.auraActivityThisTurn
+    holoAuraEnteredThisTurn := s.holoAuraEnteredThisTurn
     auraCreationsThisTurn := s.auraCreationsThisTurn
     objectsCreatedThisTurn := s.objectsCreatedThisTurn
     tokensControlledThisTurn := s.tokensControlledThisTurn
@@ -1633,6 +1638,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     bloodDebtCardsPlayedThisTurn := snap.bloodDebtCardsPlayedThisTurn
     cardNamesPlayedThisTurn := snap.cardNamesPlayedThisTurn
     auraActivityThisTurn := snap.auraActivityThisTurn
+    holoAuraEnteredThisTurn := snap.holoAuraEnteredThisTurn
     auraCreationsThisTurn := snap.auraCreationsThisTurn
     objectsCreatedThisTurn := snap.objectsCreatedThisTurn
     tokensControlledThisTurn := snap.tokensControlledThisTurn
@@ -2987,6 +2993,20 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
     chars.map fun live =>
       { live with keywords := live.keywords.filter (!s.attackKeywordDenied live.controller ·) }
   else chars
+
+/-- Remember the current controller at the actual entry of an Aura with a holo counter. -/
+def recordHoloAuraEntry (s : GameState) (destination : Zone) (card : ObjId) (entering : Bool := true) : GameState :=
+  let controller : Option PlayerId := match destination with
+    | .player _ .permanent =>
+      let hasHolo := (s.obj? card).any (fun (obj : Object) =>
+        !obj.faceDown && decide (0 < obj.counterCount (.named "holo")))
+      if entering && (s.phase != Fab.Phase.setup) && hasHolo then
+        (s.characteristics card).bind fun live =>
+          if live.subtypes.contains .aura then some live.controller else none
+      else none
+    | _ => none
+  { s with holoAuraEnteredThisTurn :=
+      (controller.map (fun player => insertUnique player s.holoAuraEnteredThisTurn)).getD s.holoAuraEnteredThisTurn }
 
 /-- An equipment card with live Cloaked is equipped face down (CR 8.3.36). -/
 def equipmentEquipsFaceDown (s : GameState) (id : ObjId) : Bool :=

@@ -772,6 +772,8 @@ inductive Condition where
   | anyWeaponAttackedThisTurn
   /-- At least one attack's Fragment effect has resolved this turn. -/
   | anyAttackFragmentedThisTurn
+  /-- An Aura with a holo counter entered the arena under this player's control this turn. -/
+  | holoAuraEnteredThisTurn
   /-- The controller has already paid for a non-attack action card this turn. -/
   | nonAttackActionPlayedThisTurn
   /-- At least one living opponent currently has a card in their soul. -/

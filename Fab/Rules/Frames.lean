@@ -6497,6 +6497,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
     evalCondition s p source false .attackedOrDefendedWithAttackActionThisTurn
   | some .anyWeaponAttackedThisTurn => !s.weaponAttackersThisTurn.isEmpty
   | some .anyAttackFragmentedThisTurn => !s.attacksFragmentedThisTurn.isEmpty
+  | some .holoAuraEnteredThisTurn => s.holoAuraEnteredThisTurn.contains p
   | some (.heroNamed moniker) => heroNamed s p moniker
   | some .controllerSharpenedSword => s.hasSharpenedSword p
   | some .instantEnteredGraveyardThisTurn => s.instantsEnteredGraveyardThisTurn.contains p
@@ -10118,6 +10119,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       bloodDebtCardsPlayedThisTurn := []
       cardNamesPlayedThisTurn := []
       auraActivityThisTurn := []
+      holoAuraEnteredThisTurn := []
       auraCreationsThisTurn := []
       objectsCreatedThisTurn := []
       tokensControlledThisTurn := []
