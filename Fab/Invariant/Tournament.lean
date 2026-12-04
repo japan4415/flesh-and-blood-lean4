@@ -1620,7 +1620,8 @@ private theorem placeSourceEquipmentDefense_ttr (s : GameState) (ctrl : PlayerId
   · split
     · exact ⟨rfl, rfl, rfl⟩
     · rename_i hplace
-      exact placeEquipmentDefender_fields hplace
+      have placed := placeEquipmentDefender_fields hplace
+      exact ⟨placed.1, placed.2.1, placed.2.2⟩
 
 private theorem runResolvedEffectStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (fa : Bool) (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) :
