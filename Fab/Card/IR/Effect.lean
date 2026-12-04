@@ -2601,7 +2601,7 @@ inductive ContinuousMod where
   | cantGainLife
   /-- Heroes cannot gain life, optionally restricted to the hero with strictly the most life. -/
   | preventLifeGain (leaderOnly : Bool)
-  /-- Affected weapon may attack an additional time this turn (Dorinthea). -/
+  /-- An affected weapon or ally may attack an additional time this turn. -/
   | additionalWeaponAttack
   /-- Damage dealt by affected attack to a hero is doubled (Pounding Gale). -/
   | doubleDamageToHero

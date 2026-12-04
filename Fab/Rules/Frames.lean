@@ -648,17 +648,20 @@ def matchesAttackOnChainOrQueue (s : GameState) (id : ObjId) (filter : CardFilte
   let link := s.combat.bind fun chain => chain.links.find? (·.attack == some id)
   let inCombat := (s.zone .combatChain).contains id && link.isSome
   let inQueue := (s.zone .stack).contains id && isAttackLayer s id
-  let face := match (s.obj? id).map Object.kind with
-    | some (.attackProxy source _) => s.objectFace? source
-    | _ => s.objectFace? id
-  (inCombat || inQueue) && (filter == .any || match face, s.characteristics id with
+  let source := match (s.obj? id).map Object.kind with
+    | some (.attackProxy source _) => source
+    | _ => id
+  let live := (s.characteristics id).orElse (fun _ => s.characteristics source)
+  (inCombat || inQueue) && (filter == .any || match s.objectFace? source, live with
   | some face, some live =>
+    let tags := live.supertypes ++ s.attackScopedSupertypes id ++ s.chainAttackSupertypes live.controller
     let matching := cardFaceMatches { filter with keywords := [] } { face with
-      name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes, supertypes := live.supertypes
+      name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes, supertypes := tags
       cost := live.baseCost, power := live.power, defense := live.defense }
     let keywords := (live.keywords ++ ((link.map (·.grantedKeywords)).getD [])).filter
       (fun keyword => !(s.attackObjectKeywordDenials id).contains keyword)
-    matching && filter.keywords.all keywords.contains && (!filter.requiresContract || !live.abilitiesLost)
+    matching && (!filter.isWeaponAttack || live.types.contains .weapon) &&
+      filter.keywords.all keywords.contains && (!filter.requiresContract || !live.abilitiesLost)
   | _, _ => false)
 
 /-- Controller of the declared attack itself, including an attack in the queue. -/
@@ -5673,6 +5676,12 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
     if spec.kind == .attackOnChainOrQueue then some (.seqL [
       .grant (.paidAttack id) modifier .thisChainLink, .grant (.paidAttack id) denial .thisCombatChain ])
     else none
+  | .seq (.cons (.grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink)
+      (.cons (.grant (.obj (.slot 0)) .additionalWeaponAttack .thisTurn) .nil)) =>
+    if spec.kind == .attackOnChainOrQueue then some (.seqL [
+      .grant (.paidAttack id) (.grantKeyword .goAgain) .thisChainLink,
+      .grant (.paidAttack id) .additionalWeaponAttack .thisTurn ])
+    else none
   | .grant (.obj (.slot 0)) denial@(.denyAttackKeyword _) .thisCombatChain =>
     if spec.kind == .attackOnChainOrQueue then some (.grant (.paidAttack id) denial .thisCombatChain)
     else none
@@ -6107,11 +6116,14 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | _ => cureController.map (fun _ => (disease, 1))
     let destroy := bottomHand || (bottomHeld && bottomCard.isSome) || extra == [destroySelf] ||
       (sacrificesSource && (chargeOther || discardHandCost.isSome || destroyPermanents.isSome))
+    let exhausted := limit.any (fun maximum => maximum ≤ s.activatedThisTurn.count (source, index))
+    let spendsAdditionalAttack := exhausted && arenaAttack.isSome &&
+      s.activeEffects.any (fun granted => granted.allowsWeaponAttack p source)
     if !timely || !canReserveHand || !availableGrant || chars.abilitiesLost || s.equipmentActivationsDisabled source chars ||
         (!fromHand && chars.controller != p && !effect.anyHeroMayActivate) ||
         !activationConditionMet s p source condition ||
         (banishesSource && banishArenaSource.isNone) ||
-        limit.any (fun maximum => maximum ≤ s.activatedThisTurn.count (source, index)) ||
+        (exhausted && !spendsAdditionalAttack) ||
         !taps.all (fun (id, tapped) => canPayActivationTapCost s p tapped id) ||
         !(extra.isEmpty || handCost || banishOther || discardOther || discardHandCost.isSome || banishSoulCost.isSome ||
           chargeOther || destroy || bottomSource || banishArenaSource.isSome || canRemove ||
@@ -6166,12 +6178,12 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       bottomCard, goAgain, body, declared, graveyard,
       taps, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
       discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp, counterPayment, scheduleDestruction,
-      effect.invalidActivationTargetEffect, linkDiscount))
+      effect.invalidActivationTargetEffect, linkDiscount, spendsAdditionalAttack))
   let (speed, tracksUsage, extraBowUse, cost, destroy, bottomSource, shuffleSource, banishArenaSource, removeCounters, arsenalCard,
     bottomCard, goAgain, body, declared, graveyard,
     taps, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
     discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp, counterPayment, scheduleDestruction,
-    invalidTargetEffect, linkDiscount) := terms
+    invalidTargetEffect, linkDiscount, spendsAdditionalAttack) := terms
   let isAction := speed == .action
   let cost := { cost with resources := cost.resources + paymentResourceSurcharge s p }
   let cost := if isAction then
@@ -6188,6 +6200,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let payment : ActivationPayment :=
       { source, index, origin, owner := obj.owner, destroySource := destroy, bottomSource, shuffleSource, banishArenaSource,
         tracksTurnUsage := tracksUsage, extraBowUse, destroySourceOnCombatClose := scheduleDestruction,
+        spendsAdditionalAttack
         removeCounters, removeDeclaredCounters := counterPayment, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
         bottomArsenalCard := bottomCard.map fun (id, faceDownOnly) => (p, id, faceDownOnly)
         turnEquipmentFaceUp
@@ -6480,10 +6493,12 @@ def recordPaidActivationUse (s committed : GameState) (p : PlayerId) (payment : 
   let weapon := characteristics.any (·.types.contains .weapon)
   let paid := registerDelayedEffect committed p payment.source .combatClose (.prim (.destroy .self_))
     (if payment.destroySourceOnCombatClose then 1 else 0)
+  let effects := if !payment.spendsAdditionalAttack then paid.activeEffects else
+    paid.activeEffects.eraseP (fun effect => effect.allowsWeaponAttack p payment.source)
   {
     paid with
-    activeEffects := if s.combat.isNone then paid.activeEffects else
-      paid.activeEffects.filter (fun effect =>
+    activeEffects := if s.combat.isNone then effects else
+      effects.filter (fun effect =>
         effect.cardPlayOrActivationDiscount p ((characteristics.map (·.supertypes)).getD []) == 0)
     heroAbilityActivatedThisTurn := if (s.characteristics payment.source).any (·.types.contains .hero) then
       insertUnique p committed.heroAbilityActivatedThisTurn else committed.heroAbilityActivatedThisTurn
