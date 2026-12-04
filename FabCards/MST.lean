@@ -6,6 +6,7 @@ public import FabCards.UPR
 public import FabCards.TCC
 public import FabCards.MON
 public import FabCards.DTD
+public import FabCards.EVO
 
 @[expose] public section
 
@@ -669,6 +670,18 @@ def MST_231_B : CardDef :=
     body := .grant (.nextCardPlayed .attackAction) (.grantKeyword .boost) .thisTurn
     }] (some { body := .prim (.equipEvo .legs) }) with status := .full }
 
+/-- Supercell targets one Hyper Driver per resource and creates a token with the same steam count. -/
+def MST_227_B : CardDef :=
+  let driver : CardFilter := { nameIn := ["Hyper Driver"], subtypes := [.item] }
+  let mechanoid : CardFilter := { nameIn := ["Construct Nitro Mechanoid"] }
+  { WTR.draftCard MST_227_B_meta [] (some {
+      variableControlledTargets := some driver
+      body := .seqL [
+        .prim (.instructCounters .steam (.addToDeclared driver)),
+        .prim (.createTokenAmount .controller EVO.EVO_234.id .xValue (entryCounter := some .steam)),
+        .ifThen (.xValueAtLeast 3) (.prim (.shufflePublicCards (.selectedFrom .banished 1 true) mechanoid)) .nop ] })
+    with status := .full }
+
 /-- Longdraw Half-glove exchanges two held cards for power on the next arrow attack. -/
 def MST_232 : CardDef :=
   { WTR.draftCard MST_232_meta [
@@ -1189,7 +1202,7 @@ def MST_131_R : CardDef :=
 def MST_133_Y : CardDef :=
   { WTR.draftCard MST_133_Y_meta [
       .triggered .onEnterArena false none none {
-        body := .prim (.transferCounters .plusOnePower (.gather { subtypes := [.aura] })) },
+        body := .prim (.instructCounters .plusOnePower (.gather { subtypes := [.aura] })) },
       .activated .instant true {} [{ cost := .removeCounters .plusOnePower 1 }] none false {
         body := .prim (.createToken .controller MON.MON_104.id 1) } ]
     with status := .full }
@@ -1248,7 +1261,7 @@ def overrides : List CardDef := [
   MST_046, MST_047,
   MST_112_R, MST_113_Y, MST_114_B,
   MST_235_R,
-  MST_228_B, MST_229_B, MST_230_B, MST_231_B, MST_232, MST_237_R,
+  MST_227_B, MST_228_B, MST_229_B, MST_230_B, MST_231_B, MST_232, MST_237_R,
   MST_200_R, MST_201_Y, MST_202_B,
   MST_091_B,
 

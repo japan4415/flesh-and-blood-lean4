@@ -5818,6 +5818,19 @@ def gainLifeStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (player : Playe
     let decision := Effect.chooseOneL (players.map firstChoice) (.seated (s.active.getD ctrl))
     (s, [], [.run ctrl src false [] [decision]])
 
+/-- Public objects controlled by the player that can receive a counter instruction. -/
+def controlledCounterTargets (s : GameState) (player : PlayerId) (filter : CardFilter)
+    (includeStack : Bool) : List ObjId :=
+  let zones := if includeStack then .stack :: activationArenaZones s else activationArenaZones s
+  (zones.flatMap s.zone).filter fun id =>
+    (s.obj? id).any (fun obj => !obj.faceDown) &&
+      (s.characteristics id).any (fun chars =>
+        chars.controller == player && !chars.types.contains .hero &&
+          (s.objectFace? id).any (fun base => cardFaceMatches filter { base with
+            name := chars.name, splitNames := chars.names, supertypes := chars.supertypes, types := chars.types,
+            subtypes := chars.subtypes, keywords := chars.keywords, color := chars.color,
+            cost := chars.cost, power := chars.power, defense := chars.defense }))
+
 /-- Counter donors may be either public cards on the stack or controlled arena objects. -/
 def counterGatherChoices (s : GameState) (ctrl : PlayerId) (src : ObjId) (kind : CounterKind)
     (filter : CardFilter) : List (ObjId × Nat) :=
@@ -6839,10 +6852,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     | some id =>
       if candidates.contains id then (addEquipmentRestriction s ctrl src id .preventDefending none, [], [])
       else (s, [], [])
-  | .createTokenAmount pref tokId amount goAgainThreshold =>
+  | .createTokenAmount pref tokId amount goAgainThreshold entryCounter =>
     let target := evalPlayerRef s ctrl pref
     let n := clampNonNeg (evalNumExpr s ctrl env amount (some src))
-    createTokenBatch s src ctrl target tokId n (goAgainThreshold := goAgainThreshold)
+    let count := (entryCounter.map (fun _ => 1)).getD n
+    let counters := entryCounter.toList.map (·, n)
+    createTokenBatch s src ctrl target tokId count counters (goAgainThreshold := goAgainThreshold)
   | .chooseTokenRepeatedly tokens count =>
     let remaining := clampNonNeg (evalNumExpr s ctrl env count (some src))
     let choices := tokens.map fun token => Effect.seqL [
@@ -7049,15 +7064,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (after, destroyed ++ cured, extra)
   | .addCounterToControlledPermanent filter kind amount includeStack optional owner every maximum =>
     let player := evalPlayerRef s ctrl owner
-    let zones := if includeStack then .stack :: activationArenaZones s else activationArenaZones s
-    let candidates := (zones.flatMap s.zone).filter fun id =>
-      (s.obj? id).any (fun obj => !obj.faceDown) &&
-        (s.characteristics id).any (fun chars =>
-          chars.controller == player && !chars.types.contains .hero &&
-            (s.objectFace? id).any (fun base => cardFaceMatches filter { base with
-              name := chars.name, splitNames := chars.names, supertypes := chars.supertypes, types := chars.types,
-              subtypes := chars.subtypes, keywords := chars.keywords, color := chars.color,
-              cost := chars.cost, power := chars.power, defense := chars.defense }))
+    let candidates := controlledCounterTargets s player filter includeStack
     let options := candidates.map fun id => Effect.prim (.addCounter (.declared id) kind (.const amount))
     let choices := if options.isEmpty || maximum == 0 then []
       else if every then [.run ctrl src false env options]
@@ -7525,7 +7532,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       else
         let move := Effect.prim (.moveCounterToEnteringPermanent kind target true)
         (s, [], [.chooseModal ctrl src false env [move, .nop]])
-  | .transferCounters kind (.gather filter) =>
+  | .instructCounters kind (.gather filter) =>
     let limits := counterGatherChoices s ctrl src kind filter
     let maximum := (limits.map Prod.snd).sum
     let choice : DeckSearchChoice := {
@@ -7533,7 +7540,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       searchesDeck := false, counterDistribution := some { source := src, kind, transfer := some (filter, limits) } }
     (s, [], if limits.isEmpty || !(s.locate src).any Zone.isArena then []
       else [.chooseShuffleCards ctrl maximum (limits.map Prod.fst) [] false (some choice)])
-  | .transferCounters kind (.gatherFrom filter donor requested) =>
+  | .instructCounters kind (.addToDeclared filter) =>
+    let legal := controlledCounterTargets s ctrl filter true
+    let declared := ((s.layerMeta.get? src.n).map (·.playControlledTargets)).getD []
+    let effects := (declared.filter legal.contains).map fun id => Effect.prim (.addCounter (.declared id) kind .xValue)
+    (s, [], if effects.isEmpty then [] else [.run ctrl src false env effects])
+  | .instructCounters kind (.gatherFrom filter donor requested) =>
     let capacity := ((counterGatherChoices s ctrl src kind filter).lookup donor).getD 0
     let actual := min requested capacity
     if actual == 0 || !(s.locate src).any Zone.isArena then (s, [], [])
@@ -9261,13 +9273,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let follow := if limit == 0 then [.chanceShuffle deck]
         else [.chooseShuffleCards target limit matching [] drawSame choice]
       (s, [], follow)
-  | .shufflePublicCards (.selectedFrom source maximum) filter =>
+  | .shufflePublicCards (.selectedFrom source maximum optional) filter =>
     let eligible := ((zoneOfRef ctrl source).map s.zone).getD [] |>.filter fun id =>
       (s.obj? id).any (!·.faceDown) && (s.objectFace? id).any (cardFaceMatches filter)
     let limit := min maximum eligible.length
     let choice : DeckSearchChoice :=
-      { destination := .player ctrl .deck, reveal := false, mayFail := false,
-        searchesDeck := false, moveFaceDown := true, exactSelectionCount := some limit }
+      { destination := .player ctrl .deck, reveal := false, mayFail := optional,
+        searchesDeck := false, moveFaceDown := true, exactSelectionCount := some limit,
+        requireMoveForShuffle := optional }
     (s, [], if limit == 0 then [] else [.chooseShuffleCards ctrl limit eligible [] false (some choice)])
   | .shufflePublicCards .allControlledPermanents filter =>
     let candidates := controlledPermanentsMatching s ctrl filter
@@ -10156,16 +10169,18 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         createTokens_ownerOk _ _ _ hwf hok 0 .permanent counters,
         createTokens_physIds _ _ _ hwf 0 .permanent counters, hm.1, hm.2⟩
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | createTokenAmount pref token amount _ =>
+  | createTokenAmount pref token amount _ entryCounter =>
     let recipient := evalPlayerRef s ctrl pref
-    let requested := clampNonNeg (evalNumExpr s ctrl env amount (some src))
+    let amount := clampNonNeg (evalNumExpr s ctrl env amount (some src))
+    let requested := (entryCounter.map (fun _ => 1)).getD amount
+    let counters := entryCounter.toList.map (·, amount)
     let count := tokenCreationCount s recipient token requested (some ctrl)
     unfold execPrim createTokenBatch
     dsimp only
     split
-    · have hm := createTokens_meta recipient token count s
-      exact ⟨createTokens_wf _ _ _ hwf, createTokens_ownerOk _ _ _ hwf hok,
-        createTokens_physIds _ _ _ hwf, hm.1, hm.2⟩
+    · have hm := createTokens_meta recipient token count s 0 .permanent counters
+      exact ⟨createTokens_wf _ _ _ hwf 0 .permanent counters, createTokens_ownerOk _ _ _ hwf hok 0 .permanent counters,
+        createTokens_physIds _ _ _ hwf 0 .permanent counters, hm.1, hm.2⟩
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | privateCardMove mode =>
     cases mode <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -10500,7 +10515,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
              updateSingleObject_ownerOk hok oid (fun o => Object.addCounterVal_owner o k _),
              by rw [updateSingleObject_physIds s oid (fun o => Object.addCounterVal_kind o k _)],
              hm.1, hm.2⟩
-  | transferCounters kind operation =>
+  | instructCounters kind operation =>
     cases operation with
     | fromSource target accepted =>
       cases target with
@@ -10513,7 +10528,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         · cases accepted
           · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
           · exact moveObjectCounters_inv src id kind 1 hwf hok
-    | gather _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | gather _ | addToDeclared _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | gatherFrom filter donor count =>
       unfold execPrim
       dsimp only
@@ -10967,7 +10982,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | shuffleZone _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | shufflePublicCards scope filter =>
     cases scope with
-    | selectedFrom _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | selectedFrom _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | allControlledPermanents =>
       obtain ⟨hw, ho, hp, hc, hr⟩ :=
         moveManyObjs_inv (.player ctrl .deck) .top true (controlledPermanentsMatching s ctrl filter) hwf hok
@@ -11791,14 +11806,16 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · have h := createTokens_ttr recipient token count s 0 .permanent counters
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
     · exact ⟨rfl, rfl, id⟩
-  | createTokenAmount pref token amount _ =>
+  | createTokenAmount pref token amount _ entryCounter =>
     let recipient := evalPlayerRef s ctrl pref
-    let requested := clampNonNeg (evalNumExpr s ctrl env amount (some src))
+    let amount := clampNonNeg (evalNumExpr s ctrl env amount (some src))
+    let requested := (entryCounter.map (fun _ => 1)).getD amount
+    let counters := entryCounter.toList.map (·, amount)
     let count := tokenCreationCount s recipient token requested (some ctrl)
     unfold execPrim createTokenBatch
     dsimp only
     split
-    · have h := createTokens_ttr recipient token count s
+    · have h := createTokens_ttr recipient token count s 0 .permanent counters
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
     · exact ⟨rfl, rfl, id⟩
   | privateCardMove mode => cases mode <;> exact ⟨rfl, rfl, id⟩
@@ -12060,7 +12077,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | some oid =>
       dsimp only; unfold updateSingleObject
       cases s.objects[oid.n]? <;> exact ⟨rfl, rfl, id⟩
-  | transferCounters kind operation =>
+  | instructCounters kind operation =>
     have preserved (donor recipient : ObjId) (count : Nat) :
         let next := (moveObjectCounters s donor recipient kind count).1
         next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
@@ -12081,7 +12098,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         · cases accepted
           · exact ⟨rfl, rfl, id⟩
           · exact preserved src recipient 1
-    | gather _ => exact ⟨rfl, rfl, id⟩
+    | gather _ | addToDeclared _ => exact ⟨rfl, rfl, id⟩
     | gatherFrom filter donor count =>
       unfold execPrim
       dsimp only
@@ -12509,7 +12526,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | shuffleZone _ _ _ => exact ⟨rfl, rfl, id⟩
   | shufflePublicCards scope filter =>
     cases scope with
-    | selectedFrom _ _ => exact ⟨rfl, rfl, id⟩
+    | selectedFrom _ _ _ => exact ⟨rfl, rfl, id⟩
     | allControlledPermanents =>
       let moved := moveManyObjs s (controlledPermanentsMatching s ctrl filter) (.player ctrl .deck) .top true
       have first := moveManyObjs_ttr (.player ctrl .deck) .top true (controlledPermanentsMatching s ctrl filter) s
