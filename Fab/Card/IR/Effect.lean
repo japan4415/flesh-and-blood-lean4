@@ -2589,6 +2589,8 @@ inductive ContinuousMod where
   | reduceOpposingActionPhaseDraw (byAmount : Nat)
   /-- Replace each card drawn during an action phase with a playable banished card. -/
   | banishInsteadOfActionPhaseDraw
+  /-- Replace an action-phase draw event with token creation for the drawing hero. -/
+  | createTokensInsteadOfActionPhaseDraw (token : CardId)
   /-- Grant a triggered ability to the affected object(s) (Pummel, Razor Reflex, Whelming Gustwave, Steelblade Supremacy). -/
   | grantTrigger (trigger : Trigger) (cond : Option Condition) (body : Effect) (targets : List TargetSpec := [])
   /-- Change the power of attacks against a hero with the given talent. -/

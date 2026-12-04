@@ -4391,7 +4391,7 @@ def finishArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replacemen
           auraCreationsThisTurn := queued.auraCreationsThisTurn
           objectsCreatedThisTurn := queued.objectsCreatedThisTurn
           tokensControlledThisTurn := queued.tokensControlledThisTurn
-          pending := if settled.result.isSome then [] else rest }
+          pending := if settled.result.isSome then [] else flickDrawRewardFrames settled result.daggerFlick events ++ rest }
     (finished, events)
 
 /-- Choose the exact permanents a prevention effect destroys, then account for successful destruction. -/

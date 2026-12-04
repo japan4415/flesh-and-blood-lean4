@@ -698,6 +698,7 @@ import FabTest.PickACard
 import FabTest.BuzzsawTrap
 import FabTest.ChorusOfIronsong
 import FabTest.HyperScrapper
+import FabTest.SigilOfTheMuse
 
 /-!
 # FabTest

@@ -1162,9 +1162,17 @@ def IAR_255_R : CardDef :=
       .prim (.sharpenControlled dagger), .onAttackHitThisTurn hit mark ] })
     with status := .full }
 
+/-- Sigil of the Muse replaces action-phase draws and leaves a Ponder on its controller's next turn. -/
+def IAR_249_R : CardDef :=
+  { WTR.draftCard IAR_249_R_meta [
+      .static_ none .self_ (.createTokensInsteadOfActionPhaseDraw DYN.DYN_244.id),
+      .triggered .onStartOfActionPhase false none none {
+        body := .seqL [.prim (.destroy .self_), .prim (.createToken .controller DYN.DYN_244.id 1)] } ]
+    with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
-  IAR_008_Y, IAR_036_B,
+  IAR_008_Y, IAR_036_B, IAR_249_R,
   IAR_004,
   IAR_171_R, IAR_172_Y, IAR_173_B,
   IAR_056,
