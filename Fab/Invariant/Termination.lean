@@ -40,7 +40,7 @@ def effectSize : Effect → Nat
   | .bindRevealTopPitch _ _ c _ => 1 + effectSize c
   | .onAttackHitThisTurn _ body | .onBoostThisTurn body | .onWeaponAttackThisTurn body | .onAttackMarkedHeroThisTurn _ body
   | .onNextActionCardThisTurn _ body | .onNextInstantCardThisLink body _ | .onNextBanishedCardThisTurn _ body
-  | .onContractCompletedThisTurn _ body | .onCombatClose body | .onGoAgainThisTurn body _ | .onAttackActionHitsThisChain body | .onHeroDamagedByAttackThisTurn body
+  | .onContractCompletedThisTurn _ body | .onCombatClose body | .onGoAgainThisTurn body _ | .onAttackActionHitsThisChain body | .onHeroDamageThisTurn _ body
   | .onPlayerEndPhase _ body | .onNextTalentFusionThisTurn _ body =>
     1 + effectSize body
   | .chooseArenaOpponent onEndPhase onTargeted _ => 1 + max (effectSize onEndPhase) (effectSize onTargeted)
@@ -88,7 +88,7 @@ interactive prompts. -/
 def Effect.isPureAuto : Effect → Bool
   | .nop | .seq _ | .ifThen _ _ _ | .grant _ _ _ | .installNextBoostBanishThisTurn _ | .onBoostThisTurn _ | .onWeaponAttackThisTurn _ | .onAttackMarkedHeroThisTurn _ _
   | .onCombatClose _ | .onGoAgainThisTurn _ _ | .onAttackActionHitsThisChain _ | .onAttackHitThisTurn _ _ | .onNextActionCardThisTurn _ _ | .onNextInstantCardThisLink _ _ | .onNextBanishedCardThisTurn _ _
-  | .onContractCompletedThisTurn _ _ | .onHeroDamagedByAttackThisTurn _ | .onPlayerEndPhase _ _
+  | .onContractCompletedThisTurn _ _ | .onHeroDamageThisTurn _ _ | .onPlayerEndPhase _ _
   | .onNextTalentFusionThisTurn _ _ | .onNextHeroArcaneDamageCreate _ | .onNextArcaneDamageCreate _ | .ampOnAuraDepartureThisTurn _ _ | .custom _ _ => true
   | _ => false
 
@@ -125,7 +125,7 @@ theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : Ob
     simp [todoSize, effectSize]
   | onCombatClose _ | onGoAgainThisTurn _ _ | onAttackActionHitsThisChain _ | onAttackHitThisTurn _ _ | installNextBoostBanishThisTurn _ | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _
   | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _
-  | onContractCompletedThisTurn _ _ | onHeroDamagedByAttackThisTurn _ | onPlayerEndPhase _ _
+  | onContractCompletedThisTurn _ _ | onHeroDamageThisTurn _ _ | onPlayerEndPhase _ _
   | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onNextArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | custom _ _ =>
     refine ⟨_, [], more, rfl, rfl, ?_⟩
     simp [todoSize, effectSize] <;> omega

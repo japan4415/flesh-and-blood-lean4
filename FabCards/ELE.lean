@@ -470,7 +470,7 @@ def ELE_049_B : CardDef := { buzzBolt ELE_049_B_meta with status := .full }
 /-- A fused arrow can observe every attack's damage to a hero for the rest of the turn. -/
 def iceArrowDamageWatch (base : CardDef) (body : Effect) : CardDef :=
   singleTalentFusion base .ice [.triggered .onAttack false none none {
-    body := .ifThen (.fusedWith .ice) (.onHeroDamagedByAttackThisTurn body) .nop }]
+    body := .ifThen (.fusedWith .ice) (.onHeroDamageThisTurn .eachAttack body) .nop }]
 
 /-- Each damage event observed by Blizzard Bolt gives the damaged hero one Frostbite. -/
 def blizzardBolt (base : CardDef) : CardDef :=

@@ -175,8 +175,8 @@ inductive DelayedTriggerWatch where
   | suppressNextAttackActionHitThisTurn (turn : Nat)
   /-- Observe qualifying hits on this turn, using the printed repeat behavior. -/
   | attackHitThisTurn (turn : Nat) (watch : DelayedAttackHit)
-  /-- Observe each time an attack deals damage to a hero during this turn. -/
-  | heroDamagedByAttackThisTurn (turn : Nat)
+  /-- Observe the selected kind of damage to a hero during this turn. -/
+  | heroDamageThisTurn (watch : HeroDamageWatch) (turn : Nat)
   /-- Trigger once after playing an action card whose base cost is at least `minCost`. -/
   | nextActionCardThisTurn (turn : Nat) (minCost : Nat)
   /-- Trigger after the controller plays their next instant card on one exact link. -/

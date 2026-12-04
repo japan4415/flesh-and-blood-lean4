@@ -2397,6 +2397,14 @@ inductive SpellvoidAmount where
 deriving DecidableEq, Repr
 
 
+/-- Damage events observed by an ability during the turn it resolves. -/
+inductive HeroDamageWatch where
+  /-- Each hero damaged by an attack, including damage from its ability. -/
+  | eachAttack
+  /-- The first damage to an opposing hero from any source. -/
+  | firstOpposing
+deriving DecidableEq, Repr
+
 mutual
 
 /-- Deeply embedded discrete effect syntax (CR 1.7, 6.0). -/
@@ -2444,8 +2452,8 @@ inductive Effect where
   | onAttackHitThisTurn (watch : DelayedAttackHit) (body : Effect)
   /-- Observe every attack action card that hits on the open combat chain. -/
   | onAttackActionHitsThisChain (body : Effect)
-  /-- Observe each damage event from an attack to a hero this turn. -/
-  | onHeroDamagedByAttackThisTurn (body : Effect)
+  /-- Delay an effect until a qualifying hero damage event this turn. -/
+  | onHeroDamageThisTurn (watch : HeroDamageWatch) (body : Effect)
   /-- Generate a delayed effect for the next end phase of the specified player. -/
   | onPlayerEndPhase (player : PlayerRef) (body : Effect)
   /-- Generate a delayed trigger for the next combat-chain Close Step (CR 6.6.3a). -/

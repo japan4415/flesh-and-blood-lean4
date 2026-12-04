@@ -1093,8 +1093,22 @@ def HVY_246_B : CardDef :=
         (.reorderThenBanishForContract 3 { supertypes := [.class_ .assassin] })) })
     with status := .full }
 
+/-- Shift the Tide grants Go Again to a strengthened Warrior attack and watches the next opposing hero damage. -/
+def HVY_102_Y : CardDef :=
+  let warrior : CardFilter := { supertypes := [.class_ .warrior] }
+  let base := { HVY_102_Y_meta with
+    front := { HVY_102_Y_meta.front with playRequirement := some .activeHeroAttack } }
+  { WTR.draftCard base [] (some {
+      targets := [{ kind := .attackAboveBasePower, filter := warrior }]
+      requiresValidObjectTarget := true
+      body := .seqL [
+        .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink,
+        .onHeroDamageThisTurn .firstOpposing (.prim (.createToken .controller HVY_240.id 1)) ] })
+    with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  HVY_102_Y,
   HVY_012_Y, HVY_059_Y, HVY_105_Y, HVY_208_R, HVY_245, HVY_246_B, HVY_248_B, HVY_249_R, HVY_250_B, HVY_251_R,
   HVY_001, HVY_002, HVY_014_R, HVY_016_R,
   HVY_060_B, HVY_212_Y, HVY_252_B, HVY_253_Y,

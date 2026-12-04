@@ -777,7 +777,7 @@ def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List Obj
 /-- Recognize a public card target that is bound directly as an object reference. -/
 def isPublicCardTarget : TargetKind → Bool
   | .combatCard | .attackingOrDefendingCard | .stackCard | .cardDefendingAttack _ | .attackOnChainOrQueue | .anyEquipment
-  | .activeAttackingCard
+  | .activeAttackingCard | .attackAboveBasePower
   | .cardInZone .controller .graveyard | .cardInZone .opposingHero .graveyard
   | .cardInZone .controller .arsenal
   | .permanent _ | .anyPermanent | .opposingPermanent | .anyAura | .aura .controller | .equipmentItemOrWeapon => true
@@ -790,6 +790,8 @@ def publicCardTargetChoices (s : GameState) (p : PlayerId) (spec : TargetSpec) :
     some (matchingActiveAttackingCard? s spec.filter).toList
   else if spec.kind == .attackOnChainOrQueue then
     some ((s.zone .stack ++ s.zone .combatChain).filter (matchesAttackOnChainOrQueue s · spec.filter))
+  else if spec.kind == .attackAboveBasePower then
+    some ((attacksAboveBasePower s).filter (matchesAttackOnChainOrQueue s · spec.filter))
   else if spec.kind == .cardInZone .controller .graveyard then
     some ((s.zone (.player p .graveyard)).filter (matchesPublicCombatCard s spec.filter ·))
   else if spec.kind == .cardInZone .opposingHero .graveyard then
@@ -1018,6 +1020,8 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | .pitchedMatchingThisTurn filter => s.pitchedMatchingThisTurn p filter
         | .activeLinkDefender filter =>
           (s.combat.bind CombatChain.activeLink?).any fun link => linkDefendedByMatching s link filter
+        | .activeHeroAttack =>
+          (s.combat.bind CombatChain.activeLink?).any (fun link => !link.attackLki.subtypes.contains .ally)
         | .wageredOnActiveLink =>
           (s.combat.bind CombatChain.activeLink?).any fun link => link.pendingWagers.any (·.controller == p)
         | .unmarked => !isPlayerMarked s p
@@ -2076,7 +2080,7 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
       let valid := (cardPlayObjectChoices s info.controller card info.modeIdx).any (·.contains target) &&
         (!card.front.playEffect.any (·.requiresExactXObjectCost) ||
           info.variableResources.any (fun x => objectTargetResourceCost s target == some x))
-      let targetsAttack := targets.any (·.kind == .attackOnChainOrQueue)
+      let targetsAttack := targets.any (fun spec => spec.kind == .attackOnChainOrQueue || spec.kind == .attackAboveBasePower)
       if !valid && card.front.playEffect.any (·.requiresValidObjectTarget) then .nop
       else if targets.any (isPublicCardTarget ∘ TargetSpec.kind) then
         let selected := if valid then some target else none
@@ -3833,7 +3837,7 @@ def ownTurnLifeLossTriggers (s : GameState) (p : PlayerId) (amount : Nat) :
 /-- Repeated delayed effects observing damage from any attack to a hero this turn. -/
 def heroDamagedByAttackTriggers (s : GameState) (hero : PlayerId) : List (PendingTrigger × Bool) :=
   s.delayedTriggers.filterMap fun trigger =>
-    if trigger.watch != .heroDamagedByAttackThisTurn s.turn then none else
+    if trigger.watch != .heroDamageThisTurn .eachAttack s.turn then none else
     some ({
       id := trigger.id
       source := trigger.source
@@ -8344,7 +8348,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let spec := if (publicPair.isSome && info.playObjectTarget.isSome) || selectingMixedPublic then
           targets[1]? else targets.head?
       let event := match spec.map (·.kind) with
-        | some .attackOnChainOrQueue => Event.targetedAttack layerId id
+        | some .attackOnChainOrQueue | some .attackAboveBasePower => Event.targetedAttack layerId id
         | some (.cardDefendingAttack _) => Event.targetedDefendingCard layerId id
         | some .combatCard | some .attackingOrDefendingCard => Event.targetedCombatCard layerId id
         | some (.cardInZone .controller .graveyard)
@@ -9668,7 +9672,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         | .arenaOpponent _ _ => (s.locate trigger.source).any Zone.isArena
         | .boostThisTurn turn | .nextAttackActionHitThisTurn turn | .suppressNextAttackActionHitThisTurn turn
         | .attackHitThisTurn turn _
-        | .heroDamagedByAttackThisTurn turn | .weaponAttackThisTurn turn | .attackMarkedHeroThisTurn turn _
+        | .heroDamageThisTurn _ turn | .weaponAttackThisTurn turn | .attackMarkedHeroThisTurn turn _
         | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _ | .matchingCardThisTurn turn _
         | .nextInstantCardThisLink turn _ _
         | .nextTalentFusionThisTurn turn _ | .nextHeroArcaneDamageThisTurn turn _
