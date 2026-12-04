@@ -1446,6 +1446,8 @@ deriving DecidableEq, Repr
 
 /-- Arcane damage to declared recipients, including events with the controller's hero as source. -/
 inductive ArcaneDamageInstruction where
+  /-- The resolving Runechant deals 1 arcane damage to its chosen hero. -/
+  | runechant (target : PlayerRef)
   /-- The controller's hero deals the amount to the declared hero. -/
   | fromHero (target : PlayerRef) (amount : Nat)
   /-- The controller's hero deals the amount to a declared living card. -/
@@ -2834,6 +2836,8 @@ inductive ContinuousMod where
   | firstAttackActionOfSupertypePower (supertype : Supertype) (amount : Int)
   /-- Add this installed source's arcane damage this turn to the first arcane damage card played. -/
   | firstArcaneCardBonusFromSourceDamage
+  /-- The controller’s next Runechant damage event this turn cannot be prevented. -/
+  | nextRunechantDamageUnpreventable
   /-- Discount the first card with a positive cost property played each turn. -/
   | discountFirstCardWithPositiveCost (amount : Nat)
   /-- Discount the first hero ability on the owner's turn after a card with this name phrase entered their Soul. -/
@@ -3106,6 +3110,8 @@ where
     if index == slot then some (.createTokenAmount (.seated hero) token amount goAgainThreshold) else none
   | .chooseTokenToCreate (.ownerOfSlot index) tokens =>
     if index == slot then some (.chooseTokenToCreate (.seated hero) tokens) else none
+  | .arcaneDamageToMany (.runechant (.ownerOfSlot index)) =>
+    if index == slot then some (.arcaneDamageToMany (.runechant (.seated hero))) else none
   | .arcaneDamageToMany (.fromHero (.ownerOfSlot index) amount) =>
     if index == slot then some (.arcaneDamageToMany (.fromHero (.seated hero) amount)) else none
   | .dealDamage kind (.ownerOfSlot index) amount =>

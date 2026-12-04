@@ -273,6 +273,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishedCardEffect (.revealAttackForPowerLoss missing) => decide (0 ≤ missing)
   | .recoverSelectedBanished _ _ _ => false
   | .dealDamage _ p n => p.wfBool numSlots && n.wfBool numSlots env hasX
+  | .arcaneDamageToMany (.runechant target) => target.wfBool numSlots
   | .arcaneDamageToMany (.fromHero target amount) => target.wfBool numSlots && decide (amount > 0)
   | .arcaneDamageToMany (.fromHeroToLiving target amount) =>
     target.wfBool numSlots env && decide (amount > 0)
@@ -633,7 +634,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .countsAsRunechant | .countsAsGold | .modifyPlayCostPerRunechant _ => true
   | .playableFromBanished | .playWateryGraveAfterColor _ | .firstWateryGravePlayGoAgain
   | .firstAttackActionOfSupertypePower _ _ | .denyNonAttackActionGoAgain
-  | .firstArcaneCardBonusFromSourceDamage
+  | .firstArcaneCardBonusFromSourceDamage | .nextRunechantDamageUnpreventable
   | .denyAttackGainedGoAgain | .endPhaseDamageFromControlledPermanents _ _ => true
   | .discountFirstCardWithPositiveCost amount => decide (0 < amount)
   | .discountFirstHeroActivationAfterSoulEntry name amount => !name.isEmpty && decide (0 < amount)
