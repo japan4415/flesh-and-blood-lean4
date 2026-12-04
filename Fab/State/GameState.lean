@@ -173,6 +173,8 @@ structure LayerInfo where
   banishedWaiverAlternative : Option AssetCost := none
   /-- The chosen recipient of the attack represented by this layer (CR 1.4.5). -/
   attackRecipient : Option AttackTarget := none
+  /-- A weapon proxy queued by resolving a separate card's attack effect. -/
+  generatedAttack : Bool := false
   /-- Attack declared in target slot 0 before paying for a card-layer (CR 5.1.4a). -/
   attackTarget : Option ObjId := none
   /-- The active attack declared for a resolving triggered layer. -/

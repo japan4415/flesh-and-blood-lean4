@@ -4364,7 +4364,7 @@ def performInvocationTransformation (s : GameState) (player : PlayerId) (invocat
         some (attached, events ++ [.moved invocation host .stack destination])
 
 private theorem addObject_transformationFields {s s' : GameState} {zone : Zone} {object : Object}
-    {id : ObjId} (h : addObject s zone object = some (s', id)) :
+    {position : Pos} {id : ObjId} (h : addObject s zone object position = some (s', id)) :
     s'.config = s.config ∧ s'.playRollback = s.playRollback ∧ s'.turn = s.turn ∧
       s'.tournament = s.tournament ∧ s'.result = s.result := by
   unfold addObject at h
@@ -5991,6 +5991,34 @@ def appliesRunechantPreventionDenial (ctrl : PlayerId) (effect : ContinuousEffec
 def consumeRunechantPreventionDenials (s : GameState) (ctrl : PlayerId) (amount : Nat) : GameState :=
   { s with activeEffects := if amount == 0 then s.activeEffects
       else s.activeEffects.filter (!appliesRunechantPreventionDenial ctrl ·) }
+
+/-- A resolving card with a declared weapon can generate an attack without activating it. -/
+def generatedWeaponAttackPlan? (s : GameState) (ctrl : PlayerId) (src : ObjId) (subtype : Subtype) :
+    Option (ObjId × Option AttackTarget) := do
+  if !(s.obj? src).any (·.kind.isCard) then none else
+  let info ← s.layerMeta.get? src.n
+  let weapon ← info.weaponTarget
+  let chars ← s.characteristics weapon
+  if chars.controller != ctrl || !chars.types.contains .weapon || !chars.subtypes.contains subtype then none
+  else some (weapon, info.attackRecipient)
+
+/-- A generated weapon proxy begins with the source's current properties and no paid ability. -/
+def generatedWeaponAttackObject (s : GameState) (ctrl : PlayerId) (weapon : ObjId) : Object :=
+  { kind := .attackProxy weapon (some (captureLki s weapon ctrl)), owner := ctrl, controller := ctrl
+    timestamp := ⟨s.nextTimestamp⟩ }
+
+/-- Append a generated attack below ordinary layers; it becomes available at the next link. -/
+def enqueueGeneratedWeaponAttack (s : GameState) (ctrl : PlayerId) (src : ObjId) (subtype : Subtype) : GameState :=
+  match generatedWeaponAttackPlan? s ctrl src subtype with
+  | none => s
+  | some (weapon, recipient) =>
+    match addObject s .stack (generatedWeaponAttackObject s ctrl weapon) .bottom with
+    | none => s
+    | some (queued, layer) =>
+      let (info, effects) := consumeNextAttackEffects queued layer {
+        controller := ctrl, attackRecipient := recipient, generatedAttack := true, nextAttackEffectsConsumed := true
+      } (paidPlay := false)
+      { queued with layerMeta := queued.layerMeta.insert layer.n info, activeEffects := effects }
 
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
@@ -9796,8 +9824,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | none => false
     let (s1, es) := banishManyObjs s target false (matching.take n)
     (s1, es, [])
-  | .weaponAttack | .arenaAttack _ =>
-    (s, [], [])
+  | .arenaAttack subtype => (enqueueGeneratedWeaponAttack s ctrl src subtype, [], [])
+  | .weaponAttack => (s, [], [])
 
 set_option maxHeartbeats 2200000 in
 /-- **L4** (bundled preservation for `execPrim`): every primitive preserves `WF`, `OwnerOk`,
@@ -9908,7 +9936,21 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · exact banishManyObjs_inv ctrl true [src] hwf hok
   | reactionPhantasm id => exact destroyByPhantasm_inv hwf hok id
-  | opt _ _ | optValue _ _ | weaponAttack | arenaAttack _ | closeCombatChain
+  | arenaAttack subtype =>
+    unfold execPrim enqueueGeneratedWeaponAttack
+    dsimp only
+    split
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · rename_i queued layer hAdded
+        have hw := addObject_wf hwf hAdded
+        have ho := addObject_ownerOk hwf hok hAdded
+        have hp := addObject_physIds hwf (by rfl) hAdded
+        have fields := addObject_transformationFields hAdded
+        exact ⟨GameState.WF.congr hw rfl rfl rfl rfl, GameState.OwnerOk.congr ho rfl rfl,
+          hp, fields.1, fields.2.1⟩
+  | opt _ _ | optValue _ _ | weaponAttack | closeCombatChain
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | createTokenForDefendingCards _
   | eachHeroCreatesToken _ | chooseTokenRepeatedly _ _
   | ampAmount _ _ | chooseTokenToCreate _ _ | retrieveWeapon _ _ _
@@ -11655,8 +11697,18 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | reactionPhantasm id =>
     obtain ⟨ht, hc, hr⟩ := destroyByPhantasm_ttr s id
     exact ⟨ht, hc, fun h => hr.symm.trans h⟩
+  | arenaAttack subtype =>
+    unfold execPrim enqueueGeneratedWeaponAttack
+    dsimp only
+    split
+    · exact ⟨rfl, rfl, id⟩
+    · split
+      · exact ⟨rfl, rfl, id⟩
+      · rename_i queued layer hAdded
+        have fields := (addObject_transformationFields hAdded).2.2
+        exact ⟨fields.1, fields.2.1, fun result => fields.2.2 ▸ result⟩
   | crowdRespond _ _ | drawOnNextAttackActionHit _ | suppressNextAttackActionHit | watchRandomDiscardsForReveal _
-  | opt _ _ | optValue _ _ | weaponAttack | arenaAttack _
+  | opt _ _ | optValue _ _ | weaponAttack
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
   | eachHeroCreatesToken _ | chooseTokenRepeatedly _ _
   | chooseTokenToCreate _ _ | retrieveWeapon _ _ _ | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
