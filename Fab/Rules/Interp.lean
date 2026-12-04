@@ -869,6 +869,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .activatedWeaponThisTurn => s.weaponActivatedThisTurn.contains ctrl
   | .boostedOnChain => s.boostsOnChain.contains ctrl
   | .banishedSixPowerThisTurn => s.banishedSixPowerThisTurn.contains ctrl
+  | .usurpedThisTurn => s.usurpersThisTurn.contains ctrl
   | .banishedSupertypeThisTurn supertype => s.banishedCardSupertypesThisTurn.contains (ctrl, supertype)
   | .stackTargetResourceBelow limit =>
     let baseCost := do
@@ -6912,6 +6913,17 @@ private theorem negatePhantasmLayers_inv {s : GameState} (hwf : s.WF) (hok : s.O
   exact ⟨GameState.WF.congr hw rfl rfl rfl rfl,
     GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
 
+/-- Traversal applies to the same exposed face that produced the instruction. -/
+def canTraverse (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromBack : Bool)
+    (requirement : TraverseRequirement) : Bool :=
+  let expected := if fromBack then FaceState.back else .front
+  let qualified : Bool := match requirement with
+    | .creations card minimum => decide (minimum ≤ s.objectsCreatedThisTurn.count (ctrl, card))
+    | .creationOrActivation card => s.objectsCreatedThisTurn.contains (ctrl, card) ||
+        s.objectAbilitiesActivatedThisTurn.contains (ctrl, card)
+  qualified && (s.locate src).any Zone.isArena && (s.obj? src).any (fun object =>
+    !object.faceDown && object.faceState == expected) && (s.baseCardDefOf? src).any (·.back.isSome)
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -6972,6 +6984,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let destruction := if threshold ≤ count then [Effect.prim (.destroy .self_)] else []
       Frame.run ctrl src false env (loss :: destruction)
     (s, [], frames)
+  | .lifeLossEffect (.payLifeForTokens maximum token) =>
+    let available := min maximum (s.lifeOf ctrl).toNat
+    let options := (List.range available).map fun index =>
+      let amount := index + 1
+      Effect.seqL [.prim (.loseLife .controller (.const (Int.ofNat amount))), .prim (.createToken .controller token amount)]
+    (s, [], if options.isEmpty then [] else [.chooseModal ctrl src false env (.nop :: options)])
   | .lifeLossEffect (.opposingLivingDamageSources amount) =>
     let sources := s.livingSourcesDamagingHeroesThisTurn.filterMap fun (card, target) =>
       if target == ctrl then some card else none
@@ -7531,7 +7549,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let info := paid.layerMeta.getD src.n { controller := ctrl }
     let bonus := if destroyed && !cardPowerGainForbidden paid src then 2 else 0
     let updated := { info.addAttackPower bonus true with usurpProcessed := true }
-    let after := { paid with layerMeta := paid.layerMeta.insert src.n updated }
+    let after := { paid with
+      layerMeta := paid.layerMeta.insert src.n updated
+      usurpersThisTurn := if destroyed then insertUnique ctrl paid.usurpersThisTurn else paid.usurpersThisTurn }
     (after, events ++ (if destroyed then [.usurped ctrl src rune] else []), [])
   | .resolveFragment defender =>
     let live := (s.zone .combatChain).contains src
@@ -7910,6 +7930,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         (s.characteristics src).any (fun chars => chars.types.contains .equipment && chars.controller == ctrl) then
       (updateSingleObject s src (animateEquipmentObject s.turn counter classType resources), [], [])
     else (s, [], [])
+  | .transform (.traverse fromBack requirement optional) =>
+    if !canTraverse s ctrl src fromBack requirement then (s, [], []) else
+    if optional then
+      let yes := Effect.prim (.transform (.traverse fromBack requirement false))
+      (s, [], [.run ctrl src false env [.may yes .nop]])
+    else
+      (updateSingleObject s src (fun object => { object with faceState := if fromBack then .front else .back }), [], [])
   | .transform (.becomeDemiHero card) =>
     let result := (demiHeroCopy? s ctrl card).map fun (hero, face) =>
       let form : ContinuousEffect := {
@@ -9145,6 +9172,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         | [only] => [.run ctrl src false env [only]]
         | _ => [.chooseModal ctrl src false env choices]
       (s, [], frames)
+  | .banishedCardEffect (.declarePlayPermission provider) =>
+    let updated := s.layerMeta.modify src.n (fun info => { info with banishedPlayGroup := provider })
+    ({ s with layerMeta := updated }, [], [])
   | .banishedCardEffect (.allowZonePlay owner filter) =>
     let effect : ContinuousEffect := {
       id := s.nextTimestamp, source := src, controller := ctrl, target := .player ctrl
@@ -9260,6 +9290,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .banishedCardEffect (.concealAll pref) =>
     let target := evalPlayerRef s ctrl pref
     (concealCards s (s.zone (.player target .banished)), [], [])
+  | .banishedCardEffect (.concealAllAndExchangeLife pref) =>
+    let target := evalPlayerRef s ctrl pref
+    let ids := s.faceUpBanishedContents target
+    let amount := NumExpr.const (Int.ofNat ids.length)
+    let exchange := if ids.isEmpty then [] else [Frame.run ctrl src false env [
+      .prim (.loseLife (.seated target) amount), .prim (.gainLife .controller amount)]]
+    (concealCards s ids, [], exchange)
   | .concealSourceInGraveyard =>
     (concealCards s (wateryGraveObject s ctrl src), [], [])
   | .tapCards (.heroSkipNextEndPhaseUntap pref) =>
@@ -11332,7 +11369,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
            List.Perm.refl _, rfl, rfl⟩
   | lifeLossEffect instruction =>
     cases instruction with
-    | opposingLivingDamageSources | forPhasePermanentCount _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | opposingLivingDamageSources _ | payLifeForTokens _ _ | forPhasePermanentCount _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | livingCard card amount =>
       unfold execPrim
       dsimp only
@@ -11721,6 +11758,20 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
               by change (updateSingleObject s src attach).physIds.Perm s.physIds; rw [physical],
               fields.1, fields.2⟩
           · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | traverse fromBack _ _ =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · let flip := fun object : Object => { object with faceState := if fromBack then .front else .back }
+          have fields := updateSingleObject_meta s src flip
+          have physical := updateSingleObject_physIds s src (f := flip) (fun _ => rfl)
+          exact ⟨updateSingleObject_wf hwf src flip,
+            updateSingleObject_ownerOk hok src (f := flip) (fun _ => rfl),
+            by change (updateSingleObject s src flip).physIds.Perm s.physIds; rw [physical],
+            fields.1, fields.2⟩
     | becomeLivingLegendHero _ chosen =>
       cases chosen with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -12294,10 +12345,15 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       exact ⟨GameState.WF.congr hw rfl rfl rfl rfl, GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
     | searchDeckForSameName _ _ | moveIntimidatedToGraveyard _ | repeatFromEachGraveyard _ _ =>
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | grant _ _ _ | allowZonePlay _ _ | allowCostCardsNextActionPhase _ => exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+    | grant _ _ _ | allowZonePlay _ _ | allowCostCardsNextActionPhase _ | declarePlayPermission _ => exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     | concealAll pref =>
       let ids := s.zone (.player (evalPlayerRef s ctrl pref) .banished)
+      obtain ⟨hw, ho, hp, hc, hr⟩ := concealCards_inv ids hwf hok
+      have hperm : (concealCards s ids).physIds.Perm s.physIds := by rw [hp]
+      exact ⟨hw, ho, hperm, hc, hr⟩
+    | concealAllAndExchangeLife pref =>
+      let ids := s.faceUpBanishedContents (evalPlayerRef s ctrl pref)
       obtain ⟨hw, ho, hp, hc, hr⟩ := concealCards_inv ids hwf hok
       have hperm : (concealCards s ids).physIds.Perm s.physIds := by rw [hp]
       exact ⟨hw, ho, hperm, hc, hr⟩
@@ -13234,7 +13290,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases name <;> unfold execPrim <;> dsimp only <;> split <;> exact ⟨rfl, rfl, id⟩
   | lifeLossEffect instruction =>
     cases instruction with
-    | opposingLivingDamageSources | forPhasePermanentCount _ _ _ => exact ⟨rfl, rfl, id⟩
+    | opposingLivingDamageSources _ | payLifeForTokens _ _ | forPhasePermanentCount _ _ _ => exact ⟨rfl, rfl, id⟩
     | livingCard card amount =>
       unfold execPrim
       dsimp only
@@ -13554,6 +13610,15 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           · unfold updateSingleObject
             split <;> exact ⟨rfl, rfl, id⟩
           · exact ⟨rfl, rfl, id⟩
+    | traverse _ _ _ =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · split
+        · exact ⟨rfl, rfl, id⟩
+        · unfold updateSingleObject
+          split <;> exact ⟨rfl, rfl, id⟩
     | becomeLivingLegendHero _ chosen => cases chosen <;> exact ⟨rfl, rfl, id⟩
     | animateEquipmentAsAlly counter classType resources =>
       simp only [execPrim]
@@ -14041,7 +14106,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨preserved.1, preserved.2.1, fun hr => preserved.2.2.symm.trans hr⟩
     | searchDeckForSameName _ _ | moveIntimidatedToGraveyard _ | repeatFromEachGraveyard _ _ =>
       exact ⟨rfl, rfl, id⟩
-    | grant _ _ _ | allowZonePlay _ _ | allowCostCardsNextActionPhase _ => exact ⟨rfl, rfl, id⟩
+    | grant _ _ _ | allowZonePlay _ _ | allowCostCardsNextActionPhase _ | declarePlayPermission _ => exact ⟨rfl, rfl, id⟩
     | matchDeckTopInHand pref =>
       have h := banishManyObjs_ttr ctrl false ((s.zone (.player (evalPlayerRef s ctrl pref) .deck)).take 1) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
@@ -14051,6 +14116,9 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       split <;> try split <;> exact ⟨rfl, rfl, id⟩
     | concealAll pref =>
       obtain ⟨ht, htn, hr⟩ := concealCards_ttr (s.zone (.player (evalPlayerRef s ctrl pref) .banished)) s
+      exact ⟨ht, htn, fun h => hr.symm.trans h⟩
+    | concealAllAndExchangeLife pref =>
+      obtain ⟨ht, htn, hr⟩ := concealCards_ttr (s.faceUpBanishedContents (evalPlayerRef s ctrl pref)) s
       exact ⟨ht, htn, fun h => hr.symm.trans h⟩
     | untilPowerOrDefeat minimum =>
       let paid := (banishUntilPower ctrl minimum (s.lifeOf ctrl).toNat s).1
@@ -14925,6 +14993,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | _ => none
       | .modifyCost d =>
         if 0 ≤ d then some (.addCostRes d.toNat) else some (.subCostRes (-d).toNat)
+      | .reduceCostBy amount =>
+        some (.subCostRes (clampNonNeg (evalNumExpr s ctrl env amount (some src))))
+      | .playOneMatchingFromBanished _ => some .allowOneBanishedPlay
       | .modifyPlayCostPerRunechant amount => some (.addCostPerRunechant amount)
       | .discountPlayAttackingInfectedHero filter amount => some (.discountPlayAttackingInfectedHero filter amount)
       | .discountNextAttackTargetingHeroName name amount => some (.discountNextAttackTargetingHeroName name amount)
@@ -15008,6 +15079,11 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | _ => none
       | .grantTrigger trigger cond body targets =>
         let firstDamage := trigger == .onFirstDamageToHero || trigger == .onFirstDamageToDefendingHero
+        let body := match body with
+          | .prim (.createTokenAmount player token .xValue threshold counter) =>
+            let declared := NumExpr.const (evalNumExpr s ctrl env .xValue (some src))
+            .prim (.createTokenAmount player token declared threshold counter)
+          | other => other
         let ability := Ability.triggered trigger firstDamage none cond { body, targets }
         match scope with
         | .self_ | .obj .self_ =>
@@ -15044,6 +15120,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
     match op? with
     | some op =>
       let target : EffectTarget := match scope, op with
+        | .player player, .allowOneBanishedPlay =>
+          match mod with
+          | .playOneMatchingFromBanished filter => .cardPlaysBy (evalPlayerRef s ctrl player) filter true
+          | _ => .objects []
         | .nextCardPlayed filter, .addCostPerRunechant _ => .cardPlaysBy ctrl filter true
         | .nextAttackTargetingHeroClass class_, .addPower _ => .nextAttackTargetingHeroClass class_
         | .nextAttackByActiveAttacker, .addPower _ =>

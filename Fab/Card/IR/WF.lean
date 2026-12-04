@@ -260,7 +260,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     p.wfBool numSlots && decide (0 < amount) && defeat.all (·.wfBool numSlots)
   | .destroyCards _ (.permanentsForAttack _ _ _ (some _)) => false
   | .destroyCards p _ | .destroyOneArsenal p _ _ | .banishArsenal p | .banishOneArsenal p _
-  | .banishedCardEffect (.concealAll p) => p.wfBool numSlots
+  | .banishedCardEffect (.concealAll p) | .banishedCardEffect (.concealAllAndExchangeLife p) => p.wfBool numSlots
   | .banishedCardEffect (.moveIntimidatedToGraveyard p) => p.wfBool numSlots
   | .chooseArsenalToTurnFaceUp p _ selected _ _ _ => p.wfBool numSlots && selected.isNone
   | .arsenalEffect (.scheduleBanishmentLoad ..) | .arsenalEffect (.loadFromBanishment ..) => false
@@ -297,6 +297,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishedCardEffect (.randomDefenderFromLink _ _) => false
   | .banishedCardEffect (.grant _ _ chosen) => chosen.isNone
   | .banishedCardEffect (.borrowFromOpponent _ chosen) => chosen.isNone
+  | .banishedCardEffect (.declarePlayPermission _) => false
   | .banishedCardEffect (.allowZonePlay _ _) => false
   | .banishedCardEffect (.allowCostCardsNextActionPhase _) => true
   | .banishedCardEffect (.matchDeckTopInHand owner) => owner.wfBool numSlots
@@ -324,7 +325,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .lifeGainEffect .installLossReplacement | .lifeGainEffect .prohibitThisTurn => true
   | .lifeGainEffect (.applyLossReplacement ..) | .lifeGainEffect (.applyOpposingLossAndTokens ..) => false
   | .loseLife p n => p.wfBool numSlots && n.wfBool numSlots env hasX
-  | .lifeLossEffect (.opposingLivingDamageSources amount) => decide (0 < amount)
+  | .lifeLossEffect (.opposingLivingDamageSources amount) | .lifeLossEffect (.payLifeForTokens amount _) => decide (0 < amount)
   | .lifeLossEffect (.livingCard ..) => false
   | .lifeLossEffect (.forPhasePermanentCount _ threshold snapshot) => snapshot.isNone && decide (0 < threshold)
   | .gainAP p n => p.wfBool numSlots && n.wfBool numSlots env hasX
@@ -338,6 +339,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .openBoosters _ => true
   | .transform (.chooseTokens _ _ _) | .copyFirstDestroyedDiseasesThisTurn => true
   | .transform (.bindAsEntering _ chosen) => chosen.isNone
+  | .transform (.traverse ..) => true
   | .transform (.selectedToken _ _ _ _) | .transform (.copyAttackFace _ (some _)) => false
   | .transform (.copyPermanentAsToken _ selected cranked) => selected.isNone && cranked.isNone
   | .transform (.copyAttackFace target none) => target.wfBool numSlots env
@@ -618,6 +620,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addDefenseWhileDefending _ | .addDefensePerControlledTokenWhileDefending _ => true
   | .addIntellect _ => true
   | .setBaseIntellect value => value.wfBool numSlots env hasX
+  | .reduceCostBy amount => amount.wfBool numSlots env hasX
   | .skipEndPhaseUntapWhileTapped | .modifyCost _ | .modifyCostPerOpposingHero _ | .discountFirstNamedWeaponAttack _ _ | .addPowerPerOpposingHero _ | .attackAnyOpposingHero
   | .attackAnyOpposingHeroOrAlly
   | .playMatchingFromBanished _ | .lookAtOwnDeckTop | .playDeckTopAsInstant _ _ | .countsAsEquippedEvos _
@@ -661,7 +664,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addDamageFromMatching amount _ _ => decide (0 < amount)
   | .addArcaneDamageFromMatching amount => amount.wfBool numSlots env hasX
   | .grantKeyword _ | .suppressPhantasm | .suppressPhantasmOnFirstAttack _ | .suppressPhantasmOnFirstAttackSupertype _ | .goAgainUnlessDefendedByEqualPower
-  | .firstAttackWithKeywordGoAgain _ _ | .grantKeywordAboveBasePower _ | .goAgainAtPower _ | .addPowerAtThreshold _ _ | .addPowerAboveBase _
+  | .firstAttackWithKeywordGoAgain _ _ | .firstPlayedAttackActionWithKeywordGoAgain _ | .grantKeywordAboveBasePower _ | .goAgainAtPower _ | .addPowerAtThreshold _ _ | .addPowerAboveBase _
   | .grantKeywordAtPower _ _
   | .goAgainAboveBaseMultiple _
   | .addSupertype _ | .addPowerBelowChainCount _ _
@@ -706,7 +709,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .doubleDamageToHero | .forbidDamagePrevention | .suppressHitTriggers
   | .suppressAttackHitsOnHero | .suppressAttackActionHitTriggers
   | .countsAsRunechant | .countsAsGold | .modifyPlayCostPerRunechant _ => true
-  | .playableFromBanished | .playWateryGraveAfterColor _ | .firstWateryGravePlayGoAgain
+  | .playOneMatchingFromBanished _ | .playableFromBanished | .playWateryGraveAfterColor _ | .firstWateryGravePlayGoAgain
   | .firstAttackActionOfSupertypePower _ _ | .unpreventableAttackActionByBasePower _ _ _
   | .firstAttackTargetingControllerPower _ | .fixedCombatValues
   | .firstNamedAttackCardGoAgain _ _ | .firstAttackSubtypeGoAgain _ _ | .denyNonAttackActionGoAgain

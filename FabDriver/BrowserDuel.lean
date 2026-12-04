@@ -88,6 +88,12 @@ private def triggerModeSummary (s : GameState) (effect : Effect) : Option String
     | _ => none
   return if labels.isEmpty then "効果を選ばない" else "全員が " ++ String.intercalate "・" labels
 
+private def lifeTokenPayment? : Effect → Option Int
+  | .seq (.cons (.prim (.loseLife .controller (.const amount)))
+      (.cons (.prim (.createToken .controller _ count _)) .nil)) =>
+    if amount == Int.ofNat count then some amount else none
+  | _ => none
+
 private def actionPreview (s : GameState) : ActionKind → String × Option ObjId × String
   | .pickFirstPlayer p => ("first", none, toString p.n)
   | .loadoutEquip id => ("equip", some id, "")
@@ -102,8 +108,16 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
     (title, some id, "")
   | .attackWeapon id => ("attack", some id, "")
   | .activateAbility obj idx target second =>
-    ("ability", some obj, String.intercalate " " ([toString (idx + 1)] ++
-      ([target, second].filterMap id |>.map fun o => toString o.n)))
+    let material := target.filter fun _ => (activationOptions s obj)[idx]?.any fun
+      | (.activated _ _ _ costs _ _ _, _) => (mixedActivationFilter? costs).isSome
+      | _ => false
+    let detail := material.map (fun id =>
+      let name := (s.objectFace? id).map (·.name) |>.getD "アライ"
+      match s.locate id with
+      | some (.player _ .hand) => name ++ "を捨てる"
+      | _ => name ++ "を破壊する") |>.getD (String.intercalate " " ([toString (idx + 1)] ++
+        ([target, second].filterMap id |>.map fun o => toString o.n)))
+    ("ability", some obj, detail)
   | .defendCard id => ("defend", some id, "")
   | .defendDone => ("defendDone", none, "")
   | .pitchCard id => ("pitch", some id, "")
@@ -133,6 +147,12 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
         ("returnDefender", some id, "")
       | some (.prim (.randomHandMove _ _ (.guessNamedCard _ (.declareName name)) _)) =>
         ("nameCard", none, name)
+      | some (.prim (.banishedCardEffect (.declarePlayPermission none))) =>
+        ("mode", none, "既存の許可でプレイする")
+      | some (.prim (.banishedCardEffect (.declarePlayPermission (some provider)))) =>
+        let name := ((s.objectFace? provider).map (·.name)).orElse fun _ =>
+          (s.cardPlaysThisTurn.find? (·.object == provider)).bind (·.names.head?)
+        ("mode", none, (name.getD ("プレイ許可 " ++ toString (idx + 1))) ++ "の効果でプレイする")
       | some (.prim (.banishedCardEffect (.pitchOrBanishHand _ _ (.select [])))) =>
         ("mode", none, "Pitch two red cards")
       | some (.prim (.banishedCardEffect (.pitchOrBanishHand _ _ .banish))) =>
@@ -173,8 +193,13 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
           ("mode", none, "Skip transformation")
         else if modes.any (fun | .prim (.equipmentOperation (.destroyEvoMaterial _ _)) => true | _ => false) then
           ("mode", none, "Keep the materials")
+        else if modes.any (fun effect => (lifeTokenPayment? effect).isSome) then
+          ("mode", none, "ライフを支払わない")
         else ("mode", none, toString (idx + 1))
-      | _ => ("mode", none, toString (idx + 1))
+      | some effect =>
+        let detail := (lifeTokenPayment? effect).map (fun amount => "ライフを" ++ toString amount ++ "点支払う")
+        ("mode", none, detail.getD (toString (idx + 1)))
+      | none => ("mode", none, toString (idx + 1))
     | _ => ("mode", none, toString (idx + 1))
   | .pickHeroTarget p => ("heroTarget", none, toString p.n)
   | .pickWeaponTarget id => ("weaponTarget", some id, "")

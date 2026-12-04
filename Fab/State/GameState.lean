@@ -105,6 +105,8 @@ structure ActivationPayment where
   destroyPermanents : Option (CardFilter × Nat) := none
   /-- Another controlled permanent reserved for banishment during payment. -/
   banishPermanent : Option ActivationPermanentBanishment := none
+  /-- Exact material chosen for an activation's combined destruction/discard declaration. -/
+  mixedMaterial : Option ObjId := none
   /-- Physical sub-card reserved to pay the activation cost. -/
   destroySubcard : Option ObjId := none
   /-- Paid by banishing the selected material from under the activating permanent. -/
@@ -387,6 +389,8 @@ structure CardPlayRecord where
   baseResourceCost : Nat := 0
   /-- Base power after applicable property settings and before power bonuses. -/
   basePower : Option Int := none
+  /-- Functional keywords when this card was played. -/
+  keywords : List KeywordInst := []
   /-- The declared face and mode included an arcane damage effect when played. -/
   arcaneEffect : Bool := false
 deriving DecidableEq, Repr
@@ -497,6 +501,8 @@ structure BoardSnapshot where
   boostBanishedThisTurn : List (ObjId × CardFace) := []
   /-- Saved players who banished a 6+ power card this turn. -/
   banishedSixPowerThisTurn : List PlayerId := []
+  /-- Players who successfully paid an Usurp cost this turn. -/
+  usurpersThisTurn : List PlayerId := []
   /-- Players who discarded a card with at least six power this turn (CR 3.10). -/
   discardedSixPowerThisTurn : List PlayerId := []
   /-- Controllers of items the rules destroyed during this turn. -/
@@ -573,6 +579,8 @@ structure BoardSnapshot where
   auraCreationsThisTurn : List PlayerId := []
   /-- Public card and token creations by actor and card identity this turn. -/
   objectsCreatedThisTurn : List (PlayerId × CardId) := []
+  /-- Public card identities whose abilities the indicated player activated this turn. -/
+  objectAbilitiesActivatedThisTurn : List (PlayerId × CardId) := []
   /-- Token identities controlled by each player at any point this turn. -/
   tokensControlledThisTurn : List (PlayerId × CardId) := []
   /-- The shared High Seas macro and its visible gold counters, when in use. -/
@@ -750,6 +758,8 @@ structure GameState where
   boostBanishedThisTurn : List (ObjId × CardFace) := []
   /-- Players who have banished a card with `≥ 6{p}` this turn (MON: Levia / Shadow Brute). -/
   banishedSixPowerThisTurn : List PlayerId := []
+  /-- Players who successfully paid an Usurp cost this turn. -/
+  usurpersThisTurn : List PlayerId := []
   /-- Players who discarded a card with at least six power this turn (CR 3.10). -/
   discardedSixPowerThisTurn : List PlayerId := []
   /-- Controllers of items the rules destroyed during this turn. -/
@@ -826,6 +836,8 @@ structure GameState where
   auraCreationsThisTurn : List PlayerId := []
   /-- Public card and token creations by actor and card identity this turn. -/
   objectsCreatedThisTurn : List (PlayerId × CardId) := []
+  /-- Public card identities whose abilities the indicated player activated this turn. -/
+  objectAbilitiesActivatedThisTurn : List (PlayerId × CardId) := []
   /-- Token identities controlled by each player at any point this turn. -/
   tokensControlledThisTurn : List (PlayerId × CardId) := []
   /-- The shared High Seas macro and its visible gold counters, when in use. -/
@@ -1554,6 +1566,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     boostsOnChain := s.boostsOnChain
     boostBanishedThisTurn := s.boostBanishedThisTurn
     banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
+    usurpersThisTurn := s.usurpersThisTurn
     discardedSixPowerThisTurn := s.discardedSixPowerThisTurn
     itemsDestroyedThisTurn := s.itemsDestroyedThisTurn
     destroyedCardsThisTurn := s.destroyedCardsThisTurn
@@ -1592,6 +1605,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     holoAuraEnteredThisTurn := s.holoAuraEnteredThisTurn
     auraCreationsThisTurn := s.auraCreationsThisTurn
     objectsCreatedThisTurn := s.objectsCreatedThisTurn
+    objectAbilitiesActivatedThisTurn := s.objectAbilitiesActivatedThisTurn
     tokensControlledThisTurn := s.tokensControlledThisTurn
     treasureIsland := s.treasureIsland
     supertypesPlayedThisTurn := s.supertypesPlayedThisTurn
@@ -1673,6 +1687,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     boostsOnChain := snap.boostsOnChain
     boostBanishedThisTurn := snap.boostBanishedThisTurn
     banishedSixPowerThisTurn := snap.banishedSixPowerThisTurn
+    usurpersThisTurn := snap.usurpersThisTurn
     discardedSixPowerThisTurn := snap.discardedSixPowerThisTurn
     itemsDestroyedThisTurn := snap.itemsDestroyedThisTurn
     destroyedCardsThisTurn := snap.destroyedCardsThisTurn
@@ -1711,6 +1726,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     holoAuraEnteredThisTurn := snap.holoAuraEnteredThisTurn
     auraCreationsThisTurn := snap.auraCreationsThisTurn
     objectsCreatedThisTurn := snap.objectsCreatedThisTurn
+    objectAbilitiesActivatedThisTurn := snap.objectAbilitiesActivatedThisTurn
     tokensControlledThisTurn := snap.tokensControlledThisTurn
     treasureIsland := snap.treasureIsland
     supertypesPlayedThisTurn := snap.supertypesPlayedThisTurn

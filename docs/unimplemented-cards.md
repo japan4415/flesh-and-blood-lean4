@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **131 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **121 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -178,19 +178,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `IAR_106` | IAR106 | Viserai, the Forsaken | `todo` |
-| `IAR_107` | IAR107 | Viserai, Between Worlds | `todo` |
 | `IAR_159` | IAR159 | Baalghor, Omen of the End | `todo` |
 | `IAR_221` | IAR221 | Blasmophet, the Insatiable Hunger | `todo` |
 | `IAR_039_Y` | IAR039 | Apex Buster | `todo` |
-| `IAR_097_R` | IAR097 | Corpse Cover | `todo` |
-| `IAR_098_Y` | IAR098 | Corpse Cover | `todo` |
-| `IAR_099_B` | IAR099 | Corpse Cover | `todo` |
-| `IAR_110_B` | IAR110 | Usurp the Shadow Throne | `todo` |
-| `IAR_111_B` | IAR111 | Arknight Descendancy | `todo` |
-| `IAR_114_R` | IAR114 | Bloodsong Gloomblade | `todo` |
-| `IAR_120_Y` | IAR120 | Embrace Sin | `todo` |
-| `IAR_144_B` | IAR144 | Sonata Dystopia | `todo` |
 | `IAR_179_B` | IAR179 | Dimenxxional Ferryman | `todo` |
 | `IAR_180_R` | IAR180 | Planar Chaos | `todo` |
 | `IAR_228_R` | IAR228 | Violent Gusto | `todo` |

@@ -624,6 +624,72 @@ def IAR_037_B : CardDef :=
       body := .ifThen .banishedSixPowerThisTurn createBlasmophet .nop })
     with status := .full }
 
+/-- Both Viserai printings share their front-side Runechant trigger and Usurper's back-side abilities. -/
+def shadowViserai (base : CardDef) : CardDef :=
+  let rune := ARC.runechantToken.id
+  let front := { base.front with abilities := [
+    .triggered (.onCreateToken rune) false none none { body := .seqL [
+      .prim (.banishTopDeck .controller 1 false),
+      .prim (.transform (.traverse false (.creations rune 3)))] } ] }
+  let back := base.back.map fun face => { face with abilities := [
+    .static_ none .self_ (.firstPlayedAttackActionWithKeywordGoAgain .bloodDebt),
+    .triggered .onEachEndPhase false none none {
+      body := .prim (.transform (.traverse true (.creationOrActivation IAR_222.id) true)) } ] }
+  { base with front, back }
+
+/-- Viserai, the Forsaken. -/
+def IAR_106 : CardDef := { shadowViserai IAR_106_meta with status := .full }
+
+/-- Viserai, Between Worlds. -/
+def IAR_107 : CardDef := { shadowViserai IAR_107_meta with status := .full }
+
+/-- Usurp the Shadow Throne is discounted after an Usurp and converts a hit into a life exchange. -/
+def IAR_110_B : CardDef :=
+  { WTR.draftCard IAR_110_B_meta [
+    .static_ (some .usurpedThisTurn) .self_ .playableFromBanished,
+    .static_ (some .usurpedThisTurn) .self_ (.modifyCost (-6)),
+    .triggered .onHitHero false none none {
+      body := .prim (.banishedCardEffect (.concealAllAndExchangeLife .defendingHero)) }]
+    with status := .full }
+
+/-- Arknight Descendancy counts all controlled Runechants and exchanges up to 3 life for tokens when banished. -/
+def IAR_111_B : CardDef :=
+  { WTR.draftCard IAR_111_B_meta [
+    .static_ none .self_ (.modifyPlayCostPerRunechant (-1)),
+    .triggered .onBanish false none none {
+      body := .prim (.lifeLossEffect (.payLifeForTokens 3 ARC.runechantToken.id)) }]
+    with status := .full }
+
+/-- Bloodsong Gloomblade may banish an Aura permanent controlled by the hero it hits. -/
+def IAR_114_R : CardDef :=
+  { gloomblade IAR_114_R_meta [.triggered .onHitHero false none none {
+    targets := [{ kind := .aura .defendingHero, minCount := 0 }]
+    body := .prim (.banish (.slot 0) false) }]
+    with status := .full }
+
+/-- Embrace Sin empowers the next attack and gives a single Runechant-Aura play from banishment. -/
+def IAR_120_Y : CardDef :=
+  let rune : CardFilter := { subtypes := [.aura], nameContains := some "Runechant" }
+  { WTR.draftCard IAR_120_Y_meta [] (some { body := .seqL [
+    .grant (.nextAttack .any) (.addPower (.const 2)) .thisTurn,
+    .grant (.player .controller) (.playOneMatchingFromBanished rune) .thisTurn] })
+    with status := .full }
+
+/-- Sonata Dystopia converts an X-resource and X-Runechant payment into the next attack action's bonuses. -/
+def IAR_144_B : CardDef :=
+  let rune : CardFilter := { runechantObject := true }
+  let next := ModScope.nextAttack .attackAction
+  let create := Effect.prim (.createTokenAmount .controller ARC.runechantToken.id .xValue)
+  let printed := { IAR_144_B_meta with front := { IAR_144_B_meta.front with keywords := [.goAgain] } }
+  { WTR.draftCard printed [] (some {
+    extraCosts := [{ cost := .destroyVariablePermanents rune }]
+    body := .seqL [
+      .grant (.nextCardCosts .attackAction 1) (.reduceCostBy .xValue) .thisTurn,
+      .grant next (.addPower .xValue) .thisTurn,
+      .grant next (.grantKeyword .overpower) .thisTurn,
+      .grant next (.grantTrigger .onHit none create) .thisTurn] })
+    with status := .full }
+
 /-- The hero hit by the Gloomblade chooses which card to banish from the specified zone. -/
 def handOrArsenalGloomblade (base : CardDef) (zone : ZoneRef) : CardDef :=
   gloomblade base [.triggered .onHitHero false none none {
@@ -636,6 +702,22 @@ def IAR_115_R : CardDef :=
 /-- Plundersong Gloomblade banishes a card from its hit hero's arsenal. -/
 def IAR_116_R : CardDef :=
   { handOrArsenalGloomblade IAR_116_R_meta .arsenal with status := .full }
+
+/-- Corpse Cover sacrifices or discards an Ally before installing a shield. -/
+def corpseCover (base : CardDef) : CardDef :=
+  WTR.draftCard base [.activated .instant true {} [
+    { cost := .destroyOrDiscard { subtypes := [.ally] } 1 }]
+    (some .sourceDefending) false {
+      body := .prim (.preventNextDamage .controller (.const 2) .thisTurn) }]
+
+/-- Corpse Cover, red. -/
+def IAR_097_R : CardDef := { corpseCover IAR_097_R_meta with status := .full }
+
+/-- Corpse Cover, yellow. -/
+def IAR_098_Y : CardDef := { corpseCover IAR_098_Y_meta with status := .full }
+
+/-- Corpse Cover, blue. -/
+def IAR_099_B : CardDef := { corpseCover IAR_099_B_meta with status := .full }
 
 /-- Offer the choice between destroying an ally and discarding one before granting the reward. -/
 def optionalAllyPayment (reward : Effect) : Effect :=
@@ -1286,11 +1368,11 @@ def overrides : List CardDef := [
   IAR_171_R, IAR_172_Y, IAR_173_B,
   IAR_053, IAR_054, IAR_055, IAR_056, IAR_057_Y, IAR_058_B,
   IAR_258_Y,
-  IAR_108, IAR_246_B, IAR_247_Y, IAR_250_Y, IAR_255_R,
+  IAR_106, IAR_107, IAR_108, IAR_246_B, IAR_247_Y, IAR_250_Y, IAR_255_R,
   IAR_009_Y, IAR_010_Y, IAR_035_B,
   IAR_243_R,
   IAR_123_R, IAR_124_Y, IAR_125_B,
-  IAR_113_B, IAR_129_R, IAR_130_Y, IAR_131_B,
+  IAR_110_B, IAR_111_B, IAR_113_B, IAR_129_R, IAR_130_Y, IAR_131_B,
   IAR_006_R, IAR_007_Y, IAR_160,
   IAR_260_B, IAR_261_R,
   IAR_064_R, IAR_065_R, IAR_066_B, IAR_067_B, IAR_068_B, IAR_089_R, IAR_112_R, IAR_166_R,
@@ -1301,9 +1383,9 @@ def overrides : List CardDef := [
   IAR_122_Y, IAR_138_R, IAR_139_Y, IAR_140_B, IAR_248_B, IAR_059_R, IAR_063_R, IAR_084_R, IAR_085_R, IAR_086_R, IAR_087_R,
   IAR_075_R, IAR_076_Y, IAR_077_B, IAR_081_B, IAR_082_R, IAR_083_Y,
   IAR_038, IAR_044_R, IAR_045_Y, IAR_046_B, IAR_121_Y, IAR_161, IAR_162, IAR_163, IAR_223,
-  IAR_091, IAR_092_R, IAR_093_B, IAR_094_R, IAR_095_Y, IAR_096_B, IAR_100_R, IAR_101_Y, IAR_102_B, IAR_103_R, IAR_104_Y, IAR_105_B, IAR_252_B,
+  IAR_091, IAR_092_R, IAR_093_B, IAR_094_R, IAR_095_Y, IAR_096_B, IAR_097_R, IAR_098_Y, IAR_099_B, IAR_100_R, IAR_101_Y, IAR_102_B, IAR_103_R, IAR_104_Y, IAR_105_B, IAR_252_B,
   IAR_000, IAR_014_R, IAR_015_Y, IAR_016_B, IAR_017_R, IAR_018_Y, IAR_019_B,
-  IAR_023_R, IAR_024_Y, IAR_025_B, IAR_026_R, IAR_027_Y, IAR_028_B, IAR_037_B, IAR_115_R, IAR_116_R,
+  IAR_023_R, IAR_024_Y, IAR_025_B, IAR_026_R, IAR_027_Y, IAR_028_B, IAR_037_B, IAR_114_R, IAR_115_R, IAR_116_R, IAR_120_Y, IAR_144_B,
   IAR_229_R, IAR_251_Y,
   IAR_145_Y, IAR_152_Y, IAR_153_Y, IAR_154_Y,
   IAR_155_Y, IAR_156_Y, IAR_157_Y,

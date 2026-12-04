@@ -1276,7 +1276,15 @@ inductive AttackHitReward where
   | destroySourceAndDefendingEquipment (chosen : Option ObjId := none)
 deriving DecidableEq, Repr
 
-/-- Transform one or more eligible materials into tokens, or use one to resolve an invocation. -/
+/-- Public turn history needed to Traverse a double-faced hero. -/
+inductive TraverseRequirement where
+  /-- At least the specified number of instances were created this turn. -/
+  | creations (card : CardId) (minimum : Nat)
+  /-- A matching object was created or had an ability activated. -/
+  | creationOrActivation (card : CardId)
+deriving DecidableEq, Repr
+
+/-- Transform one or more eligible materials into tokens, or change the face of a permanent. -/
 inductive Transformation where
   /-- Choose up to the specified number of materials to transform. -/
   | chooseTokens (filter : CardFilter) (result : CardId) (count : Nat)
@@ -1306,6 +1314,8 @@ inductive Transformation where
   | bindAsEntering (filter : CardFilter) (chosen : Option ObjId := none)
   /-- Become a nameless Phantasm Ally until the turn ends, retaining the same object. -/
   | animateEquipmentAsAlly (counter : CounterKind) (classType : ClassType) (resourcesToAttack : Nat)
+  /-- Flip this exact hero if it still shows the expected side and meets the turn requirement. -/
+  | traverse (fromBack : Bool) (requirement : TraverseRequirement) (optional : Bool := false)
 deriving DecidableEq, Repr
 
 /-- A continuous bonus for a specifically chosen banished card. -/
@@ -1356,12 +1366,16 @@ inductive BanishedCardEffect where
   | randomDefenderFromLink (link : LinkId) (selected : Option ObjId := none)
   /-- Turn face-up cards in the indicated hero's banished zone face down. -/
   | concealAll (player : PlayerRef)
+  /-- Conceal all of this player's banishment, then exchange life for each actual concealment. -/
+  | concealAllAndExchangeLife (player : PlayerRef)
   /-- Give a chosen face-up card in banishment power or Go Again until end of turn. -/
   | grant (filter : CardFilter) (bonus : BanishedCardBonus) (chosen : Option ObjId := none)
   /-- Look at one opponent's deck and let the controller play matching cards from their banishment. -/
   | borrowFromOpponent (filter : CardFilter) (chosen : Option PlayerId := none)
   /-- Grant the actual permission after the private deck choice has finished. -/
   | allowZonePlay (owner : PlayerId) (filter : CardFilter)
+  /-- Record the selected one-use permission for the source card's in-progress play. -/
+  | declarePlayPermission (provider : Option ObjId)
   /-- Permit cards banished to pay for this play, matching their publicly recorded faces, during the next action phase. -/
   | allowCostCardsNextActionPhase (filter : CardFilter)
   /-- Banish a hero's top card, then inspect their hand for another card of that color. -/
@@ -1861,6 +1875,8 @@ deriving DecidableEq, Repr
 inductive LifeLossInstruction where
   /-- Each opposing hero and ally that damaged the controller this turn loses this amount. -/
   | opposingLivingDamageSources (amount : Nat)
+  /-- Choose and pay up to the given life, then create that many tokens in a single event. -/
+  | payLifeForTokens (maximum : Nat) (token : CardId)
   /-- Reduce the life of this exact non-hero living object. -/
   | livingCard (card : ObjId) (amount : Nat)
   /-- Lose life for permanents counted at a phase boundary; destroy the source above a threshold. -/
@@ -2868,6 +2884,8 @@ inductive ContinuousMod where
   | modifyCost (delta : Int)
   /-- The source remains tapped during its controller's end-phase untap. -/
   | skipEndPhaseUntapWhileTapped
+  /-- Capture the amount in the current layer and reduce a later card's resource cost. -/
+  | reduceCostBy (amount : NumExpr)
   /-- Adjust the cost of matching plays or attack activations per living opposing hero. -/
   | modifyCostPerOpposingHero (delta : Int)
   /-- Reduce the resource cost to activate the first weapon attack with this name each turn. -/
@@ -3046,6 +3064,8 @@ inductive ContinuousMod where
   | suppressPhantasmOnFirstAttackSupertype (supertype : Supertype)
   /-- Give the first attack with this keyword of the turn Go Again. -/
   | firstAttackWithKeywordGoAgain (keyword : KeywordInst) (controllerOnly : Bool := true)
+  /-- The first paid attack action that had this keyword gets Go Again while the ability is functional. -/
+  | firstPlayedAttackActionWithKeywordGoAgain (keyword : KeywordInst)
   /-- The affected card goes to the bottom of its owner's deck instead of a graveyard. -/
   | putOnDeckBottomInsteadOfGraveyard
   /-- Replace placement on top of any deck with placement on the bottom. -/
@@ -3148,6 +3168,8 @@ inductive ContinuousMod where
   | suppressAttackActionHitTriggers
   /-- Affected card may be played from its owner's banished zone during duration (MON: Shadow). -/
   | playableFromBanished
+  /-- Permit one face-up matching card to be played from your banished zone. -/
+  | playOneMatchingFromBanished (filter : CardFilter)
   /-- The controller may play Watery Grave cards from their graveyard after a matching color entered. -/
   | playWateryGraveAfterColor (color : ColorStrip)
   /-- The controller's first paid Watery Grave card from the graveyard each turn gains Go Again. -/

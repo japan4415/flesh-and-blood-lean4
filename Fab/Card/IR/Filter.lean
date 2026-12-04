@@ -878,6 +878,8 @@ inductive Condition where
   | boostedOnChain
   /-- Controller has banished a card with `≥ 6{p}` this turn (MON: Levia / Shadow Brute). -/
   | banishedSixPowerThisTurn
+  /-- The controller successfully destroyed a Runechant as an Usurp cost this turn. -/
+  | usurpedThisTurn
   /-- The controller banished a card of the given supertype earlier in the current turn. -/
   | banishedSupertypeThisTurn (supertype : Supertype)
   /-- The source's declared stack target has base resource cost strictly below this value. -/

@@ -474,6 +474,11 @@ def firstKeywordAttackHasGoAgain (s : GameState) (link : ChainLink) : Bool :=
         (s.characteristics hero).any (fun current => !current.abilitiesLost) &&
           (s.objectFace? hero).any fun face =>
             face.abilities.any fun
+              | .static_ none .self_ (.firstPlayedAttackActionWithKeywordGoAgain keyword) =>
+                player == link.attacker && (s.cardPlaysThisTurn.reverse.find? fun play =>
+                  play.player == player && play.types.contains .action &&
+                    play.subtypes.contains .attack && play.keywords.contains keyword).any
+                  (fun play => link.attack == some play.object)
               | .static_ none .self_ (.firstAttackWithKeywordGoAgain keyword controllerOnly) =>
                 (!controllerOnly || player == link.attacker) &&
                   !link.priorAttackKeywords.any (fun (earlier, recorded) =>

@@ -864,3 +864,9 @@ import FabTest.UprChannelBleakExpanse
 
 import FabTest.MonolithOfGalcia
 import FabTest.EmbodyGreatness
+
+import FabTest.IarBloodsongGloomblade
+
+import FabTest.IarNecromancerAndRunebladeNext
+
+import FabTest.IarNextDecisionLabels

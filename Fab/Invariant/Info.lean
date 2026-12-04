@@ -452,6 +452,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   boostBanishedThisTurn : s1.boostBanishedThisTurn = s2.boostBanishedThisTurn
   /-- Same history of which players banished a card with at least six power this turn. -/
   banishedSixPowerThisTurn : s1.banishedSixPowerThisTurn = s2.banishedSixPowerThisTurn
+  /-- Successful Usurp payments are public turn history. -/
+  usurpersThisTurn : s1.usurpersThisTurn = s2.usurpersThisTurn
   /-- Six-power discards have been revealed as public discard events. -/
   discardedSixPowerThisTurn : s1.discardedSixPowerThisTurn = s2.discardedSixPowerThisTurn
   /-- Actual item destructions are public information. -/
@@ -1627,10 +1629,10 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
         matchesPublicCombatCard s1 filter id = matchesPublicCombatCard s2 filter id := by
       simp only [matchesPublicCombatCard, hobj, hface, h.characteristics_eq] <;> rfl
     simp only [canPlayFromBanished, hasBanishedPlayPermission, heroAllowsBanishedPlay, canRuneGate,
-      banishedPlayCandidates, banishedPlayWaivesResources, hmatching, h.heroTargetObject_eq,
+      banishedPlayCandidates, banishedPlayGroups, banishedPlayWaivesResources, hmatching, h.heroTargetObject_eq,
       hb, hobj, hface, h.printedObjectFace_eq, h.playerCount, hpublic,
       h.characteristics_eq, h.combat, h.activeEffects, h.controlledRunechants_eq, h.nonAttackActionsThisTurn,
-      h.banishedSixPowerThisTurn, h.boostBanishedThisTurn, GameState.opposingSoulNonempty, h.turnOrder, GameState.lifeOf, h.turn,
+      h.banishedSixPowerThisTurn, h.usurpersThisTurn, h.boostBanishedThisTurn, GameState.opposingSoulNonempty, h.turnOrder, GameState.lifeOf, h.turn,
       h.heroLife, hsoul, h.phase, h.active] <;> rfl
   have hs : s1.zone .stack = s2.zone .stack := h.visibleZones _ rfl
   have hp : s1.poolOf p = s2.poolOf p := by simp [GameState.poolOf, h.pools]
@@ -1855,6 +1857,9 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   have htappedChoices (filter : CardFilter) (tapped : Bool) :
       activationPermanentTapChoices s1 p filter tapped = activationPermanentTapChoices s2 p filter tapped := by
     simp only [activationPermanentTapChoices, hdestruction, htaps]
+  have hmixed (filter : CardFilter) : mixedActivationMaterials s1 p filter = mixedActivationMaterials s2 p filter := by
+    have hface : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
+    simp only [mixedActivationMaterials, hh, hface, hdestruction]
   have hchain := h.visibleZones .combatChain rfl
   have hstack := h.visibleZones .stack rfl
   have hobjects : s1.obj? = s2.obj? := funext fun id => by simp [GameState.obj?, h.objects]
@@ -2108,7 +2113,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have hreserved (cost : AssetCost) (filter : CardFilter) :
         canPitchForActivationHandCost s1 p cost filter = canPitchForActivationHandCost s2 p cost filter := by
       simp only [canPitchForActivationHandCost, hh, hmatched, hcanPitch]
-    simp only [hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hdiscount, hturn, hbottomArsenal, hsurcharge,
+    simp only [hmixed, hh, hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hdiscount, hturn, hbottomArsenal, hsurcharge,
       h.controlledChainLinkCount_eq, controlledPermanentsMatching, h.destructionCandidates_eq, h.characteristics_eq,
       hdestruction, hgraveTarget, hreserved, hmatched, h.prohibitsAttacksAtPower_eq p,
       h.prohibitsActionCategory_eq p, h.hasPermittedAttackRecipient_eq,
@@ -2123,7 +2128,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   unfold availableActivations
   simp only [hz, hsources, hoptions, hplan, htargets, ha, hgrave, hgraveFilter, hh, hheroTargets,
     hbanished, hchain, h.combat, h.attacksAboveBasePower, funext hcanFlick, hsubcards, htappedChoices,
-    hcounterChoices, hbanishPermanents, hcardTargetingHero]
+    hcounterChoices, hbanishPermanents, hcardTargetingHero, hmixed]
 
 /-- Candidate defenders depend only on the defender’s visible zones and permissions. -/
 private theorem HiddenEquiv.defendCandidateIds_eq {p : PlayerId} {s1 s2 : GameState}
@@ -2514,7 +2519,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       heroAbilityActivatedThisTurn := rfl, extraBowActivationsUsed := rfl,
       activeEffects := rfl,
       boostsThisTurn := rfl, boostCardsPlayedThisTurn := rfl, crankedThisTurn := rfl, crankEventsThisTurn := rfl, boostsOnChain := rfl,
-      boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
+      boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl, usurpersThisTurn := rfl,
       illusionistAttackDestroyedByPhantasmThisTurn := rfl,
       tookActionThisTurn := rfl,
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, firstAttacksTargetingThisTurn := rfl, heroAttacksThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
@@ -2651,7 +2656,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       heroAbilityActivatedThisTurn := rfl, extraBowActivationsUsed := rfl,
       activeEffects := rfl,
       boostsThisTurn := rfl, boostCardsPlayedThisTurn := rfl, crankedThisTurn := rfl, crankEventsThisTurn := rfl, boostsOnChain := rfl,
-      boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
+      boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl, usurpersThisTurn := rfl,
       illusionistAttackDestroyedByPhantasmThisTurn := rfl,
       tookActionThisTurn := rfl,
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, firstAttacksTargetingThisTurn := rfl, heroAttacksThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
