@@ -234,18 +234,26 @@ theorem overpower_blocks_second_action {s : GameState} {link : ChainLink}
 
 set_option maxHeartbeats 1800000 in
 private theorem ruleMoveParameters_queueBookkeeping (s : GameState) (combat : Option CombatChain)
-    (mirage : List ObjId) (thresholds : List (ObjId × Nat)) (pending : List Frame) (triggers : List PendingTrigger)
-    (used : List (ObjId × Nat)) (timestamp : Nat) (id : ObjId) (destination : Zone) :
+    (mirage : List ObjId) (thresholds : List (ObjId × Nat)) (phantasms : List (ObjId × ObjId))
+    (pending : List Frame) (triggers : List PendingTrigger) (used : List (ObjId × Nat))
+    (timestamp : Nat) (id : ObjId) (destination : Zone) :
     ruleMoveParameters
         { s with
-          combat := combat.map (fun chain => { chain with mirageDefenders := mirage, defendedThresholds := thresholds })
+          combat := combat.map (fun chain =>
+            { chain with
+              mirageDefenders := mirage
+              defendedThresholds := thresholds
+              phantasmDefenses := phantasms })
           pending := pending, pendingTriggers := triggers, triggeredThisTurn := used
           nextTimestamp := timestamp } id destination .top false =
       ruleMoveParameters { s with combat } id destination .top false := by
   let base := { s with combat }
   let queued : GameState := { base with
     combat := combat.map (fun (chain : CombatChain) =>
-      { chain with mirageDefenders := mirage, defendedThresholds := thresholds })
+      { chain with
+        mirageDefenders := mirage
+        defendedThresholds := thresholds
+        phantasmDefenses := phantasms })
     pending := pending, pendingTriggers := triggers, triggeredThisTurn := used
     nextTimestamp := timestamp }
   change ruleMoveParameters queued id destination .top false =
@@ -303,8 +311,13 @@ private theorem gameStateProcess_bookkeeping_fixedPoint (before t : GameState)
   let mirage := (t.combat.map (mirageDefenders deaths)).getD []
   let active := (t.combat.map (defendedThresholdTriggers deaths)).getD []
   let thresholds := active.map (fun candidate => (candidate.1.source, candidate.1.abilityIdx))
+  let phantasms := (t.combat.map (phantasmDefenses deaths)).getD []
   let ready : GameState := { t with
-    combat := t.combat.map (fun (chain : CombatChain) => { chain with mirageDefenders := mirage, defendedThresholds := thresholds })
+    combat := t.combat.map (fun (chain : CombatChain) =>
+      { chain with
+        mirageDefenders := mirage
+        defendedThresholds := thresholds
+        phantasmDefenses := phantasms })
     pendingTriggers := queued.pendingTriggers
     triggeredThisTurn := queued.triggeredThisTurn
     nextTimestamp := queued.nextTimestamp
@@ -313,7 +326,10 @@ private theorem gameStateProcess_bookkeeping_fixedPoint (before t : GameState)
   have hcd : (checkHeroDefeat ready).result = (checkHeroDefeat t).result := by
     have samePlayers (combat : Option CombatChain) :
         livingPlayers { ready with combat := combat.map (fun chain =>
-          { chain with mirageDefenders := mirage, defendedThresholds := thresholds }) } =
+          { chain with
+            mirageDefenders := mirage
+            defendedThresholds := thresholds
+            phantasmDefenses := phantasms }) } =
         livingPlayers { t with combat } := by
       cases combat <;> rfl
     have hlp : livingPlayers ready = livingPlayers t := samePlayers t.combat
@@ -339,7 +355,10 @@ private theorem gameStateProcess_bookkeeping_fixedPoint (before t : GameState)
     have hnonArena : nonArenaNonPhys ready = nonArenaNonPhys t := rfl
     have clearBookkeeping (combat : Option CombatChain) :
         gspPermanentsToClear { ready with combat := combat.map (fun chain =>
-          { chain with mirageDefenders := mirage, defendedThresholds := thresholds }) } =
+          { chain with
+            mirageDefenders := mirage
+            defendedThresholds := thresholds
+            phantasmDefenses := phantasms }) } =
         gspPermanentsToClear { t with combat } := by
       cases combat <;> rfl
     have hclear : gspPermanentsToClear ready = gspPermanentsToClear t := clearBookkeeping t.combat
@@ -385,7 +404,7 @@ private theorem gameStateProcess_bookkeeping_fixedPoint (before t : GameState)
                 (moveRuleObj t id (.player o.owner .graveyard) .top false).isNone := by
               have hargs : ruleMoveParameters ready id (.player o.owner .graveyard) .top false =
                   ruleMoveParameters t id (.player o.owner .graveyard) .top false :=
-                ruleMoveParameters_queueBookkeeping t t.combat mirage thresholds pending
+                ruleMoveParameters_queueBookkeeping t t.combat mirage thresholds phantasms pending
                   queued.pendingTriggers queued.triggeredThisTurn queued.nextTimestamp id
                   (.player o.owner .graveyard)
               have hloc' : ready.locate id = t.locate id := rfl
