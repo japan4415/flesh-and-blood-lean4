@@ -3877,6 +3877,25 @@ def subcardAttachmentTriggers (s : GameState) (host : ObjId) (face : CardFace) :
         condition.all (evalCondition s chars.controller host false)
   | none => []
 
+/-- Collect triggers on both sides of a transformation, using their respective live states. -/
+def differentEvoTransformationTriggers (before after : GameState) (material host : ObjId) :
+    List (PendingTrigger × Bool) :=
+  let collect (state : GameState) (source : ObjId) (other : DerivedChars) :=
+    match state.characteristics source with
+    | some card =>
+      if card.abilitiesLost || !(state.obj? source).any (!·.faceDown) ||
+          !other.subtypes.contains .evo ||
+          (card.name :: card.names).any ((other.name :: other.names).contains ·) then [] else
+      let abilities := ((state.objectFace? source).map (·.abilities)).getD []
+      let triggers := matchingCardTriggers state source card.controller false abilities fun trigger condition =>
+        trigger == .onTransformDifferentEvo && condition.all (evalCondition state card.controller source false)
+      if other.types.contains .hero || other.types.contains .demiHero then
+        triggers.flatMap fun trigger => [trigger, trigger]
+      else triggers
+    | none => []
+  (after.characteristics host).toList.flatMap (collect before material) ++
+    (before.characteristics material).toList.flatMap (collect after host)
+
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
     (fromActionOrActivation : Bool := false) (before : Option GameState := none)
@@ -4016,7 +4035,10 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       ((s.obj? id).bind (·.subCardOf)).toList.flatMap fun host =>
         (s.objectFace? id).toList.flatMap (subcardAttachmentTriggers s host)
     | .transformedToken id host =>
-      (prior.objectFace? id).toList.flatMap (subcardAttachmentTriggers s host)
+      (prior.objectFace? id).toList.flatMap (subcardAttachmentTriggers s host) ++
+        differentEvoTransformationTriggers prior s id host
+    | .transformedCard id host =>
+      differentEvoTransformationTriggers prior s id host
     | .moved _ id origin (.player _ .permanent) =>
       match if origin.isArena then none else s.characteristics id with
       | some chars =>
