@@ -2158,6 +2158,12 @@ private theorem finishLivingDamagePrevention_preserves {s : GameState} {p : Play
         (finishCombatDamage_preserves queued.wf queued.ownerOk queued.rollbackOk id output.2.2 rest))
 
 
+private theorem queuePalaceCombatEvents_preserves {s : GameState}
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) (before : GameState)
+    (events : List Event) (source : Option (PlayerId × ObjId)) :
+    StepPreserves s (queuePalaceCombatEvents before s events source) :=
+  sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+
 set_option maxHeartbeats 1500000 in
 /-- Settling a damage event preserves the board invariants. -/
 private theorem finishArcaneDamage_preserves {s : GameState} {p : PlayerId}
@@ -2188,8 +2194,10 @@ private theorem finishArcaneDamage_preserves {s : GameState} {p : PlayerId}
             firstDamageDealtTriggers s settled player outcome.2
           have queued := queueFirstCombatDamageTriggers_preserves departures.wf departures.ownerOk
             departures.rollbackOk s firstDamage
-          exact h.trans (departures.trans (queued.trans
-            (finishCombatDamage_preserves queued.wf queued.ownerOk queued.rollbackOk _ (remainingDamage result.event) rest)))
+          have palace := queuePalaceCombatEvents_preserves queued.wf queued.ownerOk queued.rollbackOk
+            s outcome.2 result.damageSource
+          exact h.trans (departures.trans (queued.trans (palace.trans
+            (finishCombatDamage_preserves palace.wf palace.ownerOk palace.rollbackOk _ (remainingDamage result.event) rest))))
       · exact h.trans (sameBoard_preserves h.wf h.ownerOk h.rollbackOk rfl rfl rfl rfl rfl)
 
 private theorem advanceArcaneDamage_preserves {s : GameState} {p : PlayerId}
@@ -2377,6 +2385,29 @@ private theorem runEffectWithTriggers_preserves {s : GameState}
   exact (hRun.trans hClear).trans (queueRuleEventTriggers_preserves hClear.wf hClear.ownerOk
     hClear.rollbackOk (ruleTriggerEventsForEffect s.phase events) (resolvingActionOrActivation s rest) (before := some s)
     (source := some (ctrl, src)) (drawFromActionCard := actionDraw) (destroyer := todo.head?.bind (effectDestroyer ctrl)))
+
+private theorem revealPalaceEvent_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) (player : PlayerId) : StepPreserves s (revealPalaceEvent s player).1 := by
+  unfold revealPalaceEvent
+  split
+  · exact StepPreserves.refl hwf hok hrb
+  · split
+    · exact StepPreserves.refl hwf hok hrb
+    · rename_i top _
+      cases hm : moveObj s top .stack .top false with
+      | none => exact StepPreserves.refl hwf hok hrb
+      | some res =>
+        obtain ⟨moved, layer⟩ := res
+        have hmove := moveObj_preserves hwf hok hrb hm
+        let update (object : Object) := { object with controller := player }
+        let ready := updateSingleObject moved layer update
+        have wf := updateSingleObject_wf hmove.wf layer update
+        have owner := updateSingleObject_ownerOk hmove.ownerOk layer (f := update) (fun _ => rfl)
+        have physical := updateSingleObject_physIds moved layer (f := update) (fun _ => rfl)
+        have preserved := updateSingleObject_meta moved layer update
+        have perm : ready.physIds.Perm moved.physIds := by rw [physical]
+        exact hmove.trans ⟨GameState.WF.congr wf rfl rfl rfl rfl, GameState.OwnerOk.congr owner rfl rfl,
+          GameState.RollbackOk.preserve hmove.rollbackOk preserved.1 preserved.2 perm, perm, preserved.1⟩
 
 private theorem revealPalaceEvent_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) (player : PlayerId) : StepPreserves s (revealPalaceEvent s player).1 := by
@@ -2829,8 +2860,10 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
                   let amount := (events.reverse.findSome? fun
                     | .damageDealt _ .physical n => some n
                     | _ => none).getD 0
-                  exact applied.trans (departures.trans (queued.trans
-                    (finishCombatDamage_preserves queued.wf queued.ownerOk queued.rollbackOk atkId amount rest)))
+                  have palace := queuePalaceCombatEvents_preserves queued.wf queued.ownerOk queued.rollbackOk
+                    s events (some (link.attacker, atkId))
+                  exact applied.trans (departures.trans (queued.trans (palace.trans
+                    (finishCombatDamage_preserves palace.wf palace.ownerOk palace.rollbackOk atkId amount rest))))
   · -- combatStep .resolution
     dsimp only at h
     split at h

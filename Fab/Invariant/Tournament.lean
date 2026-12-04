@@ -1336,7 +1336,8 @@ private theorem finishArcaneDamage_ttr (s : GameState) (p : PlayerId)
           let firstDamage := result.damageSource.toList.flatMap fun (player, _) =>
             firstDamageDealtTriggers s settled player events
           let queued := queueFirstCombatDamageTriggers s departures firstDamage
-          obtain ⟨ft, ftn, fr⟩ := finishCombatDamage_ttr queued id (remainingDamage result.event) rest
+          let palace := queuePalaceCombatEvents s queued events result.damageSource
+          obtain ⟨ft, ftn, fr⟩ := finishCombatDamage_ttr palace id (remainingDamage result.event) rest
           obtain ⟨qt, qtn, qr⟩ := queueFirstCombatDamageTriggers_fields s departures firstDamage
           obtain ⟨dt, dtn, dr⟩ := queueArenaDepartures_fields s settled events
           exact ⟨ft.trans (qt.trans (dt.trans ht)), ftn.trans (qtn.trans (dtn.trans htn)),
@@ -2143,7 +2144,7 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
                 let amount := (output.2.1.findSome? fun
                   | .damageDealtToLivingCard _ .physical n => some n
                   | _ => none).getD 0
-                obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr queued atkId amount rest
+                obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr palace atkId amount rest
                 have fields := queueRuleEventTriggers_fields output.1 output.2.1 (before := some s)
                 exact timeLimitBounded_of_eq hb (ht'.trans (fields.1.trans turnEq))
                   (htn'.trans (fields.2.1.trans timeEq))
@@ -2174,11 +2175,12 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
                   let amount := (events.reverse.findSome? fun
                     | .damageDealt _ .physical n => some n
                     | _ => none).getD 0
-                  have finished : finishCombatDamage queued atkId amount rest = s' :=
+                  let palace := queuePalaceCombatEvents s queued events (some (link.attacker, atkId))
+                  have finished : finishCombatDamage palace atkId amount rest = s' :=
                     congrArg Prod.fst (Option.some.inj h)
                   rw [← finished]
                   obtain ⟨ht, htn, hr⟩ := httr
-                  obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr queued atkId amount rest
+                  obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr palace atkId amount rest
                   obtain ⟨qt, qtn, qr⟩ := queueFirstCombatDamageTriggers_fields s departures
                     (firstDamageDealtTriggers s settled link.attacker events)
                   obtain ⟨dt, dtn, dr⟩ := queueArenaDepartures_fields s settled events

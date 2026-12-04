@@ -3126,6 +3126,15 @@ def ownedEndPhaseKeywordLosses (s : GameState) (owner : PlayerId) : List Keyword
           | _ => none
       | _, _ => []
 
+/-- A public static ability can grant a keyword to equipment based on its derived defense. -/
+def installedEquipmentDefenseKeywords (s : GameState) (controller : PlayerId)
+    (defense : Int) : List KeywordInst :=
+  ((activationArenaZones s).flatMap s.zone).flatMap fun source =>
+    (s.installedStaticModifiers source).filterMap fun
+      | (player, _, .self_, .giveEquipmentKeywordAtDefense keyword minimum) =>
+        if player == controller && minimum ≤ defense then some keyword else none
+      | _ => none
+
 /-- Whether an active player restriction removes and prohibits this keyword on their attacks. -/
 def attackKeywordDenied (s : GameState) (p : PlayerId) (keyword : KeywordInst) : Bool :=
   s.activeEffects.any fun effect =>
@@ -3205,6 +3214,10 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId)
       chars.types.contains .token && chars.name == "Lightning Flow" &&
       ((activationArenaZones s).flatMap s.zone).contains id
     let chars := if hasOmensSpellvoid then { chars with keywords := chars.keywords ++ [.spellvoid 1] }
+      else chars
+    let chars := if o.kind.isCard && !o.faceDown && chars.types.contains .equipment then
+      let gained := chars.defense.toList.flatMap (s.installedEquipmentDefenseKeywords chars.controller)
+      { chars with keywords := gained.foldl (fun current keyword => insertUnique keyword current) chars.keywords }
       else chars
     let lost := if o.kind.isCard then s.ownedEndPhaseKeywordLosses o.owner else []
     let chars := { chars with keywords := if lost.isEmpty then chars.keywords

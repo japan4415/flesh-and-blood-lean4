@@ -4309,24 +4309,43 @@ def offersClashReplacement (s : GameState) (p : PlayerId) : Bool :=
       (s.objectFace? hero).any (fun face =>
         face.abilities.contains (.static_ none .self_ .goldToRepeatFirstFailedClash))
 
-/-- Resolve a clash and schedule its award after both public reveals (CR 8.5.45). -/
-def clashResolution (s : GameState) (ctrl opposing : PlayerId) (src : ObjId) (award : ClashAward)
-    (mayBottomOwnReveal alreadyRevealed : Bool) :
-    List PlayerId × List Event × List Frame :=
+/-- Both participants must still have a living hero when they begin a clash. -/
+def canClash (s : GameState) (first second : PlayerId) : Bool :=
   let hasHero (p : PlayerId) : Bool :=
     decide (0 < s.lifeOf p) && (s.zone (.player p .hero)).any fun hero =>
       (s.characteristics hero).any (·.types.contains .hero)
-  if ctrl == opposing || !hasHero ctrl || !hasHero opposing then (s.failedClashThisTurn, [], [])
+  first != second && hasHero first && hasHero second
+
+/-- Consume first-reveal modifiers once, and remember the exact cards for a possible replacement. -/
+def clashRevealBonuses (s : GameState) (first second : PlayerId) :
+    List ClashRevealBonus × List ContinuousEffect :=
+  let boost (effect : ContinuousEffect) : Option ClashRevealBonus := do
+    let .player player := effect.target | none
+    let .nextClashRevealBonus amount reward := effect.op | none
+    if effect.waitsForNextTurn || (player != first && player != second) then none else
+      some {
+        benefited := player, beneficiary := effect.controller, source := effect.source
+        card := (s.zone (.player player .deck)).head?, amount, reward }
+  (s.activeEffects.filterMap boost, s.activeEffects.filter (fun effect => (boost effect).isNone))
+
+/-- Resolve a clash and schedule its award after both public reveals (CR 8.5.45). -/
+def clashResolution (s : GameState) (ctrl opposing : PlayerId) (src : ObjId) (award : ClashAward)
+    (mayBottomOwnReveal alreadyRevealed : Bool) (bonuses : List ClashRevealBonus := []) :
+    List PlayerId × List Event × List Frame :=
+  if !canClash s ctrl opposing then (s.failedClashThisTurn, [], [])
   else
     let (first, firstPower) := revealForClash s ctrl
     let (second, secondPower) := revealForClash s opposing
-    let winner := clashWinner ctrl opposing firstPower secondPower
+    let bonus (p : PlayerId) := bonuses.foldl (fun total boost =>
+      if boost.benefited == p && boost.card == (s.zone (.player p .deck)).head? then
+        total + boost.amount else total) 0
+    let winner := clashWinner ctrl opposing (firstPower.map (· + bonus ctrl)) (secondPower.map (· + bonus opposing))
     let reveals := if alreadyRevealed then [] else first.toList ++ second.toList
     let failed := (rotateTurnOrderFrom s.turnOrder (s.active.getD ctrl)).filter fun player =>
       (player == ctrl || player == opposing) && winner != some player
     if let some chooser := failed.find? (offersClashReplacement s) then
-      let retry := Effect.prim (.clash (.seated opposing) award mayBottomOwnReveal)
-      let continueClash := Effect.prim (.clash (.seated opposing) award mayBottomOwnReveal true)
+      let retry := Effect.prim (.clash (.seated opposing) award mayBottomOwnReveal false (some bonuses))
+      let continueClash := Effect.prim (.clash (.seated opposing) award mayBottomOwnReveal true (some bonuses))
       let bottom := [ctrl, opposing].flatMap fun player =>
         ((s.zone (.player player .deck)).head?).toList.map fun id =>
           Effect.prim (.putChosenDeckCardsOnBottom (.seated player) [id])
@@ -4341,6 +4360,7 @@ def clashResolution (s : GameState) (ctrl opposing : PlayerId) (src : ObjId) (aw
       let otherHero := fun player => if player == ctrl then opposing else ctrl
       let continuation := winner.toList.flatMap fun player =>
         let (resolver, effects) : PlayerId × List Effect := match award with
+          | .noAward => (ctrl, [])
           | .winnerToken token => (ctrl, [.prim (.createToken (.seated player) token 1)])
           | .loserDiscards => (player, [.prim (.discardChoice (.seated (otherHero player)) .any (.const 1))])
           | .destroyLosersAura =>
@@ -7018,10 +7038,11 @@ def banishedRecoveryFailure : BanishedRecoveryReward → Option Effect
 
 /-- Permit one exact eligible graveyard object to be played for the rest of this turn. -/
 def allowExactGraveyardPlay (s : GameState) (controller : PlayerId) (source : ObjId)
-    (card : Option ObjId) : GameState :=
+    (card : Option ObjId) (waiveBaseResources : Bool := false) : GameState :=
   let effects := (card.filter (s.faceUpGraveyardContents controller).contains).toList.map fun id =>
     { id := s.nextTimestamp, source, controller, target := .obj id
-      op := .allowGraveyardPlay, duration := .thisTurn, timestamp := ⟨s.nextTimestamp⟩ : ContinuousEffect }
+      op := if waiveBaseResources then .allowGraveyardPlayWaivesBaseResources else .allowGraveyardPlay
+      duration := .thisTurn, timestamp := ⟨s.nextTimestamp⟩ : ContinuousEffect }
   { s with activeEffects := s.activeEffects ++ effects, nextTimestamp := s.nextTimestamp + effects.length }
 
 /-- Record one simultaneous life loss for the heroes that missed a power threshold. -/
@@ -7180,6 +7201,44 @@ def canTraverse (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromBack : Bool
         s.objectAbilitiesActivatedThisTurn.contains (ctrl, card)
   qualified && (s.locate src).any Zone.isArena && (s.obj? src).any (fun object =>
     !object.faceDown && object.faceState == expected) && (s.baseCardDefOf? src).any (·.back.isSome)
+
+/-- Run a clash and queue any earned delayed reward only after its final result. -/
+def executeClash (s : GameState) (ctrl : PlayerId) (src : ObjId) (opposing : PlayerRef)
+    (award : ClashAward) (mayBottom alreadyRevealed : Bool) (continuing : Option (List ClashRevealBonus)) :
+    GameState × List Event × List Frame :=
+  let opponent := match opposing with
+    | .defendingHero =>
+      (s.combat.bind fun chain => chain.links.find? fun (link : ChainLink) =>
+        link.targetsHero && (link.attack == some src || link.attackSource == some src)).map ChainLink.defender
+    | _ => some (evalPlayerRef s ctrl opposing)
+  let reservation := match continuing, opponent with
+    | some reserved, _ => (reserved, s.activeEffects)
+    | none, some player =>
+      if canClash s ctrl player then clashRevealBonuses s ctrl player else ([], s.activeEffects)
+    | none, none => ([], s.activeEffects)
+  let bonuses := reservation.1
+  let effects := reservation.2
+  let outcome := (opponent.map (fun player =>
+    clashResolution s ctrl player src award mayBottom alreadyRevealed bonuses)).getD
+      (s.failedClashThisTurn, [], [])
+  let failed := outcome.1
+  let events := outcome.2.1
+  let frames := outcome.2.2
+  let winner := events.findSome? fun
+    | .clashed _ _ player => player
+    | _ => none
+  let rewards := bonuses.filter (fun boost =>
+    winner == some boost.benefited && playerStillAlive s boost.beneficiary)
+  let triggers := rewards.zipIdx.map fun (boost, offset) =>
+    ({ id := s.nextTimestamp + offset, controller := boost.beneficiary, source := boost.source
+       sourceLki := captureLki s boost.source boost.beneficiary
+       effect := .prim (.createToken .controller boost.reward 1) } : PendingTrigger)
+  ({ s with
+      failedClashThisTurn := failed
+      activeEffects := effects
+      pendingTriggers := s.pendingTriggers ++ triggers
+      nextTimestamp := s.nextTimestamp + triggers.length },
+    events, frames)
 
 set_option maxHeartbeats 1000000
 
@@ -8534,6 +8593,31 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let choices (player : PlayerId) := [ActionCategoryAllowance.attackAndWeaponOnly, .nonAttackAndNonWeaponOnly].map
       fun category => Effect.grant (.player (.seated player)) (.allowActionCategory category) .untilEndOfNextTurn
     (s, [], players.map fun player => .chooseModal player src false [] (choices player))
+  | .heroGroup (.chooseClashRevealBonus amount reward) =>
+    let options := (heroEffectOrder s ctrl false).map fun player =>
+      Effect.grant (.player (.seated player)) (.nextClashRevealBonus amount reward) .thisTurn
+    let frames := match options with
+      | [] => []
+      | [only] => [.run ctrl src false env [only]]
+      | _ => [.chooseModal ctrl src false env options]
+    (s, [], frames)
+  | .heroGroup (.lookAndOrderPalaceDeck count) =>
+    let viewed := (s.zone .eventDeck).take count
+    let choice : DeckSearchChoice :=
+      { destination := .eventDeck, reveal := false, mayFail := false, shuffleAfter := false
+        searchesDeck := false, viewedCards := some viewed, topSelection := some viewed.length, reorderTop := true }
+    (s, [], if viewed.isEmpty then [] else [.chooseShuffleCards ctrl viewed.length viewed [] false (some choice)])
+  | .heroGroup (.reorderPalaceDeck order) =>
+    (s.reorder .eventDeck (deckPrefixOrder (s.zone .eventDeck) order), [], [])
+  | .heroGroup .clashWithEachOpposingHero =>
+    let clashes := (heroEffectOrder s ctrl false).map fun player =>
+      Effect.prim (.clash (.seated player) .noAward)
+    (s, [], [.run ctrl src false env clashes])
+  | .heroGroup .scheduleExtraTurn =>
+    let turn : ContinuousEffect :=
+      { id := s.nextTimestamp, source := src, controller := ctrl, target := .player ctrl
+        duration := .permanent, op := .scheduledExtraTurn, timestamp := ⟨s.nextTimestamp⟩ }
+    ({ s with activeEffects := s.activeEffects ++ [turn], nextTimestamp := s.nextTimestamp + 1 }, [], [])
   | .heroGroup (.gainLife includeController) =>
     let effects := (heroEffectOrder s ctrl includeController).map fun player =>
       Effect.prim (.gainLife (.seated player) (.const 1))
@@ -8571,16 +8655,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         let choices := awards ++ awarded.map (chooser, ·)
         Effect.prim (.chooseOpposingTokensStep tokens createUnchosen rest choices)
       (s, [], [.chooseModal ctrl src false env effects (some chooser)])
-  | .clash opposing award mayBottom alreadyRevealed =>
-    let opponent := match opposing with
-      | .defendingHero =>
-        (s.combat.bind fun chain => chain.links.find? fun (link : ChainLink) =>
-          link.targetsHero && (link.attack == some src || link.attackSource == some src)).map ChainLink.defender
-      | _ => some (evalPlayerRef s ctrl opposing)
-    let (failed, events, frames) :=
-      Option.getD (opponent.map (fun player => clashResolution s ctrl player src award mayBottom alreadyRevealed))
-        (s.failedClashThisTurn, [], [])
-    ({ s with failedClashThisTurn := failed }, events, frames)
+  | .clash opposing award mayBottom alreadyRevealed continuing =>
+    executeClash s ctrl src opposing award mayBottom alreadyRevealed continuing
   | .destroySelfAtEndPhase =>
     let delayed : DelayedTrigger := {
       id := s.nextTimestamp, controller := ctrl, source := src
@@ -10855,6 +10931,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     match instruction with
     | .allowDiscardedInstant card => (allowExactGraveyardPlay s ctrl src card, [], [])
     | .allowTarget card => (allowExactGraveyardPlay s ctrl src (evalObjRef src card), [], [])
+    | .optionallyPlayWithoutBaseResources filter selected =>
+      let cards := (s.faceUpGraveyardContents ctrl).filter (matchesPublicCombatCard s filter ·)
+      match selected with
+      | some _ => (allowExactGraveyardPlay s ctrl src (selected.filter cards.contains) true, [], [])
+      | none =>
+        let modes := cards.map fun id =>
+          Effect.prim (.prepareGraveyardPlay (.optionallyPlayWithoutBaseResources filter (some id)))
+        (s, [], if modes.isEmpty then [] else [.chooseModal ctrl src false env (.nop :: modes)])
     | .asInstant filter =>
       let candidates := (s.zone (.player ctrl .graveyard)).filter (matchesPublicCombatCard s filter ·)
       let choice : DeckSearchChoice :=
@@ -11490,6 +11574,14 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | redirectNextDamageToSource _ _ =>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
         List.Perm.refl _, rfl, rfl⟩
+    | scheduleExtraTurn =>
+      exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+        List.Perm.refl _, rfl, rfl⟩
+    | reorderPalaceDeck order =>
+      let valid := Zone.valid_eventDeck s.playerCount
+      have perm := deckPrefixOrder_perm (s.zone .eventDeck) order
+      exact ⟨GameState.wf_reorder hwf valid perm, GameState.ownerOk_reorder hok perm,
+        GameState.physIds_reorder valid perm, rfl, rfl⟩
     | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | banishFromHeroesWithLifeLoss _ banishSourceFaceDown =>
     cases banishSourceFaceDown
@@ -11521,7 +11613,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | eachHeroCreatesToken _ | chooseTokenRepeatedly _ _
   | ampAmount _ _ | chooseTokenToCreate _ _ | retrieveWeapon _ _ _
   | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
-  | clash _ _ _ _ =>
+  | clash _ _ _ _ _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
       List.Perm.refl _, rfl, rfl⟩
   | banishTopDeckForEachHero _ | createTokensForHeroes _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ =>
@@ -12903,7 +12995,11 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         (viewed.filter (s.zone (.player owner .deck)).contains).reverse hwf hok
     | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | prepareGraveyardPlay instruction =>
-    cases instruction <;>
+    cases instruction with
+    | optionallyPlayWithoutBaseResources _ selected =>
+      cases selected <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+        GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+    | _ =>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
         List.Perm.refl _, rfl, rfl⟩
   | lookAtHand _ _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _ _
@@ -13467,7 +13563,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | eachHeroCreatesToken _ | chooseTokenRepeatedly _ _
   | chooseTokenToCreate _ _ | retrieveWeapon _ _ _ | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | closeCombatChain | banishTopDeckForEachHero _ | createTokensForHeroes _ _
-  | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ _ _ =>
+  | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ _ _ _ =>
     exact ⟨rfl, rfl, id⟩
   | lifeGainEffect instruction =>
     cases instruction with
@@ -14710,7 +14806,9 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨h.1, h.2.1, fun result => h.2.2 ▸ result⟩
     | _ => exact ⟨rfl, rfl, id⟩
   | prepareGraveyardPlay instruction =>
-    cases instruction <;> exact ⟨rfl, rfl, id⟩
+    cases instruction with
+    | optionallyPlayWithoutBaseResources _ selected => cases selected <;> exact ⟨rfl, rfl, id⟩
+    | _ => exact ⟨rfl, rfl, id⟩
   | lookAtHand _ _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _ _
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCard _ _ _ | putHandCardIntoSoul _ _ _
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
@@ -15332,6 +15430,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         match scope with
         | .player _ => some (.nextWagerPower amount anyAttack keyword)
         | _ => none
+      | .nextClashRevealBonus amount reward => some (.nextClashRevealBonus amount reward)
+      | .drawOnEachClashWin card => some (.drawOnEachClashWin card)
+      | .extraTurnOnLethalDamage card => some (.extraTurnOnLethalDamage card)
       | .wagerTokenBonus amount =>
         match scope with
         | .player _ => some (.wagerTokenBonus amount)
@@ -15526,6 +15627,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .combatParticipantPower _ _ _
         | .player player, .nextActionGoAgain | .player player, .cardTypePlayGoAgain _
         | .player player, .nextWagerPower _ _ _
+        | .player player, .nextClashRevealBonus _ _
+        | .player player, .drawOnEachClashWin _ | .player player, .extraTurnOnLethalDamage _
         | .player player, .wagerTokenBonus _
         | .player player, .nextMatchingActionGoAgain _ | .player player, .addPowerAgainstHeroTalent _ _
         | .player player, .addPowerAgainstMarkedHero _

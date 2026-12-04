@@ -140,7 +140,7 @@ def lethalDamageTriggers (before after : GameState) (events : List Event) : List
 /-- Determine who destroyed an object via an instruction or its committed cost. -/
 def destructionActor (s : GameState) : Option PlayerId :=
   match s.pending with
-  | .run _ _ _ _ (.finishDestroyPermanentChoice player _ _ _ _ :: _) :: _ => some player
+  | .run _ _ _ _ (.finishDestroyPermanentChoice _ _ _ _ _ destroyer :: _) :: _ => some destroyer
   | .run _ _ _ _ (.payDestroyedPermanents player _ _ _ _ :: _) :: _ => some player
   | .run ctrl _ _ _ (.prim (.dealDamage _ target _) :: _) :: _
   | .run ctrl _ _ _ (.prim (.arcaneDamageToMany (.runechant target)) :: _) :: _ =>

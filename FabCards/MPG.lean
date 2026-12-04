@@ -410,9 +410,76 @@ def MPG_113 : CardDef :=
     .triggered .onDefend false none none {
       body := .prim (.chooseDefendingCardMove .banishFromHandThenJoin action) } ] with status := .full }
 
+/-- Groundbreaker Crix grows against Seismic Surge owners and clashes when attacking a Guardian. -/
+def SMP_004 : CardDef :=
+  let surge : CardFilter := { types := [.token], nameIn := ["Seismic Surge"] }
+  { WTR.draftCard SMP_004_meta [
+      .static_ (some (.defendingHeroControlsPermanent surge)) (.allAttacks .any) (.addPower (.const 1)),
+      .triggered .onControlledAttack false none (some (.activeDefenderSupertype (.class_ .guardian))) {
+        body := .prim (.clash .defendingHero (.winnerToken WTR.WTR_075.id)) } ] with status := .full }
+
+/-- Reya's owned Blocks and controlled equipment can protect a hero and earn Gold. -/
+def SMP_005 : CardDef :=
+  { WTR.draftCard SMP_005_meta [
+      .static_ none (.allOwnedMatchingCards .controller { types := [.block] }) (.grantKeyword .protect),
+      .static_ none .self_ (.giveEquipmentKeywordAtDefense .protect 1),
+      .triggered .onProtectAnotherHero false none none {
+        body := .prim (.createToken .controller DYN.DYN_243.id 1) } ] with status := .full }
+
+/-- Victor fixes an opponent's next Clash and can spend three Gold to strengthen an attack. -/
+def SMP_006 : CardDef :=
+  { WTR.draftCard SMP_006_meta [
+      .activated .instant false {} [{ cost := .tapSource }] none false {
+        body := .prim (.heroGroup (.chooseClashRevealBonus 1 DYN.DYN_243.id)) },
+      .triggered .onControlledAttack false none none {
+        body := .mayDestroyPermanentsToPay .controller .gold 3 (.seqL [
+          .grant (.obj .currentAttack) (.addPower (.const 3)) .thisChainLink,
+          .grant (.obj .currentAttack) (.grantKeyword .dominate) .thisChainLink ]) } ] with status := .full }
+
+/-- Kox can pay Gold to reorder the shared event deck without publicly revealing it. -/
+def SMP_003 : CardDef :=
+  { WTR.draftCard SMP_003_meta [
+      .activated .action false { actionPoints := 1 }
+        [{ cost := .tapSource }, { cost := .destroyPermanent .gold 1 }] none true {
+          body := .prim (.heroGroup (.lookAndOrderPalaceDeck 3)) } ] with status := .full }
+
+/-- Air of a Comeback recovers an action, or permits one from an empty-handed hero's graveyard. -/
+def SMP_007 : CardDef :=
+  let nonAttack : CardFilter := { types := [.action], excludeSubtypes := [.attack] }
+  let recovery := Effect.ifThen (.zoneEmpty .controller .hand)
+    (.prim (.prepareGraveyardPlay (.optionallyPlayWithoutBaseResources nonAttack)))
+    (.prim (.putGraveyardCardOnDeck .controller nonAttack false true))
+  { WTR.draftCard SMP_007_meta [] (some { body := recovery }) with status := .full }
+
+/-- The next attack gains power equal to the Gold its controller has when its trigger resolves. -/
+def SMP_008 : CardDef :=
+  { WTR.draftCard SMP_008_meta [] (some { body := .seqL [
+      .prim (.createToken .controller DYN.DYN_243.id 1),
+      .grant (.nextAttack .any) (.grantTrigger .onAttack none
+        (.grant .self_ (.addPower .controlledGold) .thisChainLink)) .thisTurn ] }) with status := .full }
+
+/-- Every final winner draws after the turn player clashes clockwise around the table. -/
+def SMP_009 : CardDef :=
+  { WTR.draftCard SMP_009_meta [] (some { body := .seqL [
+      .grant (.player .controller) (.drawOnEachClashWin SMP_009_meta.id) .thisTurn,
+      .prim (.heroGroup .clashWithEachOpposingHero) ] }) with status := .full }
+
+/-- This turn's lethal damage earns another turn and ignores ordinary hero attack range. -/
+def SMP_010 : CardDef :=
+  { WTR.draftCard SMP_010_meta [] (some {
+      body := .grant (.player .controller) (.extraTurnOnLethalDamage SMP_010_meta.id) .thisTurn })
+    with status := .full }
+
+/-- The jackpot includes the Gold created by the first instruction. -/
+def SMP_011 : CardDef :=
+  { WTR.draftCard SMP_011_meta [] (some { body := .seqL [
+      .prim (.createToken .controller DYN.DYN_243.id 1), .prim (.draw .controller .controlledGold) ] })
+    with status := .full }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
+  SMP_003, SMP_004, SMP_005, SMP_006, SMP_007, SMP_008, SMP_009, SMP_010, SMP_011,
   BDD_001, MPG_113, BDD_008_R, MPG_015_Y, MPG_017_R, MPG_022_B, MPG_028_R, MPG_032_R, MPG_034_R,
   MPG_004, MPG_018_R, MPG_020_B, MPG_027_R, MPG_030_Y,
   MPG_103_R, MPG_104_Y, MPG_105_B,

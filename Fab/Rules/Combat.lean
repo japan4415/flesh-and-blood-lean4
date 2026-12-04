@@ -277,6 +277,10 @@ def installedFilteredAttackModifiers (s : GameState) (link : ChainLink) : List (
           | .static_ (some .attackingMarkedHero) (.allAttacks filter) modifier@(.addPower _) =>
             if chars.controller == owner && link.targetsHero && isPlayerMarked s link.defender &&
                 liveAttackMatchesFilter s link filter then some (source, modifier) else none
+          | .static_ (some (.defendingHeroControlsPermanent permanent)) (.allAttacks filter) modifier@(.addPower _) =>
+            if chars.controller == owner && link.targetsHero &&
+                !(permanentDestructionChoices s link.defender permanent).isEmpty &&
+                liveAttackMatchesFilter s link filter then some (source, modifier) else none
           | .static_ (some .playedFromBanished) (.allAttacks filter) modifier@(.addPower _) =>
             if link.playedFromBanished && link.attackLki.owner == chars.controller &&
                 liveAttackMatchesFilter s link filter then some (source, modifier) else none

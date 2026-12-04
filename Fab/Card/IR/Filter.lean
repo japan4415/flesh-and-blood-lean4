@@ -327,6 +327,8 @@ inductive TargetKind where
   | stackCardCostBelowControlled (permanents : CardFilter)
   /-- A card defending an attack that matches the filter on any open link (CR 7.0.5). -/
   | cardDefendingAttack (attack : CardFilter)
+  /-- A card defending an attack the announcer controls with at least the specified base power. -/
+  | cardDefendingControlledAttack (minBasePower : Int)
   /-- Another attack on a combat-chain link or in the queue. -/
   | otherAttackOnChainOrQueue (source : Option ObjId := none)
   /-- A card in a specific player's zone (e.g., graveyard for Lord of Wind / Remembrance). -/

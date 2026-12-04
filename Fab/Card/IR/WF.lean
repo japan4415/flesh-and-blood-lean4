@@ -179,6 +179,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishTopDeckForEachHero _ | .createTokensForHeroes _ _ | .cure _ _ => true
   | .heroGroup (.defeatHero player) | .heroGroup (.controlledDaggersHitHero player)
   | .heroGroup (.redirectNextDamageToSource player _) => player.wfBool numSlots
+  | .heroGroup (.reorderPalaceDeck _) => false
   | .heroGroup (.secretNumberDeckSearch maximum none []) => decide (0 < maximum)
   | .heroGroup (.secretNumberDeckSearch _ _ _) => false
   | .heroGroup (.banishHandForPower _ remaining losses selected) =>
@@ -195,8 +196,9 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .createTokenForChosenOpponent _ | .equipWeaponTokens _ _ => true
   | .chooseOpposingTokens tokens _ => !tokens.isEmpty
   | .chooseOpposingTokensStep _ _ _ _ | .selectCure _ _ | .finishCure _ _ _ => false
-  | .clash _ (.winBoth _ _) _ _ => false
-  | .clash opposing _ _ alreadyRevealed => !alreadyRevealed && opposing.wfBool numSlots
+  | .clash _ (.winBoth _ _) _ _ _ => false
+  | .clash opposing _ _ alreadyRevealed continuing =>
+    !alreadyRevealed && continuing.isNone && opposing.wfBool numSlots
   | .draw p n _ => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .finishDraw _ => false
   | .untapHero p => p.wfBool numSlots
@@ -398,6 +400,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     | .choose player _ _ => player.wfBool numSlots
     | .allowDiscardedInstant card => card.isNone
     | .allowTarget card => card.wfBool numSlots env
+    | .optionallyPlayWithoutBaseResources _ selected => selected.isNone
   | .loadArrowWithBonus _ => true
   | .destroy o => o.wfBool numSlots env
   | .discardHand p _ | .deckTopToGraveyard p _ _ => p.wfBool numSlots
@@ -649,6 +652,9 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addAuraTokenCreation _
   | .nextCardAsInstant _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _
   | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
+  | .giveEquipmentKeywordAtDefense _ minimum => decide (0 < minimum)
+  | .nextClashRevealBonus amount reward => decide (0 < amount) && !reward.val.isEmpty
+  | .drawOnEachClashWin card | .extraTurnOnLethalDamage card => !card.val.isEmpty
   | .nextWagerPower amount _ _ | .wagerTokenBonus amount => decide (0 < amount)
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .cantUntap | .forbidHeroCreation
   | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .playArsenalAsInstantOffTurn _ => true

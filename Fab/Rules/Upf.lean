@@ -68,7 +68,10 @@ may be attacked (CR 10.1). -/
 def canAttackTargetUpf (s : GameState) (attacker target : PlayerId) : Bool :=
   match s.config.mode with
   | .duel => attacker != target && s.turnOrder.contains target
-  | .upf _ => isAdjacentInOrder s.turnOrder attacker target
+  | .upf _ =>
+    let order := if s.config.smashPalace then s.turnOrder.filter (fun player => s.lifeOf player > 0)
+      else s.turnOrder
+    isAdjacentInOrder order attacker target
 
 /-- Clean up a single object `id` owned by eliminated player `p`: non-physical objects are removed;
 physical cards sitting outside `p`'s banished zone are moved face-down into `p`'s banished zone so
@@ -196,7 +199,8 @@ private theorem cleanupEliminatedObj_wf {s : GameState} (hwf : s.WF)
     (p : PlayerId) (id : ObjId) : (cleanupEliminatedObj s p id).WF := by
   unfold cleanupEliminatedObj
   split
-  · split
+  · dsimp only
+    split
     · split
       · exact removeNonPhysObj_wf hwf _
       · split
@@ -218,7 +222,8 @@ private theorem cleanupEliminatedObj_ttr (s : GameState) (p : PlayerId) (id : Ob
     after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result := by
   unfold cleanupEliminatedObj
   split
-  · split
+  · dsimp only
+    split
     · split
       · unfold removeNonPhysObj
         split

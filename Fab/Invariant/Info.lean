@@ -1061,12 +1061,15 @@ private theorem HiddenEquiv.characteristicsBeforeAttackKeywordDenial_eq {p : Pla
     funext owner id
     simp only [GameState.installedOwnedCardEffects, h.arenaContents_eq, h.installedStaticModifiers_eq,
       h.visibleZones .combatChain rfl]
+  have hequipKeywords : s1.installedEquipmentDefenseKeywords = s2.installedEquipmentDefenseKeywords := by
+    funext controller defense
+    simp only [GameState.installedEquipmentDefenseKeywords, h.arenaContents_eq, h.installedStaticModifiers_eq]
   have hboundPower : s1.boundPermanentPowerEffects id = s2.boundPermanentPowerEffects id := by
     have hobj : s1.obj? = s2.obj? := funext fun _ => by simp only [GameState.obj?, h.objects]
     simp only [GameState.boundPermanentPowerEffects, GameState.boundPermanentModifiers,
       h.installedArenaContents_eq, h.installedStaticModifiers_eq, hobj]
   unfold GameState.characteristicsBeforeAttackKeywordDenial
-  rw [hboundPower, hmaterial, hphysicalMaterials, ho, h.turn, h.declaredCardDef_eq id, hcopied, h.ownedCardHeroClassGrants_eq, h.activeEffects,
+  rw [hboundPower, hequipKeywords, hmaterial, hphysicalMaterials, ho, h.turn, h.declaredCardDef_eq id, hcopied, h.ownedCardHeroClassGrants_eq, h.activeEffects,
     hstatic, hconditional, hphase, h.propertyStaticFace_eq, h.withPublicFaceUpTalents_eq,
     h.withOwnedBasePropertyLoss_eq, h.withModularSubtype_eq, h.visibleZones .stack rfl, hownedEffects,
     h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hdamageSource, hlost, hchainSupertypes,
@@ -1587,7 +1590,7 @@ private theorem HiddenEquiv.availableAttackRecipients_eq {p : PlayerId} {s1 s2 :
   have hvalid (target : AttackTarget) (usedSource : Option ObjId) :
       validAttackRecipient s1 player target usedSource = validAttackRecipient s2 player target usedSource := by
     cases target <;> simp only [validAttackRecipient, isEquippedPerched, h.equippedCardIds_eq,
-      canAttackTargetUpf, h.config, h.turnOrder,
+      canAttackTargetUpf, h.config, h.turnOrder, h.activeEffects,
       GameState.lifeOf, h.heroLife, hgrant, AttackTarget.defendingHero, hchars,
       h.livingPermanent_eq, hspectra] <;> rfl
   have hrestriction (id : ObjId) : attackSourceTargetRestrictions s1 id = attackSourceTargetRestrictions s2 id := by
@@ -1942,6 +1945,12 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   have hattackDefenders (filter : CardFilter) :
       combatDefenderChoices s1 filter = combatDefenderChoices s2 filter := by
     simp only [combatDefenderChoices, h.combat, hchain, h.matchesAttackOnChainOrQueue_eq]
+  have hcontrolledAttackDefender (minimum : Int) (id : ObjId) :
+      matchesControlledAttackDefender s1 p minimum id =
+        matchesControlledAttackDefender s2 p minimum id := by
+    have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
+    simp only [matchesControlledAttackDefender, liveAttackController, linkAttackExists, linkBasePower,
+      h.combat, hchain, hchars]
   have hheroName : heroNamed s1 = heroNamed s2 := by
     funext hero name
     simp only [heroNamed, hheroZones, h.characteristics_eq]
@@ -1963,7 +1972,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id,
       h.controlsDagger_eq, hdestruction, h.destructionCandidates_eq, h.livingTargetChoices_eq,
       hheroTarget, hbanishedTarget, hgraveTarget, htargetDefender,
-      h.attacksAboveBasePower, hattackDefenders, hpublicMatch]
+      h.attacksAboveBasePower, hattackDefenders, hcontrolledAttackDefender, hpublicMatch]
   have hcanFlick (id : ObjId) : canFlickDagger s1 p id = canFlickDagger s2 p id := by
     simp only [canFlickDagger, h.controlsDagger_eq]
   have hflick (specs : TargetSpec × TargetSpec) (first second : Option ObjId) :

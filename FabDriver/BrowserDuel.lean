@@ -133,6 +133,13 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
       ("mode", none, trigger.sourceLki.name ++ " · " ++ label)
     | .chooseModal _ source _ _ modes _ :: _ =>
       match modes[idx]? with
+      | some (.prim (.prepareGraveyardPlay (.optionallyPlayWithoutBaseResources _ (some id)))) =>
+        let name := (s.objectFace? id).map (·.name) |>.getD "選んだカード"
+        ("mode", some id, name ++ "を墓地からプレイ可能にする")
+      | some (.grant (.player (.seated player)) (.nextClashRevealBonus power _) .thisTurn) =>
+        let hero := s.heroTargetObject? player
+        let name := (hero.bind s.objectFace?).map (·.name) |>.getD ("プレイヤー " ++ toString (player.n + 1))
+        ("mode", hero, name ++ "の次の Clash の公開カードにパワー+" ++ toString power)
       | some (.prim (.permanentControl (.nameAndReturnAura _ (some (id, name))))) =>
         ("mode", some id, name ++ "を手札に戻す")
       | some (.seq (.cons (.prim (.moveCard .self_ .deck .bottom true))
