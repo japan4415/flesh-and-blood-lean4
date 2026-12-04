@@ -75,6 +75,36 @@ def recordWeaponGoAgainGains (candidates : List ObjId) : Nat → GameState → L
     | _ => recordWeaponGoAgainGains candidates fuel
         { after with weaponsGainedGoAgainThisTurn := gains ++ after.weaponsGainedGoAgainThisTurn }
 
+/-- Bind an exact one-power gain in the Reaction Step to the attack that received it. -/
+def reactionPowerGainTriggers (before after : GameState) : List (PendingTrigger × Bool) :=
+  let result : Option (List (PendingTrigger × Bool)) := do
+    let earlier ← before.combat.filter (fun (chain : CombatChain) => chain.step == .reaction)
+    let current ← after.combat.filter (fun (chain : CombatChain) => chain.step == .reaction)
+    let previous ← earlier.activeLink?
+    let link ← current.activeLink?
+    let attack ← link.attack
+    if previous.linkId != link.linkId || previous.attack != some attack || !(after.zone .combatChain).contains attack then
+      none
+    else
+      let controller := ((after.characteristics attack).map DerivedChars.controller).getD link.attacker
+      let triggers := installedCardTriggers after controller (· == Trigger.onControlledAttackGainsOnePowerInReaction)
+      if triggers.isEmpty || linkAttackPower after link != linkAttackPower before previous + 1 then none
+      else some (triggers.map fun (trigger, once) =>
+        (({ trigger with effect := trigger.effect.bindPlayedAttack attack } : PendingTrigger), once))
+  result.getD []
+
+/-- Insert a trigger flush at the next priority or automatic layer window in this continuation. -/
+def flushAtNextPriority : List Frame → List Frame
+  | [] => []
+  | pending@(.flushTriggers :: _) => pending
+  | pending@(.priority _ _ :: _) | pending@(.resolveStack :: _) => .flushTriggers :: pending
+  | frame :: rest => frame :: flushAtNextPriority rest
+
+/-- Stack newly queued triggers before opening priority or continuing automatic layer resolution. -/
+def flushQueuedBeforePriority (before after : GameState) : List Frame :=
+  if before.pendingTriggers.length < after.pendingTriggers.length then flushAtNextPriority after.pending
+  else after.pending
+
 /-- Observe public combat-stat and Go Again gains across one completed rules event. -/
 def recordCombatStatGain (before after : GameState) (events : List Event) : GameState :=
   let rolledBack := before.playRollback.any fun snapshot => after.nextId == snapshot.nextId
@@ -106,9 +136,14 @@ def recordCombatStatGain (before after : GameState) (events : List Event) : Game
   let defenders := if resets then after.defendedThisTurn else
     ((after.combat.bind CombatChain.activeLink?).map (·.defending)).getD [] |>.foldl
       (fun seen id => insertUnique id seen) after.defendedThisTurn
+  let queued := queueCardTriggers after (if resets then [] else reactionPowerGainTriggers before after)
   { after with
     combatStatGainedThisTurn := gains, weaponsGainedGoAgainThisTurn := weaponGains
-    defendedThisTurn := defenders }
+    defendedThisTurn := defenders
+    pending := flushQueuedBeforePriority after queued
+    pendingTriggers := queued.pendingTriggers
+    triggeredThisTurn := queued.triggeredThisTurn
+    nextTimestamp := queued.nextTimestamp }
 
 /-- Return one linked physical card if it is still the same object in banishment. -/
 def returnLinkedBanished (s : GameState) (effect : ContinuousEffect) : GameState × List Event :=
@@ -133,22 +168,13 @@ def returnLinkedBanishments (s : GameState) : List ContinuousEffect → GameStat
     let (settled, laterEvents) := returnLinkedBanishments moved rest
     (settled, events ++ laterEvents)
 
-/-- Insert a trigger flush at the next priority or automatic layer window in this continuation. -/
-def flushAtNextPriority : List Frame → List Frame
-  | [] => []
-  | pending@(.flushTriggers :: _) => pending
-  | pending@(.priority _ _ :: _) | pending@(.resolveStack :: _) => .flushTriggers :: pending
-  | frame :: rest => frame :: flushAtNextPriority rest
-
 /-- A temporary banishment ends as soon as its original source is outside the arena. -/
 def settleTemporaryBanishments (s : GameState) : GameState × List Event :=
   if s.result.isSome then (s, []) else
   let (ready, activeEffects) := s.activeEffects.partition fun effect =>
     effect.op == .returnBanishedWhenSourceLeaves && !(s.locate effect.source).any Zone.isArena
   let (returned, events) := returnLinkedBanishments { s with activeEffects } ready
-  let next := if s.pendingTriggers.length < returned.pendingTriggers.length then flushAtNextPriority returned.pending
-    else returned.pending
-  ({ returned with pending := next }, events)
+  ({ returned with pending := flushQueuedBeforePriority s returned }, events)
 
 /-- Find the next player required to clear an occupied arsenal zone (CR 3.0.10c). -/
 def arsenalOverflowChoice? (s : GameState) : Option (PlayerId × List ObjId) := do
