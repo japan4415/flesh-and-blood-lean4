@@ -2087,6 +2087,8 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
     · cases h
   · -- chanceShuffle
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact ⟨rfl, rfl, rfl⟩
+  · -- chanceShufflePrefix
+    simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact ⟨rfl, rfl, rfl⟩
   · -- priority pass
     split at h
     · dsimp only at h

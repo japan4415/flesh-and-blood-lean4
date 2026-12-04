@@ -28,6 +28,8 @@ def LegalFrame (s : GameState) (a : Action) : Prop :=
     q = p ∧ loadoutCanFinish s p = true
   | .chanceShuffle z :: _, .chance, .shuffleOrder l =>
     z.Valid s.playerCount ∧ l.Perm (s.zone z)
+  | .chanceShufflePrefix z count :: _, .chance, .shuffleOrder l =>
+    z.Valid s.playerCount ∧ l.Perm ((s.zone z).take count)
   | .priority p _ :: _, .player q, .pass =>
     q = p
   | .priority p _ :: _, .player q, .playCard id asInstant mode =>

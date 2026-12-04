@@ -716,6 +716,8 @@ inductive Frame where
   | revealLoadouts
   /-- Chance decision: shuffle the contents of zone `z` (CR 4.1.5). -/
   | chanceShuffle (z : Zone)
+  /-- Shuffle only the initial portion of a zone. -/
+  | chanceShufflePrefix (z : Zone) (count : Nat)
   /-- Work frame: schedule opening Intellect draws for all players in turn order (CR 4.1.6). -/
   | openingDraws
   /-- Work frame: player `p` draws `n` cards one by one (CR 4.1.6, 4.4.3f). -/

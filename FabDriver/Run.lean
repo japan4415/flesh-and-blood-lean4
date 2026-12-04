@@ -76,6 +76,9 @@ def nextSetupAction (r : Rng) (s : GameState) : Option (Action × Rng) :=
   | .chanceShuffle z :: _ =>
     let (perm, r1) := r.shuffle (s.zone z)
     some (⟨.chance, .shuffleOrder perm⟩, r1)
+  | .chanceShufflePrefix z count :: _ =>
+    let (perm, r1) := r.shuffle ((s.zone z).take count)
+    some (⟨.chance, .shuffleOrder perm⟩, r1)
   | .chooseShuffleCards player _ _ _ _ (some { stageStartingGraveyard := true, .. }) :: _ =>
     some (⟨.player player, .pickShuffleCard none⟩, r)
   | .chanceEffect _ _ _ _ (first :: rest) :: _ =>

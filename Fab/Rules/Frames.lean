@@ -7495,6 +7495,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       none
   | .chanceShuffle z :: rest, .chance, .shuffleOrder l =>
     some ({ s.reorder z l with pending := rest }, [])
+  | .chanceShufflePrefix z count :: rest, .chance, .shuffleOrder l =>
+    some ({ s.reorder z (shufflePrefixOrder (s.zone z) l count) with pending := rest }, [])
   | .priority p passCount :: rest, .player q, .pass =>
     if p = q then
       let nextPass := passCount + 1

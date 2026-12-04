@@ -2120,7 +2120,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
               rw [hnil, hnil]
           | chooseReplacement _ _ _ _ | chooseTriggerMode _ _ _ | chooseTriggerGraveyard _ _ _ _ _ _
           | chooseDamageOrder _ _ _ _ _ | chooseAfflictionController _ _ _ | chooseDieReroll _ _ _ _ _ => rfl
-          | chanceFirstPlayer | revealLoadouts | chanceShuffle _ | openingDraws | draw _ _
+          | chanceFirstPlayer | revealLoadouts | chanceShuffle _ | chanceShufflePrefix _ _ | openingDraws | draw _ _
           | beginTurn | startPhaseWork _ | actionPhaseStart _ | playPayCost _ _ _ _ _
           | payRandomDiscard _ _ _ _ _ | payRandomBanish _ _ _ _ _ _
           | resolveStack | finishResolve _ | combatStep _ _ | finishCombatClose | gameStateProcess | run _ _ _ _ _

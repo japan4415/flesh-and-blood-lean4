@@ -14,6 +14,15 @@ replaces a zone's list with a permutation of the same object identifiers, preser
 
 namespace Fab
 
+/-- Replace the shuffled prefix while keeping the order and identity of all later cards. -/
+def shufflePrefixOrder (cards shuffled : List ObjId) (count : Nat) : List ObjId :=
+  shuffled ++ cards.drop count
+
+/-- A permutation of the prefix, followed by the original suffix, preserves every object. -/
+theorem shufflePrefixOrder_perm {cards shuffled : List ObjId} {count : Nat}
+    (h : shuffled.Perm (cards.take count)) : (shufflePrefixOrder cards shuffled count).Perm cards := by
+  simpa only [shufflePrefixOrder, List.take_append_drop] using h.append_right (cards.drop count)
+
 /-- Place a viewed card during Opt, preserving the order of cards already placed on top (CR 8.5.22). -/
 def optDeckOrder (deck : List ObjId) (topCount : Nat) (card : ObjId) (putOnTop : Bool) : List ObjId :=
   let fixed := deck.take topCount

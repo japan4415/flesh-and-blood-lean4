@@ -42,6 +42,9 @@ private def chanceInput (duel : BrowserDuel) : Option (ActionKind × Rng) :=
   | .chanceShuffle zone :: _ =>
     let (order, rng) := duel.rng.shuffle (duel.game.zone zone)
     some (.shuffleOrder order, rng)
+  | .chanceShufflePrefix zone count :: _ =>
+    let (order, rng) := duel.rng.shuffle ((duel.game.zone zone).take count)
+    some (.shuffleOrder order, rng)
   | .chanceDie6 .. :: _ =>
     let (roll, rng) := duel.rng.nextNat 6
     some (.die6Roll (roll + 1), rng)

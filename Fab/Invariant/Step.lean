@@ -1053,6 +1053,16 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
            GameState.OwnerOk.congr (GameState.ownerOk_reorder hok hl.2) rfl rfl,
            GameState.RollbackOk.preserve hrb rfl rfl hperm,
            hperm, rfl⟩
+  · -- chanceShufflePrefix
+    rename_i z count rest l hp ha hk
+    rw [hp, ha, hk] at hl
+    simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+    have shuffled := shufflePrefixOrder_perm hl.2
+    have hperm := GameState.physIds_reorder hl.1 shuffled
+    exact ⟨GameState.WF.congr (GameState.wf_reorder hwf hl.1 shuffled) rfl rfl rfl rfl,
+           GameState.OwnerOk.congr (GameState.ownerOk_reorder hok shuffled) rfl rfl,
+           GameState.RollbackOk.preserve hrb rfl rfl hperm,
+           hperm, rfl⟩
   · -- priority pass
     split at h
     · dsimp only at h
@@ -2953,7 +2963,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
           rintro (⟨_, _, hcontra, _⟩ | hdecl)
           · cases hcontra
           · split at hdecl <;> simp at hdecl
-    | revealLoadouts | chanceShuffle _ | openingDraws | draw _ _ | beginTurn
+    | revealLoadouts | chanceShuffle _ | chanceShufflePrefix _ _ | openingDraws | draw _ _ | beginTurn
     | startPhaseWork _ | actionPhaseStart _ | playPayCost _ _ _ _ _ | payRandomDiscard _ _ _ _ _ | payRandomBanish _ _ _ _ _ _
     | resolveStack
     | finishResolve _ | combatStep _ _ | finishCombatClose | gameStateProcess | run _ _ _ _ _
@@ -3131,7 +3141,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
           exact False.elim hlf
       | chance | clock | judge =>
         cases kind <;> exact False.elim hlf
-    | chanceShuffle z =>
+    | chanceShuffle z | chanceShufflePrefix z _ =>
       cases actor <;> cases kind <;> simp at hlf ⊢
     | priority p passCount =>
       cases actor with
