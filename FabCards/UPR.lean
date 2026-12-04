@@ -887,6 +887,20 @@ def UPR_056_B : CardDef :=
 /-- Phoenix Flame's name, including other printings of the same card. -/
 def phoenixFlame : CardFilter := { nameIn := ["Phoenix Flame"] }
 
+/-- Both versions of Fai can set aside a Flame and recover one with a live chain-link discount. -/
+def fai (base : CardDef) : CardDef :=
+  { WTR.draftCard base [
+      .activated .instant true { resources := 3 } [] none false {
+        activationDiscountPerChainLink := some (.talent .draconic, 1)
+        body := .prim (.recoverGraveyardCard phoenixFlame false) } ] with
+    startingGraveyardCard := some phoenixFlame }
+
+/-- Fai, Rising Rebellion. -/
+def UPR_044 : CardDef := { fai UPR_044_meta with status := .full }
+
+/-- Fai, the young hero. -/
+def UPR_045 : CardDef := { fai UPR_045_meta with status := .full }
+
 /-- Rise from the Ashes prepares a matching attack and optionally recovers a Phoenix Flame. -/
 def riseFromAshes (base : CardDef) (amount : Int) : CardDef :=
   let attack := { CardFilter.attackAction with anySupertypes := [.talent .draconic, .class_ .ninja] }
@@ -1194,7 +1208,7 @@ def overrides : List CardDef :=
   UPR_027_R, UPR_028_Y, UPR_029_B,
   UPR_030_R, UPR_031_Y, UPR_032_B,
   UPR_218_R, UPR_219_Y, UPR_220_B,
-  UPR_046, UPR_063_R, UPR_064_Y, UPR_065_B, UPR_069_R, UPR_070_Y, UPR_071_B,
+  UPR_044, UPR_045, UPR_046, UPR_063_R, UPR_064_Y, UPR_065_B, UPR_069_R, UPR_070_Y, UPR_071_B,
   UPR_089_R, UPR_101_R, UPR_194_R, UPR_195_Y, UPR_196_B,
    UPR_182, UPR_176_R, UPR_177_Y, UPR_178_B, UPR_179_R, UPR_180_Y, UPR_181_B, UPR_212_R, UPR_213_Y, UPR_214_B, UPR_042, UPR_066_R, UPR_067_Y, UPR_068_B,
    UPR_072_R, UPR_073_Y, UPR_074_B,

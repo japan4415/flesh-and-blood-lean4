@@ -275,6 +275,8 @@ structure CardDef where
   sets : List SetCode := []
   /-- Current implementation status. -/
   status : ImplStatus := .todo
+  /-- A hero may set aside one matching card from their starting deck for their graveyard. -/
+  startingGraveyardCard : Option CardFilter := none
 deriving DecidableEq, Repr
 
 /-- Unique card identity key `(name, pitch)` used for deck copy limits (CR 2.6, 2.8). -/

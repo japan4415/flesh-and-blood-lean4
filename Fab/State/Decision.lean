@@ -451,6 +451,8 @@ structure DeckSearchChoice where
   discardSelection : Option (PlayerId × Bool) := none
   /-- Whether this selection grants the chooser temporary visibility of their deck. -/
   searchesDeck : Bool := true
+  /-- Set the chosen card aside face down for its starting graveyard. -/
+  stageStartingGraveyard : Bool := false
   /-- Fixed number of cards to draw if the selected cards actually move. -/
   drawOnSelection : Nat := 0
   /-- Defense reward bound to the source when a selected arsenal card is bottomed. -/
