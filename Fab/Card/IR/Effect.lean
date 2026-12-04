@@ -2480,6 +2480,8 @@ inductive ContinuousMod where
   | cantUntapUnless (supertype : Supertype)
   /-- Give the affected player's next successfully played card the given supertype. -/
   | nextPlayedCardSupertype (supertype : Supertype)
+  /-- The next matching card enters the arena with an additional counter of this kind. -/
+  | playedCardEntryCounter (kind : CounterKind)
   /-- Assign the printed base power of the next played card matching the scope. -/
   | nextPlayedCardBasePower (power : Int)
   /-- Halve an attack action card's base power, rounding up. -/

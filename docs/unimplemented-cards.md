@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **391 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **389 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -409,14 +409,12 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_001` | OMN001 | Zyggy Starlight | `todo` |
 | `OMN_002` | OMN002 | Zyggy | `todo` |
 | `OMN_003` | OMN003 | Aphrodias | `todo` |
-| `OMN_039` | OMN039 | Fingers of Fragmentation | `todo` |
 | `OMN_049` | OMN049 | Scorpio, Comet Tail | `todo` |
 | `OMN_050` | OMN050 | Snap Fingers | `todo` |
 | `OMN_086` | OMN086 | Gauntlet of Sword and Sorcery | `todo` |
 | `OMN_094` | OMN094 | Oscilio, Forked Continuum | `todo` |
 | `OMN_095` | OMN095 | Oscilio, Scion of the Third Age | `todo` |
 | `OMN_247` | OMN247 | Lionclaw Maul | `todo` |
-| `OMN_248` | OMN248 | Starfield Veil | `todo` |
 | `OMN_249` | OMN249 | Starfield Carapace | `todo` |
 | `OMN_040_B` | OMN040 | Fractal Creation | `todo` |
 | `OMN_052_B` | OMN052 | Arcanic Reproach | `todo` |

@@ -746,6 +746,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       if hit.controller == ctrl then total + hit.amount else total) 0
     dealt < effectSourceCounterCount s src counter
   | .anyWeaponAttackedThisTurn => !s.weaponAttackersThisTurn.isEmpty
+  | .anyAttackFragmentedThisTurn => !s.attacksFragmentedThisTurn.isEmpty
   | .playedInstantCardOnLink defending => s.playedInstantCardOnLink src ctrl defending
   | .defendingWeaponAttack =>
     match s.combat.bind CombatChain.activeLink? with
@@ -6063,7 +6064,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let live := (s.zone .combatChain).contains src
     let combat := s.combat.map fun chain => chain.updateActiveLink fun link =>
       if live && link.attack == some src then { link with powerBonus := link.powerBonus - 2 } else link
-    ({ s with combat }, [.fragmented src ctrl defender], [])
+    ({ s with combat, attacksFragmentedThisTurn := insertUnique src s.attacksFragmentedThisTurn },
+      [.fragmented src ctrl defender], [])
   | .openBoosters (some name) =>
     match s.unopenedBoosters.find? (fun pack => pack.1 == ctrl) with
     | none => (s, [], [])
@@ -11688,6 +11690,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .addPowerAgainstHeroTalent talent amount => some (.addPowerAgainstHeroTalent talent amount)
       | .addPowerAgainstMarkedHero amount => some (.addPowerAgainstMarkedHero amount)
       | .nextPlayedCardSupertype supertype => some (.nextPlayedCardSupertype supertype)
+      | .playedCardEntryCounter kind => some (.playedCardEntryCounter kind)
       | .addSupertype supertype =>
         match scope with
         | .nextAttack _ => some (.addSupertype supertype)
@@ -11766,6 +11769,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextCardPlayed filter, .grantKeyword _
         | .nextCardPlayed filter, .grantAttackAbility _
         | .nextCardPlayed filter, .nextPlayedCardSupertype _
+        | .nextCardPlayed filter, .playedCardEntryCounter _
         | .nextCardPlayed filter, .nextPlayedCardPowerFromBase
         | .nextCardPlayed filter, .setBasePower _ => .nextAttackCard filter
         | .nextAttackCardFromArsenal filter, .addPower _

@@ -173,6 +173,8 @@ inductive EffectOp where
   | addSupertypes (supertypes : List Supertype)
   /-- Pending supertype modification for the affected player's next card play. -/
   | nextPlayedCardSupertype (supertype : Supertype)
+  /-- Add one counter when a matching played layer becomes an arena object. -/
+  | playedCardEntryCounter (kind : CounterKind)
   /-- Stage 6: grant keyword `kw` (CR 6.3.2f). -/
   | grantKeyword (kw : KeywordInst)
   /-- Stage 6: grant an ability to the next matching attack (CR 6.3.2f). -/
@@ -389,6 +391,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _
+  | .playedCardEntryCounter _
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .replaceNextLifeGainWithLoss
   | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _
@@ -427,6 +430,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
   | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _
   | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
+  | .playedCardEntryCounter _
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .add
   | .loseKeyword _ | .suppressPhantasm | .loseAllAbilities | .subPower _ | .subDefense _ | .subCostRes _
   | .loseOwnedBaseProperty _ => .sub
@@ -468,7 +472,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .setSubtypes sts => { c with subtypes := sts }
   | .addSupertype st => { c with supertypes := insertUnique st c.supertypes }
   | .addSupertypes supertypes => { c with supertypes := supertypes.foldl (fun kinds kind => insertUnique kind kinds) c.supertypes }
-  | .nextPlayedCardSupertype _ => c
+  | .nextPlayedCardSupertype _ | .playedCardEntryCounter _ => c
   | .grantKeyword (.arcaneBarrier n) => { c with keywords := .arcaneBarrier n :: c.keywords }
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
   | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources

@@ -292,6 +292,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   attackCardDefendersThisTurn : s1.attackCardDefendersThisTurn = s2.attackCardDefendersThisTurn
   /-- The same public objects defended this turn. -/
   defendedThisTurn : s1.defendedThisTurn = s2.defendedThisTurn
+  /-- Same public attacks that actually Fragmented during the turn. -/
+  attacksFragmentedThisTurn : s1.attacksFragmentedThisTurn = s2.attacksFragmentedThisTurn
   /-- Same optional reveal requirement for each declared layer. -/
   optionalRevealForPlay : s1.optionalRevealForPlay = s2.optionalRevealForPlay
   /-- The public cards pitched to pay for each stack layer agree. -/
@@ -983,7 +985,7 @@ private theorem HiddenEquiv.matchesAttackOnChainOrQueue_eq {p : PlayerId} {s1 s2
   simp only [matchesAttackOnChainOrQueue, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl,
     GameState.attackScopedSupertypes, GameState.chainAttackSupertypes, h.activeEffects,
     h.combat, hisAttack, hobjects, hfaces, h.characteristics_eq,
-    h.attackObjectKeywordDenials_eq]
+    h.attackObjectKeywordDenials_eq, h.attacksFragmentedThisTurn]
 
 /-- Legal reaction targets are independent of hidden zones. -/
 theorem HiddenEquiv.hasRequiredAttackTarget_eq {p : PlayerId} {s1 s2 : GameState}
@@ -1687,6 +1689,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       | equippedCountGe filter minimum =>
         simp only [activationConditionMet, h.countMatchingEquippedCards_eq]
       | crankedThisTurn => simp only [activationConditionMet, h.crankedThisTurn]
+      | anyAttackFragmentedThisTurn => simp only [activationConditionMet, h.attacksFragmentedThisTurn]
       | zoneCountGe player zone filter count =>
         cases player <;> cases zone <;> simp only [activationConditionMet, countMatchingInZone,
           zoneOfRef, h.visibleZones (.player p .pitch) rfl, hfaces] <;> rfl
@@ -2145,7 +2148,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       cannonActivatedThisTurn := rfl, weaponActivatedThisTurn := rfl, stoleGoldThisTurn := rfl,
       weaponSourcesAttackedThisTurn := rfl, weaponsGainedGoAgainThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
-      defendedThisTurn := rfl,
+      defendedThisTurn := rfl, attacksFragmentedThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, weaponHitSubtypesThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
       lifeLostThisTurn := rfl, nonArcaneDamageThisTurn := rfl, combatDamageDealersThisTurn := rfl,
@@ -2275,7 +2278,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       cannonActivatedThisTurn := rfl, weaponActivatedThisTurn := rfl, stoleGoldThisTurn := rfl,
       weaponSourcesAttackedThisTurn := rfl, weaponsGainedGoAgainThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
-      defendedThisTurn := rfl,
+      defendedThisTurn := rfl, attacksFragmentedThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, weaponHitSubtypesThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
       lifeLostThisTurn := rfl, nonArcaneDamageThisTurn := rfl, combatDamageDealersThisTurn := rfl,

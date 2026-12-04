@@ -211,6 +211,8 @@ structure CardFilter where
   excludeColors : List ColorStrip := []
   /-- Optional flag requiring a weapon attack (attack-proxy or weapon). -/
   isWeaponAttack : Bool := false
+  /-- When targeting an attack, require that its Fragment effect resolved. -/
+  requiresResolvedFragment : Bool := false
 deriving DecidableEq, Repr
 
 /-- Empty card filter matching any card or object. -/
@@ -728,6 +730,8 @@ inductive Condition where
   | noCardEffectGainsThisTurn
   /-- At least one weapon attacked this turn, regardless of controller. -/
   | anyWeaponAttackedThisTurn
+  /-- At least one attack's Fragment effect has resolved this turn. -/
+  | anyAttackFragmentedThisTurn
   /-- The controller has already paid for a non-attack action card this turn. -/
   | nonAttackActionPlayedThisTurn
   /-- At least one living opponent currently has a card in their soul. -/

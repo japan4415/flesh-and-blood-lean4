@@ -111,7 +111,15 @@ def faceEntryCounters (s : GameState) (controller : PlayerId) (face : CardFace)
 def arenaEntryCounters (s : GameState) (id : ObjId) (controller : PlayerId) : List (CounterKind × Nat) :=
   let info := s.layerMeta.get? id.n
   let pitched := (info.map (·.pitchedForPlay)).getD []
-  ((s.objectFace? id).map (fun face => faceEntryCounters s controller face pitched (info.any (·.fromBanished)))).getD []
+  let granted := if s.locate id == some .stack then
+      s.activeEffects.filterMap fun effect =>
+        if effect.target != .playTrackedCard id || effect.waitsForNextTurn then none else
+        match effect.op with
+        | .playedCardEntryCounter kind => some (kind, 1)
+        | _ => none
+    else []
+  ((s.objectFace? id).map (fun face => faceEntryCounters s controller face pitched (info.any (·.fromBanished)))).getD [] ++
+    granted
 
 /-- A moving object exposes its properties if it is public at either end (CR 3.0.7a). -/
 def publicDuringMove (src : Zone) (wasFaceDown faceDown : Bool) : Bool :=

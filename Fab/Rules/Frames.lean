@@ -652,7 +652,8 @@ def matchesAttackOnChainOrQueue (s : GameState) (id : ObjId) (filter : CardFilte
     | some (.attackProxy source _) => source
     | _ => id
   let live := (s.characteristics id).orElse (fun _ => s.characteristics source)
-  (inCombat || inQueue) && (filter == .any || match s.objectFace? source, live with
+  (inCombat || inQueue) && (!filter.requiresResolvedFragment || s.attacksFragmentedThisTurn.contains id) &&
+    (filter == .any || match s.objectFace? source, live with
   | some face, some live =>
     let tags := live.supertypes ++ s.attackScopedSupertypes id ++ s.chainAttackSupertypes live.controller
     let matching := cardFaceMatches { filter with keywords := [] } { face with
@@ -5115,6 +5116,7 @@ def bindNextPlayedCardCharacteristics (s : GameState) (p : PlayerId) (layer : Ob
         { effect with target := .playTrackedCard layer, op := .addSupertype tag }
       else effect
     | .nextAttackCard filter, .setBasePower _
+    | .nextAttackCard filter, .playedCardEntryCounter _
     | .nextAttackCard filter, .addNames _ =>
       if effect.controller == p && played.any (cardFaceMatches filter) then
         { effect with target := .playTrackedCard layer }
@@ -5804,6 +5806,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
   | some .attackedOrDefendedWithAttackActionThisTurn =>
     evalCondition s p source false .attackedOrDefendedWithAttackActionThisTurn
   | some .anyWeaponAttackedThisTurn => !s.weaponAttackersThisTurn.isEmpty
+  | some .anyAttackFragmentedThisTurn => !s.attacksFragmentedThisTurn.isEmpty
   | some (.heroNamed moniker) => heroNamed s p moniker
   | some .controllerSharpenedSword => s.hasSharpenedSword p
   | some .instantEnteredGraveyardThisTurn => s.instantsEnteredGraveyardThisTurn.contains p
@@ -9025,6 +9028,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       attackCardAttackersThisTurn := []
       attackCardDefendersThisTurn := []
       defendedThisTurn := []
+      attacksFragmentedThisTurn := []
       triggeredThisTurn := [] }
     let draws := endPhaseDrawFrames s2 tp
     some ({ s2 with pending := draws ++ [.endTurnFinish] ++ rest }, [])

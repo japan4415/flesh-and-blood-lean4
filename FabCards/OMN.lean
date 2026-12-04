@@ -669,6 +669,20 @@ def OMN_186_B : CardDef := { calmveil OMN_186_B_meta 1 with status := .full }
 /-- Holo effects use one named counter on physical arena objects. -/
 def holoCounter : CounterKind := .named "holo"
 
+/-- Fingers of Fragmentation strengthens a target attack after it has fragmented. -/
+def OMN_039 : CardDef :=
+  { WTR.draftCard OMN_039_meta [
+      .activated .instant false { resources := 2 } [{ cost := .destroySelf }] none false {
+        targets := [{ kind := .attackOnChainOrQueue, filter := { CardFilter.attackAction with requiresResolvedFragment := true } }]
+        body := .grant (.obj (.slot 0)) (.addPower (.const 2)) .thisChainLink }] with status := .full }
+
+/-- Starfield Veil gives the next aura played this turn a holo counter as it enters. -/
+def OMN_248 : CardDef :=
+  { WTR.draftCard OMN_248_meta [
+      .activated .instant false {} [{ cost := .destroySelf }] (some .anyAttackFragmentedThisTurn) false {
+        body := .grant (.nextCardPlayed { subtypes := [.aura] }) (.playedCardEntryCounter holoCounter) .thisTurn }]
+    with status := .full }
+
 /-- Blink the exact Lightning aura and put a holo counter on its returned instance. -/
 def holoFlicker : Effect :=
   .prim (.flickerAura { subtypes := [.aura], supertypes := [.talent .lightning] } holoCounter)
@@ -1148,7 +1162,7 @@ def omnCards : List CardDef :=
   OMN_148_R,
     OMN_068_R, OMN_069_Y, OMN_070_B,
     OMN_096, OMN_213_B,
-    OMN_000_B, OMN_034_Y, OMN_038_B, OMN_047, OMN_048,
+    OMN_000_B, OMN_034_Y, OMN_038_B, OMN_039, OMN_047, OMN_048, OMN_248,
     OMN_115_R, OMN_116_Y, OMN_117_B, OMN_140, OMN_199_B,
   OMN_147_Y,
     OMN_137_R, OMN_138_Y, OMN_139_B, OMN_196_R, OMN_197_Y, OMN_198_B,
