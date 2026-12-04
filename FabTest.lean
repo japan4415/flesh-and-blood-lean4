@@ -660,6 +660,7 @@ import FabTest.Brainstorm
 import FabTest.PhantasmDestruction
 import FabTest.RoilingFissure
 import FabTest.DeepRecesses
+import FabTest.FloatingDojo
 
 /-!
 # FabTest
