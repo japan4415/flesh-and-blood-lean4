@@ -675,6 +675,7 @@ import FabTest.PenChooseBoth
 import FabTest.PulsewaveHarpoon
 import FabTest.QuicksilverDagger
 import FabTest.CourageousCrossing
+import FabTest.ShatterSorcery
 
 /-!
 # FabTest
