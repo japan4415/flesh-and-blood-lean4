@@ -544,34 +544,34 @@ def SMP_013 : CardDef :=
 
 /-- Assign the common optional equip effect to a Bloodied event card. -/
 def bloodiedEvent (base : CardDef) (abilities : List Ability := []) : CardDef :=
-  { WTR.draftCard base abilities (some {
-      body := .prim (.heroGroup .equipPalaceEvent) }) with status := .full }
+  WTR.draftCard base abilities (some { body := .prim (.heroGroup .equipPalaceEvent) })
 
 /-- Bloodied Helm trades one arsenal card for a draw after it is destroyed. -/
 def SMP_014 : CardDef :=
-  bloodiedEvent SMP_014_meta [.activated .instant false {} [{ cost := .destroySelf }] none false {
-    body := .prim (.privateCardMove .cycleArsenalMandatory) }]
+  { bloodiedEvent SMP_014_meta [.activated .instant false {} [{ cost := .destroySelf }] none false {
+    body := .prim (.privateCardMove .cycleArsenalMandatory) }] with status := .full }
 
 /-- Bloodied Strapping discounts the next attack action card played this turn. -/
 def SMP_015 : CardDef :=
-  bloodiedEvent SMP_015_meta [.activated .action false { actionPoints := 1 }
+  { bloodiedEvent SMP_015_meta [.activated .action false { actionPoints := 1 }
     [{ cost := .destroySelf }] none true {
-      body := .grant (.nextCardPlayed .attackAction) (.modifyCost (-2)) .thisTurn }]
+      body := .grant (.nextCardPlayed .attackAction) (.modifyCost (-2)) .thisTurn }] with status := .full }
 
 /-- Bloodied Gauntlet grants power to the next attack action card played this turn. -/
 def SMP_016 : CardDef :=
-  bloodiedEvent SMP_016_meta [.activated .action false { actionPoints := 1 }
+  { bloodiedEvent SMP_016_meta [.activated .action false { actionPoints := 1 }
     [{ cost := .destroySelf }] none true {
-      body := .grant (.nextCardPlayed .attackAction) (.addPower (.const 2)) .thisTurn }]
+      body := .grant (.nextCardPlayed .attackAction) (.addPower (.const 2)) .thisTurn }] with status := .full }
 
 /-- Bloodied Boots is an action that grants two action points after its destruction. -/
 def SMP_017 : CardDef :=
-  bloodiedEvent SMP_017_meta [.activated .action false { actionPoints := 1 }
-    [{ cost := .destroySelf }] none false { body := .prim (.gainAP .controller (.const 2)) }]
+  { bloodiedEvent SMP_017_meta [.activated .action false { actionPoints := 1 }
+    [{ cost := .destroySelf }] none false { body := .prim (.gainAP .controller (.const 2)) }] with status := .full }
 
 /-- Bloodied Shield occupies an available off-hand slot and breaks when used to defend. -/
 def SMP_018 : CardDef :=
-  bloodiedEvent { SMP_018_meta with front := { SMP_018_meta.front with keywords := [.bladeBreak] } }
+  let shield := { SMP_018_meta with front := { SMP_018_meta.front with keywords := [.bladeBreak] } }
+  { bloodiedEvent shield with status := .full }
 
 /-- Arena Medic gains three life with an empty hand, and one life otherwise. -/
 def SMP_019 : CardDef :=
