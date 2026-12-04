@@ -262,7 +262,7 @@ private theorem ruleMoveParameters_queueBookkeeping (s : GameState) (combat : Op
     rw [hcore, hactive, hdenied, show queued.attackObjectKeywordDenials id =
       base.attackObjectKeywordDenials id from rfl]
   simp only [ruleMoveParameters, replacesMoveWithRemoval, replacesGraveyardWithDeckBottom,
-    replacesGraveyardWithBanishment, hobj, hzone, hface, hchars] <;> rfl
+    replacesGraveyardWithBanishment, soulEntryDestination, hobj, hzone, hface, hchars] <;> rfl
 
 private theorem moveObj_isNone_congr {a b : GameState} (id : ObjId) (dst : Zone) (pos : Pos)
     (fd : Bool) (location : a.locate id = b.locate id) (object : a.obj? id = b.obj? id)

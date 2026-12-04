@@ -982,6 +982,15 @@ def heroAllowsArsenalInstant (s : GameState) (player : PlayerId) (card : CardFac
         | .static_ none .self_ (.playArsenalAsInstantOffTurn filter) => cardFaceMatches filter card
         | _ => false
 
+/-- A face-up arena source can grant its controller instant timing for matching prints. -/
+def arenaAllowsInstantPlay (s : GameState) (player : PlayerId) (card : CardFace) : Bool :=
+  ((activationArenaZones s).flatMap s.zone).any fun source =>
+    (s.obj? source).any (!·.faceDown) &&
+    (s.characteristics source).any (fun chars => chars.controller == player && !chars.abilitiesLost) &&
+    (((s.objectFace? source).map (·.abilities)).getD []).any fun
+      | .static_ none .self_ (.playMatchingCardsAsInstant filter) => cardFaceMatches filter card
+      | _ => false
+
 /-- A face-up arena source may prohibit opponents from playing or activating on its controller's turn. -/
 def opposingAnnouncementsProhibited (s : GameState) (p : PlayerId) : Bool :=
   s.active.any fun active => p != active && ((activationArenaZones s).flatMap s.zone).any fun source =>
@@ -1070,7 +1079,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | .lowerLifeThanEachOpponent =>
           s.turnOrder.all fun hero => hero == p || s.lifeOf hero ≤ 0 || s.lifeOf p < s.lifeOf hero
       let hasTimingPermission := fromDeck || printedTiming || (fromArsenal && heroAllowsArsenalInstant s p c.front) ||
-        s.activeEffects.any (·.appliesInstantTiming p c.front
+        arenaAllowsInstantPlay s p c.front || s.activeEffects.any (·.appliesInstantTiming p c.front
           (if fromArsenal && (s.obj? id).any (!·.faceDown) then some id else none)
           ((s.combat.bind CombatChain.activeLink?).map (·.linkId)))
       let basePower := if registered.splitRight.isSome then c.front.power
@@ -6932,9 +6941,9 @@ def payActivationSingleHand (s : GameState) (p : PlayerId) (layerId : ObjId)
     let recorded := { paid.1 with layerMeta := paid.1.layerMeta.insert layerId.n updated }
     some (queueRuleEventTriggers recorded paid.2 (before := some s), paid.2)
   else if destination == .charge then
-    let soul := Zone.player p .soul
-    let (charged, current) ← moveObj s selected soul .bottom false
-    let events := [Event.moved selected current hand soul, .charged p current]
+    let actual := soulEntryDestination s selected p
+    let (charged, current) ← moveObj s selected actual .bottom false
+    let events := [Event.moved selected current hand actual, .charged p current]
     let paid := { charged with
       layerMeta := charged.layerMeta.insert layerId.n { info with activationHandCard := none }
       chargedThisTurn := p :: charged.chargedThisTurn }
@@ -7397,18 +7406,21 @@ def recordRepeatedCharge (s : GameState) (p : PlayerId) (layer : ObjId) (charged
     layerMeta := s.layerMeta.insert layer.n updated
     chargedThisTurn := List.replicate charged.length p ++ s.chargedThisTurn }
 
-/-- The cards that successfully moved from hand to soul while paying a Charge cost. -/
-def cardsChargedByMoves (p : PlayerId) (moves : List Event) : List ObjId :=
+/-- Cards moved from hand by an instruction to put them into soul, including the
+replacement that puts them into the arena. -/
+def cardsMovedForSoul (p : PlayerId) (moves : List Event) : List ObjId :=
   moves.filterMap fun
     | .moved _ id (.player owner .hand) destination =>
-      if owner == p && destination == .player p .soul then some id else none
+      if owner == p && (destination == .player p .soul || destination == .player p .permanent)
+      then some id else none
     | _ => none
 
 /-- Keep each Charge event next to its corresponding move. -/
 def chargeEventsForMoves (p : PlayerId) (moves : List Event) : List Event :=
   moves.flatMap fun
     | event@(.moved _ id (.player owner .hand) destination) =>
-      if owner == p && destination == .player p .soul then [event, .charged p id] else [event]
+      if owner == p && (destination == .player p .soul || destination == .player p .permanent)
+      then [event, .charged p id] else [event]
     | event => [event]
 
 /-- Charge selected hand cards before announcing the paid attack. -/
@@ -7418,7 +7430,7 @@ def finishRepeatedChargePayment (s : GameState) (p : PlayerId) (layer : ObjId) (
     (rollbackPlay s rest, [])
   else
     let (moved, moves) := moveManyObjs s selected.reverse (.player p .soul) .bottom false
-    let charged := cardsChargedByMoves p moves
+    let charged := cardsMovedForSoul p moves
     if charged.length != selected.length then (rollbackPlay s rest, []) else
       let events := chargeEventsForMoves p moves
       let paid := queueRuleEventTriggers (recordRepeatedCharge moved p layer charged) events
@@ -7529,14 +7541,15 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
              .grant .self_ (.grantKeyword keyword) .thisTurn]
           some (.chooseModal p arrow false [] modes none)
       | _ => none
-  let enteredSoul := events.filterMap fun
-    | .moved _ id (.player previousOwner .hand) (.player owner .soul) =>
-      if previousOwner == p && owner == p then some id else none
-    | _ => none
   let soulInstruction := search.bind (·.soulEntryReward)
-  let charged := if soulInstruction.any (·.2.countsAsCharge) then enteredSoul else []
+  let selectedForSoul := if soulInstruction.isSome then cardsMovedForSoul p events else []
+  let charged := if soulInstruction.any (·.2.countsAsCharge) then selectedForSoul else []
+  let soulPlacementFace := events.findSome? fun
+    | .moved original id _ _ =>
+      if selectedForSoul.contains id then s.objectFace? original else none
+    | _ => none
   let soulReward := soulInstruction.toList.flatMap fun (source, reward) =>
-    (enteredSoul.head?.bind entered.objectFace?).toList.flatMap fun face =>
+    soulPlacementFace.toList.flatMap fun face =>
       let token := reward.tokenIf.toList.filterMap fun (filter, token) =>
         if cardFaceMatches filter face then some (Effect.prim (.createToken .controller token 1)) else none
       let effects := token ++ if reward.drawIf.any (fun filter => cardFaceMatches filter face) then [.prim (.draw .controller (.const 1))] else []
@@ -7975,10 +7988,10 @@ def paySelectedHandCardCost (s : GameState) (p : PlayerId) (layerId id : ObjId)
         [.moved id newId (.player p (if arsenalCost then .arsenal else .hand)) deck])
     | none => none
   | .charge =>
-    let soul := Zone.player p .soul
-    match moveObj s id soul .bottom false with
+    let actual := soulEntryDestination s id p
+    match moveObj s id actual .bottom false with
     | some (moved, charged) =>
-      let events := [Event.moved id charged (.player p .hand) soul, .charged p charged]
+      let events := [Event.moved id charged (.player p .hand) actual, .charged p charged]
       let info := moved.layerMeta.getD layerId.n { controller := p }
       let outcome := { info with
         additionalCostPaid := true

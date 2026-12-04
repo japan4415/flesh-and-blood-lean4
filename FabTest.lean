@@ -790,3 +790,4 @@ import FabTest.Numbskull
 import FabTest.KassaiGoldenSand
 import FabTest.Trounce
 import FabTest.Regicide
+import FabTest.SpiritOfEirina

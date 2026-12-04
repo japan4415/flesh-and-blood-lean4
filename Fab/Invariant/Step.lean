@@ -644,7 +644,7 @@ private theorem payActivationSingleHand_preserves {s s' : GameState} {p : Player
             chargedThisTurn := p :: moved.chargedThisTurn }
           have paidOk : StepPreserves moved paid :=
             sameBoard_preserves movedOk.wf movedOk.ownerOk movedOk.rollbackOk rfl rfl rfl rfl rfl
-          let chargeEvents := [Event.moved id current (.player p .hand) (.player p .soul), .charged p current]
+          let chargeEvents := [Event.moved id current (.player p .hand) (soulEntryDestination s id p), .charged p current]
           exact movedOk.trans (paidOk.trans (queueRuleEventTriggers_preserves
             paidOk.wf paidOk.ownerOk paidOk.rollbackOk chargeEvents (before := some s)))
         · obtain ⟨⟨moved, current⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
@@ -950,7 +950,7 @@ private theorem finishRepeatedChargePayment_preserves {s : GameState} (hwf : s.W
     · obtain ⟨hw, ho, hp, hc, hr⟩ := hinv
       have hPaid : StepPreserves s paid :=
         ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
-      let recorded := recordRepeatedCharge paid p layer (cardsChargedByMoves p moves)
+      let recorded := recordRepeatedCharge paid p layer (cardsMovedForSoul p moves)
       have hRecorded : StepPreserves paid recorded :=
         sameBoard_preserves hPaid.wf hPaid.ownerOk hPaid.rollbackOk rfl rfl rfl rfl rfl
       have hQueued := queueRuleEventTriggers_preserves hRecorded.wf hRecorded.ownerOk hRecorded.rollbackOk
@@ -986,14 +986,14 @@ private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
         (finishPaidPlay_preserves_board recorded.wf recorded.ownerOk p layerId fromArsenal modeIdx rest))
   | charge =>
     unfold paySelectedHandCardCost at h
-    cases hm : moveObj s id (.player p .soul) .bottom false with
+    cases hm : moveObj s id (soulEntryDestination s id p) .bottom false with
     | none => simp [hm] at h
     | some outcome =>
       rcases outcome with ⟨moved, newId⟩
       simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, -⟩ := h
       have movedOk := moveObj_preserves hwf hok hrb hm
-      let events := [Event.moved id newId (.player p .hand) (.player p .soul), .charged p newId]
+      let events := [Event.moved id newId (.player p .hand) (soulEntryDestination s id p), .charged p newId]
       let info := moved.layerMeta.getD layerId.n { controller := p }
       let outcome := { info with
         additionalCostPaid := true
@@ -3524,14 +3524,18 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
           | charge =>
             dsimp only
             have hq : q.n < s.playerCount := player_lt_of_mem_zone hwf hmem
-            have hm : (moveObj s id (.player q .soul) .bottom false).isSome = true := by
+            have hm : (moveObj s id (soulEntryDestination s id q) .bottom false).isSome = true := by
               apply moveObj_isSome hwf (Zone.valid_player hq .hand) hmem
               intro o _
-              have hnorm : Zone.normalize o.owner (.player q .soul) = .player q .soul := by
-                simp [Zone.normalize, ZoneKind.isArena]
-              rw [hnorm]
-              exact ⟨Zone.valid_player hq .soul, by intro heq; cases heq⟩
-            cases heq : moveObj s id (.player q .soul) .bottom false with
+              unfold soulEntryDestination
+              dsimp only
+              split
+              · change (.player q .permanent : Zone).Valid s.playerCount ∧
+                  Zone.player q .hand ≠ Zone.player q .permanent
+                exact ⟨Zone.valid_player hq .permanent, by intro heq; cases heq⟩
+              · change (.player q .soul : Zone).Valid s.playerCount ∧ Zone.player q .hand ≠ Zone.player q .soul
+                exact ⟨Zone.valid_player hq .soul, by intro heq; cases heq⟩
+            cases heq : moveObj s id (soulEntryDestination s id q) .bottom false with
             | none => simp [heq] at hm
             | some pair => cases pair; rfl
           | discard _ => rfl

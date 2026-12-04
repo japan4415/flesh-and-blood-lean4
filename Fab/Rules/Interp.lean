@@ -9505,11 +9505,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     match s.zone (.player target .hand) with
     | [] => (s, [], [])
     | cid :: _ =>
-      match moveObj s cid (.player target .soul) .bottom false with
+      let destination := soulEntryDestination s cid target
+      match moveObj s cid destination .bottom false with
       | none => (s, [], [])
       | some (s1, id') =>
         let ch' := target :: s1.chargedThisTurn
-        ({ s1 with chargedThisTurn := ch' }, [.moved cid id' (.player target .hand) (.player target .soul), .charged target id'], [])
+        ({ s1 with chargedThisTurn := ch' }, [.moved cid id' (.player target .hand) destination, .charged target id'], [])
   | .banishFromSoul pref n =>
     let target := evalPlayerRef s ctrl pref
     let picked := (s.zone (.player target .soul)).take n
@@ -11188,7 +11189,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | nil => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | cons cid _ =>
       dsimp only
-      cases hm : moveObj s cid (.player (evalPlayerRef s ctrl pref) .soul) .bottom false with
+      cases hm : moveObj s cid (soulEntryDestination s cid (evalPlayerRef s ctrl pref)) .bottom false with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some res =>
         obtain ⟨s1, id'⟩ := res
@@ -12738,7 +12739,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | nil => exact ⟨rfl, rfl, id⟩
     | cons cid _ =>
       dsimp only
-      cases hm : moveObj s cid (.player (evalPlayerRef s ctrl pref) .soul) .bottom false with
+      cases hm : moveObj s cid (soulEntryDestination s cid (evalPlayerRef s ctrl pref)) .bottom false with
       | none => exact ⟨rfl, rfl, id⟩
       | some _ =>
         have h := moveObj_ttr_core hm

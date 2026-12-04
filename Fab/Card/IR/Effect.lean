@@ -906,13 +906,13 @@ inductive FreezeChoices where
   | declaredAllies
 deriving DecidableEq, Repr
 
-/-- Rewards checked independently against a card actually put into soul. -/
+/-- Rewards checked against the selected card that would be put into soul. -/
 structure SoulEntryReward where
   /-- Draw a card when the moved card matches this filter. -/
   drawIf : Option CardFilter := none
   /-- Create one token when the moved card matches this filter. -/
   tokenIf : Option (CardFilter × CardId) := none
-  /-- A successful move into soul is a Charge made by the receiving player. -/
+  /-- The soul placement instruction is a Charge even if its destination is replaced. -/
   countsAsCharge : Bool := false
 deriving DecidableEq, Repr
 
@@ -2732,6 +2732,8 @@ inductive ContinuousMod where
   | playMatchingCardsAsInstant (filter : CardFilter)
   /-- The hero may play matching arsenal cards as instants during an opponent's turn. -/
   | playArsenalAsInstantOffTurn (filter : CardFilter)
+  /-- Put this card in the arena when it would enter a hero's soul. -/
+  | enterArenaInsteadOfSoul
   /-- Grant Go Again to the next non-attack action the affected player plays. -/
   | nextNonAttackActionGoAgain
   /-- Give Go Again to the next action card or activated action paid by this player. -/
