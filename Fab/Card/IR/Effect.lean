@@ -1251,6 +1251,8 @@ inductive CardDestruction where
   | ownedAuraForHit (dealt : Option Nat := none)
   /-- Destroy an Aura at or below the cost limit, then optionally destroy a matching permanent to repeat. -/
   | repeatAuraDestruction (costLimit : NumExpr) (repeatCost : CardFilter)
+  /-- Choose up to one cost-bounded Aura and up to that many Aura tokens, then destroy them together. -/
+  | chooseCostBoundedAuraAndTokens (limit : NumExpr) (selected : List ObjId := [])
   /-- Each living hero chooses and destroys their own matching permanent in turn order. -/
   | eachHeroChooses (filter : CardFilter)
   /-- Each living hero chooses the required number of permanents, then destroy all selections. -/
