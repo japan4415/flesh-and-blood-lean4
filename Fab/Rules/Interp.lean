@@ -3688,71 +3688,97 @@ def clashWinner (p q : PlayerId) (first second : Option Int) : Option PlayerId :
   | none, some _ => some q
   | none, none => none
 
+/-- Determine whether a hero's first failed clash has a functional Gold replacement. -/
+def offersClashReplacement (s : GameState) (p : PlayerId) : Bool :=
+  !s.failedClashThisTurn.contains p &&
+    (s.zone (.player p .hero)).any fun hero =>
+      (s.obj? hero).any (!·.faceDown) &&
+      (s.characteristics hero).any (fun chars => chars.controller == p && !chars.abilitiesLost) &&
+      (s.objectFace? hero).any (fun face =>
+        face.abilities.contains (.static_ none .self_ .goldToRepeatFirstFailedClash))
+
 /-- Resolve a clash and schedule its award after both public reveals (CR 8.5.45). -/
 def clashResolution (s : GameState) (ctrl opposing : PlayerId) (src : ObjId) (award : ClashAward)
-    (mayBottomOwnReveal : Bool) :
-    List Event × List Frame :=
+    (mayBottomOwnReveal alreadyRevealed : Bool) :
+    List PlayerId × List Event × List Frame :=
   let hasHero (p : PlayerId) : Bool :=
     decide (0 < s.lifeOf p) && (s.zone (.player p .hero)).any fun hero =>
       (s.characteristics hero).any (·.types.contains .hero)
-  if ctrl == opposing || !hasHero ctrl || !hasHero opposing then ([], [])
+  if ctrl == opposing || !hasHero ctrl || !hasHero opposing then (s.failedClashThisTurn, [], [])
   else
     let (first, firstPower) := revealForClash s ctrl
     let (second, secondPower) := revealForClash s opposing
     let winner := clashWinner ctrl opposing firstPower secondPower
-    let otherHero := fun player => if player == ctrl then opposing else ctrl
-    let continuation := winner.toList.flatMap fun player =>
-      let (resolver, effects) : PlayerId × List Effect := match award with
-        | .winnerToken token => (player, [.prim (.createToken .controller token 1)])
-        | .loserDiscards => (player, [.prim (.discardChoice (.seated (otherHero player)) .any (.const 1))])
-        | .destroyLosersAura =>
-          (player, [.destroyPermanentChoice .controller { subtypes := [.aura] } false .nop .nop
-            (some (.seated (otherHero player)))])
-        | .destroyLosersDeckTop =>
-          (player, [.destroyDeckTop (.seated (otherHero player)) .any .nop])
-        | .winnerDamageAndEachMayBottom amount =>
-          (player, [.prim (.dealDamage .generic (.seated (otherHero player)) (.const (Int.ofNat amount)))])
-        | .loserEquipmentCounterOrLife subtype =>
-          let loser := otherHero player
-          let gear := (s.equippedCardIds loser).filter fun id =>
-            (s.obj? id).any (!·.faceDown) &&
-              (s.characteristics id).any (fun card => card.controller == loser && card.subtypes.contains subtype)
-          let options := gear.map fun id =>
-            Effect.prim (.addCounter (.declared id) .minusOneDefense (.const 1))
-          let penalty := match options with
-            | [] => .prim (.loseLife .controller (.const 1))
-            | [only] => only
-            | _ => .chooseOneL options
-          (loser, [penalty])
-        | .sourceDefenseOnWin amount =>
-          (ctrl, if player == ctrl then [.grant .self_ (.addDefense (.const amount)) .thisTurn] else [])
-        | .grindstone =>
-          (ctrl, if player == ctrl then [.prim (.destroyCards (.seated opposing) (.deckTop 1))]
-            else [.prim (.addCounter .self_ .minusOnePower (.const 1))])
-        | .repeatAfterBottom _ => (ctrl, [])
-        | .winBoth earlier rewards =>
-          (player, if earlier == some player then rewards.map (fun token => .prim (.createToken .controller token 1))
-            else [])
-      if effects.isEmpty then [] else [Frame.run resolver src false [] effects]
-    let winningCard := winner.bind fun player =>
-      ((s.zone (.player player .deck)).head?).map (.clashWonWith player (otherHero player))
-    let revealers := match award with
-      | .winnerDamageAndEachMayBottom _ =>
-        (rotateTurnOrderFrom s.turnOrder (s.active.getD ctrl)).filter (fun player => player == ctrl || player == opposing)
-      | _ => if mayBottomOwnReveal then [ctrl] else []
-    let bottom := revealers.filterMap fun player =>
-      ((s.zone (.player player .deck)).head?).map fun id =>
-        Frame.run player src false [] [.may (.prim (.putChosenDeckCardsOnBottom .controller [id])) .nop]
-    let repeats := match award with
-      | .repeatAfterBottom rewards =>
-        let bottomBoth := [ctrl, opposing].flatMap fun player =>
-          ((s.zone (.player player .deck)).head?).toList.map fun id =>
-            Effect.prim (.putChosenDeckCardsOnBottom (.seated player) [id])
-        let next := Effect.prim (.clash (.seated opposing) (.winBoth winner rewards))
-        [.run ctrl src false [] (bottomBoth ++ [next])]
-      | _ => []
-    (first.toList ++ second.toList ++ [.clashed ctrl opposing winner] ++ winningCard.toList,
-      continuation ++ bottom ++ repeats)
+    let reveals := if alreadyRevealed then [] else first.toList ++ second.toList
+    let failed := (rotateTurnOrderFrom s.turnOrder (s.active.getD ctrl)).filter fun player =>
+      (player == ctrl || player == opposing) && winner != some player
+    if let some chooser := failed.find? (offersClashReplacement s) then
+      let retry := Effect.prim (.clash (.seated opposing) award mayBottomOwnReveal)
+      let continueClash := Effect.prim (.clash (.seated opposing) award mayBottomOwnReveal true)
+      let bottom := [ctrl, opposing].flatMap fun player =>
+        ((s.zone (.player player .deck)).head?).toList.map fun id =>
+          Effect.prim (.putChosenDeckCardsOnBottom (.seated player) [id])
+      let paid := match bottom with
+        | [] => retry
+        | [one] => .seqL [one, retry]
+        | cards => Effect.chooseOneL (cards.map (fun card => .seqL [card, retry])) (.seated chooser)
+      let offer := Effect.destroyPermanentChoice (.seated chooser) { goldObject := true } true paid continueClash
+      (insertUnique chooser s.failedClashThisTurn, reveals, [.run ctrl src false [] [offer]])
+    else
+      let history := failed.foldl (fun seen player => insertUnique player seen) s.failedClashThisTurn
+      let otherHero := fun player => if player == ctrl then opposing else ctrl
+      let continuation := winner.toList.flatMap fun player =>
+        let (resolver, effects) : PlayerId × List Effect := match award with
+          | .winnerToken token => (ctrl, [.prim (.createToken (.seated player) token 1)])
+          | .loserDiscards => (player, [.prim (.discardChoice (.seated (otherHero player)) .any (.const 1))])
+          | .destroyLosersAura =>
+            (player, [.destroyPermanentChoice .controller { subtypes := [.aura] } false .nop .nop
+              (some (.seated (otherHero player)))])
+          | .destroyLosersDeckTop =>
+            (player, [.destroyDeckTop (.seated (otherHero player)) .any .nop])
+          | .winnerDamageAndEachMayBottom amount =>
+            (player, [.prim (.dealDamage .generic (.seated (otherHero player)) (.const (Int.ofNat amount)))])
+          | .loserEquipmentCounterOrLife subtype =>
+            let loser := otherHero player
+            let gear := (s.equippedCardIds loser).filter fun id =>
+              (s.obj? id).any (!·.faceDown) &&
+                (s.characteristics id).any (fun card => card.controller == loser && card.subtypes.contains subtype)
+            let options := gear.map fun id =>
+              Effect.prim (.addCounter (.declared id) .minusOneDefense (.const 1))
+            let penalty := match options with
+              | [] => .prim (.loseLife .controller (.const 1))
+              | [only] => only
+              | _ => .chooseOneL options
+            (loser, [penalty])
+          | .sourceDefenseOnWin amount =>
+            (ctrl, if player == ctrl then [.grant .self_ (.addDefense (.const amount)) .thisTurn] else [])
+          | .grindstone =>
+            (ctrl, if player == ctrl then [.prim (.destroyCards (.seated opposing) (.deckTop 1))]
+              else [.prim (.addCounter .self_ .minusOnePower (.const 1))])
+          | .repeatAfterBottom _ => (ctrl, [])
+          | .winBoth earlier rewards =>
+            (ctrl, if earlier == some player then rewards.map (fun token => .prim (.createToken (.seated player) token 1))
+              else [])
+        if effects.isEmpty then [] else [Frame.run resolver src false [] effects]
+      let winningCard := winner.bind fun player =>
+        ((s.zone (.player player .deck)).head?).map (.clashWonWith player (otherHero player))
+      let revealers := match award with
+        | .winnerDamageAndEachMayBottom _ =>
+          (rotateTurnOrderFrom s.turnOrder (s.active.getD ctrl)).filter (fun player => player == ctrl || player == opposing)
+        | _ => if mayBottomOwnReveal then [ctrl] else []
+      let bottom := revealers.filterMap fun player =>
+        ((s.zone (.player player .deck)).head?).map fun id =>
+          Frame.run player src false [] [.may (.prim (.putChosenDeckCardsOnBottom .controller [id])) .nop]
+      let repeats := match award with
+        | .repeatAfterBottom rewards =>
+          let bottomBoth := [ctrl, opposing].flatMap fun player =>
+            ((s.zone (.player player .deck)).head?).toList.map fun id =>
+              Effect.prim (.putChosenDeckCardsOnBottom (.seated player) [id])
+          let next := Effect.prim (.clash (.seated opposing) (.winBoth winner rewards))
+          [.run ctrl src false [] (bottomBoth ++ [next])]
+        | _ => []
+      (history, reveals ++ [.clashed ctrl opposing winner] ++ winningCard.toList,
+        continuation ++ bottom ++ repeats)
 
 /-- Prepare an arsenal placement using the instructed hand filter. -/
 def handArsenalFrames (s : GameState) (player : PlayerId) (source : ObjId)
@@ -7096,14 +7122,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         let choices := awards ++ awarded.map (chooser, ·)
         Effect.prim (.chooseOpposingTokensStep tokens createUnchosen rest choices)
       (s, [], [.chooseModal ctrl src false env effects (some chooser)])
-  | .clash opposing award mayBottom =>
+  | .clash opposing award mayBottom alreadyRevealed =>
     let opponent := match opposing with
       | .defendingHero =>
         (s.combat.bind fun chain => chain.links.find? fun (link : ChainLink) =>
           link.targetsHero && (link.attack == some src || link.attackSource == some src)).map ChainLink.defender
       | _ => some (evalPlayerRef s ctrl opposing)
-    let resolution := (opponent.map (fun player => clashResolution s ctrl player src award mayBottom)).getD ([], [])
-    (s, resolution.1, resolution.2)
+    let (failed, events, frames) :=
+      Option.getD (opponent.map (fun player => clashResolution s ctrl player src award mayBottom alreadyRevealed))
+        (s.failedClashThisTurn, [], [])
+    ({ s with failedClashThisTurn := failed }, events, frames)
   | .destroySelfAtEndPhase =>
     let delayed : DelayedTrigger := {
       id := s.nextTimestamp, controller := ctrl, source := src
@@ -9786,7 +9814,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | eachHeroCreatesToken _ | chooseTokenRepeatedly _ _
   | ampAmount _ _ | chooseTokenToCreate _ _ | retrieveWeapon _ _ _
   | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
-  | banishTopDeckForEachHero _ | createTokensForHeroes _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ _ =>
+  | clash _ _ _ _ =>
+    exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+      List.Perm.refl _, rfl, rfl⟩
+  | banishTopDeckForEachHero _ | createTokensForHeroes _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | destroySelfAtEndPhase | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
@@ -11527,7 +11558,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | eachHeroCreatesToken _ | chooseTokenRepeatedly _ _
   | chooseTokenToCreate _ _ | retrieveWeapon _ _ _ | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | closeCombatChain | banishTopDeckForEachHero _ | createTokensForHeroes _ _
-  | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ _ =>
+  | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ _ _ =>
     exact ⟨rfl, rfl, id⟩
   | lifeGainEffect instruction =>
     cases instruction with

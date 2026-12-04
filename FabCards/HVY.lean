@@ -1144,9 +1144,21 @@ def HVY_254 : CardDef :=
     .static_ none .self_ (.firstNamedAttackCardGoAgain "Herald" .yellow),
     .static_ none .self_ (.firstAttackSubtypeGoAgain .angel .yellow) ] with status := .full }
 
+/-- Both Victors draw on their first Gold from their own effect and may replace a failed Clash. -/
+def victorGoldmane (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onFirstGoldFromOwnEffect false none none { body := .prim (.draw .controller (.const 1)) },
+    .static_ none .self_ .goldToRepeatFirstFailedClash ] none
+
+/-- Victor Goldmane, High and Mighty. -/
+def HVY_047 : CardDef := { victorGoldmane HVY_047_meta with status := .full }
+
+/-- Victor Goldmane. -/
+def HVY_048 : CardDef := { victorGoldmane HVY_048_meta with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  HVY_061_R, HVY_254, HVY_090, HVY_091, HVY_099,
+  HVY_047, HVY_048, HVY_061_R, HVY_254, HVY_090, HVY_091, HVY_099,
   HVY_102_Y,
   HVY_012_Y, HVY_059_Y, HVY_105_Y, HVY_208_R, HVY_245, HVY_246_B, HVY_248_B, HVY_249_R, HVY_250_B, HVY_251_R,
   HVY_001, HVY_002, HVY_014_R, HVY_016_R,

@@ -404,6 +404,8 @@ inductive Trigger where
   | onPlayAttackAction
   /-- This hero creates the indicated token. -/
   | onCreateToken (card : CardId)
+  /-- The controller creates their first Gold token of the turn from an effect they control. -/
+  | onFirstGoldFromOwnEffect
   /-- When the first action card of its kind (attack or non-attack) is played from banishment. -/
   | onFirstActionOfKindPlayedFromBanishment
   /-- The controller pays to play any card from their banished zone. -/
@@ -2184,6 +2186,7 @@ inductive Prim where
   | finishCure (scope : CureScope) (award : CureAward) (selected : List ObjId)
   /-- Reveal both decks' top cards and apply an award to the decided heroes (CR 8.5.45). -/
   | clash (opposing : PlayerRef) (award : ClashAward) (mayBottomOwnReveal : Bool := false)
+      (alreadyRevealed : Bool := false)
   /-- Put a matching hand card into arsenal if any such card is available. -/
   | putRequiredHandArsenal (player : PlayerRef) (filter : CardFilter) (powerBonus : Option Int := none)
       (faceDown : Bool := false)
@@ -2734,6 +2737,8 @@ inductive ContinuousMod where
   | playArsenalAsInstantOffTurn (filter : CardFilter)
   /-- Put this card in the arena when it would enter a hero's soul. -/
   | enterArenaInsteadOfSoul
+  /-- On the first would-be clash loss, the hero may pay Gold and replace its outcome. -/
+  | goldToRepeatFirstFailedClash
   /-- Grant Go Again to the next non-attack action the affected player plays. -/
   | nextNonAttackActionGoAgain
   /-- Give Go Again to the next action card or activated action paid by this player. -/
