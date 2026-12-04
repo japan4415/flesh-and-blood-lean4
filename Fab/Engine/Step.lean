@@ -136,6 +136,18 @@ def recordCombatStatGain (before after : GameState) (events : List Event) : Game
   let defenders := if resets then after.defendedThisTurn else
     ((after.combat.bind CombatChain.activeLink?).map (·.defending)).getD [] |>.foldl
       (fun seen id => insertUnique id seen) after.defendedThisTurn
+  let defendedColors := if resets then after.defendedCardColorsThisTurn else
+    let newDefenders := ((after.combat.bind CombatChain.activeLink?).map fun link =>
+      let previous := ((before.combat.bind CombatChain.activeLink?).filter (·.linkId == link.linkId))
+        |>.map (·.defending) |>.getD []
+      link.defending.filter (!previous.contains ·)).getD []
+    newDefenders.foldl (fun colors id =>
+      match after.characteristics id with
+      | some card =>
+        if (after.obj? id).any (fun object => !object.faceDown && object.kind.isCard) then
+          card.color.elim colors (fun color => insertUnique (card.controller, color) colors)
+        else colors
+      | none => colors) after.defendedCardColorsThisTurn
   let banishedSupertypes := if resets then after.banishedCardSupertypesThisTurn else
     events.foldl (fun history event => match event with
       | .banished owner card false banisher =>
@@ -149,6 +161,7 @@ def recordCombatStatGain (before after : GameState) (events : List Event) : Game
   { after with
     combatStatGainedThisTurn := gains, weaponsGainedGoAgainThisTurn := weaponGains
     defendedThisTurn := defenders
+    defendedCardColorsThisTurn := defendedColors
     banishedCardSupertypesThisTurn := banishedSupertypes
     pending := flushQueuedBeforePriority after queued
     pendingTriggers := queued.pendingTriggers

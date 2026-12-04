@@ -570,6 +570,8 @@ structure BoardSnapshot where
   attackKeywordsThisTurn : List (PlayerId × KeywordInst) := []
   /-- The attacked hero for every actual hero-targeted attack during this turn. -/
   attackRecipientsThisTurn : List PlayerId := []
+  /-- The first attack object that targeted each hero after a successful declaration this turn. -/
+  firstAttacksTargetingThisTurn : List (PlayerId × ObjId) := []
   /-- Attacker and recipient of every attack targeting a hero this turn. -/
   heroAttacksThisTurn : List (PlayerId × PlayerId) := []
   /-- Controllers whose weapons have entered the combat chain this turn. -/
@@ -580,6 +582,8 @@ structure BoardSnapshot where
   attackCardDefendersThisTurn : List PlayerId := []
   /-- Exact objects which defended on a combat chain this turn. -/
   defendedThisTurn : List ObjId := []
+  /-- The controller and public color of each kind of card used to defend this turn. -/
+  defendedCardColorsThisTurn : List (PlayerId × ColorStrip) := []
   /-- Attack objects whose Fragment effect resolved during this turn. -/
   attacksFragmentedThisTurn : List ObjId := []
   /-- Saved private cards to place in the starting graveyards once decks are shuffled. -/
@@ -806,6 +810,8 @@ structure GameState where
   attackKeywordsThisTurn : List (PlayerId × KeywordInst) := []
   /-- The attacked hero for every actual hero-targeted attack during this turn. -/
   attackRecipientsThisTurn : List PlayerId := []
+  /-- The first attack object that targeted each hero after a successful declaration this turn. -/
+  firstAttacksTargetingThisTurn : List (PlayerId × ObjId) := []
   /-- Attacker and recipient of every attack targeting a hero this turn. -/
   heroAttacksThisTurn : List (PlayerId × PlayerId) := []
   /-- Controllers whose weapons have entered the combat chain this turn. -/
@@ -816,6 +822,8 @@ structure GameState where
   attackCardDefendersThisTurn : List PlayerId := []
   /-- Exact objects which defended on a combat chain this turn. -/
   defendedThisTurn : List ObjId := []
+  /-- The controller and public color of each kind of card used to defend this turn. -/
+  defendedCardColorsThisTurn : List (PlayerId × ColorStrip) := []
   /-- Attack objects whose Fragment effect resolved during this turn. -/
   attacksFragmentedThisTurn : List ObjId := []
   /-- Private cards to place in the starting graveyards once decks are shuffled. -/
@@ -1499,11 +1507,13 @@ def snapshot (s : GameState) : BoardSnapshot :=
     attackSupertypesThisTurn := s.attackSupertypesThisTurn
     attackKeywordsThisTurn := s.attackKeywordsThisTurn
     attackRecipientsThisTurn := s.attackRecipientsThisTurn
+    firstAttacksTargetingThisTurn := s.firstAttacksTargetingThisTurn
     heroAttacksThisTurn := s.heroAttacksThisTurn
     weaponAttackersThisTurn := s.weaponAttackersThisTurn
     attackCardAttackersThisTurn := s.attackCardAttackersThisTurn
     attackCardDefendersThisTurn := s.attackCardDefendersThisTurn
     defendedThisTurn := s.defendedThisTurn
+    defendedCardColorsThisTurn := s.defendedCardColorsThisTurn
     attacksFragmentedThisTurn := s.attacksFragmentedThisTurn
     startingGraveyardCards := s.startingGraveyardCards
     unopenedBoosters := s.unopenedBoosters
@@ -1610,11 +1620,13 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     attackSupertypesThisTurn := snap.attackSupertypesThisTurn
     attackKeywordsThisTurn := snap.attackKeywordsThisTurn
     attackRecipientsThisTurn := snap.attackRecipientsThisTurn
+    firstAttacksTargetingThisTurn := snap.firstAttacksTargetingThisTurn
     heroAttacksThisTurn := snap.heroAttacksThisTurn
     weaponAttackersThisTurn := snap.weaponAttackersThisTurn
     attackCardAttackersThisTurn := snap.attackCardAttackersThisTurn
     attackCardDefendersThisTurn := snap.attackCardDefendersThisTurn
     defendedThisTurn := snap.defendedThisTurn
+    defendedCardColorsThisTurn := snap.defendedCardColorsThisTurn
     attacksFragmentedThisTurn := snap.attacksFragmentedThisTurn
     startingGraveyardCards := snap.startingGraveyardCards
     unopenedBoosters := snap.unopenedBoosters
@@ -1923,6 +1935,31 @@ def installedOwnedCardEffects (s : GameState) (owner : PlayerId) (id : ObjId) : 
             op := .addPower amount, duration := .whileSourceInArena }
       | _ => none
 
+/-- Remember the first attack declared against a hero, including any attack stopped on the stack. -/
+def firstAttackTargetsIncluding (s : GameState) (hero : PlayerId) (attack : ObjId) : List (PlayerId × ObjId) :=
+  if (s.firstAttacksTargetingThisTurn.lookup hero).isSome then s.firstAttacksTargetingThisTurn else
+    (hero, attack) :: s.firstAttacksTargetingThisTurn
+
+/-- Apply a live continuous effect to the exact attack that first targeted the source's controller. -/
+def firstTargetedAttackPowerEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
+  let defenders := s.firstAttacksTargetingThisTurn.filterMap fun (hero, attack) =>
+    if attack == id then some hero else none
+  if defenders.isEmpty then [] else
+  ((installedArenaZones s).flatMap s.zone).flatMap fun source =>
+    (installedStaticModifiers s source).filterMap fun
+      | (controller, timestamp, .self_, .firstAttackTargetingControllerPower amount) =>
+        if defenders.contains controller then
+          some {
+            id := 0
+            source := source
+            controller := controller
+            timestamp := timestamp
+            target := .obj id
+            op := .addPower amount
+            duration := .whileSourceInArena }
+        else none
+      | _ => none
+
 /-- Collect live static combat modifications from arena sources (CR 6.2.3, 6.3.2). -/
 def arenaCombatEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
   let arena := (activationArenaZones s).flatMap s.zone
@@ -1935,7 +1972,7 @@ def arenaCombatEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
   let effects := arena.flatMap (s.arenaCombatSourceEffects defending participating ·) ++
     arsenals.flatMap (s.arenaCombatSourceEffects defending participating · true) ++
     s.defendingAgainstPowerEffects id ++ s.controlledAttackDefenderEffects arena id ++
-    s.auraWeaponEffects id ++ firstPlayedAttackPowerEffects s id
+    s.auraWeaponEffects id ++ firstPlayedAttackPowerEffects s id ++ firstTargetedAttackPowerEffects s id
   if effects.isEmpty then [] else
   let nextId := s.activeEffects.foldl (fun n effect => max n (effect.id + 1)) 0
   effects.zipIdx.map fun (effect, i) => { effect with id := nextId + i }

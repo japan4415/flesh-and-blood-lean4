@@ -14,6 +14,21 @@ namespace FabCards.MST
 
 open Fab FabCards.MST.Meta
 
+/-- Mistcloak Gully weakens the first incoming attack and checks all three blue-card activities. -/
+def MST_000 : CardDef :=
+  let base := { MST_000_meta with front := { MST_000_meta.front with cost := some {} } }
+  let pitched := Condition.pitchedMatchingThisTurn { color := some .blue }
+  let played := Condition.playedColorThisTurn .blue
+  let defended := Condition.defendedColorThisTurn .blue
+  let allBlue := Condition.and_ pitched (.and_ played defended)
+  let anyBlue := Condition.or_ pitched (.or_ played defended)
+  { WTR.draftCard base [
+      .static_ none .self_ (.firstAttackTargetingControllerPower (-1)),
+      .triggered .onEachEndPhase false none none {
+        body := .ifThen allBlue (.prim .transcendSelf)
+          (.ifThen anyBlue .nop (.prim (.destroy .self_))) } ]
+    with status := .full }
+
 /-- Tide has two additional power after its controller has transcended this turn. -/
 def MST_082_B : CardDef := { WTR.draftCard MST_082_B_meta [
     .static_ (some .transcendedThisTurn) .self_ (.addPower (.const 2))] with status := .full }
@@ -1269,6 +1284,7 @@ def MST_103_B : CardDef :=
 
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
+  MST_000,
   MST_004, MST_009_R, MST_017_R, MST_018_Y, MST_019_B, MST_025, MST_026, MST_027, MST_051_R, MST_052_B, MST_103_B, MST_105_R, MST_130, MST_131_R, MST_133_Y, MST_162_Y, MST_238, MST_077_B, MST_079_B, MST_190, MST_155_R, MST_156_Y, MST_157_B,
   MST_048, MST_066, MST_075_B, MST_160, MST_163_B, MST_191_B,
   MST_104_B, MST_109_R, MST_110_Y, MST_111_B, MST_115_R, MST_116_Y, MST_117_B,

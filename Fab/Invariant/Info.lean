@@ -299,6 +299,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   attackCardDefendersThisTurn : s1.attackCardDefendersThisTurn = s2.attackCardDefendersThisTurn
   /-- The same public objects defended this turn. -/
   defendedThisTurn : s1.defendedThisTurn = s2.defendedThisTurn
+  /-- The public defense colors seen so far. -/
+  defendedCardColorsThisTurn : s1.defendedCardColorsThisTurn = s2.defendedCardColorsThisTurn
   /-- Same public attacks that actually Fragmented during the turn. -/
   attacksFragmentedThisTurn : s1.attacksFragmentedThisTurn = s2.attacksFragmentedThisTurn
   /-- Same optional reveal requirement for each declared layer. -/
@@ -441,6 +443,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   tookActionThisTurn : s1.tookActionThisTurn = s2.tookActionThisTurn
   /-- The number of attacks aimed at each hero depends only on public declarations. -/
   attackRecipientsThisTurn : s1.attackRecipientsThisTurn = s2.attackRecipientsThisTurn
+  /-- The public identity of the first attack targeting each hero. -/
+  firstAttacksTargetingThisTurn : s1.firstAttacksTargetingThisTurn = s2.firstAttacksTargetingThisTurn
   /-- Public attacker and target history survives closure of the combat chain. -/
   heroAttacksThisTurn : s1.heroAttacksThisTurn = s2.heroAttacksThisTurn
   /-- Pitched card faces have already been made public. -/
@@ -866,9 +870,12 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     have hfirst : s1.firstPlayedAttackPowerEffects id = s2.firstPlayedAttackPowerEffects id := by
       simp only [GameState.firstPlayedAttackPowerEffects, h.cardPlaysThisTurn,
         h.installedArenaContents_eq, h.installedStaticModifiers_eq]
+    have hincoming : s1.firstTargetedAttackPowerEffects id = s2.firstTargetedAttackPowerEffects id := by
+      simp only [GameState.firstTargetedAttackPowerEffects, h.firstAttacksTargetingThisTurn,
+        h.installedArenaContents_eq, h.installedStaticModifiers_eq]
     unfold GameState.arenaCombatEffects
     simp only [hgroup, h.arenaContents_eq, h.combat, h.visibleZones .combatChain rfl,
-      h.visibleZones .stack rfl, h.copiableObjectFace_eq, harsenal, hpower, h.activeEffects, haura, hfirst]
+      h.visibleZones .stack rfl, h.copiableObjectFace_eq, harsenal, hpower, h.activeEffects, haura, hfirst, hincoming]
     simp only [hsource]
   have hphase : s1.hasActionPhaseEffect = s2.hasActionPhaseEffect := by
     funext player op
@@ -2229,7 +2236,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       cannonActivatedThisTurn := rfl, weaponActivatedThisTurn := rfl, stoleGoldThisTurn := rfl,
       weaponSourcesAttackedThisTurn := rfl, weaponsGainedGoAgainThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
-      defendedThisTurn := rfl, attacksFragmentedThisTurn := rfl,
+      defendedThisTurn := rfl, defendedCardColorsThisTurn := rfl, attacksFragmentedThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, weaponHitSubtypesThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
       lifeLostThisTurn := rfl, nonArcaneDamageThisTurn := rfl, combatDamageDealersThisTurn := rfl,
@@ -2242,7 +2249,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       illusionistAttackDestroyedByPhantasmThisTurn := rfl,
       tookActionThisTurn := rfl,
-      discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, heroAttacksThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
+      discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, firstAttacksTargetingThisTurn := rfl, heroAttacksThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
       cardPlaysThisTurn := rfl,
       supertypesPlayedThisTurn := rfl,
@@ -2362,7 +2369,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       cannonActivatedThisTurn := rfl, weaponActivatedThisTurn := rfl, stoleGoldThisTurn := rfl,
       weaponSourcesAttackedThisTurn := rfl, weaponsGainedGoAgainThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
-      defendedThisTurn := rfl, attacksFragmentedThisTurn := rfl,
+      defendedThisTurn := rfl, defendedCardColorsThisTurn := rfl, attacksFragmentedThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, weaponHitSubtypesThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
       lifeLostThisTurn := rfl, nonArcaneDamageThisTurn := rfl, combatDamageDealersThisTurn := rfl,
@@ -2375,7 +2382,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       illusionistAttackDestroyedByPhantasmThisTurn := rfl,
       tookActionThisTurn := rfl,
-      discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, heroAttacksThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
+      discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, firstAttacksTargetingThisTurn := rfl, heroAttacksThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
       cardPlaysThisTurn := rfl,
       supertypesPlayedThisTurn := rfl,

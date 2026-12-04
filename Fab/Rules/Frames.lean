@@ -5465,6 +5465,11 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     | _ => none
   let isAction := proxySource.isSome || card.any (fun c => c.front.hasType .action)
   let isAttack := proxySource.isSome || card.any (fun c => c.front.hasSubtype .attack)
+  let firstAttacks := if !isAttack then s.firstAttacksTargetingThisTurn else
+    match attackRecipientForPayment? s p layerId with
+    | some (.hero hero) => s.firstAttackTargetsIncluding hero layerId
+    | _ => s.firstAttacksTargetingThisTurn
+  let s := { s with firstAttacksTargetingThisTurn := firstAttacks }
   let s := recordChainLinkCardSupertypes s p tags (isCard && !isAttack)
   let hasBoostGoAgain := boostPaid.getD false && layerCanGainGoAgain s layerId p
   let nonAttack := card.any (fun c => c.front.hasType .action && !c.front.hasSubtype .attack)
@@ -9733,11 +9738,13 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       attackSupertypesThisTurn := []
       attackKeywordsThisTurn := []
       attackRecipientsThisTurn := []
+      firstAttacksTargetingThisTurn := []
       heroAttacksThisTurn := []
       weaponAttackersThisTurn := []
       attackCardAttackersThisTurn := []
       attackCardDefendersThisTurn := []
       defendedThisTurn := []
+      defendedCardColorsThisTurn := []
       attacksFragmentedThisTurn := []
       triggeredThisTurn := [] }
     let draws := endPhaseDrawFrames s2 tp
