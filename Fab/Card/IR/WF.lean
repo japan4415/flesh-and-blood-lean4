@@ -374,6 +374,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .loadArrowWithBonus _ => true
   | .destroy o => o.wfBool numSlots env
   | .discardHand p _ | .deckTopToGraveyard p _ _ => p.wfBool numSlots
+  | .payCounterMaintenance (.destroyControlled _ _ selected) => selected.isEmpty
   | .payCounterMaintenance _ => true
   | .addCounterToControlledPermanent _ _ _ _ _ player _ _ => player.wfBool numSlots
   | .galvanize _ | .revealTopAndRecoverSameColorItem => true
@@ -590,7 +591,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addDefenseWhileDefending _ | .addDefensePerControlledTokenWhileDefending _ => true
   | .addIntellect _ => true
   | .setBaseIntellect value => value.wfBool numSlots env hasX
-  | .modifyCost _ | .modifyCostPerOpposingHero _ | .discountFirstNamedWeaponAttack _ _ | .addPowerPerOpposingHero _ | .attackAnyOpposingHero
+  | .skipEndPhaseUntapWhileTapped | .modifyCost _ | .modifyCostPerOpposingHero _ | .discountFirstNamedWeaponAttack _ _ | .addPowerPerOpposingHero _ | .attackAnyOpposingHero
   | .attackAnyOpposingHeroOrAlly
   | .playMatchingFromBanished _ | .lookAtOwnDeckTop | .playDeckTopAsInstant _ _ | .countsAsEquippedEvos _
   | .addPaymentCost _ | .addOpposingPaymentCost _
@@ -642,7 +643,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
       (match cond with | none => true | some c => c.wfBool slots) &&
       body.wfBool slots env hasX
   | .modifyMatchingDefendersDefense _ _ | .modifyMatchingDefendersDefenseAtPower _ _ _
-  | .modifyMatchingDefendersPower _ _ | .modifyOpposingCombatPower _ _
+  | .modifyMatchingDefendersPower _ _ | .modifyCombatParticipantPower _ _ _
   | .grantSpellvoid _ | .modifyControlledAttackDefenders _ _ _ | .wardByCounter _ | .wardByPitchCount _ _ | .wardWithCounter _ _ _ | .wardByTurn _ _
   | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _
   | .loseOwnedBaseProperty _ | .loseOwnedNames

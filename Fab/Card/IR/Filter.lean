@@ -544,6 +544,8 @@ inductive Condition where
   | sourceAttackAboveDoubleBase
   /-- The source is a defending object on the open combat chain (CR 7.0.5). -/
   | sourceDefending
+  /-- The public effect source is currently tapped. -/
+  | sourceTapped
   /-- The controller dealt or received positive physical damage this turn. -/
   | involvedInPhysicalDamageThisTurn
   /-- A card in the controller's pitch zone has more power than the source's base power. -/

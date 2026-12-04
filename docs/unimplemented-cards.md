@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **201 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **198 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -217,7 +217,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_239` | PEN239 | Stormweaver's Aegis | `todo` |
 | `PEN_252` | PEN252 | Dynastic Diadem | `todo` |
 | `PEN_253` | PEN253 | Smoldering Scales | `todo` |
-| `PEN_275` | PEN275 | Havoc Wrap | `todo` |
 | `PEN_276` | PEN276 | Topsy Turvy | `todo` |
 | `PEN_300` | PEN300 | Line Crossers | `todo` |
 | `PEN_314` | PEN314 | Helm of Safe Haven | `todo` |
@@ -236,11 +235,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_143_R` | PEN143 | Mist Hunter | `todo` |
 | `PEN_157_Y` | PEN157 | Bubba-Lubba, Run Aground | `todo` |
 | `PEN_169_R` | PEN169 | Cheating Scoundrel | `todo` |
-| `PEN_177_Y` | PEN177 | Herald of Victoria | `todo` |
 | `PEN_189_B` | PEN189 | Pound of Flesh | `todo` |
 | `PEN_218_R` | PEN218 | Doubling Season | `todo` |
 | `PEN_225_B` | PEN225 | Monolith of Galcia | `todo` |
-| `PEN_249_R` | PEN249 | Haboob | `todo` |
 | `PEN_251_R` | PEN251 | Smoldering Steel | `todo` |
 | `PEN_298_Y` | PEN298 | Walk in My Shoes | `todo` |
 

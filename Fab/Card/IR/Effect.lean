@@ -1602,6 +1602,8 @@ inductive CounterMaintenance where
   | channel (supertype : Supertype)
   /-- Banish one matching card from the controller's graveyard per counter. -/
   | graveyard (counter : CounterKind) (filter : CardFilter)
+  /-- Destroy one matching controlled permanent per counter, or destroy the source. -/
+  | destroyControlled (counter : CounterKind) (filter : CardFilter) (selected : List ObjId := [])
 deriving DecidableEq, Repr
 
 /-- Who is frozen and whose next turn ends the freeze. -/
@@ -2723,7 +2725,7 @@ inductive ContinuousMod where
   /-- Change the power of matching cards while they defend this attack. -/
   | modifyMatchingDefendersPower (filter : CardFilter) (delta : Int)
   /-- Change matching opposing cards' power while they are attacking or defending. -/
-  | modifyOpposingCombatPower (filter : CardFilter) (delta : Int)
+  | modifyCombatParticipantPower (filter : CardFilter) (delta : Int) (opponentsOnly : Bool := true)
   /-- Static defense bonus that applies only while the affected card is defending (CR 7.3). -/
   | addDefenseWhileDefending (delta : Int)
   /-- Controlled equipment skips Temper and Battleworn for attacks at or below this power. -/
@@ -2746,6 +2748,8 @@ inductive ContinuousMod where
   | setBaseIntellect (value : NumExpr)
   /-- Modify resource cost `{r}` by `delta` (negative reduces, positive increases; Seismic Surge, Cartilage Crush). -/
   | modifyCost (delta : Int)
+  /-- The source remains tapped during its controller's end-phase untap. -/
+  | skipEndPhaseUntapWhileTapped
   /-- Adjust the cost of matching plays or attack activations per living opposing hero. -/
   | modifyCostPerOpposingHero (delta : Int)
   /-- Reduce the resource cost to activate the first weapon attack with this name each turn. -/
