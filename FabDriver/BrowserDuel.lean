@@ -178,6 +178,10 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
     let detail := match s.pending with
       | .chooseOptionalPlayCost _ _ _ _ _ (.permanentsInsteadOfResources _ filter count _) :: _ =>
         if yes then toString count ++ " × " ++ String.intercalate " / " filter.nameIn else ""
+      | .chooseOptionalPlayCost _ _ _ _ _ (.destroyPermanents filter count) :: _ =>
+        let name := if filter.goldObject then "ゴールド"
+          else if filter.nameIn.isEmpty then "パーマネント" else String.intercalate " / " filter.nameIn
+        if yes then name ++ " " ++ toString count ++ "枚を破壊" else ""
       | _ => ""
     (if yes then "yes" else "no", none, detail)
   | .pickVariableResources x => ("resources", none, (x.map toString).getD "-")

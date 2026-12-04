@@ -2262,6 +2262,11 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
   | .anotherWeaponGainedGoAgain =>
     ((activationArenaZones s).flatMap s.zone).contains id && s.anotherWeaponGainedGoAgain base.controller id
   | .additionalCostPaid => s.additionalCostPaidForCard id
+  | .defendingHeroControlsPermanent filter =>
+    (s.combat.bind (·.links.find? (fun link => link.attack == some id))).any fun link =>
+      link.targetsHero &&
+        (if filter == CardFilter.gold then s.controlledGoldCount link.defender
+         else s.visibleControlledPermanentCount link.defender filter) > 0
   | .xValueAtLeast minimum =>
     (s.zone .stack).contains id &&
       ((s.layerMeta.get? id.n).bind (·.variableResources)).any (fun amount => minimum ≤ amount)
@@ -2438,6 +2443,8 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (condition, EffectOp.addDefense amount)
     | .static_ (some .additionalCostPaid) .self_ (.grantKeyword keyword) =>
       some (Condition.additionalCostPaid, EffectOp.grantKeyword keyword)
+    | .static_ (some condition@(.defendingHeroControlsPermanent _)) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some condition@(.xValueAtLeast _)) .self_ (.grantKeyword keyword) =>
       some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .additionalCostPaid) .self_ (.addPower (.const amount)) =>

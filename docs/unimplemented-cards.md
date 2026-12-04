@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **314 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **312 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -90,7 +90,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_047` | HVY047 | Victor Goldmane, High and Mighty | `todo` |
 | `HVY_048` | HVY048 | Victor Goldmane | `todo` |
 | `HVY_053` | HVY053 | Gauntlets of Iron Will | `todo` |
-| `HVY_059_Y` | HVY059 | The Golden Son | `todo` |
 | `HVY_061_R` | HVY061 | Trounce | `todo` |
 | `HVY_090` | HVY090 | Kassai of the Golden Sand | `todo` |
 | `HVY_091` | HVY091 | Kassai | `todo` |
@@ -102,7 +101,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_200` | HVY200 | Embrace Adversity | `todo` |
 | `HVY_201` | HVY201 | Overcome Adversity | `todo` |
 | `HVY_207_B` | HVY207 | Nasty Surprise | `todo` |
-| `HVY_208_R` | HVY208 | Pay Up | `todo` |
 | `HVY_209_B` | HVY209 | Ripple Away | `todo` |
 | `HVY_245` | HVY245 | Graven Call | `todo` |
 | `HVY_246_B` | HVY246 | Coercive Tendency | `todo` |

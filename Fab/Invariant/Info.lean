@@ -653,15 +653,19 @@ theorem HiddenEquiv.cardDef_face {p : PlayerId} {s1 s2 : GameState} (h : HiddenE
     rw [ho, h.copiableObjectFace_eq, h.propertyStaticFace_eq, h.withOwnedHeroClasses_eq,
       h.withPublicFaceUpTalents_eq, h.withOwnedBasePropertyLoss_eq, h.withModularSubtype_eq]
 
+private theorem HiddenEquiv.controlledGoldCount_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.controlledGoldCount = s2.controlledGoldCount := by
+  funext owner
+  have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
+  have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp only [GameState.obj?, h.objects])
+  unfold GameState.controlledGoldCount
+  rw [h.arenaContents_eq, hobj, hfaces, h.activeEffects]
+
 private theorem HiddenEquiv.lessGoldThanOpponent_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.lessGoldThanOpponent = s2.lessGoldThanOpponent := by
   funext player
-  have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
-  have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp only [GameState.obj?, h.objects])
-  have counts (owner : PlayerId) : s1.controlledGoldCount owner = s2.controlledGoldCount owner := by
-    unfold GameState.controlledGoldCount
-    rw [h.arenaContents_eq, hobj, hfaces, h.activeEffects]
-  simp only [GameState.lessGoldThanOpponent, h.playerCount, counts, GameState.lifeOf, h.heroLife] <;> rfl
+  simp only [GameState.lessGoldThanOpponent, h.playerCount, h.controlledGoldCount_eq,
+    GameState.lifeOf, h.heroLife] <;> rfl
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `loadoutEquipDest? s p id`. -/
 theorem HiddenEquiv.loadoutEquipDest {p : PlayerId} {s1 s2 : GameState} (h : HiddenEquiv p s1 s2)
@@ -925,7 +929,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
       funext condition
       simp only [GameState.conditionalSelfStaticApplies, GameState.defendsAttackActionCost,
         GameState.createdCardThisTurn, h.cards,
-        h.lessGoldThanOpponent_eq,
+        h.lessGoldThanOpponent_eq, h.controlledGoldCount_eq,
         hcontrolled, hnamed, h.controlledChainLinkCount_eq, h.publicBanishedSupertypeCount_eq,
         h.additionalCostPaidForCard, h.declaredPlayX, hinfected, h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat,
         h.nonAttackActionsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.itemsDestroyedThisTurn,

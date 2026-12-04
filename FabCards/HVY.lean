@@ -1037,9 +1037,27 @@ def HVY_251_R : CardDef :=
           (some 1) .arena true none (maxCost := some .xValue)) })
     with status := .full }
 
+/-- The Golden Son gains power and Overpower for paid Gold, and rewards a clash win. -/
+def HVY_059_Y : CardDef :=
+  let gold : CardFilter := CardFilter.gold
+  { WTR.draftCard HVY_059_Y_meta [
+    .static_ (some .additionalCostPaid) .self_ (.addPower (.const 3)),
+    .static_ (some .additionalCostPaid) .self_ (.grantKeyword .overpower),
+    .triggered .onWinClashRevealing false none none { body := .prim (.createToken .controller DYN.DYN_243.id 1) } ]
+    (some { extraCosts := [{ cost := .destroyPermanent gold 1, optional := true }] })
+    with status := .full }
+
+/-- Pay Up has Overpower against a Gold holder and takes a Gold token or deals damage on hit. -/
+def HVY_208_R : CardDef :=
+  { WTR.draftCard HVY_208_R_meta [
+    .static_ (some (.defendingHeroControlsPermanent CardFilter.gold)) .self_ (.grantKeyword .overpower),
+    .triggered .onHitHero false none none {
+      body := .prim (.permanentControl (.stealGold .defendingHero (damageIfUnchanged := 1))) } ]
+    with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  HVY_105_Y, HVY_250_B, HVY_251_R,
+  HVY_059_Y, HVY_105_Y, HVY_208_R, HVY_250_B, HVY_251_R,
   HVY_001, HVY_002, HVY_014_R, HVY_016_R,
   HVY_060_B, HVY_212_Y, HVY_252_B, HVY_253_Y,
   HVY_058_R, HVY_104_R, HVY_213_R, HVY_214_Y, HVY_215_B,

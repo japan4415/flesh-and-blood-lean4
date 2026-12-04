@@ -5569,15 +5569,17 @@ def preparePermanentControl (s : GameState) (ctrl : PlayerId) (src : ObjId)
       else modes (candidates.map fun id =>
         effect (.transfer (.seated giving) (.seated receiving) filter drawIfUnchanged (some id)))
     | some id => select giving receiving candidates id [] fallback (receiving == ctrl)
-  | .stealGold previous createIfUnchanged chosen =>
+  | .stealGold previous createIfUnchanged chosen damageIfUnchanged =>
     let giving := evalPlayerRef s ctrl previous
     let candidates := transferCandidates s giving ctrl gold
-    let fallback := createIfUnchanged.toList.map fun token =>
-      run [.prim (.createToken .controller token 1)]
+    let fallback := (createIfUnchanged.toList.map fun token => run [.prim (.createToken .controller token 1)]) ++
+      (if damageIfUnchanged == 0 || !(livingPlayers s).contains giving then [] else
+        [run [.prim (.dealDamage .physical (.seated giving) (.const (Int.ofNat damageIfUnchanged)))]])
     match chosen with
     | none =>
       if candidates.isEmpty then .proceed fallback
-      else modes (candidates.map fun id => effect (.stealGold (.seated giving) createIfUnchanged (some id)))
+      else modes (candidates.map fun id =>
+        effect (.stealGold (.seated giving) createIfUnchanged (some id) damageIfUnchanged))
     | some id => select giving ctrl candidates id [] fallback true
   | .giveGold recipient chosen =>
     let others := (livingPlayers s).filter (· != ctrl)

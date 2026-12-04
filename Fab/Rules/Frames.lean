@@ -898,6 +898,13 @@ def variablePermanentDestructionCost? (card : CardDef) : Option CardFilter :=
     some filter
   | _ => none
 
+/-- A supported optional destruction payment, selected before ordinary resources are paid. -/
+def optionalPermanentPlayCost? (card : CardDef) : Option (CardFilter × Nat) :=
+  match card.front.playEffect with
+  | some { extraCosts := [{ cost := .destroyPermanent filter (count + 1), optional := true, cond := none }], .. } =>
+    some (filter, count + 1)
+  | _ => none
+
 /-- A supported mandatory payment that destroys a number of matching controlled permanents. -/
 def singlePermanentPlayCost? (card : CardDef) (declaredX : Nat := 0) : Option (CardFilter × Nat) :=
   match card.front.playEffect with
@@ -1708,6 +1715,10 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
       (s.objectFace? id).any (cardFaceMatches filter) &&
         cost.resources + cost.chi ≤ potentialResourceEnergy s p (some id)
     if eligible then .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.banishFromHand filter)
+    else .playPayCost p layerId fromArsenal modeIdx cost
+  | some { extraCosts := [{ cost := .destroyPermanent filter (count + 1), optional := true, cond := none }], .. } =>
+    if count + 1 ≤ (permanentDestructionChoices s p filter).length then
+      .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.destroyPermanents filter (count + 1))
     else .playPayCost p layerId fromArsenal modeIdx cost
   | some { extraCosts := [{ cost := .destroyPermanent filter (count + 1), optional := false, cond := none }], .. } =>
     let candidates := permanentDestructionChoices s p filter
@@ -3452,8 +3463,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.permanentControl (.transfer previous next filter draw chosen)) =>
     let bind (player : PlayerRef) := if player == .defendingHero then PlayerRef.seated p else player
     .prim (.transferPermanent (bind previous) (bind next) filter draw chosen)
-  | .prim (.permanentControl (.stealGold .defendingHero fallback chosen)) =>
-    .prim (.permanentControl (.stealGold (.seated p) fallback chosen))
+  | .prim (.permanentControl (.stealGold .defendingHero fallback chosen damage)) =>
+    .prim (.permanentControl (.stealGold (.seated p) fallback chosen damage))
   | .prim (.permanentControl (.demandGold .defendingHero damage remaining chosen)) =>
     .prim (.permanentControl (.demandGold (.seated p) damage remaining chosen))
   | .prim (.lookAtPrivateEquipmentOrArsenal .defendingHero) =>
@@ -4948,8 +4959,9 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         ({ trigger with effect := effect.getD .nop }, once)
       | .prim (.permanentControl (.transfer .attackingHero next filter draw chosen)), some attack =>
         ({ trigger with effect := .prim (.transferPermanent (.seated attack.attacker) next filter draw chosen) }, once)
-      | .prim (.permanentControl (.stealGold .attackingHero fallback chosen)), some attack =>
-        ({ trigger with effect := .prim (.permanentControl (.stealGold (.seated attack.attacker) fallback chosen)) }, once)
+      | .prim (.permanentControl (.stealGold .attackingHero fallback chosen damage)), some attack =>
+        ({ trigger with effect := .prim (.permanentControl
+            (.stealGold (.seated attack.attacker) fallback chosen damage)) }, once)
       | .prim (.clash .attackingHero award mayBottom), some attack =>
         ({ trigger with effect := .prim (.clash (.seated attack.attacker) award mayBottom) }, once)
       | .prim (.addCounterToControlledPermanent filter kind amount stack optional .attackingHero every maximum), some attack =>
@@ -8159,7 +8171,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
                 actionPoints := cost.actionPoints }
           | none => { cost with resources := cost.resources + n }
         | .boost _ | .charge | .revealFromHand _ | .revealHandPower _ _ | .fusion _ | .discardFromHand _ | .banishFromHand _
-        | .putHandCardOnDeckTop => cost
+        | .putHandCardOnDeckTop | .destroyPermanents _ _ => cost
         | .handCardInsteadOfResources adjusted | .banishHandInsteadOfResources adjusted | .runeGate adjusted
         | .permanentsInsteadOfResources adjusted _ _ _ _ | .waiveBanishedResources adjusted
         | .discardInsteadOfResources adjusted _ =>
@@ -8175,6 +8187,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           { info with optionalDiscardCost := if accept then some filter else none }
         | .banishFromHand filter => { info with optionalBanishCost := if accept then some filter else none }
         | .putHandCardOnDeckTop => { info with payTopDeckAdditionalCost := accept }
+        | .destroyPermanents _ _ => info
         | .fusion requirement => { info with fusionRequirement := if accept then some requirement else none }
         | .handCardInsteadOfResources _ => { info with payHandCardInsteadOfResources := accept }
         | .banishHandInsteadOfResources _ => { info with payHandBanishInsteadOfResources := accept }
@@ -8199,6 +8212,11 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
             .choosePermanentCost p layerId fromArsenal modeIdx total count
               (permanentDestructionChoices recorded p filter) []
           else permanentResourcePaymentFrame p layerId fromArsenal modeIdx cost adjusted discardAlternative remaining
+        | .destroyPermanents filter count =>
+          if accept then
+            .choosePermanentCost p layerId fromArsenal modeIdx total count
+              (permanentDestructionChoices recorded p filter) []
+          else .playPayCost p layerId fromArsenal modeIdx total
         | .boost (remaining + 2) =>
           .chooseOptionalPlayCost p layerId fromArsenal modeIdx total (.boost (remaining + 1))
         | .boost _ => cardPaymentFrame recorded p layerId fromArsenal modeIdx total (offerBoost := false)
@@ -8579,7 +8597,8 @@ def paySelectedPlayPermanents (s : GameState) (p : PlayerId) (layerId : ObjId)
     Option (GameState × List Event) := do
   let card ← s.cardDefOf? layerId
   let alternative := (s.layerMeta.get? layerId.n).bind (·.permanentResourceAlternative)
-  let (filter, count) ← alternative.or (singlePermanentPlayCost? card (s.declaredCardX layerId))
+  let (filter, count) ← alternative.or
+    ((singlePermanentPlayCost? card (s.declaredCardX layerId)).or (optionalPermanentPlayCost? card))
   let (destroyed, events) ← destroySelectedCostPermanents s p filter count selected
     (allowReplaced := alternative.isSome)
   let prior := destroyed.layerMeta.getD layerId.n { controller := p }

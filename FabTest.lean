@@ -748,3 +748,4 @@ import FabTest.Singularity
 import FabTest.Protect
 import FabTest.VambraceOfDetermination
 import FabTest.HeavyHittersVariableCards
+import FabTest.HeavyHittersGoldCards
