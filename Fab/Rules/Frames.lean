@@ -592,16 +592,26 @@ def banishedPlayDiscount (s : GameState) (p : PlayerId) (id : ObjId) : Nat :=
 
 /-- Whether this effect applies to the player's next matching action card (CR 8.1.1d). -/
 def ContinuousEffect.appliesNextInstant (effect : ContinuousEffect) (p : PlayerId) (face : CardFace)
-    (arsenalCard : Option ObjId := none) (activeLink : Option LinkId := none) : Bool :=
+    (arsenalCard : Option ObjId := none) (activeLink : Option LinkId := none) (consume : Bool := false) : Bool :=
   let affected := match effect.target with
     | .player player => player == p
     | .playTrackedCard card => effect.controller == p && arsenalCard == some card
     | _ => false
-  affected && !effect.waitsForNextTurn && face.hasType .action &&
+  affected && !effect.waitsForNextTurn &&
     match effect.op with
-    | .nextCardAsInstant filter _ link =>
-      (link.isNone || activeLink == link) && cardFaceMatches filter face
+    | .nextCardAsInstant filter _ link drawOnUse =>
+      (face.hasType .action || (consume && drawOnUse)) &&
+        (link.isNone || activeLink == link) && cardFaceMatches filter face
     | _ => false
+
+/-- Among eligible timing permissions, select one that rewards the explicit announcement at instant speed. -/
+def rewardedInstantPermission? (s : GameState) (p : PlayerId) (card : ObjId) (face : CardFace) : Option Nat :=
+  let arsenal := if s.locate card == some (.player p .arsenal) && (s.obj? card).any (!·.faceDown)
+    then some card else none
+  let link := (s.combat.bind CombatChain.activeLink?).map (·.linkId)
+  (s.activeEffects.find? fun effect =>
+    (match effect.op with | .nextCardAsInstant _ _ _ true => true | _ => false) &&
+      effect.appliesNextInstant p face arsenal link).map (·.id)
 
 /-- Targets printed on the card or selected play-time mode (CR 5.1.4a). -/
 def cardPlayTargets (card : CardDef) (modeIdx : Option Nat) : List TargetSpec :=
@@ -5340,6 +5350,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       fromArsenal := fromArsenal
       fromHand := (s.layerMeta.get? layerId.n).any (·.fromHand)
       playedAsInstant := (s.layerMeta.get? layerId.n).any (·.playedAsInstant)
+      instantTimingGrant := (s.layerMeta.get? layerId.n).bind (·.instantTimingGrant)
       faceUpFromArsenal := (s.layerMeta.get? layerId.n).any (·.faceUpFromArsenal)
       fromBanished := (s.layerMeta.get? layerId.n).any (·.fromBanished)
       fromGraveyard
@@ -5408,9 +5419,9 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     (s.combat.bind CombatChain.activeLink?).map (·.linkId) else none
   let remainingEffects := remainingEffects.filterMap fun effect =>
     if card.any (fun c => effect.appliesNextInstant p c.front
-        (if fromArsenal then some layerId else none) instantTimingLink) then
+        (if fromArsenal then some layerId else none) instantTimingLink (consume := true)) then
       match effect.op with
-      | .nextCardAsInstant _ (bonus + 1) _ =>
+      | .nextCardAsInstant _ (bonus + 1) _ _ =>
         if dealsArcane then
           some { effect with target := .obj layerId, op := .addArcaneDamageFromSource (bonus + 1) }
         else none
@@ -5487,10 +5498,19 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       ((withEffects.characteristics layerId).bind (·.power)).map (· + updatedInfo.attackPowerBonus)
   let attackTargetTriggers := if isAttack then
     (attackRecipientForPayment? s p layerId).toList.flatMap (arenaOpponentAttackTriggers s p) else []
+  let timingDraw := updatedInfo.instantTimingGrant.toList.flatMap fun grantId =>
+    (s.activeEffects.find? (·.id == grantId)).toList.filterMap fun effect =>
+      match effect.op with
+      | .nextCardAsInstant _ _ _ true =>
+        some ({
+          id := 0, source := effect.source, controller := p
+          sourceLki := captureLki s effect.source p
+          effect := .prim (.draw .controller (.const 1)) : PendingTrigger }, false)
+      | _ => none
   let queued := queueCardTriggers s
     (newTriggers.map (·, false) ++ attackTargetTriggers ++
       installedCardPlayTriggers s layerId p dealsArcane current.supertypesPlayedThisTurn playedPower ++ delayed ++
-      reactionTriggers ++ opposingAttackReactionTriggers s p attackReaction ++ costTriggers ++ fusionTriggers)
+      reactionTriggers ++ opposingAttackReactionTriggers s p attackReaction ++ costTriggers ++ fusionTriggers ++ timingDraw)
   let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
   let color := (s.obj? layerId).bind fun obj =>
     if obj.kind.isCard then (s.objectFace? layerId).bind (·.color) else none
@@ -7757,6 +7777,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
             (fromBanished := fromBanished) (source := some id)
         | none => {}
       let instantSpeed := asInstant || canPlayFromBanished s p id true
+      let timingGrant := if asInstant then selected.bind fun card =>
+        rewardedInstantPermission? s p id card.front else none
       let timed (value : AssetCost) : AssetCost :=
         if instantSpeed then { value with actionPoints := 0 } else value
       let canGate := canRuneGate s p id
@@ -7789,6 +7811,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
             fromGraveyard
             fromHand
             playedAsInstant := instantSpeed
+            instantTimingGrant := timingGrant
             faceUpFromArsenal
             banishedResourceDiscount := if mustGate || useWaiver then 0 else discount
             waivesBaseResources := useWaiver

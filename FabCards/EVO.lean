@@ -1123,9 +1123,23 @@ def EVO_028_B : CardDef :=
 def EVO_029_B : CardDef :=
   { evoSteelSoul EVO_029_B_meta .legs (.prim (.gainAP .controller (.const 1))) with status := .full }
 
+/-- The Teklovossen heroes play banished Evos and can pay to play their next Evo at instant speed. -/
+def teklovossenHero (base : CardDef) : CardDef :=
+  let evos : CardFilter := { subtypes := [.evo] }
+  WTR.draftCard base [
+    .static_ none .self_ (.playMatchingFromBanished evos),
+    .activated .instant true { resources := 3 } [] none false {
+      body := .grant (.player .controller) (.nextCardAsInstant evos (drawOnUse := true)) .thisTurn } ]
+
+/-- Teklovossen, Esteemed Magnate, the adult hero. -/
+def EVO_007 : CardDef := { teklovossenHero EVO_007_meta with status := .full }
+
+/-- Teklovossen, the young hero. -/
+def EVO_008 : CardDef := { teklovossenHero EVO_008_meta with status := .full }
+
 /-- Behavior overrides for the generated EVO metadata. -/
 def overrides : List CardDef := [
-  EVO_011,
+  EVO_007, EVO_008, EVO_011,
   EVO_026_B, EVO_027_B, EVO_028_B, EVO_029_B,
   EVO_030_R, EVO_031_R, EVO_032_R, EVO_033_R,
   EVO_245_R,

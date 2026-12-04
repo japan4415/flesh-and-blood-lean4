@@ -127,6 +127,8 @@ structure LayerInfo where
   fromHand : Bool := false
   /-- Whether this card was played using instant timing and paid no action point. -/
   playedAsInstant : Bool := false
+  /-- Timing permission chosen during announcement, for effects that reward using it. -/
+  instantTimingGrant : Option Nat := none
   /-- The card was face up just before it was announced from arsenal. -/
   faceUpFromArsenal : Bool := false
   /-- Whether the card was announced from a public banished zone (CR 5.1.1a). -/
