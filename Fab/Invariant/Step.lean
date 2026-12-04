@@ -3856,7 +3856,10 @@ theorem microStep_isSome {s : GameState} {f : Frame} {rest : List Frame}
   | playPayCost _ _ _ _ _ =>
     dsimp only
     repeat' first | rfl | split
-  | arcaneDamage _ _ _ _ _ | payRandomDiscard _ _ _ _ _ | payRandomBanish _ _ _ _ _ _ | payEffectResources _ => rfl
+  | arcaneDamage _ _ _ _ _ | payRandomDiscard _ _ _ _ _ | payEffectResources _ => rfl
+  | payRandomBanish _ _ _ _ _ _ =>
+    dsimp only
+    split <;> rfl
   | resolveStack =>
     dsimp only
     split
