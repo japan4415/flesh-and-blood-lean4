@@ -486,8 +486,8 @@ theorem progress_m4_decisions {s : GameState} (hres : s.result = none) :
     (∀ p lid fa mi cost extra rest,
       s.pending = .chooseOptionalPlayCost p lid fa mi cost extra :: rest →
       ∃ a ∈ legalActions s, a.kind ≠ .concede) ∧
-    (∀ p lid fa mi cost limit optional rest,
-      s.pending = .chooseVariableResources p lid fa mi cost limit optional :: rest →
+    (∀ p lid fa mi cost limit optional allowed rest,
+      s.pending = .chooseVariableResources p lid fa mi cost limit optional allowed :: rest →
       ∃ a ∈ legalActions s, a.kind ≠ .concede) ∧
     (∀ p lid fa mi cost count candidates selected rest,
       s.pending = .choosePermanentCost p lid fa mi cost count candidates selected :: rest →
@@ -524,10 +524,10 @@ theorem progress_m4_decisions {s : GameState} (hres : s.result = none) :
     refine ⟨⟨.player p, .pickMay false⟩, ?_, by simp⟩
     rw [legalActions_iff]
     exact ⟨⟨hres, Or.inl (by simp [LegalFrame, hp])⟩, rfl⟩
-  · intro p lid fa mi cost limit optional rest hp
-    refine ⟨⟨.player p, .pickVariableResources (some 0)⟩, ?_, by simp⟩
+  · intro p lid fa mi cost limit optional allowed rest hp
+    refine ⟨⟨.player p, .cancelPlay⟩, ?_, by simp⟩
     rw [legalActions_iff]
-    exact ⟨⟨hres, Or.inl (by simp [LegalFrame, hp, validVariableResources])⟩, rfl⟩
+    exact ⟨⟨hres, Or.inl (by simp [LegalFrame, hp])⟩, rfl⟩
   · intro p lid fa mi cost count candidates selected rest hp
     refine ⟨⟨.player p, .cancelPlay⟩, ?_, by simp⟩
     rw [legalActions_iff]

@@ -746,6 +746,10 @@ def publicObjectThenHero (targets : List TargetSpec) : Bool :=
   | [first, second] => isPublicCardTarget first.kind && second == { kind := .hero }
   | _ => false
 
+/-- Read the resource cost of a public target, preserving an absent cost. -/
+def objectTargetResourceCost (s : GameState) (target : ObjId) : Option Nat :=
+  (s.characteristics target).bind (·.cost.map AssetCost.resources)
+
 /-- Options for the next public object target in a play declaration. -/
 def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
     (modeIdx : Option Nat) : Option (List ObjId) := do
@@ -762,7 +766,10 @@ def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
     | [spec] => some spec
     | [spec, _] => if publicObjectThenHero targets then some spec else none
     | _ => none
-  (publicCardTargetChoices s p spec).orElse fun _ => cardPlayLivingChoices s p card modeIdx
+  let candidates := (publicCardTargetChoices s p spec).orElse fun _ => cardPlayLivingChoices s p card modeIdx
+  if card.front.playEffect.any (·.requiresExactXObjectCost) then
+    candidates.map (·.filter (fun target => (objectTargetResourceCost s target).isSome))
+  else candidates
 
 /-- A printed mode must allow a legal declaration of its public object targets. -/
 def cardModeHasObjectTargets (s : GameState) (p : PlayerId) (card : CardDef) (index : Nat) : Bool :=
@@ -1644,7 +1651,19 @@ def cardPlayTargetFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromAr
   | none => pay
   | some card =>
     let targets := cardPlayTargets card modeIdx
-    if let some spec := heroAndLivingPlaySpec? targets then
+    if card.front.playEffect.any (·.requiresExactXObjectCost) then
+      let candidates := (cardPlayObjectChoices s p card modeIdx).getD []
+      let info := s.layerMeta.getD layerId.n { controller := p }
+      match info.variableResources with
+      | none =>
+        let xLimit := if info.waivesBaseResources then 0 else
+          printedXLimit s p card info.banishedResourceDiscount info.fromBanished (some layerId)
+        let allowed := (candidates.filterMap (objectTargetResourceCost s)).eraseDups
+        .chooseVariableResources p layerId fromArsenal modeIdx cost xLimit false (some allowed)
+      | some x =>
+        .choosePlayObject p layerId fromArsenal modeIdx cost
+          (candidates.filter (fun target => objectTargetResourceCost s target == some x))
+    else if let some spec := heroAndLivingPlaySpec? targets then
       match (s.layerMeta.get? layerId.n).bind (·.heroTarget) with
       | none => .choosePlayHero p layerId fromArsenal modeIdx cost
       | some owner =>
@@ -1877,7 +1896,9 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
       bindCombatCardTargets [validate first info.playObjectTarget, validate second info.secondPlayObjectTarget]
         (first.kind == .attackOnChainOrQueue || second.kind == .attackOnChainOrQueue) effect
     else if let some target := info.playObjectTarget then
-      let valid := (cardPlayObjectChoices s info.controller card info.modeIdx).any (·.contains target)
+      let valid := (cardPlayObjectChoices s info.controller card info.modeIdx).any (·.contains target) &&
+        (!card.front.playEffect.any (·.requiresExactXObjectCost) ||
+          info.variableResources.any (fun x => objectTargetResourceCost s target == some x))
       let targetsAttack := targets.any (·.kind == .attackOnChainOrQueue)
       if !valid && card.front.playEffect.any (·.requiresValidObjectTarget) then .nop
       else if targets.any (isPublicCardTarget ∘ TargetSpec.kind) then
@@ -7786,9 +7807,9 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       none
   | .chooseOptionalPlayCost p _ _ _ _ _ :: rest, .player q, .cancelPlay =>
     if p = q then some (rollbackPlay s rest, []) else none
-  | .chooseVariableResources p layerId fromArsenal modeIdx cost limit optional :: rest, .player q,
+  | .chooseVariableResources p layerId fromArsenal modeIdx cost limit optional allowed :: rest, .player q,
       .pickVariableResources amount =>
-    if p = q ∧ validVariableResources limit optional amount = true then
+    if p = q ∧ validVariableResources limit optional amount allowed = true then
       let info := s.layerMeta.getD layerId.n { controller := p }
       let total := match amount, s.cardDefOf? layerId with
         | some x, some card =>
@@ -7800,10 +7821,11 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let chosen := { s with
         layerMeta := s.layerMeta.insert layerId.n { info with variableResources := amount } }
       let next := if optional then .playPayCost p layerId fromArsenal modeIdx total
+        else if allowed.isSome then cardPlayTargetFrame chosen p layerId fromArsenal modeIdx total
         else cardPaymentFrame chosen p layerId fromArsenal modeIdx total
       some ({ chosen with pending := next :: rest }, [])
     else none
-  | .chooseVariableResources p _ _ _ _ _ _ :: rest, .player q, .cancelPlay =>
+  | .chooseVariableResources p _ _ _ _ _ _ _ :: rest, .player q, .cancelPlay =>
     if p = q then some (rollbackPlay s rest, []) else none
   | .choosePermanentCost p layerId fromArsenal modeIdx cost remaining candidates selected :: rest,
       .player q, .pickObjectTarget picked =>

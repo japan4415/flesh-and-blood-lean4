@@ -2716,13 +2716,13 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
       cases actor <;> cases kind <;> simp [Actor.isPlayer, eq_comm]
       rename_i choice
       cases choice <;> simp
-    | chooseVariableResources p _ _ _ _ limit optional =>
+    | chooseVariableResources p _ _ _ _ limit optional allowed =>
       cases optional <;> cases actor <;> cases kind <;> simp [Actor.isPlayer]
       all_goals
         first
         | exact eq_comm
         | rename_i amount
-          cases amount <;> simp [validVariableResources, Nat.lt_succ_iff] <;> grind
+          cases amount <;> simp [validVariableResources, Nat.lt_succ_iff, List.mem_filter] <;> grind
     | choosePermanentCost p _ _ _ _ _ candidates _ =>
       cases actor <;> cases kind <;> simp [Actor.isPlayer, eq_comm, and_comm]
       constructor
@@ -3325,7 +3325,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
       split <;> simp_all
     | chooseOptionalPlayCost p _ _ _ _ _ =>
       cases actor <;> cases kind <;> simp_all
-    | chooseVariableResources p _ _ _ _ _ _ =>
+    | chooseVariableResources p _ _ _ _ _ _ _ =>
       cases actor <;> cases kind <;> simp at hlf ⊢
       all_goals first | exact hlf.symm | obtain ⟨rfl, h⟩ := hlf; simp [h]
     | choosePermanentCost p _ _ _ _ _ _ _ =>

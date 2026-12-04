@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **400 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **399 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -409,7 +409,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_249_R` | PEN249 | Haboob | `todo` |
 | `PEN_251_R` | PEN251 | Smoldering Steel | `todo` |
 | `PEN_298_Y` | PEN298 | Walk in My Shoes | `todo` |
-| `PEN_327_B` | PEN327 | Ransack and Raze | `todo` |
 
 ## OMN
 

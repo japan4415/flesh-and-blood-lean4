@@ -222,6 +222,14 @@ def PEN_263_B : CardDef :=
         { targets := [ward], body := counter 0 },
         { targets := [blue, ward], body := .seqL [counter 0, counter 1, search] }] }) with status := .full }
 
+/-- Ransack and Raze targets a landmark of cost X and creates X Gold independently. -/
+def PEN_327_B : CardDef :=
+  { WTR.draftCard PEN_327_B_meta [] (some {
+      targets := [{ kind := .anyPermanent, filter := { subtypes := [.landmark] } }]
+      requiresExactXObjectCost := true
+      body := .seqL [.prim (.destroy (.slot 0)), .prim (.createTokenAmount .controller DYN.DYN_243.id .xValue)] })
+    with status := .full }
+
 /-- Destructive Tendencies removes all counters from the declared item and aura tokens. -/
 def PEN_328_B : CardDef :=
   let item : TargetSpec := { kind := .anyPermanent, filter := { types := [.token], subtypes := [.item] } }
@@ -1735,7 +1743,7 @@ def penCards : List CardDef :=
   PEN_243_R, PEN_244_Y, PEN_245_B,
     PEN_026_R, PEN_027_Y, PEN_028_B, PEN_246_R, PEN_248_B,
     PEN_272_B, PEN_274_B,
-    PEN_322_B, PEN_323_B, PEN_324_R, PEN_325_R, PEN_326_R, PEN_328_B, PEN_329_B, PEN_330_B,
+    PEN_322_B, PEN_323_B, PEN_324_R, PEN_325_R, PEN_326_R, PEN_327_B, PEN_328_B, PEN_329_B, PEN_330_B,
     PEN_254_R, PEN_159_R, PEN_160_Y, PEN_161_B,
     PEN_331_R, PEN_332_Y, PEN_333_B,
     PEN_005, PEN_016, PEN_075_R, PEN_076_Y, PEN_077_B, PEN_093, PEN_110,
