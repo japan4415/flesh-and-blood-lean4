@@ -11723,6 +11723,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .addPowerAgainstMarkedHero amount => some (.addPowerAgainstMarkedHero amount)
       | .nextPlayedCardSupertype supertype => some (.nextPlayedCardSupertype supertype)
       | .playedCardEntryCounter kind => some (.playedCardEntryCounter kind)
+      | .grantTappedAllyAttack filter cost goAgain => some (.grantTappedAllyAttack filter cost goAgain)
       | .addSupertype supertype =>
         match scope with
         | .nextAttack _ => some (.addSupertype supertype)
@@ -11861,6 +11862,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           | some (ObjectKind.attackProxy weapon _) => .obj weapon
           | _ => .objects []
         | .player player, .addCostRes _
+        | .player player, .grantTappedAllyAttack _ _ _
         | .player player, .discountPlayAttackingInfectedHero _ _
         | .player player, .discountNextAttackTargetingHeroName _ _
         | .player player, .onlyPlayFromArsenal | .player player, .onlyPlayWithSupertype _

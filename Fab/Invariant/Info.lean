@@ -1725,7 +1725,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   have habilities (id : ObjId) : printedAndGrantedActivations s1 id = printedAndGrantedActivations s2 id := by
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
-    simp only [printedAndGrantedActivations, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+    simp only [printedAndGrantedActivations, h.arenaContents_eq, hobj, hface, h.characteristics_eq, h.activeEffects]
   have hoptions (id : ObjId) : activationOptions s1 id = activationOptions s2 id := by
     simp only [activationOptions, habilities, h.characteristics_eq, h.activeEffects]
   have hsubcards (source : ObjId) :

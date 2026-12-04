@@ -5866,7 +5866,16 @@ def printedAndGrantedActivations (s : GameState) (target : ObjId) : List Ability
     let effective := { face with
       types := ally.types, subtypes := ally.subtypes, supertypes := ally.supertypes
       name := ally.name, keywords := ally.keywords, power := ally.power }
-    printed ++ (arena.eraseDups.flatMap fun source =>
+    let granted : List Ability := s.activeEffects.filterMap fun effect =>
+      if effect.target != .player ally.controller || effect.waitsForNextTurn then none else
+      match effect.op with
+      | .grantTappedAllyAttack filter cost goAgain =>
+        if cardFaceMatches filter effective then
+          some (.activated .action false { actionPoints := 1, resources := cost }
+            [{ cost := .tapSource }] none goAgain { body := .prim .allyAttack })
+        else none
+      | _ => none
+    let installed : List Ability := arena.eraseDups.flatMap fun source =>
       if !(s.obj? source).any (fun object => !object.faceDown) ||
           !(s.characteristics source).any (fun chars => chars.controller == ally.controller && !chars.abilitiesLost)
       then []
@@ -5875,7 +5884,8 @@ def printedAndGrantedActivations (s : GameState) (target : ObjId) : List Ability
           if cardFaceMatches filter effective then
             some (.activated .action true { actionPoints := 1, resources := cost } [] none false { body := .prim .allyAttack })
           else none
-        | _ => none)
+        | _ => none
+    printed ++ installed ++ granted
   | _, _ => printed
 
 /-- One offered ability indexed against either an individual-use or a shared-use bow grant. -/
