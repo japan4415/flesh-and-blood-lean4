@@ -35,6 +35,8 @@ inductive Event where
   | revealed (player : PlayerId) (obj : ObjId) (card : CardId)
   /-- A player publicly declared a card name (CR 8.5.21). -/
   | namedCard (player : PlayerId) (name : String)
+  /-- A previously secret number was made public by the resolving effect. -/
+  | revealedNumber (player : PlayerId) (number : Nat)
   /-- Contents of a revealed outside-game booster. This is informational (CR 1.9.1a). -/
   | boosterOpened (player : PlayerId) (cards : List CardId)
   /-- Public counts of the cards put on the top and bottom by Opt (CR 8.5.22). -/

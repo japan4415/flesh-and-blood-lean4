@@ -1681,6 +1681,9 @@ inductive HeroGroupEffect where
   | defeatHero (player : PlayerRef)
   /-- Each controlled Dagger deals damage to this hero; destroy them after all damage. -/
   | controlledDaggersHitHero (recipient : PlayerRef)
+  /-- Each hero secretly chooses a number; the unique highest choice loses life and may find a card. -/
+  | secretNumberDeckSearch (maximum : Nat) (remaining : Option (List PlayerId) := none)
+      (chosen : List (PlayerId × Nat) := [])
 deriving DecidableEq, Repr
 
 /-- Where the equipped weapon comes from and whether the choice costs resources. -/

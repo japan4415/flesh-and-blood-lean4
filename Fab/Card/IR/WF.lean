@@ -170,6 +170,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .createTokensForHeroes _ (.randomForOpponents otherTokens) => !otherTokens.isEmpty
   | .banishTopDeckForEachHero _ | .createTokensForHeroes _ _ | .cure _ _ => true
   | .heroGroup (.defeatHero player) | .heroGroup (.controlledDaggersHitHero player) => player.wfBool numSlots
+  | .heroGroup (.secretNumberDeckSearch maximum none []) => decide (0 < maximum)
+  | .heroGroup (.secretNumberDeckSearch _ _ _) => false
   | .heroGroup _ | .eachHeroCreatesToken _
   | .bottomGraveyardCardForEachOtherHero _ => true
   | .banishAllDefendingCards _ link _ => link.isNone

@@ -1419,9 +1419,14 @@ def HNT_014_Y : CardDef :=
       body := .ifThen (.targetAttackAttacksMarkedHero (.slot 0)) (.seqL [boost 3, banish]) (boost 2) }) with
     status := .full }
 
+/-- Spur Locked reveals simultaneous secret choices and rewards the unique highest choice. -/
+def HNT_255_B : CardDef :=
+  { WTR.draftCard HNT_255_B_meta [] (some {
+      body := .prim (.heroGroup (.secretNumberDeckSearch 6)) }) with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
-  HNT_014_Y,
+  HNT_014_Y, HNT_255_B,
   HNT_057_R,
   HNT_030_R, HNT_031_R,
   HNT_056,
