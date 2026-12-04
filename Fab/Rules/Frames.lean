@@ -7526,8 +7526,10 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     selected.head?.toList.map fun id => Frame.run p ⟨0⟩ false [] [.prim (.discardInspectedCard owner id draw)]
   let distribution := (search.bind (·.counterDistribution)).toList.flatMap fun placement =>
     selected.reverse.eraseDups.map fun id =>
-      let change := if placement.clearAll then Prim.removeAllCounters (.declared id) (some placement.kind)
-        else .addCounter (.declared id) placement.kind (.const (Int.ofNat (placement.amount * selected.count id)))
+      let change := match placement.transfer with
+        | some (filter, _) => .transferCounters placement.kind (.gatherFrom filter id (selected.count id))
+        | none => if placement.clearAll then Prim.removeAllCounters (.declared id) (some placement.kind)
+          else .addCounter (.declared id) placement.kind (.const (Int.ofNat (placement.amount * selected.count id)))
       Frame.run p placement.source false [] [.prim change]
   let unpaid := search.toList.flatMap fun choice =>
     choice.maintenancePayment.toList.flatMap fun (source, count, origin) =>

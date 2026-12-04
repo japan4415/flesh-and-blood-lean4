@@ -397,6 +397,8 @@ structure CounterDistribution where
   mayRepeat : Bool := true
   /-- Remove all counters of this kind from each selected object. -/
   clearAll : Bool := false
+  /-- Source filter and the available count on each donor when moving counters onto the effect source. -/
+  transfer : Option (CardFilter × List (ObjId × Nat)) := none
 deriving DecidableEq, Repr
 
 /-- Follow-up after the effect's controller privately sees a deck prefix. -/
@@ -587,7 +589,9 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
 /-- Keep only choices that can still satisfy the selection's restrictions. -/
 def shuffleSelectionRemaining (search : Option DeckSearchChoice) (selected candidates : List ObjId)
     (id : ObjId) : List ObjId :=
-  if search.any (fun choice => choice.counterDistribution.any (·.mayRepeat)) then candidates else
+  if let some (_, limits) := (search.bind (·.counterDistribution)).bind (·.transfer) then
+    candidates.filter fun donor => ((limits.lookup donor).getD 0) > (id :: selected).count donor
+  else if search.any (fun choice => choice.counterDistribution.any (·.mayRepeat)) then candidates else
   let groups := (search.map (·.exclusiveGroups)).getD []
   let remaining := candidates.filter fun candidate =>
     candidate != id && !groups.any (fun group => group.contains id && group.contains candidate)

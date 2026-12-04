@@ -1476,6 +1476,16 @@ inductive ArcaneDamageInstruction where
   | livingObjects (amount : Nat) (targets : List ObjId := []) (first : Option ObjId := none)
 deriving DecidableEq, Repr
 
+/-- Choose and transfer counters between the resolving source and another public object. -/
+inductive CounterTransfer where
+  /-- Optionally move a counter from the resolving source to an entering permanent. -/
+  | fromSource (target : Option ObjId := none) (accepted : Bool := false)
+  /-- Choose any number of counters from the controller's matching objects. -/
+  | gather (filter : CardFilter)
+  /-- Transfer the confirmed count from this donor to the source. -/
+  | gatherFrom (filter : CardFilter) (donor : ObjId) (count : Nat)
+deriving DecidableEq, Repr
+
 /-- Reward after the controller successfully chooses and removes counters from a permanent. -/
 inductive CounterRemovalReward where
   /-- Give the controller this many resources. -/
@@ -1959,7 +1969,7 @@ inductive Prim where
   /-- Put up to the given number of matching public, owned cards into the arena together. -/
   | putPublicPermanents (p : PlayerRef) (filter : CardFilter) (limit : Nat) (includeGraveyard : Bool := true)
   /-- Optionally move a counter from the source to the permanent that entered. -/
-  | moveCounterToEnteringPermanent (kind : CounterKind) (target : Option ObjId := none) (accepted : Bool := false)
+  | transferCounters (kind : CounterKind) (transfer : CounterTransfer)
   /-- Put the specific card referenced by a deck-to-banish trigger into the arena. -/
   | installBanishedEventCard (card : Option ObjId := none)
   /-- If the arsenal is empty, optionally put one matching hand card into it face up
@@ -2271,6 +2281,11 @@ abbrev putArsenalOnDeckBottom (p : PlayerRef) : Prim :=
 
 /-- Equip the source card from the controller's graveyard. -/
 abbrev equipSelfFromGraveyard : Prim := .equipFromGraveyard
+
+/-- Describe the optional transfer from the resolving source to a new permanent. -/
+@[match_pattern] abbrev moveCounterToEnteringPermanent (kind : CounterKind)
+    (target : Option ObjId := none) (accepted : Bool := false) : Prim :=
+  .transferCounters kind (.fromSource target accepted)
 
 /-- Describe a visibility change using the shared equipment operation. -/
 @[match_pattern] abbrev equipmentFace (step : EquipmentFaceEffect) : Prim :=
