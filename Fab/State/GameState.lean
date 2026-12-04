@@ -2524,6 +2524,9 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
   | .defendedByCardCountGe minimum =>
     s.combat.any fun chain => chain.links.any fun link =>
       link.attack == some id && minimum ≤ link.defending.countP (s.zone .combatChain).contains
+  | .controlledGoldGe count =>
+    (((activationArenaZones s).flatMap s.zone).contains id || (s.zone .combatChain).contains id) &&
+      decide (count ≤ s.controlledGoldCount base.controller)
   | .controlledPermanentCountGe filter count =>
     decide (count ≤ s.visibleControlledPermanentCount base.controller filter) &&
       ((s.zone .stack).contains id || ((activationArenaZones s).flatMap s.zone).contains id)
@@ -2707,6 +2710,7 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some condition@(.controlledPermanentCountGe _ _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
+    | .static_ (some condition@(.controlledGoldGe _)) .self_ (.addDefense (.const amount))
     | .static_ (some condition@(.handCountEq _)) .self_ (.addDefense (.const amount))
     | .static_ (some condition@(.controlledPermanentCountGe _ _)) .self_ (.addDefense (.const amount)) =>
       some (condition, EffectOp.addDefense amount)

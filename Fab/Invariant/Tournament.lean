@@ -371,14 +371,14 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
         have h := destroySelectedCostPermanents_turn_result paid
         exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
     | finishDestroyPermanentChoice player filter selected _ _ _ =>
-      obtain ⟨ht, hm, hr⟩ := destroyManyObjs_ttr (chosenDestruction s player filter selected) s
+      obtain ⟨ht, hm, hr⟩ := destroyManyObjsByEffect_ttr ctrl (chosenDestruction s player filter selected) s
       exact ⟨ht, hm, fun h => hr.symm.trans h⟩
     | destroyThen object _ =>
-      obtain ⟨ht, hm, hr⟩ := destroyManyObjs_ttr (evalObjRef src object).toList s
+      obtain ⟨ht, hm, hr⟩ := destroyManyObjsByEffect_ttr ctrl (evalObjRef src object).toList s
       exact ⟨ht, hm, fun h => hr.symm.trans h⟩
     | destroyDeckTop player filter _ onlyIfMatching =>
       let top := destructionDeckTop s (evalPlayerRef s ctrl player) filter onlyIfMatching
-      obtain ⟨ht, hm, hr⟩ := destroyManyObjs_ttr top s
+      obtain ⟨ht, hm, hr⟩ := destroyManyObjsByEffect_ttr ctrl top s
       exact ⟨ht, hm, fun h => hr.symm.trans h⟩
     | pitchTopOfHand pref _ _ =>
       have h := pitchSampledHandCard_ttr s (evalPlayerRef s ctrl pref)

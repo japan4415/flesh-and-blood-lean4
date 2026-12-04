@@ -941,12 +941,22 @@ structure SoulEntryReward where
   countsAsCharge : Bool := false
 deriving DecidableEq, Repr
 
+/-- Origin of a draw for effects that replace draws from particular abilities. -/
+inductive DrawSource where
+  /-- A draw that does not come from a tagged activated ability. -/
+  | ordinary
+  /-- The draw on a Gold token's activated ability. -/
+  | goldTokenAbility
+deriving DecidableEq, Repr
+
 /-- A draw instruction while its mandatory replacement effects are being resolved. -/
 structure DrawReplacementRequest where
   /-- Player whose draw is being replaced. -/
   recipient : PlayerId
   /-- Number of cards still requested by the event. -/
   count : Nat
+  /-- The source stays the same after applying a replacement. -/
+  origin : DrawSource := .ordinary
   /-- Replacements already applied to this event. -/
   applied : List ObjId := []
   /-- A replacement selected by the affected player. -/
@@ -1438,6 +1448,8 @@ inductive CardDestruction where
   | deckTop (count : Nat)
   /-- Destroy every controlled permanent that matches the filter. -/
   | permanents (filter : CardFilter)
+  /-- Choose and destroy one matching public permanent controlled by any hero. -/
+  | onePermanent (filter : CardFilter)
   /-- Destroy all matching permanents and strengthen the specified attack per successful destruction. -/
   | permanentsForAttack (filter : CardFilter) (powerPerDestroyed : Nat) (defeatOnMiss : Option PlayerRef)
       (link : Option LinkId := none)
@@ -1721,6 +1733,9 @@ inductive HeroGroupEffect where
   /-- Each hero secretly chooses a number; the unique highest choice loses life and may find a card. -/
   | secretNumberDeckSearch (maximum : Nat) (remaining : Option (List PlayerId) := none)
       (chosen : List (PlayerId × Nat) := [])
+  /-- Each hero banishes from hand in order, then those who did not banish enough power lose life. -/
+  | banishHandForPower (minimum : Int) (remaining : Option (List PlayerId) := none)
+      (loseLife : List PlayerId := []) (selected : Option ObjId := none)
 deriving DecidableEq, Repr
 
 /-- Where the equipped weapon comes from and whether the choice costs resources. -/
@@ -1817,7 +1832,7 @@ inductive Prim where
   /-- Runtime continuation carrying one chosen permanent. -/
   | untapSelected (p : PlayerId) (filter : CardFilter) (selected : ObjId) (remaining : Nat)
   /-- Player `p` draws `n` cards (CR 8.5.7). -/
-  | draw (p : PlayerRef) (n : NumExpr)
+  | draw (p : PlayerRef) (n : NumExpr) (origin : DrawSource := .ordinary)
   /-- Runtime continuation of a draw after a mandatory replacement. -/
   | finishDraw (request : DrawReplacementRequest)
   /-- Draw once when the controller's next attack action card hits during this turn. -/
@@ -2726,6 +2741,8 @@ inductive ContinuousMod where
   | modifyMatchingDefendersPower (filter : CardFilter) (delta : Int)
   /-- Change matching opposing cards' power while they are attacking or defending. -/
   | modifyCombatParticipantPower (filter : CardFilter) (delta : Int) (opponentsOnly : Bool := true)
+  /-- Matching objects controlled by the source's controller survive opponents' destruction effects. -/
+  | protectControlledFromOpposingDestruction (filter : CardFilter)
   /-- Static defense bonus that applies only while the affected card is defending (CR 7.3). -/
   | addDefenseWhileDefending (delta : Int)
   /-- Controlled equipment skips Temper and Battleworn for attacks at or below this power. -/
@@ -2918,6 +2935,8 @@ inductive ContinuousMod where
   | banishInsteadOfActionPhaseDraw
   /-- Replace an action-phase draw event with token creation for the drawing hero. -/
   | createTokensInsteadOfActionPhaseDraw (token : CardId)
+  /-- Replace the next draw from a Gold token's ability this turn with drawing two cards. -/
+  | replaceNextGoldAbilityDraw
   /-- Grant a triggered ability to the affected object(s) (Pummel, Razor Reflex, Whelming Gustwave, Steelblade Supremacy). -/
   | grantTrigger (trigger : Trigger) (cond : Option Condition) (body : Effect) (targets : List TargetSpec := [])
   /-- Change the power of attacks against a hero with the given talent. -/
@@ -3276,8 +3295,8 @@ where
     if index == slot then some (.gainLife (.seated hero) amount) else none
   | .gainAP (.ownerOfSlot index) amount =>
     if index == slot then some (.gainAP (.seated hero) amount) else none
-  | .draw (.ownerOfSlot index) amount =>
-    if index == slot then some (.draw (.seated hero) amount) else none
+  | .draw (.ownerOfSlot index) amount origin =>
+    if index == slot then some (.draw (.seated hero) amount origin) else none
   | .destroyFrozenArsenal (.ownerOfSlot index) =>
     if index == slot then some (.destroyFrozenArsenal (.seated hero)) else none
   | .destroyOneArsenal (.ownerOfSlot index) filter reward =>

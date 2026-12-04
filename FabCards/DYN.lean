@@ -166,7 +166,8 @@ def DYN_241_R : CardDef :=
 /-- Gold is spent before its draw effect resolves. -/
 def DYN_243 : CardDef := { WTR.draftCard DYN_243_meta [
     .activated .action false { actionPoints := 1, resources := 2 }
-      [{ cost := .destroySelf }] none true { body := .prim (.draw .controller (.const 1)) }] with status := .full }
+      [{ cost := .destroySelf }] none true { body := .prim (.draw .controller (.const 1) .goldTokenAbility) }]
+  with status := .full }
 
 /-- Ponder destroys itself and draws a card at the start of its controller's end phase. -/
 def DYN_244 : CardDef := { WTR.draftCard DYN_244_meta [

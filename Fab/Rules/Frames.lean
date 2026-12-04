@@ -3612,7 +3612,7 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .prim (.banishThroughFirstOtherName (.seated p))
   | .prim (.banishNamedDeckTop .defendingHero token name) =>
     .prim (.banishNamedDeckTop (.seated p) token name)
-  | .prim (.draw .defendingHero count) => .prim (.draw (.seated p) count)
+  | .prim (.draw .defendingHero count origin) => .prim (.draw (.seated p) count origin)
   | .prim (.revealHandSubset owner count all (.optionalArcaneFromMatchingCard filter .defendingHero)) =>
     .prim (.revealHandSubset owner count all (.optionalArcaneFromMatchingCard filter (.seated p)))
   | .prim (.heroGroup (.defeatHero .defendingHero)) => .prim (.heroGroup (.defeatHero (.seated p)))
@@ -5214,7 +5214,7 @@ mutual
 
 /-- Capture the attacking hero for a defense effect that can resolve after its link disappears. -/
 def Effect.bindAttackingHero (p : PlayerId) : Effect → Effect
-  | .prim (.draw .attackingHero count) => .prim (.draw (.seated p) count)
+  | .prim (.draw .attackingHero count origin) => .prim (.draw (.seated p) count origin)
   | .prim (.createTokenAmount .attackingHero token count counter goAgain) =>
     .prim (.createTokenAmount (.seated p) token count counter goAgain)
   | .prim (.inspectAndDiscardFromHand .attackingHero filter draw) =>
