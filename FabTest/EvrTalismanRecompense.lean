@@ -1,9 +1,15 @@
 module
 
 import FabCards.EVR
+import FabCards.EVO
+import FabCards.PEN
+import FabCards.SUP
 import FabCards.MON
 import FabTest.CruSimulationFixtures
 meta import FabCards.EVR
+meta import FabCards.EVO
+meta import FabCards.PEN
+meta import FabCards.SUP
 meta import FabCards.MON
 meta import FabTest.CruSimulationFixtures
 
@@ -88,43 +94,81 @@ private def vestigeOrder (talismanFirst : Bool) : Option Bool := do
     (done.poolOf payer).resources == (if talismanFirst then 2 else 0)
 
 
-private def pitchAsEffect (fromDeck : Bool) : Option Bool := do
-  let (s, first) ← placeCard start payer .permanent talisman
+private def mustChooseReplacement (s : GameState) (first second : ObjId) : Bool :=
+  let choices := legalActions s
+  choices.contains (pickSource first) && choices.contains (pickSource second) &&
+    !(choices.contains (act .cancelPlay)) && !(choices.contains (act (.pickReplacement none)))
+
+private def strongRed : CardDef :=
+  { red with front := { red.front with power := some 6 } }
+
+private def drawsAndPitchesFromHand : Option Bool := do
+  let card := PEN.PEN_008_Y
+  let probe := { paidAttack with front := { paidAttack.front with cost := some { actionPoints := 1 } } }
+  let board := { start with cards := ⟨[card, talisman, strongRed, yellow, probe]⟩ }
+  let board := board.setPool payer { actionPoints := 1, resources := 1 }
+  let (s, first) ← placeCard board payer .permanent talisman
   let (s, second) ← placeCard s payer .permanent talisman
-  let origin := if fromDeck then ZoneKind.deck else .hand
-  let (s, card) ← placeCard s payer origin red
-  let instruction := if fromDeck then
-    Effect.prim (.lookAtDeckTop .controller (.pitchTop .any (.crowd .cheer)))
-    else .pitchTopOfHand .controller .any (.prim (.gainLife .controller (.const 2)))
-  let resolving := { s with
-    pending := .run payer first false [] [instruction] :: s.pending }
-  let (waiting, _) ← (advance 64 resolving []).toOption
-  let choices := legalActions waiting
-  let (done, events) ← (step 64 waiting (pickSource second)).toOption
-  let reward := if fromDeck then events.contains (.crowdResponded payer .cheer)
-    else done.lifeOf payer == 22
-  return choices.contains (pickSource first) && choices.contains (pickSource second) &&
-    !(choices.contains (act .cancelPlay)) && !(choices.contains (act (.pickReplacement none))) &&
-    waiting.locate card == some (.player payer origin) && done.locate second == none &&
+  let (s, action) ← placeInHand s payer card
+  let (s, held) ← placeInHand s payer strongRed
+  let (s, _) ← placeCard s payer .deck yellow
+  let shuffled ← runActions s (act (.playCard action) :: passBoth)
+  let [drawn] := (shuffled.zone (.player payer .hand)).filter (· != held) | none
+  let waiting ← runActions shuffled [⟨.chance, .shuffleOrder [held, drawn]⟩]
+  let done ← runActions waiting [pickSource second]
+  let (s, attack) ← placeInHand done payer probe
+  let attacking ← runActions s (act (.playCard attack) :: passBoth)
+  let link ← attacking.combat.bind CombatChain.activeLink?
+  return mustChooseReplacement waiting first second &&
+    waiting.locate held == some (.player payer .hand) && done.locate second == none &&
     done.locate first == some (.player payer .permanent) && (done.poolOf payer).resources == 3 &&
-    (done.zone (.player payer .pitch)).length == 1 && reward
+    (done.zone (.player payer .pitch)).length == 1 && linkAttackPower attacking link == 5
+
+private def tuffnutChoosesWhileLookingAtDeck : Option Bool := do
+  let hero := SUP.SUP_001
+  let board := { start with cards := ⟨[hero, talisman, strongRed, SUP.SUP_241]⟩ }
+  let (s, source) ← placeCard board payer .hero hero
+  let (s, first) ← placeCard s payer .permanent talisman
+  let (s, second) ← placeCard s payer .permanent talisman
+  let (s, top) ← placeCard s payer .deck strongRed
+  let waiting ← runActions s (act (.activateAbility source 0) :: passBoth)
+  let cheered ← runActions waiting [pickSource second]
+  let done ← resolveSingleTrigger cheered
+  return mustChooseReplacement waiting first second &&
+    waiting.locate top == some (.player payer .deck) && done.locate second == none &&
+    done.locate first == some (.player payer .permanent) && (done.poolOf payer).resources == 3 &&
+    (done.zone (.player payer .pitch)).length == 1 && (done.obj? source).any (·.tapped) &&
+    done.crowdResponsesThisTurn.contains (payer, .cheer) &&
+    controlledPermanentCount done payer SUP.SUP_241.id == 1
 
 private def pitchesBothTomeCards : Option Bool := do
-  let (s, first) ← placeCard start payer .permanent talisman
+  let tome := EVO.EVO_245_R
+  let royal : CardDef := { id := ⟨"Talisman Tome fixture hero"⟩, front := {
+    name := "Test Royal Hero", types := [.hero], supertypes := [.talent .royal], life := some 20 } }
+  let board := { start with cards := ⟨[tome, royal, talisman, red, yellow]⟩ }
+  let (s, _) ← placeCard board payer .hero royal
+  let (s, first) ← placeCard s payer .permanent talisman
   let (s, second) ← placeCard s payer .permanent talisman
-  let (s, red1) ← placeInHand s payer red
-  let (s, red2) ← placeInHand s payer red
-  let instruction := Effect.prim (.banishedCardEffect
-    (.pitchOrBanishHand { color := some .red } 2 (.pitch [red1, red2])))
-  let resolving := { s with pending := .run payer first false [] [instruction] :: s.pending }
-  let (waiting, _) ← (advance 64 resolving []).toOption
+  let (s, action) ← placeInHand s payer tome
+  let (s, held) ← placeInHand s payer red
+  let (s, _) ← placeCard s payer .deck red
+  let (s, _) ← placeCard s payer .deck yellow
+  let offered ← runActions s (act (.playCard action) :: passBoth)
+  let choosing ← runActions offered [act (.pickMode 0)]
+  let .chooseModal _ _ _ _ options _ :: _ := choosing.pending | none
+  let chosen ← options.findIdx? fun
+    | .prim (.banishedCardEffect (.pitchOrBanishHand _ _ (.select [id]))) => id == held
+    | _ => false
+  let waiting ← runActions choosing [act (.pickMode chosen)]
   let done ← runActions waiting [pickSource first]
-  return (legalActions waiting).contains (pickSource second) &&
+  return mustChooseReplacement waiting first second &&
     done.locate first == none && done.locate second == none &&
-    (done.poolOf payer).resources == 6 && (done.zone (.player payer .pitch)).length == 2
+    (done.poolOf payer).resources == 6 && (done.zone (.player payer .pitch)).length == 2 &&
+    (done.zone (.player payer .hand)).length == 1 &&
+    (done.zone (.player payer .banished)).isEmpty
 
-#guard pitchAsEffect false == some true
-#guard pitchAsEffect true == some true
+#guard drawsAndPitchesFromHand == some true
+#guard tuffnutChoosesWhileLookingAtDeck == some true
 #guard pitchesBothTomeCards == some true
 
 #guard selectsOneTalisman false == some true

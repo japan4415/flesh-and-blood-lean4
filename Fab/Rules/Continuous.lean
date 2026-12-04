@@ -150,11 +150,22 @@ def DerivedChars.allNames (chars : DerivedChars) : List String :=
 def DerivedChars.hasColor (chars : DerivedChars) (color : ColorStrip) : Bool :=
   chars.color == some color || chars.extraColors.contains color
 
-/-- Each qualifying printed ability applies once to each independent power gain. -/
+/-- Both encodings represent the same printed replacement for a positive power gain. -/
+def ContinuousMod.powerGainReplacementAmount? : ContinuousMod → Option Nat
+  | .addToEachPowerGain amount | .addEachPowerGain amount => some amount
+  | _ => none
+
+/-- Printed replacements require observation even while their conditions are false. -/
+def CardFace.hasPrintedPowerGainReplacement (face : CardFace) : Bool :=
+  face.abilities.any fun
+    | .static_ _ .self_ mod => mod.powerGainReplacementAmount?.isSome
+    | _ => false
+
+/-- Unconditional printed replacements apply once to each independent power gain. -/
 def CardFace.printedPowerGainBonus (face : CardFace) : Int :=
   face.abilities.foldl (fun bonus ability =>
     match ability with
-    | .static_ none .self_ (.addEachPowerGain amount) => bonus + Int.ofNat amount
+    | .static_ none .self_ mod => bonus + Int.ofNat (mod.powerGainReplacementAmount?.getD 0)
     | _ => bonus) 0
 
 /-- Apply this object's printed bonus after confirming that the positive gain is permitted. -/

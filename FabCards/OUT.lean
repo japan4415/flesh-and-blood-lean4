@@ -814,7 +814,7 @@ def OUT_227_B : CardDef := { scoutThePeriphery OUT_227_B_meta 1 with status := .
 /-- Amplifying Arrow replaces each positive power increase with one more power. -/
 def OUT_100_Y : CardDef :=
   { WTR.draftCard OUT_100_Y_meta [.static_ none .self_ (.addToEachPowerGain 1)]
-    with status := .partial }
+    with status := .full }
 
 /-- An aimed Barbed Undertow prohibits the chosen pitch color until the attacker's next turn. -/
 def OUT_101_R : CardDef :=
@@ -906,16 +906,15 @@ def beLikeWater (base : CardDef) : CardDef :=
 
 /-- Back Heel Kick amplifies each gain when Twin Twisters precedes it. -/
 def backHeelKick (base : CardDef) : CardDef :=
-  { WTR.draftCard base [
+  WTR.draftCard base [
     .static_ (some (.prevChainLinkNamed "Twin Twisters")) .self_ (.addToEachPowerGain 1) ]
-    with status := .partial }
 
 /-- Back Heel Kick, red. -/
-def OUT_065_R : CardDef := { backHeelKick OUT_065_R_meta with status := .partial }
+def OUT_065_R : CardDef := { backHeelKick OUT_065_R_meta with status := .full }
 /-- Back Heel Kick, yellow. -/
-def OUT_066_Y : CardDef := { backHeelKick OUT_066_Y_meta with status := .partial }
+def OUT_066_Y : CardDef := { backHeelKick OUT_066_Y_meta with status := .full }
 /-- Back Heel Kick, blue. -/
-def OUT_067_B : CardDef := { backHeelKick OUT_067_B_meta with status := .partial }
+def OUT_067_B : CardDef := { backHeelKick OUT_067_B_meta with status := .full }
 
 /-- Be Like Water, red. -/
 def OUT_068_R : CardDef := { beLikeWater OUT_068_R_meta with status := .full }

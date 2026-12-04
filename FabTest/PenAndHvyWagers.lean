@@ -151,9 +151,13 @@ private def competingPower (reduceFirst : Bool) (kind : Nat) : Option Bool := do
     linkAttackPower offering waiting == 0 && updated.deferredContinuousPowerGains.isEmpty &&
     updated.pendingPowerGainReductions.isEmpty && linkAttackPower resolved updated == (if reduceFirst then 0 else 1)
 
-private def doublingContinuous : Option Bool := do
+private def doublingContinuous (legacyEncoding : Bool) : Option Bool := do
   let card := PEN.PEN_218_R
+  let card := if legacyEncoding then { card with
+    front := { card.front with abilities := [.static_ none .self_ (.addEachPowerGain 1)] } }
+    else card
   let (s, target) ← placeCard (board [card]) payer .graveyard card
+  let object ← s.obj? target
   let buff : ContinuousEffect := {
     id := 40, source := ⟨1⟩, controller := payer, target := .obj target,
     op := .addPower 2, duration := .thisTurn, timestamp := ⟨40⟩ }
@@ -163,7 +167,8 @@ private def doublingContinuous : Option Bool := do
   let lostAbility := recordCombatStatGain added { added with activeEffects := [buff, suppress] } []
   let stopped := recordCombatStatGain lostAbility { lostAbility with activeEffects := [] } []
   let reapplied := recordCombatStatGain stopped { stopped with activeEffects := [buff] } []
-  return objEffectivePower added target == some 3 && objEffectivePower grown target == some 5 &&
+  return (evalCharacteristics [buff] object card.front target).power == some 3 &&
+    objEffectivePower added target == some 3 && objEffectivePower grown target == some 5 &&
     objEffectivePower lostAbility target == some 3 &&
     objEffectivePower stopped target == some 0 && objEffectivePower reapplied target == some 2
 
@@ -459,7 +464,7 @@ private def rippleWagerMixedKinds : Option Bool := do
 #guard [false, true].all fun wear => powerReplacement wear == some true
 #guard [false, true].all fun first =>
   [0, 1, 2].all fun kind => competingPower first kind == some true
-#guard doublingContinuous == some true
+#guard [false, true].all fun legacy => doublingContinuous legacy == some true
 #guard [false, true].all fun conditional => doublingLiveAttack conditional == some true
 #guard gauntletsContinuous == some true
 #guard gauntletsBeforeThreshold == some true

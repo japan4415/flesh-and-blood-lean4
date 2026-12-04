@@ -914,7 +914,7 @@ def EVR_190_Y : CardDef :=
 /-- A one-resource pitch destroys the Talisman and produces three resources. -/
 def EVR_191_Y : CardDef :=
   { WTR.draftCard EVR_191_Y_meta [
-    .static_ none .self_ .replaceOneResourcePitch ] with status := .partial }
+    .static_ none .self_ .replaceOneResourcePitch ] with status := .full }
 
 /-- Talisman of Cremation names a card when its controller pays to play from their banished zone. -/
 def EVR_189_B : CardDef :=

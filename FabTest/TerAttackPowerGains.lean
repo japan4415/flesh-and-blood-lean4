@@ -207,10 +207,10 @@ private def stackWeaponPowerGain : Option Bool := do
     op := .addPower 1, duration := .thisTurn, timestamp := ⟨announced.nextTimestamp⟩ }
   let reflected := recordCombatStatGain announced
     { announced with activeEffects := announced.activeEffects ++ [ordinary] } []
-  let scoped := { ordinary with
+  let attackEffect := { ordinary with
     id := ordinary.id + 1, target := .weaponAttacks sword, timestamp := ⟨ordinary.timestamp.n + 1⟩ }
   let stronger := recordCombatStatGain reflected
-    { reflected with activeEffects := reflected.activeEffects ++ [scoped] } []
+    { reflected with activeEffects := reflected.activeEffects ++ [attackEffect] } []
   let settled ← runActions stronger passBoth
   let link ← settled.combat.bind CombatChain.activeLink?
   return objEffectivePower reflected layer == some 3 && objEffectivePower stronger layer == some 7 &&

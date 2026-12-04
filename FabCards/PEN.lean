@@ -1992,7 +1992,7 @@ def PEN_169_R : CardDef :=
 
 /-- Doubling Season increases each independent positive gain while it is face up in any zone. -/
 def PEN_218_R : CardDef :=
-  { WTR.draftCard PEN_218_R_meta [.static_ none .self_ (.addEachPowerGain 1)] with status := .full }
+  { WTR.draftCard PEN_218_R_meta [.static_ none .self_ (.addToEachPowerGain 1)] with status := .full }
 
 /-- Logical cards introduced with Compendium of Rathe. -/
 def penCards : List CardDef :=

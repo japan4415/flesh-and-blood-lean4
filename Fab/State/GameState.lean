@@ -3312,10 +3312,11 @@ def precedingPowerGainAttackNamed (s : GameState) (id : ObjId) (name : String) :
 /-- Printed effects of a face-up card that replace its individual power gains. -/
 def printedPowerGainBonus (s : GameState) (id : ObjId) (face : CardFace) : Nat :=
   face.abilities.foldl (fun total ability => match ability with
-    | .static_ none .self_ (.addToEachPowerGain amount) => total + amount
-    | .static_ (some (.prevChainLinkNamed name)) .self_ (.addToEachPowerGain amount) =>
-      if s.precedingPowerGainAttackNamed id name then total + amount else total
-    | _ => total) 0
+    | .static_ (some (.prevChainLinkNamed name)) .self_ mod =>
+      match mod.powerGainReplacementAmount? with
+      | some amount => if s.precedingPowerGainAttackNamed id name then total + amount else total
+      | none => total
+    | _ => total) face.printedPowerGainBonus.toNat
 
 /-- Derive an object's characteristics before applying restrictions on its current attack. -/
 def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId)
@@ -3383,11 +3384,13 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId)
     let link := s.combat.bind fun chain => chain.links.find? (fun link => link.attack == some attack)
     let reductions := (link.map (·.continuousPowerReductions)).getD []
     let bonuses := (s.continuousPowerGainBonuses.lookup attack).getD []
-    let bonus := if s.hasPublicFace id then Int.ofNat (s.printedPowerGainBonus id face) else 0
+    let publicFace := s.hasPublicFace id
+    let bonus := if publicFace then Int.ofNat (s.printedPowerGainBonus id face) else 0
     let announcedAttack := !o.faceDown && attackOnStack &&
       (attackProxy.isSome || (face.hasType .action && face.hasSubtype .attack) ||
         (s.config.smashPalace && face.hasType .event && face.playEffect.any (·.palaceAttackAllHeroes)))
-    let observe := link.isSome || announcedAttack || face.hasType .weapon || !bonuses.isEmpty || bonus != 0
+    let observe := link.isSome || announcedAttack || face.hasType .weapon || !bonuses.isEmpty ||
+      (publicFace && face.hasPrintedPowerGainReplacement)
     let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects ++ materials)
       o face id observe reductions bonuses (some bonus)
     let chars := if o.kind.cardId?.isSome && !chars.types.contains .equipment &&

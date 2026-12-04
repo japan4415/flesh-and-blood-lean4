@@ -242,7 +242,10 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
     | _ => do
       let chars ← s.characteristics id
       let power ← chars.power
-      if (s.locate id).any (fun | .player _ .weapon => true | _ => false) then
+      if (s.locate id).any (fun
+          | .player _ .weapon => true
+          | .combatChain => chars.types.contains .weapon
+          | _ => false) then
         return weaponStaticPower s id chars power
       if o.faceDown || chars.abilitiesLost || chars.powerLocked || s.locate id != some .combatChain then
         return power

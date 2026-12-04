@@ -281,8 +281,7 @@ def recordContinuousPowerGainBonuses (before after : GameState) (origins : List 
     let stored := (after.continuousPowerGainBonuses.lookup id).getD []
     let link := after.combat.bind fun chain => chain.links.find? (fun link => link.attack == some id)
     let relevant := !stored.isEmpty || link.isSome || ((after.zone .stack).contains id && isAttackLayer after id) ||
-      ((after.obj? id).any (!·.faceDown) &&
-        (after.copiableObjectFace? id).any (fun face => face.printedPowerGainBonus != 0))
+      ((after.copiableObjectFace? id).any (·.hasPrintedPowerGainReplacement) && after.hasPublicFace id)
     if !relevant then none else
       let prior := priorStackPowerGains before after origins id (rawContinuousPowerChanges before)
       let current := rawContinuousPowerChanges after id

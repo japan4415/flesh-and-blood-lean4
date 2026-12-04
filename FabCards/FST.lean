@@ -173,13 +173,13 @@ def amplifyAttackGain (base : CardDef) (extra : Nat) (once : Bool) : CardDef :=
   WTR.draftCard base [] (some { body := .grant (.player .controller) replacement .thisTurn })
 
 /-- Flourish, yellow. -/
-def TER_017_Y : CardDef := { amplifyAttackGain TER_017_Y_meta 3 true with status := .partial }
+def TER_017_Y : CardDef := { amplifyAttackGain TER_017_Y_meta 3 true with status := .full }
 
 /-- Every positive attack-power gain this turn gets one extra power. -/
-def TER_019_Y : CardDef := { amplifyAttackGain TER_019_Y_meta 1 false with status := .partial }
+def TER_019_Y : CardDef := { amplifyAttackGain TER_019_Y_meta 1 false with status := .full }
 
 /-- Flourish, blue. -/
-def TER_024_B : CardDef := { amplifyAttackGain TER_024_B_meta 2 true with status := .partial }
+def TER_024_B : CardDef := { amplifyAttackGain TER_024_B_meta 2 true with status := .full }
 
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
