@@ -1855,12 +1855,15 @@ private theorem HiddenEquiv.defendingOptions_eq {p : PlayerId} {s1 s2 : GameStat
   have hpreview (link : ChainLink) (id : ObjId) :
       previewDefender s1 link p id = previewDefender s2 link p id := by
     simp only [previewDefender, h.visibleZones (.player p .hand) (by simp [Zone.isSecretTo]), hface]
-  have hcapacity (ids : List ObjId) (link : ChainLink) (needed : Nat) :
-      equipmentDefenseCapacity s1 p ids link needed = equipmentDefenseCapacity s2 p ids link needed := by
-    induction ids generalizing link needed with
+  have hcounter : hasDefenseCounter s1 = hasDefenseCounter s2 := by
+    funext id
+    simp only [hasDefenseCounter, hobjects]
+  have hcapacity (ids : List ObjId) (link : ChainLink) (need : EquipmentDefenseNeed) :
+      equipmentDefenseCapacity s1 p ids link need = equipmentDefenseCapacity s2 p ids link need := by
+    induction ids generalizing link need with
     | nil => simp [equipmentDefenseCapacity]
     | cons id rest ih =>
-      cases needed <;> simp [equipmentDefenseCapacity, h.canDefendWith_eq, hpreview, ih]
+      simp only [equipmentDefenseCapacity, h.canDefendWith_eq, hpreview, hcounter, ih]
   unfold defendingOptions
   rw [h.combat]
   cases s2.combat.bind CombatChain.activeLink? with
@@ -1869,8 +1872,12 @@ private theorem HiddenEquiv.defendingOptions_eq {p : PlayerId} {s1 s2 : GameStat
     have hneeded : outstandingEquipmentDefense s1 link p = outstandingEquipmentDefense s2 link p := by
       simp only [outstandingEquipmentDefense, h.activeAttackPrintedAbilities_eq, h.boostsOnChain,
         h.visibleZones .combatChain rfl, h.combat, h.characteristics_eq, hequip]
-    simp only [defendingOptionsForLink, hneeded, h.defendCandidateIds_eq,
-      funext (h.canDefendWith_eq link), hslots, hequip, hpreview, hcapacity]
+    have hcounterNeeded : outstandingCounterEquipmentDefense s1 link p =
+        outstandingCounterEquipmentDefense s2 link p := by
+      simp only [outstandingCounterEquipmentDefense, h.activeAttackPrintedAbilities_eq,
+        h.countMatchingEquippedCards_eq, h.visibleZones .combatChain rfl, hequip, hcounter]
+    simp only [defendingOptionsForLink, hneeded, hcounterNeeded, h.defendCandidateIds_eq,
+      funext (h.canDefendWith_eq link), hslots, hequip, hcounter, hpreview, hcapacity]
 
 /-- **I10 (Hidden Information Non-Interference — Core Theorem)**:
 If two game states `s1` and `s2` satisfy `HiddenEquiv p s1 s2`, including agreement on public

@@ -1002,9 +1002,14 @@ def EVO_058_Y : CardDef :=
         body := .prim (.revealHandSubset .defendingHero 0 false (.defendActionBelowEquippedCount TCC.equippedEvo)) } ]
     with status := .full }
 
+/-- Meganetic Protocol requires defending equipment with -1 Defense counters. -/
+def EVO_059_B : CardDef :=
+  { WTR.draftCard EVO_059_B_meta [.static_ none .self_ (.requireCounterEquipmentDefenseByEquipped TCC.equippedEvo)]
+    with status := .full }
+
 /-- Behavior overrides for the generated EVO metadata. -/
 def overrides : List CardDef := [
-  EVO_057_R, EVO_058_Y,
+  EVO_057_R, EVO_058_Y, EVO_059_B,
   EVO_003,
   EVO_235,
   EVO_246_R,
