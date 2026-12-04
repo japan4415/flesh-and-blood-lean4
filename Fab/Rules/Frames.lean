@@ -3865,6 +3865,18 @@ def treasureIslandDamageTrigger (s : GameState) (controller recipient : PlayerId
   if controller != recipient && amount > 0 then treasureIslandTrigger s controller (.claimDamage amount)
   else []
 
+/-- Observe a matching card becoming a sub-card of a live permanent. -/
+def subcardAttachmentTriggers (s : GameState) (host : ObjId) (face : CardFace) : List (PendingTrigger × Bool) :=
+  match s.characteristics host with
+  | some chars =>
+    if chars.abilitiesLost || !(s.obj? host).any (!·.faceDown) ||
+        !(s.locate host).any Zone.isArena then [] else
+    let abilities := ((s.objectFace? host).map (·.abilities)).getD []
+    matchingCardTriggers s host chars.controller false abilities fun trigger condition =>
+      (match trigger with | .onMatchingSubcardAttached filter => cardFaceMatches filter face | _ => false) &&
+        condition.all (evalCondition s chars.controller host false)
+  | none => []
+
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
     (fromActionOrActivation : Bool := false) (before : Option GameState := none)
@@ -4000,6 +4012,11 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       if amount > 0 && s.active == some p && s.result.isNone then
         installedCardTriggers s p (· == .onControllerGainsLifeDuringOwnTurn)
       else []
+    | .moved _ id _ (.player _ .subcards) =>
+      ((s.obj? id).bind (·.subCardOf)).toList.flatMap fun host =>
+        (s.objectFace? id).toList.flatMap (subcardAttachmentTriggers s host)
+    | .transformedToken id host =>
+      (prior.objectFace? id).toList.flatMap (subcardAttachmentTriggers s host)
     | .moved _ id origin (.player _ .permanent) =>
       match if origin.isArena then none else s.characteristics id with
       | some chars =>
@@ -5534,11 +5551,20 @@ def paySingleBoost (s : GameState) (p : PlayerId) (layerId : ObjId) : BoostOutco
     else none
   let installed := if paid.isSome then
     let all := installedCardTriggers boosted p (· == .onBoost)
+    let fromBanish := banishedId.toList.flatMap fun id =>
+      (installedCardTriggers boosted p (fun
+        | .onBoostBanishMatching filter => boostBanished.any (cardFaceMatches filter)
+        | _ => false) (includeDefendingEquipment := true)).map fun (trigger, once) =>
+          let effect := match trigger.effect with
+            | .prim (.equipmentOperation (.attachBoostBanishedCard none)) =>
+              .prim (.equipmentOperation (.attachBoostBanishedCard (some id)))
+            | other => other
+          ({ trigger with effect }, once)
     let forAttack := if matchesPublicCombatCard boosted .attackAction layerId true then
       (installedCardTriggers boosted p (· == .onBoostAttack)).map fun (trigger, once) =>
         ({ trigger with effect := trigger.effect.bindPlayedAttack layerId }, once)
       else []
-    all ++ forAttack
+    all ++ fromBanish ++ forAttack
     else []
   let banishment := events.flatMap fun event =>
     banishedCardTriggers boosted events event ++ deckBanishTriggers boosted event ++ chosenNameBanishTriggers boosted event

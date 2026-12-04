@@ -4110,6 +4110,14 @@ def evoBreakerSubcards (s : GameState) (source : ObjId) : List EvoBreakerMateria
   let tokens := (s.obj? source).map (·.tokenMaterials.length) |>.getD 0
   physical.map .physical ++ (List.range tokens).map .token
 
+/-- Count printed matching physical and token cards currently under this exact top-card. -/
+def matchingSubcardCount (s : GameState) (host : ObjId) (filter : CardFilter) : Nat :=
+  let physical := (physicalSubcards s).countP fun id =>
+    (s.obj? id).any (·.subCardOf == some host) &&
+      (s.objectFace? id).any (cardFaceMatches filter)
+  let tokens := ((s.obj? host).map (·.tokenMaterials)).getD []
+  physical + tokens.countP (fun id => (s.cards.find? id).any (cardFaceMatches filter ∘ CardDef.front))
+
 /-- The effect that follows successfully destroying an Evo Breaker's sub-card. -/
 def evoBreakerReward : EvoBreakerReward → Effect
   | .shuffleAttacks => .prim (.shufflePublicCards (.selectedFrom .banished 2) .attackAction)
@@ -6339,6 +6347,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         { object with tokenMaterials := object.tokenMaterials.eraseIdx index }
       (changed, [], [.run ctrl src false env [evoBreakerReward reward]])
     else (s, [], [])
+  | .equipmentOperation (.attachBoostBanishedCard none) => (s, [], [])
+  | .equipmentOperation (.attachBoostBanishedCard (some id)) =>
+    if s.locate id != some (.player ctrl .banished) || !(s.locate src).any Zone.isArena then (s, [], []) else
+    match attachTransformationMaterial s id src with
+    | some (after, events) => (after, events, [])
+    | none => (s, [], [])
+  | .equipmentOperation (.drawWithMatchingSubcards filter minimum) =>
+    let next := if minimum ≤ matchingSubcardCount s src filter then
+      [Frame.run ctrl src false env [.prim (.draw .controller (.const 1))]] else []
+    (s, [], next)
   | .equipmentOperation (.clearCountersByEquippedCount player equipped targets kind) =>
     let owner := evalPlayerRef s ctrl player
     let candidates := (equipmentItemOrWeaponChoices s).filter fun id =>
@@ -9408,6 +9426,19 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | increaseEvoDefense =>
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | drawWithMatchingSubcards _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | attachBoostBanishedCard card =>
+      cases card with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some material =>
+        unfold execPrim
+        dsimp only
+        split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · split
+          · rename_i after events attached
+            exact attachTransformationMaterial_inv hwf hok attached
+          · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | chooseEvoBreakerMaterials _ _ =>
       unfold execPrim
       dsimp only
@@ -10931,6 +10962,20 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       dsimp only
       split <;> exact ⟨rfl, rfl, id⟩
     | increaseEvoDefense => exact ⟨rfl, rfl, id⟩
+    | drawWithMatchingSubcards _ _ => exact ⟨rfl, rfl, id⟩
+    | attachBoostBanishedCard card =>
+      cases card with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some material =>
+        unfold execPrim
+        dsimp only
+        split
+        · exact ⟨rfl, rfl, id⟩
+        · split
+          · rename_i after events attached
+            have fields := attachTransformationMaterial_ttr attached
+            exact ⟨fields.1, fields.2.1, fun hr => fields.2.2 ▸ hr⟩
+          · exact ⟨rfl, rfl, id⟩
     | chooseEvoBreakerMaterials _ _ =>
       unfold execPrim
       dsimp only
