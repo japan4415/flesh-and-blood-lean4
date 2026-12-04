@@ -668,6 +668,7 @@ import FabTest.BlessingOfThemis
 import FabTest.FarflightLongbow
 import FabTest.HuntedWeaponSupport
 import FabTest.ReactionLinkHistory
+import FabTest.OathOfLoyalty
 
 /-!
 # FabTest

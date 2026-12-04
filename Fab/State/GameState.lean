@@ -121,6 +121,8 @@ structure LayerInfo where
   fromArsenal : Bool := false
   /-- Whether this card-layer was announced from the player's hand. -/
   fromHand : Bool := false
+  /-- Whether this card was played using instant timing and paid no action point. -/
+  playedAsInstant : Bool := false
   /-- The card was face up just before it was announced from arsenal. -/
   faceUpFromArsenal : Bool := false
   /-- Whether the card was announced from a public banished zone (CR 5.1.1a). -/
@@ -458,6 +460,8 @@ structure BoardSnapshot where
   attackActionHitsThisTurn : List PlayerId := []
   /-- Controller for each non-attack action card paid for during the turn. -/
   nonAttackActionsThisTurn : List PlayerId := []
+  /-- Players who played an action or activated an action ability this turn. -/
+  tookActionThisTurn : List PlayerId := []
   /-- Controller for each attack action card paid for during the turn. -/
   attackActionCardsPlayedThisTurn : List PlayerId := []
   /-- One entry per paid play of a card with Blood Debt during this turn. -/
@@ -678,6 +682,8 @@ structure GameState where
   attackActionHitsThisTurn : List PlayerId := []
   /-- Controller for each non-attack action card paid for during the turn. -/
   nonAttackActionsThisTurn : List PlayerId := []
+  /-- Players who played an action or activated an action ability this turn. -/
+  tookActionThisTurn : List PlayerId := []
   /-- Controller for each attack action card paid for during the turn. -/
   attackActionCardsPlayedThisTurn : List PlayerId := []
   /-- One entry per paid play of a card with Blood Debt during this turn. -/
@@ -1374,6 +1380,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     weaponAttackHitsThisTurn := s.weaponAttackHitsThisTurn
     attackActionHitsThisTurn := s.attackActionHitsThisTurn
     nonAttackActionsThisTurn := s.nonAttackActionsThisTurn
+    tookActionThisTurn := s.tookActionThisTurn
     attackActionCardsPlayedThisTurn := s.attackActionCardsPlayedThisTurn
     bloodDebtCardsPlayedThisTurn := s.bloodDebtCardsPlayedThisTurn
     cardNamesPlayedThisTurn := s.cardNamesPlayedThisTurn
@@ -1477,6 +1484,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     weaponAttackHitsThisTurn := snap.weaponAttackHitsThisTurn
     attackActionHitsThisTurn := snap.attackActionHitsThisTurn
     nonAttackActionsThisTurn := snap.nonAttackActionsThisTurn
+    tookActionThisTurn := snap.tookActionThisTurn
     attackActionCardsPlayedThisTurn := snap.attackActionCardsPlayedThisTurn
     bloodDebtCardsPlayedThisTurn := snap.bloodDebtCardsPlayedThisTurn
     cardNamesPlayedThisTurn := snap.cardNamesPlayedThisTurn

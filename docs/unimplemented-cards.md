@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **410 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **409 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -251,7 +251,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_102_R` | HNT102 | Long Whisker Loyalty | `todo` |
 | `HNT_117_B` | HNT117 | Provoke | `todo` |
 | `HNT_143` | HNT143 | Dragonscaler Flight Path | `todo` |
-| `HNT_149_R` | HNT149 | Oath of Loyalty | `todo` |
 | `HNT_215` | HNT215 | Quickdodge Flexors | `todo` |
 | `HNT_221_B` | HNT221 | Rotten Remains | `todo` |
 | `HNT_255_B` | HNT255 | Spur Locked | `todo` |
