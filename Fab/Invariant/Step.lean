@@ -1125,6 +1125,48 @@ private theorem selectedCounterCost_preserves {s s' : GameState} {p : PlayerId}
     exact stable.trans (queued.trans (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId
       fromArsenal modeIdx rest))
 
+private theorem spendMixedPlayMaterials_preserves (p : PlayerId) (hand selected : List ObjId)
+    {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) :
+    StepPreserves s (spendMixedPlayMaterials s p hand selected).1 := by
+  induction selected generalizing s with
+  | nil => exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+  | cons id remaining ih =>
+    let first := if hand.contains id then discardManyObjs s p [id] else destroyObject s id
+    have paid : StepPreserves s first.1 := by
+      unfold first
+      split
+      · obtain ⟨w, o, physical, config, rollback⟩ := discardManyObjs_inv p [id] hwf hok
+        exact ⟨w, o, GameState.RollbackOk.preserve hrb config rollback physical, physical, config⟩
+      · obtain ⟨w, o, physical, config, rollback⟩ := destroyManyObjs_inv [id] hwf hok
+        exact ⟨w, o, GameState.RollbackOk.preserve hrb config rollback physical, physical, config⟩
+    exact paid.trans (ih paid.wf paid.ownerOk paid.rollbackOk)
+
+private theorem mixedPlayCost_preserves {s s' : GameState} {p : PlayerId}
+    {layerId : ObjId} {fromArsenal : Bool} {modeIdx : Option Nat} {selected : List ObjId}
+    {rest : List Frame} {filter : CardFilter} {limit modeCap : Nat} {optional : Bool} {events : List Event}
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
+    (h : payMixedPlayCost s p layerId fromArsenal modeIdx selected rest filter limit modeCap optional =
+      some (s', events)) : StepPreserves s s' := by
+  unfold payMixedPlayCost at h
+  dsimp only at h
+  split at h
+  · cases h
+  · cases h
+    let materials := selected.partition ((s.zone (.player p .hand)).contains)
+    let spent := spendMixedPlayMaterials s p materials.1 selected
+    let prior := spent.1.layerMeta.getD layerId.n { controller := p }
+    let paid := { spent.1 with layerMeta := spent.1.layerMeta.insert layerId.n { prior with
+      additionalCostPaid := !selected.isEmpty
+      permanentsDestroyedForPlay := destroyedPlayCostFaces s materials.2 spent.2 } }
+    have spentOk := spendMixedPlayMaterials_preserves p materials.1 selected hwf hok hrb
+    have recorded : StepPreserves spent.1 paid :=
+      sameBoard_preserves spentOk.wf spentOk.ownerOk spentOk.rollbackOk rfl rfl rfl rfl rfl
+    have queued := queueRuleEventTriggers_preserves recorded.wf recorded.ownerOk recorded.rollbackOk
+      spent.2 (before := some s)
+    exact spentOk.trans (recorded.trans (queued.trans
+      (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId
+        fromArsenal modeIdx rest (discardEvents := spent.2))))
+
 private theorem selectedPermanentCost_preserves {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {fromArsenal : Bool} {modeIdx : Option Nat}
     {selected : List ObjId} {rest : List Frame} {events : List Event}
@@ -1153,6 +1195,7 @@ private theorem selectedPermanentCost_preserves {s s' : GameState} {p : PlayerId
         tapped.2 (before := some s)
       exact stable.trans (recorded.trans (queued.trans
         (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId fromArsenal modeIdx rest)))
+  · exact mixedPlayCost_preserves hwf hok hrb h
   obtain ⟨⟨filter, count⟩, _, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨destroyed, events⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
   cases h

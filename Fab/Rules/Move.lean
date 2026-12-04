@@ -183,8 +183,12 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
       let banishedFromHand := match src, dst with
         | .player _ .hand, .player _ .banished => some s.turn
         | _, _ => none
+      let entersTapped := src == .stack && dst == .player controller .permanent && !faceDown &&
+        (s.layerMeta.get? id.n).any (fun info => s.graveyardOrBanishedAllyEntryAttacks id info > 0)
       let o' := { reset with
         controller
+        tapped := entersTapped
+        boundTo := if src == Zone.stack && dst.isArena && !faceDown && !o.faceDown then o.boundTo else none
         banishedFromHandOnTurn := banishedFromHand
         faceState := if back.isSome then .back else if revertFlipCard then .front else reset.faceState
         life := if back.isSome || revertFlipCard then none else reset.life }.withEntryCounters counters

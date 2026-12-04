@@ -384,11 +384,23 @@ def hasRequiredHandBanishPlayCost (s : GameState) (p : PlayerId) (excluded : Obj
     (card : CardDef) : Bool :=
   (requiredHandBanishPlayCost? card).all fun filter => hasMatchingCardInHand s p filter (some excluded)
 
+/-- Read the printed limit and permitted sources of a destruction/discard play cost. -/
+def mixedPlayCost? (card : CardDef) : Option (CardFilter × Nat × Nat × Bool) :=
+  match card.front.playEffect with
+  | some { extraCosts := [{ cost := .destroyOrDiscard filter limit modeCap, optional, cond := none }], .. } =>
+    some (filter, limit, modeCap, optional)
+  | _ => none
+
+/-- Exact objects the payer reserved for this play cost. -/
+def reservedPlayCostObjects (s : GameState) (p : PlayerId) (layer : ObjId) : List ObjId :=
+  ((s.layerMeta.get? layer.n).filter (·.controller == p)).bind (·.permanentCost) |>.getD []
+
 /-- The payment may pitch any usable hand card while keeping its effect-cost payable. -/
 def canPitchPaymentCard (s : GameState) (p : PlayerId) (layerId id : ObjId) : Bool :=
   canPitchCard s p id &&
     (paymentSource? s p layerId != some id &&
       !(selectedActivationCostCards s p layerId).contains id &&
+      !(reservedPlayCostObjects s p layerId).contains id &&
       (s.cardDefOf? layerId).all (fun card =>
         canReserveRandomBanishCost s p id card && hasRequiredHandBanishPlayCost s p id card) &&
       (s.fusionRequirementForPlay layerId).all
@@ -1018,7 +1030,10 @@ def cardModeHasObjectTargets (s : GameState) (p : PlayerId) (card : CardDef) (in
 def canPickCardMode (s : GameState) (p : PlayerId) (layerId : ObjId) (idx : Nat) : Bool :=
   (s.cardDefOf? layerId).all fun card =>
     cardModeColorAllowed s p layerId card idx && hasRequiredAttackTarget s p card (some idx) &&
-      cardModeHasObjectTargets s p card idx
+      cardModeHasObjectTargets s p card idx &&
+      (card.front.playEffect.bind (·.modes[idx]?)).all fun mode =>
+        mode.materialCount.all fun need => (mixedPlayCost? card).any fun (_, _, cap, _) =>
+          need == min cap (reservedPlayCostObjects s p layerId).length
 
 /-- A modal card requires at least one available set of object targets before announcement. -/
 def cardPlayCanTargetObjects (s : GameState) (p : PlayerId) (card : CardDef) : Bool :=
@@ -1107,6 +1122,11 @@ def singlePermanentPlayCost? (card : CardDef) (declaredX : Nat := 0) : Option (C
 def hasPermanentPlayCost (s : GameState) (p : PlayerId) (card : CardDef) : Bool :=
   (singlePermanentPlayCost? card).all fun (filter, count) =>
     decide (count ≤ (permanentDestructionChoices s p filter).length)
+
+/-- Check that there is a payable destruction or discard before announcing a mandatory mixed cost. -/
+def hasMixedPlayCost (s : GameState) (p : PlayerId) (id : ObjId) (card : CardDef) : Bool :=
+  (mixedPlayCost? card).all fun (filter, _, _, optional) =>
+    optional || !(permanentDestructionChoices s p filter).isEmpty || hasMatchingCardInHand s p filter (some id)
 
 /-- A required arsenal cost is only payable with an arsenal card other than the announced card. -/
 def hasArsenalBottomPlayCost (s : GameState) (p : PlayerId) (id : ObjId) (card : CardDef) : Bool :=
@@ -1267,7 +1287,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
           !hasSingleDiscardPlayCost s p id c ||
           !hasHandDeckPlayCost s p id c || !hasPermanentPlayCost s p c ||
           !canReserveRandomBanishCost s p id c || !hasRequiredHandBanishPlayCost s p id c ||
-          !hasArsenalBottomPlayCost s p id c ||
+          !hasArsenalBottomPlayCost s p id c || !hasMixedPlayCost s p id c ||
           !hasSelectedBanishPlayCost s p c ||
           !attackReactionCanTarget s p c ||
           !arrowAllowed || (arsenalRequired && !fromArsenal) || restrictedPower || restrictedCost ||
@@ -1922,6 +1942,17 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
   | some { extraCosts := [{ cost := .destroyPermanent filter (count + 1), optional := false, cond := none }], .. } =>
     let candidates := permanentDestructionChoices s p filter
     .choosePermanentCost p layerId fromArsenal modeIdx cost (count + 1) candidates []
+  | some { extraCosts := [{ cost := .destroyOrDiscard filter limit modeCap, optional, cond := none }], .. } =>
+    let permanents := permanentDestructionChoices s p filter
+    let hand := (s.zone (.player p .hand)).filter fun id =>
+      (s.objectFace? id).any (cardFaceMatches filter)
+    let selection : DeckSearchChoice := {
+      destination := .player p .graveyard, reveal := false, mayFail := optional, shuffleAfter := false,
+      searchesDeck := false, cappedSelectionGroups := [(permanents, limit), (hand, limit)],
+      exactSelectionCount := if optional then none else some 1,
+      declarePlayTargets := some {
+        zone := .additionalMixedCost (modeCap > 0), layer := layerId, fromArsenal, modeIndex := modeIdx, cost } }
+    .chooseShuffleCards p (if optional then 2 * limit else 1) (permanents ++ hand) [] false (some selection)
   | some { extraCosts := [{ cost := .destroyAnyPermanents filters, optional := true, cond := none }], .. } =>
     let candidates := optionalPermanentCostChoices s p filters
     if candidates.isEmpty then .playPayCost p layerId fromArsenal modeIdx cost else
@@ -3158,6 +3189,14 @@ def controlledDestructionTriggers (before after : GameState) (events : List Even
     let body := (recovery.map fun move => Effect.seqL [pending.effect, move]).getD pending.effect
     some ({ pending with effect := body }, once)
 
+/-- Triggered abilities granted to an arena object by its active bindings. -/
+def boundPermanentAbilities (s : GameState) (host : ObjId) : List Ability :=
+  (s.boundPermanentModifiers host).filterMap fun (_, _, _, modifier) =>
+    match modifier with
+    | .grantTrigger trigger condition body targets =>
+      some (.triggered trigger false none condition { body, targets })
+    | _ => none
+
 /-- Collect death abilities from an Ally's public state just before it ceases to exist (CR 8.2.8a). -/
 def allyDeathTriggers (before after : GameState) (events : List Event) : List (PendingTrigger × Bool) :=
   ((activationArenaZones before).flatMap before.zone).flatMap fun id =>
@@ -3180,7 +3219,7 @@ def allyDeathTriggers (before after : GameState) (events : List Event) : List (P
           power := chars.power
           defense := chars.defense }
         let own := if chars.abilitiesLost then [] else
-          matchingCardTriggers before id owner false base.abilities fun trigger cond =>
+          matchingCardTriggers before id owner false (base.abilities ++ boundPermanentAbilities before id) fun trigger cond =>
             trigger == .onDeath && cond.all (evalCondition before owner id false)
         let diedAttacking := events.contains (.destroyed id) &&
           before.combat.any fun chain =>
@@ -4707,7 +4746,7 @@ def permanentAttackSourceHitTriggers (s : GameState) (link : ChainLink) : List (
       (s.characteristics source).any (!·.abilitiesLost)
     if !eligible || (s.obj? source).any (·.faceDown) then [] else
       let printed := ((s.objectFace? source).map (·.abilities)).getD []
-      let abilities := printed ++ grantedAttackAbilities s source
+      let abilities := printed ++ grantedAttackAbilities s source ++ boundPermanentAbilities s source
       let count := if (hitWeapon? s link).isSome then s.weaponHitsThisTurn.count source else 0
       (matchingCardTriggers s source link.attacker false abilities
         (fun trigger cond =>
@@ -5569,7 +5608,13 @@ def resolvedLayerContinuation (s : GameState) (info : LayerInfo) (rest pending :
 def resolvedLayerEventTriggers (s : GameState) (info : LayerInfo) (events : List Event) :
     List (PendingTrigger × Bool) :=
   let arenaObservers := events.flatMap fun
-    | .moved _ entering .stack (.player _ .permanent) => controlledPermanentEntryTriggers s entering
+    | .moved _ entering .stack (.player _ .permanent) =>
+      let generated := s.graveyardOrBanishedAllyEntryAttacks entering info
+      let abilities := List.replicate generated (.triggered .onEnterArena false none none { body := .prim .allyAttack })
+      let entryAttacks := if (s.characteristics entering).any (!·.abilitiesLost) then
+        matchingCardTriggers s entering info.controller false abilities (fun trigger _ => trigger == .onEnterArena)
+      else []
+      entryAttacks ++ controlledPermanentEntryTriggers s entering
     | _ => []
   defenseReactionTriggers s info events ++ events.flatMap (graveyardEntryTriggers s none) ++ arenaObservers
 
@@ -6756,6 +6801,11 @@ def printedAndGrantedActivations (s : GameState) (target : ObjId) : List Ability
           !(s.characteristics source).any (fun chars => chars.controller == ally.controller && !chars.abilitiesLost)
       then []
       else (((s.objectFace? source).map (·.abilities)).getD []).filterMap fun
+        | .static_ none .self_ (.grantTappedAllyAttack filter cost goAgain) =>
+          if cardFaceMatches filter effective then
+            some (.activated .action false { actionPoints := 1, resources := cost }
+              [{ cost := .tapSource }] none goAgain { body := .prim .allyAttack })
+          else none
         | .static_ none .self_ (.grantAllyAttack filter cost) =>
           if cardFaceMatches filter effective then
             some (.activated .action true { actionPoints := 1, resources := cost } [] none false { body := .prim .allyAttack })
@@ -8340,8 +8390,9 @@ def orderedTriggerModes : Nat → List Effect → List (List Effect)
     available.zipIdx.flatMap fun (mode, index) =>
       (orderedTriggerModes count (available.eraseIdx index)).map (mode :: ·)
 
-/-- Identify a triggered layer with a conditional instruction to attack with the sharpened weapon. -/
-def generatedWeaponTrigger? : Effect → Option Subtype
+/-- Identify a triggered layer that can cause a permanent to attack. -/
+def generatedArenaAttackTrigger? : Effect → Option Subtype
+  | .prim .allyAttack => some .ally
   | .seq (.cons (.prim (.sharpen (.slot 0)))
       (.cons (.ifThen (.targetWeaponCounterGe .plusOnePower _) (.prim (.arenaAttack subtype)) .nop) .nil)) =>
     some subtype
@@ -8373,17 +8424,20 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
   else if trig.effect.needsHeroObjectDeclaration then
     (hero.bind s.heroTargetObject?).map (fun target => Effect.prim (.copyHeroUntilNextTurn (.declared target)))
   else some (trig.declaredEffect hero equipment)
-  let generatedSource := (generatedWeaponTrigger? trig.effect).bind fun subtype => do
-    let link ← s.combat.bind fun chain => chain.links.find? (·.attack == some trig.source)
-    let weapon ← link.attackSource
-    if (s.characteristics weapon).any (fun chars => chars.types.contains .weapon &&
-        chars.subtypes.contains subtype && chars.controller == p) &&
-        !(availableAttackRecipients s p (some weapon)).isEmpty then some weapon else none
+  let generatedKind := generatedArenaAttackTrigger? trig.effect
+  let generatedSource := generatedKind.bind fun subtype => do
+    let source ← if subtype == .ally then some trig.source else do
+      let link ← s.combat.bind fun chain => chain.links.find? (·.attack == some trig.source)
+      link.attackSource
+    if (s.characteristics source).any (fun chars => chars.subtypes.contains subtype && chars.controller == p &&
+        (if subtype == .ally then chars.life.any (· > 0) else chars.types.contains .weapon)) &&
+        !(availableAttackRecipients s p (some source)).isEmpty then some source else none
   let info : LayerInfo :=
     { controller := p
       fromArsenal := trig.fromArsenal
       heroTarget := hero
-      weaponTarget := generatedSource
+      weaponTarget := generatedSource.filter (fun _ => generatedKind != some .ally)
+      allyEntryAttackSource := generatedSource.filter (fun _ => generatedKind == some .ally)
       triggerEffect := some (match living with
         | some (target, _) => (bindLivingCardTarget (some target) (activationHeroTarget? s target) trig.effect).getD .nop
         | none => if livingTargets.isSome then trig.effect else declared.getD .nop)
@@ -8742,7 +8796,9 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let mayWaive := waiver && hasBanishedPlayPermission s p id (includeWaiver := false)
       let useWaiver := waiver && !mayWaive
       let cost := if mustGate || useWaiver then gatedCost.getD (timed printedCost) else timed printedCost
-      let modes := match selected with | some c => cardModeCount c | none => 0
+      let modes := match selected with
+        | some card => if (mixedPlayCost? card).isSome then 0 else cardModeCount card
+        | none => 0
       let isAtkCard := match selected with
         | some c => c.front.hasType .action &&
           (c.front.hasSubtype .attack || (cardWeaponAttackSubtype? c).isSome)
@@ -8898,10 +8954,13 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
             (fromBanished := info.fromBanished) (source := some layerId)
           { printed with actionPoints := cost.actionPoints }).getD cost
       let target := cardAttackTarget? declared p layerId (some idx)
+      let pending := if (declared.cardDefOf? layerId).any (fun card => (mixedPlayCost? card).isSome) then
+          Frame.playPayCost p layerId fromArsenal (some idx) cost :: rest
+        else attackRecipientFrames declared p layerId
+          (cardPlayTargetFrame declared p layerId fromArsenal (some idx) cost) rest
       some ({ declared with
                 layerMeta := layerMetaWithAttackTarget declared p layerId target
-                pending := attackRecipientFrames declared p layerId
-                  (cardPlayTargetFrame declared p layerId fromArsenal (some idx) cost) rest },
+                pending },
             (target.map (.targetedAttack layerId)).toList)
     else
       none
@@ -9271,9 +9330,15 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
                       let layer := choice.layer
                       let info := s.layerMeta.getD layer.n { controller := p }
                       let targets := selected.reverse
-                      let next := if choice.zone == .additionalPermanentCost
-                        then Frame.playPayCost p layer choice.fromArsenal choice.modeIndex choice.cost
-                        else cardPaymentFrame s p layer choice.fromArsenal choice.modeIndex choice.cost
+                      let pay := Frame.playPayCost p layer choice.fromArsenal choice.modeIndex choice.cost
+                      let next := match choice.zone with
+                        | .additionalPermanentCost => pay
+                        | .additionalMixedCost modal =>
+                          if modal && !targets.isEmpty then
+                            let count := (s.cardDefOf? layer).map cardModeCount |>.getD 0
+                            .chooseMode p layer choice.fromArsenal count choice.cost
+                          else pay
+                        | _ => cardPaymentFrame s p layer choice.fromArsenal choice.modeIndex choice.cost
                       let (recorded, events) : LayerInfo × List Event := match choice.zone with
                         | .graveyard => ({ info with playGraveyardTargets := targets }, targets.map (.targetedGraveyardCard layer))
                         | .livingArena => ({ info with playLivingTargets := targets }, targets.map (.targetedLivingCard layer))
@@ -9281,6 +9346,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
                           ({ info with playControlledTargets := targets }, targets.map (.targetedPermanent layer))
                         | .additionalPermanentCost =>
                           ({ info with permanentCost := if targets.isEmpty then none else some targets }, [])
+                        | .additionalMixedCost _ => ({ info with permanentCost := some targets }, [])
                       some ({ s with
                         layerMeta := s.layerMeta.insert layer.n recorded, pending := next :: rest }, events)
                     | none => some (confirmShuffleCards s p selected drawSame (finishRevealSelection s selected search) rest)
@@ -9539,6 +9605,38 @@ def destroyedPlayCostFaces (s : GameState) (selected : List ObjId) (events : Lis
       cost := live.cost, power := live.power, defense := live.defense,
       abilities := if live.abilitiesLost then [] else face.abilities }
 
+/-- Pay mixed materials in the order the player selected them (CR 1.14.4a). -/
+def spendMixedPlayMaterials (s : GameState) (p : PlayerId) (hand : List ObjId) :
+    List ObjId → GameState × List Event
+  | [] => (s, [])
+  | id :: remaining =>
+    let (paid, events) := if hand.contains id then discardManyObjs s p [id] else destroyObject s id
+    let (finished, later) := spendMixedPlayMaterials paid p hand remaining
+    (finished, events ++ later)
+
+/-- Pay the reserved mixed cost as one declaration, then enqueue its destruction and discard observers. -/
+def payMixedPlayCost (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
+    (modeIdx : Option Nat) (selected : List ObjId) (rest : List Frame)
+    (filter : CardFilter) (limit modeCap : Nat) (optional : Bool) : Option (GameState × List Event) := do
+  let materials := selected.partition ((s.zone (.player p .hand)).contains)
+  let discarded := materials.1
+  let permanents := materials.2
+  let validHand := discarded.all fun id => (s.objectFace? id).any (cardFaceMatches filter)
+  let validPermanents := permanents.all (permanentDestructionChoices s p filter).contains
+  if selected.eraseDups.length != selected.length || !validHand || !validPermanents ||
+      discarded.length > limit || permanents.length > limit ||
+      (!optional && selected.length != 1) ||
+      (modeCap > 0 && !selected.isEmpty && !modeIdx.any (canPickCardMode s p layerId)) then none
+  else
+    let (paid, events) := spendMixedPlayMaterials s p discarded selected
+    let prior := paid.layerMeta.getD layerId.n { controller := p }
+    let paidInfo := { prior with
+      additionalCostPaid := !selected.isEmpty
+      permanentsDestroyedForPlay := destroyedPlayCostFaces s permanents events }
+    let paid := { paid with layerMeta := paid.layerMeta.insert layerId.n paidInfo }
+    let queued := queueRuleEventTriggers paid events (before := some s)
+    some (finishPaidPlay queued p layerId fromArsenal modeIdx rest (discardEvents := events), events)
+
 /-- Settle a declared play-cost selection, preserving the distinction between additional and alternative costs. -/
 def paySelectedPlayPermanents (s : GameState) (p : PlayerId) (layerId : ObjId)
     (fromArsenal : Bool) (modeIdx : Option Nat) (selected : List ObjId) (rest : List Frame) :
@@ -9556,6 +9654,8 @@ def paySelectedPlayPermanents (s : GameState) (p : PlayerId) (layerId : ObjId)
         layerMeta := tapped.1.layerMeta.insert layerId.n { info with additionalCostPaid := true } }
       let queued := queueRuleEventTriggers paid tapped.2 (before := some s)
       some (finishPaidPlay queued p layerId fromArsenal modeIdx rest, tapped.2)
+  else if let some (filter, limit, modeCap, optional) := (s.cardDefOf? layerId).bind mixedPlayCost? then
+    payMixedPlayCost s p layerId fromArsenal modeIdx selected rest filter limit modeCap optional
   else
   let alternative := (s.layerMeta.get? layerId.n).bind (·.permanentResourceAlternative)
   let (filter, count) ← alternative.orElse fun _ =>
@@ -10082,7 +10182,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
             | none => cardLayerEffect s topId info
         let (controller, origin) := info.triggerDamageOrigin.getD
           (info.triggerModalBeneficiary.getD info.controller, resolvingSource s topId)
-        let source := if (info.triggerEffect.bind generatedWeaponTrigger?).isSome then topId else origin
+        let source := if (info.triggerEffect.bind generatedArenaAttackTrigger?).isSome then topId else origin
         let crank := if (s.cardDefOf? topId).any (·.front.hasSubtype .item) &&
             physicalCardCanCrank s topId controller then
           [Effect.may (.prim (.declareCardCrank topId)) .nop] else []

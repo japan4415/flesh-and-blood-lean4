@@ -94,6 +94,8 @@ structure Object where
   copiedTokenFace : Option CardFace := none
   /-- Public top-card that contains this physical sub-card, if any (CR 3.0.14). -/
   subCardOf : Option ObjId := none
+  /-- Exact arena object to which this permanent is bound (CR 8.3.44). -/
+  boundTo : Option ObjId := none
   /-- Timestamp when this object instance was created (CR 6.3.3). -/
   timestamp : Timestamp
 deriving DecidableEq, Repr
@@ -114,6 +116,7 @@ def Object.resetOnZoneChange (o : Object) (ts : Timestamp) (faceDown : Bool := f
     demiHeroBaseLife := none
     tokenMaterials := []
     subCardOf := none
+    boundTo := none
     timestamp := ts }
 
 /-- Resetting an object on zone change preserves its `ObjectKind` (and thus `PhysId`). -/

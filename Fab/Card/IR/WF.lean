@@ -68,7 +68,8 @@ def Condition.wfBool (numSlots : Nat) : Condition → Bool
 
 /-- Check whether a `ModScope` stays within `numSlots` target slots and bound variables `env`. -/
 def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
-  | .self_ | .triggerAttackSource | .playedCard | .sourceWeaponAttacks | .nextSourceWeaponAttack => true
+  | .self_ | .triggerAttackSource | .playedCard | .sourceWeaponAttacks | .nextSourceWeaponAttack
+  | .boundPermanent => true
   | .obj ref | .nextAttackWithWeapon ref | .nextAttackFromPermanent ref => ref.wfBool numSlots env
   | .paidAttack _ => false
   | .targetedWeaponAttacks | .nextTargetedWeaponAttack => decide (0 < numSlots)
@@ -324,6 +325,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .optValue p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .openBoosters _ => true
   | .transform (.chooseTokens _ _ _) | .copyFirstDestroyedDiseasesThisTurn => true
+  | .transform (.bindAsEntering _ chosen) => chosen.isNone
   | .transform (.selectedToken _ _ _ _) | .transform (.copyAttackFace _ (some _)) => false
   | .transform (.copyPermanentAsToken _ selected cranked) => selected.isNone && cranked.isNone
   | .transform (.copyAttackFace target none) => target.wfBool numSlots env
@@ -588,6 +590,7 @@ def DieBranchList.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Die
 /-- Static well-formedness check for `ContinuousMod`. -/
 def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : ContinuousMod → Bool
   | .definePower _ | .defineDefense _ | .multiplyBasePower _ | .addPowerWithKeyword _ _ | .addPowerIfWagered _ => true
+  | .graveyardOrBanishedAllyAttackOnEntry _ => true
   | .grantAllyAttack _ _ | .grantTappedAllyAttack _ _ _ | .materialKeyword _ | .materialKeywordUnlessNamed _ _ | .materialPower _ => true
   | .replacePitchWithResources _ _ => true
   | .addPower d => d.wfBool numSlots env hasX

@@ -195,6 +195,8 @@ structure LayerInfo where
   triggerDefenseTarget : Option (CardFilter × ObjId) := none
   /-- Weapon declared in target slot 0 before paying for a card-layer (CR 5.1.4a). -/
   weaponTarget : Option ObjId := none
+  /-- Exact ally that a resolving arena-entry trigger will cause to attack. -/
+  allyEntryAttackSource : Option ObjId := none
   /-- Target and its filter saved before paying for an activated layer (CR 5.2.2b). -/
   activationTarget : Option (TargetSpec × ObjId) := none
   /-- This declared target is used by a conditional sub-effect of the activation. -/
@@ -1967,6 +1969,41 @@ def ordinalAttackActionBonuses (s : GameState) (id : ObjId) : List (ObjId × Pla
         else none
       | _ => none
 
+/-- Modifiers from active permanents bound to this exact host (CR 8.3.44). -/
+def boundPermanentModifiers (s : GameState) (id : ObjId) :
+    List (ObjId × PlayerId × Timestamp × ContinuousMod) :=
+  ((installedArenaZones s).flatMap s.zone).flatMap fun source =>
+    if !(s.obj? source).any (fun object => object.boundTo == some id) then []
+    else (installedStaticModifiers s source).filterMap fun
+      | (controller, timestamp, .boundPermanent, modifier) => some (source, controller, timestamp, modifier)
+      | _ => none
+
+/-- Power modifiers applied by permanents bound to this object. -/
+def boundPermanentPowerEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
+  (boundPermanentModifiers s id).filterMap fun (source, controller, timestamp, modifier) =>
+    match modifier with
+    | .addPower (.const amount) =>
+      some { id := timestamp.n, source, controller, timestamp, target := .obj id, op := .addPower amount }
+    | _ => none
+
+/-- Number of active effects granting a late-zone play a triggered attack on arena entry. -/
+def graveyardOrBanishedAllyEntryAttacks (s : GameState) (id : ObjId) (info : LayerInfo) : Nat :=
+  if s.phase != .actionPhase || s.active != some info.controller ||
+      !(info.fromGraveyard || info.fromBanished) then 0
+  else match s.obj? id, s.objectFace? id with
+    | some object, some face =>
+      let live := evalCharacteristics s.activeEffects object face id
+      if object.faceDown || !live.subtypes.contains .ally then 0 else
+      let effective := { face with
+        name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes,
+        supertypes := live.supertypes, color := live.color, extraColors := live.extraColors, keywords := live.keywords, power := live.power }
+      ((installedArenaZones s).flatMap s.zone).foldl (fun count source =>
+        count + (s.installedStaticModifiers source).countP (fun
+          | (controller, _, .self_, .graveyardOrBanishedAllyAttackOnEntry filter) =>
+            controller == info.controller && cardFaceMatches filter effective
+          | _ => false)) 0
+    | _, _ => 0
+
 /-- Live power granted to a particular paid attack action this turn (CR 6.2.3). -/
 def firstPlayedAttackPowerEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
   let ordinal := (s.ordinalAttackActionBonuses id).map fun (source, controller, timestamp, amount) =>
@@ -3009,7 +3046,7 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId)
         if effect.op == .cantGainAttackActionPower &&
           !(effect.duration == .thisActionPhase && s.phase == .actionPhase && s.active == some player)
         then none else some effect
-      | _, _ => some effect) ++ classes ++ ownedEffects ++ s.arenaCombatEffects id
+      | _, _ => some effect) ++ classes ++ ownedEffects ++ s.arenaCombatEffects id ++ s.boundPermanentPowerEffects id
     let projected := s.otherAttackBasePowerEffects id ++ proxyEffects
     let effects := if projected.isEmpty then effects else
       let nextId := effects.foldl (fun n effect => max n (effect.id + 1)) 0

@@ -862,6 +862,66 @@ def IAR_090 : CardDef := { WTR.draftCard IAR_090_meta [
 /-- Produce a Corrupted Corpse in banished, subject to normal play permission. -/
 def corruptedCorpse : Effect := .prim (.createCard .controller IAR_090.id (.const 1) .banished)
 
+/-- Vox Necropolis — grant tapped graveyard and banished entry attacks and Zombie actions. -/
+def IAR_055 : CardDef :=
+  let zombie : CardFilter := { subtypes := [.zombie] }
+  { WTR.draftCard IAR_055_meta [
+    .static_ none .self_ (.graveyardOrBanishedAllyAttackOnEntry zombie),
+    .static_ none .self_ (.grantTappedAllyAttack zombie 1 false)]
+    with status := .full }
+
+/-- Tome of Necrosis — destroy or discard one Ally, then draw and untap your hero. -/
+def IAR_092_R : CardDef :=
+  { WTR.draftCard IAR_092_R_meta [] (some {
+    extraCosts := [{ cost := .destroyOrDiscard { subtypes := [.ally] } 1 }]
+    body := .seqL [.prim (.draw .controller (.const 1)), .prim (.untapHero .controller)] })
+    with status := .full }
+
+/-- A Forsaken Strike mode combination without repeating any chosen instruction. -/
+def forsakenMode (gate power again : Bool) (label : String) : ModeSpec :=
+  { label := some label
+    materialCount := some (([gate, power, again].filter id).length)
+    onAttack := if gate then some createGate else none
+    body := .seqL (
+      (if power then [.grant .self_ (.addPower (.const 2)) .thisChainLink] else []) ++
+      (if again then [.grant .self_ (.grantKeyword .goAgain) .thisChainLink] else [])) }
+
+/-- Forsaken Strike — choose a distinct mode per Zombie paid, capped at all three modes. -/
+def IAR_057_Y : CardDef :=
+  { WTR.draftCard IAR_057_Y_meta [] (some {
+    extraCosts := [{ cost := .destroyOrDiscard { subtypes := [.zombie] } 3 3, optional := true }]
+    modes := [
+      forsakenMode true false false "Create a Gate",
+      forsakenMode false true false "+2 power",
+      forsakenMode false false true "Go again",
+      forsakenMode true true false "Create a Gate and +2 power",
+      forsakenMode true false true "Create a Gate and go again",
+      forsakenMode false true true "+2 power and go again",
+      forsakenMode true true true "Create a Gate, +2 power, and go again"] })
+    with status := .full }
+
+/-- An instant Bind Aura granting its host power and the same reward on a hero hit or death. -/
+def allyMark (base : CardDef) (reward : Effect) : CardDef :=
+  WTR.draftCard base [
+    .static_ none .boundPermanent (.addPower (.const 1)),
+    .static_ none .boundPermanent (.grantTrigger .onHitHero none reward),
+    .static_ none .boundPermanent (.grantTrigger .onDeath none reward)
+  ] (some { body := .prim (.transform (.bindAsEntering { subtypes := [.ally] })) })
+
+/-- Mark of Neverest — conceal a card in banishment to create a Corrupted Corpse. -/
+def IAR_066_B : CardDef :=
+  { allyMark IAR_066_B_meta (.prim (.concealPublicCards (.choose {
+    scope := .banished .controller, optional := true, createdCardReward := some IAR_090.id })))
+    with status := .full }
+
+/-- Mark of Pathstone — the ally's hero hit and death each gain a life. -/
+def IAR_067_B : CardDef :=
+  { allyMark IAR_067_B_meta (.prim (.gainLife .controller (.const 1))) with status := .full }
+
+/-- Mark of Ushering — the ally's hero hit and death each create a Gate. -/
+def IAR_068_B : CardDef :=
+  { allyMark IAR_068_B_meta createGate with status := .full }
+
 /-- Both Malice heroes give one chosen Zombie graveyard play and observe controlled Zombie deaths. -/
 def malice (base : CardDef) : CardDef :=
   let zombie : CardFilter := { subtypes := [.zombie] }
@@ -1224,7 +1284,7 @@ def overrides : List CardDef := [
   IAR_008_Y, IAR_036_B, IAR_249_R,
   IAR_004,
   IAR_171_R, IAR_172_Y, IAR_173_B,
-  IAR_053, IAR_054, IAR_056, IAR_058_B,
+  IAR_053, IAR_054, IAR_055, IAR_056, IAR_057_Y, IAR_058_B,
   IAR_258_Y,
   IAR_108, IAR_246_B, IAR_247_Y, IAR_250_Y, IAR_255_R,
   IAR_009_Y, IAR_010_Y, IAR_035_B,
@@ -1233,7 +1293,7 @@ def overrides : List CardDef := [
   IAR_113_B, IAR_129_R, IAR_130_Y, IAR_131_B,
   IAR_006_R, IAR_007_Y, IAR_160,
   IAR_260_B, IAR_261_R,
-  IAR_064_R, IAR_065_R, IAR_089_R, IAR_112_R, IAR_166_R,
+  IAR_064_R, IAR_065_R, IAR_066_B, IAR_067_B, IAR_068_B, IAR_089_R, IAR_112_R, IAR_166_R,
     IAR_117_R, IAR_118_Y, IAR_119_B,
   IAR_090, IAR_060_R, IAR_061_Y, IAR_062_B, IAR_069_R, IAR_070_Y, IAR_071_B,
   IAR_209_R, IAR_210_Y, IAR_211_B, IAR_245_R,
@@ -1241,7 +1301,7 @@ def overrides : List CardDef := [
   IAR_122_Y, IAR_138_R, IAR_139_Y, IAR_140_B, IAR_248_B, IAR_059_R, IAR_063_R, IAR_084_R, IAR_085_R, IAR_086_R, IAR_087_R,
   IAR_075_R, IAR_076_Y, IAR_077_B, IAR_081_B, IAR_082_R, IAR_083_Y,
   IAR_038, IAR_044_R, IAR_045_Y, IAR_046_B, IAR_121_Y, IAR_161, IAR_162, IAR_163, IAR_223,
-  IAR_091, IAR_093_B, IAR_094_R, IAR_095_Y, IAR_096_B, IAR_100_R, IAR_101_Y, IAR_102_B, IAR_103_R, IAR_104_Y, IAR_105_B, IAR_252_B,
+  IAR_091, IAR_092_R, IAR_093_B, IAR_094_R, IAR_095_Y, IAR_096_B, IAR_100_R, IAR_101_Y, IAR_102_B, IAR_103_R, IAR_104_Y, IAR_105_B, IAR_252_B,
   IAR_000, IAR_014_R, IAR_015_Y, IAR_016_B, IAR_017_R, IAR_018_Y, IAR_019_B,
   IAR_023_R, IAR_024_Y, IAR_025_B, IAR_026_R, IAR_027_Y, IAR_028_B, IAR_037_B, IAR_115_R, IAR_116_R,
   IAR_229_R, IAR_251_Y,

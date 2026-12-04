@@ -526,6 +526,9 @@ inductive ExtraCost where
   | tapVariablePermanents (filter : CardFilter)
   /-- Optionally destroy any number of controlled permanents matching any of the filters. -/
   | destroyAnyPermanents (filters : List PermanentCostFilter)
+  /-- Destroy matching controlled permanents and/or discard matching cards, with the same limit for each zone.
+  A mandatory cost selects exactly one object across the zones. -/
+  | destroyOrDiscard (filter : CardFilter) (perZoneLimit : Nat) (modeCap : Nat := 0)
   /-- Remove counters from controlled objects instead of paying the printed resource cost. -/
   | countersInsteadOfResources (filter : CardFilter) (kind : CounterKind) (count : Nat)
   /-- Turn a selected face-down card in the controller’s arsenal face up. -/
@@ -652,6 +655,8 @@ inductive ModScope where
   | triggerAttackSource
   /-- Attacks made with the weapon that has this static ability (CR 1.4.3). -/
   | sourceWeaponAttacks
+  /-- The exact permanent to which this card binds. -/
+  | boundPermanent
   /-- Every attack from the weapon declared in the card's target slot. -/
   | targetedWeaponAttacks
   /-- The next card matching `f` played by controller during the duration. -/
@@ -867,6 +872,8 @@ structure PublicConcealChoice where
   optional : Bool := false
   /-- Create a token for each actually concealed card matching this additional filter. -/
   reward : Option (CardFilter × CardId) := none
+  /-- Create a physical card in banishment for each card actually turned face down. -/
+  createdCardReward : Option CardId := none
   /-- Power granted to the source attack for each card actually turned face down. -/
   powerPerCard : Int := 0
 deriving DecidableEq, Repr
@@ -1267,6 +1274,8 @@ inductive Transformation where
   | becomeDemiHero (card : CardId)
   /-- Remove copied hero forms, revealing the base hero on the same object. -/
   | returnToBaseHero
+  /-- Choose the permanent to which this card binds as it enters the arena. -/
+  | bindAsEntering (filter : CardFilter) (chosen : Option ObjId := none)
 deriving DecidableEq, Repr
 
 /-- A continuous bonus for a specifically chosen banished card. -/
@@ -2696,6 +2705,8 @@ inductive ContinuousMod where
   | grantAllyAttack (filter : CardFilter) (resources : Nat)
   /-- Controlled matching allies can pay the specified resources and tap to attack. -/
   | grantTappedAllyAttack (filter : CardFilter) (resources : Nat) (goAgain : Bool)
+  /-- Matching late-zone plays enter tapped and gain a triggered attack during the controller's action phase. -/
+  | graveyardOrBanishedAllyAttackOnEntry (filter : CardFilter)
   /-- While the attack has the given keyword, increase its live power. -/
   | addPowerWithKeyword (keyword : KeywordInst) (amount : Int)
   /-- Give power to an attack that has established a wager on its hit. -/
@@ -3410,6 +3421,8 @@ modes are declared before targets, as on Pummel and Razor Reflex (CR 5.1.2a, 5.1
 structure ModeSpec where
   /-- A short description of the mode to show during announcement. -/
   label : Option String := none
+  /-- Number of additional materials required by this mode's selection. -/
+  materialCount : Option Nat := none
   /-- Require or forbid another play of this color before this mode can be declared. -/
   otherPlayedColor : Option (ColorStrip × Bool) := none
   /-- Add a color to the card when declaring this choice, before paying for the card. -/

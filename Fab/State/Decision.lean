@@ -224,6 +224,8 @@ inductive PlayTargetZone where
   | controlledObjects
   /-- Chosen permanents are reserved for the additional destruction cost. -/
   | additionalPermanentCost
+  /-- Chosen permanents and hand cards reserved for a combined destruction/discard cost. -/
+  | additionalMixedCost (modal : Bool)
 deriving DecidableEq, Repr
 
 /-- A play waiting for a public object selection before asset payment. -/

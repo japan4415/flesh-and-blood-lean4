@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **187 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **181 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -243,17 +243,11 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `IAR_055` | IAR055 | Vox Necropolis | `todo` |
 | `IAR_106` | IAR106 | Viserai, the Forsaken | `todo` |
 | `IAR_107` | IAR107 | Viserai, Between Worlds | `todo` |
 | `IAR_159` | IAR159 | Baalghor, Omen of the End | `todo` |
 | `IAR_221` | IAR221 | Blasmophet, the Insatiable Hunger | `todo` |
 | `IAR_039_Y` | IAR039 | Apex Buster | `todo` |
-| `IAR_057_Y` | IAR057 | Forsaken Strike | `todo` |
-| `IAR_066_B` | IAR066 | Mark of Neverest | `todo` |
-| `IAR_067_B` | IAR067 | Mark of Pathstone | `todo` |
-| `IAR_068_B` | IAR068 | Mark of Ushering | `todo` |
-| `IAR_092_R` | IAR092 | Tome of Necrosis | `todo` |
 | `IAR_097_R` | IAR097 | Corpse Cover | `todo` |
 | `IAR_098_Y` | IAR098 | Corpse Cover | `todo` |
 | `IAR_099_B` | IAR099 | Corpse Cover | `todo` |

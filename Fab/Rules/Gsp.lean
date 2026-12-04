@@ -100,18 +100,30 @@ def olderLandmarks (s : GameState) : List ObjId :=
   | none => []
   | some keep => (arenaLandmarks s).filter (· != keep)
 
-/-- Combined list of Arena permanents that must be cleared by GSP: dead Allies (`life ≤ 0`) and
-older Landmarks violating Landmark uniqueness (CR 1.10.2b). -/
+/-- A permanent with an active Bind ability must still be bound to an arena object (CR 8.3.44). -/
+def isUnboundPermanent (s : GameState) (id : ObjId) : Bool :=
+  (s.obj? id).any fun object =>
+    match object.boundTo with
+    | some host => !(s.locate host).any Zone.isArena
+    | none => !object.faceDown && (s.copiableObjectFace? id).any fun face =>
+      let chars := evalCharacteristics s.activeEffects object face id
+      !chars.abilitiesLost && chars.keywords.contains .binds
+
+/-- Permanents with Bind which lack a surviving host. -/
+def unboundPermanents (s : GameState) : List ObjId :=
+  (permanentGspZones s.playerCount).flatMap fun zone => (s.zone zone).filter (isUnboundPermanent s)
+
+/-- Arena permanents removed by the rules of life, Landmark uniqueness, or Bind. -/
 def gspPermanentsToClear (s : GameState) : List ObjId :=
-  deadAllies s ++ olderLandmarks s
+  deadAllies s ++ (olderLandmarks s ++ unboundPermanents s)
 
 /-- Every permanent that the GSP clears occupies one of its arena zones. -/
 theorem mem_permanent_of_mem_gspPermanentsToClear {s : GameState} {id : ObjId}
     (hmem : id ∈ gspPermanentsToClear s) :
     ∃ zone ∈ permanentGspZones s.playerCount, id ∈ s.zone zone := by
   unfold gspPermanentsToClear at hmem
-  rw [List.mem_append] at hmem
-  rcases hmem with dead | landmark
+  simp only [List.mem_append] at hmem
+  rcases hmem with dead | landmark | unbound
   · unfold deadAllies at dead
     obtain ⟨zone, eligible, contains⟩ := List.mem_flatMap.mp dead
     exact ⟨zone, eligible, (List.mem_filter.mp contains).1⟩
@@ -126,15 +138,19 @@ theorem mem_permanent_of_mem_gspPermanentsToClear {s : GameState} {id : ObjId}
       have valid := Zone.valid_player (mem_allPlayers_iff.mp seated) .permanent
       exact ⟨.player player .permanent, List.mem_filter.mpr ⟨valid, rfl⟩,
         (List.mem_filter.mp permanent).1⟩
+  · unfold unboundPermanents at unbound
+    obtain ⟨zone, eligible, contains⟩ := List.mem_flatMap.mp unbound
+    exact ⟨zone, eligible, (List.mem_filter.mp contains).1⟩
 
 /-- A game state is `Settled` (GSP fixed point: **I17**) when no hero defeat is pending, no stray
 tokens or attack-proxies occupy Non-Arena zones, no dead living permanents remain in the Arena,
-and at most one Landmark exists in the Arena (CR 1.10.2). -/
+at most one Landmark exists, and all permanents with Bind have a host (CR 1.10.2, 8.3.44). -/
 def Settled (s : GameState) : Prop :=
   (s.result = none → (checkHeroDefeat s).result = none) ∧
   nonArenaNonPhys s = [] ∧
   deadAllies s = [] ∧
-  olderLandmarks s = []
+  olderLandmarks s = [] ∧
+  unboundPermanents s = []
 
 instance decidableSettled (s : GameState) : Decidable (Settled s) := by
   unfold Settled
@@ -638,7 +654,7 @@ theorem settled_of_gspStep_none {s : GameState} (hwf : s.WF)
       · cases h2 : gspPermanentsToClear s with
         | nil =>
           unfold gspPermanentsToClear at h2
-          exact List.append_eq_nil_iff.mp h2
+          simpa only [List.append_eq_nil_iff] using h2
         | cons id _ =>
           exfalso
           rw [h2] at h

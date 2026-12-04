@@ -324,6 +324,11 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   ownReservedActivationCard : selectedActivationBottomCard s1 p = selectedActivationBottomCard s2 p
   /-- The observer's own cards reserved for an activation cost agree. -/
   ownReservedActivationCostCards : selectedActivationCostCards s1 p = selectedActivationCostCards s2 p
+  /-- The observer knows which of their own cards are reserved for a mixed play cost. -/
+  ownReservedPlayCostObjects : reservedPlayCostObjects s1 p = reservedPlayCostObjects s2 p
+  /-- Same declared number of mixed-cost materials, which determines the available modes. -/
+  declaredPlayCostObjectCount : ∀ player layer, (reservedPlayCostObjects s1 player layer).length =
+    (reservedPlayCostObjects s2 player layer).length
   /-- Same publicly declared filters for optional discard costs. -/
   optionalDiscardForPlay : s1.optionalDiscardForPlay = s2.optionalDiscardForPlay
   /-- Accepted banishment cost of the current play is the same. -/
@@ -1037,8 +1042,12 @@ private theorem HiddenEquiv.characteristicsBeforeAttackKeywordDenial_eq {p : Pla
     funext owner id
     simp only [GameState.installedOwnedCardEffects, h.arenaContents_eq, h.installedStaticModifiers_eq,
       h.visibleZones .combatChain rfl]
+  have hboundPower : s1.boundPermanentPowerEffects id = s2.boundPermanentPowerEffects id := by
+    have hobj : s1.obj? = s2.obj? := funext fun _ => by simp only [GameState.obj?, h.objects]
+    simp only [GameState.boundPermanentPowerEffects, GameState.boundPermanentModifiers,
+      h.installedArenaContents_eq, h.installedStaticModifiers_eq, hobj]
   unfold GameState.characteristicsBeforeAttackKeywordDenial
-  rw [hmaterial, hphysicalMaterials, ho, h.declaredCardDef_eq id, hcopied, h.ownedCardHeroClassGrants_eq, h.activeEffects,
+  rw [hboundPower, hmaterial, hphysicalMaterials, ho, h.declaredCardDef_eq id, hcopied, h.ownedCardHeroClassGrants_eq, h.activeEffects,
     hstatic, hconditional, hphase, h.propertyStaticFace_eq, h.withPublicFaceUpTalents_eq,
     h.withOwnedBasePropertyLoss_eq, h.withModularSubtype_eq, h.visibleZones .stack rfl, hownedEffects,
     h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hdamageSource, hlost, hchainSupertypes,
@@ -1449,7 +1458,7 @@ theorem HiddenEquiv.canPickCardMode_eq {p : PlayerId} {s1 s2 : GameState}
     canPickCardMode s1 player layerId idx = canPickCardMode s2 player layerId idx := by
   simp only [canPickCardMode, (h.cardDef_face layerId).1, h.hasRequiredAttackTarget_eq,
     cardModeColorAllowed, canPlayColor, h.activeEffects, GameState.playedOtherColorThisTurn, h.cardColorsPlayedThisTurn,
-    cardModeHasObjectTargets, h.cardPlayObjectChoices_eq]
+    cardModeHasObjectTargets, h.cardPlayObjectChoices_eq, h.declaredPlayCostObjectCount]
 
 /-- Private deck-top plays agree when the observer can see the same card. -/
 theorem HiddenEquiv.deckTopInstantPlay_eq {p : PlayerId} {s1 s2 : GameState}
@@ -1571,6 +1580,10 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
     unfold hasPermanentPlayCost permanentDestructionChoices
     simp only [h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+  have hmixed (card : CardDef) : hasMixedPlayCost s1 p id card = hasMixedPlayCost s2 p id card := by
+    have hface : s1.objectFace? = s2.objectFace? := funext fun item => (h.cardDef_face item).2
+    simp only [hasMixedPlayCost, permanentDestructionChoices, hasMatchingCardInHand,
+      h.arenaContents_eq, hh, hface, GameState.obj?, h.objects, h.characteristics_eq]
   have hpower : s1.prohibitsAttackActionPower p = s2.prohibitsAttackActionPower p := by
     funext base
     simp only [GameState.prohibitsAttackActionPower, h.phase, h.active, h.activeEffects]
@@ -1619,7 +1632,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     canLinkTakeDefenseReaction, h.activeAttackForbidsHandDefense_eq, h.linkCanAddNonBlockDefense_eq,
     h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
     hweapon, h.cardPlayCanTargetObjects_eq, hdiscard,
-    hasHandDeckPlayCost, hh, hpermanent, harsenal,
+    hasHandDeckPlayCost, hh, hpermanent, harsenal, hmixed,
     h.canReserveRandomBanishCost_eq, h.hasRequiredHandBanishPlayCost_eq, hcost,
     hlinkDefenders, canPlayColor, h.withOwnedBasePropertyLoss_eq, h.activeEffects,
     hnonAttackLimit, isPlayerMarked, h.markedPlayers, hasSelectedBanishPlayCost, h.faceUpGraveyardContents_eq, h.visibleZones (.player p .soul) rfl,
@@ -2218,7 +2231,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                   have hreserve : canReserveRandomBanishCost s1 q id = canReserveRandomBanishCost s2 q id :=
                     funext (h.canReserveRandomBanishCost_eq id)
                   simp only [canPitchPaymentCard, hasMatchingCardInHand, h.canPitchCard_eq id, hsource,
-                    h.ownReservedActivationCostCards,
+                    h.ownReservedActivationCostCards, h.ownReservedPlayCostObjects,
                     h.optionalRevealForPlay, h.optionalDiscardForPlay, h.optionalBanishForPlay,
                     h.topDeckAdditionalCostForPlay, h.handBanishAlternativeForPlay,
                     h.fusionRequirementForPlay, fusionMaterials, h.optionalPowerRevealForPlay,
@@ -2406,7 +2419,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       cardPlaysThisTurn := rfl,
       supertypesPlayedThisTurn := rfl,
       optionalRevealForPlay := rfl, ownReservedActivationCard := rfl, optionalDiscardForPlay := rfl,
-      ownReservedActivationCostCards := rfl, paidPlayPitches := fun _ => rfl,
+      ownReservedActivationCostCards := rfl, ownReservedPlayCostObjects := rfl, declaredPlayCostObjectCount := fun _ _ => rfl, paidPlayPitches := fun _ => rfl,
       optionalPowerRevealForPlay := rfl,
       optionalBanishForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
       topDeckAdditionalCostForPlay := rfl,
@@ -2543,7 +2556,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       cardPlaysThisTurn := rfl,
       supertypesPlayedThisTurn := rfl,
       optionalRevealForPlay := rfl, ownReservedActivationCard := rfl, optionalDiscardForPlay := rfl,
-      ownReservedActivationCostCards := rfl, paidPlayPitches := fun _ => rfl,
+      ownReservedActivationCostCards := rfl, ownReservedPlayCostObjects := rfl, declaredPlayCostObjectCount := fun _ _ => rfl, paidPlayPitches := fun _ => rfl,
       optionalPowerRevealForPlay := rfl,
       optionalBanishForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
       topDeckAdditionalCostForPlay := rfl,

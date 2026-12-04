@@ -3686,6 +3686,15 @@ def tokenCanCrank (s : GameState) (recipient : PlayerId) (token : CardId)
     (face.keywords.contains .crank || arenaEntryKeywordGranted s recipient face .crank) &&
       (face.entryCounters ++ entryCounters).any (fun (kind, count) => kind == .steam && decide (0 < count))
 
+/-- Continue a copied or directly installed Bind permanent's entry before returning priority. -/
+def bindEntrant (s : GameState) (controller : PlayerId) (entrant : ObjId) : List Frame := Id.run do
+  if !(s.characteristics entrant).any (fun chars => chars.keywords.contains .binds && !chars.abilitiesLost) then
+    return []
+  let some face := s.objectFace? entrant | return []
+  let some { body := body, .. } := face.playEffect | return []
+  let .prim (.transform (.bindAsEntering filter none)) := body | return []
+  return [.run controller entrant false [] [.prim (.transform (.bindAsEntering filter))]]
+
 /-- Commit an adjusted token batch, observing each actual creation and Crank payment. -/
 def finishTokenEntry (s : GameState) (src : ObjId) (creator recipient : PlayerId) (token : CardId)
     (count cranked : Nat) (entryCounters : List (CounterKind × Nat) := [])
@@ -3720,7 +3729,8 @@ def finishTokenEntry (s : GameState) (src : ObjId) (creator recipient : PlayerId
   let goAgain := if goAgainThreshold.any (· ≤ created) then
     [Frame.run creator src false [] [.grant .self_ (.grantKeyword .goAgain) .thisChainLink]]
     else []
-  (after, events, frames ++ counters ++ goAgain)
+  let binding := (List.range created).flatMap fun index => bindEntrant after recipient ⟨s.nextId + index⟩
+  (after, events, binding ++ frames ++ counters ++ goAgain)
 
 /-- Apply creation restrictions and obtain any Crank choices before entering (CR 8.3.29, 8.5.2). -/
 def createTokenBatch (s : GameState) (src : ObjId) (creator recipient : PlayerId) (token : CardId)
@@ -6201,26 +6211,27 @@ def demiHeroCopy? (s : GameState) (ctrl : PlayerId) (card : CardId) : Option (Ob
   if !face.types.contains .demiHero || (s.copiableObjectFace? hero).any (·.name == face.name) then none
   else some (hero, { face with life := base.front.life, types := insertUnique .hero face.types })
 
-/-- A resolving card with a declared weapon can generate an attack without activating it. -/
-def generatedWeaponAttackPlan? (s : GameState) (ctrl : PlayerId) (src : ObjId) (subtype : Subtype) :
+/-- A resolving effect can generate an attack without activating its permanent. -/
+def generatedArenaAttackPlan? (s : GameState) (ctrl : PlayerId) (src : ObjId) (subtype : Subtype) :
     Option (ObjId × Option AttackTarget) := do
   let info ← s.layerMeta.get? src.n
-  let weapon ← info.weaponTarget
-  let chars ← s.characteristics weapon
-  if chars.controller != ctrl || !chars.types.contains .weapon || !chars.subtypes.contains subtype then none
-  else some (weapon, info.attackRecipient)
+  let source ← if subtype == .ally then info.allyEntryAttackSource else info.weaponTarget
+  let chars ← s.characteristics source
+  let canAttack := if subtype == .ally then chars.life.any (· > 0) else chars.types.contains .weapon
+  if chars.controller != ctrl || !canAttack || !chars.subtypes.contains subtype then none
+  else some (source, info.attackRecipient)
 
-/-- A generated weapon proxy begins with the source's current properties and no paid ability. -/
-def generatedWeaponAttackObject (s : GameState) (ctrl : PlayerId) (weapon : ObjId) : Object :=
-  { kind := .attackProxy weapon (some (captureLki s weapon ctrl)), owner := ctrl, controller := ctrl
+/-- A generated attack proxy begins with the source's current properties and no paid ability. -/
+def generatedArenaAttackObject (s : GameState) (ctrl : PlayerId) (source : ObjId) : Object :=
+  { kind := .attackProxy source (some (captureLki s source ctrl)), owner := ctrl, controller := ctrl
     timestamp := ⟨s.nextTimestamp⟩ }
 
 /-- Append a generated attack below ordinary layers; it becomes available at the next link. -/
-def enqueueGeneratedWeaponAttack (s : GameState) (ctrl : PlayerId) (src : ObjId) (subtype : Subtype) : GameState :=
-  match generatedWeaponAttackPlan? s ctrl src subtype with
+def enqueueGeneratedArenaAttack (s : GameState) (ctrl : PlayerId) (src : ObjId) (subtype : Subtype) : GameState :=
+  match generatedArenaAttackPlan? s ctrl src subtype with
   | none => s
-  | some (weapon, recipient) =>
-    match addObject s .stack (generatedWeaponAttackObject s ctrl weapon) .bottom with
+  | some (source, recipient) =>
+    match addObject s .stack (generatedArenaAttackObject s ctrl source) .bottom with
     | none => s
     | some (queued, layer) =>
       let (info, effects) := consumeNextAttackEffects queued layer {
@@ -7184,6 +7195,25 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       (created, events, [])
     else (s, [], [])
   | .transform (.returnActivationBanishedPermanent _) => (s, [], [])
+  | .transform (.bindAsEntering filter chosen) =>
+    let eligibleSource := (s.locate src).any fun
+      | .stack | .player _ .permanent => true
+      | _ => false
+    if !eligibleSource || (s.obj? src).any (·.boundTo.isSome) then (s, [], []) else
+    let candidates := ((activationArenaZones s).flatMap s.zone).filter fun id =>
+      id != src && (s.characteristics id).any (fun chars => chars.controller == ctrl) &&
+        matchesPublicCombatCard s filter id (includeTokens := true)
+    match chosen with
+    | some host =>
+      if candidates.contains host then
+        (updateSingleObject s src (fun object => { object with boundTo := some host }), [], [])
+      else (s, [], [])
+    | none =>
+      let options := candidates.map fun host => Effect.prim (.transform (.bindAsEntering filter (some host)))
+      (s, [], match options with
+        | [] => []
+        | [only] => [.run ctrl src false env [only]]
+        | _ => [.chooseModal ctrl src false env options])
   | .transform (.becomeDemiHero card) =>
     let result := (demiHeroCopy? s ctrl card).map fun (hero, face) =>
       let form : ContinuousEffect := {
@@ -7295,7 +7325,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           | none => moved
         let observed := counted.recordHoloAuraEntry destination id (!origin.isArena)
         let (paid, events) := settleCardCrank observed recipient id (pay.getD false)
-        (paid, ruleMoveEvents s card id origin destination ++ events, [])
+        (paid, ruleMoveEvents s card id origin destination ++ events,
+          if origin.isArena then [] else bindEntrant paid recipient id)
       | _, _ => (s, [], [])
   | .exposeArsenalDefenseReaction selected =>
     let candidates := (allPlayers s.playerCount).flatMap fun player =>
@@ -8449,7 +8480,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let power := Int.ofNat eligible.length * choice.powerPerCard
     let empower := if power == 0 then [] else
       [.run ctrl src false env [.grant (.paidAttack src) (.addPower (.const power)) .thisChainLink]]
-    (concealCards s eligible, [], rewards ++ empower)
+    let cards := if eligible.isEmpty then [] else choice.createdCardReward.toList.map fun card =>
+      Frame.run ctrl src false env [.prim (.createCard .controller card (.const eligible.length) .banished)]
+    (concealCards s eligible, [], rewards ++ cards ++ empower)
   | .banishedCardEffect (.moveIntimidatedToGraveyard pref) =>
     let player := evalPlayerRef s ctrl pref
     let zone := Zone.player player .banished
@@ -10197,7 +10230,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | none => false
     let (s1, es) := banishManyObjs s target false (matching.take n)
     (s1, es, [])
-  | .arenaAttack subtype => (enqueueGeneratedWeaponAttack s ctrl src subtype, [], [])
+  | .arenaAttack subtype => (enqueueGeneratedArenaAttack s ctrl src subtype, [], [])
   | .weaponAttack => (s, [], [])
 
 set_option maxHeartbeats 2200000 in
@@ -10310,7 +10343,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     · exact banishManyObjs_inv ctrl true [src] hwf hok
   | reactionPhantasm id => exact destroyByPhantasm_inv hwf hok id
   | arenaAttack subtype =>
-    unfold execPrim enqueueGeneratedWeaponAttack
+    unfold execPrim enqueueGeneratedArenaAttack
     dsimp only
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -10812,6 +10845,24 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | transform effect =>
     cases effect with
+    | bindAsEntering filter chosen =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · cases chosen with
+        | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        | some host =>
+          dsimp only
+          split
+          · let attach := fun object : Object => { object with boundTo := some host }
+            have fields := updateSingleObject_meta s src attach
+            have physical := updateSingleObject_physIds s src (f := attach) (fun _ => rfl)
+            exact ⟨updateSingleObject_wf hwf src attach,
+              updateSingleObject_ownerOk hok src (f := attach) (fun _ => rfl),
+              by change (updateSingleObject s src attach).physIds.Perm s.physIds; rw [physical],
+              fields.1, fields.2⟩
+          · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero | returnActivationBanishedPermanent _ =>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
@@ -12125,7 +12176,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     obtain ⟨ht, hc, hr⟩ := destroyByPhantasm_ttr s id
     exact ⟨ht, hc, fun h => hr.symm.trans h⟩
   | arenaAttack subtype =>
-    unfold execPrim enqueueGeneratedWeaponAttack
+    unfold execPrim enqueueGeneratedArenaAttack
     dsimp only
     split
     · exact ⟨rfl, rfl, id⟩
@@ -12533,6 +12584,19 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | copyFirstDestroyedDiseasesThisTurn => exact ⟨rfl, rfl, id⟩
   | transform effect =>
     cases effect with
+    | bindAsEntering _ chosen =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · cases chosen with
+        | none => exact ⟨rfl, rfl, id⟩
+        | some _ =>
+          dsimp only
+          split
+          · unfold updateSingleObject
+            split <;> exact ⟨rfl, rfl, id⟩
+          · exact ⟨rfl, rfl, id⟩
     | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero | returnActivationBanishedPermanent _ => exact ⟨rfl, rfl, id⟩
     | copyPermanentAsToken filter selected cranked =>
       unfold execPrim copyPermanentTokenStep

@@ -187,7 +187,7 @@ theorem resetAllyLife_restores_base {db : CardDB} {o : Object} {cid : CardId} {c
 the output of `gspRun`), `olderLandmarks s = []` (no duplicate Landmarks remain in the Arena). -/
 theorem settled_has_no_older_landmarks {s : GameState} (hs : Settled s) :
     olderLandmarks s = [] :=
-  hs.2.2.2
+  hs.2.2.2.1
 
 /-- **Tap cost enforcement** (CR 8.2): paying a `{t}` cost marks the object tapped and forbids
 paying `{t}` a second time until untapped. -/

@@ -1246,6 +1246,46 @@ private theorem selectedCounterCost_ttr {s s' : GameState} {p : PlayerId}
     exact ⟨hft.trans (hqt.trans ht), hftn.trans (hqtn.trans htn), hfr.trans (hqr.trans hr)⟩
 
 set_option maxHeartbeats 2000000 in
+private theorem spendMixedPlayMaterials_ttr (p : PlayerId) (hand selected : List ObjId) (s : GameState) :
+    let finished := (spendMixedPlayMaterials s p hand selected).1
+    finished.turn = s.turn ∧ finished.tournament = s.tournament ∧ finished.result = s.result := by
+  induction selected generalizing s with
+  | nil => exact ⟨rfl, rfl, rfl⟩
+  | cons id remaining ih =>
+    let first := if hand.contains id then discardManyObjs s p [id] else destroyObject s id
+    have spent : first.1.turn = s.turn ∧ first.1.tournament = s.tournament ∧ first.1.result = s.result := by
+      unfold first
+      split
+      · exact discardManyObjs_ttr p [id] s
+      · exact destroyManyObjs_ttr [id] s
+    obtain ⟨turn, tournament, result⟩ := ih first.1
+    exact ⟨turn.trans spent.1, tournament.trans spent.2.1, result.trans spent.2.2⟩
+
+private theorem mixedPlayCost_ttr {s s' : GameState} {p : PlayerId}
+    {layerId : ObjId} {fromArsenal : Bool} {modeIdx : Option Nat} {selected : List ObjId}
+    {rest : List Frame} {filter : CardFilter} {limit modeCap : Nat} {optional : Bool} {events : List Event}
+    (h : payMixedPlayCost s p layerId fromArsenal modeIdx selected rest filter limit modeCap optional =
+      some (s', events)) : s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold payMixedPlayCost at h
+  dsimp only at h
+  split at h
+  · cases h
+  · cases h
+    let materials := selected.partition ((s.zone (.player p .hand)).contains)
+    let spent := spendMixedPlayMaterials s p materials.1 selected
+    let prior := spent.1.layerMeta.getD layerId.n { controller := p }
+    let paid := { spent.1 with layerMeta := spent.1.layerMeta.insert layerId.n { prior with
+      additionalCostPaid := !selected.isEmpty
+      permanentsDestroyedForPlay := destroyedPlayCostFaces s materials.2 spent.2 } }
+    let queued := queueRuleEventTriggers paid spent.2 (before := some s)
+    have fields := spendMixedPlayMaterials_ttr p materials.1 selected s
+    have eventFields := queueRuleEventTriggers_fields paid spent.2 (before := some s)
+    have finished := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest (discardEvents := spent.2)
+    exact ⟨finished.1.trans (eventFields.1.trans fields.1),
+      finished.2.1.trans (eventFields.2.1.trans fields.2.1),
+      finished.2.2.trans (eventFields.2.2.trans fields.2.2)⟩
+
+set_option maxHeartbeats 2000000 in
 private theorem selectedPermanentCost_ttr {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {fromArsenal : Bool} {modeIdx : Option Nat}
     {selected : List ObjId} {rest : List Frame} {events : List Event}
@@ -1269,6 +1309,7 @@ private theorem selectedPermanentCost_ttr {s s' : GameState} {p : PlayerId}
       obtain ⟨hqt, hqtn, hqr⟩ := queueRuleEventTriggers_fields paid tapped.2 (before := some s)
       obtain ⟨hft, hftn, hfr⟩ := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest
       exact ⟨hft.trans (hqt.trans ht), hftn.trans (hqtn.trans htn), hfr.trans (hqr.trans hr)⟩
+  · exact mixedPlayCost_ttr h
   obtain ⟨⟨filter, count⟩, _, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨destroyed, spentEvents⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
   cases h
