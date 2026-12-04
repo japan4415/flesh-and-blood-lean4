@@ -274,6 +274,7 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   stoleGoldThisTurn : s1.stoleGoldThisTurn = s2.stoleGoldThisTurn
   /-- Same history of actual attacks by each weapon object. -/
   weaponSourcesAttackedThisTurn : s1.weaponSourcesAttackedThisTurn = s2.weaponSourcesAttackedThisTurn
+  /-- Public history of weapons gaining Go Again agrees. -/
   weaponsGainedGoAgainThisTurn : s1.weaponsGainedGoAgainThisTurn = s2.weaponsGainedGoAgainThisTurn
   /-- Same attack action card participation during combat this turn. -/
   attackCardAttackersThisTurn : s1.attackCardAttackersThisTurn = s2.attackCardAttackersThisTurn
@@ -1077,7 +1078,8 @@ private theorem HiddenEquiv.triggerTargetChoices_eq {p : PlayerId} {s1 s2 : Game
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp only [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
     simp only [triggerPermanentChoices, destructionCandidates, h.installedArenaContents_eq,
-      matchesPublicCombatCard, h.visibleZones .combatChain rfl, h.combat, hobj, hface, h.characteristics_eq]
+      matchesPublicCombatCard, h.visibleZones .combatChain rfl, h.combat, hobj, hface, h.characteristics_eq,
+      Bool.false_eq_true, ite_false]
   unfold PendingTrigger.targetChoices
   split
   · simp only [h.visibleZones .stack rfl, h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq] <;> rfl
@@ -1288,6 +1290,14 @@ private theorem HiddenEquiv.cardPlayObjectChoices_eq {viewer : PlayerId} {s1 s2 
   simp only [cardPlayObjectChoices, hsingle, hliving, h.livingTargetChoices_eq,
     objectTargetResourceCost, h.characteristics_eq]
 
+private theorem HiddenEquiv.cardPlayCanTargetObjects_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (card : CardDef) :
+    cardPlayCanTargetObjects s1 p card = cardPlayCanTargetObjects s2 p card := by
+  have hmodes : cardModeHasObjectTargets s1 p card = cardModeHasObjectTargets s2 p card := by
+    funext index
+    simp only [cardModeHasObjectTargets, h.cardPlayObjectChoices_eq]
+  simp only [cardPlayCanTargetObjects, hmodes, h.cardPlayObjectChoices_eq]
+
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canPickCardMode`. -/
 theorem HiddenEquiv.canPickCardMode_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (player : PlayerId) (layerId : ObjId) (idx : Nat) :
@@ -1403,7 +1413,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     GameState.tookDamage, h.heroDamageThisTurn, h.combatDamageDealersThisTurn,
     canLinkTakeDefenseReaction, h.activeAttackForbidsHandDefense_eq, h.linkCanAddNonBlockDefense_eq,
     h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
-    hweapon, cardPlayCanTargetObjects, cardModeHasObjectTargets, h.cardPlayObjectChoices_eq, hdiscard,
+    hweapon, h.cardPlayCanTargetObjects_eq, hdiscard,
     hasHandDeckPlayCost, hh, hpermanent, harsenal,
     h.canReserveRandomBanishCost_eq, h.hasRequiredHandBanishPlayCost_eq, hcost,
     hlinkDefenders,
