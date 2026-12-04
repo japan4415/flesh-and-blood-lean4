@@ -95,4 +95,32 @@ private def secondStrike (card : CardDef) (amount : Nat) (action : CardDef) (qua
   let loss := damageCard "Fixture life loss" (.prim (.loseLife .opposingHero (.const 1)))
   secondStrike card base damage true == some true && secondStrike card base loss false == some true
 
+private def flourishRedwood (earth : Bool) : Option Bool := do
+  let hammer := FST.TER_002
+  let flourish := FST.TER_017_Y
+  let pitch := pitchCard earth
+  let (s, weapon) ← placeCard (board [hammer, flourish, pitch] 0) payer .weapon hammer
+  let (s, spell) ← placeInHand s payer flourish
+  let (s, payment) ← placeInHand s payer pitch
+  let ready ← play s spell
+  let attacking ← runActions ready
+    ([act (.attackWeapon weapon), act (.pitchCard payment)] ++ passBoth)
+  let link ← attacking.combat.bind CombatChain.activeLink?
+  let lock : ContinuousEffect := {
+    id := attacking.nextTimestamp, source := weapon, controller := payer, target := .obj weapon
+    op := .loseAllAbilities, duration := .thisTurn, timestamp := ⟨attacking.nextTimestamp⟩ }
+  let blanked := recordCombatStatGain attacking { attacking with activeEffects := lock :: attacking.activeEffects } []
+  let restored := recordCombatStatGain blanked
+    { blanked with activeEffects := blanked.activeEffects.filter (·.id != lock.id) } []
+  let blankLink ← blanked.combat.bind CombatChain.activeLink?
+  let restoredLink ← restored.combat.bind CombatChain.activeLink?
+  let stillWaiting := attacking.activeEffects.any (·.op == .improveAttackPowerGain 3 true)
+  return objEffectivePower attacking weapon == some 3 && stillWaiting == !earth &&
+    linkAttackPower attacking link == (if earth then 7 else 3) &&
+    linkAttackPower blanked blankLink == 3 &&
+    linkAttackPower restored restoredLink == (if earth then 4 else 3)
+
+#guard flourishRedwood true == some true
+#guard flourishRedwood false == some true
+
 end FabTest.FirstStrikeWeaponSimulations

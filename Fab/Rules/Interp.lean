@@ -5701,19 +5701,40 @@ def attackLayerFace? (s : GameState) (layerId : ObjId)
     else none
   | _ => none
 
-/-- Consume the pending reductions only while a positive gain remains. -/
+/-- Exhaust the pending reductions only while a positive gain remains. -/
 def reduceIncomingAttackPower (amount : Int) (reductions : List Nat) : Int × List Nat :=
   reductions.foldl (fun (remaining, waiting) reduction =>
     if remaining ≤ 0 then (remaining, waiting ++ [reduction])
     else (max 0 (remaining - Int.ofNat reduction), waiting)) (amount, [])
 
-/-- Model both orders in which opposing controllers can replace a single power event. -/
+/-- Apply turn-wide replacements to one attack gain, consuming only the effects that replaced it. -/
+def improveAttackPowerEvent (effects : List ContinuousEffect) (delta : Int) :
+    List ContinuousEffect × Int :=
+  if delta ≤ 0 then (effects, delta) else
+    effects.foldr (fun effect (remaining, amount) =>
+      match effect.op with
+      | .improveAttackPowerGain extra once =>
+        if effect.waitsForNextTurn then (effect :: remaining, amount) else
+          (if once then remaining else effect :: remaining, amount + Int.ofNat extra)
+      | _ => (effect :: remaining, amount)) ([], delta)
+
+/-- Apply printed and turn-wide increases before the pending reductions by default. -/
+def increasePowerGain (s : GameState) (target : ObjId) (delta : Int) : List ContinuousEffect × Int :=
+  let amount := s.printedPowerGainAdjustment target delta
+  if (attackLayerFace? s target).isSome then improveAttackPowerEvent s.activeEffects amount
+  else (s.activeEffects, amount)
+
+/-- Model both orders in which opposing controllers can replace the current increase. -/
 def attackPowerReplacementResult (s : GameState) (target : ObjId) (link : ChainLink)
-    (raw : Int) (reduceFirst : Bool) : Int × List Nat :=
+    (raw : Int) (reduceFirst : Bool) : List ContinuousEffect × Int × List Nat :=
   if reduceFirst then
     let (remaining, waiting) := reduceIncomingAttackPower raw link.pendingPowerGainReductions
-    (s.printedPowerGainAdjustment target remaining, waiting)
-  else reduceIncomingAttackPower (s.printedPowerGainAdjustment target raw) link.pendingPowerGainReductions
+    let (effects, amount) := increasePowerGain s target remaining
+    (effects, amount, waiting)
+  else
+    let (effects, increased) := increasePowerGain s target raw
+    let (amount, waiting) := reduceIncomingAttackPower increased link.pendingPowerGainReductions
+    (effects, amount, waiting)
 
 /-- Apply the pending link reductions before or after a live increase's original replacement bonus. -/
 def continuousAttackPowerReplacementResult (link : ChainLink) (raw bonus : Int)
@@ -5768,17 +5789,23 @@ def resumeContinuousAttackPowerReplacement (s : GameState) (attack : ObjId) (exa
       (chain.updateActiveLink (fun _ => updated), choices)
   ({ s with combat := (decision.map Prod.fst).or s.combat }, (decision.map Prod.snd).getD [])
 
-/-- Commit the amount after all replacements, on exactly the link that began the decision. -/
+/-- Commit the ordered replacement for exactly the link that began the decision. -/
 def settleChosenAttackPower (s : GameState) (target : ObjId) (exactLink : LinkId) (raw : Int)
     (ownOrReaction reduceFirst : Bool) : GameState :=
-  { s with combat := s.combat.map fun chain => chain.updateActiveLink fun link =>
-      if link.linkId != exactLink || link.attack != some target then link else
-      let (amount, waiting) := attackPowerReplacementResult s target link raw reduceFirst
-      { link with
-        powerBonus := link.powerBonus + amount
-        powerGains := link.powerGains + amount.toNat
-        ownOrReactionPowerGains := link.ownOrReactionPowerGains + (if ownOrReaction then amount.toNat else 0)
-        pendingPowerGainReductions := waiting } }
+  let valid := (s.combat.bind CombatChain.activeLink?).filter fun link =>
+    link.linkId == exactLink && link.attack == some target
+  let result := valid.map fun link => attackPowerReplacementResult s target link raw reduceFirst
+  { s with
+    activeEffects := (result.map (·.1)).getD s.activeEffects
+    combat := s.combat.map fun chain => chain.updateActiveLink fun link =>
+      match result with
+      | none => link
+      | some (_, amount, waiting) =>
+        { link with
+          powerBonus := link.powerBonus + amount
+          powerGains := link.powerGains + amount.toNat
+          ownOrReactionPowerGains := link.ownOrReactionPowerGains + (if ownOrReaction then amount.toNat else 0)
+          pendingPowerGainReductions := waiting } }
 
 /-- Each bonus from a wager is its own increase and may require its own replacement order. -/
 def pendingWagerPowerEffects (s : GameState) (attack : ObjId) (link : ChainLink) :
@@ -5786,30 +5813,30 @@ def pendingWagerPowerEffects (s : GameState) (attack : ObjId) (link : ChainLink)
   | [] => .nop
   | (amount, own) :: rest =>
     let option (reduceFirst : Bool) :=
-      let (_, pending) := attackPowerReplacementResult s attack link amount reduceFirst
+      let (effects, _, pending) := attackPowerReplacementResult s attack link amount reduceFirst
       let next := { link with pendingPowerGainReductions := pending }
       Effect.seqL [
         .prim (.heroGroup (.settleAttackPowerReplacement attack link.linkId amount own reduceFirst)),
-        pendingWagerPowerEffects s attack next rest ]
-    if attackPowerReplacementResult s attack link amount false ==
-        attackPowerReplacementResult s attack link amount true then option false
+        pendingWagerPowerEffects { s with activeEffects := effects } attack next rest ]
+    let outcome (reduceFirst : Bool) : List Nat × Int × List Nat :=
+      let (effects, amount, waiting) := attackPowerReplacementResult s attack link amount reduceFirst
+      (effects.map (·.id), amount, waiting)
+    if outcome false == outcome true then option false
     else Effect.chooseOneL [option false, option true] (.seated (s.active.getD link.attacker))
 
-/-- Apply replacements to an individual power increase, consuming active-link reductions once. -/
+/-- Apply replacements to an individual power gain on an active link, a pending layer, or a card. -/
 def applyPowerGainReplacements (s : GameState) (target _effectSource : ObjId)
     (exactLink : Option LinkId) (delta : Int) : GameState × Int :=
-  let increased := s.printedPowerGainAdjustment target delta
-  if increased ≤ 0 then (s, increased) else
-    match s.combat with
-    | none => (s, increased)
-    | some chain =>
-      match chain.activeLink? with
-      | some link =>
-        if exactLink != some link.linkId || link.attack != some target then (s, increased) else
-          let (amount, waiting) := reduceIncomingAttackPower increased link.pendingPowerGainReductions
-          let replaced := chain.updateActiveLink fun current => { current with pendingPowerGainReductions := waiting }
-          ({ s with combat := some replaced }, amount)
-      | none => (s, increased)
+  let applicable := (s.combat.bind CombatChain.activeLink?).filter fun link =>
+    exactLink == some link.linkId && link.attack == some target && delta > 0
+  match applicable with
+  | none =>
+    let (effects, amount) := increasePowerGain s target delta
+    ({ s with activeEffects := effects }, amount)
+  | some link =>
+    let (effects, amount, waiting) := attackPowerReplacementResult s target link delta false
+    ({ s with activeEffects := effects, combat := s.combat.map fun chain =>
+       chain.updateActiveLink fun current => { current with pendingPowerGainReductions := waiting } }, amount)
 
 /-- Apply matching attack modifiers after successful payment. Card-cost filters read
 the unmodified cost (CR 2.2.4b, 5.1.7, 5.2.2a). -/
@@ -5820,9 +5847,13 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
   | none => (info, s.activeEffects)
   | some (face, isProxy) =>
     let isWeapon := isProxy && face.hasType .weapon
-    let powerDelta (delta : Int) := s.printedPowerGainAdjustment layerId
-      (permittedPowerDelta (cardPowerGainForbidden s layerId) delta)
-    s.activeEffects.foldr (fun effect (layer, rest) =>
+    let addPower (effect : ContinuousEffect) (delta : Int) (layer : LayerInfo)
+        (rest replacements : List ContinuousEffect) : LayerInfo × List ContinuousEffect × List ContinuousEffect :=
+      let amount := permittedPowerDelta (cardPowerGainForbidden s layerId) delta
+      let (changed, adjusted) := applyPowerGainReplacements
+        { s with activeEffects := replacements } layerId effect.source none amount
+      (layer.addAttackPower adjusted (effect.isOwnOrReaction layerId), rest, changed.activeEffects)
+    let (layer, remaining, replacements) := s.activeEffects.foldr (fun effect (layer, rest, replacements) =>
       let affected := match effect.target, effect.op with
         | .nextAttackBy player, _ => player
         | .nextWeaponAttack _, .addPower _ | .nextPermanentAttack _, _ => info.controller
@@ -5854,46 +5885,46 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
           let remaining := match effect.target with
             | .allAttacks _ => effect :: rest
             | _ => spent
-          (layer.addAttackPower (powerDelta bonus) (effect.isOwnOrReaction layerId), remaining)
+          addPower effect bonus layer remaining replacements
         | .nextPlayedCardPowerFromBase =>
           let base := ((s.characteristics layerId).bind (·.basePower)).getD 0
-          (layer.addAttackPower (powerDelta base) (effect.isOwnOrReaction layerId), spent)
+          addPower effect base layer spent replacements
         | .addPowerIfFewerDefenders limit bonus =>
           let entry := (effect.powerGainKey, limit, bonus, effect.isOwnOrReaction layerId)
-          ({ layer with attackPowerForFewerDefenders := entry :: layer.attackPowerForFewerDefenders }, rest)
+          ({ layer with attackPowerForFewerDefenders := entry :: layer.attackPowerForFewerDefenders }, rest, replacements)
         | .grantKeyword keyword =>
           let remaining := match effect.target with
             | .allFaceUpArsenalAttacks _ => effect :: rest
             | _ => rest
-          if keyword == .goAgain && !layerCanGainGoAgain s layerId info.controller then (layer, remaining)
-          else ({ layer with attackKeywords := insertUnique keyword layer.attackKeywords }, remaining)
+          if keyword == .goAgain && !layerCanGainGoAgain s layerId info.controller then (layer, remaining, replacements)
+          else ({ layer with attackKeywords := insertUnique keyword layer.attackKeywords }, remaining, replacements)
         | .suppressPhantasm =>
-          (layer, { effect with target := .playTrackedCard layerId } :: rest)
+          (layer, { effect with target := .playTrackedCard layerId } :: rest, replacements)
         | .halveBasePowerRoundedUp =>
-          (layer, { effect with target := .playTrackedCard layerId } :: rest)
+          (layer, { effect with target := .playTrackedCard layerId } :: rest, replacements)
         | .attackAnyOpposingHero =>
-          (layer, { effect with target := .playTrackedCard layerId } :: spent)
+          (layer, { effect with target := .playTrackedCard layerId } :: spent, replacements)
         | .grantAttackAbility (.static_ (some (.attackMatchesAtStart filter)) .self_ (.addPower (.const bonus))) =>
           if cardFaceMatches filter face then
-            (layer.addAttackPower (powerDelta bonus) (effect.isOwnOrReaction layerId), spent)
-          else (layer, spent)
+            addPower effect bonus layer spent replacements
+          else (layer, spent, replacements)
         | .grantAttackAbility (.static_ (some (.attackMatchesAtStart filter)) .self_ (.grantKeyword keyword)) =>
           if cardFaceMatches filter face && (keyword != .goAgain || layerCanGainGoAgain s layerId info.controller) then
-            ({ layer with attackKeywords := insertUnique keyword layer.attackKeywords }, spent)
-          else (layer, spent)
+            ({ layer with attackKeywords := insertUnique keyword layer.attackKeywords }, spent, replacements)
+          else (layer, spent, replacements)
         | .grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.addPower (.const bonus))) =>
-          if info.fusedTalents.isEmpty then (layer, rest)
-          else (layer.addAttackPower (powerDelta bonus) (effect.isOwnOrReaction layerId), rest)
+          if info.fusedTalents.isEmpty then (layer, rest, replacements)
+          else addPower effect bonus layer rest replacements
         | .grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.grantKeyword keyword)) =>
           if info.fusedTalents.isEmpty || (keyword == .goAgain && !layerCanGainGoAgain s layerId info.controller) then
-            (layer, rest)
-          else ({ layer with attackKeywords := insertUnique keyword layer.attackKeywords }, rest)
+            (layer, rest, replacements)
+          else ({ layer with attackKeywords := insertUnique keyword layer.attackKeywords }, rest, replacements)
         | .grantAttackAbility (.static_ condition .self_ modifier@(.modifyMatchingDefendersDefense _ _)) =>
           let source := damageSourceCardId s layerId
           if condition.all (evalCondition s info.controller source info.fromArsenal) then
             let reified := Ability.static_ none .self_ modifier
-            ({ layer with attackAbilities := reified :: layer.attackAbilities }, spent)
-          else (layer, spent)
+            ({ layer with attackAbilities := reified :: layer.attackAbilities }, spent, replacements)
+          else (layer, spent, replacements)
         | .grantAttackAbility ability =>
           let remaining := match effect.target with
             | .allAttacks _ => effect :: rest
@@ -5901,15 +5932,18 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
           if ability.isConditionalAttackPower then
             ({ layer with
               attackPowerAbilities := (ability, effect.isOwnOrReaction layerId) :: layer.attackPowerAbilities
-              attackPowerAbilityOrigins := effect.powerGainKey :: layer.attackPowerAbilityOrigins }, remaining)
-          else ({ layer with attackAbilities := ability :: layer.attackAbilities }, remaining)
+              attackPowerAbilityOrigins := effect.powerGainKey :: layer.attackPowerAbilityOrigins }, remaining, replacements)
+          else ({ layer with attackAbilities := ability :: layer.attackAbilities }, remaining, replacements)
         | .addCostRes _ | .subCostRes _ =>
           match effect.target with
           | .nextAttackCard _ | .nextAttackBy _ | .nextWeaponAttack _ | .nextAttack _ =>
-            (layer, if paidPlay then rest else effect :: rest)
-          | _ => (layer, effect :: rest)
-        | _ => (layer, effect :: rest)
-      else (layer, effect :: rest)) (info, [])
+            (layer, if paidPlay then rest else effect :: rest, replacements)
+          | _ => (layer, effect :: rest, replacements)
+        | _ => (layer, effect :: rest, replacements)
+      else (layer, effect :: rest, replacements)) (info, [], s.activeEffects)
+    (layer, remaining.filter fun effect => match effect.op with
+      | .improveAttackPowerGain .. => replacements.any (·.id == effect.id)
+      | _ => true)
 
 /-- Install a replacement attack on the same link without an additional attack event (CR 7.0.4a).
 The original attack's effects stay with that object, while the link keeps its defenses and target. -/
@@ -16123,7 +16157,7 @@ def ModScope.isSelf : ModScope → Bool
 /-- Modify the source action or the paid attack bound to a trigger (CR 5.3.5, 8.3.5). -/
 def modifyPendingAction (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (env : List (VarId × Int)) (scope : ModScope) (mod : ContinuousMod) (dur : Duration) :
-    Option (ObjId × LayerInfo) := do
+    Option (ObjId × LayerInfo × List ContinuousEffect) := do
   let target ← match scope with
     | .self_ | .obj .self_ => some src
     | .paidAttack id => some id
@@ -16136,24 +16170,27 @@ def modifyPendingAction (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let face := (s.cardDefOf? target).map (·.front)
     let isAttack := isProxy || face.any (fun f => f.hasType .action && f.hasSubtype .attack)
     let bindsAttack := dur == .thisChainLink || (dur == .thisTurn && !scope.isSelf)
+    let unchanged (updated : LayerInfo) := some (target, updated, s.activeEffects)
     match isAttack, bindsAttack, dur, mod with
     | true, true, _, .addPower d =>
-      let delta := s.printedPowerGainAdjustment target (permittedPowerDelta (cardPowerGainForbidden s target)
-        (evalNumExpr s ctrl env d (some src)))
-      some (target, info.addAttackPower delta (src == target || attackReactionEffectSource s src))
+      let delta := permittedPowerDelta (cardPowerGainForbidden s target)
+        (evalNumExpr s ctrl env d (some src))
+      let (changed, adjusted) := applyPowerGainReplacements s target src none delta
+      let next := info.addAttackPower adjusted (src == target || attackReactionEffectSource s src)
+      some (target, next, changed.activeEffects)
     | true, true, _, .grantKeyword kw =>
-      if kw == .goAgain && !layerCanGainGoAgain s target info.controller then some (target, info)
-      else some (target, { info with attackKeywords := insertUnique kw info.attackKeywords })
+      if kw == .goAgain && !layerCanGainGoAgain s target info.controller then unchanged info
+      else unchanged { info with attackKeywords := insertUnique kw info.attackKeywords }
     | true, true, _, .cantGainGoAgain =>
-      some (target, { info with
+      unchanged { info with
         attackGoAgainForbidden := true
-        attackKeywords := info.attackKeywords.filter (· != .goAgain) })
+        attackKeywords := info.attackKeywords.filter (· != .goAgain) }
     | true, true, _, .grantTrigger trigger condition body targets =>
       let ability := Ability.triggered trigger false none condition { body, targets }
-      some (target, { info with attackAbilities := info.attackAbilities ++ [ability] })
+      unchanged { info with attackAbilities := info.attackAbilities ++ [ability] }
     | false, _, .thisTurn, .grantKeyword .goAgain =>
       if face.any (·.hasType .action) then
-        some (target, { info with goAgain := layerCanGainGoAgain s target info.controller })
+        unchanged { info with goAgain := layerCanGainGoAgain s target info.controller }
       else none
     | _, _, _, _ => none
 
@@ -16272,8 +16309,8 @@ def heldLethalPreventionGrant (s : GameState) (ctrl : PlayerId) (src : ObjId)
 turn- and chain-scoped continuous effects in `s.activeEffects` (CR 6.2-6.3, 7.4). -/
 def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (env : List (VarId × Int)) (scope : ModScope) (mod : ContinuousMod) (dur : Duration) : GameState :=
-  if let some (target, info) := modifyPendingAction s ctrl src env scope mod dur then
-    { s with layerMeta := s.layerMeta.insert target.n info }
+  if let some (target, info, effects) := modifyPendingAction s ctrl src env scope mod dur then
+    { s with activeEffects := effects, layerMeta := s.layerMeta.insert target.n info }
   else if let some effect := (linkDefenseGrant s ctrl src env scope mod dur).or
       ((attackObjectKeywordDenial s ctrl src scope mod dur).or (linkInstantPermission s ctrl src scope mod dur)) then
     { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
@@ -16369,7 +16406,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .paidAttack id, .grantTrigger _ _ _ _ =>
         { cc with links := cc.links.map fun link => if link.attack == some id then modify link else link }
       | _, _ => cc.updateActiveLink modify
-    { s with combat := some cc' }
+    let effects := (power.map fun (board, _) => board.activeEffects).getD s.activeEffects
+    { s with combat := some cc', activeEffects := effects }
   | .whileSourceInArena, _ =>
     match scope, mod with
     | .obj (.declared target), .cantUntap =>
@@ -16595,6 +16633,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .discountNextActivationSubtype kind amount => some (.discountNextActivationSubtype kind amount)
       | .addToNextEphemeralCreation amount => some (.addToNextEphemeralCreation amount)
       | .extraNextSharpen subtype => some (.extraNextSharpen subtype)
+      | .improveAttackPowerGain amount once => some (.improveAttackPowerGain amount once)
       | .addTokenCreation token amount => some (.addTokenCreation token amount)
       | .addTokenCreationMatching filter amount => some (.addTokenCreationMatching filter amount)
       | .extraDieIgnoreLowest => some .extraDieIgnoreLowest
@@ -16824,6 +16863,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           (evalObjRef src ref).map EffectTarget.playTrackedCard |>.getD (.objects [])
         | .allHeroes, .addTokenCreationMatching _ _ => .allHeroes
         | .player player, .addToNextEphemeralCreation _ | .player player, .extraNextSharpen _
+        | .player player, .improveAttackPowerGain _ _
         | .player player, .nextArcaneCardDestroysFrozenArsenal
         | .player player, .addToFirstDamageOfNextCard _ _
         | .player player, .grantInstantDiscardShield _
@@ -16966,8 +17006,10 @@ def chooseAttackPowerReplacement (s : GameState) (ctrl : PlayerId) (source : Obj
   let own := attack == source || attackReactionEffectSource s source
   if !matchesTarget || (own && attackOwnOrReactionPowerForbidden s link) then none else
   let raw := evalNumExpr s ctrl env amount (some source)
-  if raw ≤ 0 || attackPowerReplacementResult s attack link raw false ==
-      attackPowerReplacementResult s attack link raw true then none else
+  let outcome (reduceFirst : Bool) : List Nat × Int × List Nat :=
+    let (effects, amount, waiting) := attackPowerReplacementResult s attack link raw reduceFirst
+    (effects.map (·.id), amount, waiting)
+  if raw ≤ 0 || outcome false == outcome true then none else
   let option (reduceFirst : Bool) := Effect.prim (.heroGroup
     (.settleAttackPowerReplacement attack link.linkId raw own reduceFirst))
   some (.chooseModal ctrl source fromArsenal env [option false, option true] s.active)

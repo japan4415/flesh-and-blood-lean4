@@ -3104,6 +3104,8 @@ inductive ContinuousMod where
   | addPowerAboveBase (amount : Int)
   /-- Add to each positive power increase, independently of base changes and counters. -/
   | addEachPowerGain (amount : Nat)
+  /-- Increase a positive attack-power gain next time, or every time, this turn. -/
+  | improveAttackPowerGain (amount : Nat) (once : Bool)
   /-- Reduce the next positive power increase on the active link. -/
   | reduceNextAttackPowerGain (amount : Nat)
   /-- Add a supertype to an object without replacing its existing supertypes. -/

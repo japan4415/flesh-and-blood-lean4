@@ -167,9 +167,23 @@ def TER_002 : CardDef :=
       WTR.weaponAttackAbility 3,
       .static_ (some pitchedEarth) .sourceWeaponAttacks (.addPower (.const 1)) ] with status := .full }
 
+/-- Create a turn-wide attack-gain replacement and preserve the card's printed keywords. -/
+def amplifyAttackGain (base : CardDef) (extra : Nat) (once : Bool) : CardDef :=
+  let replacement := ContinuousMod.improveAttackPowerGain extra once
+  WTR.draftCard base [] (some { body := .grant (.player .controller) replacement .thisTurn })
+
+/-- Flourish, yellow. -/
+def TER_017_Y : CardDef := { amplifyAttackGain TER_017_Y_meta 3 true with status := .partial }
+
+/-- Every positive attack-power gain this turn gets one extra power. -/
+def TER_019_Y : CardDef := { amplifyAttackGain TER_019_Y_meta 1 false with status := .partial }
+
+/-- Flourish, blue. -/
+def TER_024_B : CardDef := { amplifyAttackGain TER_024_B_meta 2 true with status := .partial }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
-  AUR_002, TER_002,
+  AUR_002, TER_002, TER_017_Y, TER_019_Y, TER_024_B,
   AUR_005, AUR_007_R, AUR_015_Y, AUR_011_R, AUR_024_B, AUR_012_R, AUR_019_Y,
   AUR_013_R, AUR_020_Y, AUR_022_Y, AUR_025_B, TER_001, TER_006,
   AUR_001,

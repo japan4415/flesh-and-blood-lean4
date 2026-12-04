@@ -259,7 +259,8 @@ def recordContinuousPowerGainBonuses (before after : GameState) :
     List (ObjId × List (ContinuousPowerGainKey × Int)) :=
   after.zoneIds.filterMap fun id =>
     let stored := (after.continuousPowerGainBonuses.lookup id).getD []
-    let relevant := !stored.isEmpty ||
+    let link := after.combat.bind fun chain => chain.links.find? (fun link => link.attack == some id)
+    let relevant := !stored.isEmpty || link.isSome ||
       ((after.obj? id).any (!·.faceDown) &&
         (after.copiableObjectFace? id).any (fun face => face.printedPowerGainBonus != 0))
     if !relevant then none else
@@ -275,11 +276,46 @@ def recordContinuousPowerGainBonuses (before after : GameState) :
       let saved := previous ++ fresh
       if saved.isEmpty then none else some (id, saved)
 
+/-- Capture a turn replacement when a continuous attack gain first starts applying. -/
+def recordTurnAttackPowerGainBonuses (before after : GameState) :
+    List ContinuousEffect × List (ObjId × List (ContinuousPowerGainKey × Int)) :=
+  let updated : Option (List ContinuousEffect × List (ObjId × List (ContinuousPowerGainKey × Int))) := do
+    let link ← after.combat.bind CombatChain.activeLink?
+    let attack ← link.attack
+    if !(after.activeEffects.any fun effect =>
+      match effect.op with
+      | .improveAttackPowerGain .. => !effect.waitsForNextTurn
+      | _ => false) then none else
+    let priorLink := (before.combat.bind CombatChain.activeLink?).filter (·.linkId == link.linkId)
+    let previous := (priorLink.map (continuousPowerGainsOnLink before)).getD []
+    let original := (before.continuousPowerGainBonuses.lookup attack).getD []
+    let incoming := (continuousPowerGainsOnLink after link).filterMap fun (key, amount) =>
+      let prior := previous.lookup key
+      let increase := amount - prior.getD 0
+      if increase ≤ 0 || (prior.isNone && (original.lookup key).isSome) then none
+      else some (key, increase)
+    let started := incoming.mergeSort
+        (fun left right => left.1.2.1.n < right.1.2.1.n ||
+          (left.1.2.1 == right.1.2.1 && left.1.2.2 ≤ right.1.2.2))
+    if started.isEmpty then none else
+    let stored := (after.continuousPowerGainBonuses.lookup attack).getD []
+    let (effects, bonuses) := started.foldl (fun (effects, bonuses) (key, amount) =>
+      let (remaining, increased) := improveAttackPowerEvent effects amount
+      let bonus := (bonuses.lookup key).getD 0 + (increased - amount)
+      (remaining, (key, bonus) :: bonuses.filter (fun (prior, _) => prior != key)))
+      (after.activeEffects, stored)
+    let other := after.continuousPowerGainBonuses.filter (fun (id, _) => id != attack)
+    some (effects, (attack, bonuses) :: other)
+  updated.getD (after.activeEffects, after.continuousPowerGainBonuses)
+
 /-- Observe public combat-stat and Go Again gains across one completed rules event. -/
 def recordCombatStatGain (before after : GameState) (events : List Event) : GameState :=
   let rolledBack := before.playRollback.any fun snapshot => after.nextId == snapshot.nextId
   let after := { after with continuousPowerGainBonuses :=
     if rolledBack then after.continuousPowerGainBonuses else recordContinuousPowerGainBonuses before after }
+  let turnPower := if rolledBack then (after.activeEffects, after.continuousPowerGainBonuses)
+    else recordTurnAttackPowerGainBonuses before after
+  let after := { after with activeEffects := turnPower.1, continuousPowerGainBonuses := turnPower.2 }
   let (combat, choices) := if rolledBack then (after.combat, []) else recordContinuousPowerReductions before after
   let after := { after with combat, pending := choices ++ after.pending }
   let resets := after.result.isSome || before.turn != after.turn || rolledBack ||

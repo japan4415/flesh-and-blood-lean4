@@ -713,7 +713,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .grantInstantDiscardShield amount => decide (0 < amount)
   | .addDamageFromMatching amount _ _ => decide (0 < amount)
   | .addArcaneDamageFromMatching amount => amount.wfBool numSlots env hasX
-  | .addEachPowerGain amount | .reduceNextAttackPowerGain amount => decide (0 < amount)
+  | .addEachPowerGain amount | .reduceNextAttackPowerGain amount
+  | .improveAttackPowerGain amount _ => decide (0 < amount)
   | .grantKeyword _ | .suppressPhantasm | .suppressPhantasmOnFirstAttack _ | .suppressPhantasmOnFirstAttackSupertype _ | .goAgainUnlessDefendedByEqualPower
   | .firstAttackWithKeywordGoAgain _ _ _ | .firstPlayedAttackActionWithKeywordGoAgain _ | .grantKeywordAboveBasePower _ | .goAgainAtPower _ | .addPowerAtThreshold _ _ | .addPowerAboveBase _
   | .grantKeywordAtPower _ _

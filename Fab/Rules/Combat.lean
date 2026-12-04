@@ -352,6 +352,7 @@ def installedFilteredAttackModifierEntries (s : GameState) (link : ChainLink) :
       | none => []
     ongoing ++ conditional
 
+
 /-- Printed modifiers from installed cards can change attacks matching a live filter. -/
 def installedFilteredAttackModifiers (s : GameState) (link : ChainLink) : List (ObjId × ContinuousMod) :=
   (installedFilteredAttackModifierEntries s link).map fun (key, modifier) => (key.1, modifier)

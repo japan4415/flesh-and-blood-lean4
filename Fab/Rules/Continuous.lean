@@ -186,6 +186,8 @@ def DerivedChars.ofBase (o : Object) (face : CardFace) : DerivedChars :=
 
 /-- Atomic continuous-effect operation across all 8 CR stages (CR 6.3.2). -/
 inductive EffectOp where
+  /-- Replacement that increases each matching attack-power gain until it expires or is used. -/
+  | improveAttackPowerGain (amount : Nat) (once : Bool)
   /-- One-use group consumed together on the controller’s next Runechant damage event. -/
   | nextRunechantDamageUnpreventable
   /-- Deny prevention for this player's incoming arcane damage from this effect's controller. -/
@@ -531,7 +533,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .denyPhysicalPreventionThisCombatChain | .weaponDamageMayShatter | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero | .suppressOpponentsAttackHitTriggers
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .cantUntap | .skipHeroEndPhaseUntap | .suppressPhantasm => .stage6Ability
   | .replaceNextLostWagerForDiscard | .reduceTokensFromActionEffects => .stage6Ability
-  | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .stage8ModNumeric
+  | .nextWagerPower _ _ _ | .wagerTokenBonus _ | .improveAttackPowerGain _ _ => .stage8ModNumeric
   | .setBasePower _ | .scaleBasePower _ _ | .halveBasePowerRoundedUp | .halveBaseDefenseRoundedUp
   | .setBaseDefense _ | .setBaseCostRes _ | .setBaseIntellect _ => .stage7BaseNumeric
   | .lockPower | .cantGainAttackActionPower | .cantGainOwnOrReactionPower | .cantGainDefense
@@ -565,7 +567,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .denyPhysicalPreventionThisCombatChain | .weaponDamageMayShatter | .addDamageFromMatching _ _ _
   | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero | .suppressOpponentsAttackHitTriggers
   | .playedCardEntryCounter _ | .grantTappedAllyAttack _ _ _ | .mayAttackAdditionalHero
-  | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .replaceNextLostWagerForDiscard | .reduceTokensFromActionEffects | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .add
+  | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .replaceNextLostWagerForDiscard | .reduceTokensFromActionEffects | .nextWagerPower _ _ _ | .wagerTokenBonus _ | .improveAttackPowerGain _ _ => .add
   | .loseKeyword _ | .suppressPhantasm | .loseAllAbilities | .subPower _ | .subDefense _ | .subCostRes _
   | .loseOwnedBaseProperty _ => .sub
 
@@ -629,7 +631,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _ | .addToFirstDamageOfNextCard _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .grantInstantDiscardShield _ | .destroyFrozenArsenalOnArcaneDamage
   | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .denyPhysicalPreventionThisCombatChain | .weaponDamageMayShatter | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero | .suppressOpponentsAttackHitTriggers
-  | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .cantUntap | .skipHeroEndPhaseUntap | .replaceNextLostWagerForDiscard | .reduceTokensFromActionEffects | .nextWagerPower _ _ _ | .wagerTokenBonus _ => c
+  | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .cantUntap | .skipHeroEndPhaseUntap | .replaceNextLostWagerForDiscard | .reduceTokensFromActionEffects | .nextWagerPower _ _ _ | .wagerTokenBonus _ | .improveAttackPowerGain _ _ => c
   | .loseKeyword kw => { c with keywords := c.keywords.filter (· != kw) }
   | .suppressPhantasm => { c with keywords := c.keywords.filter (· != .phantasm) }
   | .loseAllAbilities => { c with keywords := [], abilitiesLost := true }
