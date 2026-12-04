@@ -628,9 +628,13 @@ def attackRecipientChoices (s : GameState) (p : PlayerId) (source : Option ObjId
         (s.objectFace? id).any (fun face => face.abilities.contains requirement))
   if required.isEmpty then candidates else required
 
-/-- A restricted source may still attack an eligible ally, Spectra permanent or other hero. -/
+/-- The equipped cards that govern a hero-only attack's declaration. -/
+def attackHeroLimitFilter? (s : GameState) (source : ObjId) : Option CardFilter :=
+  ((s.cardDefOf? source).bind (·.front.playEffect)).bind (·.attackHeroLimitByEquipped)
+
+/-- A restricted source may still attack a permitted target, or explicitly choose no targets. -/
 def hasPermittedAttackRecipient (s : GameState) (p : PlayerId) (source : ObjId) : Bool :=
-  (attackSourceTargetRestrictions s source).isEmpty ||
+  (attackHeroLimitFilter? s source).isSome || (attackSourceTargetRestrictions s source).isEmpty ||
     !(availableAttackRecipients s p (some source)).isEmpty
 
 /-- A weapon attack needs a legal recipient in addition to the normal activation conditions. -/
@@ -1136,10 +1140,12 @@ def constructRequirements (card : CardDef) : List (CardFilter × Nat) :=
 
 /-- A modal card requires at least one available set of object targets before announcement. -/
 def cardPlayCanTargetObjects (s : GameState) (p : PlayerId) (card : CardDef) : Bool :=
+  let limit := card.front.playEffect.bind (·.attackHeroLimitByEquipped)
   let modes := (card.front.playEffect.map (·.modes.length)).getD 0
   let groups := constructMaterialGroups s p (constructRequirements card)
   if !groups.isEmpty then
     completeGroupedSelection (groupedMaterialSlots groups) ((groups.flatMap Prod.fst).eraseDups) []
+  else if let some filter := limit then s.countMatchingEquippedCards p filter > 0
   else if modes == 0 then (cardPlayObjectChoices s p card none).all (!·.isEmpty)
   else (List.range modes).any (cardModeHasObjectTargets s p card)
 
@@ -1485,7 +1491,7 @@ def attackRecipientFramesForSource (s : GameState) (p : PlayerId) (layer source 
 /-- Add target selection before a regular attack pays its costs. -/
 def attackRecipientFrames (s : GameState) (p : PlayerId) (layer : ObjId) (next : Frame)
     (rest : List Frame) : List Frame :=
-  if isAttackLayer s layer then
+  if isAttackLayer s layer && (attackHeroLimitFilter? s layer).isNone then
     attackRecipientFramesForSource s p layer ((attackProxySource? s layer).getD layer) next rest
   else next :: rest
 
@@ -2162,6 +2168,17 @@ def cardPlayTargetFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromAr
         searchesDeck := false, exactSelectionCount := some materials.length, requiredGroupedSelection := materials
         declarePlayTargets := some { zone := .controlledObjects, layer := layerId, fromArsenal, modeIndex := modeIdx, cost } }
       .chooseShuffleCards p materials.length candidates [] false (some declaration)
+    else if let some filter := card.front.playEffect.bind (·.attackHeroLimitByEquipped) then
+      let heroes := (availableAttackRecipients s p (some layerId)).filterMap fun target =>
+        match target with
+        | .hero hero => s.heroTargetObject? hero
+        | _ => none
+      let limit := min heroes.length (s.countMatchingEquippedCards p filter)
+      let selection : DeckSearchChoice := {
+        destination := .player p .hero, reveal := false, mayFail := true, shuffleAfter := false
+        searchesDeck := false, declarePlayTargets := some {
+          zone := .attackHeroes, layer := layerId, fromArsenal, modeIndex := modeIdx, cost } }
+      .chooseShuffleCards p limit heroes [] false (some selection)
     else if let some group := card.front.playEffect.bind (·.variablePlayTargets) then
       let info := s.layerMeta.getD layerId.n { controller := p }
       if group == .zeroCostAurasOfTargetHero && info.heroTarget.isNone then
@@ -10155,6 +10172,15 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
                         | .livingArena => ({ info with playLivingTargets := targets }, targets.map (.targetedLivingCard layer))
                         | .controlledObjects =>
                           ({ info with playControlledTargets := targets }, targets.map (.targetedPermanent layer))
+                        | .attackHeroes =>
+                          let heroes := s.turnOrder.filterMap fun hero => do
+                            let object ← s.heroTargetObject? hero
+                            if targets.contains object then some (AttackTarget.hero hero) else none
+                          let recorded : LayerInfo := { info with
+                            attackTargetsExplicit := true
+                            attackRecipient := heroes.head?
+                            additionalAttackRecipients := heroes.drop 1 }
+                          (recorded, [])
                         | .additionalPermanentCost =>
                           ({ info with permanentCost := if targets.isEmpty then none else some targets }, [])
                         | .additionalMixedCost _ => ({ info with permanentCost := some targets }, [])

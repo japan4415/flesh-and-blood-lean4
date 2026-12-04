@@ -222,6 +222,8 @@ inductive PlayTargetZone where
   | livingArena
   /-- Targets are controlled public objects in the arena or on the stack. -/
   | controlledObjects
+  /-- Opposing heroes targeted together by a hero-only attack. -/
+  | attackHeroes
   /-- Chosen permanents are reserved for the additional destruction cost. -/
   | additionalPermanentCost
   /-- Chosen permanents and hand cards reserved for a combined destruction/discard cost. -/

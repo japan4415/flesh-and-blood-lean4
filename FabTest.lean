@@ -134,6 +134,7 @@ public import FabTest.DynastyPuncturePayoutSimulations
 public import FabTest.DynastyHeroSurgeSimulations
 public import FabTest.UprSandCoverSimulations
 public import FabTest.OutDaggerEffectSimulations
+public import FabTest.TccApocalypseAutomaton
 public import FabTest.TccSongSimulations
 public import FabTest.ResolutionCountSimulations
 public import FabTest.TccCivicEquipmentSimulations

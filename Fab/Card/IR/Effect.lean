@@ -3696,6 +3696,8 @@ structure EffectDef where
   extraCosts : List ExtraCostSpec := []
   /-- Extra distinct attack targets allowed after paying the declared optional resource cost. -/
   additionalAttackTargets : Nat := 0
+  /-- The attack selects up to this many matching equipped cards' worth of opposing heroes. -/
+  attackHeroLimitByEquipped : Option CardFilter := none
   /-- Let the payer order the cards selected at random for this additional cost. -/
   orderRandomBanishCost : Bool := false
   /-- Once per payment, allow one of its banished cards to be played this turn if enough matched. -/

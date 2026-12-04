@@ -1534,7 +1534,8 @@ private theorem HiddenEquiv.cardPlayCanTargetObjects_eq {p : PlayerId} {s1 s2 : 
   have hmodes : cardModeHasObjectTargets s1 p card = cardModeHasObjectTargets s2 p card := by
     funext index
     simp only [cardModeHasObjectTargets, h.cardPlayObjectChoices_eq]
-  simp only [cardPlayCanTargetObjects, hmodes, h.constructMaterialGroups_eq, h.cardPlayObjectChoices_eq]
+  simp only [cardPlayCanTargetObjects, hmodes, h.constructMaterialGroups_eq, h.cardPlayObjectChoices_eq,
+    h.countMatchingEquippedCards_eq]
 
 private theorem HiddenEquiv.canPlayColor_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : canPlayColor s1 = canPlayColor s2 := by
@@ -1589,7 +1590,8 @@ private theorem HiddenEquiv.availableAttackRecipients_eq {p : PlayerId} {s1 s2 :
 private theorem HiddenEquiv.hasPermittedAttackRecipient_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (player : PlayerId) (source : ObjId) :
     hasPermittedAttackRecipient s1 player source = hasPermittedAttackRecipient s2 player source := by
-  simp only [hasPermittedAttackRecipient, h.availableAttackRecipients_eq]
+  simp only [hasPermittedAttackRecipient, h.availableAttackRecipients_eq, attackHeroLimitFilter?,
+    (h.cardDef_face source).1]
   simp only [attackSourceTargetRestrictions, h.activeEffects]
 
 /-- Instant restrictions can only come from the public stack or combat chain. -/

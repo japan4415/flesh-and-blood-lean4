@@ -744,6 +744,8 @@ def EffectDef.wfBool (ed : EffectDef) (inheritedHasX : Bool := false) (eventSlot
     match ed.extraCosts with
     | [{ cost := .payResources (_ + 1), optional := true, cond := none }] => true
     | _ => false)) &&
+  (ed.attackHeroLimitByEquipped.isNone || (ed.additionalAttackTargets == 0 &&
+    ed.modes.isEmpty && ed.targets.isEmpty && ed.extraCosts.isEmpty && ed.variablePlayTargets.isNone)) &&
   (ed.variablePlayTargets.isNone || hasX) &&
   ed.targets.all (TargetSpec.wfBool numSlots) &&
   ed.body.wfBool numSlots [] hasX &&
