@@ -1294,6 +1294,8 @@ inductive Transformation where
   | returnActivationBanishedPermanent (counter : CounterKind)
   /-- Become a different demi-hero without changing the existing hero object's identity. -/
   | becomeDemiHero (card : CardId)
+  /-- Name a Classic Constructed Living Legend and temporarily take that hero's identity. -/
+  | becomeLivingLegendHero (names : List String) (chosen : Option CardId := none)
   /-- Remove copied hero forms, revealing the base hero on the same object. -/
   | returnToBaseHero
   /-- Choose the permanent to which this card binds as it enters the arena. -/

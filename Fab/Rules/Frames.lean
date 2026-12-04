@@ -944,7 +944,7 @@ def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List Obj
 /-- Recognize a public card target that is bound directly as an object reference. -/
 def isPublicCardTarget : TargetKind → Bool
   | .combatCard | .attackingOrDefendingCard | .stackCard | .stackCardCostBelowControlled _ | .cardDefendingAttack _ | .attackOnChainOrQueue | .anyEquipment
-  | .frozenCard | .activeAttackingCard | .attackAboveBasePower | .controlledAttackOnChainOrQueue
+  | .frozenCard | .activeAttackingCard | .attackAboveBasePower | .controlledAttackOnChainOrQueue | .frozenPermanent
   | .cardInZone .controller .graveyard | .cardInZone .opposingHero .graveyard
   | .cardInZone .controller .arsenal
   | .permanent _ | .anyPermanent | .opposingPermanent | .anyAura | .aura .controller | .equipmentItemOrWeapon => true
@@ -976,6 +976,9 @@ def publicCardTargetChoices (s : GameState) (p : PlayerId) (spec : TargetSpec) :
       (matchesPublicCombatCard s spec.filter ·))
   else if spec.kind == .cardInZone .controller .arsenal then
     some ((s.faceUpArsenalContents p).filter (matchesPublicCombatCard s spec.filter ·))
+  else if spec.kind == .frozenPermanent then
+    some ((destructionCandidates s spec.filter).filter fun id =>
+      s.isFrozen id && (s.characteristics id).any (fun chars => !chars.types.contains .hero))
   else if spec.kind == .anyPermanent || spec.kind == .opposingPermanent then
     some ((destructionCandidates s spec.filter).filter fun id =>
       (s.characteristics id).any (fun chars =>
@@ -1021,6 +1024,11 @@ def publicObjectThenHero (targets : List TargetSpec) : Bool :=
 def objectTargetResourceCost (s : GameState) (target : ObjId) : Option Nat :=
   (s.characteristics target).bind (·.cost.map AssetCost.resources)
 
+/-- Identify a declaration requiring three or more independent, ungrouped public objects. -/
+def hasMultiplePublicTargets (targets : List TargetSpec) : Bool :=
+  2 < targets.length && targets.all (fun spec =>
+    isPublicCardTarget spec.kind && spec.minCount == 1 && spec.maxCount == some 1 && !spec.distinctFromEarlier)
+
 /-- Options for the next public object target in a play declaration. -/
 def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
     (modeIdx : Option Nat) : Option (List ObjId) := do
@@ -1033,6 +1041,9 @@ def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
     let earlier ← publicCardTargetChoices s p first
     let later ← publicCardTargetChoices s p second
     return earlier.filter fun id => later.any (fun other => !second.distinctFromEarlier || other != id)
+  if hasMultiplePublicTargets targets then
+    let choices ← targets.mapM (publicCardTargetChoices s p)
+    return if choices.any List.isEmpty then [] else choices.head?.getD []
   if let some (first, second) := livingThenPublicTargetSpecs targets then
     let later ← publicCardTargetChoices s p second
     return (livingTargetChoices s p first).filter fun id =>
@@ -2393,6 +2404,10 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
         target.filter ((publicCardTargetChoices s info.controller spec).getD []).contains
       bindCombatCardTargets [validate first info.playObjectTarget, validate second info.secondPlayObjectTarget]
         [first.kind == .attackOnChainOrQueue, second.kind == .attackOnChainOrQueue] effect
+    else if hasMultiplePublicTargets targets then
+      let selected := targets.zipIdx.map fun (spec, index) =>
+        info.declaredPublicPlayTargets[index]?.filter ((publicCardTargetChoices s info.controller spec).getD []).contains
+      bindCombatCardTargets selected (targets.map (fun spec => spec.kind == .attackOnChainOrQueue)) effect
     else if let some target := info.playObjectTarget then
       let valid := (cardPlayObjectChoices s info.controller card info.modeIdx).any (·.contains target) &&
         (!card.front.playEffect.any (·.requiresExactXObjectCost) ||
@@ -6177,6 +6192,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       playObjectTarget := (s.layerMeta.get? layerId.n).bind (·.playObjectTarget)
       secondPlayObjectTarget := (s.layerMeta.get? layerId.n).bind (·.secondPlayObjectTarget)
       playStackTargetController := (s.layerMeta.get? layerId.n).bind (·.playStackTargetController)
+      declaredPublicPlayTargets := ((s.layerMeta.get? layerId.n).map (·.declaredPublicPlayTargets)).getD []
       playGraveyardTargets := ((s.layerMeta.get? layerId.n).map (·.playGraveyardTargets)).getD []
       playLivingTargets := ((s.layerMeta.get? layerId.n).map (·.playLivingTargets)).getD []
       playControlledTargets := ((s.layerMeta.get? layerId.n).map (·.playControlledTargets)).getD []
@@ -9276,7 +9292,10 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let publicPair := pairedPublicTargetSpecs targets
       let mixedPair := livingThenPublicTargetSpecs targets
       let selectingMixedPublic := mixedPair.isSome && !info.playLivingTargets.isEmpty
-      let spec := if (publicPair.isSome && info.playObjectTarget.isSome) || selectingMixedPublic then
+      let selectingMultiple := hasMultiplePublicTargets targets
+      let targetIndex := info.declaredPublicPlayTargets.length
+      let spec := if selectingMultiple then targets[targetIndex]?
+        else if (publicPair.isSome && info.playObjectTarget.isSome) || selectingMixedPublic then
           targets[1]? else targets.head?
       let event := match spec.map (·.kind) with
         | some .attackOnChainOrQueue | some .controlledAttackOnChainOrQueue
@@ -9288,7 +9307,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         | some (.cardInZone .opposingHero .graveyard) => Event.targetedGraveyardCard layerId id
         | some (.cardInZone .controller .arsenal) => Event.targetedArsenalCard layerId id
         | some .anyEquipment => Event.targetedEquipment layerId id
-        | some (.permanent _) | some .anyPermanent | some .opposingPermanent
+        | some (.permanent _) | some .anyPermanent | some .opposingPermanent | some .frozenPermanent
         | some (.aura .controller) => Event.targetedPermanent layerId id
         | _ => Event.targetedLivingCard layerId id
       let discount := (card.bind (·.front.playEffect)).bind (·.resourceDiscountForObjectTarget)
@@ -9298,7 +9317,12 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           else cost
         | none => cost
       let pair := pairedLivingTargetSpecs targets
-      let next := if publicObjectThenHero targets then
+      let next := if selectingMultiple then
+          match targets[targetIndex + 1]? with
+          | some nextTarget =>
+            .choosePlayObject p layerId fromArsenal modeIdx payment ((publicCardTargetChoices s p nextTarget).getD [])
+          | none => cardPaymentFrame s p layerId fromArsenal modeIdx payment
+        else if publicObjectThenHero targets then
           Frame.choosePlayHero p layerId fromArsenal modeIdx payment
         else if let some (_, second) := pair.filter (fun _ => info.playLivingTargets.isEmpty) then
           let later := (livingTargetChoices s p second).filter (fun other => !second.distinctFromEarlier || other != id)
@@ -9312,7 +9336,9 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
             (fun other => !second.distinctFromEarlier || other != id)
           .choosePlayObject p layerId fromArsenal modeIdx payment later
         else cardPaymentFrame s p layerId fromArsenal modeIdx payment
-      let selected := if pair.isSome || (mixedPair.isSome && !selectingMixedPublic) then
+      let selected := if selectingMultiple then
+          { info with declaredPublicPlayTargets := info.declaredPublicPlayTargets ++ [id] }
+        else if pair.isSome || (mixedPair.isSome && !selectingMixedPublic) then
           { info with playLivingTargets := info.playLivingTargets ++ [id] }
         else if publicPair.isSome && info.playObjectTarget.isSome then
           { info with secondPlayObjectTarget := some id }

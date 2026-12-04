@@ -339,6 +339,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     !requirements.isEmpty && requirements.all (fun (_, count) => decide (0 < count))
   | .transform (.becomeDemiHero _) | .transform .returnToBaseHero
   | .transform (.animateEquipmentAsAlly _ _ _) | .transform (.returnActivationBanishedPermanent _) => true
+  | .transform (.becomeLivingLegendHero names chosen) =>
+    !names.isEmpty && decide names.Nodup && names.all (!·.isEmpty) && chosen.isNone
   | .transform (.invocation _ target) | .transform (.targetedToken _ _ target _)
   | .transform (.awaken target) => target.wfBool numSlots env
   | .createToken p _ _ _ _

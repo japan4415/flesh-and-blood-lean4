@@ -859,3 +859,6 @@ import FabTest.DynYoji
 import FabTest.DynEmperor
 import FabTest.DynConstructNitro
 import FabTest.UprChannelBleakExpanse
+
+import FabTest.MonolithOfGalcia
+import FabTest.EmbodyGreatness

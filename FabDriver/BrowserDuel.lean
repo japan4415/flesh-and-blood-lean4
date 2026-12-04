@@ -123,6 +123,12 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
         if idx == 0 then ("confirm", none, "") else ("destroySelect", selected.getLast?, "")
       | some (.prim (.arcaneDamageToMany (.livingObjects _ _ (some id)))) =>
         ("arcaneFirst", some id, "")
+      | some (.prim (.transform (.becomeLivingLegendHero _ (some hero)))) =>
+        ("nameCard", none, ((s.cards.find? hero).map (·.front.name)).getD (toString (idx + 1)))
+      | some (.prim (.heroGroup (.banishHandForPower _ _ _ (some card)))) =>
+        ("mode", some card, "手札から追放する")
+      | some (.prim (.destroy (.declared id))) =>
+        ("destroySelect", some id, "")
       | some (.prim (.returnChosenDefendingCard id _ _)) =>
         ("returnDefender", some id, "")
       | some (.prim (.randomHandMove _ _ (.guessNamedCard _ (.declareName name)) _)) =>

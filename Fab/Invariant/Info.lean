@@ -1499,7 +1499,7 @@ private theorem HiddenEquiv.publicCardTargetChoices_eq {viewer : PlayerId} {s1 s
     simpa only [evalPlayerRef] using hpermanentChoices .controller filter
   simp only [publicCardTargetChoices, hactiveCard, hchoices, hmatching, hs, hpermanentChoices, hcontrolled,
     h.destructionCandidates_eq, h.equipmentItemOrWeaponChoices_eq, h.characteristics_eq,
-    h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq, h.frozenCardChoices_eq,
+    h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq, h.frozenCardChoices_eq, h.isFrozen_eq,
     hgraveyard p, hopposingGraves, h.faceUpArsenal p, h.attacksAboveBasePower] <;> rfl
 
 private theorem HiddenEquiv.cardPlayObjectChoices_eq {viewer : PlayerId} {s1 s2 : GameState}
@@ -1507,7 +1507,9 @@ private theorem HiddenEquiv.cardPlayObjectChoices_eq {viewer : PlayerId} {s1 s2 
     cardPlayObjectChoices s1 p card mode = cardPlayObjectChoices s2 p card mode := by
   have hliving : cardPlayLivingChoices s1 p card mode = cardPlayLivingChoices s2 p card mode := by
     simp only [cardPlayLivingChoices, h.livingTargetChoices_eq]
-  simp only [cardPlayObjectChoices, h.publicCardTargetChoices_eq, hliving, h.livingTargetChoices_eq,
+  have hpublic : publicCardTargetChoices s1 p = publicCardTargetChoices s2 p :=
+    funext (h.publicCardTargetChoices_eq p)
+  simp only [cardPlayObjectChoices, hpublic, hliving, h.livingTargetChoices_eq,
     objectTargetResourceCost, h.characteristics_eq]
 
 private theorem HiddenEquiv.constructMaterialGroups_eq {p : PlayerId} {s1 s2 : GameState}

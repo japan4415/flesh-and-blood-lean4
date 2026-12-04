@@ -337,6 +337,8 @@ structure LayerInfo where
   playStackTargetController : Option PlayerId := none
   /-- The second public object when the play requires two separate targets. -/
   secondPlayObjectTarget : Option ObjId := none
+  /-- Targets chosen separately for a play with three or more public permanent targets. -/
+  declaredPublicPlayTargets : List ObjId := []
   /-- Public graveyard objects chosen when this card was announced. -/
   playGraveyardTargets : List ObjId := []
   /-- Public living targets chosen when this card was announced. -/

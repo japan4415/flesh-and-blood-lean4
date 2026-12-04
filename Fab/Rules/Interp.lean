@@ -6467,6 +6467,13 @@ def demiHeroCopy? (s : GameState) (ctrl : PlayerId) (card : CardId) : Option (Ob
   if !face.types.contains .demiHero || (s.copiableObjectFace? hero).any (·.name == face.name) then none
   else some (hero, { face with life := base.front.life, types := insertUnique .hero face.types })
 
+/-- Available Classic Constructed Living Legends, using the configured CC list if supplied. -/
+def livingLegendHeroChoices (s : GameState) (known : List String) : List CardDef :=
+  let configured := s.config.banList.livingLegendHeroes
+  let names := if s.config.format == .classicConstructed && !configured.isEmpty then configured else known
+  names.eraseDups.filterMap fun name =>
+    s.cards.cards.find? (fun card => card.isAdultHero && card.front.name == name)
+
 /-- A resolving effect can generate an attack without activating its permanent. -/
 def generatedArenaAttackPlan? (s : GameState) (ctrl : PlayerId) (src : ObjId) (subtype : Subtype) :
     Option (ObjId × Option AttackTarget) := do
@@ -7620,6 +7627,27 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     ({ s with activeEffects := (result.map Prod.fst).getD s.activeEffects
               nextTimestamp := s.nextTimestamp + if result.isSome then 1 else 0 },
       (result.map Prod.snd).getD [], [])
+  | .transform (.becomeLivingLegendHero names chosen) =>
+    let heroes := livingLegendHeroChoices s names
+    match chosen with
+    | none =>
+      let modes := heroes.map fun card =>
+        Effect.prim (.transform (.becomeLivingLegendHero names (some card.id)))
+      (s, [], if modes.isEmpty then [] else [.chooseModal ctrl src false env modes])
+    | some card =>
+      let copied : Option (ContinuousEffect × Event) := do
+        let hero ← s.heroTargetObject? ctrl
+        let current ← s.objectFace? hero
+        let chosenHero ← heroes.find? (·.id == card)
+        let form : ContinuousEffect := {
+          id := s.nextTimestamp, source := src, controller := ctrl, target := .obj hero
+          op := .copyFace { chosenHero.front with life := current.life }
+          duration := .untilStartOfNextTurn, turnStartExpiry := some ctrl
+          timestamp := ⟨s.nextTimestamp⟩ }
+        some (form, .namedCard ctrl chosenHero.front.name)
+      let effects := copied.toList.map Prod.fst
+      ({ s with activeEffects := s.activeEffects ++ effects, nextTimestamp := s.nextTimestamp + effects.length },
+        copied.toList.map Prod.snd, [])
   | .transform .returnToBaseHero =>
     let effects := (s.heroTargetObject? ctrl).map fun hero => s.activeEffects.filter (!isDirectHeroFormEffect hero ·)
     ({ s with activeEffects := effects.getD s.activeEffects }, [], [])
@@ -11364,6 +11392,12 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
               by change (updateSingleObject s src attach).physIds.Perm s.physIds; rw [physical],
               fields.1, fields.2⟩
           · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | becomeLivingLegendHero _ chosen =>
+      cases chosen with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some _ =>
+        exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+          List.Perm.refl _, rfl, rfl⟩
     | animateEquipmentAsAlly counter classType resources =>
       simp only [execPrim]
       split
@@ -13179,6 +13213,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           · unfold updateSingleObject
             split <;> exact ⟨rfl, rfl, id⟩
           · exact ⟨rfl, rfl, id⟩
+    | becomeLivingLegendHero _ chosen => cases chosen <;> exact ⟨rfl, rfl, id⟩
     | animateEquipmentAsAlly counter classType resources =>
       simp only [execPrim]
       split
