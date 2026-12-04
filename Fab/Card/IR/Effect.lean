@@ -474,6 +474,14 @@ structure FusionRequirement where
   requiresAll : Bool
 deriving DecidableEq, Repr
 
+/-- Criteria for one category of permanent payable as an additional cost. -/
+structure PermanentCostFilter where
+  /-- Characteristics required of the permanent. -/
+  filter : CardFilter
+  /-- Require a physical or created card, excluding token objects regardless of type. -/
+  requiresCardObject : Bool := false
+deriving DecidableEq, Repr
+
 /-- Additional or activation cost (CR 1.14, 5.1.5). -/
 inductive ExtraCost where
   /-- Destroy the source permanent (equipment / item activation cost). -/
@@ -484,6 +492,8 @@ inductive ExtraCost where
   | destroyPermanent (filter : CardFilter) (count : Nat)
   /-- Destroy exactly X chosen matching permanents controlled by the payer. -/
   | destroyVariablePermanents (filter : CardFilter)
+  /-- Optionally destroy any number of controlled permanents matching any of the filters. -/
+  | destroyAnyPermanents (filters : List PermanentCostFilter)
   /-- Remove counters from controlled objects instead of paying the printed resource cost. -/
   | countersInsteadOfResources (filter : CardFilter) (kind : CounterKind) (count : Nat)
   /-- Turn a selected face-down card in the controller’s arsenal face up. -/

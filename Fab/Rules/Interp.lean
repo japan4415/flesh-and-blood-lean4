@@ -243,6 +243,8 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
   | .banishedCount p =>
     let target := evalPlayerRef s ctrl p
     Int.ofNat (s.zone (.player target .banished)).length
+  | .permanentsDestroyedForPlay =>
+    ((source.bind (fun id => (s.layerMeta.get? id.n).map (·.permanentsDestroyedForPlay))).getD []).length
   | .scrapCountTimes factor =>
     Int.ofNat (((source.map (s.cardsScrappedForPlay ·)).getD 0) * factor)
   | .banishedForPlayCount filter base =>

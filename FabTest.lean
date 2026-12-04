@@ -784,3 +784,4 @@ import FabTest.AmuletOfIgnition
 import FabTest.Scour
 import FabTest.CrownOfReflection
 import FabTest.LuminarisAngelsGlow
+import FabTest.CashOut

@@ -460,6 +460,8 @@ inductive NumExpr where
   | banishedForPlayCount (filter : CardFilter) (base : Int := 0)
   /-- Scale the number of Scrap payments for this card. -/
   | scrapCountTimes (factor : Nat)
+  /-- The number of permanents actually destroyed to pay for this play. -/
+  | permanentsDestroyedForPlay
   /-- Cards matching the filter that were charged to pay for this play. -/
   | chargedForPlayCount (filter : CardFilter)
   /-- Number of non-attack action cards the indicated player paid to play this turn. -/
