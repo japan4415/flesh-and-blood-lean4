@@ -732,7 +732,8 @@ def matchesAttackOnChainOrQueue (s : GameState) (id : ObjId) (filter : CardFilte
     | some (.attackProxy source _) => source
     | _ => id
   let live := (s.characteristics id).orElse (fun _ => s.characteristics source)
-  (inCombat || inQueue) && (!filter.requiresResolvedFragment || s.attacksFragmentedThisTurn.contains id) &&
+  (inCombat || (inQueue && !filter.requiresOnCombatChain)) &&
+    (!filter.requiresResolvedFragment || s.attacksFragmentedThisTurn.contains id) &&
     (filter == .any || match s.objectFace? source, live with
   | some face, some live =>
     let tags := live.supertypes ++ s.attackScopedSupertypes id ++ s.chainAttackSupertypes live.controller
@@ -2063,6 +2064,14 @@ def bindCombatCardTargets (targets : List (Option ObjId)) (attackSlots : List Bo
   | .prim (.addCounter (.slot index) counter amount) =>
     bindPublicCardRef targets index fun ref => .prim (.addCounter ref counter amount)
   | .seq body => .seq (bindCombatCardTargetList targets attackSlots body)
+  | .ifThen (.targetAttackOrdinal (.slot index) ordinal) result otherwise =>
+    bindPublicCardRef targets index fun ref =>
+      .ifThen (.targetAttackOrdinal ref ordinal) (bindCombatCardTargets targets attackSlots result)
+        (bindCombatCardTargets targets attackSlots otherwise)
+  | .ifThen (.targetAttackHasGoAgain (.slot index)) result otherwise =>
+    bindPublicCardRef targets index fun ref =>
+      .ifThen (.targetAttackHasGoAgain ref) (bindCombatCardTargets targets attackSlots result)
+        (bindCombatCardTargets targets attackSlots otherwise)
   | .ifThen condition result otherwise =>
     .ifThen condition (bindCombatCardTargets targets attackSlots result) (bindCombatCardTargets targets attackSlots otherwise)
   | other => other
@@ -9217,6 +9226,11 @@ def closeWithInvalidAttack (s : GameState) (layer : ObjId) (rest : List Frame) :
 
 /-- Evaluate conditions that depend on the active link's computed attack or defense. -/
 def resolveCombatEffectConditions (s : GameState) (controller : PlayerId) (source : ObjId) : List Effect → List Effect
+  | .ifThen (.targetAttackHasGoAgain attack) yes no :: more =>
+    let link := (evalObjRef source attack).bind fun id =>
+      (s.combat.bind fun chain => chain.links.find? (·.attack == some id))
+    let hasGoAgain := link.any fun current => linkHasKeyword s current .goAgain
+    .ifThen (if hasGoAgain then .always else .not_ .always) yes no :: more
   | .ifThen .sourceAttackAboveDoubleBase yes no :: more =>
     let qualifies := (s.combat.bind CombatChain.activeLink?).any fun link =>
       link.attack.any (s.zone .combatChain).contains &&

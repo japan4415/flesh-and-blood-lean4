@@ -646,8 +646,27 @@ def MPW_037_Y : CardDef :=
     .triggered .onAttackerReactionWhileDefending false none none {
       body := .grant .self_ (.addDefense (.const 2)) .thisChainLink } ] with status := .full }
 
+/-- Back for Seconds gives an extra point when its target is its controller's second attack. -/
+def DDD_011_Y : CardDef :=
+  let weapon := { CardFilter.weaponAttack with subtypes := [.sword], requiresOnCombatChain := true }
+  let boost (amount : Int) := Effect.grant (.obj (.slot 0)) (.addPower (.const amount)) .thisChainLink
+  { WTR.draftCard DDD_011_Y_meta [] (some {
+    targets := [{ kind := .attackOnChainOrQueue, filter := weapon }]
+    body := .ifThen (.targetAttackOrdinal (.slot 0) 2) (boost 3) (boost 2) }) with status := .full }
+
+/-- Backside of the Blade grants an additional activation to the weapon behind a Go Again attack. -/
+def MPW_038_B : CardDef :=
+  let weapon := { CardFilter.weaponAttack with requiresOnCombatChain := true }
+  let target := ModScope.obj (.slot 0)
+  { WTR.draftCard MPW_038_B_meta [] (some {
+    targets := [{ kind := .attackOnChainOrQueue, filter := weapon }]
+    body := .seqL [
+      .grant target (.addPower (.const 1)) .thisChainLink,
+      .ifThen (.targetAttackHasGoAgain (.slot 0)) (.grant target .additionalWeaponAttack .thisTurn) .nop ] })
+    with status := .full }
+
 /-- Implemented Mastery Pack Warrior card rules. -/
-def overrides : List CardDef := [MPW_034_R, MPW_037_Y, DDD_005, MPW_005, MPW_068_R,
+def overrides : List CardDef := [DDD_011_Y, MPW_034_R, MPW_037_Y, MPW_038_B, DDD_005, MPW_005, MPW_068_R,
   MPW_013, MPW_046_B, MPW_047_B, MPW_144_R,
   MPW_009, MPW_063_Y,
   MPW_036_B,
