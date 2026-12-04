@@ -154,7 +154,7 @@ instance decidableLegalFrame (s : GameState) (a : Action) : Decidable (LegalFram
       first
       | infer_instance
       | (dsimp only; cases s.combat.bind CombatChain.activeLink? <;> infer_instance)
-      | (rename_i choice; dsimp only; cases choice <;> infer_instance)
+      | (rename_i choice; (try dsimp only); cases choice <;> infer_instance)
 
 /-- Legality of conceding: in a 1v1 game, any seated player may concede at any time while the
 game is ongoing (CR 4.5). -/

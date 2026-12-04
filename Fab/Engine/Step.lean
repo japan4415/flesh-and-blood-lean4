@@ -145,7 +145,10 @@ def destructionActor (s : GameState) : Option PlayerId :=
   | .run ctrl _ _ _ (.prim (.dealDamage _ target _) :: _) :: _
   | .run ctrl _ _ _ (.prim (.arcaneDamageToMany (.runechant target)) :: _) :: _ =>
     some (evalPlayerRef s ctrl target)
-  | .arcaneDamage affected .. :: _ => some affected
+  | .arcaneDamage affected _ damage _ _ :: _ =>
+    let shatter := s.activeEffects.findSome? fun effect =>
+      if damage.usedIds.contains effect.id then weaponShatterController? s effect else none
+    shatter.or (some affected)
   | .combatStep .damage _ :: _ => (s.combat.bind CombatChain.activeLink?).map (·.defender)
   | .run ctrl .. :: _ => some ctrl
   | .playPayCost player .. :: _ | .choosePermanentCost player .. :: _

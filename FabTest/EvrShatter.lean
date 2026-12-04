@@ -2,9 +2,11 @@ module
 
 import FabCards.EVR
 import FabCards.MPG
+import Fab.Rules.Setup
 import FabTest.CruSimulationFixtures
 meta import FabCards.EVR
 meta import FabCards.MPG
+meta import Fab.Rules.Setup
 meta import FabTest.CruSimulationFixtures
 
 namespace FabTest.EvrShatter
@@ -99,8 +101,8 @@ private def twoDefenseGroups (replaceFirst : Bool) : Option Bool := do
   let layer ← (declared.zone .stack).head?
   let info ← declared.layerMeta.get? layer.n
   -- Exercise one weapon attack with two target groups through the normal combat windows.
-  let grouped := { declared with layerMeta := declared.layerMeta.insert layer.n
-    { info with additionalAttackRecipients := [.hero third] } }
+  let metadata := declared.layerMeta.insert layer.n { info with additionalAttackRecipients := [.hero third] }
+  let grouped := { declared with layerMeta := metadata }
   let defending ← runActions grouped (passes ++ passes)
   let reacting ← runActions defending ([⟨.player opponent, .defendCard firstLow⟩,
     ⟨.player opponent, .defendCard firstEqual⟩, ⟨.player opponent, .defendDone⟩,

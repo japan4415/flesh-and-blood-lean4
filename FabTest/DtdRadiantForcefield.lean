@@ -22,7 +22,8 @@ private def board : GameState :=
 
 private def damage (state : GameState) (kind : DamageKind) (preventable : Bool) : Option GameState :=
   let effect : Effect := .prim (.dealDamage kind (.seated payer) (.const 3) preventable)
-  let pending := Frame.run opponent ⟨0⟩ false [] [effect] :: Frame.gameStateProcess :: state.pending
+  let pending := Frame.run opponent ⟨0⟩ false [] [effect] ::
+    .gameStateProcess :: .flushTriggers :: state.pending
   ((advance 64 { state with pending } []).toOption).map Prod.fst
 
 private def banishCostThenEmptySoulTrigger : Option Bool := do
@@ -34,7 +35,7 @@ private def banishCostThenEmptySoulTrigger : Option Bool := do
   let inArena ← runActions paid passBoth
   let source ← (inArena.zone (.player payer .permanent)).head?
   let choosing ← damage inArena .physical true
-  let some (.arcaneDamage _ replacements _ _ _) := choosing.pending[1]? | none
+  let _ :: .arcaneDamage _ replacements _ _ _ :: _ := choosing.pending | none
   let choice ← replacements.find? (fun replacement => match replacement.action with
     | .mandatorySoulCardPrevent card _ => card == first
     | _ => false)

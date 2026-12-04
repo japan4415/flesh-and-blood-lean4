@@ -643,7 +643,7 @@ def DTD_164 : CardDef :=
       .static_ none .self_ .playOneBloodDebtFromBanishment,
       .triggered .onCardInOwnBanishment false none none {},
       .static_ none .self_ .replaceBloodDebtLifeLoss ] }
-  { raw with front, back, status := .partial }
+  { raw with front, back, status := .full }
 
 /-- Shroud of Darkness. -/
 def DTD_165 : CardDef := { darknessArmor DTD_165_meta with status := .full }
@@ -876,7 +876,7 @@ def DTD_081_Y : CardDef :=
   { WTR.draftCard DTD_081_Y_meta [
       .static_ none .self_ .mandatorySoulPrevention,
       .triggered .onOwnSoulEmpty false none none { body := .prim (.destroy .self_) } ]
-    with status := .partial }
+    with status := .full }
 
 /-- Radiant equipment can banish itself and one card in its controller's Soul for a prevention shield. -/
 def radiantEquipment (base : CardDef) : CardDef :=
@@ -923,7 +923,7 @@ def DTD_135 : CardDef :=
 def DTD_106 : CardDef :=
   { WTR.draftCard DTD_106_meta [.activated .action false { resources := 1 } [{ cost := .banishSelf }]
       none true { activationDistinctBanishedActions := some 3 }]
-    with status := .partial }
+    with status := .full }
 
 /-- Grimoire of the Haunt can banish itself to create Eloquence. -/
 def DTD_136 : CardDef :=
@@ -1163,7 +1163,7 @@ def DTD_080_Y : CardDef :=
 def DTD_209_B : CardDef :=
   { WTR.draftCard DTD_209_B_meta [] (some {
       body := .grant (.player .controller) (.preventNextLethalWithHeldCard "Minerva Themis") .thisTurn })
-    with status := .partial }
+    with status := .full }
 
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [DTD_215_Y, DTD_201_R, DTD_047, DTD_208_Y, DTD_229_Y, DTD_230_B, DTD_170_B,

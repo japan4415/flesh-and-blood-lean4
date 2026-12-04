@@ -12724,6 +12724,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some selection =>
         obtain ⟨player, name, cardId, card⟩ := selection
+        dsimp only
         split
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         · exact banishManyObjs_inv ctrl false [cardId] hwf hok
@@ -14575,7 +14576,7 @@ private theorem performInvocationTransformation_ttr {s s' : GameState} {player :
           have ⟨ht', hm', hr'⟩ := attachTransformationMaterial_ttr ha
           exact ⟨ht'.trans ht, hm'.trans hm, hr'.trans hr⟩
 
-set_option maxHeartbeats 1600000 in
+set_option maxHeartbeats 3000000 in
 /-- `execPrim` preserves `turn` and `tournament`, and never clears a set `result`. -/
 theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (env : List (VarId × Int)) (p : Prim) :
@@ -14776,6 +14777,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | none => exact ⟨rfl, rfl, id⟩
       | some selection =>
         obtain ⟨player, name, cardId, card⟩ := selection
+        dsimp only
         split
         · exact ⟨rfl, rfl, id⟩
         · have h := banishManyObjs_ttr ctrl false [cardId] s
@@ -15322,7 +15324,6 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     split
     · exact ⟨rfl, rfl, id⟩
     · split
-      · exact resolveTokenEntry_ttr s src ctrl recipient token count 0 counters none goAgain
       · exact resolveTokenEntry_ttr s src ctrl recipient token count 0 counters none goAgain
       · exact ⟨rfl, rfl, id⟩
   | privateCardMove mode =>

@@ -79,11 +79,15 @@ private def takeTheBait : Option Bool := do
     (done.obj? bait).any (fun object => object.kind.cardId? == some SUP_259.id &&
       object.owner == payer && object.controller == opponent)
 
-private def tranquilDomain : Option Bool := do
+private def tranquilDomain (actionPhaseStart : Bool) : Option Bool := do
   let (s, previous) ← placeCard board opponent .permanent aura
   let (s, _) ← placeCard s opponent .deck attack
-  let (s, held) ← placeInHand s payer SUP_263_Y
-  let entering ← play s held
+  let entering ← if actionPhaseStart then do
+    let (s, _) ← placeCard s payer .permanent SUP_263_Y
+    ((advance 64 { s with pending := [.actionPhaseStart payer] } []).toOption).map Prod.fst
+  else do
+    let (s, held) ← placeInHand s payer SUP_263_Y
+    play s held
   let [trigger] := entering.pendingTriggers | none
   let source ← (entering.zone (.player payer .permanent)).head?
   let choice ← runActions entering [act (.pickTriggerStart payer)]
@@ -175,9 +179,13 @@ private def painfulPassage (mode : Nat) : Option Bool := do
     !(done.activeEffects.any (·.target == .playTrackedCard untouched))
 
 private def tremor : Option Bool := do
-  let s := { board with config := { format := .upf, mode := .upf 2, smashPalace := true }
-    phase := .startPhase, pending := [] }
-  let s ← addPalaceEvents s 100 [MPG.SMP_032.id]
+  let s := { board with
+    config := { format := .upf, mode := .upf 2, smashPalace := true }
+    phase := .startPhase
+    pending := [] }
+  let (s, _) ← addObject s .eventDeck {
+    kind := .card ⟨100⟩ MPG.SMP_032.id
+    owner := payer, controller := payer, timestamp := ⟨0⟩, faceDown := true } .bottom
   let (opened, _) ← (advance 64 { s with pending := [.actionPhaseStart payer] } []).toOption
   let resolved ← runActions opened passBoth
   let eventReturned := (resolved.zone .eventDeck).any fun id =>
@@ -190,7 +198,8 @@ private def tremor : Option Bool := do
     controlledPermanentCount done opponent TCC.TCC_107.id == 2
 
 #guard takeTheBait == some true
-#guard tranquilDomain == some true
+#guard tranquilDomain false == some true
+#guard tranquilDomain true == some true
 #guard lightUpAttack == some true
 #guard lightUpShield == some true
 #guard beacon == some true

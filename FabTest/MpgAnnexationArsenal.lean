@@ -15,7 +15,8 @@ private def guardian : CardDef := {
   id := ⟨"Annexation Guardian fixture"⟩
   front := {
     name := "Annexation Guardian fixture", types := [.hero], supertypes := [.class_ .guardian]
-    intellect := some 4, life := some 30 } }
+    intellect := some 4, life := some 30
+    abilities := [.static_ none .self_ .extraArsenalWithFaceUpCard] } }
 
 private def instant : CardDef := {
   id := ⟨"Public arsenal fixture"⟩

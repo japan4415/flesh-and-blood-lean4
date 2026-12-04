@@ -385,14 +385,14 @@ def MPG_026_R : CardDef :=
   { WTR.draftCard MPG_026_R_meta [
       .triggered .onCrush false none (some (.activeDefenderSupertype (.class_ .guardian))) {
         body := .grant (.player .defendingHero) (.loseOwnedBaseProperty .printedAbilities) .untilEndOfNextTurn } ]
-    with status := .partial }
+    with status := .full }
 
 /-- Annexation gives the attacker access to the hit Guardian's face-up arsenal through the attacker's next turn. -/
 def MPG_029_Y : CardDef :=
   { WTR.draftCard MPG_029_Y_meta [
       .triggered .onCrush false none (some (.activeDefenderSupertype (.class_ .guardian))) {
         body := .grant (.player .defendingHero) .annexFaceUpArsenal .untilEndOfNextTurn } ]
-    with status := .partial }
+    with status := .full }
 
 /-- Annexation of the Forge equips existing equipment from the Guardian hero hit by Crush. -/
 def MPG_031_Y : CardDef :=
@@ -614,7 +614,7 @@ def SMP_021 : CardDef :=
 /-- Captain of the Guard improves the defense of cards with higher power than their attacks. -/
 def MPG_127_B : CardDef :=
   { WTR.draftCard MPG_127_B_meta [
-      .static_ none .self_ .improveDefendersWithPowerAboveAttack ] with status := .partial }
+      .static_ none .self_ .improveDefendersWithPowerAboveAttack ] with status := .full }
 
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=

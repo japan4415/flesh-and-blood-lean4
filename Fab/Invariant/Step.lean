@@ -3318,8 +3318,11 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
       cases actor with
       | player q =>
         simp only [Actor.isPlayer, and_true, List.mem_map, Action.mk.injEq, Actor.player.injEq]
-        exact ⟨fun ⟨recipient, hmem, rfl, rfl⟩ => ⟨rfl, recipient, hmem, rfl⟩,
-          fun ⟨rfl, recipient, hmem, rfl⟩ => ⟨recipient, hmem, rfl, rfl⟩⟩
+        constructor
+        · rintro ⟨recipient, hmem, hp, hselection⟩
+          exact ⟨hp.symm, recipient, hmem, hselection⟩
+        · rintro ⟨hq, recipient, hmem, hselection⟩
+          exact ⟨recipient, hmem, hq.symm, hselection⟩
       | chance | clock | judge => simp [Actor.isPlayer]
     | choosePlayHero p _ _ _ _ =>
       cases actor <;> cases kind <;> simp [Actor.isPlayer]

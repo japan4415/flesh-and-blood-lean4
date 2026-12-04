@@ -1431,10 +1431,10 @@ def reviledKayo (base : CardDef) : CardDef :=
       body := .prim (.createToken .controller TCC.TCC_107.id 1) } ]
 
 /-- Kayo, Underhanded Cheat. -/
-def SUP_063 : CardDef := { reviledKayo SUP_063_meta with status := .partial }
+def SUP_063 : CardDef := { reviledKayo SUP_063_meta with status := .full }
 
 /-- Kayo, Strong-arm. -/
-def SUP_064 : CardDef := { reviledKayo SUP_064_meta with status := .partial }
+def SUP_064 : CardDef := { reviledKayo SUP_064_meta with status := .full }
 
 /-- Lyath halves controlled cards and can strengthen all defending actions for the turn. -/
 def reviledLyath (base : CardDef) : CardDef :=
@@ -1449,17 +1449,17 @@ def reviledLyath (base : CardDef) : CardDef :=
       body := .prim (.createToken .controller TCC.TCC_105.id 1) } ]
 
 /-- Lyath Goldmane, Vile Savant. -/
-def SUP_071 : CardDef := { reviledLyath SUP_071_meta with status := .partial }
+def SUP_071 : CardDef := { reviledLyath SUP_071_meta with status := .full }
 
 /-- Lyath Goldmane. -/
-def SUP_072 : CardDef := { reviledLyath SUP_072_meta with status := .partial }
+def SUP_072 : CardDef := { reviledLyath SUP_072_meta with status := .full }
 
 /-- Kick the Hornet's Nest rewards only graveyard entries caused by an opposing effect. -/
 def SUP_217_Y : CardDef :=
   { WTR.draftCard SUP_217_Y_meta [
     .triggered .onEnterGraveyardByOpponentEffect false none none {
       body := .seqL ([SUP_241.id, TCC.TCC_105.id, SUP_239.id, TCC.TCC_107.id].map fun token =>
-        .prim (.createToken .controller token 1)) } ] with status := .partial }
+        .prim (.createToken .controller token 1)) } ] with status := .full }
 
 /-- Mage Hunter Arrow provides one arcane shield from arsenal and hunts auras on a qualifying hit. -/
 def SUP_257_R : CardDef :=
@@ -1469,7 +1469,7 @@ def SUP_257_R : CardDef :=
       body := .prim (.preventDamageOnce .controller (.const 3) (some .arcane)) },
     .triggered .onHitHero false none
       (some (.or_ (.activeDefenderSupertype (.class_ .runeblade)) (.activeDefenderSupertype (.class_ .wizard)))) {
-      body := destroy } ] with status := .partial }
+      body := destroy } ] with status := .full }
 
 /-- Hit the Gas turns any chosen Hyper Drivers face down for action points and a possible draw. -/
 def SUP_255_B : CardDef :=
@@ -1477,7 +1477,7 @@ def SUP_255_B : CardDef :=
       body := .prim (.concealPublicCards (.choose {
         scope := .banished .controller, filter := { nameIn := ["Hyper Driver"] }
         optional := true, unlimited := true, actionPointsAndDrawAt := some 3 })) })
-    with status := .partial }
+    with status := .full }
 
 /-- Beat of the Ironsong chooses an ordered subset sized by the attacking Dawnblade's counters. -/
 def SUP_251_B : CardDef :=
@@ -1494,7 +1494,7 @@ def SUP_251_B : CardDef :=
     weaponPowerCounterModeCount := some options.length
     targets := [{ kind := .weaponAttack, filter := { nameIn := ["Dawnblade"] } }]
     body := .seqL (options.map Prod.snd) }
-  { WTR.draftCard SUP_251_B_meta [] (some { modes }) with status := .partial }
+  { WTR.draftCard SUP_251_B_meta [] (some { modes }) with status := .full }
 
 /-- Hunter or Hunted? names a card, then rewards each matching banishment while it defends. -/
 def SUP_245_B : CardDef :=
@@ -1503,7 +1503,7 @@ def SUP_245_B : CardDef :=
       .prim (.nameCardForChain none),
       .prim (.revealDeckTop (.banishNamedThenSearchAttacker 3)) ] },
     .triggered (.onCompleteDefendingBanishContract .chosenCardName) false none none {
-      body := .prim (.createToken .controller DYN.DYN_244.id 1) } ] with status := .partial }
+      body := .prim (.createToken .controller DYN.DYN_244.id 1) } ] with status := .full }
 
 /-- Bait locks its controller's owned announcements and attacks with a paid delayed destruction. -/
 def SUP_259 : CardDef :=
@@ -1515,7 +1515,7 @@ def SUP_259 : CardDef :=
       body := .seqL [
         .grant .sourceWeaponAttacks (.addPower (.const 1)) .thisChainLink,
         .grant .sourceWeaponAttacks (.grantKeyword .goAgain) .thisChainLink ] } ]
-    with status := .partial }
+    with status := .full }
 
 /-- Take the Bait stacks a required deck search before creating Bait for an opponent. -/
 def SUP_258_R : CardDef :=

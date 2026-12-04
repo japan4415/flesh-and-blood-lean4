@@ -771,7 +771,7 @@ def EVR_054_Y : CardDef :=
   { WTR.draftCard EVR_054_Y_meta [] (some {
     targets := [{ kind := .anyWeapon, filter := { subtypes := [.twoHanded] } }]
     body := .grant .targetedWeaponAttacks .weaponDamageMayShatter .thisTurn })
-    with status := .partial }
+    with status := .full }
 
 /-- Oath of Steel puts a counter on each attacking weapon and clears the counters at end phase. -/
 def EVR_056_R : CardDef :=
@@ -873,7 +873,7 @@ def EVR_179_Y : CardDef :=
 def EVR_180_B : CardDef :=
   { WTR.draftCard EVR_180_B_meta [
     .activated .instant false {} [{ cost := .destroySelf }] (some .controllerThreatenedWithLethalDamage) false {
-      body := .prim (.preventNextDamage .controller (.const 1) .thisTurn) } ] with status := .partial }
+      body := .prim (.preventNextDamage .controller (.const 1) .thisTurn) } ] with status := .full }
 
 /-- Amulet of Oblation grants a replacement for the next graveyard move of the target card. -/
 def EVR_181_B : CardDef :=

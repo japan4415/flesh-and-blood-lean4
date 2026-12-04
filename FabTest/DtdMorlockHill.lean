@@ -35,9 +35,11 @@ private def damage (state : GameState) (amount : Int) : Option GameState :=
   let pending := Frame.run opponent ⟨0⟩ false [] [effect] :: state.pending
   ((advance 64 { state with pending } []).toOption).map Prod.fst
 
-private def chooseEffect (state : GameState) (predicate : ReplacementAction → Bool) : Option Nat := do
-  let some (.arcaneDamage _ effects _ _ _) := state.pending[1]? | none
-  (effects.find? (fun effect => predicate effect.action)).map (·.id)
+private def chooseEffect (state : GameState) (predicate : ReplacementAction → Bool) : Option Nat :=
+  match state.pending with
+  | _ :: .arcaneDamage _ effects _ _ _ :: _ =>
+    (effects.find? (fun effect => predicate effect.action)).map (·.id)
+  | _ => none
 
 private def lethal (otherFirst : Bool) : Option Bool := do
   let (s, spell) ← placeInHand board payer hill
