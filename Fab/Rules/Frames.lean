@@ -5227,7 +5227,8 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
   | none => { s with pending := rest }
   | some cc =>
     let tp := s.active.getD ⟨0⟩
-    let next := [.priority tp 0, .combatStep .resolution attack] ++ rest
+    let next := if processDeaths then [.priority tp 0, .combatStep .resolution attack] ++ rest
+      else rest
     match cc.activeLink? with
     | none => { s with combat := some { cc with step := .damage }, pending := next }
     | some link =>
