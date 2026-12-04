@@ -772,6 +772,17 @@ def OMN_050 : CardDef :=
       targets := [source]
       body := .prim (.arcaneDamageToMany (.fromActiveAttackAction (.slot 0) 1)) } ] with status := .full }
 
+/-- Gauntlet of Sword and Sorcery gives the next attack an arcane strike and a bonus for actual damage. -/
+def OMN_086 : CardDef :=
+  let before : VarId := ⟨0⟩
+  let damage : Effect := .bindNumber before .sourceArcaneDamage (.seqL [
+    .prim (.dealDamageToLiving .arcane (.slot 0) (.const 1)),
+    .grant .self_ (.addPower (.sourceArcaneDamageSince before (some 1))) .thisChainLink ])
+  let strike := ContinuousMod.grantTrigger .onAttack none damage [{ kind := .livingCard true }]
+  { WTR.draftCard OMN_086_meta [
+    .activated .action false { actionPoints := 1, resources := 2 } [{ cost := .tapSource }, { cost := .tapHero }]
+      none true { body := .grant (.nextCardPlayed .attackAction) strike .thisTurn } ] with status := .full }
+
 /-- Tempestuous Kiss makes the damaged hero discard one card. -/
 def OMN_051_R : CardDef :=
   { quickstrikeDamage OMN_051_R_meta 1 (.onDealDamage 1 true)
@@ -1226,7 +1237,7 @@ def omnCards : List CardDef :=
   OMN_091_R, OMN_092_R, OMN_093_R,
   OMN_245_R, OMN_246_Y, OMN_247,
   OMN_244_Y,
-  OMN_050, OMN_051_R, OMN_053_Y, OMN_054_Y, OMN_055_Y, OMN_071_R, OMN_072_Y, OMN_073_B, OMN_074_R, OMN_075_Y, OMN_076_B,
+  OMN_050, OMN_086, OMN_051_R, OMN_053_Y, OMN_054_Y, OMN_055_Y, OMN_071_R, OMN_072_Y, OMN_073_B, OMN_074_R, OMN_075_Y, OMN_076_B,
   OMN_127_R, OMN_128_Y, OMN_129_B, OMN_130_Y, OMN_131_Y, OMN_132_Y,
   OMN_236_B, OMN_239_Y, OMN_240_Y,
   OMN_005_B, OMN_006_R, OMN_012_R, OMN_013_Y, OMN_014_B, OMN_027_R, OMN_028_Y, OMN_029_B, OMN_030_R, OMN_031_Y, OMN_032_B,
