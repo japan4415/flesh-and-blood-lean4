@@ -387,6 +387,8 @@ inductive Trigger where
   | onControllerDealsOrReceivesDamage
   /-- The source's controller dealt positive damage to a hero or living permanent. -/
   | onControllerDealsDamage
+  /-- A hero dealt enough damage to reduce another hero's positive life to zero. -/
+  | onHeroDealsLethalDamage
   /-- The controller gained positive life during their own turn (CR 2.5). -/
   | onControllerGainsLifeDuringOwnTurn
   /-- The controller's final result on a die is within this inclusive interval. -/
@@ -2632,7 +2634,7 @@ inductive Effect where
       (ifDestroyed otherwise : Effect) (controller : Option PlayerRef := none)
   /-- Complete a declared permanent destruction choice during resolution. -/
   | finishDestroyPermanentChoice (player : PlayerId) (filter : CardFilter) (selected : ObjId)
-      (ifDestroyed otherwise : Effect)
+      (ifDestroyed otherwise : Effect) (destroyer : PlayerId)
   /-- Destroy the specified object and execute the reward only if it was destroyed. -/
   | destroyThen (object : ObjRef) (reward : Effect)
   /-- Destroy the top card of a deck and apply the reward if the destroyed card matches. -/
@@ -3119,6 +3121,8 @@ inductive ContinuousMod where
   | forbidDefendersNamedInBanishment
   /-- This card can defend only an attack with no more than this base power. -/
   | onlyDefendAttackBasePowerAtMost (maximum : Int)
+  /-- This card can defend only if the attacking player destroyed a matching permanent this turn. -/
+  | onlyDefendIfAttackerDestroyed (filter : CardFilter)
   /-- Controlled attack action cards at or below this power cannot be defended from hand. -/
   | forbidHandDefenseAtPowerAtMost (maximum : Nat)
   /-- Meta-static permission to include cards with any hero's Specialization. -/
@@ -3399,7 +3403,7 @@ def Effect.hasArcaneDamage : Effect → Bool
   | .destroyThen _ reward | .destroyDeckTop _ _ reward _ | .pitchTopOfHand _ _ reward =>
     reward.hasArcaneDamage
   | .destroyPermanentChoice _ _ _ ifDestroyed otherwise _
-  | .finishDestroyPermanentChoice _ _ _ ifDestroyed otherwise =>
+  | .finishDestroyPermanentChoice _ _ _ ifDestroyed otherwise _ =>
     ifDestroyed.hasArcaneDamage || otherwise.hasArcaneDamage
   | .unlessPayResources _ _ body | .mayPayResources _ _ body => body.hasArcaneDamage
   | _ => false

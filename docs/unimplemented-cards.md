@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **181 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **174 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -28,7 +28,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_151` | UPR151 | Ghostly Touch | `todo` |
 | `UPR_154_B` | UPR154 | Semblance | `todo` |
 | `UPR_166` | UPR166 | Alluvion Constellas | `todo` |
-| `UPR_225` | UPR225 | Dragons of Legend | `todo` |
 
 ## DYN
 
@@ -67,13 +66,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `HVY_000` | HVY000 | Deathmatch Arena | `todo` |
 | `HVY_053` | HVY053 | Gauntlets of Iron Will | `todo` |
 | `HVY_103_B` | HVY103 | Up the Ante | `todo` |
 | `HVY_136_B` | HVY136 | Talk a Big Game | `todo` |
-| `HVY_199` | HVY199 | Confront Adversity | `todo` |
-| `HVY_200` | HVY200 | Embrace Adversity | `todo` |
-| `HVY_201` | HVY201 | Overcome Adversity | `todo` |
 | `HVY_209_B` | HVY209 | Ripple Away | `todo` |
 
 ## FST
@@ -206,7 +201,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_058` | PEN058 | mBrio Base Vizier | `todo` |
 | `PEN_095` | PEN095 | Beckoning Haunt | `todo` |
 | `PEN_122` | PEN122 | Touch of Reality | `todo` |
-| `PEN_136` | PEN136 | Graven Gaslight | `todo` |
 | `PEN_151` | PEN151 | Bone Puppetry | `todo` |
 | `PEN_180` | PEN180 | Solray Plating | `todo` |
 | `PEN_191` | PEN191 | Vestige of Flagellation | `todo` |
@@ -232,12 +226,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_249_R` | PEN249 | Haboob | `todo` |
 | `PEN_251_R` | PEN251 | Smoldering Steel | `todo` |
 | `PEN_298_Y` | PEN298 | Walk in My Shoes | `todo` |
-
-## OMN
-
-| Lean カードID | 印刷番号 | カード名 | ステータス |
-|---|---|---|---|
-| `OMN_145_R` | OMN145 | Astral Strike | `todo` |
 
 ## IAR
 

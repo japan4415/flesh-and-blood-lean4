@@ -829,6 +829,11 @@ import FabTest.StepBetween
 import FabTest.Oscilio
 import FabTest.ChromaticRefinement
 import FabTest.Zyggy
+import FabTest.AstralStrike
+import FabTest.AdversityEquipment
+import FabTest.DragonsOfLegend
+import FabTest.DeathmatchArena
+import FabTest.GravenGaslight
 
 import FabTest.IarBridgeOfDamnation
 import FabTest.IarMalice

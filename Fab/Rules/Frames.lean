@@ -506,13 +506,15 @@ def attackMayTargetAnyOpposingHero (s : GameState) (p : PlayerId) (source : ObjI
     (ally : Bool := false) : Bool :=
   (((installedArenaZones s).flatMap s.zone) ++ s.equippedCardIds p).eraseDups.any fun provider =>
     (s.obj? provider).any (!·.faceDown) &&
-      (s.characteristics provider).any (fun chars => chars.controller == p && !chars.abilitiesLost) &&
-      (s.objectFace? provider).any (fun face => face.abilities.any fun
-        | .static_ none (.allAttacks filter) .attackAnyOpposingHero =>
-          !ally && matchesPublicCombatCard s filter source (includeTokens := true)
-        | .static_ none (.allAttacks filter) .attackAnyOpposingHeroOrAlly =>
-          matchesPublicCombatCard s filter source (includeTokens := true)
-        | _ => false)
+      (s.characteristics provider).any (fun chars => !chars.abilitiesLost &&
+        (s.objectFace? provider).any (fun face => face.abilities.any fun
+          | .static_ none (.allMatchingCards filter) .attackAnyOpposingHero =>
+            !ally && matchesPublicCombatCard s filter source (includeTokens := true)
+          | .static_ none (.allAttacks filter) .attackAnyOpposingHero =>
+            chars.controller == p && !ally && matchesPublicCombatCard s filter source (includeTokens := true)
+          | .static_ none (.allAttacks filter) .attackAnyOpposingHeroOrAlly =>
+            chars.controller == p && matchesPublicCombatCard s filter source (includeTokens := true)
+          | _ => false))
 
 /-- Find the arena object represented by a paid attack activation. -/
 def attackProxySource? (s : GameState) (layer : ObjId) : Option ObjId := do
@@ -3344,7 +3346,7 @@ def tokenDepartureHistory (before after : GameState) (events : List Event := [])
 
 /-- Complete state checks and queue abilities from cards cleared during them. -/
 def processGameStateWithDeaths (s : GameState) : GameState :=
-  let cleared := clearOrphanedSubcards s
+  let cleared := clearOrphanedSubcards (settleDefeatedUpfPlayers s)
   let outcome := gspRunWithMoves cleared.1
   let settled := outcome.1
   let events := cleared.2 ++ outcome.2
@@ -4392,7 +4394,8 @@ def differentEvoTransformationTriggers (before after : GameState) (material host
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
     (fromActionOrActivation : Bool := false) (before : Option GameState := none)
-    (source : Option (PlayerId × ObjId) := none) (drawFromActionCard : Bool := false) : GameState :=
+    (source : Option (PlayerId × ObjId) := none) (drawFromActionCard : Bool := false)
+    (destroyer : Option PlayerId := none) : GameState :=
   let history := events.foldl (fun players event =>
     match event with
     | .discarded p id =>
@@ -4444,6 +4447,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     banishedSixPowerThisTurn := recordBanishedEntryPowers prior s events
     itemsDestroyedThisTurn := itemDestructions
     destroyedCardsThisTurn := destructionHistory prior s events
+    destroyedCardsByPlayerThisTurn := playerDestructionHistory prior s events destroyer
     clashesWonThisTurn := clashes ++ s.clashesWonThisTurn
     tokensLeftArenaThisTurn := (before.map (fun old => tokenDepartureHistory old s events)).getD
       s.tokensLeftArenaThisTurn
@@ -4640,6 +4644,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     banishedSixPowerThisTurn := observed.banishedSixPowerThisTurn
     itemsDestroyedThisTurn := itemDestructions
     destroyedCardsThisTurn := observed.destroyedCardsThisTurn
+    destroyedCardsByPlayerThisTurn := observed.destroyedCardsByPlayerThisTurn
     clashesWonThisTurn := observed.clashesWonThisTurn
     ownEffectGoldThisTurn := goldProgress.1
     tokensLeftArenaThisTurn := observed.tokensLeftArenaThisTurn
@@ -5351,6 +5356,8 @@ mutual
 /-- Capture the attacking hero for a defense effect that can resolve after its link disappears. -/
 def Effect.bindAttackingHero (p : PlayerId) : Effect → Effect
   | .prim (.draw .attackingHero count) => .prim (.draw (.seated p) count)
+  | .prim (.createTokenAmount .attackingHero token count counter goAgain) =>
+    .prim (.createTokenAmount (.seated p) token count counter goAgain)
   | .prim (.inspectAndDiscardFromHand .attackingHero filter draw) =>
     .prim (.inspectAndDiscardFromHand (.seated p) filter draw)
   | .prim (.freezeHero .attackingHero scope) => .prim (.freezeHero (.seated p) scope)
@@ -7386,7 +7393,7 @@ def payActivationPermanents (s : GameState) (p : PlayerId) (layerId : ObjId)
     if !(activationSubcardChoices s payment.source).contains id then none else
       let paid := destroyManyObjs s [id]
       if !paid.2.contains (.destroyed id) then none else
-        some (queueRuleEventTriggers paid.1 paid.2 (before := some s), paid.2)
+        some (queueRuleEventTriggers paid.1 paid.2 (before := some s) (destroyer := some p), paid.2)
   | none =>
     match payment.destroyPermanents with
     | none => some (s, [])
@@ -7396,7 +7403,7 @@ def payActivationPermanents (s : GameState) (p : PlayerId) (layerId : ObjId)
       let (destroyed, events) ← destroySelectedCostPermanents s controller filter count selected
       let cures := if payment.cureController.isSome then curedEvents s destroyed selected else []
       let recorded := events ++ cures
-      some (queueRuleEventTriggers destroyed recorded (before := some s), recorded)
+      some (queueRuleEventTriggers destroyed recorded (before := some s) (destroyer := some p), recorded)
 
 /-- Pay a reserved hand card as part of the same activation transaction. -/
 def payActivationSingleHand (s : GameState) (p : PlayerId) (layerId : ObjId)
@@ -7497,7 +7504,8 @@ def EffectList.bindArsenalCostFace (face : Option CardFace) : EffectList → Eff
 end
 
 /-- Record the activation in the turn histories once its costs have been paid. -/
-def recordPaidActivationUse (s committed : GameState) (p : PlayerId) (payment : ActivationPayment) : GameState :=
+def recordPaidActivationUse (s committed : GameState) (p : PlayerId) (payment : ActivationPayment)
+    (sourceEvents : List Event) : GameState :=
   let newUses := payment.extraBowUse.toList.map fun (grant, index) => (payment.source, grant, index)
   let characteristics := s.characteristics payment.source
   let cannon := characteristics.any (·.subtypes.contains .cannon)
@@ -7513,6 +7521,7 @@ def recordPaidActivationUse (s committed : GameState) (p : PlayerId) (payment : 
         (s.combat.isNone ||
           effect.cardPlayOrActivationDiscount p ((characteristics.map (·.supertypes)).getD []) == 0)
     paidAbilityActivationsThisTurn := insertUnique p committed.paidAbilityActivationsThisTurn
+    destroyedCardsByPlayerThisTurn := playerDestructionHistory s committed sourceEvents (some p)
     heroAbilityActivatedThisTurn := if (s.characteristics payment.source).any (·.types.contains .hero) then
       insertUnique p committed.heroAbilityActivatedThisTurn else committed.heroAbilityActivatedThisTurn
     extraBowActivationsUsed := newUses ++ committed.extraBowActivationsUsed
@@ -7599,7 +7608,7 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
   let (paidSource, sourceEvents) ← payActivationSource cardsPaid payment
   let (destroyed, destroyedEvents) ← payActivationPermanents paidSource p layerId payment
   let (committed, banishmentEvents) ← payActivationPermanentBanishment destroyed p layerId payment
-  let paid := recordPaidActivationUse s committed p payment
+  let paid := recordPaidActivationUse s committed p payment sourceEvents
   let finished := finalizePaidActivation s paidSource paid p layerId payment rest
   return (finished, cardEvents ++ sourceEvents ++ destroyedEvents ++ banishmentEvents)
 
@@ -9668,7 +9677,7 @@ def paySelectedPlayPermanents (s : GameState) (p : PlayerId) (layerId : ObjId)
     additionalCostPaid := prior.additionalCostPaid || alternative.isNone
     permanentsDestroyedForPlay := destroyedPlayCostFaces s selected events }
   let paid := { destroyed with layerMeta := destroyed.layerMeta.insert layerId.n paidInfo }
-  let queued := queueRuleEventTriggers paid events (before := some s)
+  let queued := queueRuleEventTriggers paid events (before := some s) (destroyer := some p)
   some (finishPaidPlay queued p layerId fromArsenal modeIdx rest, events)
 
 /-- Collect triggers while the sources are still in their pre-close locations (CR 7.7.3). -/
@@ -9902,16 +9911,28 @@ def ruleTriggerEventsForEffect (phase : Phase) (events : List Event) : List Even
     | .moved _ _ (.player _ .inventory) (.player _ .graveyard) => phase != .setup
     | _ => true
 
+/-- Identify who performs a destruction instruction rather than who controls its recipient. -/
+def effectDestroyer (controller : PlayerId) : Effect → Option PlayerId
+  | .finishDestroyPermanentChoice _ _ _ _ _ player | .payDestroyedPermanents player .. => some player
+  | .destroyThen .. | .destroyDeckTop ..
+  | .prim (.destroy _) | .prim (.destroyCards ..) | .prim (.destroyItemsForDamage ..)
+  | .prim (.arcaneDamageToMany .afterDestroyingDeclaredAuras) | .prim (.destroyHitLinkDefenders _)
+  | .prim (.destroyControlledRunechants _) | .prim (.destroyFrozenAlly _) | .prim (.finishGalvanize ..)
+  | .prim (.payUsurp _) | .prim .destroyAllArsenals | .prim (.finishCure ..) => some controller
+  | _ => none
+
 /-- Run one effect step and record the rule events produced by that step. -/
 def runEffectWithTriggers (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
     (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) : GameState × List Event :=
-  let ran := runResolvedEffectStep s ctrl src fromArsenal env (resolveCombatEffectConditions s ctrl src todo) rest
+  let resolved := resolveCombatEffectConditions s ctrl src todo
+  let ran := runResolvedEffectStep s ctrl src fromArsenal env resolved rest
+  let destroyer := resolved.head?.bind (effectDestroyer ctrl)
   let cleared := clearOrphanedSubcards ran.1
   let events := if cleared.2.isEmpty then ran.2 else ran.2 ++ cleared.2
   let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
   let triggerEvents := ruleTriggerEventsForEffect s.phase events
   (queueRuleEventTriggers cleared.1 triggerEvents (resolvingActionOrActivation s rest)
-    (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw), events)
+    (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw) (destroyer := destroyer), events)
 
 /-- Before shuffling, privately set aside a card from the presented deck (CR 4.1.6b). -/
 def startingGraveyardFrames (s : GameState) : List Frame :=
@@ -10479,6 +10500,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       discardedSixPowerThisTurn := []
       itemsDestroyedThisTurn := []
       destroyedCardsThisTurn := []
+      destroyedCardsByPlayerThisTurn := []
       illusionistAttackDestroyedByPhantasmThisTurn := []
       tokensLeftArenaThisTurn := []
       clashesWonThisTurn := []

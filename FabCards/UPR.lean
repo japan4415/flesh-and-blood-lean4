@@ -1179,6 +1179,9 @@ def UPR_160_R : CardDef :=
   { WTR.draftCard UPR_160_R_meta [.triggered .onChainLinkResolves false none (some .sourceAttacking) {
       body := .prim (.banishCardToPlay .self_ .thisCombatChain false (some 0)) }] with status := .full }
 
+/-- The physical invocation placeholder has no separate play or card-pool role. -/
+def UPR_225 : CardDef := { UPR_225_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [UPR_050_R, UPR_152, UPR_153_R, UPR_158, UPR_160_R, UPR_005_R,
@@ -1223,7 +1226,7 @@ def overrides : List CardDef :=
    UPR_133_R, UPR_134_Y, UPR_135_B,
    UPR_144_R, UPR_145_Y, UPR_146_B, UPR_173_R, UPR_174_Y, UPR_175_B,
    UPR_184, UPR_185, UPR_186, UPR_187_R,
-   UPR_206_R, UPR_207_Y, UPR_208_B, UPR_215_R, UPR_216_Y, UPR_217_B]
+   UPR_206_R, UPR_207_Y, UPR_208_B, UPR_215_R, UPR_216_Y, UPR_217_B, UPR_225]
 
 /-- Logical cards introduced in Uprising or its launch decks. -/
 def uprCards : List CardDef :=

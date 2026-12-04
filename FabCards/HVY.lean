@@ -10,6 +10,14 @@ namespace FabCards.HVY
 
 open Fab FabCards.HVY.Meta
 
+/-- Deathmatch Arena opens hero-only targeting and rewards each lethal damage dealer. -/
+def HVY_000 : CardDef :=
+  { WTR.draftCard HVY_000_meta [
+    .static_ none (.allMatchingCards .any) .attackAnyOpposingHero,
+    .triggered .onHeroDealsLethalDamage false none none {
+      body := .prim (.createTokenAmount .attackingHero DYN.DYN_243.id .startingHeroCount) } ]
+    with status := .full }
+
 /-- Agility is consumed at the start of the controller's turn to give their next attack Go Again. -/
 def HVY_240 : CardDef := { TCC.startToken HVY_240_meta
     (.grant (.nextAttack .any) (.grantKeyword .goAgain) .thisTurn) with status := .full }
@@ -475,6 +483,20 @@ def HVY_054 : CardDef :=
 /-- The equipment's base defense counts living opponents with strictly more life. -/
 def higherLifeDefense (base : CardDef) : CardDef :=
   WTR.draftCard base [.static_ none .self_ (.defineDefense .opposingHigherLife)]
+
+/-- Equipment that can defend only after the attacker has destroyed the named token. -/
+def adversityEquipment (base : CardDef) (name : String) : CardDef :=
+  let choices : CardFilter := { types := [.token], nameIn := [name] }
+  WTR.draftCard base [.static_ none .self_ (.onlyDefendIfAttackerDestroyed choices)]
+
+/-- Confront Adversity requires a destroyed Vigor. -/
+def HVY_199 : CardDef := { adversityEquipment HVY_199_meta "Vigor" with status := .full }
+
+/-- Embrace Adversity requires a destroyed Might. -/
+def HVY_200 : CardDef := { adversityEquipment HVY_200_meta "Might" with status := .full }
+
+/-- Overcome Adversity requires a destroyed Agility. -/
+def HVY_201 : CardDef := { adversityEquipment HVY_201_meta "Agility" with status := .full }
 
 /-- Headliner Helm. -/
 def HVY_202 : CardDef := { higherLifeDefense HVY_202_meta with status := .full }
@@ -1165,6 +1187,7 @@ def HVY_207_B : CardDef :=
 
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  HVY_000,
   HVY_207_B, HVY_047, HVY_048, HVY_061_R, HVY_254, HVY_090, HVY_091, HVY_099,
   HVY_102_Y,
   HVY_012_Y, HVY_059_Y, HVY_105_Y, HVY_208_R, HVY_245, HVY_246_B, HVY_248_B, HVY_249_R, HVY_250_B, HVY_251_R,
@@ -1193,7 +1216,7 @@ def overrides : List CardDef := [
   HVY_238_Y, HVY_092, HVY_093,
   HVY_011, HVY_056, HVY_100,
   HVY_020_R, HVY_022_B,
-  HVY_202, HVY_203, HVY_204, HVY_205, HVY_206,
+  HVY_199, HVY_200, HVY_201, HVY_202, HVY_203, HVY_204, HVY_205, HVY_206,
   HVY_008, HVY_054,
   HVY_210_R, HVY_211_Y,
   HVY_181_R,

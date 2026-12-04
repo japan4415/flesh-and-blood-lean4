@@ -481,6 +481,15 @@ def OMN_104_Y : CardDef := { coreReaction OMN_104_Y_meta 3 with status := .full 
 /-- Core Reaction, blue. -/
 def OMN_105_B : CardDef := { coreReaction OMN_105_B_meta 2 with status := .full }
 
+/-- Astral Strike offers one mode after its controller destroys a Lightning Flow. -/
+def OMN_145_R : CardDef :=
+  { WTR.draftCard OMN_145_R_meta [
+    .triggered .onAttack false none (some (.destroyedMatchingPermanentThisTurn lightningFlowFilter)) {
+      modes := [
+        { body := .prim (.draw .controller (.const 1)) },
+        { body := .grant .self_ (.addPower (.const 2)) .thisChainLink },
+        { body := .grant .self_ (.grantKeyword .goAgain) .thisChainLink } ] } ] with status := .full }
+
 /-- Static Shelter can pay a resource for a Lightning Flow when defending. -/
 def OMN_147_Y : CardDef :=
   { WTR.draftCard OMN_147_Y_meta [.triggered .onDefend false none none {
@@ -1324,7 +1333,7 @@ def omnCards : List CardDef :=
   OMN_083_R, OMN_084_Y, OMN_085_B, OMN_087_R,
   OMN_059_R, OMN_060_Y, OMN_061_B, OMN_062_R, OMN_063_Y, OMN_064_B, OMN_155_R, OMN_156_Y, OMN_157_B,
   OMN_158_B,
-  OMN_148_R,
+  OMN_145_R, OMN_148_R,
     OMN_068_R, OMN_069_Y, OMN_070_B,
     OMN_096, OMN_213_B,
     OMN_000_B, OMN_034_Y, OMN_038_B, OMN_039, OMN_040_B, OMN_047, OMN_048, OMN_248, OMN_249,

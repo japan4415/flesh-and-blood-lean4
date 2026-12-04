@@ -29,7 +29,7 @@ def ObjRef.wfBool (numSlots : Nat) (env : List VarId) : ObjRef → Bool
 /-- Check whether a `NumExpr` references only bound variables in `env`, and uses `xValue` only
 when `hasX` is true. -/
 def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr → Bool
-  | .const _ | .heroesWithLifeLossThisTurn | .arcaneDamageToOpposingHeroes
+  | .const _ | .startingHeroCount | .heroesWithLifeLossThisTurn | .arcaneDamageToOpposingHeroes
   | .defendingCardsOnChain _ _ | .allPitchCardsTimes _ | .drawsSince _ | .opposingHeroCount | .controlledGold => true
   | .defendingCardsOnTargetAttack _ _ | .attacksWithTargetWeapon _ => decide (0 < numSlots)
   | .xValue | .xValuePlus _ | .xValueTimes _ => hasX
@@ -560,7 +560,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
       ifDestroyed.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX
   | .opponentsDestroyPermanent _ | .damageOpposingHeroes _ _ => true
   | .chooseGraveyardSplit _ first => first.isNone
-  | .finishDestroyPermanentChoice _ _ _ _ _ | .payDestroyedPermanents _ _ _ _ _ => false
+  | .finishDestroyPermanentChoice _ _ _ _ _ _ | .payDestroyedPermanents _ _ _ _ _ => false
   | .mayDestroyPermanentsToPay player _ count reward =>
     player.wfBool numSlots && decide (count > 0) && reward.wfBool numSlots env hasX
   | .mayTapPermanent _ reward => reward.wfBool numSlots env hasX
@@ -617,7 +617,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .weaponZoneCapacity _ | .ownedCardPowerOutsideCombat _ _ | .enterArenaInsteadOfSoul | .goldToRepeatFirstFailedClash
   | .forbidDefenseReactionsFrom _ | .nextPlayedCardSupertype _ | .playedCardEntryCounter _
   | .onlyDefendIfAttackerDrew => true
-  | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .forbidDefendingSubtype _ | .forbidDefendingTypes _ | .forbidMatchingDefender _ | .forbidDefendersNamedInBanishment | .onlyDefendAttackBasePowerAtMost _
+  | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .forbidDefendingSubtype _ | .forbidDefendingTypes _ | .forbidMatchingDefender _ | .forbidDefendersNamedInBanishment | .onlyDefendAttackBasePowerAtMost _ | .onlyDefendIfAttackerDestroyed _
   | .nonBlockDefenseLimit _
   | .requireEquipmentDefenseForBoosts | .requireEquipmentDefenseAfterBoost
   | .requireCounterEquipmentDefenseByEquipped _

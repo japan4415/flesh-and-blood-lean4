@@ -389,6 +389,8 @@ deriving DecidableEq, Repr
 inductive NumExpr where
   /-- Constant integer value. -/
   | const (n : Int)
+  /-- The number of heroes at the start of this game, including any later eliminated. -/
+  | startingHeroCount
   /-- The chosen value of `X` from play/cost declaration (CR 5.1.2). -/
   | xValue
   /-- The chosen value of X increased by a printed constant. -/
@@ -608,6 +610,8 @@ inductive Condition where
   | auraActivityAtLeast (minimum : Nat)
   /-- An aura the controller controlled was destroyed during this turn. -/
   | controlledAuraDestroyedThisTurn
+  /-- The effect controller has destroyed a matching arena card this turn. -/
+  | destroyedMatchingPermanentThisTurn (filter : CardFilter)
   /-- The controller created an object with this card identity in the current turn. -/
   | createdObjectThisTurn (card : CardId)
   /-- The controller has created another object of this kind since the specified count. -/
