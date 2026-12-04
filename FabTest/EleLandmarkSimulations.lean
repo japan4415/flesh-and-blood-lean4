@@ -110,7 +110,7 @@ private def earlierGain (modify add : Bool) (clampedBase : Bool := false) : Opti
   let (holding, id) ← placeInHand armed payer site
   let effect : Effect := if modify then
       if add then .seqL [.prim (.addCounter (.declared weapon) .plusOnePower (.const 1)),
-        .prim (.removeAllCounters (.declared weapon) .plusOnePower)]
+        .prim (.removeAllCounters (.declared weapon) (some .plusOnePower))]
       else if clampedBase then .seqL [
         .grant .self_ (.addDefense (.const (-3))) .thisTurn,
         .grant .self_ (.setBaseDefense 1) .thisTurn ]

@@ -275,6 +275,8 @@ structure LayerInfo where
   triggerOpposingHero : Option PlayerId := none
   /-- A public object target, rechecked when the card resolves. -/
   playObjectTarget : Option ObjId := none
+  /-- The second public object when the play requires two separate targets. -/
+  secondPlayObjectTarget : Option ObjId := none
   /-- Public graveyard objects chosen when this card was announced. -/
   playGraveyardTargets : List ObjId := []
   /-- Public living targets chosen when this card was announced. -/

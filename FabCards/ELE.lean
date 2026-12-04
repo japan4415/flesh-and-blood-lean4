@@ -1308,7 +1308,7 @@ def ELE_223 : CardDef :=
       .triggered .onAttack false none none {
         body := .ifThen both (.prim (.addCounter .self_ .plusOnePower (.const 1))) .nop },
       .triggered .onStartOfEndPhase false none none {
-        body := .ifThen both .nop (.prim (.removeAllCounters .self_ .plusOnePower)) } ] with status := .full }
+        body := .ifThen both .nop (.prim (.removeAllCounters .self_ (some .plusOnePower))) } ] with status := .full }
 
 /-- Sutcliffe's Suede Hides spend one resource after the controller played a non-attack action. -/
 def ELE_225 : CardDef := { WTR.draftCard ELE_225_meta [

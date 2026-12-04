@@ -1806,7 +1806,7 @@ inductive Prim where
   /-- Remove up to n counters of kind k from object o (CR 1.0.1b). -/
   | removeCounter (o : ObjRef) (k : CounterKind) (n : NumExpr)
   /-- Remove all counters of kind `k` from object `o` (Dawnblade). -/
-  | removeAllCounters (o : ObjRef) (k : CounterKind)
+  | removeAllCounters (o : ObjRef) (k : Option CounterKind := none)
   /-- Choose one equipment, item, or weapon of this hero and remove all its steam counters. -/
   | chooseSteamCounterRemoval (p : PlayerRef)
   /-- Clear a target's counters and resolve the corresponding reward. -/

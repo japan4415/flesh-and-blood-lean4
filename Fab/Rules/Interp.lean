@@ -6809,7 +6809,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let (used, remaining) := s.activeEffects.partition (extraSharpenMatches ctrl subtypes)
       let count := 1 + used.length
       let sharpened := updateSingleObject s id (·.addCounterVal .plusOnePower count)
-      let cleanup := Effect.prim (.removeAllCounters (.declared id) .plusOnePower)
+      let cleanup := Effect.prim (.removeAllCounters (.declared id) (some .plusOnePower))
       let scheduled := registerDelayedEffect sharpened ctrl src (.phase .endPhase) cleanup count
       let record : Sharpening := { player := ctrl, target := id, wasSword := subtypes.contains .sword }
       ({ scheduled with
@@ -6859,7 +6859,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .clearWeaponCounters kind false subtype =>
     let weapons := (controlledWeapons s ctrl).filter fun id =>
       subtype.all fun required => (s.characteristics id).any (·.subtypes.contains required)
-    let effects := weapons.map fun id => Effect.prim (.removeAllCounters (.declared id) kind)
+    let effects := weapons.map fun id => Effect.prim (.removeAllCounters (.declared id) (some kind))
     (s, [], if effects.isEmpty then [] else [.run ctrl src false env effects])
   | .moveCounterToEnteringPermanent kind target accepted =>
     match target with
@@ -6884,7 +6884,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let target := evalPlayerRef s ctrl player
     let candidates := (equipmentItemOrWeaponChoices s).filter fun id =>
       (s.characteristics id).any (·.controller == target)
-    let options := candidates.map fun id => Effect.prim (.removeAllCounters (.declared id) .steam)
+    let options := candidates.map fun id => Effect.prim (.removeAllCounters (.declared id) (some .steam))
     let pending := match options with
       | [] => []
       | [only] => [Frame.run ctrl src false env [only]]
@@ -6895,7 +6895,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let id ← evalObjRef src ref
       let object ← s.obj? id
       let count := object.counterCount kind
-      let clear := Effect.prim (.removeAllCounters (.declared id) kind)
+      let clear := Effect.prim (.removeAllCounters (.declared id) (some kind))
       match reward with
       | .damageController =>
         let controller ← (s.characteristics id).map (·.controller)
@@ -6927,8 +6927,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     match evalObjRef src oref with
     | none => (s, [], [])
     | some oid =>
-      let amount := ((s.obj? oid).map (·.counterCount k)).getD 0
-      (updateSingleObject s oid (fun o => o.clearCounterVal k), counterRemovalEvents s oid k amount, [])
+      let events := ((s.obj? oid).map fun obj =>
+        (k.map (· :: []) |>.getD obj.counterKinds).flatMap fun kind =>
+          counterRemovalEvents s oid kind (obj.counterCount kind)).getD []
+      (updateSingleObject s oid (fun o => o.clearCounters k), events, [])
   | .discardRandom pref n =>
     let target := evalPlayerRef s ctrl pref
     let cnt := clampNonNeg (evalNumExpr s ctrl env n (some src))
@@ -9468,10 +9470,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases evalObjRef src oref with
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some oid =>
-      have hm := updateSingleObject_meta s oid (fun o => o.clearCounterVal k)
+      have hm := updateSingleObject_meta s oid (fun o => o.clearCounters k)
       exact ⟨updateSingleObject_wf hwf oid _,
-             updateSingleObject_ownerOk hok oid (fun o => Object.clearCounterVal_owner o k),
-             by rw [updateSingleObject_physIds s oid (fun o => Object.clearCounterVal_kind o k)],
+             updateSingleObject_ownerOk hok oid (fun o => Object.clearCounters_owner o k),
+             by rw [updateSingleObject_physIds s oid (fun o => Object.clearCounters_kind o k)],
              hm.1, hm.2⟩
   | discardRandom pref n =>
     unfold execPrim; dsimp only
