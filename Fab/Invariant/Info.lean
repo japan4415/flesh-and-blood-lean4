@@ -1528,8 +1528,9 @@ theorem HiddenEquiv.canAttackWithWeapon_eq {p : PlayerId} {s1 s2 : GameState}
       hdef, h.activatedThisTurn, h.activeEffects, hwid, h.canTakeAction_eq,
       h.playedFromBanishmentThisTurn, h.prohibitsAttacksAtPower_eq p, h.prohibitsActionCategory_eq p]
   rw [h.characteristics_eq, hdisabled, h.isFrozen_eq wid]
-  simp only [GameState.rolledDieResult, h.dieResultsThisTurn, h.countMatchingEquippedCards_eq, h.crankedThisTurn,
-    h.visibleZones (.player p .hand) (by simp [Zone.isSecretTo])]
+  simp only [GameState.rolledDieResult, GameState.lifeOf, h.heroLife, h.dieResultsThisTurn,
+    h.countMatchingEquippedCards_eq, h.crankedThisTurn,
+    h.visibleZones (.player p .hand) (by simp [Zone.isSecretTo])] <;> rfl
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canPitchCard s p id`. -/
 theorem HiddenEquiv.canPitchCard_eq {p : PlayerId} {s1 s2 : GameState}

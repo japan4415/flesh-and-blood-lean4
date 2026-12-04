@@ -2067,11 +2067,19 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
                         rw [← heq]
                         exact rollbackPlay_preserves hwf hok hrb _
                     · split at h
-                      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-                        exact ⟨GameState.WF.congr hp1.wf rfl rfl rfl rfl,
-                               GameState.OwnerOk.congr hp1.ownerOk rfl rfl,
-                               GameState.RollbackOk.of_none rfl,
-                               hp1.physIds, hp1.config⟩
+                      · unfold finishPaidPlayWithLife at h
+                        split at h
+                        · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                          exact ⟨GameState.WF.congr hp1.wf rfl rfl rfl rfl,
+                            GameState.OwnerOk.congr hp1.ownerOk rfl rfl,
+                            GameState.RollbackOk.of_none rfl, hp1.physIds, hp1.config⟩
+                        · split at h
+                          · cases h
+                            exact rollbackPlay_preserves hwf hok hrb _
+                          · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                            exact ⟨GameState.WF.congr hp1.wf rfl rfl rfl rfl,
+                              GameState.OwnerOk.congr hp1.ownerOk rfl rfl,
+                              GameState.RollbackOk.of_none rfl, hp1.physIds, hp1.config⟩
                       · split at h
                         · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
                           exact hp1.trans (sameBoard_preserves hp1.wf hp1.ownerOk hp1.rollbackOk rfl rfl rfl rfl rfl)

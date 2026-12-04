@@ -5675,6 +5675,18 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       s.cardPlaysThisTurn
     pending := flush ++ (.priority p 0 :: rest) }
 
+/-- Pay a declared life cost as the last payment step, before the layer can receive priority. -/
+def finishPaidPlayWithLife (announced poolPaid : GameState) (p : PlayerId) (layerId : ObjId)
+    (fromArsenal : Bool) (modeIdx : Option Nat) (amount : Nat) (rest : List Frame) :
+    GameState × List Event :=
+  if amount == 0 then (finishPaidPlay poolPaid p layerId fromArsenal modeIdx rest, [])
+  else if Int.ofNat amount > poolPaid.lifeOf p then (rollbackPlay announced rest, [])
+  else
+    let paid := poolPaid.loseLife p amount
+    let queued := queueCardTriggers paid (ownTurnLifeLossTriggers paid p amount)
+    let finished := finishPaidPlay queued p layerId fromArsenal modeIdx rest
+    ({ finished with pending := .gameStateProcess :: finished.pending }, [.lifeLost p amount])
+
 /-- The actual outcome of one or more declared Boost costs. -/
 structure BoostOutcome where
   /-- State after making the banishments and recording all triggers. -/
@@ -9081,7 +9093,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         else
           let count := cardPlayRandomDiscardCost s layerId
           if count = 0 then
-            some (finishPaidPlay s1 p layerId fromArsenal modeIdx rest, [])
+            some (finishPaidPlayWithLife s s1 p layerId fromArsenal modeIdx payable.life rest)
           else if count ≤ (s1.zone (.player p .hand)).length then
             let hand := Zone.player p .hand
             let pay := Frame.payRandomDiscard p layerId fromArsenal modeIdx count :: rest

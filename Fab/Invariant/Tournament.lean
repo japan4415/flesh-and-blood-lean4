@@ -1481,8 +1481,16 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
                         unfold rollbackPlay
                         cases s.playRollback <;> exact timeLimitBounded_of_eq hb rfl rfl id
                     · split at h
-                      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-                        exact timeLimitBounded_of_eq hb hs1.1 hs1.2.1 (fun hr => hs1.2.2 ▸ hr)
+                      · unfold finishPaidPlayWithLife at h
+                        split at h
+                        · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                          exact timeLimitBounded_of_eq hb hs1.1 hs1.2.1 (fun hr => hs1.2.2 ▸ hr)
+                        · split at h
+                          · cases h
+                            unfold rollbackPlay
+                            cases s.playRollback <;> exact timeLimitBounded_of_eq hb rfl rfl id
+                          · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                            exact timeLimitBounded_of_eq hb hs1.1 hs1.2.1 (fun hr => hs1.2.2 ▸ hr)
                       · split at h
                         · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
                           exact timeLimitBounded_of_eq hb hs1.1 hs1.2.1 (fun hr => hs1.2.2 ▸ hr)
