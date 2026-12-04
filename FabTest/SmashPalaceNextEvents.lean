@@ -1,7 +1,9 @@
 module
 
+import Fab.Rules.Setup
 import FabCards.MPG
 import FabTest.CruSimulationFixtures
+meta import Fab.Rules.Setup
 meta import FabCards.MPG
 meta import FabTest.CruSimulationFixtures
 
@@ -11,7 +13,8 @@ open Fab FabCards FabTest.CruSimulationFixtures
 
 private def attackCard : CardDef :=
   { id := ⟨"Smash Palace test attack"⟩
-    front := { name := "Test attack", types := [.action], subtypes := [.attack],
+    front := {
+      name := "Test attack", types := [.action], subtypes := [.attack]
       power := some 4, defense := some 2, cost := some { resources := 2, actionPoints := 1 } } }
 
 private def events : List CardDef := [
@@ -179,7 +182,8 @@ private def crushing : Option Bool := do
     applied.activeReplacements.isEmpty
 
 private def crushingLiving : Option Bool := do
-  let ally : CardDef := { id := ⟨"Smash Palace test target"⟩
+  let ally : CardDef := {
+    id := ⟨"Smash Palace test target"⟩
     front := { name := "Ally test target", types := [.action], subtypes := [.ally], life := some 7 } }
   let (s, target) ← placeCard (board (extra := [ally])) opponent .permanent ally
   let ready ← resolveEvent s [MPG.SMP_021]

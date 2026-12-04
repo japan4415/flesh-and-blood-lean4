@@ -248,6 +248,7 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   visibleDeckTop : visibleDeckTopId? s1 p = visibleDeckTopId? s2 p
   /-- Same card database. -/
   cards : s1.cards = s2.cards
+  /-- Starting weapon-zone capacities are public and unchanged by later transformations. -/
   startingWeaponZones : s1.startingWeaponZones = s2.startingWeaponZones
   /-- Same object definitions (for all visible objects). -/
   objects : s1.objects = s2.objects

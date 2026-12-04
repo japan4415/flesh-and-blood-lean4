@@ -2883,18 +2883,19 @@ private theorem settleHeroDamage_inv {s : GameState} (hwf : s.WF) (hok : s.Owner
     (settleHeroDamage s p kind damage).1.physIds.Perm s.physIds ∧
     (settleHeroDamage s p kind damage).1.config = s.config ∧
     (settleHeroDamage s p kind damage).1.playRollback = s.playRollback := by
-  let settled := (settleDamagePrevention s damage).1
-  have hb := settleDamagePrevention_inv hwf hok damage
-  obtain ⟨hw, ho, hp, hc, hr⟩ := hb
+  have costs := settleDamagePrevention_inv hwf hok damage
   unfold settleHeroDamage
-  dsimp only
+  generalize settleDamagePrevention s damage = payment at costs ⊢
+  obtain ⟨settled, _⟩ := payment
+  dsimp only at costs ⊢
   split
-  · exact ⟨hw, ho, hp, hc, hr⟩
-  · let final := applyResolvedDamage settled p kind (remainingDamage damage.event) damage.damageSource
-    have hfinal := checkHeroDefeat_config_rollback final
+  · exact costs
+  · obtain ⟨hw, ho, hp, hc, hr⟩ := costs
+    let damaged := applyResolvedDamage settled p kind (remainingDamage damage.event) damage.damageSource
+    have fields := checkHeroDefeat_config_rollback damaged
     exact ⟨checkHeroDefeat_wf (GameState.WF.congr hw rfl rfl rfl rfl),
       checkHeroDefeat_ownerOk (GameState.OwnerOk.congr ho rfl rfl),
-      by rw [checkHeroDefeat_physIds]; exact hp, hfinal.1.trans hc, hfinal.2.trans hr⟩
+      by rw [checkHeroDefeat_physIds]; exact hp, fields.1.trans hc, fields.2.trans hr⟩
 
 /-- Settling damage preserves turn and tournament state, and never reopens a finished game. -/
 private theorem settleHeroDamage_ttr (s : GameState) (p : PlayerId) (kind : DamageKind) (damage : ReplacementState) :
@@ -4232,20 +4233,21 @@ theorem resolveTokenEntry_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧ after.config = s.config ∧
       after.playRollback = s.playRollback := by
   let copied := copiedFrom.bind s.copiableObjectFace?
-  have fields := createTokens_meta recipient token count s cranked .permanent counters (copied := copied)
+  have fields := createTokens_meta recipient token count s cranked .permanent counters (owner := some creator) (copied := copied)
   have inserted :
-      let after := createTokens s recipient token count cranked .permanent counters (copied := copied)
+      let after := createTokens s recipient token count cranked .permanent counters (owner := some creator) (copied := copied)
       after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧
         after.config = s.config ∧ after.playRollback = s.playRollback :=
-    ⟨createTokens_wf recipient token count hwf cranked .permanent counters (copied := copied),
-    createTokens_ownerOk recipient token count hwf hok cranked .permanent counters (copied := copied),
-    createTokens_physIds recipient token count hwf cranked .permanent counters (copied := copied),
+    ⟨createTokens_wf recipient token count hwf cranked .permanent counters (owner := some creator) (copied := copied),
+    createTokens_ownerOk recipient token count hwf hok cranked .permanent counters (owner := some creator) (copied := copied),
+    createTokens_physIds recipient token count hwf cranked .permanent counters (owner := some creator) (copied := copied),
     fields.1, fields.2⟩
   unfold resolveTokenEntry
   dsimp only
-  split <;> try split <;> first
+  repeat' first
     | exact inserted
     | exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | split
 
 /-- A token creation replacement preserves the turn, tournament, and result fields. -/
 theorem resolveTokenEntry_ttr (s : GameState) (src : ObjId) (creator recipient : PlayerId) (token : CardId)
@@ -4254,12 +4256,13 @@ theorem resolveTokenEntry_ttr (s : GameState) (src : ObjId) (creator recipient :
     let after := (resolveTokenEntry s src creator recipient token count cranked counters reward goAgain copiedFrom declined).1
     after.turn = s.turn ∧ after.tournament = s.tournament ∧ (after.result = none → s.result = none) := by
   have fields := createTokens_ttr recipient token count s cranked .permanent counters
-    (copied := copiedFrom.bind s.copiableObjectFace?)
+    (owner := some creator) (copied := copiedFrom.bind s.copiableObjectFace?)
   unfold resolveTokenEntry
   dsimp only
-  split <;> try split <;> first
+  repeat' first
     | exact ⟨fields.1, fields.2.1, fun result => fields.2.2 ▸ result⟩
     | exact ⟨rfl, rfl, id⟩
+    | split
 
 /-- Apply creation restrictions and obtain any Crank choices before entering (CR 8.3.29, 8.5.2). -/
 def createTokenBatch (s : GameState) (src : ObjId) (creator recipient : PlayerId) (token : CardId)
@@ -4371,8 +4374,7 @@ def offersClashReplacement (s : GameState) (p : PlayerId) : Bool :=
         face.abilities.contains (.static_ none .self_ .goldToRepeatFirstFailedClash))
 
 /-- Both participants must still have a living hero when they begin a clash. -/
-def canClash (s : GameState) (first second : PlayerId)
-    (firstCard secondCard : Option ObjId) : Bool :=
+def canClash (s : GameState) (first second : PlayerId) : Bool :=
   let hasHero (p : PlayerId) : Bool :=
     decide (0 < s.lifeOf p) && (s.zone (.player p .hero)).any fun hero =>
       (s.characteristics hero).any (·.types.contains .hero)
@@ -13966,7 +13968,7 @@ private theorem performInvocationTransformation_ttr {s s' : GameState} {player :
           have ⟨ht', hm', hr'⟩ := attachTransformationMaterial_ttr ha
           exact ⟨ht'.trans ht, hm'.trans hm, hr'.trans hr⟩
 
-set_option maxHeartbeats 1600000 in
+set_option maxHeartbeats 2800000 in
 /-- `execPrim` preserves `turn` and `tournament`, and never clears a set `result`. -/
 theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (env : List (VarId × Int)) (p : Prim) :
