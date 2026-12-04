@@ -48,6 +48,8 @@ structure PendingTrigger where
   sourceAttackPower : Option (ObjId × Nat) := none
   /-- Untargeted mode choices declared before the trigger is stacked (CR 6.6.6a). -/
   modes : List Effect := []
+  /-- Evaluate this many distinct modes before stacking this trigger, capped by available modes. -/
+  modeCount : Option NumExpr := none
   /-- When set, this player declares the mode and receives its relative effects. -/
   modalBeneficiary : Option PlayerId := none
   /-- Controller and optional required counter of the equipment this trigger must target. -/

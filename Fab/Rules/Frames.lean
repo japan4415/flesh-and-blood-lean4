@@ -2452,6 +2452,7 @@ def matchingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId
           fromArsenal := fromArsenal
           effect := if eff.modes.isEmpty then eff.body else .nop
           modes := eff.modes.map (·.body)
+          modeCount := eff.triggerModeCount
           requiresOpposingHero := eff.targets == [{ kind := .opposingHero }]
           equipmentTarget := if anyEquipmentTrigger eff then some (none, none) else
             (equipmentTriggerCounter? eff).bind fun counter =>
@@ -7574,6 +7575,13 @@ def confirmShuffleCards (s : GameState) (p : PlayerId) (selected : List ObjId)
   let entered := applySelectionEntryCounter moved.1 moved.2 search
   finishShuffleSelection s entered moved.2 p selected drawSame search rest
 
+/-- Enumerate ordered selections of distinct printed modes (CR 5.1.2a, 6.6.6a). -/
+def orderedTriggerModes : Nat → List Effect → List (List Effect)
+  | 0, _ => [[]]
+  | count + 1, available =>
+    available.zipIdx.flatMap fun (mode, index) =>
+      (orderedTriggerModes count (available.eraseIdx index)).map (mode :: ·)
+
 /-- Add a triggered layer with its declared targets, then continue trigger ordering (CR 6.6.6). -/
 def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
     (hero : Option PlayerId) (equipment : Option ObjId) (graveyard : List ObjId)
@@ -8485,13 +8493,18 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       match s.pendingTriggers.find? (fun t => t.matchesDeclaration s tid p hero equipment secondTarget) with
       | none => none
       | some trig =>
-        if trig.modes.isEmpty then
+        let modes := match trig.modeCount with
+          | none => trig.modes
+          | some requested =>
+            let count := min trig.modes.length (evalNumExpr s p [] requested (some trig.source)).toNat
+            if count == 0 then [] else (orderedTriggerModes count trig.modes).map Effect.seqL
+        if modes.isEmpty then
           match trig.graveyardTargets with
           | some (remaining + 1, filter) =>
             let candidates := graveyardTargetChoices s p filter
             some ({ s with pending := .chooseTriggerGraveyard p rem trig (remaining + 1) candidates [] :: rest }, [])
           | _ => stackPendingTrigger s p trig hero equipment [] rem rest secondTarget
-        else some ({ s with pending := .chooseTriggerMode p rem trig :: rest }, [])
+        else some ({ s with pending := .chooseTriggerMode p rem { trig with modes } :: rest }, [])
     else
       none
   | .chooseTriggerMode p rem trig :: rest, .player q, .pickMode idx =>

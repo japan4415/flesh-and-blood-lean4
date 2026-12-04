@@ -1082,9 +1082,20 @@ def MST_190 : CardDef :=
         body := .grant .opposingAttacks (.addPower (.const (-1))) .thisCombatChain } ]
     with status := .full }
 
+/-- Levels of Enlightenment offers one ordered mode for each blue pitch this turn. -/
+def MST_077_B : CardDef :=
+  { WTR.draftCard MST_077_B_meta [
+      .triggered .onAttack false none none {
+        triggerModeCount := some (.pitchedMatchingCountThisTurn { color := some .blue })
+        modes := [
+          { body := .prim (.draw .controller (.const 1)) },
+          { body := .grant .self_ (.addPower (.const 2)) .thisChainLink },
+          { body := .grant .self_ (.grantKeyword .goAgain) .thisChainLink } ] } ]
+    with status := .full }
+
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
-  MST_051_R, MST_079_B, MST_190, MST_155_R, MST_156_Y, MST_157_B,
+  MST_051_R, MST_077_B, MST_079_B, MST_190, MST_155_R, MST_156_Y, MST_157_B,
   MST_048, MST_066, MST_075_B, MST_160, MST_163_B, MST_191_B,
   MST_104_B, MST_109_R, MST_110_Y, MST_111_B, MST_115_R, MST_116_Y, MST_117_B,
   MST_005, MST_028, MST_029, MST_049, MST_068,

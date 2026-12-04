@@ -3190,6 +3190,8 @@ structure EffectDef where
   anyHeroMayActivate : Bool := false
   /-- Optional play-time modal choices, each with its own target slots (CR 5.1.2a). -/
   modes : List ModeSpec := []
+  /-- Number of distinct untargeted modes chosen in order when declaring a triggered layer. -/
+  triggerModeCount : Option NumExpr := none
   /-- Target slots declared at play/activation time (used when `modes` is empty), referenced via `ObjRef.slot i`. -/
   targets : List TargetSpec := []
   /-- Declare the single attack target only if the player has charged this turn. -/
