@@ -201,6 +201,8 @@ structure LayerInfo where
   payTopDeckAdditionalCost : Bool := false
   /-- The chosen destruction payment replacing this card's base resource cost. -/
   permanentResourceAlternative : Option (CardFilter × Nat) := none
+  /-- The announced replacement of base resources with removals from several controlled objects. -/
+  counterResourceAlternative : Option (CardFilter × CounterKind × Nat) := none
   /-- The layer paid its alternative destruction or discard cost in place of base resources. -/
   resourceAlternativePaid : Bool := false
   /-- The layer's controller chose to pay its boost cost (CR 8.3.9). -/

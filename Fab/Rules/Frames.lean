@@ -1705,6 +1705,11 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
   else if let some filter := discardAlternative.filter (fun _ => !info.waivesBaseResources) then
     .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.discardInsteadOfResources adjusted filter)
   else match playEffect with
+  | some { extraCosts := [{ cost := .countersInsteadOfResources filter kind count, optional := true, cond := none }], .. } =>
+    let available := (counterGatherChoices s p layerId kind filter).map Prod.snd |>.sum
+    if !info.waivesBaseResources && 0 < count && count ≤ available then
+      .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.countersInsteadOfResources adjusted filter kind count)
+    else .playPayCost p layerId fromArsenal modeIdx cost
   | some { extraCosts := [{ cost := .chargeHandCard, optional := true, cond := none }], .. } =>
     if (s.zone (.player p .hand)).isEmpty then .playPayCost p layerId fromArsenal modeIdx cost
     else .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost .charge
@@ -5494,7 +5499,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
         (fun info => info.payAdditionalResources || info.additionalCostPaid ||
           info.variableResources.isSome || (revealedHandCost && info.optionalRevealCost.isSome))
       resourceAlternativePaid := (s.layerMeta.get? layerId.n).any fun info =>
-        info.permanentResourceAlternative.isSome ||
+        info.permanentResourceAlternative.isSome || info.counterResourceAlternative.isSome ||
           ((card.bind (·.front.playEffect)).bind (·.discardInsteadOfResources)).any
             (fun filter => info.optionalDiscardCost == some filter)
       cardsScrapped := ((s.layerMeta.get? layerId.n).map (·.cardsScrapped)).getD 0
@@ -8358,7 +8363,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         | .putHandCardOnDeckTop | .destroyPermanents _ _ => cost
         | .handCardInsteadOfResources adjusted | .banishHandInsteadOfResources adjusted | .runeGate adjusted
         | .permanentsInsteadOfResources adjusted _ _ _ _ | .waiveBanishedResources adjusted
-        | .discardInsteadOfResources adjusted _ =>
+        | .discardInsteadOfResources adjusted _ | .countersInsteadOfResources adjusted _ _ _ =>
           if accept then adjusted else cost
       let declared := match extra with
         | .resources _ => { info with payAdditionalResources := accept }
@@ -8375,6 +8380,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         | .fusion requirement => { info with fusionRequirement := if accept then some requirement else none }
         | .handCardInsteadOfResources _ => { info with payHandCardInsteadOfResources := accept }
         | .banishHandInsteadOfResources _ => { info with payHandBanishInsteadOfResources := accept }
+        | .countersInsteadOfResources _ filter kind count =>
+          { info with counterResourceAlternative := if accept then some (filter, kind, count) else none }
         | .permanentsInsteadOfResources _ filter count _ _ =>
           { info with permanentResourceAlternative := if accept then some (filter, count) else none }
         | .waiveBanishedResources _ =>
@@ -8391,6 +8398,11 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let next := match extra with
         | .runeGate _ | .waiveBanishedResources _ =>
           cardPaymentFrame recorded p layerId fromArsenal modeIdx total
+        | .countersInsteadOfResources _ filter kind count =>
+          if accept then
+            let donors := (counterGatherChoices recorded p layerId kind filter).map Prod.fst
+            .choosePermanentCost p layerId fromArsenal modeIdx total count donors []
+          else .playPayCost p layerId fromArsenal modeIdx total
         | .permanentsInsteadOfResources adjusted filter count remaining discardAlternative =>
           if accept then
             .choosePermanentCost p layerId fromArsenal modeIdx total count
@@ -8436,8 +8448,13 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
     if p = q ∧ picked ∈ candidates then
       let selected := picked :: selected
       if remaining > 1 then
+        let available := match (s.layerMeta.get? layerId.n).bind (·.counterResourceAlternative) with
+          | none => candidates.erase picked
+          | some (_, kind, _) =>
+            if (s.obj? picked).any (fun donor => selected.count picked < donor.counterCount kind)
+            then candidates else candidates.erase picked
         let choose := Frame.choosePermanentCost p layerId fromArsenal modeIdx cost
-          (remaining - 1) (candidates.erase picked) selected
+          (remaining - 1) available selected
         some ({ s with pending := choose :: rest }, [])
       else
         let info := s.layerMeta.getD layerId.n { controller := p }
@@ -8780,10 +8797,26 @@ def beginEndPhase (s : GameState) (tp : PlayerId) (rest : List Frame)
     pending := heaves ++ triggerFrames ++ [.endPhaseArsenal tp] ++
       s.turnOrder.map Frame.returnPitch ++ [.endTurnCleanup tp] ++ rest }
 
+/-- Validate the reserved counter quantities and settle the alternative as part of the play. -/
+def paySelectedPlayCounters (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
+    (modeIdx : Option Nat) (selected : List ObjId) (rest : List Frame)
+    (filter : CardFilter) (kind : CounterKind) (count : Nat) : Option (GameState × List Event) :=
+  let limits := counterGatherChoices s p layerId kind filter
+  let removals := selected.eraseDups.map fun donor => (donor, kind, selected.count donor)
+  if selected.length != count || !removals.all (fun (donor, _, spent) => spent ≤ (limits.lookup donor).getD 0)
+  then none
+  else
+    let (paid, events) := removeCountersFromObjects s removals
+    let queued := queueRuleEventTriggers paid events (before := some s)
+    some (finishPaidPlay queued p layerId fromArsenal modeIdx rest, events)
+
 /-- Settle a declared play-cost selection, preserving the distinction between additional and alternative costs. -/
 def paySelectedPlayPermanents (s : GameState) (p : PlayerId) (layerId : ObjId)
     (fromArsenal : Bool) (modeIdx : Option Nat) (selected : List ObjId) (rest : List Frame) :
     Option (GameState × List Event) := do
+  if let some (filter, kind, count) := (s.layerMeta.get? layerId.n).bind (·.counterResourceAlternative) then
+    paySelectedPlayCounters s p layerId fromArsenal modeIdx selected rest filter kind count
+  else
   let card ← s.cardDefOf? layerId
   let alternative := (s.layerMeta.get? layerId.n).bind (·.permanentResourceAlternative)
   let (filter, count) ← alternative.or

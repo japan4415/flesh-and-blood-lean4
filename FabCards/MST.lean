@@ -1168,6 +1168,12 @@ def MST_018_Y : CardDef := { intimateInducement MST_018_Y_meta 3 with status := 
 /-- Intimate Inducement, blue. -/
 def MST_019_B : CardDef := { intimateInducement MST_019_B_meta 2 with status := .full }
 
+/-- An alternative payment for the aura removes three power counters from controlled auras. -/
+def MST_131_R : CardDef :=
+  { WTR.draftCard MST_131_R_meta [] (some {
+      extraCosts := [{ cost := .countersInsteadOfResources { subtypes := [.aura] } .plusOnePower 3, optional := true }]
+    }) with status := .full }
+
 /-- Restless Coalescence gathers power counters and can trade one for a Spectral Shield. -/
 def MST_133_Y : CardDef :=
   { WTR.draftCard MST_133_Y_meta [
@@ -1220,7 +1226,7 @@ def MST_103_B : CardDef :=
 
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
-  MST_004, MST_009_R, MST_017_R, MST_018_Y, MST_019_B, MST_025, MST_026, MST_027, MST_051_R, MST_052_B, MST_103_B, MST_105_R, MST_130, MST_133_Y, MST_162_Y, MST_238, MST_077_B, MST_079_B, MST_190, MST_155_R, MST_156_Y, MST_157_B,
+  MST_004, MST_009_R, MST_017_R, MST_018_Y, MST_019_B, MST_025, MST_026, MST_027, MST_051_R, MST_052_B, MST_103_B, MST_105_R, MST_130, MST_131_R, MST_133_Y, MST_162_Y, MST_238, MST_077_B, MST_079_B, MST_190, MST_155_R, MST_156_Y, MST_157_B,
   MST_048, MST_066, MST_075_B, MST_160, MST_163_B, MST_191_B,
   MST_104_B, MST_109_R, MST_110_Y, MST_111_B, MST_115_R, MST_116_Y, MST_117_B,
   MST_005, MST_028, MST_029, MST_049, MST_068,

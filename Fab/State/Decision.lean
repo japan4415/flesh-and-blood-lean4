@@ -668,6 +668,8 @@ inductive OptionalPlayCost where
   | handCardInsteadOfResources (adjustedCost : AssetCost)
   /-- Replace base resources with banishment from hand while retaining other assets. -/
   | banishHandInsteadOfResources (adjustedCost : AssetCost)
+  /-- Offer to remove an exact number of counters instead of paying base resources. -/
+  | countersInsteadOfResources (adjusted : AssetCost) (filter : CardFilter) (kind : CounterKind) (count : Nat)
   /-- Offer one alternative destruction payment, retaining the later available alternatives. -/
   | permanentsInsteadOfResources (adjustedCost : AssetCost) (filter : CardFilter) (count : Nat)
       (remaining : List (CardFilter × Nat)) (discardAlternative : Option CardFilter := none)

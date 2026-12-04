@@ -1180,6 +1180,25 @@ private theorem finishResolvedLayer_ttr (s : GameState) (layer : ObjId)
   exact ⟨ha.1.trans hg.1, ha.2.1.trans hg.2.1,
     fun noneResult => hg.2.2 (ha.2.2.symm.trans noneResult)⟩
 
+private theorem selectedCounterCost_ttr {s s' : GameState} {p : PlayerId}
+    {layerId : ObjId} {fromArsenal : Bool} {modeIdx : Option Nat}
+    {selected : List ObjId} {rest : List Frame} {events : List Event}
+    {filter : CardFilter} {kind : CounterKind} {count : Nat}
+    (h : paySelectedPlayCounters s p layerId fromArsenal modeIdx selected rest filter kind count = some (s', events)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold paySelectedPlayCounters at h
+  dsimp only at h
+  split at h
+  · cases h
+  · cases h
+    let removals := selected.eraseDups.map fun donor => (donor, kind, selected.count donor)
+    let paid := removeCountersFromObjects s removals
+    let queued := queueRuleEventTriggers paid.1 paid.2 (before := some s)
+    obtain ⟨ht, htn, hr⟩ := removeCountersFromObjects_ttr s removals
+    obtain ⟨hqt, hqtn, hqr⟩ := queueRuleEventTriggers_fields paid.1 paid.2 (before := some s)
+    obtain ⟨hft, hftn, hfr⟩ := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest
+    exact ⟨hft.trans (hqt.trans ht), hftn.trans (hqtn.trans htn), hfr.trans (hqr.trans hr)⟩
+
 set_option maxHeartbeats 2000000 in
 private theorem selectedPermanentCost_ttr {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {fromArsenal : Bool} {modeIdx : Option Nat}
@@ -1187,6 +1206,8 @@ private theorem selectedPermanentCost_ttr {s s' : GameState} {p : PlayerId}
     (h : paySelectedPlayPermanents s p layerId fromArsenal modeIdx selected rest = some (s', events)) :
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
   unfold paySelectedPlayPermanents at h
+  split at h
+  · exact selectedCounterCost_ttr h
   obtain ⟨card, _, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨filter, count⟩, _, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨destroyed, spentEvents⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
