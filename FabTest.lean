@@ -770,3 +770,4 @@ import FabTest.MistveilForcedDefenders
 import FabTest.RestlessCoalescence
 import FabTest.MistveilModalReactions
 import FabTest.MaskOfRecurringNightmares
+import FabTest.BondsOfAgony

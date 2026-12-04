@@ -433,6 +433,8 @@ structure DeckSearchChoice where
   exactSelectionCount : Option Nat := none
   /-- Whether this particular search instruction ends with a shuffle. -/
   shuffleAfter : Bool := true
+  /-- Whose deck to shuffle when the selection is made by a different player. -/
+  shuffleDeckOwner : Option PlayerId := none
   /-- Whether the actual move places the chosen cards face down. -/
   moveFaceDown : Bool := false
   /-- Permission granted to the selected card if it is moved to banished. -/
@@ -457,6 +459,8 @@ structure DeckSearchChoice where
   pitchDeckPrefix : Option DeckPrefixPitchChoice := none
   /-- Reveal the selected cards privately to the chooser after selecting them, without moving them. -/
   inspectSelected : Bool := false
+  /-- Source, hand owner, and limit for a later named banishment search. -/
+  banishNameChoice : Option (ObjId × PlayerId × Nat) := none
   /-- The hand's owner and whether its actual discard draws a card for the chooser. -/
   discardSelection : Option (PlayerId × Bool) := none
   /-- Whether this selection grants the chooser temporary visibility of their deck. -/
@@ -548,7 +552,7 @@ deriving DecidableEq, Repr
 /-- These selections leave the chosen objects in their current zones. -/
 def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
   choice.cycleArsenal.isSome || choice.declareHeave || choice.revealHandChoice.isSome || choice.sourceShield.isSome ||
-  choice.inspectSelected || choice.discardSelection.isSome || choice.banishedAttackPower.isSome || choice.putOnTopAfterShuffle ||
+  choice.inspectSelected || choice.banishNameChoice.isSome || choice.discardSelection.isSome || choice.banishedAttackPower.isSome || choice.putOnTopAfterShuffle ||
     choice.reorderTop || choice.counterDistribution.isSome || choice.declarePlayTargets.isSome ||
     choice.heldCardBatch.isSome || choice.pitchDeckPrefix.isSome || choice.graveyardPitch.isSome ||
     match choice.bottomSelection with

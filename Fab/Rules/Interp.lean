@@ -7258,12 +7258,36 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         if choices.isEmpty then acknowledgePrivateCards ctrl cards
         else [.chooseShuffleCards ctrl 1 choices [] false (some options)]
     (s, [], next)
+  | .privateCardMove (.chooseBanishNameFromHand player count) =>
+    let owner := evalPlayerRef s ctrl player
+    let hand := s.zone (.player owner .hand)
+    let selection : DeckSearchChoice := {
+      destination := .player owner .banished, reveal := false, mayFail := false
+      shuffleAfter := false, searchesDeck := false, viewedCards := some hand
+      banishNameChoice := some (src, owner, count) }
+    let next := if hand.isEmpty then
+      [.run ctrl src false env [.prim (.privateCardMove (.searchForChosenBanishNames owner count []))]]
+      else [.chooseShuffleCards ctrl 1 hand [] false (some selection)]
+    (s, [], next)
+  | .privateCardMove (.searchForChosenBanishNames owner count names) =>
+    let deck := Zone.player owner .deck
+    let visible := s.zone (.player owner .hand) ++ s.zone deck ++ s.faceUpGraveyardContents owner
+    let copies := visible.filter fun id =>
+      (s.characteristics id).any (fun chars => chars.allNames.any names.contains)
+    let selection : DeckSearchChoice := {
+      destination := .player owner .banished, reveal := false, mayFail := true
+      shuffleDeckOwner := some owner, searchesDeck := false, viewedCards := some visible
+      banishingPlayer := some ctrl, banishingSource := some (ctrl, src) }
+    let next := if copies.isEmpty then acknowledgePrivateCards ctrl visible ++ [.chanceShuffle deck]
+      else [.chooseShuffleCards ctrl (min count copies.length) copies [] false (some selection)]
+    (s, [], next)
   | .privateCardMove mode =>
     let arsenal := s.zone (.player ctrl .arsenal)
     let candidates := match mode with
       | .cycleHand => s.zone (.player ctrl .hand)
       | .cycleHandOrArsenal => s.zone (.player ctrl .hand) ++ arsenal
-      | .cycleOtherHeroes _ | .offerHandCycle _ _ | .offerDrawForToken _ _ | .inspectForDefender _ => []
+      | .cycleOtherHeroes _ | .offerHandCycle _ _ | .offerDrawForToken _ _ | .inspectForDefender _
+      | .chooseBanishNameFromHand _ _ | .searchForChosenBanishNames _ _ _ => []
       | .cycleArsenal | .recoverArsenal => arsenal
     let recover := mode == .recoverArsenal
     let destination := if recover then ZoneKind.hand else .deck
