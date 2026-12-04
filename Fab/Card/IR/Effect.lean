@@ -2688,6 +2688,8 @@ inductive ContinuousMod where
   | forbidResponsesUnlessDefendedByEqualPower
   /-- Opponents cannot play cards or activate abilities during this source's controller's turn. -/
   | prohibitOpposingAnnouncementsOnYourTurn
+  /-- Opponents cannot play instant cards or activate instant abilities while this card attacks or is on the stack. -/
+  | prohibitOpposingInstantsWhileAttackingOrOnStack
   /-- Define the card's base power through a property-static ability (CR 5.4.5). -/
   | definePower (value : PropertyValue)
   /-- Define the card's base defense through a property-static ability (CR 5.4.5). -/
@@ -3006,6 +3008,8 @@ inductive ContinuousMod where
   | nextRunechantDamageUnpreventable
   /-- The affected hero cannot prevent arcane damage from this modifier's controller. -/
   | denyArcanePreventionFromController
+  /-- Physical damage during the open combat chain cannot be prevented. -/
+  | denyPhysicalPreventionThisCombatChain
   /-- Discount the first card with a positive cost property played each turn. -/
   | discountFirstCardWithPositiveCost (amount : Nat)
   /-- Discount the first hero ability on the owner's turn after a card with this name phrase entered their Soul. -/

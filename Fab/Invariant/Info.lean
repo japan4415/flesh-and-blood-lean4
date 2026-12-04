@@ -1455,6 +1455,14 @@ private theorem HiddenEquiv.hasPermittedAttackRecipient_eq {p : PlayerId} {s1 s2
   simp only [hasPermittedAttackRecipient, h.availableAttackRecipients_eq]
   simp only [attackSourceTargetRestrictions, h.activeEffects]
 
+/-- Instant restrictions can only come from the public stack or combat chain. -/
+private theorem HiddenEquiv.opposingInstantsProhibited_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : opposingInstantsProhibited s1 p = opposingInstantsProhibited s2 p := by
+  have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
+  have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+  simp only [opposingInstantsProhibited, GameState.isSourceAttacking, hobj, hface,
+    h.visibleZones .combatChain rfl, h.visibleZones .stack rfl, h.characteristics_eq, h.combat]
+
 /-- Play legality for the viewing player depends only on observable information. -/
 theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : HiddenEquiv p s1 s2)
     (id : ObjId) (asInstant : Bool := false) (mode : MeldMode := .left) :
@@ -1551,7 +1559,8 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     simp only [GameState.visibleControlledPermanentCount, h.playerCount, hzone, GameState.obj?, h.objects, hfaces]
   unfold canPlayCard
   simp only [hbanished, h.wateryGravePlayCandidates_eq, h.deckTopInstantPlay_eq, h.visibleZones (.player p .graveyard) rfl,
-    h.isFrozen_eq id, h.arsenalAuraFrozen_eq, h.opposingAnnouncementsProhibited_eq, hname]
+    h.isFrozen_eq id, h.arsenalAuraFrozen_eq, h.opposingAnnouncementsProhibited_eq,
+    h.opposingInstantsProhibited_eq, hname]
   rw [hh, ha, h.baseCardDef_eq id, h.withOwnedHeroClasses_eq, hs, hp, h.phase, h.active, h.combat,
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.weaponAttackersThisTurn,
     h.weaponAttacksThisTurn, h.illusionistAttackDestroyedByPhantasmThisTurn, h.tookActionThisTurn,
@@ -1944,7 +1953,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       h.controlledChainLinkCount_eq, controlledPermanentsMatching, h.destructionCandidates_eq, h.characteristics_eq,
       hdestruction, hgraveTarget, hreserved, hmatched, h.prohibitsAttacksAtPower_eq p,
       h.prohibitsActionCategory_eq p, h.hasPermittedAttackRecipient_eq,
-      h.combatResponseRestricted, canActivateDefenseReaction, h.combat, hdiscardCount,
+      h.combatResponseRestricted, h.opposingInstantsProhibited_eq, canActivateDefenseReaction, h.combat, hdiscardCount,
       h.visibleZones (.player p .soul) rfl,
       hhero, htaps, htappedChoices, hcounterChoices, hattackOwner, hcures, htokens, hcrank, h.cards, hsubcards, hprepared,
       hheld, hcolorGroups,
