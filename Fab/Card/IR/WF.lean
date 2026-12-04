@@ -740,6 +740,10 @@ def EffectDef.wfBool (ed : EffectDef) (inheritedHasX : Bool := false) (eventSlot
   let hasX := inheritedHasX || hasXCost ed.extraCosts
   ed.extraCosts.all (fun ec => match ec.cond with | none => true | some c => c.wfBool numSlots) &&
   ed.permanentsInsteadOfResources.all (fun (_, count) => decide (0 < count)) &&
+  (ed.additionalAttackTargets == 0 || (ed.modes.isEmpty && ed.targets.isEmpty &&
+    match ed.extraCosts with
+    | [{ cost := .payResources (_ + 1), optional := true, cond := none }] => true
+    | _ => false)) &&
   (ed.variablePlayTargets.isNone || hasX) &&
   ed.targets.all (TargetSpec.wfBool numSlots) &&
   ed.body.wfBool numSlots [] hasX &&

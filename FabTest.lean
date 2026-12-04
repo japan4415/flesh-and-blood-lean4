@@ -326,6 +326,7 @@ import FabTest.OmensHistoryAndSuspense
 import FabTest.HighSeasAttackAndActions
 import FabTest.SeaRemainingCardEffects
 import FabTest.SeaAdditionalCardEffects
+import FabTest.SeaBarbedBarrage
 import FabTest.SoulAndGraveyardEntryHistory
 import FabTest.PrivateArrowLoading
 import FabTest.LivingTargetsAndTapEffects

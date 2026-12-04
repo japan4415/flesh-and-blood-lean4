@@ -626,7 +626,7 @@ def linkContinuousPower (s : GameState) (link : ChainLink) : Int :=
     s.activeEffects.foldl (fun total effect =>
       match effect.target, effect.op with
       | .attacksTargetingHero player, .addPower amount =>
-        if !effect.waitsForNextTurn && link.targetsHero && link.defender == player &&
+        if !effect.waitsForNextTurn && link.attackedHeroes.contains player &&
             link.attack.any (s.zone .combatChain).contains then
           total + permittedPowerDelta allForbidden amount
         else total
@@ -1134,7 +1134,7 @@ def outstandingEquipmentDefense (s : GameState) (link : ChainLink) (p : PlayerId
         (s.zone .combatChain).contains id && (s.characteristics id).any (·.controller == link.attacker)))
   let oneAlways := link.targetsHero && abilities.contains (.static_ none .self_ .requireEquipmentDefense)
   let required := max perBoost (if oneAlways || oneIfBoosted then 1 else 0)
-  required - link.defending.countP (fun id =>
+  required - (link.defendersAgainst link.primaryAttackRecipient).countP (fun id =>
     (s.zone .combatChain).contains id && !link.defendingFromHand.contains id && isControlledEquipment s p id)
 
 /-- Whether this object has a -1 Defense counter. -/
@@ -1148,7 +1148,7 @@ def outstandingCounterEquipmentDefense (s : GameState) (link : ChainLink) (p : P
     | .static_ none .self_ (.requireCounterEquipmentDefenseByEquipped filter) =>
       max required (s.countMatchingEquippedCards link.attacker filter)
     | _ => required) 0
-  required - link.defending.countP (fun id =>
+  required - (link.defendersAgainst link.primaryAttackRecipient).countP (fun id =>
     (s.zone .combatChain).contains id && !link.defendingFromHand.contains id &&
       isControlledEquipment s p id && hasDefenseCounter s id)
 
@@ -1157,7 +1157,7 @@ def outstandingExactEquipmentDefense (s : GameState) (link : ChainLink) (p : Pla
   s.activeEffects.filterMap fun effect => do
     let .obj id := effect.target | none
     let .requireDefenseAgainstController defender := effect.op | none
-    let satisfied := link.defending.contains id && (s.zone .combatChain).contains id
+    let satisfied := (link.defendersAgainst link.primaryAttackRecipient).contains id && (s.zone .combatChain).contains id
     if defender == p && effect.controller == link.attacker && !effect.waitsForNextTurn && !satisfied then some id
     else none
 
@@ -2057,9 +2057,9 @@ theorem enterAttackSource_inv (s : GameState) (attacker : PlayerId) (source : Op
         exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm, moveObj_physIds hwf hm, same.1, same.2⟩
 
 /-- Settle effects that wait for an attack against a hero of the specified class. -/
-def consumeHeroTargetedAttackPower (s : GameState) (attacker defender : PlayerId) (attack : ObjId)
-    (info : LayerInfo) : LayerInfo × List ContinuousEffect :=
-  let heroes := s.zone (.player defender .hero)
+def consumeHeroTargetedAttackPower (s : GameState) (attacker : PlayerId) (defenders : List PlayerId)
+    (attack : ObjId) (info : LayerInfo) : LayerInfo × List ContinuousEffect :=
+  let heroes := defenders.flatMap fun defender => s.zone (.player defender .hero)
   let supertypes := heroes.flatMap fun hero => ((s.characteristics hero).map (·.supertypes)).getD []
   let powerDelta := permittedPowerDelta (cardPowerGainForbidden s attack)
   s.activeEffects.foldr (fun effect (layer, remaining) =>
@@ -2098,12 +2098,15 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
   let (announcedInfo, attackEffects) := if srcWeapon?.isSome && !info.nextAttackEffectsConsumed && !esAtk.isEmpty then
     consumeNextAttackEffects s layerId info (paidPlay := false)
     else (info, s2.activeEffects)
+  let heroes := (recipient.getD (.hero defender) :: info.additionalAttackRecipients).filterMap
+    fun | .hero hero => some hero | _ => none
   let (attackInfo, currentEffects) :=
-    if !esAtk.isEmpty && recipient.all (fun | .hero _ => true | _ => false) then
-      consumeHeroTargetedAttackPower { s2 with activeEffects := attackEffects } attacker defender atkId announcedInfo
+    if !esAtk.isEmpty && !heroes.isEmpty then
+      consumeHeroTargetedAttackPower { s2 with activeEffects := attackEffects } attacker heroes atkId announcedInfo
     else (announcedInfo, attackEffects)
-  let firstAttacks := if recipient.all (fun | .hero _ => true | _ => false) then
-    s2.firstAttackTargetsIncluding defender layerId else s2.firstAttacksTargetingThisTurn
+  let firstAttacks := heroes.foldl (fun history hero =>
+    { s2 with firstAttacksTargetingThisTurn := history }.firstAttackTargetsIncluding hero layerId)
+    s2.firstAttacksTargetingThisTurn
   let attackState : GameState := { s2 with
     firstAttacksTargetingThisTurn := firstAttacks.map fun (hero, attack) =>
       (hero, if attack == layerId then atkId else attack)
@@ -2144,6 +2147,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       attacker := attacker
       defender := defender
       attackRecipient := recipient
+      additionalAttackRecipients := attackInfo.additionalAttackRecipients
       attack := some atkId
       playedCardSupertypes := attackInfo.attackLayerCardSupertypes
       attackSource := srcWeapon?
@@ -2187,7 +2191,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       grantedAbilities := attackInfo.attackAbilities
       grantedPowerAbilities := attackInfo.attackPowerAbilities }
   let combat := { (s2.combat.getD { step := .attack }) with
-    step := .attack, links := newLink :: prevLinks }
+    step := .attack, links := newLink :: prevLinks, remainingDefenseGroups := [], damageTargetOrder := [] }
   let weaponAttack := (srcWeapon?.bind attackState.characteristics).filter (·.types.contains .weapon)
   let weaponHistory := weaponAttack.map (fun weapon => (attacker, weapon.subtypes))
   let s3 := { attackState with
@@ -2201,10 +2205,8 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
     attackKeywordsThisTurn := (lki.keywords ++ attackInfo.attackKeywords).foldl (fun history keyword =>
       if linkAttackKeywordDenied attackState newLink keyword then history
       else insertUnique (attacker, keyword) history) s2.attackKeywordsThisTurn
-    attackRecipientsThisTurn := if newLink.targetsHero then defender :: s2.attackRecipientsThisTurn
-      else s2.attackRecipientsThisTurn
-    heroAttacksThisTurn := if newLink.targetsHero then (attacker, defender) :: s2.heroAttacksThisTurn
-      else s2.heroAttacksThisTurn
+    attackRecipientsThisTurn := newLink.attackedHeroes ++ s2.attackRecipientsThisTurn
+    heroAttacksThisTurn := (newLink.attackedHeroes.map (attacker, ·)) ++ s2.heroAttacksThisTurn
     weaponAttackersThisTurn := if lki.types.contains .weapon then
       insertUnique attacker s2.weaponAttackersThisTurn else s2.weaponAttackersThisTurn
     weaponAttacksThisTurn := weaponHistory.toList ++ s2.weaponAttacksThisTurn

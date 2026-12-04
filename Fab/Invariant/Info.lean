@@ -2229,7 +2229,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
         | nil => rfl
         | cons f rest =>
           cases f with
-          | chooseAttackRecipient _ _ _ => rfl
+          | chooseAttackRecipient _ _ _ | chooseCombatDamageOrder _ _ | chooseDefendingRecipient _ _ _ => rfl
           | chooseFirstPlayer chooser =>
             dsimp only
             rw [h.playerCount]

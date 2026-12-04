@@ -5179,6 +5179,8 @@ def installSubstituteAttack (s : GameState) (chain : CombatChain) (link : ChainL
     attacker := link.attacker
     defender := link.defender
     attackRecipient := link.attackRecipient
+    additionalAttackRecipients := link.additionalAttackRecipients
+    defendingFor := link.defendingFor
     attack := some current
     attackLki := captureLki s current link.attacker
     powerBonus := info.attackPowerBonus

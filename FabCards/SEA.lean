@@ -912,6 +912,13 @@ def SEA_103_B : CardDef := { loadTopArrow SEA_103_B_meta (.power 1) with status 
 /-- Line gives the loaded Arrow Go Again. -/
 def SEA_104_B : CardDef := { loadTopArrow SEA_104_B_meta (.keyword .goAgain) with status := .full }
 
+/-- Barbed Barrage can pay for one additional recipient of the same attack. -/
+def SEA_098_R : CardDef :=
+  { WTR.draftCard SEA_098_R_meta [] (some {
+      body := .nop, additionalAttackTargets := 1
+      extraCosts := [{ cost := .payResources 3, optional := true }] })
+    with status := .full }
+
 /-- Sinker gives the loaded Arrow Overpower. -/
 def SEA_105_B : CardDef := { loadTopArrow SEA_105_B_meta (.keyword .overpower) with status := .full }
 
@@ -1412,7 +1419,7 @@ def SEA_095 : CardDef :=
       none false { body := .prim (.arsenalEffect .paidFaceUpGoAgain) } ] with status := .full }
 
 /-- Supported High Seas and Armory Deck behavior overrides. -/
-def overrides : List CardDef := [SEA_003, SEA_095, SEA_124, SEA_255, SEA_149_Y, SEA_201_R, SEA_202_R, SEA_252_R, SEA_262_Y, SEA_209_B, SEA_253_R, SEA_256_R, SEA_260_R, SEA_251_B, SEA_254_R, AGB_027_B, AGB_028_B, SEA_211_B,
+def overrides : List CardDef := [SEA_098_R, SEA_003, SEA_095, SEA_124, SEA_255, SEA_149_Y, SEA_201_R, SEA_202_R, SEA_252_R, SEA_262_Y, SEA_209_B, SEA_253_R, SEA_256_R, SEA_260_R, SEA_251_B, SEA_254_R, AGB_027_B, AGB_028_B, SEA_211_B,
   AGB_004,
   SEA_247, SEA_144_B, SEA_151_Y, SEA_155_R, SEA_156_R, SEA_157_R, SEA_158_R,
   SEA_172_R, SEA_173_R, SEA_174_Y, SEA_175_B,

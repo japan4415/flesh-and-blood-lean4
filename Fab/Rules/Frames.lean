@@ -436,14 +436,14 @@ def canPitchForCost (s : GameState) (p : PlayerId) (cost : AssetCost)
 /-- Whether the defense reaction can defend this link from its original zone (CR 7.4.2d, 8.3.4). -/
 def canLinkTakeDefenseReaction (s : GameState) (link : ChainLink) (p : PlayerId)
     (fromHand : Bool) (isBlock : Bool := false) : Bool :=
-  link.targetsHero && link.defender == p && (isBlock || linkCanAddNonBlockDefense s link) &&
+  link.attackedHeroes.contains p && (isBlock || linkCanAddNonBlockDefense s link) &&
     !(fromHand && (activeAttackForbidsHandDefense s ||
       (linkHasKeyword s link .dominate && 1 ≤ link.defendingFromHand.length)))
 
 /-- A hero under attack may activate Defense Reaction abilities during reactions (CR 7.4.2b). -/
 def canActivateDefenseReaction (s : GameState) (p : PlayerId) : Bool :=
   s.combat.any fun chain =>
-    chain.step == .reaction && chain.activeLink?.any (fun link => link.targetsHero && link.defender == p)
+    chain.step == .reaction && chain.activeLink?.any (fun link => link.attackedHeroes.contains p)
 
 /-- Active arena cards may grant matching attacks a defense-reaction restriction (CR 6.2.3). -/
 def arenaForbidsDefenseReactions (s : GameState) (attack : ObjId) (origin : ZoneKind) : Bool :=
@@ -562,8 +562,30 @@ def canEnterAttackLayer (s : GameState) (attack : ObjId) (info : LayerInfo) : Bo
           (s.characteristics source).any (fun chars => chars.controller == info.controller))
     | some _ => true
     | none => false
-  sourceAvailable && info.attackRecipient.all (fun target =>
-    validAttackRecipient s info.controller target (some ((attackProxySource? s attack).getD attack)))
+  let legal := fun target =>
+    validAttackRecipient s info.controller target (some ((attackProxySource? s attack).getD attack))
+  sourceAvailable && (if info.attackTargetsExplicit || !info.additionalAttackRecipients.isEmpty then
+    (info.attackRecipient.toList ++ info.additionalAttackRecipients).any legal
+  else
+    info.attackRecipient.all legal)
+
+/-- Keep all of the declared targets that still exist as the attack resolves (CR 7.2.2c). -/
+def normalizeLayerAttackRecipients (s : GameState) (layer : ObjId) (info : LayerInfo) : GameState :=
+  if info.additionalAttackRecipients.isEmpty then s else
+    let source := (attackProxySource? s layer).getD layer
+    let legal := (info.attackRecipient.toList ++ info.additionalAttackRecipients).filter fun target =>
+      validAttackRecipient s info.controller target (some source)
+    let recorded := { info with attackRecipient := legal.head?, additionalAttackRecipients := legal.drop 1 }
+    { s with layerMeta := s.layerMeta.insert layer.n recorded }
+
+/-- Target revalidation changes only the layer metadata. -/
+theorem normalizeLayerAttackRecipients_fields (s : GameState) (layer : ObjId) (info : LayerInfo) :
+    let next := normalizeLayerAttackRecipients s layer info
+    next.config = s.config ∧ next.objects = s.objects ∧ next.zones = s.zones ∧
+    next.nextId = s.nextId ∧ next.playRollback = s.playRollback ∧
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
+  unfold normalizeLayerAttackRecipients
+  split <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- A proxy cannot outlive its physical source on the same chain (CR 1.4.3c, 7.7.2c). -/
 def linkAttackExists (s : GameState) (link : ChainLink) : Bool :=
@@ -1407,8 +1429,10 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | some cc =>
           cc.step == .reaction &&
           match cc.activeLink? with
-          | some link => canLinkTakeDefenseReaction s link p fromHand (c.front.hasType .block) &&
-              linkAllowsDefender s link id &&
+          | some link =>
+            let focused := if link.additionalAttackRecipients.isEmpty then link else link.focusAttackRecipient (.hero p) p
+            canLinkTakeDefenseReaction s link p fromHand (c.front.hasType .block) &&
+              linkAllowsDefender s focused id &&
               !linkForbidsDefenseReactions s link
                 (if fromHand then .hand else if fromArsenal then .arsenal
                  else if fromGraveyard then .graveyard else .banished)
@@ -1419,20 +1443,44 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
   else
     false
 
+/-- The number of additional targets offered with the attack's optional resource cost. -/
+def attackExtraTargetCount (s : GameState) (layer : ObjId) : Nat :=
+  ((s.cardDefOf? layer).bind (·.front.playEffect)).map (·.additionalAttackTargets) |>.getD 0
+
+/-- Whether the optional cost has enough distinct legal targets to declare. -/
+def canDeclareExtraAttackTargets (s : GameState) (p : PlayerId) (layer : ObjId) : Bool :=
+  let count := attackExtraTargetCount s layer
+  count == 0 || count < (availableAttackRecipients s p (some layer)).length
+
 /-- Ask for a recipient when the attacking player has a genuine choice. -/
 def attackRecipientPromptForSource (s : GameState) (p : PlayerId) (layer source : ObjId) : Option Frame :=
-  let candidates := attackRecipientChoices s p (some source)
-  match candidates with
-  | [] => none
-  | [.hero hero] =>
-    if hero == evalPlayerRef s p .opposingHero then none
-    else some (.chooseAttackRecipient p layer candidates)
-  | _ => some (.chooseAttackRecipient p layer candidates)
+  let info := s.layerMeta.getD layer.n { controller := p }
+  let extra := if info.payAdditionalResources then attackExtraTargetCount s layer else 0
+  match info.attackRecipient with
+  | some first =>
+    if info.additionalAttackRecipients.length < extra then
+      let selected := first :: info.additionalAttackRecipients
+      let remaining := (availableAttackRecipients s p (some source)).filter (!selected.contains ·)
+      some (.chooseAttackRecipient p layer remaining)
+    else none
+  | none =>
+    let candidates := attackRecipientChoices s p (some source)
+    match candidates with
+    | [] => none
+    | [.hero hero] =>
+      if extra == 0 && hero == evalPlayerRef s p .opposingHero then none
+      else some (.chooseAttackRecipient p layer candidates)
+    | _ => some (.chooseAttackRecipient p layer candidates)
 
-/-- Add target selection for a declared attack source before its costs are paid. -/
+/-- Declare optional additional targets after declaring the corresponding cost, before paying it. -/
 def attackRecipientFramesForSource (s : GameState) (p : PlayerId) (layer source : ObjId)
     (next : Frame) (rest : List Frame) : List Frame :=
-  (attackRecipientPromptForSource s p layer source).toList ++ (next :: rest)
+  let pending := next :: rest
+  match next with
+  | .chooseOptionalPlayCost _ _ _ _ _ (.resources _) =>
+    if 0 < attackExtraTargetCount s layer then pending
+    else (attackRecipientPromptForSource s p layer source).toList ++ pending
+  | _ => (attackRecipientPromptForSource s p layer source).toList ++ pending
 
 /-- Add target selection before a regular attack pays its costs. -/
 def attackRecipientFrames (s : GameState) (p : PlayerId) (layer : ObjId) (next : Frame)
@@ -1806,16 +1854,16 @@ def modifiedCardPlayCost (s : GameState) (p : PlayerId) (card : CardDef)
       (base + cardResourceAdjustment s p card fromBanished source - Int.ofNat (banishedDiscount + firstDiscount))
   { printed with resources }
 
-/-- The chosen attack recipient, or the only eligible hero when no choice is needed. -/
-def attackRecipientForPayment? (s : GameState) (p : PlayerId) (layer : ObjId) : Option AttackTarget :=
-  let info := s.layerMeta.get? layer.n
-  (info.bind (·.attackRecipient)).orElse fun _ =>
-    let target := if ((s.cardDefOf? layer).bind cardWeaponAttackSubtype?).isSome then info.bind (·.weaponTarget)
-      else none
+/-- The declared attack recipients, including the sole default hero when no choice is needed. -/
+def attackRecipientsForPayment (s : GameState) (p : PlayerId) (layer : ObjId) : List AttackTarget :=
+  let info := s.layerMeta.getD layer.n { controller := p }
+  let declared := info.attackRecipient.toList ++ info.additionalAttackRecipients
+  if info.attackTargetsExplicit || !declared.isEmpty then declared else
+    let target := if ((s.cardDefOf? layer).bind cardWeaponAttackSubtype?).isSome then info.weaponTarget else none
     let source := (attackProxySource? s layer).or target |>.getD layer
     match attackRecipientChoices s p (some source) with
-    | [.hero hero] => some (.hero hero)
-    | _ => none
+    | [.hero hero] => [.hero hero]
+    | _ => []
 
 /-- Identify the one-use discounts that apply to this attack's declared hero. -/
 def namedHeroAttackDiscounts (s : GameState) (p : PlayerId) (layer : ObjId) : List (Nat × Nat) :=
@@ -1826,10 +1874,9 @@ def namedHeroAttackDiscounts (s : GameState) (p : PlayerId) (layer : ObjId) : Li
       | _ => none
     else none
   if available.isEmpty || !isAttackLayer s layer then [] else
-    match attackRecipientForPayment? s p layer with
-    | some (.hero hero) => available.filterMap fun (id, name, amount) =>
-      if heroNamed s hero name then some (id, amount) else none
-    | _ => []
+    let heroes := (attackRecipientsForPayment s p layer).filterMap fun | .hero hero => some hero | _ => none
+    available.filterMap fun (id, name, amount) =>
+      if heroes.any (fun hero => heroNamed s hero name) then some (id, amount) else none
 
 /-- Apply ongoing discounts on cards attacking an infected hero. -/
 def infectedHeroAttackPaymentCost (s : GameState) (p : PlayerId) (layer : ObjId) (cost : AssetCost) : AssetCost :=
@@ -1842,10 +1889,10 @@ def infectedHeroAttackPaymentCost (s : GameState) (p : PlayerId) (layer : ObjId)
         if effect.target == .player p && !effect.waitsForNextTurn && cardFaceMatches filter face then
           total + amount else total
       | _ => total) 0
-    if discount == 0 then cost else
-    match attackRecipientForPayment? s p layer with
-    | some (.hero hero) => if s.isInfected hero then { cost with resources := cost.resources - discount } else cost
-    | _ => cost
+    if discount != 0 && (attackRecipientsForPayment s p layer).any
+        (fun | .hero hero => s.isInfected hero | _ => false) then
+      { cost with resources := cost.resources - discount }
+    else cost
   | _, _ => cost
 
 /-- Apply recipient-dependent discounts after attack targets have been declared (CR 5.1.4, 5.1.7). -/
@@ -2016,7 +2063,9 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
       .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.fusion requirement)
     else .playPayCost p layerId fromArsenal modeIdx cost
   | some { extraCosts := [{ cost := .payResources extra, optional := true, cond := none }], .. } =>
-    .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.resources extra)
+    if canDeclareExtraAttackTargets s p layerId then
+      .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.resources extra)
+    else .playPayCost p layerId fromArsenal modeIdx cost
   | some { extraCosts := [{ cost := .payX, optional := true, cond := cond }],
            onPayX := some (filter, _), .. } =>
     if cond.all (playCostCondition s p layerId fromArsenal) then
@@ -2545,9 +2594,11 @@ def goAgainResolutionTriggers (s : GameState) (p : PlayerId) : List (PendingTrig
 def canResolveDefenseReaction (s : GameState) (layerId : ObjId) (info : LayerInfo) : Bool :=
   let isBlock := (s.characteristics layerId).any (·.types.contains .block)
   (s.combat.bind CombatChain.activeLink?).any fun link =>
+    let focused := if link.additionalAttackRecipients.isEmpty then link
+      else link.focusAttackRecipient (.hero info.controller) info.controller
     canLinkTakeDefenseReaction s link info.controller
       (!info.fromArsenal && !info.fromBanished && !info.fromGraveyard) isBlock &&
-      linkAllowsDefender s link layerId &&
+      linkAllowsDefender s focused layerId &&
       !linkForbidsDefenseReactions s link
         (if info.fromArsenal then .arsenal else if info.fromBanished then .banished
          else if info.fromGraveyard then .graveyard else .hand)
@@ -5120,7 +5171,7 @@ def queueFirstCombatDamageTriggers (before after : GameState)
 
 /-- Record a resolved damage event on the current combat link and queue its hit triggers (CR 7.5). -/
 def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
-    (rest : List Frame) : GameState :=
+    (rest : List Frame) (processDeaths : Bool := true) : GameState :=
   match s.combat with
   | none => { s with pending := rest }
   | some cc =>
@@ -5232,10 +5283,112 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
         else []
       let queued := queueCardTriggers (queueContractCompletions observed (completed.filter (!suppressSource ·)))
         (active ++ activeDamage ++ wagerTriggers ++ treasure)
-      let settled := processGameStateWithDeaths queued
+      let settled := if processDeaths then processGameStateWithDeaths queued else queued
       let offers := if suppressedOnHero then [] else cloakedHitOffers settled damagedLink
-      let triggers := if settled.pendingTriggers.isEmpty && offers.isEmpty then [] else [.flushTriggers]
+      let triggers := if processDeaths && (!settled.pendingTriggers.isEmpty || !offers.isEmpty)
+        then [.flushTriggers] else []
       { settled with pending := offers ++ triggers ++ next }
+
+/-- Selecting a recipient preserves the attack and focuses recipient-specific effects. -/
+def focusCombatDamage (s : GameState) (target : AttackTarget) (amount : Nat)
+    (awardWager : Bool) : GameState :=
+  { s with combat := s.combat.map fun combat => combat.updateActiveLink fun link =>
+    let controller := (target.defendingHero s).getD link.defender
+    let forTarget := link.focusAttackRecipient target controller
+    { forTarget with
+      defending := link.defendersAgainst target
+      damageDealt := amount
+      pendingWagers := if awardWager then link.pendingWagers else [] } }
+
+/-- Record a target's damage and hit triggers without processing deaths yet. -/
+def recordCombatDamagePacket (combat : Option CombatChain) (attack : ObjId)
+    (wager : Option (AttackTarget × Nat)) (s : GameState) (packet : AttackTarget × Nat) : GameState :=
+  let focused := focusCombatDamage { s with combat } packet.1 packet.2 (wager == some packet)
+  let recorded := finishCombatDamage focused attack packet.2 [] (processDeaths := false)
+  { recorded with pending := s.pending ++ recorded.pending }
+
+/-- Record each hit with its own recipient and restore the common link before processing deaths. -/
+def finishCombatDamageSequence (s : GameState) (attack : ObjId)
+    (dealt : List (AttackTarget × Nat)) (rest : List Frame) : GameState :=
+  let firstHit := dealt.find? (fun entry => entry.2 > 0)
+  let wager := firstHit.orElse fun _ => dealt.head?
+  let observed := dealt.foldl (recordCombatDamagePacket s.combat attack wager) { s with pending := [] }
+  { observed with
+    combat := s.combat.map fun combat => { (combat.updateActiveLink fun link =>
+      { link with
+        hit := firstHit.isSome
+        damageDealt := (dealt.map Prod.snd).sum
+        targetDamage := dealt
+        pendingWagers := [] }) with step := .damage }
+    pending := .gameStateProcess :: observed.pending ++
+      (if observed.pendingTriggers.isEmpty && observed.pending.isEmpty then [] else [.flushTriggers]) ++
+      [.priority (s.active.getD ⟨0⟩) 0, .combatStep .resolution attack] ++ rest }
+
+/-- Finish one attacking card's ordered packets without a GSP between the attack targets. -/
+def continueCombatDamageSequence (s : GameState) (controller : PlayerId) (attack : ObjId)
+    (preventable : Bool) (dealt : List (AttackTarget × Nat)) (rest : List Frame) :
+    List (AttackTarget × Nat) → GameState × List Event
+  | [] => (finishCombatDamageSequence s attack dealt rest, [])
+  | (target, amount) :: remaining =>
+    let remains := match target with
+      | .hero hero => s.turnOrder.contains hero
+      | .ally id => (livingPermanent? s id).isSome
+      | .spectra id => (livingPermanent? s id).isSome || attackableWithSpectra s id
+    if amount == 0 || !remains then
+      continueCombatDamageSequence s controller attack preventable (dealt ++ [(target, 0)]) rest remaining
+    else
+      match target with
+      | .hero hero =>
+        let batch : DamageBatch := {
+          controller, source := attack, kind := .physical, remaining := [(hero, amount)]
+          combatSequence := some { remaining, dealt, preventable } }
+        match damagePreventionFrame? s hero .physical amount none (some (controller, attack)) (some batch)
+            (preventable := preventable) with
+        | some prevention => ({ s with pending := prevention :: rest }, [])
+        | none =>
+          continueCombatDamageSequence s controller attack preventable (dealt ++ [(target, 0)]) rest remaining
+      | .ally id | .spectra id =>
+        let primitive := Prim.dealDamageToLiving .physical (.declared id) (.const (Int.ofNat amount)) preventable
+        let (damaged, events, _) := execPrim s controller attack [] primitive
+        let queued := queueRuleEventTriggers damaged events (before := some s)
+        let actual := (events.findSome? fun
+          | .damageDealtToLivingCard _ .physical value => some value
+          | _ => none).getD 0
+        let later := continueCombatDamageSequence queued controller attack preventable
+          (dealt ++ [(target, actual)]) rest remaining
+        (later.1, events ++ later.2)
+
+/-- Group surviving attack targets by their controllers in clockwise order. -/
+def combatDamageTargetGroups (s : GameState) (link : ChainLink) : List (List AttackTarget) :=
+  let order := (s.turnOrder.dropWhile (· != link.attacker)).drop 1 ++ s.turnOrder.takeWhile (· != link.attacker)
+  let targets := link.attackRecipients.filter fun target =>
+    validAttackRecipient s link.attacker target (link.attackSource.or link.attack)
+  order.map fun player => targets.filter fun target => target.defendingHero s == some player
+
+/-- Compute identical attack power for all recipients and apply individual defense values. -/
+def startCombatDamageSequence (s : GameState) (link : ChainLink) (attack : ObjId)
+    (rest : List Frame) : GameState × List Event :=
+  let groups := combatDamageTargetGroups s link
+  let chosen := (s.combat.map (·.damageTargetOrder)).getD []
+  let unchosen (group : List AttackTarget) := group.filter (!chosen.contains ·)
+  let prompt := groups.findSome? fun group =>
+    let remaining := unchosen group
+    if remaining.length > 1 then some remaining else none
+  match prompt with
+  | some candidates =>
+    let next : List Frame := .chooseCombatDamageOrder link.attacker candidates :: .combatStep .damage attack :: rest
+    ({ s with pending := next }, [])
+  | none =>
+    let ordered := groups.flatMap fun group => chosen.filter group.contains ++ unchosen group
+    let power := linkAttackPower s link
+    let packets := ordered.map fun target =>
+      let defender := (target.defendingHero s).getD link.defender
+      let focused := link.focusAttackRecipient target defender
+      let group := { focused with defending := link.defendersAgainst target }
+      let defense := linkTotalDefense s group
+      (target, calcCombatDamage power defense * link.damageMultiplier)
+    let pending := if packets.isEmpty then [(link.primaryAttackRecipient, 0)] else packets
+    continueCombatDamageSequence s link.attacker attack (linkDamagePreventable s link) [] rest pending
 
 /-- The damage kind carried by a damage-prevention continuation. -/
 def preventionDamageKind (damage : ReplacementState) : DamageKind :=
@@ -5243,20 +5396,51 @@ def preventionDamageKind (damage : ReplacementState) : DamageKind :=
   | .damage _ kind _ _ => kind
   | _ => .arcane
 
+/-- Read the actual recipient of a damage event after replacement effects. -/
+def combatPacketDamagedHero (result : ReplacementState) (original : PlayerId) : PlayerId :=
+  match result.event with
+  | .damage hero _ _ _ => hero
+  | _ => original
+
+/-- Record damage redirected away from an attack target, or the authentic hit of that target. -/
+def observeCombatDamagePacket (before prepared damaged : GameState) (batch : DamageBatch)
+    (original recipient : PlayerId) (events : List Event) : GameState :=
+  if original != recipient then
+    queueRuleEventTriggers damaged events (before := some prepared)
+      (source := some (batch.controller, batch.source))
+  else
+    let departed := queueArenaDepartures prepared damaged events
+    let focused := focusCombatDamage before (.hero original) 0 false
+    queueFirstCombatDamageTriggers focused departed
+      (firstDamageDealtTriggers prepared damaged batch.controller events)
+
 /-- Complete one target's prevention, committing all life changes after the last choice. -/
 def finishDamageBatch (s : GameState) (p : PlayerId) (result : ReplacementState)
     (batch : DamageBatch) (rest : List Frame) : GameState × List Event :=
   let (prepared, preventionEvents) := settleDamagePrevention s result
   let prepared := queueRuleEventTriggers prepared preventionEvents (before := some s)
-  let batch := { batch with settled := (p, remainingDamage result.event) :: batch.settled }
-  if batch.remaining.isEmpty then
-    let (losses, events) := applyDamageBatch prepared batch
-    let damaged := checkHeroDefeat losses
-    let queued := queueRuleEventTriggers damaged events (before := some prepared)
-      (source := some (batch.controller, batch.source))
-    ({ queued with pending := if damaged.result.isSome then [] else rest }, preventionEvents ++ events)
+  let actual := remainingDamage result.event
+  if let some sequence := batch.combatSequence then
+    let original := (batch.remaining.head?.map Prod.fst).getD p
+    let recipient := combatPacketDamagedHero result p
+    let losses := applyDamageBatchLosses prepared { batch with settled := [(recipient, actual)] }
+    let events := if actual == 0 then [] else [Event.damageDealt recipient .physical actual]
+    let observed := observeCombatDamagePacket s prepared losses batch original recipient events
+    let hit := if original == recipient && result.damageSource == some (batch.controller, batch.source)
+      then actual else 0
+    let continued := continueCombatDamageSequence observed batch.controller batch.source sequence.preventable
+      (sequence.dealt ++ [(.hero original, hit)]) rest sequence.remaining
+    (continued.1, preventionEvents ++ events ++ continued.2)
   else
-    ({ prepared with pending := nextDamageBatchFrame prepared batch ++ rest }, preventionEvents)
+    let batch := { batch with settled := (p, actual) :: batch.settled }
+    if batch.remaining.isEmpty then
+      let (losses, events) := applyDamageBatch prepared batch
+      let damaged := checkHeroDefeat losses
+      let queued := queueRuleEventTriggers damaged events (before := some prepared)
+        (source := some (batch.controller, batch.source))
+      ({ queued with pending := if damaged.result.isSome then [] else rest }, preventionEvents ++ events)
+    else
+      ({ prepared with pending := nextDamageBatchFrame prepared batch ++ rest }, preventionEvents)
 
 /-- A replacement may deal physical damage without hitting the original attack target (CR 7.5.5b). -/
 def redirectedCombatDamage (s prior : GameState) (events : List Event)
@@ -6189,9 +6373,10 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
   let isAction := proxySource.isSome || card.any (fun c => c.front.hasType .action)
   let isAttack := proxySource.isSome || card.any (fun c => c.front.hasSubtype .attack)
   let firstAttacks := if !isAttack then s.firstAttacksTargetingThisTurn else
-    match attackRecipientForPayment? s p layerId with
-    | some (.hero hero) => s.firstAttackTargetsIncluding hero layerId
-    | _ => s.firstAttacksTargetingThisTurn
+    (attackRecipientsForPayment s p layerId).foldl (fun history target =>
+      match target with
+      | .hero hero => { s with firstAttacksTargetingThisTurn := history }.firstAttackTargetsIncluding hero layerId
+      | _ => history) s.firstAttacksTargetingThisTurn
   let s := { s with firstAttacksTargetingThisTurn := firstAttacks }
   let s := recordChainLinkCardSupertypes s p tags (isCard && !isAttack)
   let hasBoostGoAgain := boostPaid.getD false && layerCanGainGoAgain s layerId p
@@ -6242,6 +6427,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       heroTarget := (s.layerMeta.get? layerId.n).bind (·.heroTarget)
       secondHeroTarget := (s.layerMeta.get? layerId.n).bind (·.secondHeroTarget)
       attackRecipient := (s.layerMeta.get? layerId.n).bind (·.attackRecipient)
+      additionalAttackRecipients := ((s.layerMeta.get? layerId.n).map (·.additionalAttackRecipients)).getD []
+      attackTargetsExplicit := (s.layerMeta.get? layerId.n).any (·.attackTargetsExplicit)
       attackTarget := (s.layerMeta.get? layerId.n).bind (·.attackTarget)
       weaponTarget := (s.layerMeta.get? layerId.n).bind (·.weaponTarget)
       playObjectTarget := (s.layerMeta.get? layerId.n).bind (·.playObjectTarget)
@@ -6408,7 +6595,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       (withEffects.characteristics layerId).bind fun live =>
         live.power.map (· + if live.fixedCombatValues then 0 else updatedInfo.attackPowerBonus)
   let attackTargetTriggers := if isAttack then
-    (attackRecipientForPayment? s p layerId).toList.flatMap (arenaOpponentAttackTriggers s p) else []
+    (attackRecipientsForPayment s p layerId).flatMap (arenaOpponentAttackTriggers s p) else []
   let timingDraw := updatedInfo.instantTimingGrant.toList.flatMap fun grantId =>
     (s.activeEffects.find? (·.id == grantId)).toList.filterMap fun effect =>
       match effect.op with
@@ -8644,13 +8831,16 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
       Frame.run p source false [] [.prim (.cycleArsenal .controller subtype keyword (some id))]
   let defenderOrigin := (search.bind (·.defendingSource)).getD .deck
   let defender := (search.bind (·.defendingPlayer)).getD p
-  let defenders := events.filterMap fun
-    | .moved _ id (.player owner origin) .combatChain =>
-      if owner == defender && origin == defenderOrigin then some id else none
+  let movedDefenders := events.filterMap fun
+    | .moved original id (.player owner origin) .combatChain =>
+      if owner == defender && origin == defenderOrigin then some (original, id) else none
     | _ => none
+  let defenders := movedDefenders.map Prod.snd
+  let assignments := (search.map (·.defendingTargets)).getD []
   let combat := entered.combat.map fun chain => chain.updateActiveLink fun link =>
-    let added := defenders.foldl (fun current id => current.addDefender id (defenderOrigin == .hand)
-      ((entered.objectFace? id).any (·.hasType .action))) link
+    let added := movedDefenders.foldl (fun current (original, id) =>
+      current.addDefender id (defenderOrigin == .hand) ((entered.objectFace? id).any (·.hasType .action))
+        (recipient := assignments.lookup original)) link
     if chain.step == .attack || chain.step == .defend then
       { added with earlierDefenders := link.earlierDefenders ++ defenders }
     else added
@@ -8723,19 +8913,25 @@ def allowedShuffleMovers (s : GameState) (player : PlayerId) (search : Option De
     let defender := (search.bind (·.defendingPlayer)).getD player
     match s.combat.bind CombatChain.activeLink? with
     | some link =>
-      if link.defender != defender || !link.targetsHero then [] else
+      let original := if link.additionalAttackRecipients.isEmpty || !link.attackedHeroes.contains defender then link
+        else link.focusAttackRecipient (.hero defender) defender
+      if original.defender != defender || !original.targetsHero then [] else
       let origin := (search.bind (·.defendingSource)).getD .deck
+      let assignments := (search.map (·.defendingTargets)).getD []
       movers.filter fun id =>
+        let focused := (assignments.lookup id).map (fun target =>
+          link.focusAttackRecipient target ((target.defendingHero s).getD defender)) |>.getD original
         (s.zone (.player defender origin)).contains id &&
           !s.isCardNameRestricted id (forPlay := true) (announcing := some defender) &&
-          linkAllowsDefender s link id && (s.characteristics id).any (fun card =>
+          linkAllowsDefender s focused id && (s.characteristics id).any (fun card =>
             (card.defense.isSome || search.any (·.defenderInspection.isSome)) &&
               !s.hasObjectRestriction id .preventDefending &&
-              (!card.types.contains .equipment || !linkForbidsEquipment s link) &&
-              (card.types.contains .block || linkCanAddNonBlockDefense s link) &&
+              (!card.types.contains .equipment || !linkForbidsEquipment s focused) &&
+              (card.types.contains .block || linkCanAddNonBlockDefense s focused) &&
               (origin == .deck || ((forced || canActivateDefenseReaction s defender) &&
-                canLinkTakeDefenseReaction s link defender (origin == .hand) (card.types.contains .block))) &&
-              (!card.types.contains .action || !linkHasKeyword s link .overpower || link.defendedActionCount == 0))
+                canLinkTakeDefenseReaction s original defender (origin == .hand) (card.types.contains .block))) &&
+              (!card.types.contains .action || !linkHasKeyword s link .overpower ||
+                focused.defendedActionCount == 0))
     | none => []
 
 /-- A forced reveal can determine the selected card's movement without another player choice. -/
@@ -8762,6 +8958,32 @@ def confirmShuffleCards (s : GameState) (p : PlayerId) (selected : List ObjId)
   let moved := moveManyObjs s movers destination position (search.any (·.moveFaceDown))
   let entered := applySelectionEntryCounter moved.1 moved.2 search
   finishShuffleSelection s entered moved.2 p selected drawSame search rest
+
+/-- Public attack targets to which an effect may assign a defender. -/
+def defendingRecipientCandidates (s : GameState) (link : ChainLink) : List AttackTarget :=
+  link.attackRecipients.filter fun target =>
+    validAttackRecipient s link.attacker target (link.attackSource.or link.attack)
+
+/-- Ask the effect controller to assign each selected card before adding the defenders. -/
+def finishOrChooseDefendingRecipients (s : GameState) (p : PlayerId) (selected : List ObjId)
+    (drawSame : Bool) (search : Option DeckSearchChoice) (rest : List Frame) : GameState × List Event :=
+  let fallback := fun _ : Unit => confirmShuffleCards s p selected drawSame search rest
+  match search, s.combat.bind CombatChain.activeLink? with
+  | some wanted, some link =>
+    if wanted.defendingSource.isNone || selected.isEmpty || link.additionalAttackRecipients.isEmpty then
+      fallback ()
+    else
+      let candidates := defendingRecipientCandidates s link
+      match candidates with
+      | [] => fallback ()
+      | [target] =>
+        let assigned := { wanted with defendingTargets := selected.map (·, target) }
+        confirmShuffleCards s p selected drawSame (some assigned) rest
+      | _ =>
+        let chooser := (selectionEffectSource? rest).map Prod.fst |>.getD p
+        let choice := DefendingRecipientChoice.cards p selected selected.reverse drawSame wanted
+        ({ s with pending := .chooseDefendingRecipient chooser candidates choice :: rest }, [])
+  | _, _ => fallback ()
 
 /-- Enumerate ordered selections of distinct printed modes (CR 5.1.2a, 6.6.6a). -/
 def orderedTriggerModes : Nat → List Effect → List (List Effect)
@@ -9061,7 +9283,7 @@ def finishQueuedDefenseTriggers (s : GameState) (rest : List Frame) : GameState 
 def queueDeclaredDefenseEvents (s : GameState) : GameState :=
   let active := s.combat.bind CombatChain.activeLink?
   let declared := (active.map fun link =>
-    link.defending.filter (!link.earlierDefenders.contains ·)).getD []
+    (link.defendersAgainst link.primaryAttackRecipient).filter (!link.earlierDefenders.contains ·)).getD []
   let controlled := declared.filterMap fun id => (s.obj? id).map fun obj => (obj.controller, id)
   let groups := (controlled.map Prod.fst).eraseDups.map fun player =>
     (player, (controlled.filter fun entry => entry.1 == player).map Prod.snd)
@@ -9098,6 +9320,134 @@ def defendingPlayerFrames (s : GameState) (link : ChainLink) : List Frame :=
           (canProtectWith s link player))
     else []
   .defendPick link.defender :: protectors.map .defendPick
+
+/-- Heroes declare defense in clockwise turn order after the attacker. -/
+def combatTargetHeroOrder (s : GameState) (link : ChainLink) : List PlayerId :=
+  let order := (s.turnOrder.dropWhile (· != link.attacker)).drop 1 ++
+    s.turnOrder.takeWhile (· != link.attacker)
+  order.filter link.attackedHeroes.contains
+
+/-- Advance to the next legally attacked hero's defense group without giving priority. -/
+def startDefending (s : GameState) (attack : ObjId) (rest : List Frame) : GameState :=
+  let reaction : List Frame := .combatStep .reaction attack :: rest
+  match s.combat with
+  | none => { s with pending := rest }
+  | some combat =>
+    let defending := { combat with step := .defend }
+    match combat.activeLink? with
+    | none => { s with combat := some defending, pending := reaction }
+    | some link =>
+      let live := { link with handDefenseForbiddenAtDeclaration := activeAttackForbidsHandDefense s }
+      if link.additionalAttackRecipients.isEmpty then
+        { s with
+          combat := some (defending.updateActiveLink fun _ => live)
+          pending := if link.targetsHero then defendingPlayerFrames s live ++ reaction else reaction }
+      else
+        let groups := if combat.step == .defend then combat.remainingDefenseGroups else combatTargetHeroOrder s live
+        match groups with
+        | [] => { s with combat := some defending, pending := reaction }
+        | hero :: others =>
+          let group := live.focusAttackRecipient (.hero hero) hero
+          let visiting := { (defending.updateActiveLink fun _ => group) with remainingDefenseGroups := others }
+          let continuation := if others.isEmpty then reaction else .combatStep .defend attack :: rest
+          { s with combat := some visiting, pending := defendingPlayerFrames s group ++ continuation }
+
+/-- Entering the next defense group updates only the combat and decision state. -/
+theorem startDefending_fields (s : GameState) (attack : ObjId) (rest : List Frame) :
+    let next := startDefending s attack rest
+    next.config = s.config ∧ next.objects = s.objects ∧ next.zones = s.zones ∧
+    next.nextId = s.nextId ∧ next.playRollback = s.playRollback ∧
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
+  unfold startDefending
+  split
+  · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  · rename_i combat _
+    split
+    · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    · rename_i link _
+      split
+      · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+      · dsimp only
+        generalize (if combat.step == .defend then combat.remainingDefenseGroups
+          else combatTargetHeroOrder s
+            { link with handDefenseForbiddenAtDeclaration := activeAttackForbidsHandDefense s }) = groups
+        cases groups <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- Validate the source and active link when an effect offers or adds an equipment defender (CR 7.0.5). -/
+def equipmentDefensePlan? (s : GameState) (source : ObjId) (recipient : Option AttackTarget := none) :
+    Option (CombatChain × ChainLink × Zone) := do
+  let chain ← s.combat
+  let original ← chain.activeLink?
+  let link ← if original.additionalAttackRecipients.isEmpty then some original else do
+    let eligible := defendingRecipientCandidates s original
+    let target ← (recipient.orElse fun _ => eligible.head?).filter eligible.contains
+    pure (original.focusAttackRecipient target ((target.defendingHero s).getD original.defender))
+  let origin ← s.locate source
+  let face ← s.characteristics source
+  let eligibleSource := match origin with
+    | .player _ slot => ZoneKind.equipmentSlots.contains slot
+    | .combatChain => chain.links.tail.any (·.defending.contains source)
+    | _ => false
+  if chain.step != .reaction || !eligibleSource || link.defending.contains source ||
+      !(s.obj? source).any (!·.faceDown) || !face.types.contains .equipment || face.defense.isNone ||
+      s.hasObjectRestriction source .preventDefending || s.isCardNameRestricted source ||
+      linkForbidsEquipment s link || !linkAllowsDefender s link source ||
+      (!face.types.contains .block && !linkCanAddNonBlockDefense s link) ||
+      (face.types.contains .action && linkHasKeyword s link .overpower && 1 ≤ link.defendedActionCount) then
+    none
+  else some (chain, link, origin)
+
+/-- Equipment moving between links stays the same physical object in the combat chain zone. -/
+def placeEquipmentDefender (s : GameState) (source : ObjId) (origin : Zone) :
+    Option (GameState × ObjId × List Event) :=
+  if origin == .combatChain then some (s, source, []) else do
+    let (moved, id) ← moveObj s source .combatChain .top false
+    return (moved, id, [.moved source id origin .combatChain])
+
+/-- Move the defender designation, retain its original equipment slot, and fire defense triggers. -/
+def recordEquipmentDefense (s : GameState) (source defender : ObjId) (chain : CombatChain)
+    (link : ChainLink) (origin : Zone) (controller : PlayerId) : GameState :=
+  let isAction := (s.characteristics defender).any (·.types.contains .action)
+  let older := chain.links.tail
+  let slot := if origin == .combatChain then
+    older.findSome? fun prior =>
+      (prior.defendingEquipmentOrigins.find? (·.1 == source)).map Prod.snd
+    else if (s.characteristics defender).any (·.types.contains .equipment) then some origin else none
+  let previous := older.map fun prior =>
+    if prior.defending.contains source then prior.removeDefender source isAction else prior
+  let defended := link.addDefender defender false isAction slot
+  let defended := if chain.step == .attack || chain.step == .defend then
+    { defended with earlierDefenders := link.earlierDefenders ++ [defender] } else defended
+  let actionDefenders := if matchesPublicCombatCard s .attackAction defender then
+    insertUnique controller s.attackCardDefendersThisTurn else s.attackCardDefendersThisTurn
+  let onChain := { s with
+    combat := some { chain with links := defended :: previous }
+    attackCardDefendersThisTurn := actionDefenders }
+  let effects := nextDefendGroupEffects onChain controller [defender] (nextDefendEffects onChain controller defender)
+  let ready := { onChain with activeEffects := effects }
+  let queued := queueCardTriggers ready
+    (defendingCardTriggers ready controller defender false ++ attackDefendedTriggers ready [defender])
+  { queued with combat := queued.combat.map fun current => current.updateActiveLink fun recorded =>
+    match chain.activeLink? with
+    | none => recorded
+    | some original =>
+      { recorded with
+        attackRecipient := original.attackRecipient
+        defender := original.defender
+        additionalAttackRecipients := original.additionalAttackRecipients } }
+
+/-- Apply one selected group for an equipment allowed to defend by its resolving effect. -/
+def placeSourceEquipmentDefense (s : GameState) (ctrl : PlayerId) (source : ObjId)
+    (recipient : Option AttackTarget) (next : List Frame) : GameState × List Event :=
+  match equipmentDefensePlan? s source recipient with
+  | none => ({ s with pending := next }, [])
+  | some (chain, link, origin) =>
+    match placeEquipmentDefender s source origin with
+    | none => ({ s with pending := next }, [])
+    | some (moved, id, events) =>
+      let defender := ((moved.characteristics id).map (·.controller)).getD ctrl
+      let defended := recordEquipmentDefense moved source id chain link origin defender
+      ({ defended with pending := next }, events)
 
 /-- Apply a decision answer to the top frame of `s.pending` (CR 1.11, 4.1-4.4, 5.1). -/
 def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :=
@@ -9331,6 +9681,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
     if defender = q ∧ (defendingOptions s defender).2 = true then
       let finished := match rest with
         | .defendPick _ :: _ => { s with pending := rest }
+        | .combatStep .defend _ :: _ => { queueDeclaredDefenseEvents s with pending := rest }
         | _ => finishDefendDeclarations s rest
       some (finished, [])
     else
@@ -9341,10 +9692,36 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
     else do
       let target ← candidates.find? (fun candidate => candidate.selection == action)
       let info := s.layerMeta.getD layer.n { controller := p }
-      let selected := { s with layerMeta := s.layerMeta.insert layer.n { info with attackRecipient := some target } }
-      let next := if info.triggerEffect.any searchesDeckForAttack then { selected with pending := rest }
-        else queueAttackTargetTrigger selected target rest
-      return (next, [])
+      let info := match info.attackRecipient with
+        | none => { info with attackRecipient := some target }
+        | some _ => { info with additionalAttackRecipients := info.additionalAttackRecipients ++ [target] }
+      let selected := { s with layerMeta := s.layerMeta.insert layer.n info }
+      let source := (attackProxySource? selected layer).getD layer
+      let next := (attackRecipientPromptForSource selected p layer source).toList ++ rest
+      let queued := if info.triggerEffect.any searchesDeckForAttack then { selected with pending := next }
+        else queueAttackTargetTrigger selected target next
+      return (queued, [])
+  | .chooseCombatDamageOrder p candidates :: rest, .player q, action => do
+    if p != q then none else
+    let target ← candidates.find? (fun candidate => candidate.selection == action)
+    let combat := s.combat.map fun active =>
+      { active with damageTargetOrder := active.damageTargetOrder ++ [target] }
+    some ({ s with combat, pending := rest }, [])
+  | .chooseDefendingRecipient p candidates choice :: rest, .player q, action => do
+    if p != q then none else
+    let target ← candidates.find? (fun candidate => candidate.selection == action)
+    match choice with
+    | .cards owner selected unassigned drawSame search =>
+      match unassigned with
+      | [] => some (confirmShuffleCards s owner selected drawSame (some search) rest)
+      | id :: remaining =>
+        let recorded := { search with defendingTargets := search.defendingTargets ++ [(id, target)] }
+        let next := Frame.chooseDefendingRecipient p candidates (.cards owner selected remaining drawSame recorded)
+        if remaining.isEmpty then some (confirmShuffleCards s owner selected drawSame (some recorded) rest)
+        else some ({ s with pending := next :: rest }, [])
+    | .equipment source fromArsenal env more =>
+      let next := Frame.run p source fromArsenal env more :: rest
+      some (placeSourceEquipmentDefense s p source (some target) next)
   | .chooseMode p layerId fromArsenal modeCount cost :: rest, .player q, .pickMode idx =>
     if p = q ∧ idx < modeCount ∧ canPickCardMode s p layerId idx = true then
       let color := (s.cardDefOf? layerId).bind fun card =>
@@ -9596,7 +9973,13 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           .chooseOptionalPlayCost p layerId fromArsenal modeIdx total (.boost (remaining + 1))
         | .boost _ => cardPaymentFrame recorded p layerId fromArsenal modeIdx total (offerBoost := false)
         | _ => .playPayCost p layerId fromArsenal modeIdx total
-      some ({ recorded with pending := next :: rest }, [])
+      let pending := match extra with
+        | .resources _ =>
+          if 0 < attackExtraTargetCount s layerId then
+            attackRecipientFrames recorded p layerId next rest
+          else next :: rest
+        | _ => next :: rest
+      some ({ recorded with pending }, [])
     else
       none
   | .chooseOptionalPlayCost p _ _ _ _ _ :: rest, .player q, .cancelPlay =>
@@ -9777,7 +10160,9 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
                         | .additionalMixedCost _ => ({ info with permanentCost := some targets }, [])
                       some ({ s with
                         layerMeta := s.layerMeta.insert layer.n recorded, pending := next :: rest }, events)
-                    | none => some (confirmShuffleCards s p selected drawSame (finishRevealSelection s selected search) rest)
+                    | none =>
+                      some (finishOrChooseDefendingRecipients s p selected drawSame
+                        (finishRevealSelection s selected search) rest)
         else none
     else none
   | .chooseOpt p cardId others topCount bottomCount :: rest, .player q, .optPick putOnTop selection =>
@@ -10272,72 +10657,24 @@ def resolveCombatEffectConditions (s : GameState) (controller : PlayerId) (sourc
     .prim (.revealDeckTop (.compareAttackPower player bonus (link.map (linkAttackPower s)))) :: more
   | todo => todo
 
-/-- Validate the source and active link when an effect offers or adds an equipment defender (CR 7.0.5). -/
-def equipmentDefensePlan? (s : GameState) (source : ObjId) : Option (CombatChain × ChainLink × Zone) := do
-  let chain ← s.combat
-  let link ← chain.activeLink?
-  let origin ← s.locate source
-  let face ← s.characteristics source
-  let eligibleSource := match origin with
-    | .player _ slot => ZoneKind.equipmentSlots.contains slot
-    | .combatChain => chain.links.tail.any (·.defending.contains source)
-    | _ => false
-  if chain.step != .reaction || !eligibleSource || link.defending.contains source ||
-      !(s.obj? source).any (!·.faceDown) || !face.types.contains .equipment || face.defense.isNone ||
-      s.hasObjectRestriction source .preventDefending || s.isCardNameRestricted source ||
-      linkForbidsEquipment s link || !linkAllowsDefender s link source ||
-      (!face.types.contains .block && !linkCanAddNonBlockDefense s link) ||
-      (face.types.contains .action && linkHasKeyword s link .overpower && 1 ≤ link.defendedActionCount) then
-    none
-  else some (chain, link, origin)
-
-/-- Equipment moving between links stays the same physical object in the combat chain zone. -/
-def placeEquipmentDefender (s : GameState) (source : ObjId) (origin : Zone) :
-    Option (GameState × ObjId × List Event) :=
-  if origin == .combatChain then some (s, source, []) else do
-    let (moved, id) ← moveObj s source .combatChain .top false
-    return (moved, id, [.moved source id origin .combatChain])
-
-/-- Add a defender by effect, retain its equipment slot when applicable, and fire defense triggers. -/
-def recordEffectDefense (s : GameState) (source defender : ObjId) (chain : CombatChain)
-    (link : ChainLink) (origin : Zone) (controller : PlayerId) : GameState :=
-  let isAction := (s.characteristics defender).any (·.types.contains .action)
-  let older := chain.links.tail
-  let slot := if origin == .combatChain then
-    older.findSome? fun prior =>
-      (prior.defendingEquipmentOrigins.find? (·.1 == source)).map Prod.snd
-    else if (s.characteristics defender).any (·.types.contains .equipment) then some origin else none
-  let previous := older.map fun prior =>
-    if prior.defending.contains source then prior.removeDefender source isAction else prior
-  let defended := link.addDefender defender false isAction slot
-  let defended := if chain.step == .attack || chain.step == .defend then
-    { defended with earlierDefenders := link.earlierDefenders ++ [defender] } else defended
-  let actionDefenders := if matchesPublicCombatCard s .attackAction defender then
-    insertUnique controller s.attackCardDefendersThisTurn else s.attackCardDefendersThisTurn
-  let onChain := { s with
-    combat := some { chain with links := defended :: previous }
-    attackCardDefendersThisTurn := actionDefenders }
-  let effects := nextDefendGroupEffects onChain controller [defender] (nextDefendEffects onChain controller defender)
-  let ready := { onChain with activeEffects := effects }
-  queueCardTriggers ready (defendingCardTriggers ready controller defender false ++ attackDefendedTriggers ready [defender])
-
 /-- Resolve effects that need the combat rules, falling back to the ordinary IR interpreter. -/
 def runResolvedEffectStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
     (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) : GameState × List Event :=
   match todo with
   | .defendWithSourceEquipment choice :: more =>
     let next := .run ctrl src fromArsenal env more :: rest
-    match equipmentDefensePlan? s src with
-    | none => ({ s with pending := next }, [])
-    | some (chain, link, origin) =>
-      if choice == .optional then
-        ({ s with pending := .chooseMay ctrl src fromArsenal env (.defendWithSourceEquipment .accepted) .nop :: next }, [])
-      else match placeEquipmentDefender s src origin with
-        | none => ({ s with pending := next }, [])
-        | some (moved, id, events) =>
-          let defender := ((moved.characteristics id).map (·.controller)).getD ctrl
-          let defended := recordEffectDefense moved src id chain link origin defender
-          ({ defended with pending := next }, events)
+    let recipients := (s.combat.bind CombatChain.activeLink?).toList.flatMap fun link =>
+      if link.additionalAttackRecipients.isEmpty then [] else
+      (defendingRecipientCandidates s link).filter fun target => (equipmentDefensePlan? s src (some target)).isSome
+    if choice == .optional then
+      if recipients.isEmpty && (equipmentDefensePlan? s src).isNone then ({ s with pending := next }, [])
+      else ({ s with pending := .chooseMay ctrl src fromArsenal env (.defendWithSourceEquipment .accepted) .nop :: next }, [])
+    else match recipients with
+      | [] => placeSourceEquipmentDefense s ctrl src none next
+      | [target] => placeSourceEquipmentDefense s ctrl src (some target) next
+      | _ =>
+        let choice := DefendingRecipientChoice.equipment src fromArsenal env more
+        ({ s with pending := .chooseDefendingRecipient ctrl recipients choice :: rest }, [])
   | .prim (.revealDeckTop (.defendMatchingAndDiscard filter requested)) :: more =>
     let next := .run ctrl src fromArsenal env more :: rest
     match revealedDeckTop s ctrl with
@@ -10364,7 +10701,7 @@ def runResolvedEffectStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromA
           match placeEquipmentDefender s top origin with
           | none => ({ s with pending := after }, [reveal])
           | some (moved, defender, events) =>
-            let defended := recordEffectDefense moved top defender chain link origin ctrl
+            let defended := recordEquipmentDefense moved top defender chain link origin ctrl
             ({ defended with pending := after }, reveal :: events)
   | _ => interpRunStep s ctrl src fromArsenal env todo rest
 
@@ -10715,8 +11052,15 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         if joinsDefense then
           match moveObj s1 layerId .combatChain .top false with
           | some (sMoved, id') =>
-            let cc' := sMoved.combat.map fun cc => cc.updateActiveLink fun l =>
-              l.addDefender id' (!info.fromArsenal && !info.fromBanished && !info.fromGraveyard) false
+            let cc' := sMoved.combat.map fun cc => cc.updateActiveLink fun link =>
+              let forHero := if link.additionalAttackRecipients.isEmpty then link
+                else link.focusAttackRecipient (.hero info.controller) info.controller
+              let defended := forHero.addDefender id' (!info.fromArsenal && !info.fromBanished && !info.fromGraveyard) false
+              if link.additionalAttackRecipients.isEmpty then defended
+              else { defended with
+                attackRecipient := link.attackRecipient
+                defender := link.defender
+                additionalAttackRecipients := link.additionalAttackRecipients }
             ({ sMoved with
                 combat := cc'
                 activeEffects := defenseReactionEffects
@@ -10751,7 +11095,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       some (closeWithInvalidAttack s layerId rest)
     else
       let eff := cardLayerEffect s layerId info
-      let (entered, atkId, es) := enterAttackStep s layerId info.controller
+      let ready := normalizeLayerAttackRecipients s layerId info
+      let (entered, atkId, es) := enterAttackStep ready layerId info.controller
       let marked := markedHeroAttackTriggers entered
       let weapons := declaredWeaponAttackTriggers entered
       let fired := marked.2 ++ weapons.2
@@ -10773,22 +11118,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
                   [.priority tp 0, .combatStep .defend atkId] ++ rest },
             es)
   | .combatStep .defend atkId :: rest =>
-    match s.combat with
-    | some cc =>
-      let cc' := { cc with step := .defend }
-      match cc'.activeLink? with
-      | some link =>
-        let forbidden := activeAttackForbidsHandDefense s
-        some ({ s with
-                  combat := some (cc'.updateActiveLink fun current =>
-                    { current with handDefenseForbiddenAtDeclaration := forbidden })
-                  pending := if link.targetsHero then
-                    defendingPlayerFrames s link ++ (.combatStep .reaction atkId :: rest)
-                    else .combatStep .reaction atkId :: rest }, [])
-      | none =>
-        some ({ s with combat := some cc', pending := .combatStep .reaction atkId :: rest }, [])
-    | none =>
-      some ({ s with pending := rest }, [])
+    some (startDefending s atkId rest, [])
   | .combatStep .reaction atkId :: rest =>
     let tp := s.active.getD ⟨0⟩
     let phantasmHit :=
@@ -10818,6 +11148,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       let amount := linkDamageBeforePrevention s link
       if !linkAttackExists s link then
         some (closeWithInvalidAttack s atkId rest)
+      else if !link.additionalAttackRecipients.isEmpty then
+        some (startCombatDamageSequence s link atkId rest)
       else if !link.attackRecipient.all (fun target =>
           validAttackRecipient s link.attacker target (link.attackSource.or link.attack)) then
         some (finishCombatDamage s atkId 0 rest, [])

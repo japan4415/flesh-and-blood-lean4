@@ -328,6 +328,8 @@ def legalFrameActions (s : GameState) : List Action :=
       [⟨.player p, .cancelPlay⟩]
   | .chooseAttackRecipient p _ candidates :: _ =>
     candidates.map (fun recipient => ⟨.player p, recipient.selection⟩) ++ [⟨.player p, .cancelPlay⟩]
+  | .chooseCombatDamageOrder p candidates :: _ | .chooseDefendingRecipient p candidates _ :: _ =>
+    candidates.map (fun recipient => ⟨.player p, recipient.selection⟩)
   | .choosePlayHero p layerId _ modeIdx _ :: _ =>
     ((cardPlayHeroChoices s p layerId modeIdx).map fun hero => ⟨.player p, .pickHeroTarget hero⟩) ++
       [⟨.player p, .cancelPlay⟩]

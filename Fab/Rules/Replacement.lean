@@ -3,6 +3,7 @@ module
 public import Fab.Core.Property
 public import Fab.Core.Ids
 public import Fab.State.Zone
+public import Fab.State.Combat
 public import Fab.Core.Keyword
 public import Fab.Card.IR.Filter
 
@@ -149,6 +150,16 @@ structure PreparedLivingDamage where
   shield : Option CounterKind := none
 deriving DecidableEq, Repr
 
+/-- Per-target damage for one multi-target combat attack pending one shared GSP (CR 7.5.2c). -/
+structure CombatDamageSequence where
+  /-- Targets and damage packets still to be processed, in combat order. -/
+  remaining : List (AttackTarget × Nat)
+  /-- Damage already applied, in the order it was dealt. -/
+  dealt : List (AttackTarget × Nat) := []
+  /-- Whether the damage from this attack can be prevented. -/
+  preventable : Bool := true
+deriving DecidableEq, Repr
+
 /-- Damage to multiple living recipients whose life totals change together (CR 4.5.4a). -/
 structure DamageBatch where
   /-- Player controlling the effect that initiated the batch. -/
@@ -165,6 +176,8 @@ structure DamageBatch where
   livingSettled : List PreparedLivingDamage := []
   /-- Damage kind shared by the hero and permanent recipients. -/
   kind : DamageKind := .arcane
+  /-- Continue the remaining targets of the same attack if this is a combat damage packet. -/
+  combatSequence : Option CombatDamageSequence := none
 deriving DecidableEq, Repr
 
 /-- State threaded through the 4-stage replacement pipeline (CR 6.4-6.5). -/
