@@ -4967,8 +4967,10 @@ def opposingAttackReactionTriggers (s : GameState) (p : PlayerId) (isAttackReact
 
 /-- Record a completed attack reaction payment only on its own active attack link (CR 7.4). -/
 def combatAfterPayment (s : GameState) (p : PlayerId) (isAttackReaction : Bool)
-    (isReactionCard : Bool := false) (isInstantCard : Bool := false) : Option CombatChain :=
-  if !isAttackReaction && !isReactionCard && !isInstantCard then s.combat else
+    (isReactionCard : Bool := false) (isInstantCard : Bool := false)
+    (playedOrActivated : Bool := false) : Option CombatChain :=
+  let reacts := playedOrActivated && s.combat.any (·.step == .reaction)
+  if !isAttackReaction && !isReactionCard && !isInstantCard && !reacts then s.combat else
     s.combat.map fun chain => chain.updateActiveLink fun link =>
       let paid := if isAttackReaction && link.attacker == p then
         { link with attackReactionUsed := true, attackReactionCount := link.attackReactionCount + 1 }
@@ -4976,8 +4978,28 @@ def combatAfterPayment (s : GameState) (p : PlayerId) (isAttackReaction : Bool)
       let paid := if isReactionCard then
         { paid with reactionCardPlayers := insertUnique p paid.reactionCardPlayers }
       else paid
+      let paid := if reacts then
+        { paid with reactionStepAnnouncements := insertUnique p paid.reactionStepAnnouncements }
+      else paid
       if isInstantCard then { paid with instantCardPlayers := insertUnique p paid.instantCardPlayers }
       else paid
+
+/-- Record cards played while an attack is queued or on the current chain link. -/
+def recordChainLinkCardSupertypes (s : GameState) (p : PlayerId) (tags : List Supertype)
+    (recordCard : Bool) : GameState :=
+  let recordCard := recordCard && !tags.isEmpty
+  let add := fun earlier => tags.foldl (fun seen tag => insertUnique (p, tag) seen) earlier
+  let attack := if recordCard then (s.zone .stack).find? (isAttackLayer s) else none
+  let updatedLayer := attack.bind fun id =>
+    (s.layerMeta.get? id.n).map fun info =>
+      let updated := { info with attackLayerCardSupertypes := add info.attackLayerCardSupertypes }
+      s.layerMeta.insert id.n updated
+  { s with
+    layerMeta := updatedLayer.getD s.layerMeta
+    combat := if recordCard && attack.isNone then
+        s.combat.map fun chain => chain.updateActiveLink fun link =>
+          { link with playedCardSupertypes := add link.playedCardSupertypes }
+      else s.combat }
 
 /-- Bind prepared supertypes and base power to the exact layer that consumes them (CR 5.1.10). -/
 def bindNextPlayedCardCharacteristics (s : GameState) (p : PlayerId) (layer : ObjId) :
@@ -5027,6 +5049,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     | _ => none
   let isAction := proxySource.isSome || card.any (fun c => c.front.hasType .action)
   let isAttack := proxySource.isSome || card.any (fun c => c.front.hasSubtype .attack)
+  let s := recordChainLinkCardSupertypes s p tags (isCard && !isAttack)
   let hasBoostGoAgain := boostPaid.getD false && layerCanGainGoAgain s layerId p
   let nonAttack := card.any (fun c => c.front.hasType .action && !c.front.hasSubtype .attack)
   let actionTags := (proxySource.bind s.characteristics).map (·.supertypes) |>.getD tags
@@ -5206,7 +5229,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
   let color := (s.obj? layerId).bind fun obj =>
     if obj.kind.isCard then (s.objectFace? layerId).bind (·.color) else none
   { s with
-    combat := combatAfterPayment s p attackReaction reaction instant
+    combat := combatAfterPayment s p attackReaction reaction instant isCard
     activeEffects := effects
     pendingTriggers := queued.pendingTriggers
     delayedTriggers := waiting
@@ -5657,6 +5680,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
   | none => true
   | some .weaponHitThisTurn => hasWeaponHitThisTurn s p
   | some condition@(.chainHitsAtLeast _) => evalCondition s p source false condition
+  | some .announcedInCurrentReactionStep => evalCondition s p source false .announcedInCurrentReactionStep
   | some .tookDamageThisTurn => s.tookDamage p
   | some .involvedInPhysicalDamageThisTurn => s.physicalDamageParticipantsThisTurn.contains p
   | some .sourceAttacking => s.isSourceAttacking source
@@ -6399,7 +6423,7 @@ def finalizePaidActivation (s paidSource paid : GameState) (p : PlayerId) (layer
       let fromNextAction := queued.activeEffects.any consumesGoAgain && layerCanGainGoAgain queued layerId p
       let remaining := queued.activeEffects.filter (fun effect => !consumesGoAgain effect)
       { queued with
-        combat := combatAfterPayment queued p payment.isAttackReaction
+        combat := combatAfterPayment queued p payment.isAttackReaction (playedOrActivated := true)
         activatedThisTurn := uses
         activeEffects := if payment.isAction then effectsAfterPayingAction remaining p else remaining
         layerMeta := queued.layerMeta.insert layerId.n {

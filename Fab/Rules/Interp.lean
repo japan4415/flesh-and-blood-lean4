@@ -610,6 +610,10 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       count + link.flickedDaggerHits.length + (if link.hit then 1 else 0)) 0)
   | .controlledChainLinksGe supertype minimum => decide (minimum ≤ s.controlledChainLinkCount ctrl supertype)
   | .controlledAttacksGe minimum => decide (minimum ≤ s.attacksThisTurn.count ctrl)
+  | .announcedInCurrentReactionStep => s.combat.any fun chain =>
+      chain.step == .reaction && chain.activeLink?.any (·.reactionStepAnnouncements.contains ctrl)
+  | .playedSupertypeOnLink supertype =>
+    (s.combat.bind CombatChain.activeLink?).any (·.playedCardSupertypes.contains (ctrl, supertype))
   | .prevChainLinkNamed name =>
     match s.combat.bind CombatChain.prevLink? with
     | some prev => (s.linkAttackNames prev).contains name
@@ -4358,6 +4362,8 @@ def installSubstituteAttack (s : GameState) (chain : CombatChain) (link : ChainL
     attackReactionCount := link.attackReactionCount
     reactionCardPlayers := link.reactionCardPlayers
     instantCardPlayers := link.instantCardPlayers
+    reactionStepAnnouncements := link.reactionStepAnnouncements
+    playedCardSupertypes := link.playedCardSupertypes
     hitTriggersSuppressed := link.hitTriggersSuppressed
     pendingWagers := link.pendingWagers
     flickedDaggerHits := link.flickedDaggerHits }

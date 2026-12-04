@@ -111,6 +111,8 @@ structure LayerInfo where
   afflictionController : Option PlayerId := none
   /-- Combat link number when payment of this card finished, zero outside combat. -/
   paidChainLink : Nat := 0
+  /-- Card plays made in response to this attack before it became an active link. -/
+  attackLayerCardSupertypes : List (PlayerId × Supertype) := []
   /-- Player who played or activated this layer. -/
   controller : PlayerId
   /-- Whether the controller chose to remove a steam counter as this card enters. -/

@@ -196,6 +196,10 @@ structure ChainLink where
   reactionCardPlayers : List PlayerId := []
   /-- Players who paid for an instant card while this chain link was active. -/
   instantCardPlayers : List PlayerId := []
+  /-- Players who played a card or activated an ability during this link's Reaction Step. -/
+  reactionStepAnnouncements : List PlayerId := []
+  /-- Supertypes of cards played by each player during this exact link. -/
+  playedCardSupertypes : List (PlayerId × Supertype) := []
   /-- Wagers pending for the damage step of this link. -/
   pendingWagers : List PendingWager := []
   /-- Whether this attack card was played using Rune Gate (CR 8.3.27a). -/
