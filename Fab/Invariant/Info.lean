@@ -885,7 +885,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
       have hface : s1.objectFace? = s2.objectFace? := funext (fun current => (h.cardDef_face current).2)
       simp only [GameState.firstAttackGoAgainEffects, GameState.liveAttackNameMatches,
         GameState.losesOwnedNames, h.cardPlaysThisTurn, h.combat, h.installedArenaContents_eq,
-        h.installedStaticModifiers_eq, hpitch, hobj, hface, h.activeEffects]
+        h.installedStaticModifiers_eq, hpitch, hobj, hface, h.activeEffects] <;> rfl
     unfold GameState.arenaCombatEffects
     simp only [hgroup, h.arenaContents_eq, h.combat, h.visibleZones .combatChain rfl,
       h.visibleZones .stack rfl, h.copiableObjectFace_eq, harsenal, hpower, h.activeEffects, haura, hfirst, hincoming, hfirstGoAgain]
