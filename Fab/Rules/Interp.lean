@@ -813,6 +813,10 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
         chain.links.any fun link => link.attack == some id && link.attacker == ctrl && link.turnAttackOrdinal == ordinal
     | _ => false
   | .targetAttackHasGoAgain _ => false
+  | .targetAttackAttacksMarkedHero (.declared id) =>
+    (s.zone .combatChain).contains id && s.combat.any fun chain =>
+      chain.links.any (fun link => link.attack == some id && link.targetsHero && isPlayerMarked s link.defender)
+  | .targetAttackAttacksMarkedHero _ => false
   | .sourceNotHitThisTurn => !s.weaponHitsThisTurn.contains src
   | .chargedThisTurn => s.chargedThisTurn.contains ctrl
   | .chargedColorForPlay color => s.chargedColorForCard src == some color
@@ -6899,6 +6903,15 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let (created, events) := createCards ready ctrl recipient src card destination copies
       (created, events, [])
     else (s, [], [])
+  | .transform (.copyAttackFace target banishedCard) =>
+    let selectedCopy : Option ContinuousEffect := do
+      let attack ← evalObjRef src target
+      let copied ← banishedCard.bind s.printedObjectFace?
+      if !s.isSourceAttacking attack then none else
+        some { id := s.nextTimestamp, source := attack, controller := ctrl, target := .obj attack
+               op := .copyFace copied, duration := .whileSourceInArena, timestamp := ⟨s.nextTimestamp⟩ }
+    let copies := selectedCopy.toList
+    ({ s with activeEffects := s.activeEffects ++ copies, nextTimestamp := s.nextTimestamp + copies.length }, [], [])
   | .transform (.chooseTokens filter result count) =>
     if count == 0 then (s, [], []) else
       let candidates := transformationChoices s ctrl filter
@@ -10420,6 +10433,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | transform effect =>
     cases effect with
+    | copyAttackFace _ _ => exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+        GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     | chooseTokens _ _ _ =>
       unfold execPrim
       dsimp only
@@ -12093,6 +12108,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | copyFirstDestroyedDiseasesThisTurn => exact ⟨rfl, rfl, id⟩
   | transform effect =>
     cases effect with
+    | copyAttackFace _ _ => exact ⟨rfl, rfl, id⟩
     | chooseTokens _ _ _ =>
       unfold execPrim
       dsimp only

@@ -1408,8 +1408,20 @@ def HNT_254_R : CardDef :=
     (.nonAttackCardsPlayedThisTurn .controller) (some 3))
   { WTR.draftCard HNT_254_R_meta [.triggered .onAttack false none none { body }] with status := .full }
 
+/-- Take Up the Mantle strengthens stealth and can copy a banished attack against a marked hero. -/
+def HNT_014_Y : CardDef :=
+  let stealth := { CardFilter.attackAction with keywords := [.stealth] }
+  let boost (power : Int) := Effect.grant (.obj (.slot 0)) (.addPower (.const power)) .thisChainLink
+  let assumeFace := Effect.prim (.transform (.copyAttackFace (.slot 0)))
+  let banish := Effect.banishChosen .controller .graveyard true .any assumeFace .nop (eligible := stealth)
+  { WTR.draftCard HNT_014_Y_meta [] (some {
+      targets := [{ kind := .attackOnChainOrQueue, filter := stealth }]
+      body := .ifThen (.targetAttackAttacksMarkedHero (.slot 0)) (.seqL [boost 3, banish]) (boost 2) }) with
+    status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  HNT_014_Y,
   HNT_057_R,
   HNT_030_R, HNT_031_R,
   HNT_056,

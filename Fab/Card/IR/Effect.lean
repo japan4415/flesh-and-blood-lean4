@@ -1221,6 +1221,8 @@ inductive Transformation where
   | invocation (filter : CardFilter) (target : ObjRef)
   /-- Flip a controlled Figment to its back face without changing its identity. -/
   | awaken (target : ObjRef)
+  /-- Copy the printed face of the card banished by the enclosing choice onto this attack. -/
+  | copyAttackFace (target : ObjRef) (banishedCard : Option ObjId := none)
 deriving DecidableEq, Repr
 
 /-- A continuous bonus for a specifically chosen banished card. -/

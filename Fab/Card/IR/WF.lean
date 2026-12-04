@@ -58,7 +58,8 @@ def Condition.wfBool (numSlots : Nat) : Condition → Bool
   | .zoneEmpty p _ => p.wfBool numSlots
   | .handCountLess first second => first.wfBool numSlots && second.wfBool numSlots
   | .targetWeaponCounterGe _ _ | .targetAttackDefendedBy _ => decide (0 < numSlots)
-  | .targetAttackOrdinal attack _ | .targetAttackHasGoAgain attack => attack.wfBool numSlots []
+  | .targetAttackOrdinal attack _ | .targetAttackHasGoAgain attack | .targetAttackAttacksMarkedHero attack =>
+    attack.wfBool numSlots []
   | .and_ a b => a.wfBool numSlots && b.wfBool numSlots
   | .or_ a b => a.wfBool numSlots && b.wfBool numSlots
   | .not_ c => c.wfBool numSlots
@@ -312,7 +313,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .optValue p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .openBoosters _ => true
   | .transform (.chooseTokens _ _ _) | .copyFirstDestroyedDiseasesThisTurn => true
-  | .transform (.selectedToken _ _ _ _) => false
+  | .transform (.selectedToken _ _ _ _) | .transform (.copyAttackFace _ (some _)) => false
+  | .transform (.copyAttackFace target none) => target.wfBool numSlots env
   | .transform (.invocation _ target) | .transform (.targetedToken _ _ target _)
   | .transform (.awaken target) => target.wfBool numSlots env
   | .createToken p _ _ _ _

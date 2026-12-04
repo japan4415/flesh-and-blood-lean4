@@ -2105,6 +2105,8 @@ def bindCombatCardTargets (targets : List (Option ObjId)) (attackSlots : List Bo
     bindPublicCardRef targets index fun ref => .prim (.transform (.invocation filter ref))
   | .prim (.transform (.awaken (.slot index))) =>
     bindPublicCardRef targets index fun ref => .prim (.transform (.awaken ref))
+  | .prim (.transform (.copyAttackFace (.slot index) face)) =>
+    bindPublicCardRef targets index fun ref => .prim (.transform (.copyAttackFace ref face))
   | .prim (.equipmentOperation (.destroyEvoMaterial (.gainLowCostItem previous (.slot index)) material)) =>
     bindPublicCardRef targets index fun ref =>
       .prim (.equipmentOperation (.destroyEvoMaterial (.gainLowCostItem previous ref) material))
@@ -2122,6 +2124,13 @@ def bindCombatCardTargets (targets : List (Option ObjId)) (attackSlots : List Bo
   | .ifThen (.targetAttackOrdinal (.slot index) ordinal) result otherwise =>
     bindPublicCardRef targets index fun ref =>
       .ifThen (.targetAttackOrdinal ref ordinal) (bindCombatCardTargets targets attackSlots result)
+        (bindCombatCardTargets targets attackSlots otherwise)
+  | .banishChosen player zone optional classify result otherwise eligible excluded =>
+    .banishChosen player zone optional classify (bindCombatCardTargets targets attackSlots result)
+      (bindCombatCardTargets targets attackSlots otherwise) eligible excluded
+  | .ifThen (.targetAttackAttacksMarkedHero (.slot index)) result otherwise =>
+    bindPublicCardRef targets index fun ref =>
+      .ifThen (.targetAttackAttacksMarkedHero ref) (bindCombatCardTargets targets attackSlots result)
         (bindCombatCardTargets targets attackSlots otherwise)
   | .ifThen (.targetAttackHasGoAgain (.slot index)) result otherwise =>
     bindPublicCardRef targets index fun ref =>
@@ -7592,21 +7601,23 @@ def finishRepeatedChargePayment (s : GameState) (p : PlayerId) (layer : ObjId) (
 mutual
 
 /-- Resolve comparisons against the card this choice actually banished. -/
-def Effect.bindChosenBanishFace (face : Option CardFace) : Effect → Effect
+def Effect.bindChosenBanishFace (face : Option CardFace) (banished : Option ObjId) : Effect → Effect
   | .ifThen (.chosenBanishMatches filter) yes no =>
-    if face.any (cardFaceMatches filter) then yes.bindChosenBanishFace face
-    else no.bindChosenBanishFace face
+    if face.any (cardFaceMatches filter) then yes.bindChosenBanishFace face banished
+    else no.bindChosenBanishFace face banished
   | .ifThen condition yes no =>
-    .ifThen condition (yes.bindChosenBanishFace face) (no.bindChosenBanishFace face)
+    .ifThen condition (yes.bindChosenBanishFace face banished) (no.bindChosenBanishFace face banished)
   | .prim (.banishedCardEffect (.searchDeckForSameName duration none)) =>
     .prim (.banishedCardEffect (.searchDeckForSameName duration (face.map CardFace.names)))
-  | .seq effects => .seq (effects.bindChosenBanishFace face)
+  | .prim (.transform (.copyAttackFace target none)) =>
+    .prim (.transform (.copyAttackFace target banished))
+  | .seq effects => .seq (effects.bindChosenBanishFace face banished)
   | other => other
 
 /-- Resolve the comparisons independently in each instruction of the sequence. -/
-def EffectList.bindChosenBanishFace (face : Option CardFace) : EffectList → EffectList
+def EffectList.bindChosenBanishFace (face : Option CardFace) (banished : Option ObjId) : EffectList → EffectList
   | .nil => .nil
-  | .cons body rest => .cons (body.bindChosenBanishFace face) (rest.bindChosenBanishFace face)
+  | .cons body rest => .cons (body.bindChosenBanishFace face banished) (rest.bindChosenBanishFace face banished)
 
 end
 
@@ -7865,7 +7876,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
       ((entered.characteristics id).map fun live =>
         { printed with name := live.name, splitNames := live.names }).getD printed
     let branch := if face.any (cardFaceMatches plan.classify) then plan.ifMatches else plan.otherwise
-    some (.run plan.controller plan.source plan.fromArsenal plan.env [branch.bindChosenBanishFace face])).toList
+    some (.run plan.controller plan.source plan.fromArsenal plan.env [branch.bindChosenBanishFace face (some id)])).toList
   let crankEntry := (chosenCrankPermanent? s search selected).toList.map fun (player, card, kind) =>
     Frame.run player card false [] [.prim (.putCrankPermanent card player kind)]
   let decomposition := (search.bind (·.decomposing)).toList.flatMap fun plan =>
