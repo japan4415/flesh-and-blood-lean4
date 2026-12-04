@@ -223,7 +223,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .discardHandPrefix _ _ | .watchRandomDiscardsForReveal _ => true
   | .banishDiscardedThenRevealForDraw _ _ => false
   | .discardChoice p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
-  | .destroyCards p (.allyAtCost target _) => p.wfBool numSlots && target.wfBool numSlots env
+  | .destroyCards p (.allyAtCost target _) | .destroyCards p (.replaceFromHand target _) =>
+    p.wfBool numSlots && target.wfBool numSlots env
   | .destroyCards p (.chooseHeroes _ _ selected) => p.wfBool numSlots && selected.isEmpty
   | .destroyCards p (.eachHeroDestroys _ count) => p.wfBool numSlots && count.wfBool numSlots env hasX
   | .destroyCards p (.repeatAuraDestruction limit _) => p.wfBool numSlots && limit.wfBool numSlots env hasX

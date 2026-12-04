@@ -1369,6 +1369,8 @@ inductive CardDestruction where
   | permanents (filter : CardFilter)
   /-- Destroy a declared Ally and create tokens for its controller based on its current cost. -/
   | allyAtCost (target : ObjRef) (token : CardId)
+  /-- Destroy the target, then the player may put a matching card of no greater cost from hand into the arena. -/
+  | replaceFromHand (target : ObjRef) (filter : CardFilter)
   /-- Optionally choose and destroy a frozen arsenal card or non-hero permanent. -/
   | frozenArsenalOrPermanent
   /-- Put defense penalties on one chosen equipment, destroying it at zero defense. -/
