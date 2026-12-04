@@ -1060,6 +1060,8 @@ inductive DeckTopRevealEffect where
   | compareAttackPower (p : PlayerRef) (bonus : Int) (attackPower : Option Nat := none)
   /-- Reveal the top card for a defense bonus, bottoming it when it misses the filter. -/
   | grantDefenseOrBottom (filter : CardFilter) (amount : Nat)
+  /-- Reveal the top card; a match defends the specified link and requires a discard. -/
+  | defendMatchingAndDiscard (filter : CardFilter) (link : Option LinkId := none)
   /-- Reveal one card and move it to the bottom unless it matches `keep`. -/
   | keepOrBottom (p : PlayerRef) (keep : CardFilter)
   /-- Reveal a top card, leave a match on top, and put other revealed cards on the bottom. -/
@@ -2927,6 +2929,8 @@ inductive ContinuousMod where
   | firstAttackWithKeywordGoAgain (keyword : KeywordInst) (controllerOnly : Bool := true)
   /-- The affected card goes to the bottom of its owner's deck instead of a graveyard. -/
   | putOnDeckBottomInsteadOfGraveyard
+  /-- Replace placement on top of any deck with placement on the bottom. -/
+  | putOnDeckBottomInsteadOfTop
   /-- Remove the source from the game instead of moving it to a graveyard. -/
   | removeSelfInsteadOfGraveyard
   /-- Destroy this source to reduce an opponent's draw during the controller's action phase. -/

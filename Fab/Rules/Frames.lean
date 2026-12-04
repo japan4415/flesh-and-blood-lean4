@@ -5293,6 +5293,9 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
             Effect.prim (.dealDamage kind (.seated attack.attacker) amount)
           | _ => effect
         ({ trigger with effect := .unlessPayResources (.seated attack.attacker) cost reward }, once)
+      | .prim (.revealDeckTop (.defendMatchingAndDiscard filter none)), some attack =>
+        let effect := Effect.prim (.revealDeckTop (.defendMatchingAndDiscard filter (some attack.linkId)))
+        ({ trigger with effect }, once)
       | .prim (.revealDeckTop (.grantCombatStats .attackingHero filter power defense)), some attack =>
         let effect := Effect.prim (.revealDeckTop (.grantCombatStats (.seated attack.attacker) filter power defense))
         ({ trigger with effect }, once)
@@ -7922,7 +7925,8 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
           | .player owner .deck => owner
           | _ => p
         let effects := if choice.reorderSelectedOnTop then
-          selected.map fun id => Effect.prim (.putChosenDeckCardOnTop (.seated owner) id)
+          let order := if deckTopMovesToBottom entered then selected.reverse else selected
+          order.map fun id => Effect.prim (.putChosenDeckCardOnTop (.seated owner) id)
         else [.prim (.reorderDeckPrefix (.seated owner) selected.reverse)]
         [.run p ⟨0⟩ false [] effects]
       else match choice.sameNameDeck with
@@ -8165,8 +8169,12 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
 /-- A selected card joins the active link only if no rule forbids that defense (CR 7.0.5b). -/
 def allowedShuffleMovers (s : GameState) (player : PlayerId) (search : Option DeckSearchChoice)
     (selected : List ObjId) : List ObjId :=
-  let movers := if (chosenCrankPermanent? s search selected).isSome then []
-    else shuffleSelectionMovers search selected
+  let movers := if (chosenCrankPermanent? s search selected).isSome then [] else
+    let order := shuffleSelectionMovers search selected
+    let destination := (search.map (·.destination)).getD (.player player .deck)
+    let redirected := shuffleSelectionPosition search == .top &&
+      deckInsertionPosition s destination .top == .bottom
+    if redirected && search.any (·.topSelection.isSome) then order.reverse else order
   if !search.any (fun choice => choice.destination == .combatChain) then movers else
     let forced := search.any (·.defendingPlayer.isSome)
     let defender := (search.bind (·.defendingPlayer)).getD player
@@ -8345,7 +8353,7 @@ def paySelectedHandCardCost (s : GameState) (p : PlayerId) (layerId id : ObjId)
       pending := .playPayCost p layerId false none assets :: rest }, [])
   | .putOnDeck position arsenalCost =>
     let deck := Zone.player p .deck
-    match moveObj s id deck position false with
+    match moveObj s id deck (deckInsertionPosition s deck position) false with
     | some (moved, newId) =>
       let recorded := recordTopDeckAdditionalCost moved p layerId arsenalCost
       some (finishPaidPlay recorded p layerId fromArsenal modeIdx rest,
@@ -9088,7 +9096,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
     else none
   | .chooseHandToDeck p pos :: rest, .player q, .handToDeckPick id =>
     if p = q ∧ id ∈ s.zone (.player p .hand) then
-      match moveObj s id (.player p .deck) pos.toPos false with
+      let deck := Zone.player p .deck
+      match moveObj s id deck (deckInsertionPosition s deck pos.toPos) false with
       | none => none
       | some (s1, id') =>
         some ({ s1 with pending := rest }, [.moved id id' (.player p .hand) (.player p .deck)])
@@ -9153,6 +9162,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
     if q = p ∧ selection.all others.contains = true then
       let chosen := selection.getD cardId
       let todo := (cardId :: others).erase chosen
+      let putOnTop := putOnTop && !deckTopMovesToBottom s
       let top := topCount + if putOnTop then 1 else 0
       let bottom := bottomCount + if putOnTop then 0 else 1
       let pending := match todo with
@@ -9605,19 +9615,25 @@ def placeEquipmentDefender (s : GameState) (source : ObjId) (origin : Zone) :
     let (moved, id) ← moveObj s source .combatChain .top false
     return (moved, id, [.moved source id origin .combatChain])
 
-/-- Move the defender designation, retain its original equipment slot, and fire defense triggers. -/
-def recordEquipmentDefense (s : GameState) (source defender : ObjId) (chain : CombatChain)
+/-- Add a defender by effect, retain its equipment slot when applicable, and fire defense triggers. -/
+def recordEffectDefense (s : GameState) (source defender : ObjId) (chain : CombatChain)
     (link : ChainLink) (origin : Zone) (controller : PlayerId) : GameState :=
   let isAction := (s.characteristics defender).any (·.types.contains .action)
   let older := chain.links.tail
   let slot := if origin == .combatChain then
     older.findSome? fun prior =>
       (prior.defendingEquipmentOrigins.find? (·.1 == source)).map Prod.snd
-    else some origin
+    else if (s.characteristics defender).any (·.types.contains .equipment) then some origin else none
   let previous := older.map fun prior =>
     if prior.defending.contains source then prior.removeDefender source isAction else prior
   let defended := link.addDefender defender false isAction slot
-  let onChain := { s with combat := some { chain with links := defended :: previous } }
+  let defended := if chain.step == .attack || chain.step == .defend then
+    { defended with earlierDefenders := link.earlierDefenders ++ [defender] } else defended
+  let actionDefenders := if matchesPublicCombatCard s .attackAction defender then
+    insertUnique controller s.attackCardDefendersThisTurn else s.attackCardDefendersThisTurn
+  let onChain := { s with
+    combat := some { chain with links := defended :: previous }
+    attackCardDefendersThisTurn := actionDefenders }
   let effects := nextDefendGroupEffects onChain controller [defender] (nextDefendEffects onChain controller defender)
   let ready := { onChain with activeEffects := effects }
   queueCardTriggers ready (defendingCardTriggers ready controller defender false ++ attackDefendedTriggers ready [defender])
@@ -9637,8 +9653,36 @@ def runResolvedEffectStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromA
         | none => ({ s with pending := next }, [])
         | some (moved, id, events) =>
           let defender := ((moved.characteristics id).map (·.controller)).getD ctrl
-          let defended := recordEquipmentDefense moved src id chain link origin defender
+          let defended := recordEffectDefense moved src id chain link origin defender
           ({ defended with pending := next }, events)
+  | .prim (.revealDeckTop (.defendMatchingAndDiscard filter requested)) :: more =>
+    let next := .run ctrl src fromArsenal env more :: rest
+    match revealedDeckTop s ctrl with
+    | none => ({ s with pending := next }, [])
+    | some (top, card) =>
+      let reveal := Event.revealed ctrl top card.id
+      if !(s.revealedObjectFace? top).any (cardFaceMatches filter) then
+        ({ s with pending := next }, [reveal])
+      else
+        let discard := Effect.prim (.discardChoice .controller .any (.const 1))
+        let after := Frame.run ctrl src fromArsenal env (discard :: more) :: rest
+        let origin := Zone.player ctrl .deck
+        let plan : Option (CombatChain × ChainLink) := do
+          let chain ← s.combat
+          let link ← chain.activeLink?
+          let choice : DeckSearchChoice := {
+            destination := .combatChain, defendingSource := some .deck,
+            reveal := false, mayFail := false, searchesDeck := false, shuffleAfter := false }
+          if requested != some link.linkId || !(allowedShuffleMovers s ctrl (some choice) [top]).contains top then none
+          else some (chain, link)
+        match plan with
+        | none => ({ s with pending := after }, [reveal])
+        | some (chain, link) =>
+          match placeEquipmentDefender s top origin with
+          | none => ({ s with pending := after }, [reveal])
+          | some (moved, defender, events) =>
+            let defended := recordEffectDefense moved top defender chain link origin ctrl
+            ({ defended with pending := after }, reveal :: events)
   | _ => interpRunStep s ctrl src fromArsenal env todo rest
 
 /-- Setting aside a starting graveyard card is part of setup, before game triggers can fire. -/

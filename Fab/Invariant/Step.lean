@@ -1022,7 +1022,7 @@ private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   | putOnDeck position arsenalCost =>
     unfold paySelectedHandCardCost at h
-    cases hm : moveObj s id (.player p .deck) position false with
+    cases hm : moveObj s id (.player p .deck) (deckInsertionPosition s (.player p .deck) position) false with
     | none => simp [hm] at h
     | some outcome =>
       rcases outcome with ⟨moved, newId⟩
@@ -1579,7 +1579,8 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
       split at h
       · rename_i hz
         simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-        have hp := optDeckOrder_perm (s.zone (.player p .deck)) topCount (selection.getD cardId) putOnTop
+        have hp := optDeckOrder_perm (s.zone (.player p .deck)) topCount (selection.getD cardId)
+          (putOnTop && !deckTopMovesToBottom s)
         have hperm := GameState.physIds_reorder hz hp
         exact ⟨GameState.WF.congr (GameState.wf_reorder hwf hz hp) rfl rfl rfl rfl,
                GameState.OwnerOk.congr (GameState.ownerOk_reorder hok hp) rfl rfl,
@@ -2036,6 +2037,17 @@ private theorem runResolvedEffectStep_preserves {s : GameState}
         · rename_i hplace
           have hp := placeEquipmentDefender_preserves hwf hok hrb hplace
           exact hp.trans (sameBoard_preserves hp.wf hp.ownerOk hp.rollbackOk rfl rfl rfl rfl rfl)
+  · split
+    · exact pending_preserves hwf hok hrb _
+    · split
+      · exact pending_preserves hwf hok hrb _
+      · split
+        · exact pending_preserves hwf hok hrb _
+        · split
+          · exact pending_preserves hwf hok hrb _
+          · rename_i hplace
+            have hp := placeEquipmentDefender_preserves hwf hok hrb hplace
+            exact hp.trans (sameBoard_preserves hp.wf hp.ownerOk hp.rollbackOk rfl rfl rfl rfl rfl)
   · exact interpret
 
 private theorem runEffectWithTriggers_preserves {s : GameState}
@@ -3558,7 +3570,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
             dsimp only
             let origin := (HandCardCost.putOnDeck position arsenalCost).zoneKind
             have hq : q.n < s.playerCount := player_lt_of_mem_zone hwf hmem
-            have hm : (moveObj s id (.player q .deck) position false).isSome = true := by
+            have hm : (moveObj s id (.player q .deck) (deckInsertionPosition s (.player q .deck) position) false).isSome = true := by
               apply moveObj_isSome hwf (Zone.valid_player hq origin) hmem
               intro o ho
               have hnona : origin.isArena = false := by cases arsenalCost <;> rfl
@@ -3569,7 +3581,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
               exact ⟨Zone.valid_player hq .deck, by
                 intro heq
                 cases arsenalCost <;> simp [origin, HandCardCost.zoneKind] at heq⟩
-            cases heq : moveObj s id (.player q .deck) position false with
+            cases heq : moveObj s id (.player q .deck) (deckInsertionPosition s (.player q .deck) position) false with
             | none => simp [heq] at hm
             | some pair => cases pair; rfl
           | charge =>
@@ -3671,7 +3683,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
             exact ⟨Zone.valid_player hq .deck, by intro heq; cases heq⟩
           split
           · rename_i hm'
-            have hsome := hm pos.toPos
+            have hsome := hm (deckInsertionPosition s (.player q .deck) pos.toPos)
             rw [hm'] at hsome
             simp at hsome
           · rfl

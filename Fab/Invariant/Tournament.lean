@@ -1405,6 +1405,17 @@ private theorem runResolvedEffectStep_ttr (s : GameState) (ctrl : PlayerId) (src
         · rename_i hplace
           obtain ⟨ht, htn, hr⟩ := placeEquipmentDefender_fields hplace
           exact ⟨ht, htn, fun ongoing => hr.symm.trans ongoing⟩
+  · split
+    · exact ⟨rfl, rfl, id⟩
+    · split
+      · exact ⟨rfl, rfl, id⟩
+      · split
+        · exact ⟨rfl, rfl, id⟩
+        · split
+          · exact ⟨rfl, rfl, id⟩
+          · rename_i hplace
+            obtain ⟨ht, htn, hr⟩ := placeEquipmentDefender_fields hplace
+            exact ⟨ht, htn, fun ongoing => hr.symm.trans ongoing⟩
   · exact interpRunStep_ttr s ctrl src fa env todo rest
 
 set_option maxHeartbeats 1000000 in
@@ -1994,7 +2005,7 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
     exact ⟨rfl, rfl, rfl⟩
   | putOnDeck position arsenalCost =>
     unfold paySelectedHandCardCost at h
-    cases hm : moveObj s id (.player p .deck) position false with
+    cases hm : moveObj s id (.player p .deck) (deckInsertionPosition s (.player p .deck) position) false with
     | none => simp [hm] at h
     | some outcome =>
       rcases outcome with ⟨moved, newId⟩
