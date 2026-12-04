@@ -50,7 +50,7 @@ def Zone.isCountOnlyFor (p : PlayerId) : Zone → Bool
 def deckSearchVisible (p : PlayerId) (s : GameState) (z : Zone) : Bool :=
   match s.pending with
   | .chooseShuffleCards q _ _ _ _ (some choice) :: _ =>
-    choice.searchesDeck && p == q && z == .player q .deck
+    choice.searchesDeck && p == q && z == .player (choice.shuffleDeckOwner.getD q) .deck
   | _ => false
 
 /-- Project one zone `z` into observer `p`'s `VisibleZone` (CR 3.0). -/
@@ -320,6 +320,9 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   /-- The public base faces observed when Replication copied their abilities. -/
   replicatedChainFaces : ∀ id : Nat,
     (s1.layerMeta.get? id).map (·.replicatedChainFaces) = (s2.layerMeta.get? id).map (·.replicatedChainFaces)
+  /-- The public ordered modes of each announced card agree. -/
+  declaredPlayModes : ∀ id : Nat,
+    (s1.layerMeta.get? id).map (·.orderedPlayModes) = (s2.layerMeta.get? id).map (·.orderedPlayModes)
   /-- Same combined-power requirement for each declared layer. -/
   optionalPowerRevealForPlay : s1.optionalPowerRevealForPlay = s2.optionalPowerRevealForPlay
   /-- The choice to reserve a hand card on top of the deck agrees. -/
@@ -500,6 +503,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   extraBowActivationsUsed : s1.extraBowActivationsUsed = s2.extraBowActivationsUsed
   /-- Same active continuous effects. -/
   activeEffects : s1.activeEffects = s2.activeEffects
+  /-- Current and previously applied continuous power gain replacements agree. -/
+  continuousPowerGainBonuses : s1.continuousPowerGainBonuses = s2.continuousPowerGainBonuses
   /-- Same pending triggers. -/
   pendingTriggers : s1.pendingTriggers = s2.pendingTriggers
   /-- Hand sizes are public even when the cards in a hand are private. -/
@@ -900,11 +905,16 @@ private theorem HiddenEquiv.countMatchingEquippedCards_eq {p : PlayerId} {s1 s2 
     h.withOwnedHeroClasses_eq, h.withModularSubtype_eq, h.withOwnedBasePropertyLoss_eq,
     h.propertyStaticFace_eq, h.activeEffects, h.heroTargetObject_eq]
 
+private theorem HiddenEquiv.installedStaticModifierEntries_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.installedStaticModifierEntries = s2.installedStaticModifierEntries := by
+  funext source
+  have hobj : s1.obj? source = s2.obj? source := by simp only [GameState.obj?, h.objects]
+  simp only [GameState.installedStaticModifierEntries, hobj, (h.cardDef_face source).2, h.activeEffects]
+
 private theorem HiddenEquiv.installedStaticModifiers_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.installedStaticModifiers = s2.installedStaticModifiers := by
   funext source
-  have hobj : s1.obj? source = s2.obj? source := by simp only [GameState.obj?, h.objects]
-  simp only [GameState.installedStaticModifiers, hobj, (h.cardDef_face source).2, h.activeEffects]
+  simp only [GameState.installedStaticModifiers, h.installedStaticModifierEntries_eq]
 
 private theorem HiddenEquiv.ownedCardGoAgainDenied_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (id : ObjId) : s1.ownedCardGoAgainDenied id = s2.ownedCardGoAgainDenied id := by
@@ -926,9 +936,9 @@ private theorem HiddenEquiv.otherAttackBasePowerEffects_eq {p : PlayerId} {s1 s2
 
 set_option maxHeartbeats 600000 in
 private theorem HiddenEquiv.characteristicsBeforeAttackKeywordDenial_eq {p : PlayerId} {s1 s2 : GameState}
-    (h : HiddenEquiv p s1 s2) (id : ObjId) (proxyEffects : List ContinuousEffect) :
-    s1.characteristicsBeforeAttackKeywordDenial id proxyEffects =
-      s2.characteristicsBeforeAttackKeywordDenial id proxyEffects := by
+    (h : HiddenEquiv p s1 s2) (id : ObjId) (proxyEffects : List ContinuousEffect) (attack : Option ObjId) :
+    s1.characteristicsBeforeAttackKeywordDenial id proxyEffects attack =
+      s2.characteristicsBeforeAttackKeywordDenial id proxyEffects attack := by
   have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
   have hsource := h.arenaCombatSourceEffects_eq
   have hpower : s1.defendingAgainstPowerEffects id = s2.defendingAgainstPowerEffects id := by
@@ -1135,7 +1145,8 @@ private theorem HiddenEquiv.characteristicsBeforeAttackKeywordDenial_eq {p : Pla
     h.suppressesOwnedNonEquipmentAbilities_eq,
     h.withOwnedBasePropertyLoss_eq, h.withModularSubtype_eq, h.visibleZones .stack rfl, hownedEffects,
     h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hdamageSource, hlost, hchainSupertypes,
-    h.otherAttackBasePowerEffects_eq id, h.ownedCardGoAgainDenied_eq id, hgoAgain, h.config, h.losesOwnedNames_eq]
+    h.otherAttackBasePowerEffects_eq id, h.ownedCardGoAgainDenied_eq id, hgoAgain, h.config, h.losesOwnedNames_eq,
+    h.continuousPowerGainBonuses]
 
 private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (id : ObjId) :
@@ -1620,7 +1631,7 @@ private theorem HiddenEquiv.canPlayColor_eq {p : PlayerId} {s1 s2 : GameState}
 theorem HiddenEquiv.canPickCardMode_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (player : PlayerId) (layerId : ObjId) (idx : Nat) :
     canPickCardMode s1 player layerId idx = canPickCardMode s2 player layerId idx := by
-  simp only [canPickCardMode, (h.cardDef_face layerId).1, h.hasRequiredAttackTarget_eq,
+  simp only [canPickCardMode, h.declaredPlayModes, (h.cardDef_face layerId).1, h.hasRequiredAttackTarget_eq,
     cardModeColorAllowed, h.canPlayColor_eq, GameState.playedOtherColorThisTurn, h.cardColorsPlayedThisTurn,
     cardModeHasObjectTargets, modeChainLinkCountAllowed, h.controlledChainLinkCount_eq, h.cardPlayObjectChoices_eq, h.declaredPlayCostObjectCount]
 
@@ -2231,8 +2242,9 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have hhero : s1.zone (.player p .hero) = s2.zone (.player p .hero) := h.visibleZones _ rfl
     have htokens (token : CardId) :
         tokenCreationCount s1 p token 1 (some p) = tokenCreationCount s2 p token 1 (some p) := by
-      simp only [tokenCreationCount, GameState.hasArenaStaticModifier, h.arenaContents_eq,
-        h.installedStaticModifiers_eq, h.installedArenaContents_eq,
+      simp only [tokenCreationCount, tokenCreationProposal, tokenCreationProposalEntries,
+        GameState.hasArenaStaticModifier, h.arenaContents_eq, h.installedStaticModifiers_eq,
+        h.installedStaticModifierEntries_eq, h.installedArenaContents_eq,
         h.activeEffects, h.cards, hheroZones, hobjects, hfaces,
         h.characteristics_eq, h.publicBanishedSupertypeCount_eq] <;> rfl
     have hcrank (token : CardId) : tokenCanCrank s1 p token = tokenCanCrank s2 p token := by

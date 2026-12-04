@@ -175,6 +175,8 @@ structure CardFilter where
   excludeTypes : List CardType := []
   /-- Exclude objects participating on the active link when selecting permanents for destruction. -/
   notOnActiveCombatLink : Bool := false
+  /-- Accept a Hero or an Ally, without allowing other kinds of living objects. -/
+  heroOrAlly : Bool := false
   /-- Required printed or granted keywords (e.g., Combo). -/
   keywords : List KeywordInst := []
   /-- Require a specialization keyword, regardless of its hero name. -/
@@ -442,6 +444,8 @@ inductive NumExpr where
   | chainHits
   /-- Count attack links that hit on the open combat chain. -/
   | attackHitsOnChain
+  /-- Count wagers already registered for the active attack. -/
+  | activeAttackWagers
   /-- Count hits by weapons of this subtype on the current chain, including flicked daggers. -/
   | weaponHitsOnChain (subtype : Subtype)
   /-- Count the controller's weapon attacks that actually hit this turn. -/

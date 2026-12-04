@@ -1945,10 +1945,60 @@ def PEN_253 : CardDef :=
 def PEN_300 : CardDef :=
   { WTR.draftCard PEN_300_meta [.static_ none .self_ .equalLifeCountsAsHigher] with status := .full }
 
+/-- Glyph Destruction Nodes selects up to one living target for each controlled Sigil Aura. -/
+def PEN_111_Y : CardDef :=
+  { WTR.draftCard PEN_111_Y_meta [] (some {
+      targets := [{ kind := .livingCard false, filter := { heroOrAlly := true }, minCount := 0, maxCount := none }]
+      livingTargetCapByPermanents := some { subtypes := [.aura], nameContains := some "Sigil" }
+      body := .prim (.arcaneDamageToMany (.livingObjects 3)) }) with status := .full }
+
+/-- Lunar Mirage separately copies each qualifying defender that was added to its attack. -/
+def PEN_127_R : CardDef :=
+  let defender := { CardFilter.attackAction with minPower := some 6 }
+  { WTR.draftCard PEN_127_R_meta [
+      .triggered (.onEachDefendingCard defender) false none none {
+        body := .prim (.transform .copyDefendingFace) } ] with status := .full }
+
+/-- Mist Hunter's controller searches the hit Mystic hero's deck and banishes any Inner Chi. -/
+def PEN_143_R : CardDef :=
+  { WTR.draftCard PEN_143_R_meta [
+      .triggered (.onCompleteBanishContract (.matching { color := some .blue })) false none none {
+        body := .prim (.createToken .controller EVR.EVR_195.id 1) },
+      .triggered .onHitHero false none (some (.activeDefenderSupertype (.talent .mystic))) {
+        body := .prim (.searchDeck .defendingHero { nameIn := ["Inner Chi"] } none .banished false none) } ]
+    with status := .full }
+
+/-- Walk in My Shoes boosts its above-base attack and halves the hit hero's attack actions. -/
+def PEN_298_Y : CardDef :=
+  let affected := ModScope.allMatching .defendingHero CardFilter.attackAction
+  { WTR.draftCard PEN_298_Y_meta [
+      .static_ none .self_ (.addPowerAboveBase 1),
+      .triggered .onCrush false none none {
+        body := .seqL [
+          .grant affected .halveBasePowerRoundedUp .untilEndOfNextTurn,
+          .grant affected .halveBaseDefenseRoundedUp .untilEndOfNextTurn ] } ]
+    with status := .full }
+
+/-- Cheating Scoundrel loads one attack's power and Gold wager, then offers to reverse a loss. -/
+def PEN_169_R : CardDef :=
+  let next := ModScope.nextAttack CardFilter.attackAction
+  let gold := Effect.prim (.wager .self_ (.tokens [DYN.DYN_243.id]))
+  { WTR.draftCard PEN_169_R_meta [] (some {
+      body := .seqL [
+        .grant next (.addPower (.const 3)) .thisTurn,
+        .grant next (.grantTrigger .onAttack none gold) .thisTurn,
+        .grant (.player .controller) .replaceNextLostWagerForDiscard .thisTurn ] })
+    with status := .full }
+
+/-- Doubling Season increases each independent positive gain while it is face up in any zone. -/
+def PEN_218_R : CardDef :=
+  { WTR.draftCard PEN_218_R_meta [.static_ none .self_ (.addEachPowerGain 1)] with status := .full }
+
 /-- Logical cards introduced with Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
     PEN_177_Y, PEN_249_R, PEN_252, PEN_275, PEN_276,
+  PEN_111_Y, PEN_127_R, PEN_143_R, PEN_169_R, PEN_218_R, PEN_298_Y,
   PEN_020_R, PEN_032, PEN_034_R, PEN_040_R, PEN_041_Y, PEN_042_B, PEN_058, PEN_083_R, PEN_085_R, PEN_095, PEN_122, PEN_151, PEN_180, PEN_191, PEN_239, PEN_253, PEN_300,
   PEN_015, PEN_017, PEN_021_B, PEN_060, PEN_078, PEN_079, PEN_080, PEN_081, PEN_084_R, PEN_086_B, PEN_141_R, PEN_182_Y, PEN_190_B, PEN_250_R, PEN_251_R, PEN_264_B,
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,

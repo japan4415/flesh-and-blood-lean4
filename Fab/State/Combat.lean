@@ -156,8 +156,14 @@ structure ChainLink where
   powerGains : Nat := 0
   /-- Portion of the sum consisting of gains from the attack itself or Attack Reaction cards. -/
   ownOrReactionPowerGains : Nat := 0
-  /-- Power bonuses and their exclusive limits on non-equipment defenders. -/
-  powerForFewerDefenders : List (Nat × Int × Bool) := []
+  /-- Pending reductions of an incoming positive power gain on this link. -/
+  pendingPowerGainReductions : List Nat := []
+  /-- Applied reductions that follow their original continuous effect on this attack. -/
+  appliedContinuousPowerReductions : List (ContinuousPowerGainKey × Nat) := []
+  /-- Hold uncommitted gains out of combat power while their order is being chosen. -/
+  deferredContinuousPowerGains : List (ContinuousPowerGainKey × Nat) := []
+  /-- Source, defender limit, power, and restriction of each conditional power effect. -/
+  powerForFewerDefenders : List (ContinuousPowerGainKey × Nat × Int × Bool) := []
   /-- Temporary defense `{d}` modifier granted to this chain link. -/
   defenseBonus : Int := 0
   /-- Factor applied to this link's damage to the defending hero before prevention. -/
@@ -172,6 +178,8 @@ structure ChainLink where
   grantedAbilities : List Ability := []
   /-- Conditional power modifiers and whether their original sources are restricted by Snag. -/
   grantedPowerAbilities : List (Ability × Bool) := []
+  /-- The effect identity of each granted conditional power ability on this link. -/
+  grantedPowerAbilityOrigins : List ContinuousPowerGainKey := []
   /-- Defending card and equipment `ObjId`s on `Zone.combatChain` defending this link. -/
   defending : List ObjId := []
   /-- Target defended by each card when an attack has multiple recipients (CR 7.0.5d). -/
@@ -225,6 +233,13 @@ structure ChainLink where
   /-- Whether this attack card was played using Rune Gate (CR 8.3.27a). -/
   runeGated : Bool := false
 deriving DecidableEq, Repr
+
+/-- The effective deduction for both settled and still-proposed power gains. -/
+def ChainLink.continuousPowerReductions (link : ChainLink) : List (ContinuousPowerGainKey × Nat) :=
+  let applied := link.appliedContinuousPowerReductions
+  let deferred := link.deferredContinuousPowerGains
+  applied.map (fun (key, amount) => (key, amount + (deferred.lookup key).getD 0)) ++
+    deferred.filter (fun (key, _) => (applied.lookup key).isNone)
 
 /-- The attacking card is the attack-source when the active attack is a proxy (CR 7.2.2b). -/
 def ChainLink.attackingCard? (link : ChainLink) : Option ObjId :=

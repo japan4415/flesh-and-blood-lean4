@@ -1185,9 +1185,45 @@ def HVY_207_B : CardDef :=
       body := .seqL ([HVY_240.id, TCC.TCC_105.id, TCC.TCC_107.id].map fun id =>
         .prim (.createToken .controller id 1)) } ] with status := .full }
 
+/-- Talk a Big Game awards the declared number of Might tokens for the next qualifying damage. -/
+def HVY_136_B : CardDef :=
+  { WTR.draftCard HVY_136_B_meta [] (some {
+      body := .prim (.heroGroup (.declarePhysicalDamageThreshold TCC.TCC_105.id)) }) with status := .full }
+
+/-- Up the Ante declares ordered wager modes and counts their wagers when resolving its power mode. -/
+def HVY_103_B : CardDef :=
+  let target : TargetSpec := { kind := .anyAttack, filter := { excludeSubtypes := [.ally] } }
+  let wager (label : String) (token : CardId) : ModeSpec :=
+    { label := some label, targets := [target], body := .prim (.wager (.slot 0) (.tokens [token])) }
+  { WTR.draftCard HVY_103_B_meta [] (some {
+      playModesXPlusOne := true
+      modes := [
+        wager "Wager Agility" HVY_240.id, wager "Wager Gold" DYN.DYN_243.id,
+        wager "Wager Vigor" TCC.TCC_107.id,
+        { label := some "Power for wagers", targets := [target]
+          body := .grant (.obj (.slot 0)) (.addPower .activeAttackWagers) .thisChainLink }] })
+    with status := .full }
+
+/-- Ripple Away discards from hand and reduces tokens created by action-card effects.
+General ordering against competing token creation replacements outside wagers remains pending. -/
+def HVY_209_B : CardDef :=
+  { WTR.draftCard HVY_209_B_meta [
+      .activated .instant false {} [{ cost := .discardSelf }] none false {
+        body := .grant (.player .controller) .reduceTokensFromActionEffects .thisTurn } ]
+    with status := .«partial» }
+
+/-- Gauntlets of Iron Will reduces the active attack's next positive power gain.
+Specialized live attack modifiers and ordering of competing continuous replacements remain pending. -/
+def HVY_053 : CardDef :=
+  { WTR.draftCard HVY_053_meta [
+      .triggered .onDefend false none none {
+        body := .grant .self_ (.reduceNextAttackPowerGain 1) .thisChainLink } ]
+    with status := .«partial» }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
   HVY_000,
+  HVY_053, HVY_103_B, HVY_136_B, HVY_209_B,
   HVY_207_B, HVY_047, HVY_048, HVY_061_R, HVY_254, HVY_090, HVY_091, HVY_099,
   HVY_102_Y,
   HVY_012_Y, HVY_059_Y, HVY_105_Y, HVY_208_R, HVY_245, HVY_246_B, HVY_248_B, HVY_249_R, HVY_250_B, HVY_251_R,

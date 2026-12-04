@@ -38,7 +38,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr �
   | .destroyedPermanentGroupsForPlay groups _ => groups.all (fun (_, size) => 0 < size)
   | .varVal v => env.contains v
   | .handCount p | .controlledEquipment p | .equippedCount p _ => p.wfBool numSlots
-  | .chainHits | .attackHitsOnChain | .weaponHitsOnChain _ | .weaponAttackHitsThisTurn
+  | .chainHits | .attackHitsOnChain | .activeAttackWagers | .weaponHitsOnChain _ | .weaponAttackHitsThisTurn
   | .chainBoostCount | .turnBoostCount | .pitchedMatchingCountThisTurn _ | .departedTokenCountThisTurn _
   | .chainLinksWithSupertype _ | .otherMatchingChainCards _ | .controlledCardsNamed _ _ | .clashWinsThisTurn _
   | .ownSoulBanishmentsThisChain => true
@@ -190,6 +190,10 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .heroGroup (.secretNumberDeckSearch _ _ _) => false
   | .heroGroup (.banishHandForPower _ remaining losses selected) =>
     remaining.isNone && losses.isEmpty && selected.isNone
+  | .heroGroup (.settleAttackPowerReplacement ..)
+  | .heroGroup (.settleContinuousAttackPowerReplacement ..) => false
+  | .heroGroup (.declarePhysicalDamageThreshold token number confirmed) =>
+    !token.val.isEmpty && number.isNone && !confirmed
   | .heroGroup _ | .eachHeroCreatesToken _
   | .bottomGraveyardCardForEachOtherHero _ => true
   | .banishAllDefendingCards _ link _ => link.isNone
@@ -355,8 +359,10 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .transform (.chooseTokens _ _ _) | .copyFirstDestroyedDiseasesThisTurn => true
   | .transform (.bindAsEntering _ chosen) => chosen.isNone
   | .transform (.traverse ..) => true
-  | .transform (.selectedToken _ _ _ _) | .transform (.copyAttackFace _ (some _)) => false
+  | .transform (.selectedToken _ _ _ _) | .transform (.copyAttackFace _ (some _))
+  | .transform (.collectTokenMaterials ..) => false
   | .transform (.copyPermanentAsToken _ selected cranked) => selected.isNone && cranked.isNone
+  | .transform (.copyDefendingFace layer) => layer.isNone
   | .transform (.copyAttackFace target none) => target.wfBool numSlots env
   | .transform (.construct requirements) =>
     !requirements.isEmpty && requirements.all (fun (_, count) => decide (0 < count))
@@ -377,7 +383,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .attackHitReward .restrictNextTurnAttacks | .attackHitReward .destroyHitAlly => true
   | .createCard p _ count _ => p.wfBool numSlots && count.wfBool numSlots env hasX
   | .createDistinctTokenCopies source target _ => source.wfBool numSlots && target.wfBool numSlots
-  | .finishTokenEntry _ _ _ _ _ _ _ => false
+  | .finishTokenEntry .. => false
   | .declareCardCrank _ | .putCrankPermanent _ _ _ _ => false
   | .acquireBanishedItem _ => true
   | .flickerAura _ _ selected => selected.isNone
@@ -521,7 +527,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .loseLifeForActionPlays p _ => p.wfBool numSlots
   | .tokenForAbilityActivations p _ => p.wfBool numSlots
   | .closeCombatChain => true
-  | .phantasmOperation (.resolve _ _) => false
+  | .phantasmOperation (.resolve _ _) | .phantasmOperation (.recheckAttack _) => false
   | .phantasmOperation (.negate attack) => attack.wfBool numSlots env
   | .charge p => p.wfBool numSlots
   | .banishFromSoul p _ | .banishSoulAndLoseLife p => p.wfBool numSlots
@@ -674,6 +680,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .nextClashRevealBonus amount reward => decide (0 < amount) && !reward.val.isEmpty
   | .drawOnEachClashWin card | .extraTurnOnLethalDamage card => !card.val.isEmpty
   | .wagerOnHeroAttacks card _ _ => !card.val.isEmpty
+  | .replaceNextLostWagerForDiscard => true
   | .nextWagerPower amount _ _ | .wagerTokenBonus amount => decide (0 < amount)
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .cantUntap | .forbidHeroCreation
   | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .playArsenalAsInstantOffTurn _ => true
@@ -696,6 +703,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
     decide (0 < amount)
   | .preventOwnDamageWithCounter _ amount => decide (0 < amount)
   | .removeCountersToPreventDamage _ | .preventArcaneWithControlledCounter _ _
+  | .reduceTokensFromActionEffects => true
   | .preventWithSoulAndDestroyAtEnd | .mandatorySoulPrevention | .replaceFrostbiteCreationByDestroyingSelf | .replaceFrostbiteCreationByBanishFromGraveyard | .destroyRunechantsToPreventDamage
   | .entersWithTurnBoostCounters _ | .entersWithPitchCounter _ _ | .entersWithPlayPitchCounters _ _ _
   | .entersWithBanishedPlayCounter _ => true
@@ -705,6 +713,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .grantInstantDiscardShield amount => decide (0 < amount)
   | .addDamageFromMatching amount _ _ => decide (0 < amount)
   | .addArcaneDamageFromMatching amount => amount.wfBool numSlots env hasX
+  | .addEachPowerGain amount | .reduceNextAttackPowerGain amount => decide (0 < amount)
   | .grantKeyword _ | .suppressPhantasm | .suppressPhantasmOnFirstAttack _ | .suppressPhantasmOnFirstAttackSupertype _ | .goAgainUnlessDefendedByEqualPower
   | .firstAttackWithKeywordGoAgain _ _ _ | .firstPlayedAttackActionWithKeywordGoAgain _ | .grantKeywordAboveBasePower _ | .goAgainAtPower _ | .addPowerAtThreshold _ _ | .addPowerAboveBase _
   | .grantKeywordAtPower _ _

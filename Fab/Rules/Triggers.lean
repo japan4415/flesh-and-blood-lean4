@@ -26,6 +26,8 @@ namespace Fab
 
 /-- A pending triggered ability awaiting placement onto `Zone.stack` (CR 1.10.2d, 6.6). -/
 structure PendingTrigger where
+  /-- Copiable properties of a defender at the event that generated this trigger. -/
+  capturedDefenderFace : Option CardFace := none
   /-- Unique identifier for this pending trigger instance. -/
   id : Nat
   /-- Source object that triggered (CR 6.6.5a). -/
@@ -163,6 +165,8 @@ inductive DelayedTriggerWatch where
   | arenaOpponent (opponent : PlayerId) (onTargeted : Effect)
   /-- The next positive arcane damage this effect’s controller deals to a hero this turn. -/
   | nextHeroArcaneDamageThisTurn (turn : Nat) (token : CardId)
+  /-- The controller's next physical damage to a hero at or above the declared threshold. -/
+  | nextHeroPhysicalDamageAtLeastThisTurn (turn minimum : Nat)
   /-- The next positive arcane damage this effect's controller deals this turn. -/
   | nextArcaneDamageThisTurn (turn : Nat)
   /-- Observe departures of controlled matching auras during the registration turn. -/

@@ -245,6 +245,7 @@ def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
   f.excludeSubtypes.all (fun t => !face.subtypes.contains t) &&
   (f.anySubtypes.isEmpty || f.anySubtypes.any (face.subtypes.contains ·)) &&
   f.excludeTypes.all (fun t => !face.types.contains t) &&
+  (!f.heroOrAlly || face.types.contains .hero || face.subtypes.contains .ally) &&
   f.keywords.all (face.keywords.contains ·) &&
   (!f.requiresSpecialization || face.keywords.any (fun
     | .specialization _ => true

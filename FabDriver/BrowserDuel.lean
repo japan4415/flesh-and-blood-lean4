@@ -99,6 +99,19 @@ private def choiceColorName : ColorStrip → String
   | .yellow => "黄"
   | .blue => "青"
 
+private def tokenModeSummary (s : GameState) (mode : Effect) : Option String := do
+  let label : Effect → Option String
+    | .prim (.finishTokenEntry _ token count cranked _ _ _ _) =>
+      (s.cards.find? token).map fun card =>
+        let creation := s!"{card.front.name}を {count} 個作成"
+        if cranked == 0 then creation else creation ++ s!"（{cranked} 個の Crank を適用）"
+    | _ => none
+  match mode with
+  | .seq effects =>
+    let labels ← effects.toList.mapM label
+    if labels.isEmpty then none else some (String.intercalate "・" labels)
+  | _ => label mode
+
 private def actionPreview (s : GameState) : ActionKind → String × Option ObjId × String
   | .pickFirstPlayer p => ("first", none, toString p.n)
   | .loadoutEquip id => ("equip", some id, "")
@@ -204,6 +217,18 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
         ("mode", none, choiceColorName color ++ if same then "だと思う" else "ではないと思う")
       | some (.prim (.destroyCards _ (.namedAuraTokensForAttack _ selected))) =>
         ("destroySelect", selected.getLast?, "")
+      | some (.prim (.heroGroup (.declarePhysicalDamageThreshold _ (some amount) true))) =>
+        ("confirm", none, "宣言する値 " ++ toString amount)
+      | some (.prim (.heroGroup (.declarePhysicalDamageThreshold _ _ false))) =>
+        ("mode", none, toString (idx - 1) ++ " を入力")
+      | some (.prim (.heroGroup (.settleAttackPowerReplacement _ _ _ _ reduceFirst)))
+      | some (.seq (.cons (.prim (.heroGroup (.settleAttackPowerReplacement _ _ _ _ reduceFirst))) _))
+      | some (.prim (.heroGroup (.settleContinuousAttackPowerReplacement _ _ _ _ (some reduceFirst)))) =>
+        ("mode", none, if reduceFirst then "攻撃力の増加を減らす効果を先に適用" else "攻撃力の増加を大きくする効果を先に適用")
+      | some (.prim (.heroGroup (.settleContinuousAttackPowerReplacement _ _
+          (((source, _, _), power, _) :: _) _ none))) =>
+        let name := ((s.objectFace? source).map (·.name)).getD "攻撃力"
+        ("mode", none, s!"{name}の +{power} を先に適用")
       | some (.prim (.returnChosenDefendingCard id _ _)) =>
         ("returnDefender", some id, "")
       | some (.prim (.randomHandMove _ _ (.guessNamedCard _ (.declareName name)) _)) =>
@@ -261,7 +286,7 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
         else ("mode", none, toString (idx + 1))
       | some effect =>
         let detail := (lifeTokenPayment? effect).map (fun amount => "ライフを" ++ toString amount ++ "点支払う")
-        ("mode", none, detail.getD (toString (idx + 1)))
+        ("mode", none, (detail.orElse fun _ => tokenModeSummary s effect).getD (toString (idx + 1)))
       | none => ("mode", none, toString (idx + 1))
     | _ => ("mode", none, toString (idx + 1))
   | .pickHeroTarget p => ("heroTarget", none, toString p.n)
@@ -331,6 +356,14 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
     | .chooseDieReroll .. :: _, some id =>
       let name := ((s.objectFace? ⟨id⟩).map (·.name)).getD ""
       ("reroll", none, name)
+    | .chooseReplacement _ .standard _ _ :: .arcaneDamage _ _ _ (.readRewardStarter ..) _ :: _, some seat =>
+      let hero := (s.heroTargetObject? ⟨seat⟩).bind s.objectFace? |>.map (·.name)
+      let name := hero.map (fun name => "（" ++ name ++ "）") |>.getD ""
+      ("replacement", none, s!"プレイヤー {seat + 1}{name}のトークン置換を先に適用")
+    | .chooseReplacement _ .standard _ _ :: .arcaneDamage _ _ damage (.readRewardAmount index _ _) _ :: _, some count =>
+      let token := (damage.preventionRewards[index]?.map (·.2.1)).bind s.cards.find?
+      let name := (token.map (·.front.name)).getD "トークン"
+      ("replacement", none, s!"{name}を {count} 個作成")
     | .chooseReplacement _ .standard _ _ :: .arcaneDamage _ _ _ .readStandardStarter _ :: _, some seat =>
       let title := (s.heroTargetObject? ⟨seat⟩).bind s.objectFace? |>.map (·.name)
       let player := s!"プレイヤー {seat + 1}"

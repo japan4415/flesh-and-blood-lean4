@@ -33,10 +33,10 @@ private def setup (life : Int) : GameState :=
     active := some payer, turnOrder := seats, phase := .startPhase, turn := 4 }
   seats.foldl (fun s player => s.setLife player life) state
 
-private def flip (s : GameState) : Option GameState := do
+private def flip (s : GameState) (rest : List Frame := []) : Option GameState := do
   let staged ← addPalaceEvents s (s.nextId + 100) [MPG.SMP_028.id, otherEvent.id]
   let turnPlayer ← s.active
-  let (opened, _) ← (advance 128 { staged with pending := [.actionPhaseStart turnPlayer] } []).toOption
+  let (opened, _) ← (advance 128 { staged with pending := .actionPhaseStart turnPlayer :: rest } []).toOption
   return opened
 
 private def protection : Option Bool := do
@@ -85,8 +85,21 @@ private def cycleAfterElimination : Option Bool := do
     damaged.lifeOf opponent == 9 && damaged.lifeOf third == 9 &&
     closed.result.isNone && eventIds == [otherEvent.id, MPG.SMP_028.id]
 
+private def defeatedTurnPlayer : Option Bool := do
+  let opened ← flip ((setup 12).setLife payer 3) [.endPhaseStart payer, .beginTurn]
+  let defending ← runActions opened (passAll ++ passAll)
+  let defended ← runActions defending (seats.map (act · .defendDone))
+  let damaged ← runActions defended (passAll ++ passAll)
+  let survivors := [act opponent .pass, act third .pass]
+  let next ← runActions damaged (survivors ++ survivors)
+  return damaged.result.isNone && damaged.lifeOf payer == 0 && damaged.turnOrder == [opponent, third] &&
+    (legalActions damaged).contains (act opponent .pass) && !(legalActions damaged).contains (act payer .pass) &&
+    next.active == some opponent && next.turn == 5 && next.combat.isNone &&
+    (next.zone .eventDeck).any (fun id => (next.cardDefOf? id).any (·.id == MPG.SMP_028.id))
+
 #guard protection == some true
 #guard simultaneousDraw == some true
 #guard cycleAfterElimination == some true
+#guard defeatedTurnPlayer == some true
 
 end FabTest.LionsPounce

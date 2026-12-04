@@ -67,7 +67,10 @@ private def redwood (pitchToAttack pitchEarth : Bool) : Option Bool := do
   let pitched ← (attacking.zone (.player payer .pitch)).head?
   let (moved, _) ← moveObj attacking pitched (.player payer .hand)
   let expected := if pitchToAttack && pitchEarth then 4 else 3
+  let gains := sourceWeaponAttackPowerChanges attacking link
   return (paid.poolOf payer).resources == 0 && objEffectivePower attacking weapon == some 3 &&
+    gains.map Prod.snd == (if pitchToAttack && pitchEarth then [1] else []) &&
+    gains.all (fun (key, _) => key.1 == weapon && key.2.2 % 2 == 1) &&
     linkAttackPower attacking link == expected && linkAttackPower moved link == expected &&
     link.pitchedForPlay.any (fun face => face.supertypes.contains (.talent .earth)) == (pitchToAttack && pitchEarth)
 

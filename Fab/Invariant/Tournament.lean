@@ -1356,6 +1356,17 @@ private theorem finishArcaneDamage_ttr (s : GameState) (p : PlayerId)
           exact ⟨ft.trans (qt.trans (dt.trans ht)), ftn.trans (qtn.trans (dtn.trans htn)),
             fun hn => hr (dr.symm.trans (qr.symm.trans (fr hn)))⟩
 
+private theorem finishOrOrderDamageRewards_ttr (s : GameState) (p : PlayerId)
+    (effects : List ReplacementEffect) (damage : ReplacementState) (rest : List Frame)
+    (attack : Option ObjId) :
+    let next := (finishOrOrderDamageRewards s p effects damage rest attack).1
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
+  unfold finishOrOrderDamageRewards
+  dsimp only
+  split
+  · exact finishArcaneDamage_ttr s p effects damage rest attack
+  · exact ⟨rfl, rfl, id⟩
+
 private theorem advanceArcaneDamage_ttr (s : GameState) (p : PlayerId)
     (effects : List ReplacementEffect) (damage : ReplacementState) (stage : ArcaneDamageStep)
     (rest : List Frame) (attack : Option ObjId) :
@@ -1371,18 +1382,20 @@ private theorem advanceArcaneDamage_ttr (s : GameState) (p : PlayerId)
   | chooseShatter _ _ => exact ⟨rfl, rfl, id⟩
   | startStandard | readStandardStarter | standardGroup .. =>
     exact ⟨rfl, rfl, id⟩
+  | readRewardStarter _ _ _ | rewardGroup _ _ _ | readRewardAmount _ _ _ => exact ⟨rfl, rfl, id⟩
+  | finishRewardOrdering => exact finishOrOrderDamageRewards_ttr s p effects damage rest attack
   | offer =>
     unfold advanceArcaneDamage
     dsimp only
     split
-    · exact finishArcaneDamage_ttr s p _ _ rest attack
+    · exact finishOrOrderDamageRewards_ttr s p _ damage rest attack
     · split <;> exact ⟨rfl, rfl, id⟩
     · exact ⟨rfl, rfl, id⟩
   | readChoice =>
     unfold advanceArcaneDamage
     dsimp only
     split
-    · exact hfinish
+    · exact finishOrOrderDamageRewards_ttr s p effects damage rest attack
     · exact ⟨rfl, rfl, id⟩
   | pay effect =>
     unfold advanceArcaneDamage
@@ -2661,7 +2674,12 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
         exact placeSourceEquipmentDefense_ttr s _ _ _ _
   · -- chooseMode pickMode
     split at h
-    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact ⟨rfl, rfl, rfl⟩
+    · split at h
+      · split at h <;>
+          (simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+           exact ⟨rfl, rfl, rfl⟩)
+      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+        exact ⟨rfl, rfl, rfl⟩
     · cases h
   · -- chooseMode cancelPlay
     split at h

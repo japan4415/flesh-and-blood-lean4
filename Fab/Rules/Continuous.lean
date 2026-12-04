@@ -124,10 +124,20 @@ structure DerivedChars where
   powerGainForbidden : Bool := false
   /-- Positive defense modifiers do not apply while defending a restricting attack. -/
   defenseGainForbidden : Bool := false
+  /-- Power that this object's printed abilities add to each positive power-gain event. -/
+  powerGainBonus : Int := 0
+  /-- Observe positive continuous changes while reconciling a live attack. -/
+  observeContinuousPowerGains : Bool := false
+  /-- Positive amounts before their link-specific reductions, in effect application order. -/
+  continuousPowerGains : List (ContinuousPowerGainKey × Int) := []
+  /-- One-time reductions previously applied to the same live effect. -/
+  continuousPowerReductions : List (ContinuousPowerGainKey × Nat) := []
+  /-- The bonus permanently selected when each continuous effect first applied. -/
+  continuousPowerBonuses : List (ContinuousPowerGainKey × Int) := []
+  /-- Bonuses used by currently applicable continuous effects. -/
+  observedContinuousPowerBonuses : List (ContinuousPowerGainKey × Int) := []
   /-- Whether the attack's own effects and Attack Reaction cards cannot increase its power. -/
   ownOrReactionPowerForbidden : Bool := false
-  /-- Unconditional or already-checked printed replacement for each positive power gain. -/
-  powerGainBonus : Nat := 0
   /-- Whether printed/granted abilities were stripped by a Stage 6 effect (CR 6.3.2f). -/
   abilitiesLost : Bool := false
 deriving DecidableEq, Repr
@@ -139,6 +149,19 @@ def DerivedChars.allNames (chars : DerivedChars) : List String :=
 /-- Whether these characteristics include the given color. -/
 def DerivedChars.hasColor (chars : DerivedChars) (color : ColorStrip) : Bool :=
   chars.color == some color || chars.extraColors.contains color
+
+/-- Each qualifying printed ability applies once to each independent power gain. -/
+def CardFace.printedPowerGainBonus (face : CardFace) : Int :=
+  face.abilities.foldl (fun bonus ability =>
+    match ability with
+    | .static_ none .self_ (.addEachPowerGain amount) => bonus + Int.ofNat amount
+    | _ => bonus) 0
+
+/-- Apply this object's printed bonus after confirming that the positive gain is permitted. -/
+def DerivedChars.adjustPositivePowerGain (chars : DerivedChars) (delta : Int) : Int :=
+  if delta ≤ 0 then delta
+  else if chars.powerGainForbidden then 0
+  else if chars.abilitiesLost then delta else delta + chars.powerGainBonus
 
 /-- Initialize `DerivedChars` from an object's base controller and active `CardFace` (CR 2.0). -/
 def DerivedChars.ofBase (o : Object) (face : CardFace) : DerivedChars :=
@@ -158,7 +181,8 @@ def DerivedChars.ofBase (o : Object) (face : CardFace) : DerivedChars :=
     baseCost := face.cost
     cost := face.cost
     intellect := face.intellect.map Int.ofNat
-    life := face.life }
+    life := face.life
+    powerGainBonus := if o.faceDown then 0 else face.printedPowerGainBonus }
 
 /-- Atomic continuous-effect operation across all 8 CR stages (CR 6.3.2). -/
 inductive EffectOp where
@@ -340,6 +364,10 @@ inductive EffectOp where
   | nextWagerPower (amount : Nat) (anyAttack : Bool) (keyword : Option KeywordInst)
   /-- Grant one wager trigger for each hero attacked by this effect's beneficiary. -/
   | wagerOnHeroAttacks (eventCard : CardId) (prize : WagerPrize) (createGold : Bool)
+  /-- Replace the indicated hero's next loss of a wager with a discard choice. -/
+  | replaceNextLostWagerForDiscard
+  /-- Action-card effect token creation is reduced by one while this replacement is active. -/
+  | reduceTokensFromActionEffects
   /-- Increase each token batch created as a wager prize. -/
   | wagerTokenBonus (amount : Nat)
   /-- Grant Go Again to the next action with a matching source. -/
@@ -502,6 +530,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .grantInstantDiscardShield _ | .destroyFrozenArsenalOnArcaneDamage
   | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .denyPhysicalPreventionThisCombatChain | .weaponDamageMayShatter | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero | .suppressOpponentsAttackHitTriggers
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .cantUntap | .skipHeroEndPhaseUntap | .suppressPhantasm => .stage6Ability
+  | .replaceNextLostWagerForDiscard | .reduceTokensFromActionEffects => .stage6Ability
   | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .stage8ModNumeric
   | .setBasePower _ | .scaleBasePower _ _ | .halveBasePowerRoundedUp | .halveBaseDefenseRoundedUp
   | .setBaseDefense _ | .setBaseCostRes _ | .setBaseIntellect _ => .stage7BaseNumeric
@@ -536,7 +565,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .denyPhysicalPreventionThisCombatChain | .weaponDamageMayShatter | .addDamageFromMatching _ _ _
   | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero | .suppressOpponentsAttackHitTriggers
   | .playedCardEntryCounter _ | .grantTappedAllyAttack _ _ _ | .mayAttackAdditionalHero
-  | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .add
+  | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .replaceNextLostWagerForDiscard | .reduceTokensFromActionEffects | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .add
   | .loseKeyword _ | .suppressPhantasm | .loseAllAbilities | .subPower _ | .subDefense _ | .subCostRes _
   | .loseOwnedBaseProperty _ => .sub
 
@@ -546,7 +575,7 @@ def insertUnique {α : Type} [BEq α] (x : α) (xs : List α) : List α :=
 
 /-- Rewrite one positive power modifier after checking its own gain restrictions. -/
 def DerivedChars.adjustPowerGain (c : DerivedChars) (delta : Int) : Int :=
-  if 0 < delta && !c.abilitiesLost then delta + Int.ofNat c.powerGainBonus else delta
+  if 0 < delta && !c.abilitiesLost then delta + c.powerGainBonus else delta
 
 /-- Apply one `EffectOp` to a `DerivedChars` value (CR 6.3.2). -/
 def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
@@ -572,7 +601,8 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
       baseCost := face.cost
       cost := face.cost
       intellect := face.intellect.map Int.ofNat
-      life := face.life }
+      life := face.life
+      powerGainBonus := face.printedPowerGainBonus }
   | .setController p => { c with controller := p }
   | .setName n => { c with name := n, names := [] }
   | .addNames names => { c with names := (c.allNames ++ names).eraseDups }
@@ -599,7 +629,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _ | .addToFirstDamageOfNextCard _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .grantInstantDiscardShield _ | .destroyFrozenArsenalOnArcaneDamage
   | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .denyPhysicalPreventionThisCombatChain | .weaponDamageMayShatter | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero | .suppressOpponentsAttackHitTriggers
-  | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .cantUntap | .skipHeroEndPhaseUntap | .nextWagerPower _ _ _ | .wagerTokenBonus _ => c
+  | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .cantUntap | .skipHeroEndPhaseUntap | .replaceNextLostWagerForDiscard | .reduceTokensFromActionEffects | .nextWagerPower _ _ _ | .wagerTokenBonus _ => c
   | .loseKeyword kw => { c with keywords := c.keywords.filter (· != kw) }
   | .suppressPhantasm => { c with keywords := c.keywords.filter (· != .phantasm) }
   | .loseAllAbilities => { c with keywords := [], abilitiesLost := true }
@@ -630,15 +660,15 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
     if c.powerLocked then c
     else { c with power := c.power.map fun power =>
       let result := power * Int.ofNat factor
-      if c.powerGainForbidden then min power result else power + c.adjustPowerGain (result - power) }
+      power + c.adjustPositivePowerGain (result - power) }
   | .divPower divisor =>
     if c.powerLocked || divisor == 0 then c
     else { c with power := c.power.map fun power =>
       let result := power / Int.ofNat divisor
-      if c.powerGainForbidden then min power result else power + c.adjustPowerGain (result - power) }
+      power + c.adjustPositivePowerGain (result - power) }
   | .addPower d =>
     if c.powerLocked then c
-    else { c with power := c.power.map (· + (if c.powerGainForbidden then min 0 d else c.adjustPowerGain d)) }
+    else { c with power := c.power.map (· + c.adjustPositivePowerGain d) }
   | .combatParticipantPower _ _ _ | .addPowerIfFewerDefenders _ _ | .returnBanishedWhenSourceLeaves => c
   | .subPower d =>
     if c.powerLocked then c
@@ -781,6 +811,8 @@ structure ContinuousEffect where
   id : Nat
   /-- Source object that generated this effect. -/
   source : ObjId
+  /-- Index of a printed static ability, stable across changes in the applied effects. -/
+  printedAbilityIndex : Option Nat := none
   /-- Whether the source was an Attack Reaction card when this effect was generated. -/
   attackReactionSource : Bool := false
   /-- Controller of the effect. -/
@@ -836,14 +868,35 @@ def ContinuousEffect.appliesTo (e : ContinuousEffect) (c : DerivedChars) (oid : 
 def ContinuousEffect.isOwnOrReaction (e : ContinuousEffect) (oid : ObjId) : Bool :=
   e.source == oid || e.attackReactionSource
 
+/-- Identify a printed ability or an independently registered effect in the power event history. -/
+def ContinuousEffect.powerGainKey (effect : ContinuousEffect) : ContinuousPowerGainKey :=
+  let identity := (effect.printedAbilityIndex.map (fun index => 2 * index + 1)).getD (2 * effect.id)
+  (effect.source, effect.timestamp, identity)
+
 /-- Apply the effect using its source when the object has a source-specific power restriction. -/
 def ContinuousEffect.applyAt (e : ContinuousEffect) (c : DerivedChars) (oid : ObjId) : DerivedChars :=
   match e.op with
   | .addPower _ | .mulPower _ | .divPower _ =>
-    if c.ownOrReactionPowerForbidden && e.isOwnOrReaction oid then
-      { applyEffectOp { c with powerGainForbidden := true } e.op with
-        powerGainForbidden := c.powerGainForbidden }
-    else applyEffectOp c e.op
+    let key := e.powerGainKey
+    let bonus := (c.continuousPowerBonuses.lookup key).getD (if c.abilitiesLost then 0 else c.powerGainBonus)
+    let restricted := c.powerGainForbidden || (c.ownOrReactionPowerForbidden && e.isOwnOrReaction oid)
+    let modified := applyEffectOp {
+      c with powerGainBonus := bonus, abilitiesLost := false, powerGainForbidden := restricted } e.op
+    let after := { modified with
+      powerGainBonus := c.powerGainBonus
+      abilitiesLost := c.abilitiesLost
+      powerGainForbidden := c.powerGainForbidden }
+    if !c.observeContinuousPowerGains then after else
+      match c.power, after.power with
+      | some before, some applied =>
+        let gain := applied - before
+        if gain ≤ 0 then after else
+          let reduction := (c.continuousPowerReductions.lookup key).getD 0
+          { after with
+            power := some (before + max 0 (gain - Int.ofNat reduction))
+            continuousPowerGains := after.continuousPowerGains ++ [(key, gain)]
+            observedContinuousPowerBonuses := after.observedContinuousPowerBonuses ++ [(key, bonus)] }
+      | _, _ => after
   | _ => applyEffectOp c e.op
 
 /-- Strictly earlier timestamp comparison (breaking ties by `id`) (CR 6.3.3). -/
@@ -1060,8 +1113,14 @@ def applyCounters (o : Object) (c : DerivedChars) : DerivedChars :=
 /-- Full 8-stage continuous-effect evaluator returning `(derivedChars, totalSteps)`
 (CR 6.3.2, 6.3.3). -/
 def evalCharacteristicsWithSteps (effs : List ContinuousEffect) (o : Object) (face : CardFace)
-    (oid : ObjId) (powerGainBonus : Nat := 0) : DerivedChars × Nat :=
-  let base := { DerivedChars.ofBase o face with powerGainBonus }
+    (oid : ObjId) (observePowerGains : Bool := false)
+    (reductions : List (ContinuousPowerGainKey × Nat) := [])
+    (bonuses : List (ContinuousPowerGainKey × Int) := []) (printedPowerGain : Option Int := none) : DerivedChars × Nat :=
+  let base := { DerivedChars.ofBase o face with
+    powerGainBonus := printedPowerGain.getD (DerivedChars.ofBase o face).powerGainBonus
+    observeContinuousPowerGains := observePowerGains
+    continuousPowerReductions := reductions
+    continuousPowerBonuses := bonuses }
   let (afterStages, totalSteps) :=
     EffectStage.all.foldl (fun (acc, steps) st =>
       let (c', n) := applyStage oid effs st acc
@@ -1070,8 +1129,10 @@ def evalCharacteristicsWithSteps (effs : List ContinuousEffect) (o : Object) (fa
 
 /-- Full 8-stage continuous-effect evaluator returning `DerivedChars` (CR 6.3.2, 6.3.3). -/
 def evalCharacteristics (effs : List ContinuousEffect) (o : Object) (face : CardFace)
-    (oid : ObjId) (powerGainBonus : Nat := 0) : DerivedChars :=
-  (evalCharacteristicsWithSteps effs o face oid powerGainBonus).1
+    (oid : ObjId) (observePowerGains : Bool := false)
+    (reductions : List (ContinuousPowerGainKey × Nat) := [])
+    (bonuses : List (ContinuousPowerGainKey × Int) := []) (printedPowerGain : Option Int := none) : DerivedChars :=
+  (evalCharacteristicsWithSteps effs o face oid observePowerGains reductions bonuses printedPowerGain).1
 
 /-- Helper: partition sum across disjoint predicates equals total length. -/
 theorem filter_partition_sum {α : Type} (l : List α) {β : Type} [DecidableEq β]

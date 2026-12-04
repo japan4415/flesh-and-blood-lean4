@@ -67,6 +67,9 @@ def SetCode.cru : SetCode := ⟨"CRU"⟩
 /-- `Monarch` set code (4th set). -/
 def SetCode.mon : SetCode := ⟨"MON"⟩
 
+/-- The source, timestamp, and identity of an independent continuous power increase. -/
+abbrev ContinuousPowerGainKey := ObjId × Timestamp × Nat
+
 end Fab
 
 end

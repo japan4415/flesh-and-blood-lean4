@@ -719,6 +719,14 @@ inductive ArcaneDamageStep where
   /-- Apply standard choices in clockwise order, keeping unused optional replacements available. -/
   | standardGroup (first : PlayerId) (remaining : List PlayerId) (choosing : Bool := false)
       (declined : List Nat := [])
+  /-- Apply token-creation replacements to a prevention reward before committing the damage. -/
+  | rewardGroup (index : Nat) (remaining : List (PlayerId × Nat × Nat)) (count : Nat)
+  /-- Read the turn player’s choice of which replacement controller begins. -/
+  | readRewardStarter (index : Nat) (groups : List (PlayerId × Nat × Nat)) (count : Nat)
+  /-- Read the count left after this player applied their replacements. -/
+  | readRewardAmount (index : Nat) (remaining : List (PlayerId × Nat × Nat)) (choices : List Nat)
+  /-- Complete damage or order another reward from the same prevention event. -/
+  | finishRewardOrdering
   /-- Determine which prevention effects can still apply. -/
   | offer
   /-- Read the affected player's answer to the prevention prompt. -/

@@ -1526,8 +1526,12 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
         exact placeSourceEquipmentDefense_preserves hwf hok hrb _ _ _ _
   · -- chooseMode pickMode
     split at h
-    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-      exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+    · split at h
+      · split at h <;>
+          (simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+           exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl)
+      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+        exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
     · cases h
   · -- chooseMode cancelPlay
     split at h
@@ -2210,6 +2214,15 @@ private theorem finishArcaneDamage_preserves {s : GameState} {p : PlayerId}
             (finishCombatDamage_preserves palace.wf palace.ownerOk palace.rollbackOk _ (remainingDamage result.event) rest))))
       · exact h.trans (sameBoard_preserves h.wf h.ownerOk h.rollbackOk rfl rfl rfl rfl rfl)
 
+private theorem finishOrOrderDamageRewards_preserves {s : GameState} {p : PlayerId}
+    {effects : List ReplacementEffect} {damage : ReplacementState} {rest : List Frame}
+    {attack : Option ObjId} (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) :
+    StepPreserves s (finishOrOrderDamageRewards s p effects damage rest attack).1 := by
+  unfold finishOrOrderDamageRewards
+  split
+  · exact finishArcaneDamage_preserves hwf hok hrb
+  · exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+
 private theorem advanceArcaneDamage_preserves {s : GameState} {p : PlayerId}
     {effects : List ReplacementEffect} {damage : ReplacementState} {stage : ArcaneDamageStep}
     {rest : List Frame} {attack : Option ObjId} (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) :
@@ -2222,18 +2235,21 @@ private theorem advanceArcaneDamage_preserves {s : GameState} {p : PlayerId}
   | chooseShatter _ _ => exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   | startStandard | readStandardStarter | standardGroup .. =>
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+  | readRewardStarter _ _ _ | rewardGroup _ _ _ | readRewardAmount _ _ _ =>
+    exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+  | finishRewardOrdering => exact finishOrOrderDamageRewards_preserves hwf hok hrb
   | offer =>
     unfold advanceArcaneDamage
     dsimp only
     split
-    · exact finishArcaneDamage_preserves hwf hok hrb
+    · exact finishOrOrderDamageRewards_preserves hwf hok hrb
     · split <;> exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
     · exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   | readChoice =>
     unfold advanceArcaneDamage
     dsimp only
     split
-    · exact finishArcaneDamage_preserves hwf hok hrb
+    · exact finishOrOrderDamageRewards_preserves hwf hok hrb
     · exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   | pay effect =>
     unfold advanceArcaneDamage

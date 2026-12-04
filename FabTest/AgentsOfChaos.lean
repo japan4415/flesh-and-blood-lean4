@@ -49,14 +49,18 @@ private def preserved : Option Bool := do
     isPlayerMarked returned payer && expect
 
 private def markedAttack : Option Bool := do
-  let (s, _) ← placeCard board payer .hero HNT.HNT_001
+  let (s, source) ← placeCard board payer .hero HNT.HNT_001
   let (s, card) ← placeInHand s payer attack
   let attacking ← runActions s (act (.playCard card) :: passBoth ++ passBoth)
   let link ← attacking.combat.bind CombatChain.activeLink?
+  let sourceObject ← attacking.obj? source
+  let key : ContinuousPowerGainKey := (source, sourceObject.timestamp, 1)
   let hit ← runActions attacking (⟨.player opponent, .defendDone⟩ :: passBoth ++ passBoth)
   let triggered ← resolveSingleTrigger hit
   let finished ← triggered.combat.bind CombatChain.activeLink?
-  return linkAttackPower attacking link == 3 && hit.lifeOf opponent == 27 &&
+  return (linkContinuousPowerChanges attacking link).lookup key == some 1 &&
+    (linkContinuousPowerChanges triggered finished).lookup key == none &&
+    linkAttackPower attacking link == 3 && hit.lifeOf opponent == 27 &&
     !isPlayerMarked hit opponent && linkHasKeyword triggered finished .goAgain
 
 private def trapPermission : Option Bool := do

@@ -78,6 +78,8 @@ private def flames : Option Bool := do
   let (reduced, _) := destroyManyObjs fourth [lost]
   let (fifth, active) ← enter reduced small
   let provider ← original.attack
+  let flame ← fifth.obj? provider
+  let gains := belowChainCountPowerChanges fifth active
   let (extinguished, _) := destroyManyObjs fifth [provider]
   return spreading.front.wfBool && linkAttackPower first original == 3 &&
     linkAttackPower second vulnerable == 2 &&
@@ -85,6 +87,8 @@ private def flames : Option Bool := do
     fifth.controlledChainLinkCount payer draconic == 4 &&
     linkAttackPower fifth original == 4 &&
     linkAttackPower fifth active == 2 &&
+    gains == [((provider, flame.timestamp, 1), 1)] &&
+    (belowChainCountPowerChanges extinguished active).isEmpty &&
     linkAttackPower extinguished active == 1
 
 #guard flames == some true

@@ -159,6 +159,10 @@ deriving DecidableEq, Repr
 
 /-- Information preserved while a card or ability is announced and resolves. -/
 structure LayerInfo where
+  /-- Copiable properties of a defender captured at the triggering defense event. -/
+  capturedDefenderFace : Option CardFace := none
+  /-- Distinct play modes in the order the player declared them. -/
+  orderedPlayModes : List Nat := []
   /-- Opponent chosen during resolution to control the entering Affliction (CR 8.2.11c). -/
   afflictionController : Option PlayerId := none
   /-- Combat link number when payment of this card finished, zero outside combat. -/
@@ -317,8 +321,8 @@ structure LayerInfo where
   attackPowerGains : Nat := 0
   /-- Positive contributions from the attack itself or Attack Reaction cards. -/
   attackOwnOrReactionPowerGains : Nat := 0
-  /-- Power bonuses and their exclusive limits on non-equipment defenders. -/
-  attackPowerForFewerDefenders : List (Nat × Int × Bool) := []
+  /-- Source, defender limit, power, and restriction of each conditional power effect. -/
+  attackPowerForFewerDefenders : List (ContinuousPowerGainKey × Nat × Int × Bool) := []
   /-- Keywords granted to an attack before it enters the combat chain. -/
   attackKeywords : List KeywordInst := []
   /-- This attack loses and cannot gain Go Again on entering the combat chain. -/
@@ -329,6 +333,8 @@ structure LayerInfo where
   replicatedChainFaces : List CardFace := []
   /-- Conditional power modifiers and whether they come from a restricted source. -/
   attackPowerAbilities : List (Ability × Bool) := []
+  /-- Sources of the granted conditional power abilities, in the same order. -/
+  attackPowerAbilityOrigins : List ContinuousPowerGainKey := []
   /-- Optional explicit effect body for triggered/activated ability layers (CR 6.6). -/
   triggerEffect : Option Effect := none
   /-- The origin of a triggered damage effect that specifies its own damage source (CR 1.8.1a). -/
@@ -473,6 +479,8 @@ structure BoardSnapshot where
   combat : Option CombatChain := none
   /-- Saved active continuous effects. -/
   activeEffects : List ContinuousEffect := []
+  /-- Recorded continuous replacement results before a card play started. -/
+  continuousPowerGainBonuses : List (ObjId × List (ContinuousPowerGainKey × Int)) := []
   /-- Saved pending triggered abilities. -/
   pendingTriggers : List PendingTrigger := []
   /-- Saved delayed triggered abilities. -/
@@ -738,6 +746,8 @@ structure GameState where
   tournament : TournamentState := {}
   /-- Active continuous effects evaluated by the 8-stage `characteristics` engine (CR 6.2-6.3). -/
   activeEffects : List ContinuousEffect := []
+  /-- Continuous effect bonuses persist until that effect stops applying to the object. -/
+  continuousPowerGainBonuses : List (ObjId × List (ContinuousPowerGainKey × Int)) := []
   /-- Pending triggered abilities waiting to be stacked via `flushTriggers` (CR 6.6). -/
   pendingTriggers : List PendingTrigger := []
   /-- Active delayed triggers waiting for future phases/events (CR 6.6.3). -/
@@ -1676,6 +1686,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     layerMeta := s.layerMeta
     combat := s.combat
     activeEffects := s.activeEffects
+    continuousPowerGainBonuses := s.continuousPowerGainBonuses
     pendingTriggers := s.pendingTriggers
     delayedTriggers := s.delayedTriggers
     chosenReplacements := s.chosenReplacements
@@ -1800,6 +1811,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     layerMeta := snap.layerMeta
     combat := snap.combat
     activeEffects := snap.activeEffects
+    continuousPowerGainBonuses := snap.continuousPowerGainBonuses
     pendingTriggers := snap.pendingTriggers
     delayedTriggers := snap.delayedTriggers
     chosenReplacements := snap.chosenReplacements
@@ -1972,7 +1984,7 @@ def arenaCombatSourceEffects (s : GameState) (defending participating : Bool) (s
     let face := match obj.faceState with
       | .front => card.front
       | .back => card.back.getD card.front
-    let mods : List (PlayerId → EffectTarget × EffectOp) := face.abilities.filterMap fun
+    let materialize : Ability → Option (PlayerId → EffectTarget × EffectOp) := fun
       | .static_ (some .sourceInFaceUpArsenal) (.allMatching .controller filter) (.addPower (.const bonus)) =>
         if inArsenal then some (fun player => (.matchingCard player filter, .addPower bonus)) else none
       | .static_ none (.allMatching .controller filter) (.addPower (.const bonus)) =>
@@ -2039,13 +2051,21 @@ def arenaCombatSourceEffects (s : GameState) (defending participating : Bool) (s
           some (fun player => combatParticipantPowerAdjustment player filter delta opponentsOnly)
         else none
       | _ => none
+    let mods := face.abilities.zipIdx.filterMap fun (ability, index) =>
+      (materialize ability).map (·, index)
     if mods.isEmpty then [] else
     let chars := evalCharacteristics s.activeEffects obj face source
     if chars.abilitiesLost then [] else
-    mods.map fun apply =>
+    mods.map fun (apply, index) =>
       let (target, op) := apply chars.controller
-      { id := 0, source := source, controller := chars.controller, timestamp := obj.timestamp,
-        target, op, duration := .whileSourceInArena }
+      { id := 0
+        source := source
+        printedAbilityIndex := some index
+        controller := chars.controller
+        timestamp := obj.timestamp
+        target := target
+        op := op
+        duration := .whileSourceInArena }
   | _, _ => []
 
 /-- Collect static power modifiers from the live attack that this card is defending (CR 6.2.3). -/
@@ -2156,20 +2176,28 @@ def auraWeaponEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
         target := .obj id, op, timestamp := (source.map (·.timestamp)).getD ⟨0⟩ }
   | none => []
 
-/-- Static modifiers on a face-up installed object, with its current controller and timestamp. -/
-def installedStaticModifiers (s : GameState) (id : ObjId) :
-    List (PlayerId × Timestamp × ModScope × ContinuousMod) :=
+/-- Active unconditioned static abilities, with the printed occurrence of each modifier. -/
+def installedStaticModifierEntries (s : GameState) (id : ObjId) :
+    List (PlayerId × ContinuousPowerGainKey × ModScope × ContinuousMod) :=
   match s.obj? id, s.objectFace? id with
   | some obj, some face =>
     if obj.faceDown then [] else
-    let modifiers := face.abilities.filterMap fun
-      | .static_ none scope modifier => some (scope, modifier)
+    let modifiers := face.abilities.zipIdx.filterMap fun (ability, index) =>
+      match ability with
+      | .static_ none scope modifier => some (index, scope, modifier)
       | _ => none
     if modifiers.isEmpty then [] else
     let chars := evalCharacteristics s.activeEffects obj face id
     if chars.abilitiesLost then [] else
-    modifiers.map fun (scope, modifier) => (chars.controller, obj.timestamp, scope, modifier)
+    modifiers.map fun (index, scope, modifier) =>
+      (chars.controller, (id, obj.timestamp, 2 * index + 1), scope, modifier)
   | _, _ => []
+
+/-- Active unconditioned static modifiers with their sources' controllers and timestamps. -/
+def installedStaticModifiers (s : GameState) (id : ObjId) :
+    List (PlayerId × Timestamp × ModScope × ContinuousMod) :=
+  (s.installedStaticModifierEntries id).map fun (controller, key, scope, modifier) =>
+    (controller, key.2.1, scope, modifier)
 
 /-- Installed abilities that grant the ordinal paid attack action power and unpreventable damage. -/
 def ordinalAttackActionBonuses (s : GameState) (id : ObjId) : List (ObjId × PlayerId × Timestamp × Int) :=
@@ -2932,7 +2960,7 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
 def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFace)
     (effects : List ContinuousEffect) (isAttacking : Unit → Bool)
     (applies : DerivedChars → Condition → Bool) (banishedForPlay : List CardFace) : List ContinuousEffect :=
-  let modifiers := face.abilities.filterMap fun
+  let materialize : Ability → Option (Condition × EffectOp) := fun
     | .static_ (some condition@(.equippedCountGe _ _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
     | .static_ (some condition@(.equippedCountGe _ _)) .self_ (.addDefense (.const amount)) =>
@@ -3164,20 +3192,28 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
     | .static_ (some condition@(.dealtArcaneDamageThisTurn _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
     | _ => none
+  let modifiers := face.abilities.zipIdx.filterMap fun (ability, index) =>
+    (materialize ability).map (·, index)
   if modifiers.isEmpty then []
   else
     let base := evalCharacteristics effects obj face id
     if base.abilitiesLost then []
     else
-      let enabled := modifiers.filterMap fun (condition, op) =>
+      let enabled := modifiers.filterMap fun ((condition, op), index) =>
         let functionsFaceDown := match condition with
           | .controlledTokenThisTurn _ => true
           | _ => false
-        if (!obj.faceDown || functionsFaceDown) && applies base condition then some op else none
+        if (!obj.faceDown || functionsFaceDown) && applies base condition then some (op, index) else none
       let firstId := effects.foldl (fun next effect => max next (effect.id + 1)) 0
-      enabled.zipIdx.map fun (op, index) =>
-        { id := firstId + index, source := id, controller := base.controller,
-          target := .obj id, op, duration := .whileSourceInArena, timestamp := obj.timestamp }
+      enabled.zipIdx.map fun ((op, ability), index) =>
+        { id := firstId + index
+          source := id
+          controller := base.controller
+          printedAbilityIndex := some ability
+          target := .obj id
+          op := op
+          duration := .whileSourceInArena
+          timestamp := obj.timestamp }
 
 /-- Materialize supported self-scoped conditional static modifiers (CR 1.7.4, 6.2.3). -/
 def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
@@ -3283,7 +3319,7 @@ def printedPowerGainBonus (s : GameState) (id : ObjId) (face : CardFace) : Nat :
 
 /-- Derive an object's characteristics before applying restrictions on its current attack. -/
 def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId)
-    (proxyEffects : List ContinuousEffect := []) : Option DerivedChars :=
+    (proxyEffects : List ContinuousEffect := []) (attackProxy : Option ObjId := none) : Option DerivedChars :=
   match s.obj? id, s.declaredCardDefOf? id with
   | some o, some c =>
     let face := match o.faceState with
@@ -3339,8 +3375,14 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId)
       effects ++ projected.zipIdx.map fun (effect, i) => { effect with id := nextId + i }
     let name (_ : Unit) := (evalCharacteristics effects o face id).name
     let materials := s.physicalMaterialEffects id o name
-    let bonus := if s.hasPublicFace id then s.printedPowerGainBonus id face else 0
-    let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects ++ materials) o face id bonus
+    let attack := attackProxy.getD id
+    let link := s.combat.bind fun chain => chain.links.find? (fun link => link.attack == some attack)
+    let reductions := (link.map (·.continuousPowerReductions)).getD []
+    let bonuses := (s.continuousPowerGainBonuses.lookup id).getD []
+    let bonus := if s.hasPublicFace id then Int.ofNat (s.printedPowerGainBonus id face) else 0
+    let observe := link.isSome || !bonuses.isEmpty || bonus != 0
+    let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects ++ materials)
+      o face id observe reductions bonuses (some bonus)
     let chars := if o.kind.cardId?.isSome && !chars.types.contains .equipment &&
         s.suppressesOwnedNonEquipmentAbilities o.owner then { chars with abilitiesLost := true, keywords := [] }
       else chars
@@ -3395,10 +3437,10 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
       { live with keywords := live.keywords.filter (!s.attackKeywordDenied live.controller ·) }
   else chars
 
-/-- Apply a card's printed adjustment after one eligible power-gain effect. -/
+/-- Apply the affected face-up card's printed replacements to one independent power gain. -/
 def printedPowerGainAdjustment (s : GameState) (target : ObjId) (delta : Int) : Int :=
-  if delta ≤ 0 then delta else
-    ((s.characteristics target).map (·.adjustPowerGain delta)).getD delta
+  if delta ≤ 0 || (s.obj? target).any (·.faceDown) then delta
+  else ((s.characteristics target).map (·.adjustPositivePowerGain delta)).getD delta
 
 /-- Check current attacks, excluding earlier attacks whose cards have left the chain. -/
 def controlsAttackWithSupertype (s : GameState) (player : PlayerId) (supertype : Supertype) : Bool :=

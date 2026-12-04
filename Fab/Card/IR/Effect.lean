@@ -1382,6 +1382,9 @@ inductive Transformation where
   | chooseTokens (filter : CardFilter) (result : CardId) (count : Nat)
   /-- Recheck and transform the selected material, then continue the remaining selections. -/
   | selectedToken (filter : CardFilter) (result : CardId) (selected : ObjId) (remaining : Nat)
+  /-- Collect the original legal materials before applying a reduction to the transformation event. -/
+  | collectTokenMaterials (filter : CardFilter) (result : CardId) (limit : Nat)
+      (selected : List ObjId) (confirmed : Bool)
   /-- Transform the declared target and increase the new permanent's power this turn. -/
   | targetedToken (filter : CardFilter) (result : CardId) (target : ObjRef) (power : Int)
   /-- Resolve a double-faced invocation into the arena with the selected material underneath. -/
@@ -1392,6 +1395,8 @@ inductive Transformation where
   | awaken (target : ObjRef)
   /-- Copy the printed face of the card banished by the enclosing choice onto this attack. -/
   | copyAttackFace (target : ObjRef) (banishedCard : Option ObjId := none)
+  /-- Copy the defending card captured when this attack's trigger was announced. -/
+  | copyDefendingFace (triggerLayer : Option ObjId := none)
   /-- Create a token copy of one controlled permanent, chosen when this effect resolves. -/
   | copyPermanentAsToken (filter : CardFilter) (selected : Option ObjId := none) (cranked : Option Nat := none)
   /-- Return the exact card banished in payment for this activation, with a new counter. -/
@@ -1576,6 +1581,7 @@ inductive EquipmentOperation where
       (copiedFrom : Option ObjId) (declined : List ObjId)
   /-- Resume the creation of Frostbite in the selected exposed armor slots. -/
   | resumeExposedFrostbite (creator : PlayerId) (slots : List (PlayerId × EquipSlot)) (declined : List ObjId)
+      (countAdjusted : Bool := false) (reductionsRemaining : Nat := 0)
   /-- Equip a chosen existing card from another hero's loadout, keeping its current object state. -/
   | takeEquippedEquipment (player : PlayerRef) (selected : Option ObjId := none)
   /-- The indicated hero chooses up to the declared X eligible equipment they control, then the effect's controller chooses one. -/
@@ -1972,6 +1978,15 @@ inductive HeroGroupEffect where
   /-- Each hero banishes from hand in order, then those who did not banish enough power lose life. -/
   | banishHandForPower (minimum : Int) (remaining : Option (List PlayerId) := none)
       (loseLife : List PlayerId := []) (selected : Option ObjId := none)
+  /-- Declare a nonnegative number and watch the next physical hero damage at least that large. -/
+  | declarePhysicalDamageThreshold (token : CardId) (number : Option Nat := none) (confirmed : Bool := false)
+  /-- Commit the chosen order when both a power bonus and a pending reduction can replace this gain. -/
+  | settleAttackPowerReplacement (attack : ObjId) (link : LinkId) (raw : Int)
+      (ownOrReaction reduceFirst : Bool)
+  /-- Continue a live increase after its event order or its replacement order was chosen. -/
+  | settleContinuousAttackPowerReplacement (attack : ObjId) (link : LinkId)
+      (gains : List (ContinuousPowerGainKey × Int × Int)) (firstChosen : Bool)
+      (reduceFirst : Option Bool)
 deriving DecidableEq, Repr
 
 /-- Where the equipped weapon comes from and whether the choice costs resources. -/
@@ -2031,6 +2046,8 @@ deriving DecidableEq, Repr
 inductive PhantasmOperation where
   /-- A pending Phantasm trigger for one qualifying defender. -/
   | resolve (attack defender : ObjId)
+  /-- Recheck a live attack after it gained Phantasm from a reaction. -/
+  | recheckAttack (attack : ObjId)
   /-- Negate every Phantasm trigger for the declared attack. -/
   | negate (attack : ObjRef)
 deriving DecidableEq, Repr
@@ -2562,7 +2579,7 @@ inductive Prim where
   /-- Commit an already adjusted token batch with the chosen number of Crank payments. -/
   | finishTokenEntry (creator : PlayerId) (token : CardId) (count cranked : Nat)
       (entryCounters : List (CounterKind × Nat) := []) (reward : Option TokenCounterReward := none)
-      (goAgainThreshold : Option Nat := none)
+      (goAgainThreshold : Option Nat := none) (recipient : Option PlayerId := none)
   /-- Record an announced Crank payment for the card currently resolving on the stack. -/
   | declareCardCrank (card : ObjId)
   /-- Complete or ask for Crank before a card is put into the arena by an effect. -/
@@ -2596,6 +2613,9 @@ inductive Prim where
 deriving DecidableEq, Repr
 
 namespace Prim
+
+/-- Resolve Phantasm granted after defenders were declared. -/
+@[match_pattern] abbrev reactionPhantasm (attack : ObjId) : Prim := .phantasmOperation (.recheckAttack attack)
 
 /-- Activate this Ally's attack ability to create an attack proxy. -/
 @[match_pattern] abbrev allyAttack : Prim := .arenaAttack .ally
@@ -3082,6 +3102,10 @@ inductive ContinuousMod where
   | addPowerAtThreshold (minimum : Nat) (amount : Int)
   /-- While attacking above its live base power before this bonus, give this attack more power. -/
   | addPowerAboveBase (amount : Int)
+  /-- Add to each positive power increase, independently of base changes and counters. -/
+  | addEachPowerGain (amount : Nat)
+  /-- Reduce the next positive power increase on the active link. -/
+  | reduceNextAttackPowerGain (amount : Nat)
   /-- Add a supertype to an object without replacing its existing supertypes. -/
   | addSupertype (supertype : Supertype)
   /-- Increase matching attacks whose base power is below the controller's matching link count. -/
@@ -3249,6 +3273,8 @@ inductive ContinuousMod where
   | cardTypePlayGoAgain (kind : CardType)
   /-- Enhance the next qualifying attack that wagers this turn. -/
   | nextWagerPower (amount : Nat) (anyAttack : Bool := false) (keyword : Option KeywordInst := none)
+  /-- The player may discard a card instead of losing their next wager. -/
+  | replaceNextLostWagerForDiscard
   /-- Add this many tokens of each kind to batches created as a wager prize. -/
   | wagerTokenBonus (amount : Nat)
   /-- Grant Go Again to the next action whose source has one of the given supertypes. -/
@@ -3304,6 +3330,8 @@ inductive ContinuousMod where
   | replaceFrostbiteCreationByDestroyingSelf
   /-- From the graveyard, optionally banish the source instead of creating Frostbite tokens. -/
   | replaceFrostbiteCreationByBanishFromGraveyard
+  /-- Reduce each positive token group created by an action card effect. -/
+  | reduceTokensFromActionEffects
   /-- Enter the arena with one of these counters for each Boost paid this turn. -/
   | entersWithTurnBoostCounters (kind : CounterKind)
   /-- Enter with this counter if the controller pitched a matching card this turn. -/
@@ -4034,6 +4062,8 @@ structure EffectDef where
   palaceAttackAllHeroes : Bool := false
   /-- Optional play-time modal choices, each with its own target slots (CR 5.1.2a). -/
   modes : List ModeSpec := []
+  /-- Declare X first, then select up to X + 1 distinct modes in order, sharing their attack target. -/
+  playModesXPlusOne : Bool := false
   /-- Number of distinct untargeted modes chosen in order when declaring a triggered layer. -/
   triggerModeCount : Option NumExpr := none
   /-- Target slots declared at play/activation time (used when `modes` is empty), referenced via `ObjRef.slot i`. -/
@@ -4066,6 +4096,8 @@ structure EffectDef where
   concealBanishedTargetsForSoulX : Bool := false
   /-- Declare a count, then modes and their targets before paying their additional cost. -/
   countedModes : Option CountedModePlay := none
+  /-- Limit an optional living target group to the number of matching controlled permanents at play. -/
+  livingTargetCapByPermanents : Option CardFilter := none
   /-- Additional non-asset or optional costs declared at play time. -/
   extraCosts : List ExtraCostSpec := []
   /-- Extra distinct attack targets allowed after paying the declared optional resource cost. -/

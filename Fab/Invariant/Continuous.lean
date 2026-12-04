@@ -27,8 +27,8 @@ theorem empty_effects_eq_counters (o : Object) (face : CardFace) (oid : ObjId) :
 
 /-- **L5** (Stage 7 precedes Stage 8 regardless of timestamps) (CR 6.3.2g, 6.3.2h):
 even when a Stage 8 `+delta{p}` effect has an EARLIER timestamp (`tAdd < tSet`) than a Stage 7
-`setBasePower v` effect, Stage 7 sets base power to `v` FIRST and Stage 8 then adds `delta`
-(yielding `v + delta`, never `v`). -/
+`setBasePower v` effect, Stage 7 sets base power to `v` and Stage 8 adds the resulting
+power gain after applying the object's printed replacements. -/
 theorem stage7_setBase_precedes_stage8_add (o : Object) (face : CardFace) (oid : ObjId)
     (v delta : Int) (tAdd tSet : Timestamp)
     (hcnt : o.plusPowerCounters = 0) (hminus : o.counterCount .minusOnePower = 0) :
@@ -38,11 +38,13 @@ theorem stage7_setBase_precedes_stage8_add (o : Object) (face : CardFace) (oid :
     let eSet : ContinuousEffect :=
       { id := 2, source := oid, controller := o.controller, target := .obj oid,
         op := .setBasePower v, timestamp := tSet }
-    (evalCharacteristics [eAdd, eSet] o face oid).power = some (v + delta) := by
+    (evalCharacteristics [eAdd, eSet] o face oid).power =
+      some (v + (DerivedChars.ofBase o face).adjustPositivePowerGain delta) := by
   simp [evalCharacteristics, evalCharacteristicsWithSteps, EffectStage.all, applyStage,
     SubStage.all, applyBucket, applyBucketLoop, pickNextInBucket, pickEarliest, isIndependent,
     dependsOn, ContinuousEffect.appliesTo, ContinuousEffect.applyAt, EffectTarget.matches,
-    EffectOp.stage, EffectOp.subStage, applyEffectOp, applyCounters, DerivedChars.ofBase, hcnt, hminus]
+    EffectOp.stage, EffectOp.subStage, applyEffectOp, applyCounters, DerivedChars.ofBase,
+    DerivedChars.adjustPositivePowerGain, hcnt, hminus]
 
 /-- **L5** (Sub-stage `restrict` precedes `add` regardless of timestamps) (CR 1.0.1a, 6.3.3):
 a Stage 8 `lockPower` restriction blocks a Stage 8 `addPower` modifier even when `addPower` has
