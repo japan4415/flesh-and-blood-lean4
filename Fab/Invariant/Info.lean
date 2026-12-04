@@ -1349,7 +1349,6 @@ theorem HiddenEquiv.canPickCardMode_eq {p : PlayerId} {s1 s2 : GameState}
     cardModeColorAllowed, GameState.playedOtherColorThisTurn, h.cardColorsPlayedThisTurn,
     cardModeHasObjectTargets, h.cardPlayObjectChoices_eq]
 
-/-- Play legality for the viewing player depends only on observable information. -/
 /-- Private deck-top plays agree when the observer can see the same card. -/
 theorem HiddenEquiv.deckTopInstantPlay_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : deckTopInstantPlay? s1 p = deckTopInstantPlay? s2 p := by
@@ -1357,6 +1356,7 @@ theorem HiddenEquiv.deckTopInstantPlay_eq {p : PlayerId} {s1 s2 : GameState}
   simp only [deckTopInstantPlay?, h.visibleDeckTop, deckTopPlayGrant?, playPermissionHero?,
     h.heroTargetObject_eq, GameState.obj?, h.objects, h.characteristics_eq, faces, h.activatedThisTurn]
 
+/-- Play legality for the viewing player depends only on observable information. -/
 theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : HiddenEquiv p s1 s2)
     (id : ObjId) (asInstant : Bool := false) (mode : MeldMode := .left) :
     canPlayCard s1 p id asInstant mode = canPlayCard s2 p id asInstant mode := by
