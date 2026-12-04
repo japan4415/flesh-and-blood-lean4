@@ -190,6 +190,137 @@ theorem eliminatePlayer_removes_from_turnOrder (s : GameState) (p : PlayerId) :
     | nil => exact hnot
     | cons _ ws => cases ws <;> exact hnot
 
+private theorem cleanupEliminatedObj_wf {s : GameState} (hwf : s.WF)
+    (p : PlayerId) (id : ObjId) : (cleanupEliminatedObj s p id).WF := by
+  unfold cleanupEliminatedObj
+  split
+  · split
+    · split
+      · exact removeNonPhysObj_wf hwf _
+      · split
+        · exact hwf
+        · split
+          · exact moveObj_wf hwf (by assumption)
+          · exact hwf
+    · exact hwf
+  · exact hwf
+
+private theorem cleanupEliminatedList_wf (p : PlayerId) (ids : List ObjId) {s : GameState}
+    (hwf : s.WF) : (cleanupEliminatedList s p ids).WF := by
+  induction ids generalizing s with
+  | nil => exact hwf
+  | cons id rest ih => exact ih (cleanupEliminatedObj_wf hwf p id)
+
+private theorem cleanupEliminatedObj_ttr (s : GameState) (p : PlayerId) (id : ObjId) :
+    let after := cleanupEliminatedObj s p id
+    after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result := by
+  unfold cleanupEliminatedObj
+  split
+  · split
+    · split
+      · unfold removeNonPhysObj
+        split
+        · split <;> exact ⟨rfl, rfl, rfl⟩
+        · exact ⟨rfl, rfl, rfl⟩
+      · split
+        · exact ⟨rfl, rfl, rfl⟩
+        · split
+          · exact moveObj_ttr_core (by assumption)
+          · exact ⟨rfl, rfl, rfl⟩
+    · exact ⟨rfl, rfl, rfl⟩
+  · exact ⟨rfl, rfl, rfl⟩
+
+private theorem cleanupEliminatedList_ttr (p : PlayerId) (ids : List ObjId) (s : GameState) :
+    let after := cleanupEliminatedList s p ids
+    after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result := by
+  induction ids generalizing s with
+  | nil => exact ⟨rfl, rfl, rfl⟩
+  | cons id rest ih =>
+    have first := cleanupEliminatedObj_ttr s p id
+    have remaining := ih (cleanupEliminatedObj s p id)
+    exact ⟨remaining.1.trans first.1, remaining.2.1.trans first.2.1, remaining.2.2.trans first.2.2⟩
+
+private theorem eliminatePlayer_ttr (s : GameState) (p : PlayerId) :
+    let after := eliminatePlayer s p
+    after.turn = s.turn ∧ after.tournament = s.tournament ∧ (after.result = none → s.result = none) := by
+  let cleaned := cleanupEliminatedList s p s.zoneIds
+  let out := { cleaned.setLife p 0 with turnOrder := cleaned.turnOrder.filter (· != p) }
+  have stable := cleanupEliminatedList_ttr p s.zoneIds s
+  have defeat := checkHeroDefeat_ttr_core out
+  exact ⟨defeat.1.trans stable.1, defeat.2.1.trans stable.2.1,
+    fun empty => stable.2.2.symm.trans (defeat.2.2 empty)⟩
+
+private theorem eliminatePlayers_inv (players : List PlayerId) {s : GameState}
+    (hwf : s.WF) (hok : s.OwnerOk) :
+    let after := players.foldl eliminatePlayer s
+    after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧ after.config = s.config ∧
+      after.playRollback = s.playRollback := by
+  induction players generalizing s with
+  | nil => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | cons p rest ih =>
+    obtain ⟨wf, owner, ids, config, rollback⟩ := eliminatePlayer_inv hwf hok p
+    obtain ⟨wf', owner', ids', config', rollback'⟩ := ih wf owner
+    exact ⟨wf', owner', ids'.trans ids, config'.trans config, rollback'.trans rollback⟩
+
+private theorem eliminatePlayers_ttr (players : List PlayerId) (s : GameState) :
+    let after := players.foldl eliminatePlayer s
+    after.turn = s.turn ∧ after.tournament = s.tournament ∧ (after.result = none → s.result = none) := by
+  induction players generalizing s with
+  | nil => exact ⟨rfl, rfl, id⟩
+  | cons p rest ih =>
+    have first := eliminatePlayer_ttr s p
+    have remaining := ih (eliminatePlayer s p)
+    exact ⟨remaining.1.trans first.1, remaining.2.1.trans first.2.1,
+      fun empty => first.2.2 (remaining.2.2 empty)⟩
+
+/-- Remove defeated players before continuing an unfinished multiplayer game. -/
+def settleDefeatedUpfPlayers (s : GameState) : GameState :=
+  match s.config.mode with
+  | .duel => s
+  | .upf _ =>
+    if s.result.isSome then s
+    else (s.turnOrder.filter (fun p => !playerStillAlive s p)).foldl eliminatePlayer s
+
+private theorem eliminatePlayers_wf (players : List PlayerId) {s : GameState} (hwf : s.WF) :
+    (players.foldl eliminatePlayer s).WF := by
+  induction players generalizing s with
+  | nil => exact hwf
+  | cons p rest ih =>
+    apply ih
+    unfold eliminatePlayer
+    apply checkHeroDefeat_wf
+    exact GameState.WF.congr (cleanupEliminatedList_wf p s.zoneIds hwf) rfl rfl rfl rfl
+
+theorem settleDefeatedUpfPlayers_wf {s : GameState} (hwf : s.WF) :
+    (settleDefeatedUpfPlayers s).WF := by
+  unfold settleDefeatedUpfPlayers
+  split
+  · exact hwf
+  · split
+    · exact hwf
+    · exact eliminatePlayers_wf _ hwf
+
+theorem settleDefeatedUpfPlayers_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) :
+    let after := settleDefeatedUpfPlayers s
+    after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧ after.config = s.config ∧
+      after.playRollback = s.playRollback := by
+  unfold settleDefeatedUpfPlayers
+  split
+  · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  · split
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · exact eliminatePlayers_inv _ hwf hok
+
+theorem settleDefeatedUpfPlayers_ttr (s : GameState) :
+    let after := settleDefeatedUpfPlayers s
+    after.turn = s.turn ∧ after.tournament = s.tournament ∧ (after.result = none → s.result = none) := by
+  unfold settleDefeatedUpfPlayers
+  split
+  · exact ⟨rfl, rfl, id⟩
+  · split
+    · exact ⟨rfl, rfl, id⟩
+    · exact eliminatePlayers_ttr _ s
+
 /-- In a 4-player UPF seating `[0, 1, 2, 3]`, player 0 is adjacent to players 1 and 3, and NOT
 adjacent to opposite player 2 (CR 10.1). -/
 theorem upf_4player_adjacency :

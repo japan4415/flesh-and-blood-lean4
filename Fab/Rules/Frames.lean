@@ -487,13 +487,15 @@ def attackMayTargetAnyOpposingHero (s : GameState) (p : PlayerId) (source : ObjI
     (ally : Bool := false) : Bool :=
   (((installedArenaZones s).flatMap s.zone) ++ s.equippedCardIds p).eraseDups.any fun provider =>
     (s.obj? provider).any (!·.faceDown) &&
-      (s.characteristics provider).any (fun chars => chars.controller == p && !chars.abilitiesLost) &&
-      (s.objectFace? provider).any (fun face => face.abilities.any fun
-        | .static_ none (.allAttacks filter) .attackAnyOpposingHero =>
-          !ally && matchesPublicCombatCard s filter source (includeTokens := true)
-        | .static_ none (.allAttacks filter) .attackAnyOpposingHeroOrAlly =>
-          matchesPublicCombatCard s filter source (includeTokens := true)
-        | _ => false)
+      (s.characteristics provider).any (fun chars => !chars.abilitiesLost &&
+        (s.objectFace? provider).any (fun face => face.abilities.any fun
+          | .static_ none (.allMatchingCards filter) .attackAnyOpposingHero =>
+            !ally && matchesPublicCombatCard s filter source (includeTokens := true)
+          | .static_ none (.allAttacks filter) .attackAnyOpposingHero =>
+            chars.controller == p && !ally && matchesPublicCombatCard s filter source (includeTokens := true)
+          | .static_ none (.allAttacks filter) .attackAnyOpposingHeroOrAlly =>
+            chars.controller == p && matchesPublicCombatCard s filter source (includeTokens := true)
+          | _ => false))
 
 /-- Find the arena object represented by a paid attack activation. -/
 def attackProxySource? (s : GameState) (layer : ObjId) : Option ObjId := do
@@ -3216,7 +3218,7 @@ def tokenDepartureHistory (before after : GameState) (events : List Event := [])
 
 /-- Complete state checks and queue abilities from cards cleared during them. -/
 def processGameStateWithDeaths (s : GameState) : GameState :=
-  let cleared := clearOrphanedSubcards s
+  let cleared := clearOrphanedSubcards (settleDefeatedUpfPlayers s)
   let settled := gspRun cleared.1
   let deaths := allyDeathTriggers s settled cleared.2 ++ cleared.2.flatMap (graveyardEntryTriggers settled none)
   let queued := queueCombatStateTriggers (queueCardTriggers settled deaths)
@@ -5201,6 +5203,8 @@ mutual
 /-- Capture the attacking hero for a defense effect that can resolve after its link disappears. -/
 def Effect.bindAttackingHero (p : PlayerId) : Effect → Effect
   | .prim (.draw .attackingHero count) => .prim (.draw (.seated p) count)
+  | .prim (.createTokenAmount .attackingHero token count counter goAgain) =>
+    .prim (.createTokenAmount (.seated p) token count counter goAgain)
   | .prim (.inspectAndDiscardFromHand .attackingHero filter draw) =>
     .prim (.inspectAndDiscardFromHand (.seated p) filter draw)
   | .prim (.freezeHero .attackingHero scope) => .prim (.freezeHero (.seated p) scope)

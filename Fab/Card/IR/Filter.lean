@@ -389,6 +389,8 @@ deriving DecidableEq, Repr
 inductive NumExpr where
   /-- Constant integer value. -/
   | const (n : Int)
+  /-- The number of heroes at the start of this game, including any later eliminated. -/
+  | startingHeroCount
   /-- The chosen value of `X` from play/cost declaration (CR 5.1.2). -/
   | xValue
   /-- The chosen value of X increased by a printed constant. -/

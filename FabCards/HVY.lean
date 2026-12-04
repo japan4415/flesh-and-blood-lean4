@@ -10,6 +10,14 @@ namespace FabCards.HVY
 
 open Fab FabCards.HVY.Meta
 
+/-- Deathmatch Arena opens hero-only targeting and rewards each lethal damage dealer. -/
+def HVY_000 : CardDef :=
+  { WTR.draftCard HVY_000_meta [
+    .static_ none (.allMatchingCards .any) .attackAnyOpposingHero,
+    .triggered .onHeroDealsLethalDamage false none none {
+      body := .prim (.createTokenAmount .attackingHero DYN.DYN_243.id .startingHeroCount) } ]
+    with status := .full }
+
 /-- Agility is consumed at the start of the controller's turn to give their next attack Go Again. -/
 def HVY_240 : CardDef := { TCC.startToken HVY_240_meta
     (.grant (.nextAttack .any) (.grantKeyword .goAgain) .thisTurn) with status := .full }
@@ -1179,6 +1187,7 @@ def HVY_207_B : CardDef :=
 
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  HVY_000,
   HVY_207_B, HVY_047, HVY_048, HVY_061_R, HVY_254, HVY_090, HVY_091, HVY_099,
   HVY_102_Y,
   HVY_012_Y, HVY_059_Y, HVY_105_Y, HVY_208_R, HVY_245, HVY_246_B, HVY_248_B, HVY_249_R, HVY_250_B, HVY_251_R,

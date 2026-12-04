@@ -377,6 +377,8 @@ inductive Trigger where
   | onControllerDealsOrReceivesDamage
   /-- The source's controller dealt positive damage to a hero or living permanent. -/
   | onControllerDealsDamage
+  /-- A hero dealt enough damage to reduce another hero's positive life to zero. -/
+  | onHeroDealsLethalDamage
   /-- The controller gained positive life during their own turn (CR 2.5). -/
   | onControllerGainsLifeDuringOwnTurn
   /-- The controller's final result on a die is within this inclusive interval. -/

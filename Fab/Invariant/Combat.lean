@@ -412,10 +412,12 @@ theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es 
   let final : GameState := { processed with pending := if processed.result.isSome then [] else flush ++ rest }
   have hfinal : final = s' := congrArg Prod.fst (Option.some.inj hm)
   rw [← hfinal]
-  let cleared := clearOrphanedSubcards s
+  let surviving := settleDefeatedUpfPlayers s
+  let cleared := clearOrphanedSubcards surviving
   have hClear : cleared.1.WF := by
     unfold cleared clearOrphanedSubcards
-    exact moveManyObjs_wf (.player ⟨0⟩ .graveyard) .top false (orphanedSubcards s) hwf
+    exact moveManyObjs_wf (.player ⟨0⟩ .graveyard) .top false (orphanedSubcards surviving)
+      (settleDefeatedUpfPlayers_wf hwf)
   let settled := gspRun cleared.1
   let deaths := queueCardTriggers settled (allyDeathTriggers s settled cleared.2 ++
     cleared.2.flatMap (graveyardEntryTriggers settled none))

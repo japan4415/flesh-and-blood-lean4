@@ -29,7 +29,7 @@ def ObjRef.wfBool (numSlots : Nat) (env : List VarId) : ObjRef → Bool
 /-- Check whether a `NumExpr` references only bound variables in `env`, and uses `xValue` only
 when `hasX` is true. -/
 def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr → Bool
-  | .const _ | .heroesWithLifeLossThisTurn | .arcaneDamageToOpposingHeroes
+  | .const _ | .startingHeroCount | .heroesWithLifeLossThisTurn | .arcaneDamageToOpposingHeroes
   | .defendingCardsOnChain _ _ | .allPitchCardsTimes _ | .drawsSince _ | .opposingHeroCount | .controlledGold => true
   | .defendingCardsOnTargetAttack _ _ | .attacksWithTargetWeapon _ => decide (0 < numSlots)
   | .xValue | .xValuePlus _ | .xValueTimes _ => hasX
