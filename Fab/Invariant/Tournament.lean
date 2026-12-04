@@ -774,7 +774,7 @@ private theorem payActivationSource_turn_tournament_result {s paid : GameState}
   obtain ⟨afterTurn, afterTournament, afterResult⟩ := payActivationSourceCosts_turn_tournament_result hs
   exact ⟨afterTurn.trans beforeTurn, afterTournament.trans beforeTournament, afterResult.trans beforeResult⟩
 
-set_option maxHeartbeats 1200000 in
+set_option maxHeartbeats 3500000 in
 private theorem finishPaidPlay_ttr (s : GameState) (p : PlayerId) (layerId : ObjId)
     (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame) (discarded : Option CardFace := none)
     (revealedHandCost : Bool := false) (discardEvents : List Event := [])
