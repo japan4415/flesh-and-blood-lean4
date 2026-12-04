@@ -36,9 +36,10 @@ private def protectsAgainstLethalLayer : Option Bool := do
   let threatened ← addSpell s 3 true
   let paid ← runActions threatened [action item]
   let resolved ← runActions paid (passBoth ++ passBoth)
+  let afterGain ← runActions (paid.setLife payer 4) (passBoth ++ passBoth)
   return amulet.wfBool && (legalActions threatened).contains (action item) &&
     (legalActions (threatened.setLife payer 4)).all (· != action item) &&
-    paid.locate item == none && resolved.lifeOf payer == 1
+    paid.locate item == none && resolved.lifeOf payer == 1 && afterGain.lifeOf payer == 2
 
 private def whichDamageCounts : Option Bool := do
   let (s, item) ← placeCard setup payer .permanent amulet
@@ -135,6 +136,19 @@ private def scoursAnnouncedAuras : Option Bool := do
   return targets.length == 2 && (legalActions threatened).contains (action item) &&
     !(legalActions nonlethal).contains (action item)
 
+private def damageAmountBeforeReplacement : Option Bool := do
+  let (s, item) ← placeCard setup payer .permanent amulet
+  let damage ← addSpell s 2 true
+  let source ← (damage.zone .stack).head?
+  let bonus : ContinuousEffect := {
+    id := damage.nextTimestamp, source, controller := opponent, target := .obj source
+    op := .addArcaneDamageFromSource 1, duration := .thisTurn, timestamp := ⟨damage.nextTimestamp⟩ }
+  let boosted := { damage with activeEffects := [bonus], nextTimestamp := damage.nextTimestamp + 1 }
+  let (protectedState, _, _) := execPrim boosted payer item [] (.preventNextDamage .controller (.const 3) .thisTurn)
+  return !(legalActions damage).contains (action item) &&
+    (legalActions boosted).contains (action item) && (legalActions protectedState).contains (action item)
+
+#guard damageAmountBeforeReplacement == some true
 #guard secondaryCombatRecipient == some true
 #guard announcedAttackOnStack == some true
 #guard declaredArcanePackets == some true

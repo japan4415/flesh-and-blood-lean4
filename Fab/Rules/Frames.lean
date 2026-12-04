@@ -6116,19 +6116,14 @@ def shatterEquipmentChoices (s : GameState) (p : PlayerId) (attack : Option ObjI
     (damage : ReplacementState) : List ObjId :=
   let amount := remainingDamage damage.event
   let link := s.combat.bind CombatChain.activeLink?
-  (link.filter fun link => 0 < amount && attack.all (fun source => link.attack == some source) &&
-    link.targetsHero && link.defender == p).toList.flatMap fun link =>
-      link.defending.filter fun id =>
+  let target := AttackTarget.hero p
+  (link.filter fun link => 0 < amount && damage.livingTarget.isNone &&
+    attack.all (fun source => link.attack == some source) && link.attackRecipients.contains target).toList.flatMap fun link =>
+      let group := { (link.focusAttackRecipient target p) with defending := link.defendersAgainst target }
+      group.defending.filter fun id =>
         (s.zone .combatChain).contains id &&
           (s.characteristics id).any (fun card => card.types.contains .equipment && card.defense.isSome) &&
-          decide (cardDefenseOnLink s link id < Int.ofNat amount)
-
-/-- Replace the packet by destruction, leaving prevention untouched. -/
-def shatterDamage (damage : ReplacementState) (equipment : ObjId) : ReplacementState :=
-  match damage.event with
-  | .damage target kind _ tag =>
-    { damage with event := .damage target kind 0 tag, destroyedSources := damage.destroyedSources ++ [equipment] }
-  | _ => damage
+          decide (cardDefenseOnLink s group id < Int.ofNat amount)
 
 /-- Use the initially chosen seat for each pass over standard replacements. -/
 def standardDamageSeating (s : GameState) (first : PlayerId) (effects : List ReplacementEffect) : List PlayerId :=
@@ -6137,10 +6132,15 @@ def standardDamageSeating (s : GameState) (first : PlayerId) (effects : List Rep
 
 /-- Run the standard stage without changing the board until the event is ready for prevention. -/
 def standardDamageFrames (s : GameState) (receiver : PlayerId) (effects : List ReplacementEffect)
-    (damage : ReplacementState) (attack : Option ObjId) : ArcaneDamageStep → List Frame
+    (damage : ReplacementState) (attack : Option ObjId) (stage : ArcaneDamageStep) : List Frame :=
+  let equipment := shatterEquipmentChoices s receiver attack damage
+  let eligible (effect : ReplacementEffect) := effect.eligible .standard damage &&
+    match effect.action with
+    | .shatterEquipment _ => !equipment.isEmpty
+    | _ => true
+  match stage with
   | .startStandard =>
-    let ready := effects.filter (·.eligible .standard damage)
-    let controllers := (ready.map (·.controller)).eraseDups
+    let controllers := ((effects.filter eligible).map (·.controller)).eraseDups
     let begin (first : PlayerId) :=
       Frame.arcaneDamage receiver effects damage (.standardGroup first (standardDamageSeating s first effects)) attack
     match controllers with
@@ -6152,16 +6152,17 @@ def standardDamageFrames (s : GameState) (receiver : PlayerId) (effects : List R
     let first := (s.chosenReplacements.getLast?.join.map PlayerId.mk).getD (s.active.getD receiver)
     [.arcaneDamage receiver effects damage (.standardGroup first (standardDamageSeating s first effects)) attack]
   | .standardGroup first remaining choosing declined =>
-    let ready := effects.filter fun effect => !declined.contains effect.id && effect.eligible .standard damage
+    let ready := effects.filter fun effect => !declined.contains effect.id && eligible effect
     let resume (damage : ReplacementState) (players : List PlayerId) (declined : List Nat) :=
       Frame.arcaneDamage receiver effects damage (.standardGroup first players false declined) attack
+    let selectEquipment (effect : ReplacementEffect) (canDecline : Bool) :=
+      [Frame.chooseReplacement effect.controller .standard (equipment.map (·.n)) canDecline,
+        .arcaneDamage receiver effects damage (.chooseShatter effect first remaining declined equipment) attack]
     if ready.isEmpty then
       let prevention := match damage.livingTarget, damage.damageSource with
         | some target, some (_, source) => livingPreventionEffects s source target receiver damage effects
         | _, _ => []
-      let shatter := if (match damage.event with | .damage _ .physical _ _ => true | _ => false) then weaponDamageReplacements s damage.damageSource else []
-      let next := if shatter.isEmpty then ArcaneDamageStep.offer else .offerShatter shatter
-      [.arcaneDamage receiver (effects ++ prevention) damage next attack]
+      [.arcaneDamage receiver (effects ++ prevention) damage .offer attack]
     else match remaining with
       | [] => [resume damage (standardDamageSeating s first effects) declined]
       | player :: later =>
@@ -6169,17 +6170,29 @@ def standardDamageFrames (s : GameState) (receiver : PlayerId) (effects : List R
         if choosing then
           let selected := s.chosenReplacements.getLast?.join.bind fun id => available.find? (·.id == id)
           match selected with
-          | some effect => [resume (applyOneReplacement damage effect) remaining declined]
+          | some effect =>
+            match effect.action with
+            | .shatterEquipment _ => selectEquipment effect false
+            | _ => [resume (applyOneReplacement damage effect) remaining declined]
           | none => [resume damage later ((available.map (·.id)) ++ declined)]
         else match available with
           | [] => [resume damage later declined]
           | [only] =>
-            if only.isMandatory then [resume (applyOneReplacement damage only) remaining declined]
-            else [Frame.chooseReplacement player .standard [only.id] true,
-              .arcaneDamage receiver effects damage (.standardGroup first remaining true declined) attack]
+            match only.action with
+            | .shatterEquipment _ => selectEquipment only true
+            | _ =>
+              if only.isMandatory then [resume (applyOneReplacement damage only) remaining declined]
+              else [Frame.chooseReplacement player .standard [only.id] true,
+                .arcaneDamage receiver effects damage (.standardGroup first remaining true declined) attack]
           | _ =>
             [Frame.chooseReplacement player .standard (available.map (·.id)) (!available.any (·.isMandatory)),
               .arcaneDamage receiver effects damage (.standardGroup first remaining true declined) attack]
+  | .chooseShatter effect first remaining declined candidates =>
+    let selected := (s.chosenReplacements.getLast?.join.map ObjId.mk).filter candidates.contains
+    let (damage, declined) := match selected with
+      | some id => (applyOneReplacement damage { effect with action := .shatterEquipment (some id) }, declined)
+      | none => (damage, effect.id :: declined)
+    [.arcaneDamage receiver effects damage (.standardGroup first remaining false declined) attack]
   | _ => []
 
 /-- Order each applicable reward separately, using the state after prevention costs. -/
@@ -6241,20 +6254,7 @@ def advanceArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replaceme
     (attack : Option ObjId := none) :
     GameState × List Event :=
   match stage with
-  | .offerShatter replacements =>
-    let candidates := shatterEquipmentChoices s p attack damage
-    match replacements, candidates with
-    | (_, controller) :: remaining, _ :: _ =>
-      let prompt := Frame.chooseReplacement controller .standard (candidates.map (·.n)) true
-      ({ s with pending := prompt :: .arcaneDamage p effects damage (.chooseShatter candidates remaining) attack :: rest }, [])
-    | _, _ => ({ s with pending := .arcaneDamage p effects damage .offer attack :: rest }, [])
-  | .chooseShatter candidates remaining =>
-    let selected := (s.chosenReplacements.getLast?.join.map ObjId.mk).filter candidates.contains
-    let next := match selected with
-      | none => Frame.arcaneDamage p effects damage (.offerShatter remaining) attack
-      | some equipment => .arcaneDamage p effects (shatterDamage damage equipment) .offer attack
-    ({ s with pending := next :: rest }, [])
-  | .startStandard | .readStandardStarter | .standardGroup .. =>
+  | .startStandard | .readStandardStarter | .standardGroup .. | .chooseShatter .. =>
     ({ s with pending := standardDamageFrames s p effects damage attack stage ++ rest }, [])
   | .readRewardStarter .. | .rewardGroup .. | .readRewardAmount .. =>
     ({ s with pending := continueRewardOrderFrames s p effects damage attack stage ++ rest }, [])

@@ -56,6 +56,8 @@ inductive ReplacementAction where
   | increaseCardArcaneDamage (card : ObjId) (amount : Nat)
   /-- Stage B: replace this controller's next positive, smaller damage amount. -/
   | raiseSmallDamage (minimum : Nat)
+  /-- Replace physical damage with destroying one selected defending equipment. -/
+  | shatterEquipment (equipment : Option ObjId := none)
   /-- Stage B: redirect a zone move destined for `watchDst` to `newDst` with facing `faceDown`. -/
   | redirectZone (watchDst newDst : Zone) (faceDown : Bool)
   /-- Stage B: replace a draw event with gaining `gain` life instead. -/
@@ -279,6 +281,7 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
     st.damageSource.any (fun origin => origin.2 == card) && decide (0 < damage)
   | .raiseSmallDamage minimum, .damage _ _ damage _ =>
     st.damageSource.any (fun origin => origin.1 == e.controller) && decide (0 < damage ∧ damage < minimum)
+  | .shatterEquipment _, .damage _ .physical damage _ => decide (0 < damage)
   | .redirectZone watchDst _ _, .moveToZone _ _ _ dst _ => dst == watchDst
   | .replaceDrawWithLife _, .drawCard _ cnt => decide (0 < cnt)
   | .wardPrevent _, .damage target _ amt _ | .banishPrevent _, .damage target _ amt _ =>
@@ -381,6 +384,9 @@ def performOneReplacement (st : ReplacementState) (e : ReplacementEffect) : Repl
     { stUsed with event := .damage target .arcane (damage + amount) tag }
   | .raiseSmallDamage minimum, .damage target kind _ tag =>
     { stUsed with event := .damage target kind minimum tag }
+  | .shatterEquipment (some equipment), .damage target .physical _ tag =>
+    { stUsed with event := .damage target .physical 0 tag
+                  destroyedSources := st.destroyedSources ++ [equipment] }
   | .redirectZone _ newDst fd, .moveToZone obj owner src _ _ =>
     { stUsed with event := .moveToZone obj owner src newDst fd }
   | .replaceDrawWithLife gain, .drawCard p _ =>

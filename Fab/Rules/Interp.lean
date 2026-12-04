@@ -3556,14 +3556,15 @@ def physicalDamageWeapon? (s : GameState) (origin : Option (PlayerId × ObjId)) 
     if (s.characteristics weapon).any (·.types.contains .weapon) then some weapon else none
   | _ => if (s.characteristics source).any (·.types.contains .weapon) then some source else none
 
-/-- Replacement choices controlled by the sources of the weapon's current shatter effects. -/
-def weaponDamageReplacements (s : GameState) (origin : Option (PlayerId × ObjId)) : List (Nat × PlayerId) :=
+/-- Standard replacements granted by each Shatter effect to the weapon that dealt the damage. -/
+def weaponDamageReplacements (s : GameState) (origin : Option (PlayerId × ObjId)) : List ReplacementEffect :=
   match physicalDamageWeapon? s origin with
   | none => []
   | some weapon =>
     (s.activeEffects.filterMap fun effect =>
       if effect.target == .weaponAttacks weapon && effect.op == .weaponDamageMayShatter && !effect.waitsForNextTurn then
-        some (effect.id, effect.controller)
+        some { id := effect.id, source := effect.source, controller := effect.controller, stage := .standard
+               action := .shatterEquipment, optional := true }
       else none)
 
 /-- Open a prevention choice when Arcane Barrier is available or fixed prevention competes
@@ -3574,7 +3575,8 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
     (daggerFlick : Option DaggerFlickOutcome := none) : Option Frame :=
   if amount = 0 then none
   else
-    let effects := damagePreventionEffects s p kind origin attack
+    let weaponReplacements := if kind == .physical then weaponDamageReplacements s origin else []
+    let effects := damagePreventionEffects s p kind origin attack ++ weaponReplacements
     let inherentlyPreventable := preventable && !deniesCombatPhysicalPrevention s kind &&
       !deniesSourceDamagePrevention s origin
     let proposed : ReplacementState :=
@@ -3582,7 +3584,7 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
         damagePreventable := inherentlyPreventable && !deniesArcanePrevention s p kind origin
         inherentlyPreventable, preventionRecipients := [p], positiveDamageProposed := true, batch, daggerFlick }
     let afterIdentity := applyReplacementStage .selfOrIdentity [] effects (proposed.armPreventionReductions effects)
-    if standardDamageOrderRequired effects afterIdentity then
+    if !weaponReplacements.isEmpty || standardDamageOrderRequired effects afterIdentity then
       some (.arcaneDamage p effects afterIdentity .startStandard attack)
     else
       let damage := applyReplacementStage .standard [] effects afterIdentity
@@ -3613,10 +3615,7 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
       let barriers := effects.any fun effect => match effect.action with
         | .arcaneBarrierPrevent _ | .variableArcaneBarrierPrevent => true
         | _ => false
-      let replacements := if kind == .physical then weaponDamageReplacements s origin else []
-      if !replacements.isEmpty then
-        some (.arcaneDamage p effects damage (.offerShatter replacements) attack)
-      else if batch.isSome || barriers || needsChoice || rewardOrder || expiresOnLethal || (preventionDependsOnOrder && candidates.length > 1) then
+      if batch.isSome || barriers || needsChoice || rewardOrder || expiresOnLethal || (preventionDependsOnOrder && candidates.length > 1) then
         some (.arcaneDamage p effects damage .offer attack)
       else none
 

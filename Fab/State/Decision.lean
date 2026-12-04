@@ -708,10 +708,6 @@ def shuffleSelectionMovers (search : Option DeckSearchChoice) (selected : List O
 
 /-- The continuation of the prevention stage of an arcane damage event (CR 6.5.1, 8.3.8). -/
 inductive ArcaneDamageStep where
-  /-- Offer the applicable weapon-damage replacement before damage prevention. -/
-  | offerShatter (replacements : List (Nat × PlayerId))
-  /-- Read the specific equipment chosen by the effect's controller, or their decline. -/
-  | chooseShatter (candidates : List ObjId) (remaining : List (Nat × PlayerId))
   /-- Select the first controller for the standard part of this damage event. -/
   | startStandard
   /-- Read the turn player's choice of the starting controller. -/
@@ -719,6 +715,9 @@ inductive ArcaneDamageStep where
   /-- Apply standard choices in clockwise order, keeping unused optional replacements available. -/
   | standardGroup (first : PlayerId) (remaining : List PlayerId) (choosing : Bool := false)
       (declined : List Nat := [])
+  /-- Read equipment selected for the current standard replacement before resuming that group. -/
+  | chooseShatter (effect : ReplacementEffect) (first : PlayerId) (remaining : List PlayerId)
+      (declined : List Nat) (candidates : List ObjId)
   /-- Apply token-creation replacements to a prevention reward before committing the damage. -/
   | rewardGroup (index : Nat) (remaining : List (PlayerId × Nat × Nat)) (count : Nat)
   /-- Read the turn player’s choice of which replacement controller begins. -/

@@ -2229,12 +2229,7 @@ private theorem advanceArcaneDamage_preserves {s : GameState} {p : PlayerId}
     {rest : List Frame} {attack : Option ObjId} (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) :
     StepPreserves s (advanceArcaneDamage s p effects damage stage rest attack).1 := by
   cases stage with
-  | offerShatter _ =>
-    unfold advanceArcaneDamage
-    dsimp only
-    split <;> exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
-  | chooseShatter _ _ => exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
-  | startStandard | readStandardStarter | standardGroup _ _ _ _ =>
+  | startStandard | readStandardStarter | standardGroup _ _ _ _ | chooseShatter _ _ _ _ _ =>
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   | readRewardStarter _ _ _ | rewardGroup _ _ _ | readRewardAmount _ _ _ =>
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
