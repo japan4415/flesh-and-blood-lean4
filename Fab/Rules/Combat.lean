@@ -195,9 +195,8 @@ def attackOriginPower (s : GameState) (link : ChainLink) : Int :=
           else power) total
       else total) 0
 
-/-- Test a continuous filter against a live attacking object's characteristics. -/
-def liveAttackEffectApplies (s : GameState) (link : ChainLink) (effect : ContinuousEffect)
-    (filter : CardFilter) (controllerOnly : Bool) : Bool :=
+/-- Test a filter against the attack and its represented source on an open link. -/
+def liveAttackMatchesFilter (s : GameState) (link : ChainLink) (filter : CardFilter) : Bool :=
   let attack := link.attack.bind s.characteristics
   let source := link.attackSource.bind s.characteristics
   let live := source.or attack
@@ -213,10 +212,29 @@ def liveAttackEffectApplies (s : GameState) (link : ChainLink) (effect : Continu
     power := (live.map (·.basePower)).getD original.power
     defense := (live.map (·.baseDefense)).getD original.defense
     keywords := mergeProperties (·.keywords) original.keywords }
-  let controller := (live.map (·.controller)).getD link.attacker
-  (!controllerOnly || effect.controller == controller) && !effect.waitsForNextTurn &&
-    link.attack.any (s.zone .combatChain).contains &&
+  link.attack.any (s.zone .combatChain).contains &&
     (!filter.isWeaponAttack || types.contains .weapon) && cardFaceMatches filter face
+
+/-- Controller of the current attack or represented source. -/
+def liveAttackController (s : GameState) (link : ChainLink) : PlayerId :=
+  let live := (link.attackSource.bind s.characteristics).or (link.attack.bind s.characteristics)
+  (live.map (·.controller)).getD link.attacker
+
+/-- Test a continuous filter against a live attacking object's characteristics. -/
+def liveAttackEffectApplies (s : GameState) (link : ChainLink) (effect : ContinuousEffect)
+    (filter : CardFilter) (controllerOnly : Bool) : Bool :=
+  (!controllerOnly || effect.controller == liveAttackController s link) && !effect.waitsForNextTurn &&
+    liveAttackMatchesFilter s link filter
+
+/-- Printed modifiers from installed cards can change attacks matching a live filter. -/
+def installedFilteredAttackModifiers (s : GameState) (link : ChainLink) : List (ObjId × ContinuousMod) :=
+  let owner := liveAttackController s link
+  ((activationArenaZones s).flatMap s.zone).flatMap fun source =>
+    (s.installedStaticModifiers source).filterMap fun
+      | (controller, _, .allAttacks filter, modifier@(.addPower _))
+      | (controller, _, .allAttacks filter, modifier@(.goAgainAboveBaseMultiple _)) =>
+        if owner == controller && liveAttackMatchesFilter s link filter then some (source, modifier) else none
+      | _ => none
 
 /-- Match a live attack to an ordinal in its controller's recorded subtype history. -/
 def attackSubtypeOrdinalApplies (s : GameState) (link : ChainLink) (effect : ContinuousEffect)
@@ -591,8 +609,16 @@ def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGo
         total + permittedPowerDelta (allForbidden || ownOrReactionForbidden)
           (evalNumExpr s link.attacker [] amount)
       | _ => total) 0
+  let installedPower := if ((link.attackSource.or link.attack).bind s.characteristics).any (·.powerLocked) then 0
+    else (installedFilteredAttackModifiers s link).foldl (fun total (source, modifier) =>
+      match modifier with
+      | .addPower amount =>
+        let own := link.attack == some source || attackReactionEffectSource s source
+        total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && own))
+          (evalNumExpr s link.attacker [] amount (some source))
+      | _ => total) 0
   let ordinary := basePow + link.powerBonus - suppressed + conditionalPower + weaponPower + printedWeaponPower +
-    heroAttackPower s link + attackOriginPower s link + piercingPower s link +
+    heroAttackPower s link + attackOriginPower s link + installedPower + piercingPower s link +
     linkConditionalPowerBonuses s link powerGrantsGoAgain + linkGrantedInfectedPower s link +
     linkContinuousPower s link
   let applyBonus := permittedPowerDelta (allForbidden || ownOrReactionForbidden)
@@ -637,10 +663,15 @@ def linkPowerConditionalGoAgain (s : GameState) (link : ChainLink) (power : Unit
       match ability with
       | .static_ none .self_ (.goAgainAtPower limit) => some (min limit (lowest.getD limit))
       | _ => lowest) none
-  (usesDefenderPower || usesBasePower || minimum.isSome) && !attackCannotGainGoAgain s link &&
+  let multipliers := (installedFilteredAttackModifiers s link).filterMap fun (_, modifier) =>
+    match modifier with
+    | .goAgainAboveBaseMultiple factor => some factor
+    | _ => none
+  (usesDefenderPower || usesBasePower || minimum.isSome || !multipliers.isEmpty) && !attackCannotGainGoAgain s link &&
     ((usesDefenderPower && !linkHasDefenderWithPowerAtLeast s link (power ())) ||
       (usesBasePower && linkPowerAboveBase s link (power ())) ||
-      (minimum.any (fun limit => limit ≤ power ())))
+      (minimum.any (fun limit => limit ≤ power ())) ||
+      multipliers.any (fun factor => Int.ofNat (power ()) > Int.ofNat factor * linkBasePower s link))
 
 /-- Effective attack power of a chain link, clamped to zero (CR 2.0.3, 6.3.2a, 7.5.2). -/
 def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=

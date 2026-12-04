@@ -535,6 +535,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addArcaneDamageFromMatching amount => amount.wfBool numSlots env hasX
   | .grantKeyword _ | .suppressPhantasm | .suppressPhantasmOnFirstAttack _ | .suppressPhantasmOnFirstAttackSupertype _ | .goAgainUnlessDefendedByEqualPower
   | .firstAttackWithKeywordGoAgain _ _ | .grantKeywordAboveBasePower _ | .goAgainAtPower _ | .addPowerAtThreshold _ _ | .addPowerAboveBase _
+  | .goAgainAboveBaseMultiple _
   | .addSupertype _ | .addPowerBelowChainCount _ _
   | .forbidResponsesUnlessDefendedByEqualPower | .prohibitOpposingAnnouncementsOnYourTurn => true
   | .grantTrigger _ cond body targets =>
