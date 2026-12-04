@@ -331,6 +331,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   discardedCardForPlay : s1.discardedCardForPlay = s2.discardedCardForPlay
   /-- Same entry history for cards in each player's banished zone this turn. -/
   cardsEnteredBanishedThisTurn : s1.cardsEnteredBanishedThisTurn = s2.cardsEnteredBanishedThisTurn
+  /-- Public supertypes banished by each hero during this turn. -/
+  banishedCardSupertypesThisTurn : s1.banishedCardSupertypesThisTurn = s2.banishedCardSupertypesThisTurn
   /-- Public Soul entries this turn agree. -/
   cardsEnteredSoulThisTurn : s1.cardsEnteredSoulThisTurn = s2.cardsEnteredSoulThisTurn
   /-- Public colors known to have entered each hero's soul agree. -/
@@ -2213,7 +2215,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
         funext id
         unfold GameState.discardedCardForPlay GameState.reorder
         rw [GameState.zone_setZone_ne s (show Zone.stack ≠ .player q .deck from by intro he; cases he) l] <;> rfl,
-      cardsEnteredBanishedThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
+      cardsEnteredBanishedThisTurn := rfl, banishedCardSupertypesThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
       colorsEnteredSoulThisTurn := rfl, soulEntryNamesThisTurn := rfl, colorsEnteredGraveyardThisTurn := rfl,
       playedWateryGraveFromGraveyardThisTurn := rfl, alliesEnteredGraveyardThisTurn := rfl,
       instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
@@ -2343,7 +2345,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
         funext id
         unfold GameState.discardedCardForPlay
         rw [GameState.zone_setZone_ne s (show Zone.stack ≠ .player q .hand from by intro he; cases he) l] <;> rfl,
-      cardsEnteredBanishedThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
+      cardsEnteredBanishedThisTurn := rfl, banishedCardSupertypesThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
       colorsEnteredSoulThisTurn := rfl, soulEntryNamesThisTurn := rfl, colorsEnteredGraveyardThisTurn := rfl,
       playedWateryGraveFromGraveyardThisTurn := rfl, alliesEnteredGraveyardThisTurn := rfl,
       instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,

@@ -916,6 +916,15 @@ def ROS_253_B : CardDef :=
   let recover := Effect.prim (.recoverGraveyardCard .attackAction false none (some .arcaneDamageToOpposingHeroes))
   { meldWithShock ROS_253_B_meta recover with status := .full }
 
+/-- Earth's Embrace creates a token in its controller's end phase and checks their Earth banishes. -/
+def ROS_034_B : CardDef :=
+  { WTR.draftCard ROS_034_B_meta [
+      .triggered .onStartOfEndPhase false none none {
+        body := .seqL [
+          .prim (.createToken .controller ELE.ELE_109.id 1),
+          .ifThen (.banishedSupertypeThisTurn (.talent .earth)) .nop (.prim (.destroy .self_)) ] }
+    ] with status := .full }
+
 /-- Seeds of Tomorrow bottoms an arsenal card as a cost for a five-point damage shield. -/
 def ROS_035_B : CardDef :=
   { WTR.draftCard ROS_035_B_meta [] (some {
@@ -1092,7 +1101,7 @@ def overrides : List CardDef := [
   ROS_120_R, ROS_169_B, ROS_220_R, ROS_221_R, ROS_222_R,
   ROS_248_R,
   ROS_118_B, ROS_119_Y, ROS_217_R, ROS_244_R,
-  ROS_035_B, ROS_216_R,
+  ROS_034_B, ROS_035_B, ROS_216_R,
   ROS_012_R, ROS_013, ROS_014, ROS_253_B,
   ROS_017_Y, ROS_018_R,
   ROS_001, ROS_002, ROS_004_B, ROS_033_R, ROS_130_R, ROS_131_Y, ROS_132_B,

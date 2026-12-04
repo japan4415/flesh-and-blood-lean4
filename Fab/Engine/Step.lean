@@ -136,10 +136,20 @@ def recordCombatStatGain (before after : GameState) (events : List Event) : Game
   let defenders := if resets then after.defendedThisTurn else
     ((after.combat.bind CombatChain.activeLink?).map (·.defending)).getD [] |>.foldl
       (fun seen id => insertUnique id seen) after.defendedThisTurn
+  let banishedSupertypes := if resets then after.banishedCardSupertypesThisTurn else
+    events.foldl (fun history event => match event with
+      | .banished owner card false banisher =>
+        let player := banisher.getD owner
+        let types := ((after.characteristics card).map (·.supertypes)).getD []
+        if (after.obj? card).any (·.kind.isCard) then types.foldl
+          (fun seen supertype => insertUnique (player, supertype) seen) history
+        else history
+      | _ => history) after.banishedCardSupertypesThisTurn
   let queued := queueCardTriggers after (if resets then [] else reactionPowerGainTriggers before after)
   { after with
     combatStatGainedThisTurn := gains, weaponsGainedGoAgainThisTurn := weaponGains
     defendedThisTurn := defenders
+    banishedCardSupertypesThisTurn := banishedSupertypes
     pending := flushQueuedBeforePriority after queued
     pendingTriggers := queued.pendingTriggers
     triggeredThisTurn := queued.triggeredThisTurn

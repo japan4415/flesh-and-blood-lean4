@@ -812,6 +812,8 @@ inductive Condition where
   | boostedOnChain
   /-- Controller has banished a card with `≥ 6{p}` this turn (MON: Levia / Shadow Brute). -/
   | banishedSixPowerThisTurn
+  /-- The controller banished a card of the given supertype earlier in the current turn. -/
+  | banishedSupertypeThisTurn (supertype : Supertype)
   /-- The controller discarded a card with at least six power this turn (CR 3.10). -/
   | discardedSixPowerThisTurn
   /-- The controller controlled an item when a rule actually destroyed it this turn. -/
