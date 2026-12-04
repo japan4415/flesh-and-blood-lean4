@@ -84,6 +84,7 @@ theorem battleworn_preserves_objId {s : GameState} {id : ObjId} {o : Object} {c 
     (hc : s.cardDefOf? id = some c)
     (hslot : c.equipSlot? = some slot)
     (hown : o.owner.n < s.playerCount)
+    (hshared : isPalaceEvent s id = false)
     (hnbb : (equipmentWearKeywords s id c.front.keywords).contains .bladeBreak = false)
     (hntemp : (equipmentWearKeywords s id c.front.keywords).contains .temper = false)
     (hbw : (equipmentWearKeywords s id c.front.keywords).contains .battleworn = true) :
@@ -100,7 +101,7 @@ theorem battleworn_preserves_objId {s : GameState} {id : ObjId} {o : Object} {c 
   unfold applyEquipmentWear
   rw [ho, hc]
   dsimp only
-  simp only [hslot, hnbb, hntemp, hbw, Bool.false_eq_true, ↓reduceIte]
+  simp only [hshared, hslot, hnbb, hntemp, hbw, Bool.false_eq_true, ↓reduceIte]
   let dst : Zone :=
     match slot with
     | .head => .player o.owner .head
@@ -172,6 +173,7 @@ theorem bladeBreak_destroys {s : GameState} {id : ObjId} {o : Object} {c : CardD
     (ho : s.obj? id = some o)
     (hc : s.cardDefOf? id = some c)
     (hown : o.owner.n < s.playerCount)
+    (hshared : isPalaceEvent s id = false)
     (hbb : (equipmentWearKeywords s id c.front.keywords).contains .bladeBreak = true)
     (hnoReplacement : replacesGraveyardWithDeckBottom s id = false)
     (hnoBanishment : replacesGraveyardWithBanishment s id = false)
@@ -182,7 +184,7 @@ theorem bladeBreak_destroys {s : GameState} {id : ObjId} {o : Object} {c : CardD
   rw [ho, hc]
   dsimp only
   rw [hbb]
-  simp only [↓reduceIte]
+  simp only [destroyedCardPlacement, hshared, Bool.false_eq_true, ↓reduceIte]
   have hval : (Zone.player o.owner .graveyard).Valid s.playerCount :=
     Zone.valid_player hown .graveyard
   have hnorm : Zone.normalize o.owner (.player o.owner .graveyard) = .player o.owner .graveyard := by
@@ -262,7 +264,44 @@ private theorem ruleMoveParameters_queueBookkeeping (s : GameState) (combat : Op
     cases combat <;> rfl
   have hcore : queued.characteristicsBeforeAttackKeywordDenial id =
       base.characteristicsBeforeAttackKeywordDenial id := by
-    cases combat <;> rfl
+    cases combat <;>
+      (have declared : queued.declaredCardDefOf? = base.declaredCardDefOf? := rfl
+       have copied : queued.copiedObjectFace? = base.copiedObjectFace? := rfl
+       have talents : queued.withPublicFaceUpTalents = base.withPublicFaceUpTalents := rfl
+       have modular : queued.withModularSubtype = base.withModularSubtype := rfl
+       have baseProperties : queued.withOwnedBasePropertyLoss = base.withOwnedBasePropertyLoss := rfl
+       have staticFace : queued.propertyStaticFace = base.propertyStaticFace := rfl
+       have keywords : queued.materialKeywords = base.materialKeywords := rfl
+       have classes : queued.ownedCardHeroClassGrants = base.ownedCardHeroClassGrants := rfl
+       have owned : queued.installedOwnedCardEffects = base.installedOwnedCardEffects := rfl
+       have damageSource : queued.isAttackDamageSource = base.isAttackDamageSource := rfl
+       have attacking : queued.isSourceAttacking = base.isSourceAttacking := rfl
+       have defending : queued.isSourceDefending = base.isSourceDefending := rfl
+       have arenaEffects : queued.arenaCombatEffects = base.arenaCombatEffects := rfl
+       have boundPower : queued.boundPermanentPowerEffects = base.boundPermanentPowerEffects := rfl
+       have basePower : queued.otherAttackBasePowerEffects = base.otherAttackBasePowerEffects := rfl
+       have materials : queued.physicalMaterialEffects = base.physicalMaterialEffects := rfl
+       have conditional : queued.conditionalSelfStaticEffects = base.conditionalSelfStaticEffects := rfl
+       have supertypes : queued.chainAttackSupertypes = base.chainAttackSupertypes := rfl
+       have names : queued.losesOwnedNames = base.losesOwnedNames := rfl
+       have equipment : queued.installedEquipmentDefenseKeywords = base.installedEquipmentDefenseKeywords := rfl
+       have endPhase : queued.ownedEndPhaseKeywordLosses = base.ownedEndPhaseKeywordLosses := rfl
+       have goAgain : queued.ownedCardGoAgainDenied = base.ownedCardGoAgainDenied := rfl
+       have actionPhase : queued.hasActionPhaseEffect = base.hasActionPhaseEffect := rfl
+       have noActionGoAgain : queued.nonAttackActionGoAgainDenied = base.nonAttackActionGoAgainDenied := rfl
+       have arena : activationArenaZones queued = activationArenaZones base := rfl
+       have zones : queued.zone = base.zone := rfl
+       have effects : queued.activeEffects = base.activeEffects := rfl
+       have turn : queued.turn = base.turn := rfl
+       have phase : queued.phase = base.phase := rfl
+       have active : queued.active = base.active := rfl
+       have config : queued.config = base.config := rfl
+       have activeLink : queued.combat.bind CombatChain.activeLink? = base.combat.bind CombatChain.activeLink? := rfl
+       unfold GameState.characteristicsBeforeAttackKeywordDenial
+       simp only [hobj, declared, copied, talents, modular, baseProperties, staticFace, keywords, classes,
+         owned, damageSource, attacking, defending, arenaEffects, boundPower, basePower, materials,
+         conditional, supertypes, names, equipment, endPhase, goAgain, actionPhase,
+         noActionGoAgain, arena, zones, effects, turn, phase, active, config, activeLink])
   have hactive : queued.combat.any (fun chain => chain.links.any (·.attack == some id)) =
       base.combat.any (fun chain => chain.links.any (·.attack == some id)) := by
     cases combat <;> rfl

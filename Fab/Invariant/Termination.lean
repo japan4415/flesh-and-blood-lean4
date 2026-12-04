@@ -44,14 +44,14 @@ def effectSize : Effect → Nat
   | .onPlayerEndPhase _ body | .onNextTalentFusionThisTurn _ body =>
     1 + effectSize body
   | .chooseArenaOpponent onEndPhase onTargeted _ => 1 + max (effectSize onEndPhase) (effectSize onTargeted)
-  | .discardTopOfHand _ _ m n | .discardChosen _ _ _ m n | .banishChosen _ _ _ _ m n _ _ => 1 + max (effectSize m) (effectSize n)
+  | .discardTopOfHand _ _ m n | .discardChosen _ _ _ m n _ | .banishChosen _ _ _ _ m n _ _ => 1 + max (effectSize m) (effectSize n)
   | .destroyPermanentChoice _ _ _ t f _ | .finishDestroyPermanentChoice _ _ _ t f _ =>
     1 + max (effectSize t) (effectSize f)
   | .mayDestroyPermanentsToPay _ _ _ reward | .payDestroyedPermanents _ _ _ _ reward
   | .mayTapPermanent _ reward
   | .destroyThen _ reward | .destroyDeckTop _ _ reward _ | .pitchTopOfHand _ _ reward | .decompose reward =>
     1 + effectSize reward
-  | .grant _ _ _ => 1
+  | .grant _ _ _ | .destroyAttackSourceOnCombatClose _ => 1
   | .custom _ _ => 1
   | .unlessPayResources _ _ body | .mayPayResources _ _ body => 1 + effectSize body
   | .heave _ _ | .opponentsDestroyPermanent _ | .damageOpposingHeroes _ _ | .chooseGraveyardSplit _ _ => 1
@@ -87,7 +87,7 @@ theorem todoSize_append (xs ys : List Effect) :
 interactive prompts. -/
 def Effect.isPureAuto : Effect → Bool
   | .nop | .seq _ | .ifThen _ _ _ | .grant _ _ _ | .installNextBoostBanishThisTurn _ | .onBoostThisTurn _ | .onWeaponAttackThisTurn _ _ _ | .onAttackMarkedHeroThisTurn _ _
-  | .onCombatClose _ | .onGoAgainThisTurn _ _ | .onAttackActionHitsThisChain _ | .onAttackHitThisTurn _ _ | .onNextActionCardThisTurn _ _ | .onNextInstantCardThisLink _ _ | .onNextBanishedCardThisTurn _ _
+  | .onCombatClose _ | .destroyAttackSourceOnCombatClose _ | .onGoAgainThisTurn _ _ | .onAttackActionHitsThisChain _ | .onAttackHitThisTurn _ _ | .onNextActionCardThisTurn _ _ | .onNextInstantCardThisLink _ _ | .onNextBanishedCardThisTurn _ _
   | .onContractCompletedThisTurn _ _ | .onHeroDamageThisTurn _ _ | .onPlayerEndPhase _ _
   | .onNextTalentFusionThisTurn _ _ | .onNextHeroArcaneDamageCreate _ | .onNextArcaneDamageCreate _ | .ampOnAuraDepartureThisTurn _ _ | .custom _ _ => true
   | _ => false
@@ -123,7 +123,7 @@ theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : Ob
   | grant _ mod dur =>
     refine ⟨_, [], more, rfl, rfl, ?_⟩
     simp [todoSize, effectSize]
-  | onCombatClose _ | onGoAgainThisTurn _ _ | onAttackActionHitsThisChain _ | onAttackHitThisTurn _ _ | installNextBoostBanishThisTurn _ | onBoostThisTurn _ | onWeaponAttackThisTurn _ _ _ | onAttackMarkedHeroThisTurn _ _
+  | onCombatClose _ | destroyAttackSourceOnCombatClose _ | onGoAgainThisTurn _ _ | onAttackActionHitsThisChain _ | onAttackHitThisTurn _ _ | installNextBoostBanishThisTurn _ | onBoostThisTurn _ | onWeaponAttackThisTurn _ _ _ | onAttackMarkedHeroThisTurn _ _
   | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _
   | onContractCompletedThisTurn _ _ | onHeroDamageThisTurn _ _ | onPlayerEndPhase _ _
   | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onNextArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | custom _ _ =>
@@ -132,7 +132,7 @@ theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : Ob
   | prim _ | pitchGraveyardCard _ _ | defendWithSourceEquipment _ | may _ _ | chooseOne _ _ | randomOne _ | rollDie6 _ _ _
   | chooseArenaOpponent _ _ _
   | bindRevealTopCount _ _ _ _ _
-  | bindBanishTopCount _ _ _ _ _ _ | bindNumber _ _ _ | bindRevealTopPitch _ _ _ _ | discardTopOfHand _ _ _ _ | discardChosen _ _ _ _ _
+  | bindBanishTopCount _ _ _ _ _ _ | bindNumber _ _ _ | bindRevealTopPitch _ _ _ _ | discardTopOfHand _ _ _ _ | discardChosen _ _ _ _ _ _
   | banishChosen _ _ _ _ _ _ _ _ | decompose _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _
   | finishDestroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | destroyThen _ _ | destroyDeckTop _ _ _ _ | pitchTopOfHand _ _ _
   | payDestroyedPermanents _ _ _ _ _ | mayTapPermanent _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>

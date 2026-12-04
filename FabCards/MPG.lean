@@ -387,10 +387,218 @@ def MPG_031_Y : CardDef :=
         body := .prim (.equipmentOperation (.takeEquippedEquipment .defendingHero)) } ]
     with status := .full }
 
+/-- Bolfar fights unarmed and prepares one optional extra hero for the next Crush attack action. -/
+def SMP_001 : CardDef :=
+  { WTR.draftCard SMP_001_meta [
+    .static_ none .self_ .forbidWeaponEquip,
+    .activated .action false { actionPoints := 1, resources := 3 } [] none true {
+      body := .grant (.nextCardPlayed .attackAction) .mayAttackAdditionalHero .thisTurn } ] with status := .full }
+
+/-- Bravo turns an arsenal card face up and buffs that exact card if it has Crush. -/
+def BDD_001 : CardDef :=
+  let crush : CardFilter := { keywords := [.crush] }
+  { WTR.draftCard BDD_001_meta [
+    .activated .action false { actionPoints := 1, resources := 2 } [{ cost := .tapSource }] none true {
+      body := .prim (.chooseArsenalToTurnFaceUp .controller false
+        (bonus := some (crush, [.power 2, .keyword .dominate]))) } ] with status := .full }
+
+/-- The Base banishes chosen hand actions before adding them to its link and counts the defending actions. -/
+def MPG_113 : CardDef :=
+  let action : CardFilter := { types := [.action] }
+  { WTR.draftCard MPG_113_meta [
+    .static_ none .self_ (.defineDefense .defendingActionsOnActiveLink),
+    .triggered .onDefend false none none {
+      body := .prim (.chooseDefendingCardMove .banishFromHandThenJoin action) } ] with status := .full }
+
+/-- Groundbreaker Crix grows against Seismic Surge owners and clashes when attacking a Guardian. -/
+def SMP_004 : CardDef :=
+  let surge : CardFilter := { types := [.token], nameIn := ["Seismic Surge"] }
+  { WTR.draftCard SMP_004_meta [
+      .static_ (some (.defendingHeroControlsPermanent surge)) (.allAttacks .any) (.addPower (.const 1)),
+      .triggered .onControlledAttackAgainstHero false none (some (.activeDefenderSupertype (.class_ .guardian))) {
+        body := .prim (.clash .defendingHero (.winnerToken WTR.WTR_075.id)) } ] with status := .full }
+
+/-- Reya's owned Blocks and controlled equipment can protect a hero and earn Gold. -/
+def SMP_005 : CardDef :=
+  { WTR.draftCard SMP_005_meta [
+      .static_ none (.allOwnedMatchingCards .controller { types := [.block] }) (.grantKeyword .protect),
+      .static_ none .self_ (.giveEquipmentKeywordAtDefense .protect 1),
+      .triggered .onProtectAnotherHero false none none {
+        body := .prim (.createToken .controller DYN.DYN_243.id 1) } ] with status := .full }
+
+/-- Victor fixes an opponent's next Clash and can spend three Gold to strengthen an attack. -/
+def SMP_006 : CardDef :=
+  { WTR.draftCard SMP_006_meta [
+      .activated .instant false {} [{ cost := .tapSource }] none false {
+        body := .prim (.heroGroup (.chooseClashRevealBonus 1 DYN.DYN_243.id)) },
+      .triggered .onControlledAttack false none none {
+        body := .mayDestroyPermanentsToPay .controller .gold 3 (.seqL [
+          .grant (.obj .currentAttack) (.addPower (.const 3)) .thisChainLink,
+          .grant (.obj .currentAttack) (.grantKeyword .dominate) .thisChainLink ]) } ] with status := .full }
+
+/-- Kox can pay Gold to reorder the shared event deck without publicly revealing it. -/
+def SMP_003 : CardDef :=
+  { WTR.draftCard SMP_003_meta [
+      .activated .action false { actionPoints := 1 }
+        [{ cost := .tapSource }, { cost := .destroyPermanent .gold 1 }] none true {
+          body := .prim (.heroGroup (.lookAndOrderPalaceDeck 3)) } ] with status := .full }
+
+/-- Air of a Comeback recovers an action, or permits one from an empty-handed hero's graveyard. -/
+def SMP_007 : CardDef :=
+  let nonAttack : CardFilter := { types := [.action], excludeSubtypes := [.attack] }
+  let recovery := Effect.ifThen (.zoneEmpty .controller .hand)
+    (.prim (.prepareGraveyardPlay (.optionallyPlayWithoutBaseResources nonAttack)))
+    (.prim (.putGraveyardCardOnDeck .controller nonAttack false true))
+  { WTR.draftCard SMP_007_meta [] (some { body := recovery }) with status := .full }
+
+/-- The next attack gains power equal to the Gold its controller has when its trigger resolves. -/
+def SMP_008 : CardDef :=
+  { WTR.draftCard SMP_008_meta [] (some { body := .seqL [
+      .prim (.createToken .controller DYN.DYN_243.id 1),
+      .grant (.nextAttack .any) (.grantTrigger .onAttack none
+        (.grant .self_ (.addPower .controlledGold) .thisChainLink)) .thisTurn ] }) with status := .full }
+
+/-- Every final winner draws after the turn player clashes clockwise around the table. -/
+def SMP_009 : CardDef :=
+  { WTR.draftCard SMP_009_meta [] (some { body := .seqL [
+      .grant (.player .controller) (.drawOnEachClashWin SMP_009_meta.id) .thisTurn,
+      .prim (.heroGroup .clashWithEachOpposingHero) ] }) with status := .full }
+
+/-- This turn's lethal damage earns another turn and ignores ordinary hero attack range. -/
+def SMP_010 : CardDef :=
+  { WTR.draftCard SMP_010_meta [] (some {
+      body := .grant (.player .controller) (.extraTurnOnLethalDamage SMP_010_meta.id) .thisTurn })
+    with status := .full }
+
+/-- The jackpot includes the Gold created by the first instruction. -/
+def SMP_011 : CardDef :=
+  { WTR.draftCard SMP_011_meta [] (some { body := .seqL [
+      .prim (.createToken .controller DYN.DYN_243.id 1), .prim (.draw .controller .controlledGold) ] })
+    with status := .full }
+
+/-- Lion's Pounce brings every living hero into one shared three-power attack. -/
+def SMP_028 : CardDef :=
+  { WTR.draftCard SMP_028_meta [] (some { palaceAttackAllHeroes := true }) with status := .full }
+
+/-- The life comparison is fixed before any higher-life hero discards. -/
+def SMP_022 : CardDef :=
+  { WTR.draftCard SMP_022_meta [] (some { body := .prim (.heroGroup .discardAtHigherLife) }) with status := .full }
+
+/-- The next attack, including a weapon or ally attack, gains Dominate. -/
+def SMP_023 : CardDef :=
+  let grant : Effect := .grant (.nextAttack .any) (.grantKeyword .dominate) .thisTurn
+  { WTR.draftCard SMP_023_meta [] (some { body := grant }) with status := .full }
+
+/-- Each hero attacked before the end of this turn wagers for two Gold. -/
+def SMP_024 : CardDef :=
+  let prize := WagerPrize.tokens (List.replicate 2 DYN.DYN_243.id)
+  let base := { SMP_024_meta with front := { SMP_024_meta.front with name := "Ezy Sqeez Bookie Syndicate" } }
+  let grant : Effect := .grant (.player .controller) (.wagerOnHeroAttacks base.id prize) .thisTurn
+  { WTR.draftCard base [] (some { body := grant }) with status := .full }
+
+/-- The chosen opponent and the event controller each get one Gold. -/
+def SMP_025 : CardDef :=
+  { WTR.draftCard SMP_025_meta [] (some {
+      body := .prim (.createTokenForChosenOpponent DYN.DYN_243.id true) }) with status := .full }
+
+/-- At the beginning of this turn's end phase, penalize an active player with no hero hits. -/
+def SMP_026 : CardDef :=
+  { WTR.draftCard SMP_026_meta [] (some {
+      body := .onPlayerEndPhase .controller
+        (.ifThen .controllerHitHeroThisTurn .nop (.prim (.loseLife .controller (.const 2)))) })
+    with status := .full }
+
+/-- Give the chosen opponent a draw and weaken only their attacks that target this hero. -/
+def SMP_027 : CardDef :=
+  { WTR.draftCard SMP_027_meta [] (some { body := .seqL [
+      .destroyPermanentChoice .controller { goldObject := true } false .nop .nop,
+      .prim (.heroGroup (.chooseOpponentDrawAndPower (-2))) ] }) with status := .full }
+
+/-- Recover an attack action to hand when any opposing hero has more life. -/
+def SMP_029 : CardDef :=
+  let recover : Effect := .ifThen .lessLifeThanOpponent
+    (.prim (.recoverGraveyardCard .attackAction false))
+    (.prim (.putGraveyardCardOnDeck .controller .attackAction false false))
+  { WTR.draftCard SMP_029_meta [] (some { body := recover }) with status := .full }
+
+/-- Draw an additional card when at least one opponent has more life. -/
+def SMP_030 : CardDef :=
+  let draw : Effect := .ifThen .lessLifeThanOpponent
+    (.prim (.draw .controller (.const 2))) (.prim (.draw .controller (.const 1)))
+  { WTR.draftCard SMP_030_meta [] (some { body := draw }) with status := .full }
+
+/-- Each hero completes their own hand or arsenal exchange before the next chooses. -/
+def SMP_031 : CardDef :=
+  { WTR.draftCard SMP_031_meta [] (some { body := .prim (.heroGroup .exchangeHeldForDraw) }) with status := .full }
+
+/-- Random Events Unfold recycles itself before putting the new top event on the stack. -/
+def SMP_012 : CardDef :=
+  { WTR.draftCard SMP_012_meta [] (some {
+      body := .prim (.heroGroup .shuffleAndFlipPalaceEvent) }) with status := .full }
+
+/-- Each attack on a hero puts Gold on both sides, then wagers the opponent's Gold tokens. -/
+def SMP_013 : CardDef :=
+  let grant : Effect := .grant (.player .controller)
+    (.wagerOnHeroAttacks SMP_013_meta.id .takeAllGold true) .thisTurn
+  { WTR.draftCard SMP_013_meta [] (some { body := grant }) with status := .full }
+
+/-- Assign the common optional equip effect to a Bloodied event card. -/
+def bloodiedEvent (base : CardDef) (abilities : List Ability := []) : CardDef :=
+  WTR.draftCard base abilities (some { body := .prim (.heroGroup .equipPalaceEvent) })
+
+/-- Bloodied Helm trades one arsenal card for a draw after it is destroyed. -/
+def SMP_014 : CardDef :=
+  { bloodiedEvent SMP_014_meta [.activated .instant false {} [{ cost := .destroySelf }] none false {
+    body := .prim (.privateCardMove .cycleArsenalMandatory) }] with status := .full }
+
+/-- Bloodied Strapping discounts the next attack action card played this turn. -/
+def SMP_015 : CardDef :=
+  { bloodiedEvent SMP_015_meta [.activated .action false { actionPoints := 1 }
+    [{ cost := .destroySelf }] none true {
+      body := .grant (.nextCardPlayed .attackAction) (.modifyCost (-2)) .thisTurn }] with status := .full }
+
+/-- Bloodied Gauntlet grants power to the next attack action card played this turn. -/
+def SMP_016 : CardDef :=
+  { bloodiedEvent SMP_016_meta [.activated .action false { actionPoints := 1 }
+    [{ cost := .destroySelf }] none true {
+      body := .grant (.nextCardPlayed .attackAction) (.addPower (.const 2)) .thisTurn }] with status := .full }
+
+/-- Bloodied Boots is an action that grants two action points after its destruction. -/
+def SMP_017 : CardDef :=
+  { bloodiedEvent SMP_017_meta [.activated .action false { actionPoints := 1 }
+    [{ cost := .destroySelf }] none false { body := .prim (.gainAP .controller (.const 2)) }] with status := .full }
+
+/-- Bloodied Shield occupies an available off-hand slot and breaks when used to defend. -/
+def SMP_018 : CardDef :=
+  let shield := { SMP_018_meta with front := { SMP_018_meta.front with keywords := [.bladeBreak] } }
+  { bloodiedEvent shield with status := .full }
+
+/-- Arena Medic gains three life with an empty hand, and one life otherwise. -/
+def SMP_019 : CardDef :=
+  { WTR.draftCard SMP_019_meta [] (some {
+      body := .ifThen (.zoneEmpty .controller .hand)
+        (.prim (.gainLife .controller (.const 3))) (.prim (.gainLife .controller (.const 1))) })
+    with status := .full }
+
+/-- The next attack gains power and can reach any opposing hero in Smash Palace. -/
+def SMP_020 : CardDef :=
+  { WTR.draftCard SMP_020_meta [] (some { body := .seqL [
+      .grant (.nextAttack .any) (.addPower (.const 1)) .thisTurn,
+      .grant (.nextAttack .any) .attackAnyOpposingHero .thisTurn ] }) with status := .full }
+
+/-- Crushing Impact replaces the next damage event of one to three with four.
+Controller-chosen ordering against competing standard modifiers remains pending. -/
+def SMP_021 : CardDef :=
+  { WTR.draftCard SMP_021_meta [] (some {
+      body := .prim (.heroGroup (.raiseNextDamageTo 4)) }) with status := .«partial» }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
-  let overrides := [
-  BDD_008_R, MPG_015_Y, MPG_017_R, MPG_022_B, MPG_028_R, MPG_032_R, MPG_034_R,
+  let overrides := [SMP_028,
+  SMP_001, SMP_003, SMP_004, SMP_005, SMP_006, SMP_007, SMP_008, SMP_009, SMP_010, SMP_011,
+  SMP_012, SMP_013, SMP_014, SMP_015, SMP_016, SMP_017, SMP_018, SMP_019, SMP_020, SMP_021,
+  SMP_022, SMP_023, SMP_024, SMP_025, SMP_026, SMP_027, SMP_029, SMP_030, SMP_031,
+  BDD_001, MPG_113, BDD_008_R, MPG_015_Y, MPG_017_R, MPG_022_B, MPG_028_R, MPG_032_R, MPG_034_R,
   MPG_004, MPG_018_R, MPG_020_B, MPG_027_R, MPG_030_Y,
   MPG_103_R, MPG_104_Y, MPG_105_B,
   MPG_021_B,

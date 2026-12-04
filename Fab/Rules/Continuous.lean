@@ -212,6 +212,8 @@ inductive EffectOp where
   | allowFaceDownBanishedPlay (filter : CardFilter)
   /-- Permit play of the tracked card from its owner's graveyard. -/
   | allowGraveyardPlay
+  /-- Let this exact graveyard card be played without its base resource cost. -/
+  | allowGraveyardPlayWaivesBaseResources
   /-- After this source leaves the arena, return the exact card denoted by the target. -/
   | returnBanishedWhenSourceLeaves
   /-- Remove one printed chain-link resolution trigger from a replayed card. -/
@@ -232,6 +234,8 @@ inductive EffectOp where
   | suppressPhantasm
   /-- A pending power bonus that becomes a fixed number when its attack is played (CR 6.2.2b). -/
   | nextPlayedCardPowerFromBase
+  /-- A matching attack action may declare an additional hero. -/
+  | mayAttackAdditionalHero
   /-- The tracked attack gains this power while attacking a hero of the specified talent. -/
   | addPowerAgainstHeroTalent (talent : Talent) (power : Int)
   /-- Live power adjustment for attacks targeting a marked hero. -/
@@ -308,8 +312,20 @@ inductive EffectOp where
   | nextActionGoAgain
   /-- Grant Go Again when the affected player pays for a card of this type. -/
   | cardTypePlayGoAgain (kind : CardType)
+  /-- First-reveal power and the winner's reward for a hero's next Clash. -/
+  | nextClashRevealBonus (amount : Int) (reward : CardId)
+  /-- Pending delayed Clash draw triggers, attributed to the first Event. -/
+  | drawOnEachClashWin (eventCard : CardId)
+  /-- Attack range and lethal-damage trigger during the current turn. -/
+  | extraTurnOnLethalDamage (eventCard : CardId)
+  /-- A pending or paid attack may target a nonadjacent opposing hero. -/
+  | attackAnyOpposingHero
+  /-- Consume when this hero begins their queued additional turn. -/
+  | scheduledExtraTurn
   /-- Pending power bonus reserved for an attack's wager event. -/
   | nextWagerPower (amount : Nat) (anyAttack : Bool) (keyword : Option KeywordInst)
+  /-- Grant one wager trigger for each hero attacked by this effect's beneficiary. -/
+  | wagerOnHeroAttacks (eventCard : CardId) (prize : WagerPrize) (createGold : Bool)
   /-- Increase each token batch created as a wager prize. -/
   | wagerTokenBonus (amount : Nat)
   /-- Grant Go Again to the next action with a matching source. -/
@@ -452,12 +468,14 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addType _ | .addSubtype _ | .setSubtypes _ => .stage4TypeSubtype
   | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _
   | .loseOwnedBaseProperty .classAndTalent => .stage5Supertype
-  | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowOneBanishedPlay | .nextActivationMayTargetAnyBanished _ | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources | .loseKeyword _ | .loseAllAbilities
+  | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowOneBanishedPlay | .nextActivationMayTargetAnyBanished _ | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowGraveyardPlayWaivesBaseResources | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources | .loseKeyword _ | .loseAllAbilities
   | .cantDrawCards | .replaceNextOpposingGoldDraw | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .unfrozenFromAura | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .requireDefenseAgainstController _ | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard | .returnBanishedWhenSourceLeaves
+  | .nextClashRevealBonus _ _ | .drawOnEachClashWin _ | .extraTurnOnLethalDamage _ | .attackAnyOpposingHero | .scheduledExtraTurn
+  | .wagerOnHeroAttacks _ _ _
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _
-  | .grantTappedAllyAttack _ _ _
+  | .grantTappedAllyAttack _ _ _ | .mayAttackAdditionalHero
   | .playedCardEntryCounter _
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .cantPlayColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .replaceNextLifeGainWithLoss | .replaceNextGoldAbilityDraw | .putOnDeckBottomInsteadOfTop
@@ -479,7 +497,8 @@ def EffectOp.subStage : EffectOp → SubStage
   | .discountPlayAttackingInfectedHero _ _ | .discountNextAttackTargetingHeroName _ _
   | .discountNextCardPlayOrActivation _ _ | .discountNextActivation _ | .discountNextActivationSubtype _ _ | .discountActivationFromSource _ => .sub
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack | .waiveWeaponAttackBaseResources _ _ | .chosenCardName _ => .add
-  | .extraBowInstantActivation | .extraBowActivations _ => .add
+  | .extraBowInstantActivation | .extraBowActivations _ | .wagerOnHeroAttacks _ _ _
+  | .nextClashRevealBonus _ _ | .drawOnEachClashWin _ | .extraTurnOnLethalDamage _ | .attackAnyOpposingHero | .scheduledExtraTurn => .add
   | .lockPower | .cantDrawCards | .replaceNextOpposingGoldDraw | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .unfrozenFromAura | .cantGainAttackActionPower
   | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _ | .replaceNextLifeGainWithLoss | .replaceNextGoldAbilityDraw | .putOnDeckBottomInsteadOfTop
   | .cantGainOwnOrReactionPower | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
@@ -490,14 +509,14 @@ def EffectOp.subStage : EffectOp → SubStage
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ | .setBaseIntellect _ => .set
   | .scaleBasePower _ _ | .halveBasePowerRoundedUp | .halveBaseDefenseRoundedUp | .mulPower _ | .divPower _ => .mulDiv
-  | .addNames _ | .addPlayColor _ | .addType _ | .addSubtype _ | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowOneBanishedPlay | .nextActivationMayTargetAnyBanished _ | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
+  | .addNames _ | .addPlayColor _ | .addType _ | .addSubtype _ | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowOneBanishedPlay | .nextActivationMayTargetAnyBanished _ | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowGraveyardPlayWaivesBaseResources | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
   | .combatParticipantPower _ _ _ | .addPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .addPowerWithKeyword _ _
   | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
   | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _
   | .addToFirstDamageOfNextCard _ _ | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .grantInstantDiscardShield _ | .destroyFrozenArsenalOnArcaneDamage
   | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .denyPhysicalPreventionThisCombatChain | .addDamageFromMatching _ _ _
   | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero
-  | .playedCardEntryCounter _ | .grantTappedAllyAttack _ _ _
+  | .playedCardEntryCounter _ | .grantTappedAllyAttack _ _ _ | .mayAttackAdditionalHero
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .add
   | .loseKeyword _ | .suppressPhantasm | .loseAllAbilities | .subPower _ | .subDefense _ | .subCostRes _
   | .loseOwnedBaseProperty _ => .sub
@@ -542,10 +561,13 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .setSubtypes sts => { c with subtypes := sts }
   | .addSupertype st => { c with supertypes := insertUnique st c.supertypes }
   | .addSupertypes supertypes => { c with supertypes := supertypes.foldl (fun kinds kind => insertUnique kind kinds) c.supertypes }
-  | .nextPlayedCardSupertype _ | .playedCardEntryCounter _ | .grantTappedAllyAttack _ _ _ => c
+  | .nextPlayedCardSupertype _ | .playedCardEntryCounter _ | .grantTappedAllyAttack _ _ _
+  | .mayAttackAdditionalHero => c
   | .grantKeyword (.arcaneBarrier n) => { c with keywords := .arcaneBarrier n :: c.keywords }
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
-  | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .waiveWeaponAttackBaseResources _ _ | .allowBanishedPlay _ | .allowOneBanishedPlay | .nextActivationMayTargetAnyBanished _ | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
+  | .wagerOnHeroAttacks _ _ _
+  | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .waiveWeaponAttackBaseResources _ _ | .allowBanishedPlay _ | .allowOneBanishedPlay | .nextActivationMayTargetAnyBanished _ | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowGraveyardPlayWaivesBaseResources | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
+  | .nextClashRevealBonus _ _ | .drawOnEachClashWin _ | .extraTurnOnLethalDamage _ | .attackAnyOpposingHero | .scheduledExtraTurn
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _ | .replaceNextLifeGainWithLoss | .replaceNextGoldAbilityDraw | .putOnDeckBottomInsteadOfTop
   | .cantDrawCards | .replaceNextOpposingGoldDraw | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .unfrozenFromAura | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .requireDefenseAgainstController _ | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays
@@ -665,6 +687,8 @@ inductive EffectTarget where
   | allAttacks (filter : CardFilter)
   /-- Matches an attack on a chain link whose recipient is the hero. -/
   | attacksTargetingHero (hero : PlayerId)
+  /-- An exact attacking controller and attacked hero. -/
+  | attacksByPlayerTargetingHero (attacker target : PlayerId)
   /-- Live attacks belonging to the current combat chain. -/
   | chainAttacks
   /-- Live attacks controlled by the indicated hero's opponents. -/
@@ -700,7 +724,7 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .playTrackedCard tid => tid == id
   | .objects ids => ids.contains id
   | .player _ | .cardPlaysBy _ _ _ | .nextDefendingHeroPlay _ | .weaponAttacks _ | .nextAttackCard _ _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
-  | .nextWeaponAttack _ | .nextPermanentAttack _ | .nextDefend _ | .nextDefendGroup _ _ | .nextMatchingDefender _ _ | .nextDefendObject _ | .allAttacks _ | .attacksTargetingHero _
+  | .nextWeaponAttack _ | .nextPermanentAttack _ | .nextDefend _ | .nextDefendGroup _ _ | .nextMatchingDefender _ _ | .nextDefendObject _ | .allAttacks _ | .attacksTargetingHero _ | .attacksByPlayerTargetingHero _ _
   | .allFaceUpArsenalAttacks _ | .chainAttacks | .opposingAttacks _ | .nextHeroEndPhase _ _ | .nextAttackTargetingHeroClass _
   | .attackDefenders _ _ | .nextAttackWithCost _ | .attackSubtypeOrdinal _ _ | .liveAttacks _ _ | .playerAttacks _ => false
   | .matchingCard controller filter | .matchingControlledCard controller filter =>

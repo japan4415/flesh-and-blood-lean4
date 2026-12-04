@@ -147,6 +147,8 @@ inductive Event where
   | usurped (player : PlayerId) (layer rune : ObjId)
   /-- A layer declared a face-up action card in banishment as its target. -/
   | targetedBanishedAction (layer target : ObjId)
+  /-- A layer declared a face-up banished card as its target. -/
+  | targetedBanishedCard (layer target : ObjId)
 deriving DecidableEq, Repr
 
 end Fab

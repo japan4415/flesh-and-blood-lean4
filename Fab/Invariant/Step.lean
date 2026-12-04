@@ -61,7 +61,8 @@ theorem player_lt_of_mem_zone {s : GameState} (hwf : s.WF) {p : PlayerId} {k : Z
   subst heq
   unfold allZones at hz
   simp only [List.mem_cons, List.mem_flatMap, List.mem_range, List.mem_map] at hz
-  rcases hz with h | h | ⟨i, hi, k', _, hpeq⟩
+  rcases hz with h | h | h | ⟨i, hi, k', _, hpeq⟩
+  · cases h
   · cases h
   · cases h
   · simp only [Zone.player.injEq] at hpeq
@@ -1478,34 +1479,38 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
     · split at h
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         exact rollbackPlay_preserves hwf hok hrb _
-      · obtain ⟨target, _, h⟩ := Option.bind_eq_some_iff.mp h
-        obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
-        have preserveTarget (selected : GameState) (next : List Frame)
-            (hwfTemplate : selected.WF) (hokTemplate : selected.OwnerOk) (hrbTemplate : selected.RollbackOk) :
-            StepPreserves selected (queueAttackTargetTrigger selected target next) := by
-          unfold queueAttackTargetTrigger
-          cases target with
-          | spectra id =>
-            cases hCard : selected.characteristics id <;> simp only [hCard] <;>
-              exact sameBoard_preserves hwfTemplate hokTemplate hrbTemplate rfl rfl rfl rfl rfl
-          | _ => exact sameBoard_preserves hwfTemplate hokTemplate hrbTemplate rfl rfl rfl rfl rfl
-        have fromSelected (selected : GameState) (next : List Frame)
-            (hc : selected.config = s.config) (ho : selected.objects = s.objects)
-            (hz : selected.zones = s.zones) (hn : selected.nextId = s.nextId)
-            (hr : selected.playRollback = s.playRollback) :
-            StepPreserves s (queueAttackTargetTrigger selected target next) := by
-          have hSelected := sameBoard_preserves hwf hok hrb hc ho hz hn hr
-          exact hSelected.trans (preserveTarget selected next hSelected.wf hSelected.ownerOk hSelected.rollbackOk)
-        have chosen (selected : GameState) (next : List Frame) (info : LayerInfo)
-            (hc : selected.config = s.config) (ho : selected.objects = s.objects)
-            (hz : selected.zones = s.zones) (hn : selected.nextId = s.nextId)
-            (hr : selected.playRollback = s.playRollback) :
-            StepPreserves s (if info.triggerEffect.any searchesDeckForAttack then
-              { selected with pending := next } else queueAttackTargetTrigger selected target next) := by
-          split
-          · exact sameBoard_preserves hwf hok hrb hc ho hz hn hr
-          · exact fromSelected selected next hc ho hz hn hr
-        exact chosen _ _ _ rfl rfl rfl rfl rfl
+      · split at h
+        · simp only [Option.some.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, -⟩ := h
+          exact pending_preserves hwf hok hrb _
+        · obtain ⟨target, _, h⟩ := Option.bind_eq_some_iff.mp h
+          obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+          have preserveTarget (selected : GameState) (next : List Frame)
+              (hwfTemplate : selected.WF) (hokTemplate : selected.OwnerOk) (hrbTemplate : selected.RollbackOk) :
+              StepPreserves selected (queueAttackTargetTrigger selected target next) := by
+            unfold queueAttackTargetTrigger
+            cases target with
+            | spectra id =>
+              cases hCard : selected.characteristics id <;> simp only [hCard] <;>
+                exact sameBoard_preserves hwfTemplate hokTemplate hrbTemplate rfl rfl rfl rfl rfl
+            | _ => exact sameBoard_preserves hwfTemplate hokTemplate hrbTemplate rfl rfl rfl rfl rfl
+          have fromSelected (selected : GameState) (next : List Frame)
+              (hc : selected.config = s.config) (ho : selected.objects = s.objects)
+              (hz : selected.zones = s.zones) (hn : selected.nextId = s.nextId)
+              (hr : selected.playRollback = s.playRollback) :
+              StepPreserves s (queueAttackTargetTrigger selected target next) := by
+            have hSelected := sameBoard_preserves hwf hok hrb hc ho hz hn hr
+            exact hSelected.trans (preserveTarget selected next hSelected.wf hSelected.ownerOk hSelected.rollbackOk)
+          have chosen (selected : GameState) (next : List Frame) (info : LayerInfo)
+              (hc : selected.config = s.config) (ho : selected.objects = s.objects)
+              (hz : selected.zones = s.zones) (hn : selected.nextId = s.nextId)
+              (hr : selected.playRollback = s.playRollback) :
+              StepPreserves s (if info.triggerEffect.any searchesDeckForAttack then
+                { selected with pending := next } else queueAttackTargetTrigger selected target next) := by
+            split
+            · exact sameBoard_preserves hwf hok hrb hc ho hz hn hr
+            · exact fromSelected selected next hc ho hz hn hr
+          exact chosen _ _ _ rfl rfl rfl rfl rfl
   · -- chooseCombatDamageOrder
     split at h
     · cases h
@@ -1965,7 +1970,7 @@ private theorem sameBoard_processGameStateWithDeaths {s s1 : GameState}
   have board := sameBoard_preserves hwf hok hrb hc ho hz hn hr
   exact board.trans (processGameStateWithDeaths_preserves board.wf board.ownerOk board.rollbackOk pending)
 
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 6000000 in
 private theorem finishCombatDamage_preserves {s : GameState}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
     (attack : ObjId) (amount : Nat) (rest : List Frame) (processDeaths : Bool := true) :
@@ -2076,6 +2081,11 @@ private theorem applyDamageBatch_preserves {s : GameState} (batch : DamageBatch)
   obtain ⟨hw, ho, hp, hc, hr⟩ := applyDamageBatch_inv batch hwf hok
   exact ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
 
+private theorem applyDamageBatchLosses_preserves {s : GameState} (batch : DamageBatch)
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) :
+    StepPreserves s (applyDamageBatchLosses s batch) :=
+  sameBoard_preserves (s := s) (s' := applyDamageBatchLosses s batch) hwf hok hrb rfl rfl rfl rfl rfl
+
 private theorem queueArenaDepartures_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) (before : GameState) (events : List Event) :
     StepPreserves s (queueArenaDepartures before s events) := by
@@ -2123,15 +2133,32 @@ private theorem settleObservedDamagePrevention_preserves {s : GameState} (result
   exact paid.trans (queueRuleEventTriggers_preserves paid.wf paid.ownerOk
     paid.rollbackOk prevention.2 (before := some s))
 
-set_option maxHeartbeats 1800000 in
+private theorem observeCombatDamagePacket_preserves {damaged : GameState}
+    (before prepared : GameState) (batch : DamageBatch) (original recipient : PlayerId)
+    (events : List Event) (hwf : damaged.WF) (hok : damaged.OwnerOk) (hrb : damaged.RollbackOk) :
+    StepPreserves damaged (observeCombatDamagePacket before prepared damaged batch original recipient events) := by
+  unfold observeCombatDamagePacket
+  dsimp only
+  split
+  · exact queueRuleEventTriggers_preserves hwf hok hrb events (before := some prepared)
+      (source := if isPalaceAttackEvent before batch.source then none else some (batch.controller, batch.source))
+  · have departed := queueArenaDepartures_preserves hwf hok hrb prepared events
+    split
+    · exact departed
+    · exact departed.trans (queueFirstCombatDamageTriggers_preserves departed.wf departed.ownerOk departed.rollbackOk
+        (focusCombatDamage before (.hero original) 0 false)
+        (firstDamageDealtTriggers prepared damaged batch.controller events))
+
+set_option maxHeartbeats 3000000 in
 private theorem finishDamageBatch_preserves {s : GameState} {p : PlayerId}
     {result : ReplacementState} {batch : DamageBatch} {rest : List Frame}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) :
     StepPreserves s (finishDamageBatch s p result batch rest).1 := by
-  let prepared := (settleObservedDamagePrevention s result).1
-  have hprepared : StepPreserves s prepared := settleObservedDamagePrevention_preserves result hwf hok hrb
+  have hprepared := settleObservedDamagePrevention_preserves result hwf hok hrb
   unfold finishDamageBatch
-  dsimp only
+  generalize settleObservedDamagePrevention s result = outcome at hprepared ⊢
+  obtain ⟨prepared, _⟩ := outcome
+  dsimp only at hprepared ⊢
   split
   · rename_i sequence _
     let actual := remainingDamage result.event
@@ -2139,17 +2166,10 @@ private theorem finishDamageBatch_preserves {s : GameState} {p : PlayerId}
     let recipient := combatPacketDamagedHero result p
     let losses := applyDamageBatchLosses prepared { batch with settled := [(recipient, actual)] }
     let events := if actual == 0 then [] else [Event.damageDealt recipient .physical actual]
-    let observed := observeCombatDamagePacket s prepared losses batch original recipient events
-    have damaged := sameBoard_preserves (s' := losses) hprepared.wf hprepared.ownerOk
-      hprepared.rollbackOk rfl rfl rfl rfl rfl
-    have watched : StepPreserves losses observed := by
-      unfold observed observeCombatDamagePacket
-      split
-      · exact queueRuleEventTriggers_preserves damaged.wf damaged.ownerOk damaged.rollbackOk events
-          (before := some prepared) (source := some (batch.controller, batch.source))
-      · have departed := queueArenaDepartures_preserves damaged.wf damaged.ownerOk damaged.rollbackOk prepared events
-        exact departed.trans (queueFirstCombatDamageTriggers_preserves departed.wf departed.ownerOk departed.rollbackOk
-          (focusCombatDamage s (.hero original) 0 false) (firstDamageDealtTriggers prepared losses batch.controller events))
+    have damaged : StepPreserves prepared losses :=
+      applyDamageBatchLosses_preserves (s := prepared) _ hprepared.wf hprepared.ownerOk hprepared.rollbackOk
+    have watched := observeCombatDamagePacket_preserves s prepared batch original recipient events
+      damaged.wf damaged.ownerOk damaged.rollbackOk
     let hit := if original == recipient && result.damageSource == some (batch.controller, batch.source)
       then actual else 0
     have continued := continueCombatDamageSequence_preserves watched.wf watched.ownerOk watched.rollbackOk
@@ -2191,6 +2211,12 @@ private theorem finishLivingDamagePrevention_preserves {s : GameState} {p : Play
         (finishCombatDamage_preserves queued.wf queued.ownerOk queued.rollbackOk id output.2.2 rest))
 
 
+private theorem queuePalaceCombatEvents_preserves {s : GameState}
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) (before : GameState)
+    (events : List Event) (source : Option (PlayerId × ObjId)) :
+    StepPreserves s (queuePalaceCombatEvents before s events source) :=
+  sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+
 set_option maxHeartbeats 1500000 in
 /-- Settling a damage event preserves the board invariants. -/
 private theorem finishArcaneDamage_preserves {s : GameState} {p : PlayerId}
@@ -2221,8 +2247,10 @@ private theorem finishArcaneDamage_preserves {s : GameState} {p : PlayerId}
             firstDamageDealtTriggers s settled player outcome.2
           have queued := queueFirstCombatDamageTriggers_preserves departures.wf departures.ownerOk
             departures.rollbackOk s firstDamage
-          exact h.trans (departures.trans (queued.trans
-            (finishCombatDamage_preserves queued.wf queued.ownerOk queued.rollbackOk _ (remainingDamage result.event) rest)))
+          have palace := queuePalaceCombatEvents_preserves queued.wf queued.ownerOk queued.rollbackOk
+            s outcome.2 result.damageSource
+          exact h.trans (departures.trans (queued.trans (palace.trans
+            (finishCombatDamage_preserves palace.wf palace.ownerOk palace.rollbackOk _ (remainingDamage result.event) rest))))
       · exact h.trans (sameBoard_preserves h.wf h.ownerOk h.rollbackOk rfl rfl rfl rfl rfl)
 
 private theorem advanceArcaneDamage_preserves {s : GameState} {p : PlayerId}
@@ -2282,9 +2310,13 @@ private theorem clearCombatStackLayer_preserves {s : GameState}
   | some obj =>
     dsimp only
     split
-    · cases hm : moveRuleObj emptied id (.player obj.owner .graveyard) .top false with
-      | none => exact he
-      | some outcome => exact he.trans (moveObj_preserves he.wf he.ownerOk he.rollbackOk hm)
+    · split
+      · cases hm : moveObj emptied id .eventDeck .bottom true with
+        | none => exact he
+        | some _ => exact he.trans (moveObj_preserves he.wf he.ownerOk he.rollbackOk hm)
+      · cases hm : moveRuleObj emptied id (.player obj.owner .graveyard) .top false with
+        | none => exact he
+        | some outcome => exact he.trans (moveObj_preserves he.wf he.ownerOk he.rollbackOk hm)
     · have hm := removeNonPhysObj_meta emptied id
       have hp := removeNonPhysObj_physIds he.wf id
       exact he.trans ⟨removeNonPhysObj_wf he.wf id, removeNonPhysObj_ownerOk he.ownerOk id,
@@ -2393,6 +2425,7 @@ private theorem runResolvedEffectStep_preserves {s : GameState}
           · rename_i hplace
             have hp := placeEquipmentDefender_preserves hwf hok hrb hplace
             exact hp.trans (sameBoard_preserves hp.wf hp.ownerOk hp.rollbackOk rfl rfl rfl rfl rfl)
+  · exact finishOrChooseDefendingRecipients_preserves hwf hok hrb _ _ _ _ _
   · exact interpret
 
 private theorem runEffectWithTriggers_preserves {s : GameState}
@@ -2410,6 +2443,11 @@ private theorem runEffectWithTriggers_preserves {s : GameState}
   exact (hRun.trans hClear).trans (queueRuleEventTriggers_preserves hClear.wf hClear.ownerOk
     hClear.rollbackOk (ruleTriggerEventsForEffect s.phase events) (resolvingActionOrActivation s rest) (before := some s)
     (source := some (ctrl, src)) (drawFromActionCard := actionDraw) (destroyer := todo.head?.bind (effectDestroyer ctrl)))
+
+private theorem revealPalaceEvent_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) (player : PlayerId) : StepPreserves s (revealPalaceEvent s player).1 := by
+  obtain ⟨wf, owners, physical, config, rollback⟩ := revealPalaceEvent_inv hwf hok player
+  exact ⟨wf, owners, GameState.RollbackOk.preserve hrb config rollback physical, physical, config⟩
 
 set_option maxHeartbeats 55000000 in
 /-- One `microStep` preserves `WF`, `OwnerOk`, `RollbackOk`, `physIds`, and `config` (L2 + L4). -/
@@ -2466,8 +2504,18 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   · -- actionPhaseStart
+    rename_i player _ _
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-    exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+    let begun := { s.startActionPhaseEffects player with phase := .actionPhase }
+    let every := begun.turnOrder.flatMap fun controller =>
+      (installedCardTriggers begun controller (· == .onEachActionPhase)).map fun (trigger, once) =>
+        ({ trigger with effect := (trigger.effect.bindHeroTarget player).getD trigger.effect }, once)
+    let queued := queueCardTriggers begun (installedCardTriggers begun player (· == .onStartOfActionPhase) ++ every)
+    let ready := queued.setPool player ((s.poolOf player).addActionPoints 1)
+    have prepared : StepPreserves s ready := sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+    have flipped := revealPalaceEvent_preserves prepared.wf prepared.ownerOk prepared.rollbackOk player
+    exact prepared.trans (flipped.trans
+      (sameBoard_preserves flipped.wf flipped.ownerOk flipped.rollbackOk rfl rfl rfl rfl rfl))
   · -- playPayCost
     rename_i p layerId _ _ cost _ _
     dsimp only at h
@@ -2656,12 +2704,11 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
             | .layer _ _ _ _ => (removeNonPhysObj s1 layerId, [])
             | _ =>
               let receiver := resolvedPermanentController s1 layerId info
-              let dst := (receiver.map (fun player => Zone.player player .permanent)).getD
-                (.player o.owner .graveyard)
-              match moveRuleObj s1 layerId dst .top false with
+              let placement := resolvedPhysicalLayerDestination s1 layerId o.owner receiver
+              match moveRuleObj s1 layerId placement.1 placement.2.1 placement.2.2 with
               | some (sMoved, id') =>
                 let (entered, crankEvents) := settleCardCrank sMoved info.controller id' (receiver.isSome && info.crankOnEntry)
-                (entered, ruleMoveEvents s1 layerId id' .stack dst ++ crankEvents)
+                (entered, ruleMoveEvents s1 layerId id' .stack placement.1 ++ crankEvents)
               | none => (s1, [])
           | none => (s1, [])
       else
@@ -2689,7 +2736,7 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
                      hrp, hrm.1⟩
             | card _ _ | createdCard _ | token _ | attackProxy _ _ =>
               dsimp only
-              cases hm : moveRuleObj s1 layerId _ .top false with
+              cases hm : moveRuleObj s1 layerId _ _ _ with
               | none => exact StepPreserves.refl hp1.wf hp1.ownerOk hp1.rollbackOk
               | some res =>
                 have moved := moveObj_preserves hp1.wf hp1.ownerOk hp1.rollbackOk hm
@@ -2847,8 +2894,10 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
                   let amount := (events.reverse.findSome? fun
                     | .damageDealt _ .physical n => some n
                     | _ => none).getD 0
-                  exact applied.trans (departures.trans (queued.trans
-                    (finishCombatDamage_preserves queued.wf queued.ownerOk queued.rollbackOk atkId amount rest)))
+                  have palace := queuePalaceCombatEvents_preserves queued.wf queued.ownerOk queued.rollbackOk
+                    s events (some (link.attacker, atkId))
+                  exact applied.trans (departures.trans (queued.trans (palace.trans
+                    (finishCombatDamage_preserves palace.wf palace.ownerOk palace.rollbackOk atkId amount rest))))
   · -- combatStep .resolution
     dsimp only at h
     split at h
@@ -3229,20 +3278,14 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
     | chooseMode p _ _ modeCount _ =>
       cases actor <;> cases kind <;> simp [Actor.isPlayer, List.mem_filter]
       all_goals grind
-    | chooseAttackRecipient p _ candidates =>
+    | chooseAttackRecipient p _ candidates canFinish =>
       cases actor with
       | player q =>
-        simp only [Actor.isPlayer, and_true, List.mem_append, List.mem_map, List.mem_singleton,
-          Action.mk.injEq, Actor.player.injEq]
-        constructor
-        · rintro (⟨recipient, hmem, rfl, rfl⟩ | ⟨rfl, rfl⟩)
-          · exact ⟨rfl, Or.inr ⟨recipient, hmem, rfl⟩⟩
-          · exact ⟨rfl, Or.inl rfl⟩
-        · rintro ⟨rfl, rfl | ⟨recipient, hmem, rfl⟩⟩
-          · exact Or.inr ⟨rfl, rfl⟩
-          · exact Or.inl ⟨recipient, hmem, rfl, rfl⟩
+        cases canFinish <;>
+          simp [Actor.isPlayer, List.mem_map, Action.mk.injEq, Actor.player.injEq]
+        all_goals grind
       | chance | clock | judge =>
-        simp [Actor.isPlayer]
+        cases canFinish <;> simp [Actor.isPlayer]
     | chooseCombatDamageOrder p candidates | chooseDefendingRecipient p candidates _ =>
       cases actor with
       | player q =>
@@ -3645,6 +3688,7 @@ private theorem startActivation_isSome {s : GameState} {p : PlayerId} {source : 
   rw [hplan]
   simp [bind, addObject, Zone.valid_stack, Zone.allowsOwner]
 
+set_option maxHeartbeats 2600000 in
 private theorem stackPendingTrigger_isSome {s : GameState} {p : PlayerId}
     {trig : PendingTrigger} {hero : Option PlayerId} {equipment secondTarget : Option ObjId}
     {targets : List ObjId} {rem : List PlayerId} {rest : List Frame} :
@@ -3855,7 +3899,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
           exact False.elim hlf
       | chance | clock | judge =>
         cases kind <;> exact False.elim hlf
-    | chooseAttackRecipient p layer candidates =>
+    | chooseAttackRecipient p layer candidates canFinish =>
       cases actor with
       | player q =>
         obtain ⟨rfl, choice⟩ := hlf
@@ -3863,16 +3907,22 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         split
         · rfl
         · rename_i notCancel
-          obtain canceled | picked := choice
-          · change kind = .cancelPlay at canceled
-            exact (notCancel (by simp [canceled])).elim
-          · obtain ⟨recipient, hmem, selection⟩ := List.mem_map.mp picked
-            cases found : candidates.find? (fun candidate => candidate.selection == kind) with
-            | none =>
-              exfalso
-              have absent := List.find?_eq_none.mp found recipient hmem
-              simp [selection] at absent
-            | some _ => rfl
+          split
+          · rfl
+          · rename_i cannotFinish
+            obtain picked | canceled | ⟨allowed, pass⟩ := choice
+            · obtain ⟨recipient, hmem, selection⟩ := List.mem_map.mp picked
+              cases found : candidates.find? (fun candidate => candidate.selection == kind) with
+              | none =>
+                exfalso
+                have absent := List.find?_eq_none.mp found recipient hmem
+                simp [selection] at absent
+              | some _ => rfl
+            · change kind = .cancelPlay at canceled
+              exact (notCancel (by simp [canceled])).elim
+            · change canFinish = true at allowed
+              change kind = .pass at pass
+              exact (cannotFinish (by simp [allowed, pass])).elim
       | chance | clock | judge =>
         exact False.elim hlf
     | chooseCombatDamageOrder p candidates | chooseDefendingRecipient p candidates _ =>

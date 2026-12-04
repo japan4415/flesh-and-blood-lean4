@@ -130,12 +130,15 @@ theorem addDecks_inv {s s' : GameState} {seat ph ph' : Nat} {decks : List DeckLi
 
 /-- Check whether a deck list is legal for the configured format. -/
 def deckLegalForConfig (cfg : GameConfig) (db : CardDB) (d : DeckList) : Bool :=
-  d.pool.all (fun id => (db.find? id).any (!·.front.hasType .macro)) &&
+  d.pool.all (fun id => (db.find? id).any (fun card =>
+    !card.front.hasType .macro && !card.front.hasType .event)) &&
   match cfg.format with
   | .classicConstructed => decide (CCDeckValid db cfg.banList d)
   | .silverAge => decide (SilverAgeDeckValid db cfg.banList cfg.silverAgeEligible d)
   | .draft => decide (DraftDeckValid db d)
-  | .upf => decide (CoreDeckValid db d ∧ CopyLimitOk db 2 d.pool (db.find? d.hero))
+  | .upf =>
+    if cfg.smashPalace then decide (CoreDeckValid db d)
+    else decide (CoreDeckValid db d ∧ CopyLimitOk db 2 d.pool (db.find? d.hero))
   | .blitz =>
     decide (CoreDeckValid db d) && (cfg.limitedSet.isSome || decide (CopyLimitOk db 2 d.pool (db.find? d.hero)))
   | _ => decide (CoreDeckValid db d)
@@ -162,6 +165,46 @@ def GameState.initial (cfg : GameConfig) (db : CardDB) (decks : List DeckList) :
         playRollback := none }
   else
     none
+
+/-- Register shared physical event cards with unique identifiers for shuffling and private looks. -/
+def addPalaceEvents (s : GameState) (physStart : Nat) : List CardId → Option GameState
+  | [] => some s
+  | cid :: rest => do
+    let (next, _) ← addObject s .eventDeck
+      { kind := .card ⟨physStart⟩ cid, owner := ⟨0⟩, controller := ⟨0⟩
+        faceDown := true, timestamp := ⟨0⟩ } .bottom
+    addPalaceEvents next (physStart + 1) rest
+
+/-- Registering shared events preserves physical placement and the ownership of player zones. -/
+theorem addPalaceEvents_inv {s next : GameState} {start : Nat} {events : List CardId}
+    (wf : s.WF) (owners : s.OwnerOk) (h : addPalaceEvents s start events = some next) :
+    next.WF ∧ next.OwnerOk := by
+  induction events generalizing s start with
+  | nil =>
+    simp only [addPalaceEvents, Option.some.injEq] at h
+    subst next
+    exact ⟨wf, owners⟩
+  | cons event rest ih =>
+    unfold addPalaceEvents at h
+    cases hAdded : addObject s .eventDeck
+        { kind := .card ⟨start⟩ event, owner := ⟨0⟩, controller := ⟨0⟩
+          faceDown := true, timestamp := ⟨0⟩ } .bottom with
+    | none => simp only [hAdded] at h; cases h
+    | some res =>
+      obtain ⟨moved, id⟩ := res
+      simp only [hAdded] at h
+      exact ih (addObject_wf wf hAdded) (addObject_ownerOk wf owners hAdded) h
+
+/-- Configure a Smash Palace game with a nonempty shared deck of Event cards. -/
+def GameState.initialSmashPalace (db : CardDB) (decks : List DeckList)
+    (events : List CardId) : Option GameState := do
+  if decks.length < 2 || decks.length > 6 || events.isEmpty ||
+      !events.all (fun id => (db.find? id).any (·.front.hasType .event)) then none
+  else
+    let cfg : GameConfig := { format := .upf, mode := .upf decks.length, smashPalace := true }
+    let ready ← GameState.initial cfg db decks
+    let firstPhys := (ready.physIds.foldl (fun greatest id => max greatest id.n) 0) + 1
+    addPalaceEvents ready firstPhys events
 
 /-- Start a draft duel between two different seats of the same completed pod (TRP 8.2). -/
 def GameState.initialDraft (draft : BoosterDraft.State)

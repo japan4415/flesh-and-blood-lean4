@@ -890,6 +890,13 @@ def IAR_038 : CardDef :=
   { WTR.draftCard IAR_038_meta [.triggered .onDefend false none none {
     body := .prim (.revealDeckTopForNextAttack WTR.power6Filter) }] with status := .full }
 
+/-- Apex Buster can be discarded to destroy a defender of your large attack. -/
+def IAR_039_Y : CardDef :=
+  { WTR.draftCard IAR_039_Y_meta [
+      .activated .instant false { resources := 2 } [{ cost := .discardSelf }] none false {
+        targets := [{ kind := .cardDefendingControlledAttack 6 }]
+        body := .prim (.destroy (.slot 0)) } ] with status := .full }
+
 /-- Set up the next attack with a power bonus and conditional Overpower. -/
 def rocktopBellow (base : CardDef) (bonus : Int) : CardDef :=
   let card := { base with front := { base.front with keywords := (.goAgain :: base.front.keywords).eraseDups } }
@@ -1455,7 +1462,7 @@ def overrides : List CardDef := [
   IAR_088_R, IAR_224, IAR_225, IAR_226, IAR_227,
   IAR_122_Y, IAR_138_R, IAR_139_Y, IAR_140_B, IAR_248_B, IAR_059_R, IAR_063_R, IAR_084_R, IAR_085_R, IAR_086_R, IAR_087_R,
   IAR_075_R, IAR_076_Y, IAR_077_B, IAR_081_B, IAR_082_R, IAR_083_Y,
-  IAR_038, IAR_044_R, IAR_045_Y, IAR_046_B, IAR_121_Y, IAR_161, IAR_162, IAR_163, IAR_223,
+  IAR_038, IAR_039_Y, IAR_044_R, IAR_045_Y, IAR_046_B, IAR_121_Y, IAR_161, IAR_162, IAR_163, IAR_223,
   IAR_091, IAR_092_R, IAR_093_B, IAR_094_R, IAR_095_Y, IAR_096_B, IAR_097_R, IAR_098_Y, IAR_099_B, IAR_100_R, IAR_101_Y, IAR_102_B, IAR_103_R, IAR_104_Y, IAR_105_B, IAR_252_B,
   IAR_000, IAR_014_R, IAR_015_Y, IAR_016_B, IAR_017_R, IAR_018_Y, IAR_019_B,
   IAR_023_R, IAR_024_Y, IAR_025_B, IAR_026_R, IAR_027_Y, IAR_028_B, IAR_037_B, IAR_114_R, IAR_115_R, IAR_116_R, IAR_120_Y, IAR_144_B,

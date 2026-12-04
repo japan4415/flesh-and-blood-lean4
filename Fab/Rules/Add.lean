@@ -20,7 +20,7 @@ def Zone.allowsOwner (z : Zone) (owner : PlayerId) : Bool :=
   match z with
   | .player p k => k.isArena || p == owner
   | .combatChain => true
-  | .stack => true
+  | .stack | .eventDeck => true
 
 /-- Insert a new object into zone `z` at `pos`, minting `⟨s.nextId⟩` and `⟨s.nextTimestamp⟩`.
 Returns `none` if `z` is not valid or violates Non-Arena ownership. -/

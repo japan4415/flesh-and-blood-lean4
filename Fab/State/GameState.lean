@@ -53,6 +53,14 @@ structure ActivationPermanentBanishment where
   withoutCounter : CounterKind
 deriving DecidableEq, Repr
 
+/-- Targets declared after choosing the number of cards to banish from soul. -/
+inductive VariableSoulActivation where
+  /-- The operation already declared its fixed-size targets. -/
+  | fixedTargets
+  /-- Choosing X also determines how many face-up banished cards to target. -/
+  | banishedCards
+deriving DecidableEq, Repr
+
 /-- Source and effect-cost declared for an activation before asset payment (CR 5.2.2b). -/
 structure ActivationPayment where
   /-- Object activating the ability. -/
@@ -123,6 +131,8 @@ structure ActivationPayment where
   discardDefenseVar : Option VarId := none
   /-- Distinct cards to banish from the payer's soul as an activation cost. -/
   banishSoulCost : Option Nat := none
+  /-- Declaration step pending for an activation whose soul cost is X. -/
+  variableSoulCost : Option VariableSoulActivation := none
   /-- Required groups to banish from the payer's graveyard as an activation cost. -/
   banishGraveyardColorCost : Option (List (ColorStrip × Nat)) := none
   /-- Distinct cards from the payer's hand and arsenal to put on the bottom of their deck. -/
@@ -613,6 +623,8 @@ structure BoardSnapshot where
   combatDamageDealersThisTurn : List PlayerId := []
   /-- Controllers and hero recipients of resolved positive damage this turn (CR 8.5.3). -/
   heroDamageThisTurn : List (Option PlayerId × PlayerId) := []
+  /-- Players who actually hit a hero by combat or a distinct hit effect this turn. -/
+  heroesHitByPlayerThisTurn : List PlayerId := []
   /-- Public heroes and allies that dealt positive damage to the specified heroes this turn. -/
   livingSourcesDamagingHeroesThisTurn : List (ObjId × PlayerId) := []
   /-- Players who dealt or received physical damage during the turn. -/
@@ -874,6 +886,8 @@ structure GameState where
   combatDamageDealersThisTurn : List PlayerId := []
   /-- Controllers and hero recipients of resolved positive damage this turn (CR 8.5.3). -/
   heroDamageThisTurn : List (Option PlayerId × PlayerId) := []
+  /-- Players who actually hit a hero by combat or a distinct hit effect this turn. -/
+  heroesHitByPlayerThisTurn : List PlayerId := []
   /-- Public heroes and allies that dealt positive damage to the specified heroes this turn. -/
   livingSourcesDamagingHeroesThisTurn : List (ObjId × PlayerId) := []
   /-- Players who dealt or received physical damage during the turn. -/
@@ -981,7 +995,7 @@ def GameState.attackControllerDamagedDefendingHero (s : GameState) (attack : Obj
 
 /-- List of every valid zone in an `n`-player game (CR 3.0). -/
 def allZones (n : Nat) : List Zone :=
-  Zone.combatChain :: Zone.stack ::
+  Zone.combatChain :: Zone.stack :: Zone.eventDeck ::
     (List.range n).flatMap (fun i => ZoneKind.all.map (Zone.player ⟨i⟩))
 
 /-- Whether `z` is a valid zone in an `n`-player game. -/
@@ -995,8 +1009,9 @@ instance Zone.decidableValid (n : Nat) (z : Zone) : Decidable (z.Valid n) := by
 /-- Every zone appears once in `allZones n`. -/
 theorem allZones_nodup (n : Nat) : (allZones n).Nodup := by
   unfold allZones
-  rw [List.nodup_cons, List.nodup_cons]
-  refine ⟨?_, ?_, ?_⟩
+  rw [List.nodup_cons, List.nodup_cons, List.nodup_cons]
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · simp
   · simp
   · simp
   · show List.Pairwise (· ≠ ·) _
@@ -1021,7 +1036,7 @@ theorem Zone.valid_player {n : Nat} {p : PlayerId} (h : p.n < n) (k : ZoneKind) 
     (Zone.player p k).Valid n := by
   unfold Zone.Valid allZones
   simp only [List.mem_cons, List.mem_flatMap, List.mem_range, List.mem_map]
-  right; right
+  right; right; right
   exact ⟨p.n, h, k, ZoneKind.mem_all k, rfl⟩
 
 /-- The shared Combat Chain zone is valid. -/
@@ -1030,6 +1045,10 @@ theorem Zone.valid_combatChain (n : Nat) : Zone.combatChain.Valid n := by
 
 /-- The shared Stack zone is valid. -/
 theorem Zone.valid_stack (n : Nat) : Zone.stack.Valid n := by
+  simp [Zone.Valid, allZones]
+
+/-- The event deck is a shared zone independently of the current event contents. -/
+theorem Zone.valid_eventDeck (n : Nat) : Zone.eventDeck.Valid n := by
   simp [Zone.Valid, allZones]
 
 namespace GameState
@@ -1339,6 +1358,14 @@ def propertyStaticValue (s : GameState) (controller : PlayerId) (source : ObjId)
       player != controller && decide (0 < s.lifeOf player) && s.lifeLessThan controller player)
   | .ifLessLifeThanEachOpponent lowest otherwise =>
     if s.lessLifeThanEachOpponent controller then lowest else otherwise
+  | .defendingActionsOnActiveLink =>
+    let defenders := ((s.combat.bind CombatChain.activeLink?).map (·.defending)).getD []
+    Int.ofNat (defenders.countP fun id =>
+      (s.zone .combatChain).contains id &&
+        match s.obj? id, s.printedObjectFace? id with
+        | some object, some face =>
+          !object.faceDown && (evalCharacteristics s.activeEffects object face id).types.contains .action
+        | _, _ => false)
   | .playPitchTiers filter tiers =>
     let paying := (s.layerMeta.get? source.n).map (·.pitchedForPlay)
     let onChain := (s.combat.bind fun chain => chain.links.find? (·.attack == some source)).map (·.pitchedForPlay)
@@ -1633,6 +1660,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     nonArcaneDamageThisTurn := s.nonArcaneDamageThisTurn
     combatDamageDealersThisTurn := s.combatDamageDealersThisTurn
     heroDamageThisTurn := s.heroDamageThisTurn
+    heroesHitByPlayerThisTurn := s.heroesHitByPlayerThisTurn
     livingSourcesDamagingHeroesThisTurn := s.livingSourcesDamagingHeroesThisTurn
     physicalDamageParticipantsThisTurn := s.physicalDamageParticipantsThisTurn
     lifeGainsThisTurn := s.lifeGainsThisTurn
@@ -1756,6 +1784,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     nonArcaneDamageThisTurn := snap.nonArcaneDamageThisTurn
     combatDamageDealersThisTurn := snap.combatDamageDealersThisTurn
     heroDamageThisTurn := snap.heroDamageThisTurn
+    heroesHitByPlayerThisTurn := snap.heroesHitByPlayerThisTurn
     livingSourcesDamagingHeroesThisTurn := snap.livingSourcesDamagingHeroesThisTurn
     physicalDamageParticipantsThisTurn := snap.physicalDamageParticipantsThisTurn
     lifeGainsThisTurn := snap.lifeGainsThisTurn
@@ -2125,6 +2154,20 @@ def weaponZoneCapacity (s : GameState) (player : PlayerId) : Nat :=
     let face ← s.objectFace? id
     if object.faceDown || (evalCharacteristics s.activeEffects object face id).abilitiesLost then none
     else some face.weaponZoneCapacity).getD 2
+
+/-- Whether this player's hero currently forbids equipping weapons. -/
+def forbidsWeaponEquip (s : GameState) (player : PlayerId) : Bool :=
+  ((s.zone (.player player .hero)).head?.bind fun id => do
+    let object ← s.obj? id
+    let face ← s.objectFace? id
+    if object.faceDown || (evalCharacteristics s.activeEffects object face id).abilitiesLost then none
+    else some face.forbidsWeaponEquip).getD false
+
+/-- Test only the restriction specific to new weapons; off-hands still occupy the same zone. -/
+def allowsWeaponEquip (s : GameState) (destination : Zone) (card : Option CardDef) : Bool :=
+  match destination with
+  | .player player .weapon => !card.any CardDef.isWeapon || !s.forbidsWeaponEquip player
+  | _ => true
 
 /-- Live modifications that follow a card's owner across zones and changes of controller. -/
 def installedOwnedCardEffects (s : GameState) (owner : PlayerId) (id : ObjId) : List ContinuousEffect :=
@@ -3089,6 +3132,15 @@ def ownedEndPhaseKeywordLosses (s : GameState) (owner : PlayerId) : List Keyword
           | _ => none
       | _, _ => []
 
+/-- A public static ability can grant a keyword to equipment based on its derived defense. -/
+def installedEquipmentDefenseKeywords (s : GameState) (controller : PlayerId)
+    (defense : Int) : List KeywordInst :=
+  ((activationArenaZones s).flatMap s.zone).flatMap fun source =>
+    (s.installedStaticModifiers source).filterMap fun
+      | (player, _, .self_, .giveEquipmentKeywordAtDefense keyword minimum) =>
+        if player == controller && minimum ≤ defense then some keyword else none
+      | _ => none
+
 /-- Whether an active player restriction removes and prohibits this keyword on their attacks. -/
 def attackKeywordDenied (s : GameState) (p : PlayerId) (keyword : KeywordInst) : Bool :=
   s.activeEffects.any fun effect =>
@@ -3168,6 +3220,10 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId)
       chars.types.contains .token && chars.name == "Lightning Flow" &&
       ((activationArenaZones s).flatMap s.zone).contains id
     let chars := if hasOmensSpellvoid then { chars with keywords := chars.keywords ++ [.spellvoid 1] }
+      else chars
+    let chars := if o.kind.isCard && !o.faceDown && chars.types.contains .equipment then
+      let gained := chars.defense.toList.flatMap (s.installedEquipmentDefenseKeywords chars.controller)
+      { chars with keywords := gained.foldl (fun current keyword => insertUnique keyword current) chars.keywords }
       else chars
     let lost := if o.kind.isCard then s.ownedEndPhaseKeywordLosses o.owner else []
     let chars := { chars with keywords := if lost.isEmpty then chars.keywords

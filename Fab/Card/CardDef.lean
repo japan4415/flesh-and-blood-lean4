@@ -354,6 +354,10 @@ def CardFace.weaponZoneCapacity (face : CardFace) : Nat :=
     | .static_ none .self_ (.weaponZoneCapacity count) => some count
     | _ => none).getD 2
 
+/-- Whether the face carries a restriction against putting a weapon in its equipped zones. -/
+def CardFace.forbidsWeaponEquip (face : CardFace) : Bool :=
+  face.abilities.contains (.static_ none .self_ .forbidWeaponEquip)
+
 /-- Check the hand requirements of cards sharing the hero's weapon zones (CR 8.2.1, 8.2.2, 8.2.15). -/
 def weaponZoneCardsFit (cards : List CardDef) (capacity : Nat := 2) : Bool :=
   cards.length ≤ capacity &&

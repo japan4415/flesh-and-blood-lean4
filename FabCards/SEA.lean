@@ -577,6 +577,14 @@ def SEA_263_Y : CardDef :=
       pirateAttack 0, .triggered .onDeath false none none {
         body := .prim (.createToken .controller DYN.DYN_243.id 1) }] with status := .full }
 
+/-- Sawbones protects its hero or one Pirate with the same one-use prevention. -/
+def SEA_264_Y : CardDef :=
+  let pirate : CardFilter := { supertypes := [.class_ .pirate] }
+  { WTR.draftCard SEA_264_Y_meta [
+      pirateAttack 1, .activated .instant false {} [{ cost := .tapSource }] none false {
+        body := .prim (.preventDamageOnce .controller (.const 1)
+          (additionalLivingRecipients := some pirate)) }] with status := .full }
+
 /-- An amulet destroys itself before resolving the indicated effect. -/
 def wateryAmulet (base : CardDef) (body : Effect) (action : Bool := false) : CardDef :=
   WTR.draftCard base [ .activated (if action then .action else .instant) false
@@ -1418,8 +1426,27 @@ def SEA_095 : CardDef :=
       [{ cost := .tapSource }, { cost := .turnMatchingArsenalFaceUp arrow }]
       none false { body := .prim (.arsenalEffect .paidFaceUpGoAgain) } ] with status := .full }
 
+/-- Graven Justaucorpse converts the chosen discard's pitch into resources. -/
+def AGB_005 : CardDef :=
+  let pitch : VarId := ⟨0⟩
+  { WTR.draftCard AGB_005_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] none false {
+      body := .discardChosen .controller .any .any (.prim (.gainResource .controller (.varVal pitch))) .nop
+        (bindPitch := some pitch) } ] with status := .full }
+
+/-- Breakwater Undertow grants a Pirate ally attack Go Again and destroys its ally at chain close. -/
+def AGB_007 : CardDef :=
+  let targets := [{ kind := .attackOnChainOrQueue, filter := {
+    subtypes := [.ally], supertypes := [.class_ .pirate] } }]
+  { WTR.draftCard AGB_007_meta [
+    .activated .attackReaction false {} [{ cost := .destroySelf }] none false {
+      targets
+      body := .seqL [
+        .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink,
+        .destroyAttackSourceOnCombatClose (.slot 0)] } ] with status := .full }
+
 /-- Supported High Seas and Armory Deck behavior overrides. -/
-def overrides : List CardDef := [SEA_098_R, SEA_003, SEA_095, SEA_124, SEA_255, SEA_149_Y, SEA_201_R, SEA_202_R, SEA_252_R, SEA_262_Y, SEA_209_B, SEA_253_R, SEA_256_R, SEA_260_R, SEA_251_B, SEA_254_R, AGB_027_B, AGB_028_B, SEA_211_B,
+def overrides : List CardDef := [AGB_005, AGB_007, SEA_264_Y, SEA_098_R, SEA_003, SEA_095, SEA_124, SEA_255, SEA_149_Y, SEA_201_R, SEA_202_R, SEA_252_R, SEA_262_Y, SEA_209_B, SEA_253_R, SEA_256_R, SEA_260_R, SEA_251_B, SEA_254_R, AGB_027_B, AGB_028_B, SEA_211_B,
   AGB_004,
   SEA_247, SEA_144_B, SEA_151_Y, SEA_155_R, SEA_156_R, SEA_157_R, SEA_158_R,
   SEA_172_R, SEA_173_R, SEA_174_Y, SEA_175_B,

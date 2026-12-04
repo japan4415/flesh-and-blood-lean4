@@ -107,6 +107,8 @@ inductive DelayedHitWeapon where
   | any
   /-- Resolve the weapon identity from this play's chosen weapon. -/
   | playTarget
+  /-- The weapon declared in this public target slot. -/
+  | targetSlot (slot : Nat)
   /-- Only this runtime weapon identity can satisfy the delayed trigger. -/
   | exact (weapon : ObjId)
 deriving DecidableEq, Repr
@@ -375,6 +377,10 @@ inductive Trigger where
   | onControlledHitMarkedHero
   /-- An attack with this subtype from a source the controller controls becomes attacking. -/
   | onControlledAttackWithSubtype (subtype : Subtype)
+  /-- An attack controlled by this object's controller becomes attacking. -/
+  | onControlledAttack
+  /-- An attack controlled by this object's controller selects a particular hero. -/
+  | onControlledAttackAgainstHero
   /-- The controller reaches the specified attack ordinal this turn. -/
   | onControlledAttackOrdinal (ordinal : Nat)
   /-- When a controlled attack action card with this supertype hits. -/
@@ -595,6 +601,8 @@ inductive ExtraCost where
   | banishVariableFromGraveyard (filter : CardFilter)
   /-- Banish `n` chosen cards from the payer's Soul. -/
   | banishCardsFromSoul (n : Nat)
+  /-- Banish the declared number X of soul cards to activate this ability, including zero. -/
+  | banishVariableFromSoul
   /-- Banish the specified number of cards of each stated color from the payer's graveyard. -/
   | banishGraveyardColors (colors : List (ColorStrip × Nat))
   /-- Banish a positive number of cards chosen from the payer's soul. -/
@@ -695,6 +703,8 @@ inductive ModScope where
   | allAttacks (f : CardFilter)
   /-- Attacks that choose the specified player as their recipient. -/
   | attacksTargetingHero (p : PlayerRef)
+  /-- Attacks of one specific hero against a second hero. -/
+  | attacksByPlayerTargetingHero (attacker target : PlayerRef)
   /-- All live attacks on the current combat chain, including earlier links. -/
   | chainAttacks
   /-- All live attacks controlled by a player opposing this effect's controller. -/
@@ -769,6 +779,8 @@ inductive WagerPrize where
   | nextEndPhaseIntellect
   /-- The winner may equip a card from their graveyard. -/
   | equipFromGraveyard
+  /-- The winner gains control of the other hero's Gold tokens. -/
+  | takeAllGold
 deriving DecidableEq, Repr
 
 /-- The ability that follows the destruction of the chosen Item (CR 8.4.12). -/
@@ -793,6 +805,8 @@ deriving DecidableEq, Repr
 inductive PrivateCardMove where
   /-- Optionally bottom an arsenal card and draw if it moves. -/
   | cycleArsenal
+  /-- Bottom an arsenal card if possible and draw if it moves. -/
+  | cycleArsenalMandatory
   /-- Optionally bottom a card from hand or arsenal and draw if it moves. -/
   | cycleHandOrArsenal
   /-- Bottom a hand card if possible and draw if it moves. -/
@@ -842,6 +856,8 @@ deriving DecidableEq, Repr
 
 /-- A printed prize or penalty following a two-player Clash. -/
 inductive ClashAward where
+  /-- The clash has no immediate award. -/
+  | noAward
   /-- The winning hero creates the named token. -/
   | winnerToken (token : CardId)
   /-- The other hero discards a card of their choice. -/
@@ -862,6 +878,22 @@ inductive ClashAward where
   | repeatAfterBottom (rewards : List CardId)
   /-- Award the tokens only when this winner also won the preceding clash. -/
   | winBoth (firstWinner : Option PlayerId) (rewards : List CardId)
+deriving DecidableEq, Repr
+
+/-- A temporary modifier reserved for the first revealed card in one clash. -/
+structure ClashRevealBonus where
+  /-- The hero whose revealed card receives power. -/
+  benefited : PlayerId
+  /-- The effect controller who receives the reward if that hero wins. -/
+  beneficiary : PlayerId
+  /-- The original source of the delayed reward. -/
+  source : ObjId
+  /-- The exact card first revealed, if the hero revealed one. -/
+  card : Option ObjId
+  /-- Additional power for this reveal during the clash. -/
+  amount : Int
+  /-- Token created by the resulting reward trigger. -/
+  reward : CardId
 deriving DecidableEq, Repr
 
 /-- Public zones that can supply cards to turn face down. -/
@@ -1646,6 +1678,8 @@ inductive GraveyardPlay where
   | allowDiscardedInstant (card : Option ObjId := none)
   /-- Grant ordinary play timing to a declared face-up card in the controller's graveyard. -/
   | allowTarget (card : ObjRef)
+  /-- Choose a public graveyard card and waive only its base resource cost for this turn. -/
+  | optionallyPlayWithoutBaseResources (filter : CardFilter) (selected : Option ObjId := none)
 deriving DecidableEq, Repr
 
 /-- Mutations and rewards that explicitly refer to the shared Treasure Island macro. -/
@@ -1776,6 +1810,10 @@ inductive DefendingCardMove where
       (onlyWeaponAttacks : Bool := false)
   /-- Choose a card from hand or arsenal to add as a defending card. -/
   | joinFrom (origin : ZoneRef)
+  /-- Banish any number of matching hand cards before adding them as defenders. -/
+  | banishFromHandThenJoin
+  /-- Add the exact banished objects from the preceding hand selection. -/
+  | joinBanishedCards (cards : List ObjId)
   /-- Banish a chosen defender on the active chain link. -/
   | banishActive
   /-- Optionally banish a defender whose defense is below the number of matching controlled links. -/
@@ -1836,6 +1874,28 @@ inductive HeroGroupEffect where
   | chooseActionCategoryNextTurn
   /-- Make the first opposing hero who draws in this action phase discard one card. -/
   | discardOnNextOpposingDraw
+  /-- Choose an opposing hero while the effect resolves, then set up a bonus for their Clash. -/
+  | chooseClashRevealBonus (amount : Int) (reward : CardId)
+  /-- Privately inspect and reorder the first cards of the shared event deck. -/
+  | lookAndOrderPalaceDeck (count : Nat)
+  /-- Put the viewed event cards back in the chosen order. -/
+  | reorderPalaceDeck (order : List ObjId)
+  /-- Shuffle the shared event deck, return this event to its bottom, and flip its new top. -/
+  | shuffleAndFlipPalaceEvent (shuffled : Bool := false)
+  /-- Equip an eligible event from the stack, after its controller opts in. -/
+  | equipPalaceEvent (accepted : Bool := false)
+  /-- The next positive, smaller damage event from this hero deals at least this amount. -/
+  | raiseNextDamageTo (minimum : Nat)
+  /-- Independently clash with every opposing hero clockwise from the controller. -/
+  | clashWithEachOpposingHero
+  /-- Take an extra turn after the current turn ends. -/
+  | scheduleExtraTurn
+  /-- Snapshot life totals and have each strictly higher-life hero discard once. -/
+  | discardAtHigherLife
+  /-- Have a chosen opponent draw, then reduce their attacks against the controller. -/
+  | chooseOpponentDrawAndPower (power : Int)
+  /-- Have heroes exchange cards from hand or arsenal with the top of their own deck. -/
+  | exchangeHeldForDraw (recipient : Option PlayerId := none)
   /-- The chosen hero loses the game. -/
   | defeatHero (player : PlayerRef)
   /-- Each controlled Dagger deals damage to this hero; destroy them after all damage. -/
@@ -1866,6 +1926,8 @@ inductive HeroTokenRecipients where
   | chooseAny
   /-- Continue collecting choices before creating tokens for the chosen heroes. -/
   | choosing (remaining selected : List PlayerId)
+  /-- Each selected hero creates the named token under their own control. -/
+  | eachCreates (players : List PlayerId)
   /-- Give each living opponent an independent random token from the given options. -/
   | randomForOpponents (otherTokens : List CardId)
 deriving DecidableEq, Repr
@@ -1988,6 +2050,7 @@ inductive Prim where
   /-- Choose an arsenal card to turn face-up, keeping the existing object identity. -/
   | chooseArsenalToTurnFaceUp (p : PlayerRef) (mayDecline : Bool) (selected : Option ObjId := none)
       (filter : Option CardFilter := none) (counter : Option CounterKind := none) (permitInstant : Bool := false)
+      (bonus : Option (CardFilter × List ArsenalEntryBonus) := none)
   /-- Destroy all controlled Runechants, optionally adding one counter per actual destruction to the source. -/
   | destroyControlledRunechants (counter : Option CounterKind := none)
   /-- Put the controller's top deck card face down in an available arsenal zone. -/
@@ -2288,6 +2351,7 @@ inductive Prim where
   | preventDamageOnce (p : PlayerRef) (n : NumExpr)
       (onlyKind : Option DamageKind := none) (firstToken : Option CardId := none)
       (onlySource : Option CardFilter := none) (chooseLivingHero : Bool := false)
+      (additionalLivingRecipients : Option CardFilter := none)
   /-- Prevent the next positive damage event at or below this amount, in full. -/
   | preventDamageAtMost (p : PlayerRef) (maximum : Nat)
   /-- Select a source at resolution and shield the recipient against its damage this turn. -/
@@ -2360,7 +2424,7 @@ inductive Prim where
   /-- Sharpen all face-up permanents that match the filter and are controlled by the player. -/
   | sharpenControlled (filter : CardFilter)
   /-- Create a wager attached to the specified attack before its damage is dealt. -/
-  | wager (attack : ObjRef) (prize : WagerPrize)
+  | wager (attack : ObjRef) (prize : WagerPrize) (opponent : Option PlayerId := none)
   /-- Resolve a wager trigger and apply its prize to the determined winner. -/
   | awardWager (attack : ObjId) (winner other : PlayerId) (prize : WagerPrize)
       (attackWinner : Option PlayerId := none)
@@ -2383,7 +2447,7 @@ inductive Prim where
   /-- Resolve the chosen effect independently for each eligible hero. -/
   | heroGroup (effect : HeroGroupEffect)
   /-- The effect's controller chooses one opposing hero who receives the indicated token. -/
-  | createTokenForChosenOpponent (token : CardId)
+  | createTokenForChosenOpponent (token : CardId) (includeController : Bool := false)
   /-- The designated hero chooses a token, then creates it under their own control. -/
   | chooseTokenToCreate (p : PlayerRef) (tokens : List CardId)
   /-- Each opponent picks one option. The original controller creates the selected or remaining tokens. -/
@@ -2411,7 +2475,7 @@ inductive Prim where
   | finishCure (scope : CureScope) (award : CureAward) (selected : List ObjId)
   /-- Reveal both decks' top cards and apply an award to the decided heroes (CR 8.5.45). -/
   | clash (opposing : PlayerRef) (award : ClashAward) (mayBottomOwnReveal : Bool := false)
-      (alreadyRevealed : Bool := false)
+      (alreadyRevealed : Bool := false) (continuing : Option (List ClashRevealBonus) := none)
   /-- Put a matching hand card into arsenal if any such card is available. -/
   | putRequiredHandArsenal (player : PlayerRef) (filter : CardFilter) (powerBonus : Option Int := none)
       (faceDown : Bool := false)
@@ -2653,6 +2717,8 @@ inductive HeroDamageWatch where
   | eachAttack
   /-- The first damage to an opposing hero from any source. -/
   | firstOpposing
+  /-- Return the next positive damage no greater than the limit from the chosen weapon. -/
+  | reflectFromWeapon (weapon : ObjRef) (limit : NumExpr)
 deriving DecidableEq, Repr
 
 /-- Eligibility and requirements affecting which cards can defend. -/
@@ -2691,6 +2757,34 @@ inductive DefenseDeclarationRule where
   | minimumAttackDefenderCostByEquipped (filter : CardFilter)
   /-- Restrict the number of defending cards whose type is not Block. -/
   | nonBlockDefenseLimit (maximum : Nat)
+deriving DecidableEq, Repr
+
+/-- Restrictions on announcing cards, attacks, and activated abilities. -/
+inductive AnnouncementRestriction where
+  /-- The defending hero cannot use instants or defense reactions unless a defender matches this power. -/
+  | forbidResponsesUnlessDefendedByEqualPower
+  /-- Opponents cannot play cards or activate abilities during this source's controller's turn. -/
+  | prohibitOpposingAnnouncementsOnYourTurn
+  /-- Opponents cannot play instant cards or activate instant abilities while this card attacks or is on the stack. -/
+  | prohibitOpposingInstantsWhileAttackingOrOnStack
+  /-- Prohibit playing defense reactions sharing a name with a card in the player's graveyard. -/
+  | cantPlayGraveyardNamedDefenseReaction
+  /-- No hero may play a defense reaction card while this effect is active. -/
+  | forbidDefenseReactionCardPlays
+  /-- The affected player cannot play cards from their banished zone. -/
+  | cantPlayFromBanished
+  /-- The affected player cannot play attack action cards with this much base power or less. -/
+  | prohibitAttackActionBasePowerLE (limit : Int)
+  /-- Prohibit initiating attacks whose base power is absent or no higher than this limit. -/
+  | prohibitAttacksBasePowerLE (limit : Nat)
+  /-- Opponents of the specified player cannot initiate a weapon attack. -/
+  | forbidOpponentWeaponAttacks
+  /-- The affected weapon cannot be used to declare an attack on this effect's controller. -/
+  | forbidAttackingEffectController
+  /-- Defense reactions cannot be played to this card's attack link. -/
+  | forbidDefenseReactionsOnAttack
+  /-- Defense reaction cards cannot be played from the indicated zone on this attack. -/
+  | forbidDefenseReactionsFrom (origin : DefenseReactionOrigin)
 deriving DecidableEq, Repr
 
 mutual
@@ -2746,6 +2840,8 @@ inductive Effect where
   | onPlayerEndPhase (player : PlayerRef) (body : Effect)
   /-- Generate a delayed trigger for the next combat-chain Close Step (CR 6.6.3a). -/
   | onCombatClose (body : Effect)
+  /-- Destroy the arena object represented by a targeted attack proxy when the chain closes. -/
+  | destroyAttackSourceOnCombatClose (attack : ObjRef)
   /-- Trigger whenever the controller gains an action point from Go Again this turn. -/
   | onGoAgainThisTurn (body : Effect) (livingTarget : TargetSpec)
   /-- Choose an opponent whose end phase and attacks against the source's controller are observed. -/
@@ -2770,6 +2866,7 @@ inductive Effect where
   | pitchTopOfHand (p : PlayerRef) (filter : CardFilter) (reward : Effect)
   /-- Choose a card to discard, then branch on the characteristics of the discarded card. -/
   | discardChosen (p : PlayerRef) (eligible classify : CardFilter) (ifMatches otherwise : Effect)
+      (bindPitch : Option VarId := none)
   /-- Optionally banish two Earth cards and one separate action card from the controller's graveyard. -/
   | decompose (reward : Effect)
   /-- Choose and banish an eligible card, then branch on the face of the card that moved. -/
@@ -2877,12 +2974,6 @@ inductive ContinuousMod where
   | addSupertype (supertype : Supertype)
   /-- Increase matching attacks whose base power is below the controller's matching link count. -/
   | addPowerBelowChainCount (supertype : Supertype) (amount : Int)
-  /-- The defending hero cannot use instants or defense reactions unless a defender matches this power. -/
-  | forbidResponsesUnlessDefendedByEqualPower
-  /-- Opponents cannot play cards or activate abilities during this source's controller's turn. -/
-  | prohibitOpposingAnnouncementsOnYourTurn
-  /-- Opponents cannot play instant cards or activate instant abilities while this card attacks or is on the stack. -/
-  | prohibitOpposingInstantsWhileAttackingOrOnStack
   /-- Define the card's base power through a property-static ability (CR 5.4.5). -/
   | definePower (value : PropertyValue)
   /-- Define the card's base defense through a property-static ability (CR 5.4.5). -/
@@ -3054,6 +3145,10 @@ inductive ContinuousMod where
   | denyAttackKeyword (keyword : KeywordInst)
   /-- The next matching attack gets an additive bonus equal to its base power when played. -/
   | nextPlayedCardPowerFromBase
+  /-- The next matching attack action card may be declared against an additional hero. -/
+  | mayAttackAdditionalHero
+  /-- This hero cannot equip weapons. -/
+  | forbidWeaponEquip
   /-- Cards owned by the source's controller lose this keyword during the end phase. -/
   | loseOwnedKeywordAtEndPhase (keyword : KeywordInst)
   /-- Cards owned by the affected player lose this base property. -/
@@ -3062,12 +3157,8 @@ inductive ContinuousMod where
   | loseOwnedNames
   /-- Freeze arsenals of opposing heroes controlling Frostbite or a frozen permanent. -/
   | freezeOpposingArsenals
-  /-- Defense reactions cannot be played to this card's attack link. -/
-  | forbidDefenseReactionsOnAttack
   /-- This card can only defend attacks controlled by a player who drew during this turn. -/
   | onlyDefendIfAttackerDrew
-  /-- Defense reaction cards cannot be played from the indicated zone on this attack. -/
-  | forbidDefenseReactionsFrom (origin : DefenseReactionOrigin)
   /-- The affected player may defend with attack action cards from arsenal. -/
   | allowAttackActionDefendFromArsenal
   /-- This attack action card can itself defend from its controller's arsenal. -/
@@ -3111,6 +3202,16 @@ inductive ContinuousMod where
   | entersWithBanishedPlayCounter (kind : CounterKind)
   /-- Grant a keyword such as `goAgain` or `dominate`. -/
   | grantKeyword (kw : KeywordInst)
+  /-- Give matching controlled equipment a keyword while its live defense meets a threshold. -/
+  | giveEquipmentKeywordAtDefense (keyword : KeywordInst) (minimum : Int)
+  /-- Modify one hero's next clash reveal and reward this effect's controller if they win. -/
+  | nextClashRevealBonus (amount : Int) (reward : CardId)
+  /-- Whenever any hero wins a clash, that hero draws a card. -/
+  | drawOnEachClashWin (eventCard : CardId)
+  /-- This hero can attack any opposing hero and earns an extra turn for lethal damage. -/
+  | extraTurnOnLethalDamage (eventCard : CardId)
+  /-- Whenever this hero attacks a hero, wager with that recipient. -/
+  | wagerOnHeroAttacks (eventCard : CardId) (prize : WagerPrize) (createGold : Bool := false)
   /-- The affected card loses and cannot gain Phantasm. -/
   | suppressPhantasm
   /-- The controller's first attack of the subtype each turn loses and cannot gain Phantasm. -/
@@ -3119,6 +3220,7 @@ inductive ContinuousMod where
   | suppressPhantasmOnFirstAttackSupertype (supertype : Supertype)
   /-- Give the first attack with this keyword of the turn Go Again. -/
   | firstAttackWithKeywordGoAgain (keyword : KeywordInst) (controllerOnly : Bool := true)
+      (powerAgainst : Option (Supertype × Int) := none)
   /-- The first paid attack action that had this keyword gets Go Again while the ability is functional. -/
   | firstPlayedAttackActionWithKeywordGoAgain (keyword : KeywordInst)
   /-- The affected card goes to the bottom of its owner's deck instead of a graveyard. -/
@@ -3155,10 +3257,6 @@ inductive ContinuousMod where
   | cantGainOwnedCardGoAgain
   /-- The affected player cannot pitch or play cards with the given base resource cost. -/
   | cantPitchOrPlayBaseCost (cost : Nat)
-  /-- Prohibit playing defense reactions sharing a name with a card in the player's graveyard. -/
-  | cantPlayGraveyardNamedDefenseReaction
-  /-- No hero may play a defense reaction card while this effect is active. -/
-  | forbidDefenseReactionCardPlays
   /-- Equipment the affected player controls loses and cannot gain activated abilities. -/
   | disableEquipmentActivations
   /-- This arena card grants another arsenal zone while its controller has a face-up arsenal card. -/
@@ -3173,16 +3271,6 @@ inductive ContinuousMod where
   | cantGainPower
   /-- Attack actions cannot gain power from themselves or from Attack Reaction cards. -/
   | cantGainOwnOrReactionPower
-  /-- Opponents of the specified player cannot initiate a weapon attack. -/
-  | forbidOpponentWeaponAttacks
-  /-- The affected weapon cannot be used to declare an attack on this effect's controller. -/
-  | forbidAttackingEffectController
-  /-- The affected player cannot play cards from their banished zone. -/
-  | cantPlayFromBanished
-  /-- The affected player cannot play attack action cards with this much base power or less. -/
-  | prohibitAttackActionBasePowerLE (limit : Int)
-  /-- Prohibit initiating attacks whose base power is absent or no higher than this limit. -/
-  | prohibitAttacksBasePowerLE (limit : Nat)
   /-- Permit the chosen action category only during the scheduled turn. -/
   | allowActionCategory (category : ActionCategoryAllowance)
   /-- Limit how many actions the affected player may play or activate. -/
@@ -3299,6 +3387,8 @@ inductive ContinuousMod where
   | addPowerPerDefenderWithPower (minimum : Nat) (amount : Int)
   /-- Apply a restriction or requirement to the declaration of defending cards. -/
   | defenseDeclaration (rule : DefenseDeclarationRule)
+  /-- Restrict announcing cards, attacks, or activated abilities. -/
+  | announcementRestriction (rule : AnnouncementRestriction)
   /-- Meta-static permission to include cards with any hero's Specialization. -/
   | allowAnyHeroSpecialization
   /-- This hero's deck cards must each have the given printed color. -/
@@ -3310,6 +3400,54 @@ deriving DecidableEq, Repr
 end
 
 namespace ContinuousMod
+
+@[inherit_doc AnnouncementRestriction.forbidResponsesUnlessDefendedByEqualPower, match_pattern]
+abbrev forbidResponsesUnlessDefendedByEqualPower : ContinuousMod :=
+  .announcementRestriction .forbidResponsesUnlessDefendedByEqualPower
+
+@[inherit_doc AnnouncementRestriction.prohibitOpposingAnnouncementsOnYourTurn, match_pattern]
+abbrev prohibitOpposingAnnouncementsOnYourTurn : ContinuousMod :=
+  .announcementRestriction .prohibitOpposingAnnouncementsOnYourTurn
+
+@[inherit_doc AnnouncementRestriction.prohibitOpposingInstantsWhileAttackingOrOnStack, match_pattern]
+abbrev prohibitOpposingInstantsWhileAttackingOrOnStack : ContinuousMod :=
+  .announcementRestriction .prohibitOpposingInstantsWhileAttackingOrOnStack
+
+@[inherit_doc AnnouncementRestriction.cantPlayGraveyardNamedDefenseReaction, match_pattern]
+abbrev cantPlayGraveyardNamedDefenseReaction : ContinuousMod :=
+  .announcementRestriction .cantPlayGraveyardNamedDefenseReaction
+
+@[inherit_doc AnnouncementRestriction.forbidDefenseReactionCardPlays, match_pattern]
+abbrev forbidDefenseReactionCardPlays : ContinuousMod :=
+  .announcementRestriction .forbidDefenseReactionCardPlays
+
+@[inherit_doc AnnouncementRestriction.cantPlayFromBanished, match_pattern]
+abbrev cantPlayFromBanished : ContinuousMod :=
+  .announcementRestriction .cantPlayFromBanished
+
+@[inherit_doc AnnouncementRestriction.prohibitAttackActionBasePowerLE, match_pattern]
+abbrev prohibitAttackActionBasePowerLE (limit : Int) : ContinuousMod :=
+  .announcementRestriction (.prohibitAttackActionBasePowerLE limit)
+
+@[inherit_doc AnnouncementRestriction.prohibitAttacksBasePowerLE, match_pattern]
+abbrev prohibitAttacksBasePowerLE (limit : Nat) : ContinuousMod :=
+  .announcementRestriction (.prohibitAttacksBasePowerLE limit)
+
+@[inherit_doc AnnouncementRestriction.forbidOpponentWeaponAttacks, match_pattern]
+abbrev forbidOpponentWeaponAttacks : ContinuousMod :=
+  .announcementRestriction .forbidOpponentWeaponAttacks
+
+@[inherit_doc AnnouncementRestriction.forbidAttackingEffectController, match_pattern]
+abbrev forbidAttackingEffectController : ContinuousMod :=
+  .announcementRestriction .forbidAttackingEffectController
+
+@[inherit_doc AnnouncementRestriction.forbidDefenseReactionsOnAttack, match_pattern]
+abbrev forbidDefenseReactionsOnAttack : ContinuousMod :=
+  .announcementRestriction .forbidDefenseReactionsOnAttack
+
+@[inherit_doc AnnouncementRestriction.forbidDefenseReactionsFrom, match_pattern]
+abbrev forbidDefenseReactionsFrom (origin : DefenseReactionOrigin) : ContinuousMod :=
+  .announcementRestriction (.forbidDefenseReactionsFrom origin)
 
 @[inherit_doc DefenseDeclarationRule.forbidEquipmentDefenseOnAttack, match_pattern]
 abbrev forbidEquipmentDefenseOnAttack : ContinuousMod :=
@@ -3409,6 +3547,8 @@ def Effect.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool := true) : Effe
   | .ifThen cond yes no =>
     .ifThen cond (yes.bindPlayedAttack attack bindCurrent) (no.bindPlayedAttack attack bindCurrent)
   | .decompose reward => .decompose (reward.bindPlayedAttack attack bindCurrent)
+  | .mayDestroyPermanentsToPay player filter count reward =>
+    .mayDestroyPermanentsToPay player filter count (reward.bindPlayedAttack attack bindCurrent)
   | .bindNumber var value body => .bindNumber var value (body.bindPlayedAttack attack bindCurrent)
   | .destroyThen object reward => .destroyThen object (reward.bindPlayedAttack attack bindCurrent)
   | .rollDie6 var branches after =>
@@ -3559,9 +3699,9 @@ where
     if index == slot then some (.destroyOneArsenal (.seated hero) filter reward) else none
   | .banishOneArsenal (.ownerOfSlot index) filter =>
     if index == slot then some (.banishOneArsenal (.seated hero) filter) else none
-  | .chooseArsenalToTurnFaceUp (.ownerOfSlot index) mayDecline selected filter counter permitInstant =>
+  | .chooseArsenalToTurnFaceUp (.ownerOfSlot index) mayDecline selected filter counter permitInstant bonus =>
     if index == slot then
-      some (.chooseArsenalToTurnFaceUp (.seated hero) mayDecline selected filter counter permitInstant)
+      some (.chooseArsenalToTurnFaceUp (.seated hero) mayDecline selected filter counter permitInstant bonus)
     else none
   | .freezeHero (.ownerOfSlot index) scope =>
     if index == slot then some (.freezeHero (.seated hero) scope) else none
@@ -3626,7 +3766,7 @@ def Effect.hasArcaneDamage : Effect → Bool
   | .prim (.banishGraveyardActionsForArcane amount _) => decide (0 < amount)
   | .seq effects | .chooseOne effects _ | .randomOne effects => effects.hasArcaneDamage
   | .ifThen _ first second | .may first second
-  | .discardTopOfHand _ _ first second | .discardChosen _ _ _ first second
+  | .discardTopOfHand _ _ first second | .discardChosen _ _ _ first second _
   | .banishChosen _ _ _ _ first second _ _ =>
     first.hasArcaneDamage || second.hasArcaneDamage
   | .bindRevealTopCount _ _ _ _ next | .bindBanishTopCount _ _ _ _ next _ | .bindNumber _ _ next
@@ -3671,6 +3811,8 @@ structure ModeSpec where
   body : Effect := .nop
   /-- A triggered ability created by this mode and checked when the attack becomes attacking. -/
   onAttack : Option Effect := none
+  /-- Bounds on the number of controlled chain links matching the stated supertype. -/
+  chainLinkCount : Option (Supertype × Nat × Option Nat) := none
 deriving DecidableEq, Repr
 
 /-- A group of distinct public targets whose size is the X declared for a card play. -/
@@ -3687,6 +3829,8 @@ deriving DecidableEq, Repr
 structure EffectDef where
   /-- This activated ability may be used by a hero who does not control its source. -/
   anyHeroMayActivate : Bool := false
+  /-- When this shared event flips, it attacks every living hero including the active hero. -/
+  palaceAttackAllHeroes : Bool := false
   /-- Optional play-time modal choices, each with its own target slots (CR 5.1.2a). -/
   modes : List ModeSpec := []
   /-- Number of distinct untargeted modes chosen in order when declaring a triggered layer. -/
@@ -3711,6 +3855,8 @@ structure EffectDef where
   requiresExactXObjectCost : Bool := false
   /-- Select exactly X distinct public objects in the declared group. -/
   variablePlayTargets : Option VariablePlayTargets := none
+  /-- An activation with an X-soul cost declares X distinct face-up banished cards to conceal. -/
+  concealBanishedTargetsForSoulX : Bool := false
   /-- Additional non-asset or optional costs declared at play time. -/
   extraCosts : List ExtraCostSpec := []
   /-- Extra distinct attack targets allowed after paying the declared optional resource cost. -/

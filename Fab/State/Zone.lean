@@ -119,6 +119,8 @@ inductive Zone where
   | combatChain
   /-- The shared Stack zone, Non-Arena, ordered LIFO with head as top (CR 3.15). -/
   | stack
+  /-- The shared, face-down Smash Palace event deck. -/
+  | eventDeck
 deriving DecidableEq, Repr, Hashable
 
 namespace Zone
@@ -128,7 +130,7 @@ object identity and counters (CR 3.0.9). -/
 def isArena : Zone → Bool
   | .player _ k => k.isArena
   | .combatChain => true
-  | .stack => false
+  | .stack | .eventDeck => false
 
 /-- Moving between `src` and `dst` crosses the Arena boundary or moves between Non-Arena zones,
 minting a new object with a fresh `ObjId` (CR 3.0.9). -/
@@ -140,21 +142,23 @@ def normalize (owner : PlayerId) : Zone → Zone
   | .player q k => if k.isArena then .player q k else .player owner k
   | z => z
 
-/-- Numeric key encoding each zone uniquely: `0` and `1` for shared zones, then 17 per seat. -/
+/-- Numeric key encoding each zone uniquely: `0` through `2` for shared zones, then 17 per seat. -/
 def key : Zone → Nat
   | .combatChain => 0
   | .stack => 1
-  | .player p k => 2 + p.n * 17 + k.idx
+  | .eventDeck => 2
+  | .player p k => 3 + p.n * 17 + k.idx
 
 /-- Different zones have different numeric keys. -/
 theorem key_inj {a b : Zone} (h : a.key = b.key) : a = b := by
   cases a with
   | combatChain => cases b <;> simp only [key] at h <;> first | rfl | omega
   | stack => cases b <;> simp only [key] at h <;> first | rfl | omega
+  | eventDeck => cases b <;> simp only [key] at h <;> first | rfl | omega
   | player p k =>
     cases b with
     | combatChain => simp only [key] at h; omega
-    | stack => simp only [key] at h; omega
+    | stack | eventDeck => simp only [key] at h; omega
     | player q l =>
       have hk := k.idx_lt
       have hl := l.idx_lt

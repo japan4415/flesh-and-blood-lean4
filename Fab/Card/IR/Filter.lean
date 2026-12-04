@@ -327,6 +327,8 @@ inductive TargetKind where
   | stackCardCostBelowControlled (permanents : CardFilter)
   /-- A card defending an attack that matches the filter on any open link (CR 7.0.5). -/
   | cardDefendingAttack (attack : CardFilter)
+  /-- A card defending an attack the announcer controls with at least the specified base power. -/
+  | cardDefendingControlledAttack (minBasePower : Int)
   /-- Another attack on a combat-chain link or in the queue. -/
   | otherAttackOnChainOrQueue (source : Option ObjId := none)
   /-- A card in a specific player's zone (e.g., graveyard for Lord of Wind / Remembrance). -/
@@ -395,6 +397,8 @@ inductive PropertyValue where
   | ifLessLifeThanEachOpponent (lowest otherwise : Int)
   /-- Select a base value by how many matching cards were pitched to play this exact card. -/
   | playPitchTiers (filter : CardFilter) (tiers : List Int)
+  /-- Number of public action cards defending on the active combat link. -/
+  | defendingActionsOnActiveLink
 deriving DecidableEq, Repr
 
 /-- Integer-valued expression inside an effect body. -/
@@ -712,6 +716,8 @@ inductive Condition where
   | intimidatedOpponentThisTurn
   /-- Controller has strictly less life than an opposing hero (Heart of Fyendal, Scar for a Scar). -/
   | lessLifeThanOpponent
+  /-- The controller hit a hero this turn, rather than dealing direct damage or hitting an ally. -/
+  | controllerHitHeroThisTurn
   /-- Every other living hero has strictly more life than the controller. -/
   | lessLifeThanEachOpponent
   /-- The controller controls fewer Gold objects than a living opponent. -/
@@ -862,6 +868,8 @@ inductive Condition where
   | sourceInArsenal
   /-- This instance is still face up in its owner's arsenal. -/
   | sourceInFaceUpArsenal
+  /-- This source is face-down in its controller's arsenal. -/
+  | sourceInFaceDownArsenal
   /-- This equipment is equipped face down under the activating player's control. -/
   | sourceEquippedFaceDown
   /-- The controlling hero's current life is exactly the printed amount. -/

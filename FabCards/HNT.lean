@@ -1517,8 +1517,60 @@ def HNT_011 : CardDef :=
         body := .ifThen .markedHeroAttacking (.chooseOne agentsOfChaos) (.randomOne agentsOfChaos) } ] with
     status := .full }
 
+/-- Arakni's face-up mentor rewards the first Contract attack and asks for Silver at end phase. -/
+def ARK_007 : CardDef :=
+  let silver : CardFilter := { types := [.token], nameIn := ["Silver"] }
+  let noSilver := Effect.seqL [
+    .prim (.moveCard .self_ .deck .bottom true),
+    .prim (.draw .controller (.const 1)) ]
+  { WTR.draftCard ARK_007_meta [
+    .activated .attackReaction true {} [] (some .sourceInFaceDownArsenal) false {
+      body := .prim .revealSelfInArsenal },
+    .static_ none .self_ (.firstAttackWithKeywordGoAgain .contract true (some (.talent .royal, 1))),
+    .triggered .onStartOfEndPhase false none none {
+      body := .destroyPermanentChoice .controller silver false .nop noSilver } ] with status := .full }
+
+/-- Choose distinct Dagger effects according to the player's Draconic links. -/
+def HNT_102_R : CardDef :=
+  let attack : TargetSpec := { kind := .attackOnChainOrQueue, filter := { subtypes := [.dagger] } }
+  let weapon : TargetSpec := { kind := .anyDagger }
+  let power (slot : Nat) := Effect.grant (.obj (.slot slot)) (.addPower (.const 2)) .thisChainLink
+  let extra (slot : Nat) := Effect.grant (.obj (.slot slot)) .additionalWeaponAttack .thisTurn
+  let mark (slot : Nat) := Effect.onAttackHitThisTurn {
+    hitsHero := true, controllerOnly := false, weapon := .targetSlot slot, includeFlickedDaggers := true } markDefender
+  let mode (label : String) (targets : List TargetSpec) (body : Effect) : ModeSpec :=
+    let count := targets.length
+    { label := some label, targets, body
+      chainLinkCount := some (.talent .draconic, count, if count == 3 then none else some count) }
+  { WTR.draftCard HNT_102_R_meta [] (some { modes := [
+      mode "Choose no modes" [] .nop,
+      mode "Give a dagger attack +2" [attack] (power 0),
+      mode "Allow another attack with a dagger" [weapon] (extra 0),
+      mode "Mark on a dagger's next hit" [weapon] (mark 0),
+      mode "Give +2 and allow another attack" [attack, weapon] (.seqL [power 0, extra 1]),
+      mode "Give +2 and mark on the next hit" [attack, weapon] (.seqL [power 0, mark 1]),
+      mode "Allow another attack and mark on the next hit" [weapon, weapon] (.seqL [extra 0, mark 1]),
+      mode "Choose all three modes" [attack, weapon, weapon] (.seqL [power 0, extra 1, mark 2])] })
+    with status := .full }
+
+/-- Themis strengthens the next Angel and can conceal exactly X banished cards for a soul cost. -/
+def HNT_257_Y : CardDef := { WTR.draftCard HNT_257_Y_meta [
+    .activated .instant false {} [{ cost := .discardSelf }, { cost := .banishVariableFromSoul }] none false {
+      concealBanishedTargetsForSoulX := true } ] (some {
+    body := .grant (.nextAttack { subtypes := [.angel] }) (.addPower (.const 4)) .thisTurn })
+  with status := .full }
+
+/-- Bellona strengthens Raydn and can return a chosen weapon's next small hit as unpreventable damage. -/
+def HNT_258_Y : CardDef := { WTR.draftCard HNT_258_Y_meta [
+    .activated .instant false {} [{ cost := .discardSelf }, { cost := .banishVariableFromSoul }] none false {
+      targets := [{ kind := .anyWeapon }]
+      body := .onHeroDamageThisTurn (.reflectFromWeapon (.slot 0) .xValue) .nop } ] (some {
+    targets := [{ kind := .equipmentItemOrWeapon, filter := { types := [.weapon], nameIn := ["Raydn, Duskbane"] } }]
+    body := .grant (.obj (.slot 0)) (.addPower (.const 2)) .thisTurn })
+  with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
-def overrides : List CardDef := [
+def overrides : List CardDef := [HNT_258_Y, HNT_257_Y, HNT_102_R, ARK_007,
   HNT_001, HNT_002, HNT_003, HNT_004, HNT_005, HNT_006, HNT_007, HNT_008, HNT_011,
   HNT_014_Y, HNT_255_B,
   HNT_057_R,

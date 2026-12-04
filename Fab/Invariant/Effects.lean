@@ -30,15 +30,16 @@ theorem flushTriggers_empty_pops {s : GameState} {rest : List Frame}
   dsimp only
   simp [hemp]
 
-/-- **I19** (turn-player start selection): when at least one trigger can be declared,
-`flushTriggers` retains the legal triggers and prompts the turn-player (CR 6.6.6). -/
+/-- **I19** (trigger start selection): when at least one trigger can be declared,
+`flushTriggers` keeps the legal triggers and prompts the turn player, or the next living
+seat if the turn player has been defeated during a Palace event attack (CR 6.6.6). -/
 theorem flushTriggers_prompts_turn_player {s : GameState} {t : PendingTrigger}
     {ts : List PendingTrigger} {rest : List Frame}
     (hp : s.pending = .flushTriggers :: rest)
     (hne : (s.pendingTriggers.filter fun t => !(t.targetChoices s).isEmpty) = t :: ts) :
     microStep s = some ({ s with
       pendingTriggers := t :: ts
-      pending := .chooseTriggerStart (s.active.getD ⟨0⟩) :: rest }, []) := by
+      pending := .chooseTriggerStart (palaceCombatPriorityPlayer s) :: rest }, []) := by
   unfold microStep
   rw [hp]
   dsimp only
