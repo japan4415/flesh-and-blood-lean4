@@ -1683,6 +1683,13 @@ def PEN_250_R : CardDef :=
     (.ifThen (qualifies 3) (.seqL [goAgain, draconic]) (.ifThen (qualifies 2) goAgain .nop))
   { WTR.draftCard PEN_250_R_meta [.triggered .onAttack false none none { body }] with status := .full }
 
+/-- Pay two Silver to equip Graven Gaslight from its current graveyard instance. -/
+def PEN_136 : CardDef :=
+  let silver : CardFilter := { nameIn := ["Silver"] }
+  { WTR.draftCard PEN_136_meta [
+    .activated .instant false {} [{ cost := .destroyPermanent silver 2 }] (some .sourceInGraveyard) false {
+      body := .prim (.equipFromGraveyard .self_) } ] with status := .full }
+
 /-- Logical cards introduced with Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
@@ -1737,7 +1744,7 @@ def penCards : List CardDef :=
   PEN_092,
   PEN_022_Y,
     PEN_114_R, PEN_115_Y, PEN_116_B,
-  PEN_130_R, PEN_131_Y, PEN_132_B, PEN_133_R, PEN_134_Y, PEN_135_B,
+  PEN_130_R, PEN_131_Y, PEN_132_B, PEN_133_R, PEN_134_Y, PEN_135_B, PEN_136,
   PEN_282_R, PEN_283_Y, PEN_284_B,
   PEN_072_R, PEN_073_Y, PEN_074_B,
   PEN_243_R, PEN_244_Y, PEN_245_B,
