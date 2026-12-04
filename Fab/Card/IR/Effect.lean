@@ -1133,6 +1133,8 @@ deriving DecidableEq, Repr
 
 /-- Instructions that banish cards or modify cards already in banishment. -/
 inductive BanishedCardEffect where
+  /-- Banish a declared opposing Aura until the source leaves the arena. -/
+  | untilAuraLeaves (target : ObjRef) (maximumCost : Nat)
   /-- Turn face-up cards in the indicated hero's banished zone face down. -/
   | concealAll (player : PlayerRef)
   /-- Give a chosen face-up card in banishment power or Go Again until end of turn. -/

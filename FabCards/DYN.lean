@@ -134,6 +134,26 @@ def DYN_219_Y : CardDef := { tokenBlessing DYN_219_Y_meta ⟨"MON_104"⟩ 2 with
 /-- Blue Blessing of Spirits. -/
 def DYN_220_B : CardDef := { tokenBlessing DYN_220_B_meta ⟨"MON_104"⟩ 1 with status := .full }
 
+/-- On entry, optionally banish an opposing Aura for this permanent's stay in the arena. -/
+def tranquilPassing (base : CardDef) (maximumCost : Nat) : CardDef :=
+  let target : TargetSpec := {
+    kind := .anyAura
+    filter := { maxCost := some maximumCost, tokensIgnoreMaxCost := true }
+    minCount := 0 }
+  WTR.draftCard base [
+    .triggered .onEnterArena false none none {
+      targets := [target]
+      body := .prim (.banishedCardEffect (.untilAuraLeaves (.slot 0) maximumCost)) }]
+
+/-- Red Tranquil Passing. -/
+def DYN_221_R : CardDef := { tranquilPassing DYN_221_R_meta 3 with status := .full }
+
+/-- Yellow Tranquil Passing. -/
+def DYN_222_Y : CardDef := { tranquilPassing DYN_222_Y_meta 2 with status := .full }
+
+/-- Blue Tranquil Passing. -/
+def DYN_223_B : CardDef := { tranquilPassing DYN_223_B_meta 1 with status := .full }
+
 /-- Imperial Ledger shuffles into the owner's deck as its activation cost. -/
 def DYN_241_R : CardDef :=
   { WTR.draftCard DYN_241_R_meta [
@@ -1327,7 +1347,7 @@ def overrides : List CardDef := [
    DYN_057_Y, DYN_058_B, DYN_059_R, DYN_060_Y, DYN_061_B,
    DYN_073_R, DYN_074_Y, DYN_075_B, DYN_076_R, DYN_077_Y, DYN_078_B,
    DYN_179_R, DYN_180_Y,
-   DYN_181_B, DYN_218_R, DYN_219_Y, DYN_220_B, DYN_241_R, DYN_243, DYN_244,
+   DYN_181_B, DYN_218_R, DYN_219_Y, DYN_220_B, DYN_221_R, DYN_222_Y, DYN_223_B, DYN_241_R, DYN_243, DYN_244,
    DYN_246, DYN_119_Y,
    DYN_124_R, DYN_125_Y, DYN_126_B, DYN_127_R, DYN_128_Y, DYN_129_B,
    DYN_133_R, DYN_134_Y, DYN_135_B, DYN_136_R, DYN_137_Y, DYN_138_B,

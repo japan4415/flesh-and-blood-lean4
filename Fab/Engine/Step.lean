@@ -110,6 +110,46 @@ def recordCombatStatGain (before after : GameState) (events : List Event) : Game
     combatStatGainedThisTurn := gains, weaponsGainedGoAgainThisTurn := weaponGains
     defendedThisTurn := defenders }
 
+/-- Return one linked physical card if it is still the same object in banishment. -/
+def returnLinkedBanished (s : GameState) (effect : ContinuousEffect) : GameState × List Event :=
+  match effect.target with
+  | .obj id =>
+    match s.locate id with
+    | some (.player owner .banished) =>
+      let destination := Zone.player owner .permanent
+      match moveRuleObj s id destination with
+      | some (moved, newId) =>
+        let events := ruleMoveEvents s id newId (.player owner .banished) destination
+        (queueRuleEventTriggers moved events (before := some s), events)
+      | none => (s, [])
+    | _ => (s, [])
+  | _ => (s, [])
+
+/-- Return each ready card in the same rules event, without an intervening priority window. -/
+def returnLinkedBanishments (s : GameState) : List ContinuousEffect → GameState × List Event
+  | [] => (s, [])
+  | effect :: rest =>
+    let (moved, events) := returnLinkedBanished s effect
+    let (settled, laterEvents) := returnLinkedBanishments moved rest
+    (settled, events ++ laterEvents)
+
+/-- Insert a trigger flush at the next priority or automatic layer window in this continuation. -/
+def flushAtNextPriority : List Frame → List Frame
+  | [] => []
+  | pending@(.flushTriggers :: _) => pending
+  | pending@(.priority _ _ :: _) | pending@(.resolveStack :: _) => .flushTriggers :: pending
+  | frame :: rest => frame :: flushAtNextPriority rest
+
+/-- A temporary banishment ends as soon as its original source is outside the arena. -/
+def settleTemporaryBanishments (s : GameState) : GameState × List Event :=
+  if s.result.isSome then (s, []) else
+  let (ready, activeEffects) := s.activeEffects.partition fun effect =>
+    effect.op == .returnBanishedWhenSourceLeaves && !(s.locate effect.source).any Zone.isArena
+  let (returned, events) := returnLinkedBanishments { s with activeEffects } ready
+  let next := if s.pendingTriggers.length < returned.pendingTriggers.length then flushAtNextPriority returned.pending
+    else returned.pending
+  ({ returned with pending := next }, events)
+
 /-- Find the next player required to clear an occupied arsenal zone (CR 3.0.10c). -/
 def arsenalOverflowChoice? (s : GameState) : Option (PlayerId × List ObjId) := do
   if s.result.isSome || (match s.pending.head? with
@@ -147,7 +187,10 @@ def advance : Nat → GameState → List Event → Except RuleError (GameState �
       | f :: _ =>
         if f.isWork then
           match microStep s with
-          | some (s', es') => advance n (recordCombatStatGain s s' es') (es ++ es')
+          | some (s', es') =>
+            let (settled, returned) := settleTemporaryBanishments s'
+            let events := es' ++ returned
+            advance n (recordCombatStatGain s settled events) (es ++ events)
           | none => .error (.internal "microStep")
         else .ok (s, es)
       | [] => .ok (s, es)
@@ -157,7 +200,10 @@ def step (fuel : Nat) (s : GameState) (a : Action) :
     Except RuleError (GameState × List Event) :=
   if Legal s a then
     match applyAction s a with
-    | some (s1, es) => advance fuel (recordCombatStatGain s s1 es) es
+    | some (s1, es) =>
+      let (settled, returned) := settleTemporaryBanishments s1
+      let events := es ++ returned
+      advance fuel (recordCombatStatGain s settled events) events
     | none => .error (.internal "applyAction")
   else
     .error .illegal

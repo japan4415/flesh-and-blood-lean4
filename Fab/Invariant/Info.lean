@@ -1083,6 +1083,12 @@ private theorem HiddenEquiv.triggerTargetChoices_eq {p : PlayerId} {s1 s2 : Game
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
     simp only [triggerAuraChoices, destructionCandidates, h.installedArenaContents_eq,
       h.visibleZones .combatChain rfl, h.combat, hobj, hface, h.characteristics_eq]
+  have htemporary : temporaryBanishAuraChoices s1 = temporaryBanishAuraChoices s2 := by
+    funext player limit
+    have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
+    have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+    simp only [temporaryBanishAuraChoices, destructionCandidates, h.installedArenaContents_eq,
+      h.visibleZones .combatChain rfl, h.combat, hobj, hface, h.characteristics_eq]
   have hdefender : defendingTargetChoices s1 = defendingTargetChoices s2 := by
     funext filter
     have hpublic (id : ObjId) :
@@ -1116,7 +1122,8 @@ private theorem HiddenEquiv.triggerTargetChoices_eq {p : PlayerId} {s1 s2 : Game
         · rw [hfreeze]
         · split
           · rw [hpermanent]
-          · simp only [haura, h.arenaContents_eq, htarget, h.livingTargetChoices_eq, h.turnOrder, h.heroTargetObject_eq]
+          · simp only [haura, htemporary, h.arenaContents_eq, htarget, h.livingTargetChoices_eq,
+              h.turnOrder, h.heroTargetObject_eq]
 
 private theorem HiddenEquiv.triggerTargetDeclarations_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (t : PendingTrigger) :

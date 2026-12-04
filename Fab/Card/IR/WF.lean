@@ -206,6 +206,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .destroyCards _ (.collectPermanents ..) => false
   | .destroyCards p (.banDestroyedAuraNames selected) | .destroyCards p (.destroyAuraOfHeroClass _ selected) =>
     p.wfBool numSlots && selected.isNone
+  | .banishedCardEffect (.untilAuraLeaves target _) => target.wfBool numSlots env
   | .destroyCards p _ | .destroyOneArsenal p _ _ | .banishArsenal p | .banishOneArsenal p _
   | .banishedCardEffect (.concealAll p) => p.wfBool numSlots
   | .banishedCardEffect (.moveIntimidatedToGraveyard p) => p.wfBool numSlots

@@ -187,6 +187,8 @@ inductive EffectOp where
   | allowWeaponAttack
   /-- Allow the designated card to be played from banished, optionally on a specific attack's link. -/
   | allowBanishedPlay (attack : Option ObjId)
+  /-- After this source leaves the arena, return the exact card denoted by the target. -/
+  | returnBanishedWhenSourceLeaves
   /-- Remove one printed chain-link resolution trigger from a replayed card. -/
   | suppressPrintedResolutionTrigger (abilityIndex : Nat)
   /-- Permit normal play from banishment only during the active permission owner's action phase. -/
@@ -391,7 +393,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources | .loseKeyword _ | .loseAllAbilities
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays
-  | .rebanishOnGraveyard | .bottomDeckOnGraveyard
+  | .rebanishOnGraveyard | .bottomDeckOnGraveyard | .returnBanishedWhenSourceLeaves
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _
   | .grantTappedAllyAttack _ _ _
   | .playedCardEntryCounter _
@@ -421,7 +423,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .cantGainOwnOrReactionPower | .forbidOpponentWeaponAttacks
   | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays
-  | .rebanishOnGraveyard | .bottomDeckOnGraveyard
+  | .rebanishOnGraveyard | .bottomDeckOnGraveyard | .returnBanishedWhenSourceLeaves
   | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens | .cantUntapUnless _ | .skipHeroEndPhaseUntap => .restrict
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ | .setBaseIntellect _ => .set
@@ -526,7 +528,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .addPower d =>
     if c.powerLocked then c
     else { c with power := c.power.map (· + (if c.powerGainForbidden then min 0 d else d)) }
-  | .addPowerIfFewerDefenders _ _ => c
+  | .addPowerIfFewerDefenders _ _ | .returnBanishedWhenSourceLeaves => c
   | .subPower d =>
     if c.powerLocked then c
     else { c with power := c.power.map (· - Int.ofNat d) }

@@ -2134,7 +2134,11 @@ def PendingTrigger.targetChoices (t : PendingTrigger) (s : GameState) :
   else if let some filter := t.permanentTarget then (triggerPermanentChoices s filter).map fun id => (none, some id)
   else match t.auraTarget, t.equipmentTarget, t.livingTarget with
   | some (p, spec), _, _ =>
-    let targets := (triggerAuraChoices s p spec.filter).map fun id => (none, some id)
+    let auras := match t.effect with
+      | .prim (.banishedCardEffect (.untilAuraLeaves _ maximumCost)) =>
+        temporaryBanishAuraChoices s t.controller maximumCost
+      | _ => triggerAuraChoices s p spec.filter
+    let targets := auras.map fun id => (none, some id)
     if spec.minCount == 0 then (none, none) :: targets else targets
   | none, some (p, counter), _ =>
     ((activationArenaZones s).flatMap s.zone).filterMap fun id =>
@@ -2254,6 +2258,7 @@ def auraTriggerTarget? (effect : EffectDef) (damageRecipient : Option PlayerId) 
     Option (Option PlayerId × TargetSpec) := do
   let [spec] := effect.targets | none
   match effect.body with
+  | .prim (.banishedCardEffect (.untilAuraLeaves (.slot 0) _))
   | .decompose (.prim (.moveCard (.slot 0) .deck .bottom false)) =>
     if spec == { kind := .anyAura, filter := spec.filter, minCount := 0 } then some (none, spec) else none
   | .prim (.destroy (.slot 0)) | .destroyThen (.slot 0) _ =>
