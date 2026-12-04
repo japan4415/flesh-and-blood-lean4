@@ -7620,6 +7620,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         | _, _ => (bonus, own, keywords, effect :: effects)) (0, 0, [], [])
       let registered := chain.updateActiveLink fun current =>
         { current with pendingWagers := current.pendingWagers ++ [wager]
+                       wageredAttacks := insertUnique attack current.wageredAttacks
                        powerBonus := current.powerBonus + Int.ofNat bonus
                        powerGains := current.powerGains + bonus
                        grantedKeywords := keywords.foldl (fun current keyword => insertUnique keyword current) current.grantedKeywords
@@ -13302,6 +13303,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextAttacks _ _ => some (.grantAttackAbility (.static_ none .self_ (.addPowerWithKeyword keyword amount)))
         | .liveAttacks _ _ => some (.addPowerWithKeyword keyword amount)
         | _ => none
+      | .addPowerIfWagered amount =>
+        some (.grantAttackAbility (.static_ none .self_ (.addPowerIfWagered amount)))
       | .addDefense d | .addDefenseOnNextDefend d => some (.addDefense (evalNumExpr s ctrl env d (some src)))
       | .setBaseDefense value => some (.setBaseDefense value)
       | .halveBaseDefenseRoundedUp => some .halveBaseDefenseRoundedUp

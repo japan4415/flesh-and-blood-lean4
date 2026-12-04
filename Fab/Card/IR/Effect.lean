@@ -2622,6 +2622,8 @@ inductive ContinuousMod where
   | grantTappedAllyAttack (filter : CardFilter) (resources : Nat) (goAgain : Bool)
   /-- While the attack has the given keyword, increase its live power. -/
   | addPowerWithKeyword (keyword : KeywordInst) (amount : Int)
+  /-- Give power to an attack that has established a wager on its hit. -/
+  | addPowerIfWagered (amount : Int)
   /-- Gain Go Again unless a defending card's power equals or exceeds this attack's. -/
   | goAgainUnlessDefendedByEqualPower
   /-- Grant a keyword while the attack's effective power exceeds its base power. -/
@@ -3376,6 +3378,8 @@ structure EffectDef where
   banishHandInsteadOfResources : Bool := false
   /-- Choose one set of controlled permanents to destroy in place of the base resource cost (CR 5.4.4b). -/
   permanentsInsteadOfResources : List (CardFilter × Nat) := []
+  /-- A conditional power bonus installed when paying for this weapon's attack ability. -/
+  weaponAttackPowerIfWagered : Int := 0
   /-- After paying X, shuffle X matching target cards from the controller's graveyard,
   then resolve the attached effect. The targets are declared when the trigger is stacked. -/
   onPayX : Option (CardFilter × Effect) := none

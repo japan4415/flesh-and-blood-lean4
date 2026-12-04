@@ -212,6 +212,8 @@ structure ChainLink where
   playedCardSupertypes : List (PlayerId × Supertype) := []
   /-- Wagers pending for the damage step of this link. -/
   pendingWagers : List PendingWager := []
+  /-- Exact attacks that have wagered on this link, retained after the prizes are awarded. -/
+  wageredAttacks : List ObjId := []
   /-- Whether this attack card was played using Rune Gate (CR 8.3.27a). -/
   runeGated : Bool := false
 deriving DecidableEq, Repr

@@ -686,8 +686,16 @@ def MPW_027_R : CardDef :=
   { WTR.draftCard MPW_027_R_meta [] (some {
       body := .onWeaponAttackThisTurn risk { subtypes := [.sword] } (once := true) }) with status := .full }
 
+/-- The native Golden Grail attack can use Gold as payment and gets power once it wagers. -/
+def MPW_007 : CardDef :=
+  { WTR.draftCard MPW_007_meta [
+      .activated .action true { actionPoints := 1, resources := 2 } [] none false {
+        permanentsInsteadOfResources := [(.gold, 1)],
+        weaponAttackPowerIfWagered := 1,
+        body := .prim .weaponAttack } ] with status := .full }
+
 /-- Implemented Mastery Pack Warrior card rules. -/
-def overrides : List CardDef := [MPW_027_R, MPW_066_B, MPW_075_B, DDD_011_Y, MPW_034_R, MPW_037_Y, MPW_038_B, DDD_005, MPW_005, MPW_068_R,
+def overrides : List CardDef := [MPW_007, MPW_027_R, MPW_066_B, MPW_075_B, DDD_011_Y, MPW_034_R, MPW_037_Y, MPW_038_B, DDD_005, MPW_005, MPW_068_R,
   MPW_013, MPW_046_B, MPW_047_B, MPW_144_R,
   MPW_009, MPW_063_Y,
   MPW_036_B,

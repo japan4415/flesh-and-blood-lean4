@@ -563,7 +563,7 @@ def DieBranchList.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Die
 
 /-- Static well-formedness check for `ContinuousMod`. -/
 def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : ContinuousMod → Bool
-  | .definePower _ | .defineDefense _ | .multiplyBasePower _ | .addPowerWithKeyword _ _ => true
+  | .definePower _ | .defineDefense _ | .multiplyBasePower _ | .addPowerWithKeyword _ _ | .addPowerIfWagered _ => true
   | .grantAllyAttack _ _ | .grantTappedAllyAttack _ _ _ | .materialKeyword _ | .materialKeywordUnlessNamed _ _ | .materialPower _ => true
   | .replacePitchWithResources _ _ => true
   | .addPower d => d.wfBool numSlots env hasX

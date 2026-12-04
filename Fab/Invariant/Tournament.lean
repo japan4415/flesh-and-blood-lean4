@@ -1208,7 +1208,6 @@ private theorem selectedPermanentCost_ttr {s s' : GameState} {p : PlayerId}
   unfold paySelectedPlayPermanents at h
   split at h
   · exact selectedCounterCost_ttr h
-  obtain ⟨card, _, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨filter, count⟩, _, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨destroyed, spentEvents⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
   cases h

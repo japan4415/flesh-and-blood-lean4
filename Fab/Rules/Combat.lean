@@ -502,6 +502,8 @@ def linkConditionalPowerBonuses (s : GameState) (link : ChainLink) (powerGrantsG
         match ability with
         | .static_ none .self_ (.addPowerWithKeyword keyword amount) =>
           if qualifies keyword then total + adjust amount else total
+        | .static_ none .self_ (.addPowerIfWagered amount) =>
+          if link.wageredAttacks.contains source then total + adjust amount else total
         | .static_ (some (.zoneEmpty .defendingHero .hand)) .self_ (.addPower (.const amount)) =>
           if link.targetsHero && (s.zone (.player link.defender .hand)).isEmpty then total + adjust amount else total
         | .static_ (some (.defendingHeroControlsPermanent filter)) .self_ (.addPower (.const amount)) =>
@@ -1217,6 +1219,12 @@ def weaponAttackSpec? (c : CardDef) : Option (Nat × Bool × AssetCost) :=
         some (index, once, { cost with actionPoints := max cost.actionPoints 1 })
       else none
     | _ => none
+
+/-- Read the effect definition of the weapon's native attack activation. -/
+def weaponAttackEffectDef? (card : CardDef) : Option EffectDef := do
+  let (index, _, _) ← weaponAttackSpec? card
+  let .activated _ _ _ _ _ _ effect ← card.front.abilities[index]? | none
+  return effect
 
 /-- Read the weapon's attack cost, falling back to the standard action point. -/
 def weaponAttackCost (c : CardDef) : AssetCost :=
