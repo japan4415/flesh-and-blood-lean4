@@ -2083,8 +2083,10 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                 h.visibleZones _ (by simp [Zone.isSecretTo])
               have hcards : playCardCandidateIds s1 q = playCardCandidateIds s2 q := by
                 have hpublic : s1.faceUpBanishedContents = s2.faceUpBanishedContents := funext h.faceUpBanished
-                simp only [playCardCandidateIds, hh, ha, banishedPlayCandidates, h.playerCount, hpublic, h.activeEffects,
-                  h.wateryGravePlayCandidates_eq, h.deckTopInstantPlay_eq]
+                have hb : s1.zone (.player q .banished) = s2.zone (.player q .banished) :=
+                  h.visibleZones _ (by simp [Zone.isSecretTo])
+                simp only [playCardCandidateIds, hh, ha, hb, banishedPlayCandidates, h.playerCount, hpublic,
+                  h.activeEffects, h.wateryGravePlayCandidates_eq, h.deckTopInstantPlay_eq]
               have hwep : canDeclareWeaponAttack s1 q = canDeclareWeaponAttack s2 q :=
                 funext h.canDeclareWeaponAttack_eq
               have hplay :
