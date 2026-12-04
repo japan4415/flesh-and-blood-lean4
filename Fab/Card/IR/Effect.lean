@@ -484,6 +484,8 @@ inductive ExtraCost where
   | destroyPermanent (filter : CardFilter) (count : Nat)
   /-- Destroy exactly X chosen matching permanents controlled by the payer. -/
   | destroyVariablePermanents (filter : CardFilter)
+  /-- Remove counters from controlled objects instead of paying the printed resource cost. -/
+  | countersInsteadOfResources (filter : CardFilter) (kind : CounterKind) (count : Nat)
   /-- Turn a selected face-down card in the controller’s arsenal face up. -/
   | turnArsenalFaceUp
   /-- Turn the source equipment face up as part of this activation's payment. -/

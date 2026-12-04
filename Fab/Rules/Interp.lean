@@ -2446,11 +2446,11 @@ def damagePreventionBoard (s : GameState) (result : ReplacementState) : GameStat
     nextTimestamp := s.nextTimestamp + delayed.length }
 
 /-- Commit each removal and record any resulting zero-counter transition. -/
-def removeDamageCounters (s : GameState) : List (ObjId × CounterKind × Nat) → GameState × List Event
+def removeCountersFromObjects (s : GameState) : List (ObjId × CounterKind × Nat) → GameState × List Event
   | [] => (s, [])
   | (source, kind, amount) :: rest =>
     let changed := updateSingleObject s source (·.removeCounterVal kind amount)
-    let (settled, events) := removeDamageCounters changed rest
+    let (settled, events) := removeCountersFromObjects changed rest
     (settled, counterRemovalEvents s source kind amount ++ events)
 
 /-- Create the tokens awarded by prevention, applying live token-creation modifiers. -/
@@ -2498,15 +2498,16 @@ def banishDamagePreventionSources (s : GameState) (result : ReplacementState) : 
 
 /-- Settle costs and consumed effects before making the life change of a damage event. -/
 def settleDamagePrevention (s : GameState) (result : ReplacementState) : GameState × List Event :=
-  let (paid, spent) := removeDamageCounters (damagePreventionBoard s result) result.counterRemovals
+  let (paid, spent) := removeCountersFromObjects (damagePreventionBoard s result) result.counterRemovals
   let (settled, destroyed) := destroyManyObjs paid result.destroyedSources
   let (banished, moved) := banishDamagePreventionSources settled result
   let (rewarded, created) := settlePreventionRewards banished result.preventionRewards
   (rewarded, spent ++ destroyed ++ moved ++ created)
 
-private theorem removeDamageCounters_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+/-- Removing counters preserves board, ownership, physical cards, and rollback fields. -/
+theorem removeCountersFromObjects_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (removals : List (ObjId × CounterKind × Nat)) :
-    let paid := (removeDamageCounters s removals).1
+    let paid := (removeCountersFromObjects s removals).1
     paid.WF ∧ paid.OwnerOk ∧ paid.physIds = s.physIds ∧ paid.config = s.config ∧
       paid.playRollback = s.playRollback := by
   induction removals generalizing s with
@@ -2520,8 +2521,9 @@ private theorem removeDamageCounters_inv {s : GameState} (hwf : s.WF) (hok : s.O
       (updateSingleObject_ownerOk hok source (f := pay) (Object.removeCounterVal_owner · kind amount))
     exact ⟨hw, ho, hp.trans hphys, hc'.trans hc, hr'.trans hr⟩
 
-private theorem removeDamageCounters_ttr (s : GameState) (removals : List (ObjId × CounterKind × Nat)) :
-    let paid := (removeDamageCounters s removals).1
+/-- Removing counters leaves the turn, tournament counters, and result unchanged. -/
+theorem removeCountersFromObjects_ttr (s : GameState) (removals : List (ObjId × CounterKind × Nat)) :
+    let paid := (removeCountersFromObjects s removals).1
     paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result := by
   induction removals generalizing s with
   | nil => exact ⟨rfl, rfl, rfl⟩
@@ -2560,7 +2562,7 @@ theorem settleDamagePrevention_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk
     settled.WF ∧ settled.OwnerOk ∧ settled.physIds.Perm s.physIds ∧ settled.config = s.config ∧
       settled.playRollback = s.playRollback := by
   let board := damagePreventionBoard s result
-  obtain ⟨hw, ho, hp, hc, hr⟩ := removeDamageCounters_inv
+  obtain ⟨hw, ho, hp, hc, hr⟩ := removeCountersFromObjects_inv
     (GameState.WF.congr (s2 := board) hwf rfl rfl rfl rfl)
     (GameState.OwnerOk.congr (s2 := board) hok rfl rfl) result.counterRemovals
   obtain ⟨hw', ho', hp', hc', hr'⟩ := destroyManyObjs_inv result.destroyedSources hw ho
@@ -2574,8 +2576,8 @@ theorem settleDamagePrevention_ttr (s : GameState) (result : ReplacementState) :
     let settled := (settleDamagePrevention s result).1
     settled.turn = s.turn ∧ settled.tournament = s.tournament ∧ settled.result = s.result := by
   let board := damagePreventionBoard s result
-  let paid := (removeDamageCounters board result.counterRemovals).1
-  obtain ⟨ht, htn, hr⟩ := removeDamageCounters_ttr board result.counterRemovals
+  let paid := (removeCountersFromObjects board result.counterRemovals).1
+  obtain ⟨ht, htn, hr⟩ := removeCountersFromObjects_ttr board result.counterRemovals
   obtain ⟨ht', htn', hr'⟩ := destroyManyObjs_ttr result.destroyedSources paid
   let destroyed := (destroyManyObjs paid result.destroyedSources).1
   let banished := (banishDamagePreventionSources destroyed result).1
