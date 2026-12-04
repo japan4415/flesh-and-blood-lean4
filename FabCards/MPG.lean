@@ -405,7 +405,7 @@ def MPG_031_Y : CardDef :=
 def SMP_032 : CardDef :=
   { WTR.draftCard SMP_032_meta [] (some { body := .seqL [
     .grant .allHeroes (.addTokenCreationMatching .any 1) .thisTurn,
-    .prim (.createToken .controller ⟨"DYN_243"⟩ 1) ] }) with status := .partial }
+    .prim (.createToken .controller ⟨"DYN_243"⟩ 1) ] }) with status := .full }
 
 /-- Bolfar fights unarmed and prepares one optional extra hero for the next Crush attack action. -/
 def SMP_001 : CardDef :=

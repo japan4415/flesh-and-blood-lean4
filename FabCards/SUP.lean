@@ -1521,7 +1521,7 @@ def SUP_259 : CardDef :=
 def SUP_258_R : CardDef :=
   { WTR.draftCard SUP_258_R_meta [] (some { body := .seqL [
     .prim (.searchDeckToTop .controller .any (reveal := false)),
-    .prim (.createTokenForChosenOpponent SUP_259.id) ] }) with status := .partial }
+    .prim (.createTokenForChosenOpponent SUP_259.id) ] }) with status := .full }
 
 /-- Channel the Tranquil Domain targets another Aura on entry and at action phase start. -/
 def SUP_263_Y : CardDef :=
@@ -1531,20 +1531,20 @@ def SUP_263_Y : CardDef :=
   { WTR.draftCard SUP_263_Y_meta [
     .triggered .onEnterArena false none none bottom,
     .triggered .onStartOfActionPhase false none none bottom,
-    ELE.channelMaintenance (.talent .earth) ] with status := .partial }
+    ELE.channelMaintenance (.talent .earth) ] with status := .full }
 
 /-- Catch of the Day strengthens the next Arrow and doubles each Go Fish trigger this turn. -/
 def SUP_268_B : CardDef :=
   let arrow : CardFilter := { subtypes := [.arrow] }
   { WTR.draftCard SUP_268_B_meta [] (some { body := .seqL [
     .grant (.nextAttack arrow) (.addPower (.const 2)) .thisTurn,
-    .grant (.player .controller) .doubleGoFishTriggers .thisTurn ] }) with status := .partial }
+    .grant (.player .controller) .doubleGoFishTriggers .thisTurn ] }) with status := .full }
 
 /-- Painful Passage grants one of two modifiers only to the selected card actually banished. -/
 def SUP_269_R : CardDef :=
   let effect : Effect := .banishChosen .controller .hand true .attackAction
     (.prim (.banishedCardEffect (.chooseExactAttackBonus 3))) .nop .attackAction
-  { WTR.draftCard SUP_269_R_meta [] (some { body := effect }) with status := .partial }
+  { WTR.draftCard SUP_269_R_meta [] (some { body := effect }) with status := .full }
 
 /-- Light Up the Leaves hits any living target or establishes a named source's arcane shield. -/
 def SUP_264_R : CardDef :=
@@ -1554,7 +1554,7 @@ def SUP_264_R : CardDef :=
       targets := [{ kind := .publicDamageSource }]
       body := .prim (.shieldDamageFromChosenSource .controller 6
         (kind := some .arcane) (declaredSource := some (.slot 0))) } ]
-    (some { targets := [{ kind := .livingCard }], body := ROS.arcaneToLiving 6 }) with status := .partial }
+    (some { targets := [{ kind := .livingCard }], body := ROS.arcaneToLiving 6 }) with status := .full }
 
 /-- Gallow suppresses the other heroes' attack-hit abilities after the Watery Grave payment. -/
 def SUP_267_Y : CardDef :=
@@ -1563,7 +1563,7 @@ def SUP_267_Y : CardDef :=
       body := .prim .allyAttack },
     .activated .instant false {} [{ cost := .tapSource }, { cost := .discardChoice { keywords := [.wateryGrave] } 1 }]
       none false { body := .grant (.player .controller) .suppressOpponentsAttackHitTriggers .thisTurn } ]
-    with status := .partial }
+    with status := .full }
 
 /-- Battlefield Beacon chooses up to three of each token mode at attack-trigger declaration. -/
 def SUP_266_Y : CardDef :=
@@ -1571,7 +1571,7 @@ def SUP_266_Y : CardDef :=
     List.replicate 3 { body := .prim (.createToken .controller token 1) }
   { WTR.draftCard SUP_266_Y_meta [
     .triggered .onAttack false none none {
-      modes, triggerModeCount := some .ownSoulBanishmentsThisChain } ] with status := .partial }
+      modes, triggerModeCount := some .ownSoulBanishmentsThisChain } ] with status := .full }
 
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
