@@ -367,7 +367,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .searchDeckToTop p _ bound _ _ => p.wfBool numSlots && bound.all (·.wfBool numSlots env hasX)
   | .lookAtDeckTop player mode =>
     player.wfBool numSlots && match mode with
-    | .pitchFromPrefix count _ _ => 0 < count
+    | .pitchFromPrefix count _ _ | .reorderThenBanishForContract count _ => 0 < count
     | .finishPrefixPitch .. | .buryPrefix .. => false
     | _ => true
   | .lookAtHand player _ => player.wfBool numSlots

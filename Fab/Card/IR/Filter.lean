@@ -570,6 +570,8 @@ inductive Condition where
   | hitWithWeaponThisChain (subtype : Subtype)
   /-- At least one of the controller's Contracts was completed on this turn. -/
   | completedContractThisTurn
+  /-- The controller has completed more Contracts than they had before the current instruction. -/
+  | completedContractsAbove (previousCount : Nat)
   /-- A card entered the controller's banished zone at any point on this turn. -/
   | cardEnteredBanishedThisTurn
   /-- At least one opposing hero received this many cards in banished this turn. -/

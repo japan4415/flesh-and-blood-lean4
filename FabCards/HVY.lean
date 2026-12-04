@@ -1086,9 +1086,16 @@ def HVY_249_R : CardDef :=
         body := .prim (.discardChoice .defendingHero .any (.zoneCountPlus .defendingHero .hand .any (-1))) } ]
     with status := .full }
 
+/-- Coercive Tendency orders the defending hero's top cards and rewards a Contract completed by the banish. -/
+def HVY_246_B : CardDef :=
+  { WTR.draftCard HVY_246_B_meta [] (some {
+      body := .prim (.lookAtDeckTop .defendingHero
+        (.reorderThenBanishForContract 3 { supertypes := [.class_ .assassin] })) })
+    with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  HVY_012_Y, HVY_059_Y, HVY_105_Y, HVY_208_R, HVY_245, HVY_248_B, HVY_249_R, HVY_250_B, HVY_251_R,
+  HVY_012_Y, HVY_059_Y, HVY_105_Y, HVY_208_R, HVY_245, HVY_246_B, HVY_248_B, HVY_249_R, HVY_250_B, HVY_251_R,
   HVY_001, HVY_002, HVY_014_R, HVY_016_R,
   HVY_060_B, HVY_212_Y, HVY_252_B, HVY_253_Y,
   HVY_058_R, HVY_104_R, HVY_213_R, HVY_214_Y, HVY_215_B,
