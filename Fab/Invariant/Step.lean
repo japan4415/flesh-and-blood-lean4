@@ -1516,18 +1516,12 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
       exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
     · cases h
   · -- chooseTriggerOrder pickTrigger
-    split at h
-    · split at h
-      · cases h
-      · dsimp only at h
-        split at h
-        · split at h
-          · cases h
-            exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
-          · exact stackPendingTrigger_preserves hwf hok hrb h
-        · cases h
-          exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
-    · cases h
+    dsimp only at h
+    repeat' first
+      | exact stackPendingTrigger_preserves hwf hok hrb h
+      | (cases h; exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl)
+      | contradiction
+      | split at h
   · -- chooseTriggerMode pickMode
     split at h
     · obtain ⟨_, _, hstack⟩ := Option.bind_eq_some_iff.mp h
@@ -3697,11 +3691,10 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
             exact hnone rfl
           | some trig =>
             dsimp only
-            split
-            · split
-              · rfl
-              · exact stackPendingTrigger_isSome
-            · rfl
+            repeat' first
+              | exact stackPendingTrigger_isSome
+              | rfl
+              | split
         | chanceFirstChooser _ | pickFirstPlayer _ | loadoutEquip _ | loadoutToDeck _
         | loadoutDone | shuffleOrder _ | pass | playCard _ _ | attackWeapon _ | activateAbility _ _ _ _ | defendCard _
         | defendDone | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pitchCard _ | cancelPlay | pickMay _ | die6Roll _
