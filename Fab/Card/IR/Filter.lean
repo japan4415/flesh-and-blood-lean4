@@ -902,6 +902,8 @@ inductive Condition where
   | targetAttackOrdinal (attack : ObjRef) (ordinal : Nat)
   /-- The targeted attack currently has Go Again. -/
   | targetAttackHasGoAgain (attack : ObjRef)
+  /-- The declared attack is attacking a hero who is currently marked. -/
+  | targetAttackAttacksMarkedHero (attack : ObjRef)
   /-- The source card was played using Rune Gate (CR 8.3.27a). -/
   | runeGated
   /-- The controlling hero's current name matches a moniker. -/

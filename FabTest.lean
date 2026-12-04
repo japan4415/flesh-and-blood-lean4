@@ -806,3 +806,4 @@ import FabTest.MpwAllIn
 import FabTest.MpwGoldenGrail
 import FabTest.MpwHeartOfBladehold
 import FabTest.MpwAndAgain
+import FabTest.TakeUpTheMantle
