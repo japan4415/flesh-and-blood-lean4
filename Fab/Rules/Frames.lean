@@ -7878,17 +7878,12 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let bonuses : List ContinuousEffect := match search.bind (·.arsenalEntryBonus) with
     | none => []
     | some (source, bonus) =>
-      let modifier := match bonus with
-        | .power amount => EffectOp.addPower amount
-        | .keyword keyword => EffectOp.grantKeyword keyword
       let loaded := events.filterMap fun
         | .moved _ id _ (.player owner .arsenal) => if owner == p then some id else none
         | _ => none
-      loaded.zipIdx.map fun (id, index) =>
-        let timestamp := entered.nextTimestamp + permissions.length + index
-        { id := timestamp, source, controller := p, target := .playTrackedCard id
-          op := modifier, attackReactionSource := attackReactionEffectSource entered source
-          timestamp := ⟨timestamp⟩ }
+      loaded.foldl (fun modifiers id =>
+        let first := entered.nextTimestamp + permissions.length + modifiers.length
+        modifiers ++ arsenalEntryBonuses entered p source id bonus first) []
   let bonuses := bonuses ++ (search.bind (·.banishedAttackBonus)).toList.flatMap fun (source, bonus) =>
     let op := match bonus with
       | .power amount => some (EffectOp.addPower amount)

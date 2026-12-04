@@ -3796,9 +3796,24 @@ def clashResolution (s : GameState) (ctrl opposing : PlayerId) (src : ObjId) (aw
       (history, reveals ++ [.clashed ctrl opposing winner] ++ winningCard.toList,
         continuation ++ bottom ++ repeats)
 
+/-- Track bonuses on the exact card that entered arsenal through its subsequent play. -/
+def arsenalEntryBonuses (s : GameState) (player : PlayerId) (source card : ObjId)
+    (bonus : ArsenalEntryBonus) (first : Nat) : List ContinuousEffect :=
+  let ops := match bonus with
+    | .power amount => [EffectOp.addPower amount]
+    | .keyword keyword => [.grantKeyword keyword]
+    | .powerAndDestroyArsenalOnHit amount =>
+      let destruction : EffectDef := { body := .prim (.destroyOneArsenal .defendingHero) }
+      [.addPower amount, .grantAttackAbility (.triggered .onHitHero false none none destruction)]
+  ops.zipIdx.map fun (op, index) =>
+    let timestamp := first + index
+    { id := timestamp, source, controller := player, target := .playTrackedCard card
+      op, duration := .thisTurn, attackReactionSource := attackReactionEffectSource s source
+      timestamp := ⟨timestamp⟩ }
+
 /-- Prepare an arsenal placement using the instructed hand filter. -/
 def handArsenalFrames (s : GameState) (player : PlayerId) (source : ObjId)
-    (filter : CardFilter) (required drawAfter : Bool) (powerBonus : Option Int) (faceDown : Bool := false) : List Frame :=
+    (filter : CardFilter) (required drawAfter : Bool) (bonus : Option ArsenalEntryBonus) (faceDown : Bool := false) : List Frame :=
   let hand := s.zone (.player player .hand)
   let arsenal := Zone.player player .arsenal
   let matching := hand.filter fun id => (s.objectFace? id).any (cardFaceMatches filter)
@@ -3807,7 +3822,7 @@ def handArsenalFrames (s : GameState) (player : PlayerId) (source : ObjId)
     let choice : DeckSearchChoice :=
       { destination := arsenal, reveal := false, mayFail := !required, shuffleAfter := false,
         searchesDeck := false, moveFaceDown := faceDown
-        arsenalEntryBonus := powerBonus.map (fun amount => (source, .power amount)) }
+        arsenalEntryBonus := bonus.map (source, ·) }
     [.chooseShuffleCards player 1 matching [] drawAfter (some choice)]
 
 /-- Whether the printing satisfies a naming instruction restricted to the game's format. -/
@@ -8510,15 +8525,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       match moveObj s card destination .top false with
       | none => (s, [], [])
       | some (moved, id) =>
-        let op := match bonus with
-          | .power amount => EffectOp.addPower amount
-          | .keyword granted => EffectOp.grantKeyword granted
-        let modifier : ContinuousEffect := {
-          id := moved.nextTimestamp, source := src, controller := ctrl,
-          target := .playTrackedCard id, op, duration := .thisTurn, timestamp := ⟨moved.nextTimestamp⟩ }
+        let modifiers := arsenalEntryBonuses moved ctrl src id bonus moved.nextTimestamp
         ({ moved with
-            activeEffects := moved.activeEffects ++ [modifier]
-            nextTimestamp := moved.nextTimestamp + 1 }, [.moved card id origin destination], [])
+            activeEffects := moved.activeEffects ++ modifiers
+            nextTimestamp := moved.nextTimestamp + modifiers.length }, [.moved card id origin destination], [])
     else (s, [], [])
   | .arsenalEffect (.revealAllForColorToken color token count) =>
     let arsenal := (allPlayers s.playerCount).flatMap (fun player => s.zone (.player player .arsenal))
@@ -8542,6 +8552,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s, [], arsenalCardChoice s ctrl ctrl src env turn eligible true)
   | .arsenalEffect .loadHandFaceDown =>
     (s, [], handArsenalFrames s ctrl src .any false false none true)
+  | .arsenalEffect (.loadHandFaceUp filter bonus) =>
+    (s, [], handArsenalFrames s ctrl src filter false false (some bonus))
   | .arsenalEffect .loadFromHandOrDeck =>
     let top := (s.zone (.player ctrl .deck)).take 1
     let arrows := (s.zone (.player ctrl .hand) ++ top).filter
@@ -9559,7 +9571,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s, [], if (s.zone (.player player .arsenal)).isEmpty && !(s.zone (.player player .hand)).isEmpty
       then [.chooseArsenal player] else [])
   | .putHandArsenal pref filter drawAfter powerBonus =>
-    (s, [], handArsenalFrames s (evalPlayerRef s ctrl pref) src filter false drawAfter powerBonus)
+    (s, [], handArsenalFrames s (evalPlayerRef s ctrl pref) src filter false drawAfter (powerBonus.map .power))
   | .loadArrowWithBonus keyword =>
     let arsenal := Zone.player ctrl .arsenal
     let arrows := (s.zone (.player ctrl .hand)).filter (fun id => (s.objectFace? id).any (·.hasSubtype .arrow))
@@ -9569,7 +9581,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s, [], if !s.hasArsenalSpace ctrl || arrows.isEmpty then [] else
       [.chooseShuffleCards ctrl 1 arrows [] false (some choice)])
   | .putRequiredHandArsenal pref filter powerBonus faceDown =>
-    (s, [], handArsenalFrames s (evalPlayerRef s ctrl pref) src filter true false powerBonus faceDown)
+    (s, [], handArsenalFrames s (evalPlayerRef s ctrl pref) src filter true false (powerBonus.map .power) faceDown)
   | .putHandPermanent pref filter entryCounter maximumCost =>
     let target := evalPlayerRef s ctrl pref
     let hand := s.zone (.player target .hand)
