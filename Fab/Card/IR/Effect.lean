@@ -502,6 +502,8 @@ inductive ExtraCost where
   | putHandCardOnDeckBottom
   /-- Put a card from hand or arsenal on the bottom of the deck as an activation cost. -/
   | putHeldCardOnDeckBottom
+  /-- Put a chosen group of cards from hand and arsenal on the bottom as an activation cost. -/
+  | putHeldCardsOnDeckBottom (count : Nat)
   /-- Put a chosen hand card at this deck position as a play cost. -/
   | putHandCardAtDeckIndex (preceding : Nat)
   /-- Move this card to its owner's deck and optionally shuffle as part of the activation cost. -/

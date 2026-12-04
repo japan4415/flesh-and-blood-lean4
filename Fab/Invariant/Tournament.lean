@@ -903,13 +903,36 @@ private theorem payActivationHand_ttr {s s' : GameState} {p : PlayerId}
       obtain ⟨hqt, hqtn, hqr⟩ := queueRuleEventTriggers_fields paid.1 paid.2 (before := some s)
       exact ⟨hqt.trans ht, hqtn.trans htn, hqr.trans hr⟩
 
+private theorem payActivationHeldCards_ttr {s s' : GameState} {p : PlayerId}
+    {layerId : ObjId} {payment : ActivationPayment} {events : List Event}
+    (h : payActivationHeldCards s p layerId payment = some (s', events)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold payActivationHeldCards at h
+  cases hc : payment.bottomHeldCardCost with
+  | none => exact payActivationHand_ttr (by simpa only [hc] using h)
+  | some count =>
+    simp only [hc] at h
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · have heq := congrArg Prod.fst (Option.some.inj h)
+        dsimp only at heq
+        subst s'
+        let selected := selectedActivationCostCards s p layerId
+        let deck : Zone := .player p .deck
+        let paid := moveManyObjs s selected deck .bottom true
+        obtain ⟨ht, htn, hr⟩ := moveManyObjs_ttr deck .bottom true selected s
+        obtain ⟨hqt, hqtn, hqr⟩ := queueRuleEventTriggers_fields paid.1 paid.2 (before := some s)
+        exact ⟨hqt.trans ht, hqtn.trans htn, hqr.trans hr⟩
+
 private theorem payActivationCards_ttr {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {payment : ActivationPayment} {events : List Event}
     (h : payActivationCards s p layerId payment = some (s', events)) :
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
   unfold payActivationCards at h
   cases hc : payment.banishSoulCost with
-  | none => exact payActivationHand_ttr (by simpa only [hc] using h)
+  | none => exact payActivationHeldCards_ttr (by simpa only [hc] using h)
   | some count =>
     simp only [hc] at h
     split at h

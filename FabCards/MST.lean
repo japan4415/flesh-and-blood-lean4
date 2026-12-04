@@ -658,6 +658,13 @@ def MST_231_B : CardDef :=
     body := .grant (.nextCardPlayed .attackAction) (.grantKeyword .boost) .thisTurn
     }] (some { body := .prim (.equipEvo .legs) }) with status := .full }
 
+/-- Longdraw Half-glove exchanges two held cards for power on the next arrow attack. -/
+def MST_232 : CardDef :=
+  { WTR.draftCard MST_232_meta [
+      .activated .instant false {} [{ cost := .destroySelf }, { cost := .putHeldCardsOnDeckBottom 2 }]
+        none false { body := .grant (.nextAttack { subtypes := [.arrow] }) (.addPower (.const 4)) .thisTurn } ]
+    with status := .full }
+
 /-- Eloquent Eulogy creates Eloquence at combat close if a hero lost life this turn. -/
 def MST_237_R : CardDef :=
   { WTR.draftCard MST_237_R_meta [.triggered .onChainClose false none (some .heroLostLifeThisTurn) {
@@ -1224,7 +1231,7 @@ def overrides : List CardDef := [
   MST_046, MST_047,
   MST_112_R, MST_113_Y, MST_114_B,
   MST_235_R,
-  MST_228_B, MST_229_B, MST_230_B, MST_231_B, MST_237_R,
+  MST_228_B, MST_229_B, MST_230_B, MST_231_B, MST_232, MST_237_R,
   MST_200_R, MST_201_Y, MST_202_B,
   MST_091_B,
 
