@@ -401,7 +401,10 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
         · cases dur <;> cases s.combat <;>
           first
           | exact ⟨rfl, rfl, id⟩
-          | (dsimp only; split <;> exact ⟨rfl, rfl, id⟩)
+          | (dsimp only; split <;>
+              first
+              | exact ⟨rfl, rfl, id⟩
+              | split <;> exact ⟨rfl, rfl, id⟩)
     | chooseOne _ _ =>
       unfold interpRunStep; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
     | prim p =>
@@ -1147,7 +1150,7 @@ private theorem continueCombatDamageSequence_ttr (s : GameState) (controller : P
       let damage := execPrim s controller attack [] primitive
       dsimp only
       split
-      · exact ⟨rfl, rfl, id⟩
+      · exact ⟨rfl, rfl, fun unchanged => unchanged⟩
       · obtain ⟨ht, htn, hr⟩ := execPrim_ttr_core s controller attack [] primitive
         let queued := queueRuleEventTriggers damage.1 damage.2.1 (before := some s)
         obtain ⟨hqt, hqtn, hqr⟩ := queueRuleEventTriggers_fields damage.1 damage.2.1 (before := some s)
@@ -1582,7 +1585,9 @@ private theorem clearCombatStackLayer_ttr (s : GameState) (id : ObjId) :
     · split
       · cases hm : moveObj emptied id .eventDeck .bottom true with
         | none => exact ⟨rfl, rfl, rfl⟩
-        | some _ => exact moveObj_turn_tournament_result hm
+        | some pair =>
+          obtain ⟨moved, current⟩ := pair
+          exact moveObj_turn_tournament_result (s := emptied) hm
       · cases hm : moveRuleObj emptied id (.player obj.owner .graveyard) .top false with
         | none => exact ⟨rfl, rfl, rfl⟩
         | some pair =>
@@ -3054,6 +3059,10 @@ theorem legalFrame_not_tournament {s : GameState} {actor : Actor} {kind : Action
     (hk : kind = .timeExpired ∨ kind = .offerDraw ∨ kind = .acceptDraw ∨
           kind = .declineDraw ∨ kind = .judgeLoopDraw) :
     ¬ LegalFrame s ⟨actor, kind⟩ := by
+  have noTarget (candidates : List AttackTarget) : kind ∉ candidates.map AttackTarget.selection := by
+    intro selected
+    obtain ⟨target, _, selection⟩ := List.mem_map.mp selected
+    rcases hk with rfl | rfl | rfl | rfl | rfl <;> cases target <;> cases selection
   intro hlf
   unfold LegalFrame at hlf
   rcases hk with rfl | rfl | rfl | rfl | rfl <;>
@@ -3064,14 +3073,12 @@ theorem legalFrame_not_tournament {s : GameState} {actor : Actor} {kind : Action
        cases f <;> cases actor <;>
          first
          | exact hlf
-         | obtain ⟨_, picked⟩ := hlf
-           obtain ⟨target, _, selection⟩ := List.mem_map.mp picked
-           cases target <;> cases selection
+         | exact noTarget _ hlf.2
          | obtain ⟨_, h⟩ := hlf
-           rcases h with canceled | picked
+           rcases h with picked | canceled | ⟨_, finished⟩
+           · exact noTarget _ picked
            · cases canceled
-           · obtain ⟨target, _, selection⟩ := List.mem_map.mp picked
-             cases target <;> cases selection)
+           · cases finished)
 
 /-- **I14** (`step` preservation): every legal `step` preserves `TimeLimitBounded deadline`.
 Crucially, `timeExpired` cannot fire a second time because `LegalTournament` requires
