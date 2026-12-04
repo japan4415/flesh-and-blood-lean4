@@ -6079,20 +6079,30 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       ({ s with unopenedBoosters := remaining }, [.boosterOpened ctrl cards], after)
   | .retrieveWeapon filter source mayDecline =>
     let candidates := match source with
-      | .graveyardAtResourceCost => s.faceUpGraveyardContents ctrl
+      | .graveyardAtResourceCost | .graveyardUpTo _ => s.faceUpGraveyardContents ctrl
       | .inventory => s.zone (.player ctrl .inventory)
     let available := emptyWeaponZones s ctrl
-    let weapons := candidates.filter fun id =>
-      (s.objectFace? id).any fun face => face.hasType .weapon && cardFaceMatches filter face &&
-        (if face.hasSubtype .twoHanded then 2 else 1) ≤ available
-    let options := weapons.map fun id =>
-      let equip := Effect.prim (.moveCard (.declared id) .weapon .top false)
-      if source == .inventory then equip else .mayPayResources .controller 1 equip
-    let follow := match options with
-      | [] => []
-      | [only] => if !mayDecline then [Frame.run ctrl src false env [only]] else
-          [.chooseModal ctrl src false env [.nop, only]]
-      | _ => [.chooseModal ctrl src false env (if mayDecline || source != .inventory then .nop :: options else options)]
+    let weapons := candidates.filterMap fun id => do
+      let face ← s.objectFace? id
+      let hands : Nat := if face.hasSubtype .twoHanded then 2 else 1
+      if face.hasType .weapon && cardFaceMatches filter face && hands ≤ available then some (id, hands)
+      else none
+    let follow := match source with
+      | .graveyardUpTo maximum =>
+        let count := min maximum (min available weapons.length)
+        let choice : DeckSearchChoice := {
+          destination := .player ctrl .weapon, weaponEquipCapacity := some (available, weapons)
+          reveal := false, mayFail := true, shuffleAfter := false, searchesDeck := false }
+        if count == 0 then [] else [.chooseShuffleCards ctrl count (weapons.map Prod.fst) [] false (some choice)]
+      | _ =>
+        let options := weapons.map fun (id, _) =>
+          let equip := Effect.prim (.moveCard (.declared id) .weapon .top false)
+          if source == .inventory then equip else .mayPayResources .controller 1 equip
+        match options with
+        | [] => []
+        | [only] => if !mayDecline then [Frame.run ctrl src false env [only]] else
+            [.chooseModal ctrl src false env [.nop, only]]
+        | _ => [.chooseModal ctrl src false env (if mayDecline || source != .inventory then .nop :: options else options)]
     (s, [], follow)
   | .equipEvo slot =>
     match equipEvo s ctrl src slot with

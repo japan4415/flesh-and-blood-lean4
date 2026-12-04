@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **396 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **394 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -239,8 +239,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_014_Y` | HNT014 | Take Up the Mantle | `todo` |
 | `HNT_015_R` | HNT015 | Tarantula Toxin | `todo` |
 | `HNT_016_B` | HNT016 | Anaphylactic Shock | `todo` |
-| `HNT_054` | HNT054 | Cindra, Dracai of Retribution | `todo` |
-| `HNT_055` | HNT055 | Cindra | `todo` |
 | `HNT_057_R` | HNT057 | Blood Runs Deep | `todo` |
 | `HNT_102_R` | HNT102 | Long Whisker Loyalty | `todo` |
 | `HNT_117_B` | HNT117 | Provoke | `todo` |

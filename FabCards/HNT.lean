@@ -1230,6 +1230,22 @@ def HNT_261 : CardDef :=
   { WTR.draftCard HNT_261_meta [.static_ none .self_ (.firstAttackWithKeywordGoAgain .stealth false)]
     with status := .full }
 
+/-- Cindra earns Fealty on a marked hit and can equip up to two Draconic Daggers from the graveyard. -/
+def cindra (card : CardDef) : CardDef :=
+  let dagger : CardFilter := { types := [.weapon], subtypes := [.dagger], supertypes := [.talent .draconic] }
+  WTR.draftCard card [
+    .triggered .onControlledHitMarkedHero false none none {
+      body := .prim (.createToken .controller HNT_167.id 1) },
+    .activated .instant true { resources := 3 } [] none false {
+      activationDiscountPerChainLink := some (.talent .draconic, 1)
+      body := .prim (.retrieveWeapon dagger (.graveyardUpTo 2) true) } ]
+
+/-- Cindra, Dracai of Retribution. -/
+def HNT_054 : CardDef := { cindra HNT_054_meta with status := .full }
+
+/-- Cindra, the young hero. -/
+def HNT_055 : CardDef := { cindra HNT_055_meta with status := .full }
+
 /-- Fang rewards each hit against a marked hero and discounts Dagger attacks with three Fealty. -/
 def fang (card : CardDef) : CardDef :=
   let dagger : CardFilter := { subtypes := [.dagger] }
@@ -1356,7 +1372,7 @@ def HNT_254_R : CardDef :=
 def overrides : List CardDef := [
   HNT_030_R, HNT_031_R,
   HNT_056,
-  HNT_000_B, HNT_143, HNT_144, HNT_145, HNT_146, HNT_147, HNT_148,
+  HNT_000_B, HNT_054, HNT_055, HNT_143, HNT_144, HNT_145, HNT_146, HNT_147, HNT_148,
   HNT_098, HNT_099, HNT_115, HNT_168,
   HNT_261,
   HNT_051_R,

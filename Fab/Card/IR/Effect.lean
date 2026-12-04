@@ -1420,6 +1420,8 @@ deriving DecidableEq, Repr
 inductive WeaponRetrievalSource where
   /-- Select an eligible weapon from the graveyard and pay one resource to equip it. -/
   | graveyardAtResourceCost
+  /-- Equip up to this many selected weapons from the graveyard without a separate payment. -/
+  | graveyardUpTo (maximum : Nat)
   /-- Equip a weapon from inventory without paying a cost. -/
   | inventory
 deriving DecidableEq, Repr
