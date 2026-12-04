@@ -510,6 +510,8 @@ inductive ExtraCost where
   | singleFusion (talent : Talent)
   /-- Banish `n` cards matching `f` from controller's graveyard (Nimble Strike, Regurgitating Slog). -/
   | banishFromGraveyard (f : CardFilter) (n : Nat)
+  /-- Banish exactly X chosen matching cards from the payer's graveyard. -/
+  | banishVariableFromGraveyard (filter : CardFilter)
   /-- Banish `n` chosen cards from the payer's Soul. -/
   | banishCardsFromSoul (n : Nat)
   /-- Banish a positive number of cards chosen from the payer's soul. -/
