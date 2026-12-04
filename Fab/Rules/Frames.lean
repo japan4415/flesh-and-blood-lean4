@@ -3214,6 +3214,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.destroyCards .defendingHero selection) => .prim (.destroyCards (.seated p) selection)
   | .prim (.equipmentOperation (.takeEquippedEquipment .defendingHero selected)) =>
     .prim (.equipmentOperation (.takeEquippedEquipment (.seated p) selected))
+  | .prim (.equipmentOperation (.clearCountersByEquippedCount .defendingHero equipped targets kind)) =>
+    .prim (.equipmentOperation (.clearCountersByEquippedCount (.seated p) equipped targets kind))
   | .prim (.revealDeckTop (.compareAttackPower .defendingHero bonus power)) =>
     .prim (.revealDeckTop (.compareAttackPower (.seated p) bonus power))
   | .prim (.revealDeckTop (.grantCombatStats .defendingHero filter power defense)) =>
@@ -7105,8 +7107,9 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     selected.head?.toList.map fun id => Frame.run p ⟨0⟩ false [] [.prim (.discardInspectedCard owner id draw)]
   let distribution := (search.bind (·.counterDistribution)).toList.flatMap fun placement =>
     selected.reverse.eraseDups.map fun id =>
-      Frame.run p placement.source false [] [.prim (.addCounter (.declared id) placement.kind
-        (.const (Int.ofNat (placement.amount * selected.count id))))]
+      let change := if placement.clearAll then Prim.removeAllCounters (.declared id) (some placement.kind)
+        else .addCounter (.declared id) placement.kind (.const (Int.ofNat (placement.amount * selected.count id)))
+      Frame.run p placement.source false [] [.prim change]
   let unpaid := search.toList.flatMap fun choice =>
     choice.maintenancePayment.toList.flatMap fun (source, count, origin) =>
       let paid := events.countP fun

@@ -395,6 +395,8 @@ structure CounterDistribution where
   amount : Nat := 1
   /-- Whether a player can spend more than one selection on the same object. -/
   mayRepeat : Bool := true
+  /-- Remove all counters of this kind from each selected object. -/
+  clearAll : Bool := false
 deriving DecidableEq, Repr
 
 /-- Follow-up after the effect's controller privately sees a deck prefix. -/

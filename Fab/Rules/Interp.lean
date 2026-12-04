@@ -6143,6 +6143,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     moveModularEquipment s ctrl src allowOpponent destination
   | .equipmentOperation (.takeEquippedEquipment player selected) =>
     takeEquippedEquipment s ctrl src player selected
+  | .equipmentOperation (.clearCountersByEquippedCount player equipped targets kind) =>
+    let owner := evalPlayerRef s ctrl player
+    let candidates := (equipmentItemOrWeaponChoices s).filter fun id =>
+      (s.characteristics id).any (·.controller == owner) && matchesPublicCombatCard s targets id (includeTokens := true)
+    let limit := min candidates.length (s.countMatchingEquippedCards ctrl equipped)
+    let choice : DeckSearchChoice := {
+      destination := .player owner .permanent, reveal := false, mayFail := true
+      shuffleAfter := false, searchesDeck := false
+      counterDistribution := some { source := src, kind, mayRepeat := false, clearAll := true } }
+    (s, [], if limit == 0 then [] else [.chooseShuffleCards ctrl limit candidates [] false (some choice)])
   | .equipmentOperation (.createFrostbiteAt placement selected) =>
     placeFrostbiteInExposed s ctrl src placement selected
   | .crowdRespond audience response =>
@@ -8012,9 +8022,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         minimumPower.all (fun minimum =>
           (s.characteristics id).any (fun card => card.power.any (fun power => minimum ≤ power)))
     let (count, followUp) := match followUp with
-      | .defendActionAfterBoost none =>
+      | .defendActionAfterBoost =>
         let paidBoosts := s.boostsOnChain.count ctrl
-        (paidBoosts, HandRevealFollowUp.defendActionAfterBoost (some paidBoosts))
+        (paidBoosts, HandRevealFollowUp.defendRevealedAction paidBoosts)
+      | .defendActionBelowEquippedCount filter =>
+        let equipped := s.countMatchingEquippedCards ctrl filter
+        (equipped, HandRevealFollowUp.defendRevealedAction (equipped - 1))
       | _ => (count, followUp)
     let quantity := if allOffTurn && s.active.any (· != ctrl) then candidates.length
       else min count candidates.length
@@ -8066,17 +8079,17 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | .discardMatchingAfterCannon filter token =>
         (cards.head?.filter fun (_, card) => cardFaceMatches filter card.front.withFaceUpTalents).toList.map fun (id, _) =>
           Frame.run ctrl src false env [.prim (.discardInspectedCard owner id false (some token))]
-      | .defendActionAfterBoost maximum =>
+      | .defendRevealedAction maximum =>
         let eligible := (cards.map Prod.fst).filter fun id =>
           (s.characteristics id).any fun live =>
             live.types.contains .action && live.defense.any fun defense =>
-              maximum.any (fun limit => decide (defense ≤ Int.ofNat limit))
+              decide (defense ≤ Int.ofNat maximum)
         let selection : DeckSearchChoice := {
           destination := .combatChain, defendingSource := some .hand, defendingPlayer := some owner
           reveal := false, mayFail := false, shuffleAfter := false, searchesDeck := false
           viewedCards := some (cards.map Prod.fst), topSelection := some 1 }
         if eligible.isEmpty then [] else [.chooseShuffleCards ctrl 1 eligible [] false (some selection)]
-      | .defendActionOrDiscard => []
+      | .defendActionAfterBoost | .defendActionBelowEquippedCount _ | .defendActionOrDiscard => []
     (s, events, next)
   | .revealHand pref =>
     (s, handRevealEvents s (evalPlayerRef s ctrl pref), [])
@@ -9021,6 +9034,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
             moveObj_physIds hwf hmove, fields.1, fields.2⟩
   | equipmentOperation operation =>
     cases operation with
+    | clearCountersByEquippedCount _ _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | createFrostbiteAt placement selected =>
       exact fillExposedFrostbiteZones_inv ctrl _ hwf hok
     | takeEquippedEquipment player selected =>
@@ -10422,6 +10436,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           exact ⟨fields.1, fields.2.1, fun hr => fields.2.2 ▸ hr⟩
   | equipmentOperation operation =>
     cases operation with
+    | clearCountersByEquippedCount _ _ _ _ => exact ⟨rfl, rfl, id⟩
     | createFrostbiteAt placement selected =>
       let choices := exposedFrostbiteChoices s ctrl placement
       have fields := fillExposedFrostbiteZones_ttr ctrl s (selectedExposedFrostbiteZones choices placement selected)
