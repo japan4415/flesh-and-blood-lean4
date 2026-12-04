@@ -774,6 +774,8 @@ inductive Condition where
   | anyAttackFragmentedThisTurn
   /-- An Aura with a holo counter entered the arena under this player's control this turn. -/
   | holoAuraEnteredThisTurn
+  /-- The controller has an attack with this supertype still on an open chain link. -/
+  | controlsAttackWithSupertype (supertype : Supertype)
   /-- The controller has already paid for a non-attack action card this turn. -/
   | nonAttackActionPlayedThisTurn
   /-- At least one living opponent currently has a card in their soul. -/

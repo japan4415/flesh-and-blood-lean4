@@ -1391,6 +1391,8 @@ def canAttackWithWeapon (s : GameState) (p : PlayerId) (weaponId : ObjId) : Bool
         decide (minimum ≤ s.countMatchingEquippedCards p filter)
       | some (.activated _ _ _ _ (some .crankedThisTurn) _ _) =>
         s.crankedThisTurn.contains p
+      | some (.activated _ _ _ _ (some (.controlsAttackWithSupertype supertype)) _ _) =>
+        s.controlsAttackWithSupertype p supertype
       | some (.activated _ _ _ _ (some (.handCountEq count)) _ _) =>
         (s.zone (.player p .hand)).length == count
       | _ => true

@@ -2994,6 +2994,13 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
       { live with keywords := live.keywords.filter (!s.attackKeywordDenied live.controller ·) }
   else chars
 
+/-- Check current attacks, excluding earlier attacks whose cards have left the chain. -/
+def controlsAttackWithSupertype (s : GameState) (player : PlayerId) (supertype : Supertype) : Bool :=
+  s.combat.any fun chain => chain.links.any fun link =>
+    let live := (link.attackSource.bind s.characteristics).or (link.attack.bind s.characteristics)
+    (live.map (·.controller)).getD link.attacker == player &&
+      link.attack.any (s.zone .combatChain).contains && s.linkHasSupertype link supertype
+
 /-- Remember the current controller at the actual entry of an Aura with a holo counter. -/
 def recordHoloAuraEntry (s : GameState) (destination : Zone) (card : ObjId) (entering : Bool := true) : GameState :=
   let controller : Option PlayerId := match destination with
