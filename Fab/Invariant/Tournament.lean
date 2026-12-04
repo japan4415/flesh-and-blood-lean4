@@ -2277,19 +2277,28 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
           · cases ht : link.attackRecipient.bind AttackTarget.permanent? with
             | some target =>
               rw [ht] at h
-              split at h
-              · obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
-                exact timeLimitBounded_of_eq hb rfl rfl id
-              · let output := execPrim s link.attacker atkId [] (.dealDamageToLiving .physical (.declared target)
-                  (.const (Int.ofNat (linkDamageBeforePrevention s link))) (linkDamagePreventable s link))
-                obtain ⟨turnEq, timeEq, resultEq⟩ := execPrim_ttr_core s link.attacker atkId []
-                  (.dealDamageToLiving .physical (.declared target)
-                    (.const (Int.ofNat (linkDamageBeforePrevention s link))) (linkDamagePreventable s link))
+              try dsimp only at h
+              let damage := linkDamageBeforePrevention s link
+              let preventable := linkDamagePreventable s link
+              cases hp : livingDamagePreventionFrame? s link.attacker atkId target .physical
+                  (modifiedDamageAmount s atkId .physical damage) preventable (attack := some atkId) with
+              | some prevention =>
+                rw [hp] at h
                 obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+                exact timeLimitBounded_of_eq hb rfl rfl id
+              | none =>
+                rw [hp] at h
+                let primitive := Prim.dealDamageToLiving .physical (.declared target)
+                  (.const (Int.ofNat damage)) preventable
+                let output := execPrim s link.attacker atkId [] primitive
+                obtain ⟨turnEq, timeEq, resultEq⟩ := execPrim_ttr_core s link.attacker atkId [] primitive
                 let queued := queueRuleEventTriggers output.1 output.2.1 (before := some s)
                 let amount := (output.2.1.findSome? fun
                   | .damageDealtToLivingCard _ .physical n => some n
                   | _ => none).getD 0
+                have finished : finishCombatDamage queued atkId amount rest = s' :=
+                  congrArg Prod.fst (Option.some.inj h)
+                rw [← finished]
                 obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr queued atkId amount rest
                 have fields := queueRuleEventTriggers_fields output.1 output.2.1 (before := some s)
                 exact timeLimitBounded_of_eq hb (ht'.trans (fields.1.trans turnEq))

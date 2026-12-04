@@ -143,3 +143,19 @@ meta def tSteps (s : GameState) : List Action → Option GameState
   (match step 64 s0 ⟨.clock, .timeExpired⟩ with | .error .illegal => true | _ => false) &&
   (match step 64 s0 ⟨.player ⟨0⟩, .offerDraw⟩ with | .error .illegal => true | _ => false) &&
   (match step 64 s0 ⟨.judge, .judgeLoopDraw⟩ with | .error .illegal => true | _ => false)
+
+-- Ending a game preserves recorded attack gains and offers no new power decisions.
+#guard
+  let s := tournBase (.tournament .swiss)
+  let history : List (ObjId × List (ContinuousPowerGainKey × Int)) :=
+    [(⟨0⟩, [((⟨0⟩, ⟨0⟩, 0), 1)])]
+  let offered := { s with
+    tournament := { s.tournament with idOffer := some ⟨0⟩ }
+    continuousPowerGainBonuses := history }
+  let draws : List (Action × GameResult) :=
+    [(⟨.player ⟨1⟩, .acceptDraw⟩, .draw .agreed), (⟨.judge, .judgeLoopDraw⟩, .draw .loop)]
+  draws.all fun (action, expected) =>
+    match step 64 offered action with
+    | .ok (ended, _) => ended.result == some expected && ended.pending.isEmpty &&
+      ended.continuousPowerGainBonuses == history
+    | .error _ => false

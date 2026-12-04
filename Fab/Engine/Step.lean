@@ -362,13 +362,14 @@ def recordContinuousAttackPowerReplacements (before after : GameState) (origins 
 /-- Observe public combat-stat and Go Again gains across one completed rules event. -/
 def recordCombatStatGain (before after : GameState) (events : List Event) : GameState :=
   let rolledBack := before.playRollback.any fun snapshot => after.nextId == snapshot.nextId
+  let skipPowerAdjustment := after.result.isSome || rolledBack
   let origins := events.filterMap fun
     | .moved layer attack .stack .combatChain => some (attack, layer)
     | _ => none
   let after := { after with continuousPowerGainBonuses :=
-    if rolledBack then after.continuousPowerGainBonuses else recordContinuousPowerGainBonuses before after origins }
-  let stackAdjusted := if rolledBack then after else recordStackAttackPowerReplacements before after
-  let (resolved, choices) := if rolledBack then (stackAdjusted, [])
+    if skipPowerAdjustment then after.continuousPowerGainBonuses else recordContinuousPowerGainBonuses before after origins }
+  let stackAdjusted := if skipPowerAdjustment then after else recordStackAttackPowerReplacements before after
+  let (resolved, choices) := if skipPowerAdjustment then (stackAdjusted, [])
     else recordContinuousAttackPowerReplacements before stackAdjusted origins
   let after := { after with
     activeEffects := resolved.activeEffects, continuousPowerGainBonuses := resolved.continuousPowerGainBonuses
