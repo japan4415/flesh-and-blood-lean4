@@ -682,7 +682,7 @@ private theorem HiddenEquiv.controlledChainLinkCount_eq {p : PlayerId} {s1 s2 : 
   have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
   have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
   simp only [GameState.controlledChainLinkCount, GameState.liveChainLinkChars,
-    GameState.attackScopedSupertypes, h.combat, hobj, hface, h.activeEffects]
+    GameState.attackScopedSupertypes, GameState.chainAttackSupertypes, h.combat, hobj, hface, h.activeEffects]
 
 private theorem faceUpArsenalEffects (s : GameState) (defending participating : Bool) (ids : List ObjId) :
     ((ids.filter fun id => (s.obj? id).any (!·.faceDown)).flatMap
@@ -851,7 +851,8 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
       funext source supertype
       have habj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
       simp only [GameState.precedingAttackHasSupertype, GameState.linkHasSupertype, GameState.liveChainLinkChars,
-        GameState.attackScopedSupertypes, h.combat, h.visibleZones .stack rfl, habj, hface, h.activeEffects]
+        GameState.attackScopedSupertypes, GameState.chainAttackSupertypes, h.combat,
+        h.visibleZones .stack rfl, habj, hface, h.activeEffects]
     have hinstant (player : PlayerId) (defending : Bool) :
         s1.playedInstantCardOnLink id player defending = s2.playedInstantCardOnLink id player defending := by
       simp only [GameState.playedInstantCardOnLink, h.combat]
@@ -926,11 +927,14 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     simp only [GameState.attackKeywordDenied, h.activeEffects]
   have hgoAgain : s1.nonAttackActionGoAgainDenied = s2.nonAttackActionGoAgainDenied := by
     simp only [GameState.nonAttackActionGoAgainDenied, h.installedArenaContents_eq, h.installedStaticModifiers_eq]
+  have hchainSupertypes : s1.chainAttackSupertypes = s2.chainAttackSupertypes := by
+    funext controller
+    simp only [GameState.chainAttackSupertypes, h.combat, h.activeEffects]
   unfold GameState.characteristics GameState.characteristicsBeforeAttackKeywordDenial
   rw [hmaterial, hphysicalMaterials, ho, h.declaredCardDef_eq id, hcopied, h.ownedCardHeroClassGrants_eq, h.activeEffects,
     hstatic, hconditional, hphase, h.propertyStaticFace_eq, h.withPublicFaceUpTalents_eq,
     h.withOwnedBasePropertyLoss_eq, h.withModularSubtype_eq, h.visibleZones .stack rfl,
-    h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hlost, hdenied,
+    h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hlost, hdenied, hchainSupertypes,
     h.attackObjectKeywordDenials_eq id, h.ownedCardGoAgainDenied_eq id, hgoAgain, h.config, h.losesOwnedNames_eq]
 
 /-- The cards and active combat link determine whether an attack target can be declared. -/
