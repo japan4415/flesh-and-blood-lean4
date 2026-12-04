@@ -720,6 +720,12 @@ inductive PrivateCardMove where
   | cycleHand
   /-- Return a card from arsenal to the controller's hand. -/
   | recoverArsenal
+  /-- Offer each other living hero a hand exchange in turn order, drawing if no token was gained. -/
+  | cycleOtherHeroes (token : CardId)
+  /-- Offer a single living hero a hand exchange, rewarding the effect controller for a move. -/
+  | offerHandCycle (player : PlayerId) (token : CardId)
+  /-- Let another hero decide whether to draw, rewarding the effect controller for the draw. -/
+  | offerDrawForToken (player : PlayerRef) (token : CardId)
 deriving DecidableEq, Repr
 
 /-- Which Disease cards a Cure effect can destroy. -/

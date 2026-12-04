@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **307 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **305 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -16,8 +16,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_017` | EVR017 | Bravo, Star of the Show | `todo` |
 | `EVR_054_Y` | EVR054 | Shatter | `todo` |
 | `EVR_055_Y` | EVR055 | Blood on Her Hands | `todo` |
-| `EVR_085` | EVR085 | Genis Wotchuneed | `todo` |
-| `EVR_086` | EVR086 | Silver Palms | `todo` |
 | `EVR_105_R` | EVR105 | Swarming Gloomveil | `todo` |
 | `EVR_124_B` | EVR124 | Scour | `todo` |
 | `EVR_137` | EVR137 | Crown of Reflection | `todo` |

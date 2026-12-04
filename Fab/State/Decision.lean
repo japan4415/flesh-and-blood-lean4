@@ -464,7 +464,7 @@ structure DeckSearchChoice where
   /-- Reward bound to the source when a selected arsenal card is successfully bottomed. -/
   arsenalBottomReward : Option (ObjId × Effect) := none
   /-- Source, recipient, and token to create only after a selected card moves to the destination. -/
-  tokenOnSelection : Option (ObjId × PlayerId × CardId) := none
+  tokenOnSelection : Option (PlayerId × ObjId × PlayerId × CardId) := none
   /-- Controller and source of a draw triggered by this selection. -/
   drawSource : Option (PlayerId × ObjId) := none
   /-- Controller and parameters of a shield that still needs its damage source. -/

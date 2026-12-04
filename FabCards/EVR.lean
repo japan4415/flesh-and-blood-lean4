@@ -1024,10 +1024,25 @@ def EVR_023_B : CardDef :=
       .triggered .onControllerDamaged false none none { body := .prim (.destroy .self_) } ]
     with status := .full }
 
+/-- Genis offers the other heroes a hand exchange, earning Silver or a card. -/
+def EVR_085 : CardDef :=
+  { WTR.draftCard EVR_085_meta [
+      .activated .action true { actionPoints := 1, resources := 2 } [] none true {
+        body := .prim (.privateCardMove (.cycleOtherHeroes EVR_195.id)) } ]
+    with status := .full }
+
+/-- Silver Palms lets a lower-life turn player draw and creates Silver if they do. -/
+def EVR_086 : CardDef :=
+  { WTR.draftCard EVR_086_meta [
+      .triggered .onOpponentStartOfTurn false none none {
+        body := .ifThen (.compareLifeToHero .turnPlayer .gt)
+          (.prim (.privateCardMove (.offerDrawForToken .turnPlayer EVR_195.id))) .nop } ]
+    with status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
-  EVR_023_B,
+  EVR_023_B, EVR_085, EVR_086,
   EVR_167_R, EVR_168_Y, EVR_169_B,
   EVR_142_B, EVR_143_B,
   EVR_033_R, EVR_034_Y, EVR_035_B,
