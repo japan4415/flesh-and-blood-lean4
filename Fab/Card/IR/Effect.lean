@@ -2300,6 +2300,8 @@ inductive Effect where
   | onCombatClose (body : Effect)
   /-- Trigger whenever the controller gains an action point from Go Again this turn. -/
   | onGoAgainThisTurn (body : Effect) (livingTarget : TargetSpec)
+  /-- Choose an opponent whose end phase and attacks against the source's controller are observed. -/
+  | chooseArenaOpponent (onEndPhase onTargeted : Effect) (selected : Option PlayerId := none)
   /-- Trigger once after the controller next plays an action card meeting the base cost threshold. -/
   | onNextActionCardThisTurn (minCost : Nat) (body : Effect)
   /-- Trigger once when the controller next plays an instant card on this link. -/
