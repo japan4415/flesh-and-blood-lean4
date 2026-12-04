@@ -1008,6 +1008,12 @@ def DYN_068 : CardDef :=
       { body := .ifThen .sourceAttackAboveDoubleBase
           (.grant (.obj .currentAttack) (.grantKeyword .overpower) .thisChainLink) .nop } ] with status := .full }
 
+/-- Quicksilver Dagger has Go Again after another controlled weapon gains it this turn. -/
+def DYN_069 : CardDef :=
+  { WTR.draftCard DYN_069_meta [
+    WTR.weaponAttackAbility 1,
+    .static_ (some .anotherWeaponGainedGoAgain) .self_ (.grantKeyword .goAgain) ] with status := .full }
+
 /-- A dagger attack weakens the next matching group of its hit hero's defenders. -/
 def defenseDebuffDagger (card : CardDef) (filter : CardFilter) : CardDef :=
   WTR.draftCard card [
@@ -1284,7 +1290,7 @@ def overrides : List CardDef := [
   DYN_002_R, DYN_003_R, DYN_004_R, DYN_089,
   DYN_005, DYN_030_R, DYN_031_Y, DYN_032_B,
   DYN_039_R, DYN_040_Y, DYN_041_B, DYN_042_R, DYN_043_Y, DYN_044_B,
-  DYN_028_B, DYN_045, DYN_067, DYN_068, DYN_071_R, DYN_072_R,
+  DYN_028_B, DYN_045, DYN_067, DYN_068, DYN_069, DYN_071_R, DYN_072_R,
   DYN_088, DYN_090_R, DYN_091_R, DYN_093_R, DYN_094_B, DYN_098_R, DYN_099_Y, DYN_100_B, DYN_107_R, DYN_108_Y, DYN_109_B, DYN_111_Y, DYN_112_B,
   DYN_113, DYN_114, DYN_115, DYN_148_R, DYN_149_Y, DYN_150_B, DYN_192, DYN_193,
   DYN_120_R, DYN_151, DYN_152, DYN_153_R, DYN_154_R, DYN_168_R, DYN_169_Y, DYN_170_B,

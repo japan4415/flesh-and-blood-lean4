@@ -44,14 +44,47 @@ def combatStatValues (s : GameState) (id : ObjId) : Option (Int × Int) × Optio
       some (max 0 effective, base)
     (powerValues, defenseValues)
 
-/-- Detect a controlled card gaining power or defense across one completed rules event. -/
+/-- Whether an installed weapon or one of its attacks currently has Go Again. -/
+def liveWeaponGoAgain (s : GameState) (weapon : ObjId) : Bool :=
+  (s.characteristics weapon).any (fun chars =>
+    chars.keywords.contains .goAgain || (weaponStaticModifiers s weapon chars).contains (.grantKeyword .goAgain)) ||
+  s.combat.any (fun chain => chain.links.any fun link =>
+    link.attackSource == some weapon && linkAttackExists s link && linkHasKeyword s link .goAgain) ||
+  (s.zone .stack).any fun layer =>
+    isAttackLayer s layer && (s.obj? layer).any (fun obj =>
+      match obj.kind with
+      | .attackProxy source _ => source == weapon
+      | _ => false) &&
+      (s.layerMeta.get? layer.n).any (·.attackKeywords.contains .goAgain)
+
+/-- Distinguish an effect granting Go Again from a weapon entering with it already printed. -/
+def weaponHasBaseGoAgain (s : GameState) (weapon : ObjId) : Bool :=
+  (s.objectFace? weapon).any fun face =>
+    face.keywords.contains .goAgain || face.abilities.any fun
+      | .static_ none scope (.grantKeyword .goAgain) => scope.isSelf
+      | _ => false
+
+/-- Record chained Go Again gains, including weapons whose conditional Go Again just became true. -/
+def recordWeaponGoAgainGains (candidates : List ObjId) : Nat → GameState → List ObjId
+  | 0, after => after.weaponsGainedGoAgainThisTurn
+  | fuel + 1, after =>
+    let gains := candidates.filter fun id =>
+      !after.weaponsGainedGoAgainThisTurn.contains id && liveWeaponGoAgain after id
+    match gains with
+    | [] => after.weaponsGainedGoAgainThisTurn
+    | _ => recordWeaponGoAgainGains candidates fuel
+        { after with weaponsGainedGoAgainThisTurn := gains ++ after.weaponsGainedGoAgainThisTurn }
+
+/-- Observe public combat-stat and Go Again gains across one completed rules event. -/
 def recordCombatStatGain (before after : GameState) (events : List Event) : GameState :=
   let rolledBack := before.playRollback.any fun snapshot => after.nextId == snapshot.nextId
-  let gains := if after.combatStatGainedThisTurn || after.result.isSome || before.turn != after.turn ||
-      rolledBack || (before.pending.head?).any (fun | .endTurnCleanup _ | .endTurnFinish => true | _ => false) then
+  let resets := after.result.isSome || before.turn != after.turn || rolledBack ||
+    (before.pending.head?).any (fun | .endTurnCleanup _ | .endTurnFinish => true | _ => false)
+  let arena := (activationArenaZones after).flatMap after.zone
+  let gains := if after.combatStatGainedThisTurn || resets then
     after.combatStatGainedThisTurn
   else
-    let controlled := after.zone .stack ++ (activationArenaZones after).flatMap after.zone
+    let controlled := after.zone .stack ++ arena
     let originals := events.filterMap fun
       | .moved original current _ _ => some (current, original)
       | _ => none
@@ -64,7 +97,13 @@ def recordCombatStatGain (before after : GameState) (events : List Event) : Game
       let prior := combatStatValues before original
       let current := combatStatValues after id
       increased prior.1 current.1 || increased prior.2 current.2
-  { after with combatStatGainedThisTurn := gains }
+  let weaponGains := if resets then after.weaponsGainedGoAgainThisTurn else
+    let candidates := arena.eraseDups.filter fun id =>
+      (after.obj? id).any (!·.faceDown) && (after.characteristics id).any (·.types.contains .weapon) &&
+        !weaponHasBaseGoAgain after id && !after.weaponsGainedGoAgainThisTurn.contains id &&
+        !liveWeaponGoAgain before id
+    recordWeaponGoAgainGains candidates candidates.length after
+  { after with combatStatGainedThisTurn := gains, weaponsGainedGoAgainThisTurn := weaponGains }
 
 /-- Find the next player required to clear an occupied arsenal zone (CR 3.0.10c). -/
 def arsenalOverflowChoice? (s : GameState) : Option (PlayerId × List ObjId) := do

@@ -460,6 +460,8 @@ structure BoardSnapshot where
   stoleGoldThisTurn : List PlayerId := []
   /-- Weapon sources counted at attack declaration, including earlier combat chains. -/
   weaponSourcesAttackedThisTurn : List ObjId := []
+  /-- Weapon objects that gained Go Again during the current turn. -/
+  weaponsGainedGoAgainThisTurn : List ObjId := []
   /-- Saved controllers of successful weapon attack links. -/
   weaponAttackHitsThisTurn : List PlayerId := []
   /-- Saved attack action hit history, one entry for its controller per hit. -/
@@ -682,6 +684,8 @@ structure GameState where
   stoleGoldThisTurn : List PlayerId := []
   /-- Weapon sources counted at attack declaration, including earlier combat chains. -/
   weaponSourcesAttackedThisTurn : List ObjId := []
+  /-- Weapon objects that gained Go Again during the current turn. -/
+  weaponsGainedGoAgainThisTurn : List ObjId := []
   /-- Controller of each actual weapon attack that hit this turn (CR 7.5.3). -/
   weaponAttackHitsThisTurn : List PlayerId := []
   /-- Controllers of attack action cards that hit this turn (CR 6.6.5d, 7.5.3). -/
@@ -1383,6 +1387,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     weaponActivatedThisTurn := s.weaponActivatedThisTurn
     stoleGoldThisTurn := s.stoleGoldThisTurn
     weaponSourcesAttackedThisTurn := s.weaponSourcesAttackedThisTurn
+    weaponsGainedGoAgainThisTurn := s.weaponsGainedGoAgainThisTurn
     weaponAttackHitsThisTurn := s.weaponAttackHitsThisTurn
     attackActionHitsThisTurn := s.attackActionHitsThisTurn
     nonAttackActionsThisTurn := s.nonAttackActionsThisTurn
@@ -1487,6 +1492,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     weaponActivatedThisTurn := snap.weaponActivatedThisTurn
     stoleGoldThisTurn := snap.stoleGoldThisTurn
     weaponSourcesAttackedThisTurn := snap.weaponSourcesAttackedThisTurn
+    weaponsGainedGoAgainThisTurn := snap.weaponsGainedGoAgainThisTurn
     weaponAttackHitsThisTurn := snap.weaponAttackHitsThisTurn
     attackActionHitsThisTurn := snap.attackActionHitsThisTurn
     nonAttackActionsThisTurn := snap.nonAttackActionsThisTurn
@@ -2144,6 +2150,17 @@ def publicBanishedSupertypeCount (s : GameState) (player : PlayerId) (supertype 
         (evalCharacteristics s.activeEffects object face id).supertypes.contains supertype
     | _, _ => false
 
+/-- The history persists while the qualifying weapon remains under this player's control. -/
+def anotherWeaponGainedGoAgain (s : GameState) (player : PlayerId) (source : ObjId) : Bool :=
+  let arena := (activationArenaZones s).flatMap s.zone
+  s.weaponsGainedGoAgainThisTurn.any fun id =>
+    id != source && arena.contains id &&
+      match s.obj? id, s.objectFace? id with
+      | some object, some face =>
+        let live := evalCharacteristics s.activeEffects object face id
+        !object.faceDown && live.controller == player && live.types.contains .weapon
+      | _, _ => false
+
 /-- Check the supported self-scoped static conditions on the live object. -/
 def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
     (base : DerivedChars) (condition : Condition) : Bool :=
@@ -2156,6 +2173,8 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
   | .publicBanishedSupertypeCountGe supertype minimum =>
     ((activationArenaZones s).flatMap s.zone).contains id &&
       decide (minimum ≤ s.publicBanishedSupertypeCount base.controller supertype)
+  | .anotherWeaponGainedGoAgain =>
+    ((activationArenaZones s).flatMap s.zone).contains id && s.anotherWeaponGainedGoAgain base.controller id
   | .additionalCostPaid => s.additionalCostPaidForCard id
   | .equippedCountGe filter minimum =>
     !base.types.contains .weapon &&
@@ -2492,6 +2511,8 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
         .self_ (.addDefense (.const amount)) => some (condition, .addDefense amount)
     | .static_ (some condition@(.and_ .sourceAttacking (.crowdResponseThisTurn _)))
         .self_ (.multiplyBasePower factor) => some (condition, .scaleBasePower factor 1)
+    | .static_ (some .anotherWeaponGainedGoAgain) .self_ (.grantKeyword keyword) =>
+      some (.anotherWeaponGainedGoAgain, .grantKeyword keyword)
     | .static_ (some .intimidatedOpponentThisTurn) .self_ (.grantKeyword keyword) =>
       some (.intimidatedOpponentThisTurn, .grantKeyword keyword)
     | .static_ (some .intimidatedOpponentThisTurn) .self_ (.addPower (.const amount)) =>
