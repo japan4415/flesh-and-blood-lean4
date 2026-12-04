@@ -265,6 +265,8 @@ structure LayerInfo where
   triggerDaggerHero : Option ObjId := none
   /-- Aura target and controller restriction rechecked when the triggered layer resolves. -/
   triggerAura : Option (Option PlayerId × CardFilter × ObjId) := none
+  /-- Permanent and filter to recheck when the triggered layer resolves. -/
+  triggerPermanent : Option (CardFilter × ObjId) := none
   /-- Declared living object and its opposing-target restriction (CR 1.8.9). -/
   triggerLivingTarget : Option (ObjId × TargetSpec) := none
   /-- Multiple living targets are checked independently at resolution. -/

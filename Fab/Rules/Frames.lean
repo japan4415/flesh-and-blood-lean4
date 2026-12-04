@@ -1803,6 +1803,8 @@ def bindCombatCardTargets (targets : List (Option ObjId)) (attack : Bool) : Effe
     bindPublicCardRef targets index fun ref => .prim (.clearCountersWithReward ref kind reward)
   | .prim (.removeAllCounters (.slot index) kind) =>
     bindPublicCardRef targets index fun ref => .prim (.removeAllCounters ref kind)
+  | .prim (.removeCounter (.slot index) kind amount) =>
+    bindPublicCardRef targets index fun ref => .prim (.removeCounter ref kind amount)
   | .prim (.removeWeaponCounter (.slot index) kind reward optional follow) =>
     bindPublicCardRef targets index fun ref => .prim (.removeWeaponCounter ref kind reward optional follow)
   | .prim (.addCounter (.slot index) counter amount) =>
@@ -2056,6 +2058,15 @@ def triggerAuraChoices (s : GameState) (controller : Option PlayerId) (filter : 
   (destructionCandidates s { filter with subtypes := .aura :: filter.subtypes }).filter fun id =>
     (s.characteristics id).any fun chars => controller.all (· == chars.controller)
 
+/-- Face-up permanents, including equipment currently defending on the chain. -/
+def triggerPermanentChoices (s : GameState) (filter : CardFilter) : List ObjId :=
+  let equipment := ((s.combat.map (·.links)).getD []).flatMap fun link =>
+    link.defendingEquipmentOrigins.map Prod.fst
+  let defending := equipment.filter fun id =>
+    (s.zone .combatChain).contains id && matchesPublicCombatCard s filter id (includeTokens := true)
+  (destructionCandidates s filter ++ defending).eraseDups.filter fun id =>
+    (s.characteristics id).any (!·.types.contains .hero)
+
 /-- Match defending cards by their current public face and defending status (CR 1.8.5). -/
 def defendingTargetChoices (s : GameState) (filter : CardFilter) : List ObjId :=
   (combatDefenderChoices s .any).eraseDups.filter fun id =>
@@ -2082,6 +2093,7 @@ def PendingTrigger.targetChoices (t : PendingTrigger) (s : GameState) :
       else [none]
     daggers.flatMap fun dagger => heroes.map (fun hero => (hero, some dagger))
   else if t.permanentFreezeTarget then (freezablePermanents s).map fun id => (none, some id)
+  else if let some filter := t.permanentTarget then (triggerPermanentChoices s filter).map fun id => (none, some id)
   else match t.auraTarget, t.equipmentTarget, t.livingTarget with
   | some (p, spec), _, _ =>
     let targets := (triggerAuraChoices s p spec.filter).map fun id => (none, some id)
@@ -2220,11 +2232,19 @@ def permanentFreezeTrigger (effect : EffectDef) : Bool :=
   effect.targets == [{ kind := .anyPermanent }] &&
     effect.body == .prim (.freezeObject (.slot 0) true)
 
+/-- Recognize a triggered instruction removing a counter from its declared permanent. -/
+def permanentCounterTrigger? (effect : EffectDef) : Option CardFilter := do
+  let [spec] := effect.targets | none
+  if spec != { kind := .anyPermanent, filter := spec.filter } then none else
+  match effect.body with
+  | .prim (.removeCounter (.slot 0) _ _) => some spec.filter
+  | _ => none
+
 /-- Whether the engine supports the required declarations for a triggered effect (CR 6.6.6a). -/
 def supportsTriggerTargets (effect : EffectDef) (damageRecipient : Option PlayerId := none) : Bool :=
   effect.targets.isEmpty || (livingTriggerSpec? effect).isSome || (attackTriggerSpec? effect).isSome ||
     anyEquipmentTrigger effect || (daggerTriggerTarget? effect).isSome ||
-    (defendingTriggerFilter? effect).isSome || permanentFreezeTrigger effect ||
+    (defendingTriggerFilter? effect).isSome || permanentFreezeTrigger effect || (permanentCounterTrigger? effect).isSome ||
     (effect.targets == [{ kind := .hero }] &&
       (effect.body.needsHeroObjectDeclaration || (effect.body.bindHeroTarget ⟨0⟩).isSome)) ||
     (effect.targets == [{ kind := .opposingHero }] &&
@@ -2262,6 +2282,7 @@ def matchingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId
             (equipmentTriggerCounter? eff).bind fun counter =>
               damageRecipient.map (fun player => (some player, counter))
           auraTarget := auraTriggerTarget? eff damageRecipient
+          permanentTarget := permanentCounterTrigger? eff
           attackTarget := target
           optionalAttackTarget := spec.filter (·.minCount == 0)
           daggerTarget := daggerTriggerTarget? eff
@@ -7138,7 +7159,7 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
     else trig.attackTarget
   let declared := if trig.optionalAttackTarget.isSome then
     some ((selectedAttack.map fun (_, target) => bindCombatCardTarget (some target) true trig.effect).getD .nop)
-  else if trig.defendingTarget.isSome then
+  else if trig.defendingTarget.isSome || trig.permanentTarget.isSome then
     some (bindCombatCardTarget equipment false trig.effect)
   else if trig.livingTarget.isSome then some .nop
   else if trig.effect.needsHeroObjectDeclaration then
@@ -7161,6 +7182,7 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
         if spec.resolveUntargetedEffects then bindLivingCardTarget none none trig.effect else none
       triggerOpposingHero := if trig.requiresOpposingHero then hero else none
       triggerAura := trig.auraTarget.bind fun (player, spec) => equipment.map (player, spec.filter, ·)
+      triggerPermanent := trig.permanentTarget.bind fun filter => equipment.map (filter, ·)
       triggerEquipment := trig.equipmentTarget.bind fun (player, counter) =>
         equipment.map (fun target => (player, target, counter))
       triggerDagger := trig.daggerTarget.bind fun offLink => equipment.map (·, offLink)
@@ -7174,7 +7196,7 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
     | none => if let some (_, targets) := livingTargets then targets.map (.targetedLivingCard lid)
       else if trig.optionalAttackTarget.isSome then []
       else if trig.defendingTarget.isSome then (equipment.map (.targetedDefendingCard lid)).toList
-      else if trig.permanentFreezeTarget then (equipment.map (.targetedPermanent lid)).toList
+      else if trig.permanentFreezeTarget || trig.permanentTarget.isSome then (equipment.map (.targetedPermanent lid)).toList
       else if trig.auraTarget.isSome then (equipment.map (.targetedAura lid)).toList
       else if trig.daggerTarget.isSome then equipment.toList.map fun id =>
         if (s.characteristics id).any (·.types.contains .weapon) then .targetedWeapon lid id
@@ -8522,6 +8544,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
           if invalidMeld || (isDefenseReactionLayer s topId && !canResolveDefenseReaction s topId info) ||
               (info.isDefenseReactionActivation && !canActivateDefenseReaction s info.controller) ||
               !(info.triggerAura.all fun (player, filter, target) => (triggerAuraChoices s player filter).contains target) ||
+              !(info.triggerPermanent.all fun (filter, target) => (triggerPermanentChoices s filter).contains target) ||
               !(info.triggerEquipment.all fun (player, target, counter) =>
                 matchesTriggerEquipment s player target counter) ||
               !(info.triggerDagger.all fun (target, offLink) =>

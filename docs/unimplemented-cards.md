@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **402 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **401 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -395,7 +395,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_042_B` | PEN042 | Become the Cup | `todo` |
 | `PEN_083_R` | PEN083 | Tiger Trap | `todo` |
 | `PEN_085_R` | PEN085 | Rainbow Goo Trap | `todo` |
-| `PEN_086_B` | PEN086 | Courageous Crossing | `todo` |
 | `PEN_111_Y` | PEN111 | Glyph Destruction Nodes | `todo` |
 | `PEN_112_R` | PEN112 | Temporal Wobble | `todo` |
 | `PEN_121_Y` | PEN121 | Embody Greatness | `todo` |
