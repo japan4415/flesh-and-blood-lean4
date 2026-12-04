@@ -1161,6 +1161,7 @@ private theorem HiddenEquiv.livingArenaZones_eq {p : PlayerId} {s1 s2 : GameStat
   apply h.visibleZones
   cases zone with
   | stack => cases arena
+  | eventDeck => cases arena
   | combatChain => rfl
   | player owner kind => cases kind <;> first | rfl | cases arena
 
@@ -1951,7 +1952,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         matchesControlledAttackDefender s2 p minimum id := by
     have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
     simp only [matchesControlledAttackDefender, liveAttackController, linkAttackExists, linkBasePower,
-      h.combat, hchain, hchars]
+      h.combat, hchain, hchars, h.attackProxySourceCharacteristics_eq] <;> rfl
   have hheroName : heroNamed s1 = heroNamed s2 := by
     funext hero name
     simp only [heroNamed, hheroZones, h.characteristics_eq]
