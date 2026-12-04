@@ -374,6 +374,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   auraActivityThisTurn : s1.auraActivityThisTurn = s2.auraActivityThisTurn
   /-- Players who had an Aura with a holo counter enter the arena under their control. -/
   holoAuraEnteredThisTurn : s1.holoAuraEnteredThisTurn = s2.holoAuraEnteredThisTurn
+  /-- The public record of players who destroyed arena cards and their prior characteristics. -/
+  destroyedCardsByPlayerThisTurn : s1.destroyedCardsByPlayerThisTurn = s2.destroyedCardsByPlayerThisTurn
   /-- Public aura creation history. -/
   auraCreationsThisTurn : s1.auraCreationsThisTurn = s2.auraCreationsThisTurn
   /-- Same cheers and boos during the current turn. -/
@@ -2398,7 +2400,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       cardsEnteredBanishedThisTurn := rfl, banishedCardSupertypesThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
       colorsEnteredSoulThisTurn := rfl, soulEntryNamesThisTurn := rfl, colorsEnteredGraveyardThisTurn := rfl,
       playedWateryGraveFromGraveyardThisTurn := rfl, alliesEnteredGraveyardThisTurn := rfl,
-      instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, holoAuraEnteredThisTurn := rfl, auraCreationsThisTurn := rfl, crowdResponsesThisTurn := rfl,
+      instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, holoAuraEnteredThisTurn := rfl, destroyedCardsByPlayerThisTurn := rfl, auraCreationsThisTurn := rfl, crowdResponsesThisTurn := rfl,
       dieResultsThisTurn := rfl,
       objectsCreatedThisTurn := rfl, tokensControlledThisTurn := rfl, tokensLeftArenaThisTurn := rfl,
       clashesWonThisTurn := rfl,
@@ -2535,7 +2537,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       cardsEnteredBanishedThisTurn := rfl, banishedCardSupertypesThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
       colorsEnteredSoulThisTurn := rfl, soulEntryNamesThisTurn := rfl, colorsEnteredGraveyardThisTurn := rfl,
       playedWateryGraveFromGraveyardThisTurn := rfl, alliesEnteredGraveyardThisTurn := rfl,
-      instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, holoAuraEnteredThisTurn := rfl, auraCreationsThisTurn := rfl, crowdResponsesThisTurn := rfl,
+      instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, holoAuraEnteredThisTurn := rfl, destroyedCardsByPlayerThisTurn := rfl, auraCreationsThisTurn := rfl, crowdResponsesThisTurn := rfl,
       dieResultsThisTurn := rfl,
       objectsCreatedThisTurn := rfl, tokensControlledThisTurn := rfl, tokensLeftArenaThisTurn := rfl,
       clashesWonThisTurn := rfl,

@@ -874,6 +874,9 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .allyEnteredGraveyardThisTurn => s.alliesEnteredGraveyardThisTurn.contains ctrl
   | .auraActivityThisTurn => s.auraActivityThisTurn.contains ctrl
   | .auraActivityAtLeast minimum => decide (minimum ≤ s.auraActivityCount ctrl)
+  | .destroyedMatchingPermanentThisTurn filter =>
+    s.destroyedCardsByPlayerThisTurn.any fun (player, face) =>
+      player == ctrl && cardFaceMatches filter face
   | .controlledAuraDestroyedThisTurn =>
     s.destroyedCardsThisTurn.any fun (player, face) => player == ctrl && face.hasSubtype .aura
   | .createdObjectThisTurn card => s.objectsCreatedThisTurn.contains (ctrl, card)
@@ -2085,6 +2088,24 @@ def usurpChoices (s : GameState) (p : PlayerId) (layer : ObjId) : List ObjId :=
         chars.controller == p && !chars.abilitiesLost && chars.keywords.contains .usurp) then []
   else controlledRunechants s p
 
+/-- Read the destroyed object's public characteristics immediately before destruction. -/
+def destroyedArenaCard? (before : GameState) (event : Event) : Option (PlayerId × CardFace) := do
+  let .destroyed destroyed := event | none
+  let object ← before.obj? destroyed
+  let live ← before.characteristics destroyed
+  let face ← before.objectFace? destroyed
+  if object.faceDown || !(before.locate destroyed).any Zone.isArena then none else
+  some (live.controller, { face with
+    name := live.name, splitNames := live.names, supertypes := live.supertypes, types := live.types, subtypes := live.subtypes
+    keywords := live.keywords, color := live.color, power := live.power, defense := live.defense, cost := live.baseCost })
+
+/-- Credit the responsible player for actual destruction, using the last public face. -/
+def playerDestructionHistory (before after : GameState) (events : List Event)
+    (destroyer : Option PlayerId) : List (PlayerId × CardFace) :=
+  (destroyer.toList.flatMap fun player =>
+    events.filterMap fun event => (destroyedArenaCard? before event).map (fun (_, face) => (player, face))) ++
+    after.destroyedCardsByPlayerThisTurn
+
 /-- Destroy one object and report the event if the destruction occurred (CR 8.5.4). -/
 def destroyObject (s : GameState) (id : ObjId) : GameState × List Event :=
   match s.locate id, s.obj? id with
@@ -2575,7 +2596,12 @@ def settleDamagePrevention (s : GameState) (result : ReplacementState) : GameSta
   let (settled, destroyed) := destroyManyObjs paid result.destroyedSources
   let (banished, moved) := banishDamagePreventionSources settled result
   let (rewarded, created) := settlePreventionRewards banished result.preventionRewards
-  (rewarded, spent ++ destroyed ++ moved ++ created)
+  let actor := match result.event with
+    | .damage target .. => some target
+    | _ => none
+  let logged := { rewarded with
+    destroyedCardsByPlayerThisTurn := playerDestructionHistory paid rewarded destroyed actor }
+  (logged, spent ++ destroyed ++ moved ++ created)
 
 /-- Removing counters preserves board, ownership, physical cards, and rollback fields. -/
 theorem removeCountersFromObjects_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
@@ -2641,7 +2667,8 @@ theorem settleDamagePrevention_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk
   obtain ⟨hw', ho', hp', hc', hr'⟩ := destroyManyObjs_inv result.destroyedSources hw ho
   obtain ⟨hw'', ho'', hp'', hc'', hr''⟩ := banishDamagePreventionSources_inv hw' ho' result
   obtain ⟨hwFinal, hoFinal, hpFinal, hcFinal, hrFinal⟩ := settlePreventionRewards_inv hw'' ho'' result.preventionRewards
-  exact ⟨hwFinal, hoFinal, hp ▸ (hpFinal.trans (hp''.trans hp')),
+  exact ⟨GameState.WF.congr hwFinal rfl rfl rfl rfl, GameState.OwnerOk.congr hoFinal rfl rfl,
+    hp ▸ (hpFinal.trans (hp''.trans hp')),
     hcFinal.trans (hc''.trans (hc'.trans hc)), hrFinal.trans (hr''.trans (hr'.trans hr))⟩
 
 /-- Settling prevention costs preserves turn, tournament, and game result. -/
@@ -14490,7 +14517,7 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     let chooser := evalPlayerRef s ctrl player
     let owner := (controller.map (evalPlayerRef s ctrl)).getD chooser
     let finish := (permanentDestructionChoices s owner filter).map fun selected =>
-      Effect.finishDestroyPermanentChoice owner filter selected ifDestroyed otherwise
+      Effect.finishDestroyPermanentChoice owner filter selected ifDestroyed otherwise chooser
     let next := .run ctrl src fromArsenal env more
     let choosing := match if optional then otherwise :: finish else finish with
       | [] => [.run ctrl src fromArsenal env [otherwise]]
@@ -14522,7 +14549,7 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     | none => ({ s with pending := .run ctrl src fromArsenal env more :: rest }, [])
     | some (paid, events) =>
       ({ paid with pending := .run ctrl src fromArsenal env (reward :: more) :: rest }, events)
-  | .finishDestroyPermanentChoice player filter selected ifDestroyed otherwise :: more =>
+  | .finishDestroyPermanentChoice player filter selected ifDestroyed otherwise _ :: more =>
     let (paid, events) := destroyManyObjs s (chosenDestruction s player filter selected)
     let follow := if events.contains (.destroyed selected) then ifDestroyed else otherwise
     ({ paid with pending := .run ctrl src fromArsenal env (follow :: more) :: rest }, events)
@@ -14593,7 +14620,7 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
       cases hpaid : destroySelectedCostPermanents s player filter count selected with
       | none => exact GameState.WF.congr hwf rfl rfl rfl rfl
       | some _ => exact GameState.WF.congr (destroySelectedCostPermanents_inv hwf hok hpaid).1 rfl rfl rfl rfl
-    | finishDestroyPermanentChoice player filter selected _ _ =>
+    | finishDestroyPermanentChoice player filter selected _ _ _ =>
       have h := destroyManyObjs_inv (chosenDestruction s player filter selected) hwf hok
       exact GameState.WF.congr h.1 rfl rfl rfl rfl
     | destroyThen object _ =>
@@ -14644,7 +14671,7 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
       cases hpaid : destroySelectedCostPermanents s player filter count selected with
       | none => exact GameState.OwnerOk.congr hok rfl rfl
       | some _ => exact GameState.OwnerOk.congr (destroySelectedCostPermanents_inv hwf hok hpaid).2.1 rfl rfl
-    | finishDestroyPermanentChoice player filter selected _ _ =>
+    | finishDestroyPermanentChoice player filter selected _ _ _ =>
       have h := destroyManyObjs_inv (chosenDestruction s player filter selected) hwf hok
       exact GameState.OwnerOk.congr h.2.1 rfl rfl
     | destroyThen object _ =>
@@ -14696,7 +14723,7 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
       cases hpaid : destroySelectedCostPermanents s player filter count selected with
       | none => exact List.Perm.refl _
       | some _ => exact (destroySelectedCostPermanents_inv hwf hok hpaid).2.2.1
-    | finishDestroyPermanentChoice player filter selected _ _ =>
+    | finishDestroyPermanentChoice player filter selected _ _ _ =>
       exact (destroyManyObjs_inv (chosenDestruction s player filter selected) hwf hok).2.2.1
     | destroyThen object _ =>
       exact (destroyManyObjs_inv (evalObjRef src object).toList hwf hok).2.2.1
@@ -14749,7 +14776,7 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
       cases hpaid : destroySelectedCostPermanents s player filter count selected with
       | none => exact ⟨rfl, rfl⟩
       | some _ => exact (destroySelectedCostPermanents_inv hwf hok hpaid).2.2.2
-    | finishDestroyPermanentChoice player filter selected _ _ =>
+    | finishDestroyPermanentChoice player filter selected _ _ _ =>
       exact (destroyManyObjs_inv (chosenDestruction s player filter selected) hwf hok).2.2.2
     | destroyThen object _ =>
       exact (destroyManyObjs_inv (evalObjRef src object).toList hwf hok).2.2.2

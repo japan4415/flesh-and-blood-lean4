@@ -608,6 +608,8 @@ inductive Condition where
   | auraActivityAtLeast (minimum : Nat)
   /-- An aura the controller controlled was destroyed during this turn. -/
   | controlledAuraDestroyedThisTurn
+  /-- The effect controller has destroyed a matching arena card this turn. -/
+  | destroyedMatchingPermanentThisTurn (filter : CardFilter)
   /-- The controller created an object with this card identity in the current turn. -/
   | createdObjectThisTurn (card : CardId)
   /-- The controller has created another object of this kind since the specified count. -/
