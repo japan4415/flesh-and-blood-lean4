@@ -12633,6 +12633,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         cases accepted
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         · exact equipPalaceEvent_inv hwf hok ctrl src destination
+    | exchangeHeldForDraw recipient => cases recipient <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | banishFromHeroesWithLifeLoss _ banishSourceFaceDown =>
     cases banishSourceFaceDown
@@ -14674,6 +14675,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         · exact ⟨rfl, rfl, id⟩
         · obtain ⟨turn, tournament, outcome⟩ := equipPalaceEvent_ttr s ctrl src destination
           exact ⟨turn, tournament, fun result => outcome ▸ result⟩
+    | exchangeHeldForDraw recipient => cases recipient <;> exact ⟨rfl, rfl, id⟩
     | _ => exact ⟨rfl, rfl, id⟩
   | banishFromHeroesWithLifeLoss _ banishSourceFaceDown =>
     cases banishSourceFaceDown

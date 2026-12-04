@@ -838,10 +838,13 @@ deriving DecidableEq, Repr
 
 /-- Return from a pitch replacement to the payment that requested it. -/
 inductive PitchReplacementResume where
+  /-- Continue paying for an announced card with its chosen mode and cost. -/
   | play (layer : ObjId) (fromArsenal : Bool) (mode : Option Nat) (cost : AssetCost)
+  /-- Continue paying for the prevention effect already in progress. -/
   | prevention
 deriving DecidableEq, Repr
 
+/-- Allow rollback only for an announcement whose remaining costs are being paid. -/
 def PitchReplacementResume.canCancel : PitchReplacementResume → Bool
   | .play .. => true
   | .prevention => false

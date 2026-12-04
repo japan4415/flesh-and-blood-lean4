@@ -910,8 +910,11 @@ def backHeelKick (base : CardDef) : CardDef :=
     .static_ (some (.prevChainLinkNamed "Twin Twisters")) .self_ (.addToEachPowerGain 1) ]
     with status := .partial }
 
+/-- Back Heel Kick, red. -/
 def OUT_065_R : CardDef := { backHeelKick OUT_065_R_meta with status := .partial }
+/-- Back Heel Kick, yellow. -/
 def OUT_066_Y : CardDef := { backHeelKick OUT_066_Y_meta with status := .partial }
+/-- Back Heel Kick, blue. -/
 def OUT_067_B : CardDef := { backHeelKick OUT_067_B_meta with status := .partial }
 
 /-- Be Like Water, red. -/

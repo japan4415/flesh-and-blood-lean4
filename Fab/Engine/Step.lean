@@ -198,7 +198,7 @@ def livePowerChanges (s : GameState) (link : ChainLink) : List (ContinuousPowerG
 def continuousAttackCharacters (s : GameState) (attack : ObjId) : Option DerivedChars :=
   match (s.obj? attack).map Object.kind with
   | some (.attackProxy source (some _)) =>
-    attackProxySourceCharacteristics s attack source (attackPowerRestriction s attack).toList
+    attackProxyPowerCharacteristics s attack source (attackPowerRestriction s attack).toList
   | _ => s.characteristics attack
 
 /-- Observe stage-eight effects and the independent live modifiers evaluated by combat. -/

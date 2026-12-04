@@ -115,12 +115,61 @@ def thresholdPowerBonus (abilities : List Ability) (power : Int) (adjust : Int �
       if Int.ofNat minimum ≤ power then total + adjust amount else total
     | _ => total) 0
 
+/-- Evaluate the weapon's printed modifiers against the announced or active attack's public context. -/
+def sourceWeaponAttackModifierEntriesFor (s : GameState) (id : ObjId) (pitched : List CardFace)
+    (earlierAttacks : Nat) (played : List (PlayerId × Supertype)) :
+    List (ContinuousPowerGainKey × ContinuousMod) :=
+  let modifiers : Option (List (ContinuousPowerGainKey × ContinuousMod)) := do
+    let weapon ← s.obj? id
+    let chars ← s.characteristics id
+    let face ← s.objectFace? id
+    if weapon.faceDown || chars.abilitiesLost || !chars.types.contains .weapon then return []
+    let rec applies : Condition → Bool
+      | .pitchedForCurrentPlay filter => pitched.any (cardFaceMatches filter)
+      | .playedSupertypeOnLink supertype => played.contains (chars.controller, supertype)
+      | .sourceWeaponAttackCount count => earlierAttacks + 1 == count
+      | .attackSourceSharpened => s.sharpenedThisTurn.any (·.target == id)
+      | .and_ first second => applies first && applies second
+      | .or_ first second => applies first || applies second
+      | .not_ condition => !applies condition
+      | other => evalCondition s chars.controller id false other
+    return face.abilities.zipIdx.filterMap fun (ability, index) =>
+      match ability with
+      | .static_ condition .sourceWeaponAttacks modifier =>
+        if condition.all applies then some ((id, weapon.timestamp, 2 * index + 1), modifier) else none
+      | _ => none
+  modifiers.getD []
+
+/-- Materialize printed weapon attack gains on the stack once the attack's costs are paid. -/
+def announcedWeaponAttackPowerEffects (s : GameState) (attack source : ObjId) : List ContinuousEffect :=
+  let effects : Option (List ContinuousEffect) := do
+    if !(s.zone .stack).contains attack || attackAbilitiesLost s attack then none else
+    let info ← s.layerMeta.get? attack.n
+    if !info.nextAttackEffectsConsumed then none else
+    let earlier := s.weaponSourcesAttackedThisTurn.count source
+    let played := info.attackLayerCardSupertypes
+    let modifiers := sourceWeaponAttackModifierEntriesFor s source info.pitchedForPlay earlier played
+    some (modifiers.filterMap fun (key, modifier) =>
+      match modifier with
+      | ContinuousMod.addPower amount =>
+        some ({
+          id := key.2.2, printedAbilityIndex := some (key.2.2 / 2), source, controller := info.controller
+          target := .obj source, op := .addPower (evalNumExpr s info.controller [] amount)
+          timestamp := key.2.1 } : ContinuousEffect)
+      | _ => none)
+  effects.getD []
+
 /-- Derive a proxy's physical source properties with base changes to the proxy alone. -/
 def attackProxySourceCharacteristics (s : GameState) (attack source : ObjId)
     (extra : List ContinuousEffect := []) : Option DerivedChars :=
   let effects := (s.otherAttackBasePowerEffects attack ++ extra).map fun effect =>
     { effect with target := .obj source }
   s.characteristicsBeforeAttackKeywordDenial source effects (some attack)
+
+/-- Read a weapon attack's power stages, including attack modifiers while it is still on the stack. -/
+def attackProxyPowerCharacteristics (s : GameState) (attack source : ObjId)
+    (extra : List ContinuousEffect := []) : Option DerivedChars :=
+  attackProxySourceCharacteristics s attack source (announcedWeaponAttackPowerEffects s attack source ++ extra)
 
 /-- Printed power gains which depend on this card’s live combat link. -/
 def cardCombatPowerChanges (s : GameState) (link : ChainLink) (source : ObjId)
@@ -185,7 +234,7 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
     match o.kind with
     | .attackProxy source (some lki) =>
       let restriction := attackPowerRestriction s id
-      match attackProxySourceCharacteristics s id source restriction.toList with
+      match attackProxyPowerCharacteristics s id source restriction.toList with
       | some chars =>
         let link := s.combat.bind fun chain => chain.links.find? (·.attack == some id)
         some (chars.power.map (fun power => weaponStaticPower s source chars power false link) |>.getD 0)
@@ -454,29 +503,11 @@ def linkDamagePreventable (s : GameState) (link : ChainLink) : Bool :=
 /-- Find the weapon's live abilities for this exact attack, with its own pitched cards (CR 1.4.3a). -/
 def sourceWeaponAttackModifierEntries (s : GameState) (link : ChainLink) :
     List (ContinuousPowerGainKey × ContinuousMod) :=
-  let modifiers : Option (List (ContinuousPowerGainKey × ContinuousMod)) := do
-    let id ← link.attackSource
-    let weapon ← s.obj? id
-    let chars ← s.characteristics id
-    let face ← s.objectFace? id
-    if weapon.faceDown || chars.abilitiesLost || !chars.types.contains .weapon ||
-        link.attack.any (attackAbilitiesLost s) ||
-        !(link.attack.any (s.zone .combatChain).contains) then return []
-    let rec applies : Condition → Bool
-      | .pitchedForCurrentPlay filter => link.pitchedForPlay.any (cardFaceMatches filter)
-      | .playedSupertypeOnLink supertype => link.playedCardSupertypes.contains (chars.controller, supertype)
-      | .sourceWeaponAttackCount count => link.priorSourceWeaponAttacks + 1 == count
-      | .attackSourceSharpened => s.sharpenedThisTurn.any (·.target == id)
-      | .and_ first second => applies first && applies second
-      | .or_ first second => applies first || applies second
-      | .not_ condition => !applies condition
-      | other => evalCondition s chars.controller id false other
-    return face.abilities.zipIdx.filterMap fun (ability, index) =>
-      match ability with
-      | .static_ condition .sourceWeaponAttacks modifier =>
-        if condition.all applies then some ((id, weapon.timestamp, 2 * index + 1), modifier) else none
-      | _ => none
-  modifiers.getD []
+  if link.attack.any (attackAbilitiesLost s) ||
+      !(link.attack.any (s.zone .combatChain).contains) then [] else
+    link.attackSource.toList.flatMap fun source =>
+      sourceWeaponAttackModifierEntriesFor s source link.pitchedForPlay link.priorSourceWeaponAttacks
+        link.playedCardSupertypes
 
 /-- Applicable static modifiers printed on the weapon for its current attack. -/
 def sourceWeaponAttackModifiers (s : GameState) (link : ChainLink) : List ContinuousMod :=

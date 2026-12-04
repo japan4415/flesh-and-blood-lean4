@@ -105,8 +105,9 @@ private def flourishRedwood (earth : Bool) : Option Bool := do
   let (s, spell) ← placeInHand s payer flourish
   let (s, payment) ← placeInHand s payer pitch
   let ready ← play s spell
-  let attacking ← runActions ready
-    ([act (.attackWeapon weapon), act (.pitchCard payment)] ++ passBoth)
+  let paid ← runActions ready [act (.attackWeapon weapon), act (.pitchCard payment)]
+  let [layer] := paid.zone .stack | none
+  let attacking ← runActions paid passBoth
   let link ← attacking.combat.bind CombatChain.activeLink?
   let lock : ContinuousEffect := {
     id := attacking.nextTimestamp, source := weapon, controller := payer, target := .obj weapon
@@ -117,7 +118,9 @@ private def flourishRedwood (earth : Bool) : Option Bool := do
   let blankLink ← blanked.combat.bind CombatChain.activeLink?
   let restoredLink ← restored.combat.bind CombatChain.activeLink?
   let stillWaiting := attacking.activeEffects.any (·.op == .improveAttackPowerGain 3 true)
-  return objEffectivePower attacking weapon == some 3 && stillWaiting == !earth &&
+  return objEffectivePower paid layer == some (if earth then 7 else 3) &&
+    paid.activeEffects.any (·.op == .improveAttackPowerGain 3 true) == !earth &&
+    objEffectivePower attacking weapon == some 3 && stillWaiting == !earth &&
     linkAttackPower attacking link == (if earth then 7 else 3) &&
     linkAttackPower blanked blankLink == 3 &&
     linkAttackPower restored restoredLink == (if earth then 4 else 3)
