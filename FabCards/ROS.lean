@@ -906,6 +906,13 @@ def ROS_011_Y : CardDef :=
   let destroy := Effect.prim (.destroyCards .controller (.chooseCostBoundedAuraAndTokens .arcaneDamageToOpposingHeroes))
   { meldWithShock ROS_011_Y_meta destroy with status := .full }
 
+/-- Null checks the targeted instant's printed resource cost when its half resolves. -/
+def ROS_023_Y : CardDef :=
+  let negate := Effect.ifThen (.stackTargetResourceBelow .arcaneDamageToOpposingHeroes)
+    (.prim (.moveCard (.slot 0) .graveyard .top false)) .nop
+  { meldWithShock ROS_023_Y_meta negate [{ kind := .stackCard, filter := { types := [.instant] } }]
+    with status := .full }
+
 /-- Comet Storm and Shock each deal damage to their own chosen living target. -/
 def ROS_024_R : CardDef :=
   { meldWithShock ROS_024_R_meta (arcaneToLiving 5) [{ kind := .livingCard }] with status := .full }
@@ -1132,7 +1139,7 @@ def ROS_010_Y : CardDef :=
 
 /-- Behavior overrides for the generated ROS metadata. -/
 def overrides : List CardDef := [
-  ROS_010_Y, ROS_011_Y,
+  ROS_010_Y, ROS_011_Y, ROS_023_Y,
   ROS_075_R,
   ROS_015, ROS_021,
   ROS_115,

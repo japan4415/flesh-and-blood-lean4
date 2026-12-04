@@ -731,3 +731,4 @@ import FabTest.RosettaStaves
 import FabTest.EclecticMagnetism
 import FabTest.ArcLightning
 import FabTest.VaporizeShock
+import FabTest.NullShock
