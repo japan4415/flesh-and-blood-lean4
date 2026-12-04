@@ -952,6 +952,10 @@ inductive HandRevealFollowUp where
   | defendRevealedAction (maximumDefense : Nat)
   /-- Add the revealed action as a defender, or discard the revealed non-action. -/
   | defendActionOrDiscard
+  /-- Reveal the whole hand and offer to copy a revealed attack action. -/
+  | copyRevealedAttack
+  /-- Apply a copy chosen from the preceding public reveal. -/
+  | copyChosenAttack
 deriving DecidableEq, Repr
 
 /-- Destination of a card chosen by the effect controller after revealing a hand. -/
