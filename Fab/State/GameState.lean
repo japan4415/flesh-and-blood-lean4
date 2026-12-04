@@ -231,6 +231,8 @@ structure LayerInfo where
   goAgain : Bool := false
   /-- Power granted to an attack before it enters the combat chain. -/
   attackPowerBonus : Int := 0
+  /-- Sum of the positive contributions to the pending attack. -/
+  attackPowerGains : Nat := 0
   /-- Positive contributions from the attack itself or Attack Reaction cards. -/
   attackOwnOrReactionPowerGains : Nat := 0
   /-- Power bonuses and their exclusive limits on non-equipment defenders. -/

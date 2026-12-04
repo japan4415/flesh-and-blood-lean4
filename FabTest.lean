@@ -695,6 +695,7 @@ import FabTest.FreshFromForge
 import FabTest.EvoCounterProtocols
 import FabTest.MeganeticProtocol
 import FabTest.PickACard
+import FabTest.BuzzsawTrap
 
 /-!
 # FabTest

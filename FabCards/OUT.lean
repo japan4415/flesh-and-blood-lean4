@@ -1098,8 +1098,14 @@ def OUT_143_B : CardDef :=
         .grant target (.addPower (.const 1)) .thisChainLink,
         .grant target (.grantTrigger .onHit none equip) .thisChainLink ] }) with status := .full }
 
+/-- Buzzsaw Trap stops the defended attack from gaining power if it was above base power. -/
+def OUT_102_B : CardDef :=
+  { WTR.draftCard OUT_102_B_meta [
+      .triggered (.onDefendAttack .attackAboveBasePower) false none none {
+        body := .grant (.obj .currentAttack) .cantGainPower .thisTurn }] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
-def overrides : List CardDef := [OUT_000_Y, OUT_051_B, OUT_143_B, OUT_183_R, OUT_187_B, OUT_186_R, OUT_140, OUT_185_R, OUT_157, OUT_148_R, OUT_149_Y, OUT_150_B,
+def overrides : List CardDef := [OUT_000_Y, OUT_102_B, OUT_051_B, OUT_143_B, OUT_183_R, OUT_187_B, OUT_186_R, OUT_140, OUT_185_R, OUT_157, OUT_148_R, OUT_149_Y, OUT_150_B,
   OUT_159_Y, OUT_160_Y, OUT_161_Y,
   OUT_003,
   OUT_182,

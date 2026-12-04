@@ -144,6 +144,8 @@ structure ChainLink where
   chargedColor : Option ColorStrip := none
   /-- Temporary power `{p}` modifier granted to this chain link (Attack Reactions, Combo buffs). -/
   powerBonus : Int := 0
+  /-- Sum of the positive adjustments recorded for this link's attack. -/
+  powerGains : Nat := 0
   /-- Portion of the sum consisting of gains from the attack itself or Attack Reaction cards. -/
   ownOrReactionPowerGains : Nat := 0
   /-- Power bonuses and their exclusive limits on non-equipment defenders. -/
