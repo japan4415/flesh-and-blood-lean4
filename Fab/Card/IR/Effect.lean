@@ -780,6 +780,9 @@ inductive PrivateCardMove where
   | banishForRandomArsenal (filter : CardFilter) (count : Nat)
   /-- Move the random card among this effect's actual face-down banishments into arsenal. -/
   | arsenalRandomBanishment (cards : List ObjId)
+  /-- Reveal one random hand card per hero in order, then discard the cards with the chosen color. -/
+  | revealRandomHandsByColor (color : ColorStrip) (remaining : Option (List PlayerId) := none)
+      (discards : List (PlayerId × ObjId) := []) (selected : Option ObjId := none)
 deriving DecidableEq, Repr
 
 /-- Which Disease cards a Cure effect can destroy. -/
