@@ -1488,6 +1488,8 @@ inductive ArcaneDamageInstruction where
   | declaredHeroAndAllies (amount : Nat) (first : Option ArcaneDamageFirst := none)
   /-- Deal the same amount simultaneously to the declared living objects. -/
   | livingObjects (amount : Nat) (targets : List ObjId := []) (first : Option ObjId := none)
+  /-- Destroy the declared Aura targets and deal the count actually destroyed to the declared hero. -/
+  | afterDestroyingDeclaredAuras
 deriving DecidableEq, Repr
 
 /-- Add or transfer counters on public objects. -/
@@ -3259,9 +3261,15 @@ structure ModeSpec where
   onAttack : Option Effect := none
 deriving DecidableEq, Repr
 
-/-- A complete discrete effect declaration separating play-time mode/target/cost declarations from
-the effect body (CR 5.1.2-5.1.5). When `modes` is non-empty, the player chooses one `ModeSpec`
-before declaring that mode's targets. -/
+/-- A group of distinct public targets whose size is the X declared for a card play. -/
+inductive VariablePlayTargets where
+  /-- Public objects controlled by the casting player that match the filter. -/
+  | controlled (filter : CardFilter)
+  /-- Aura tokens and Auras with printed cost zero controlled by a separately declared hero. -/
+  | zeroCostAurasOfTargetHero
+deriving DecidableEq, Repr
+
+/-- The instructions, declarations, and alternate payments of a printed ability. -/
 structure EffectDef where
   /-- This activated ability may be used by a hero who does not control its source. -/
   anyHeroMayActivate : Bool := false
@@ -3285,8 +3293,8 @@ structure EffectDef where
   activationDiscountForPermanent : Option (CardFilter × Nat) := none
   /-- Choose X before a public object target whose resource cost must equal the declared X. -/
   requiresExactXObjectCost : Bool := false
-  /-- Select exactly X distinct controlled public objects that match this filter. -/
-  variableControlledTargets : Option CardFilter := none
+  /-- Select exactly X distinct public objects in the declared group. -/
+  variablePlayTargets : Option VariablePlayTargets := none
   /-- Additional non-asset or optional costs declared at play time. -/
   extraCosts : List ExtraCostSpec := []
   /-- Let the payer order the cards selected at random for this additional cost. -/

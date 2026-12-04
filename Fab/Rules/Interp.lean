@@ -125,6 +125,12 @@ def controlledPermanentsMatching (s : GameState) (ctrl : PlayerId) (filter : Car
   (destructionCandidates s filter).filter fun id =>
     (s.characteristics id).any (·.controller == ctrl)
 
+/-- Targetable Aura tokens and Auras with printed cost zero under the given hero's control. -/
+def zeroCostAuraTargets (s : GameState) (hero : PlayerId) : List ObjId :=
+  (controlledPermanentsMatching s hero { subtypes := [.aura] }).eraseDups.filter fun id =>
+    (s.obj? id).any (fun object => match object.kind with | .token _ => true | _ => false) ||
+      (s.objectFace? id).any (fun face => face.cost.any (·.resources == 0))
+
 /-- Mechanologist item permanents controlled by the effect's controller with printed cost 0 or 1. -/
 def resetItemCandidates (s : GameState) (controller : PlayerId) : List ObjId :=
   (controlledPermanentsMatching s controller { supertypes := [.class_ .mechanologist], subtypes := [.item] })
@@ -6020,6 +6026,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let count := clampNonNeg (evalNumExpr s ctrl env amount (some src))
     let follow := if count == 0 then [] else [.run ctrl src false env [.prim (.amp player count)]]
     (s, [], follow)
+  | .arcaneDamageToMany .afterDestroyingDeclaredAuras =>
+    let info := s.layerMeta.getD src.n { controller := ctrl }
+    match info.heroTarget with
+    | none => (s, [], [])
+    | some hero =>
+      let targets := info.playControlledTargets.filter (zeroCostAuraTargets s hero).contains
+      let (after, events) := destroyManyObjs s targets
+      let destroyed := events.countP fun | .destroyed _ => true | _ => false
+      let body := Effect.prim (.dealDamage .arcane (.seated hero) (.const (Int.ofNat destroyed)))
+      (after, events, if destroyed == 0 then [] else [.run ctrl src false env [body]])
   | .arcaneDamageToMany (.runechant recipient) =>
     let target := evalPlayerRef s ctrl recipient
     let amount := modifiedDamageAmount s src .arcane 1
@@ -9871,6 +9887,12 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | arcaneDamageToMany instruction =>
     cases instruction with
     | fromHero | fromHeroToLiving | pair => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | afterDestroyingDeclaredAuras =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · exact destroyManyObjs_inv _ hwf hok
     | runechant target =>
       unfold execPrim
       dsimp only
@@ -11575,6 +11597,13 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | amp _ _ | ampAmount _ _ => exact ⟨rfl, rfl, id⟩
   | arcaneDamageToMany instruction =>
     cases instruction with
+    | afterDestroyingDeclaredAuras =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · obtain ⟨ht, htn, hr⟩ := destroyManyObjs_ttr _ s
+        exact ⟨ht, htn, fun h => hr.symm.trans h⟩
     | runechant target =>
       unfold execPrim
       dsimp only
