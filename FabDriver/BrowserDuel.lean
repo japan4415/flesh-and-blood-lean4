@@ -147,14 +147,14 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
         ("mode", none, "Add Hyper Driver" ++ kind)
       | some (.prim (.equipmentOperation (.equipEvoBreaker _ selected))) =>
         ("mode", none, "Equip with " ++ toString selected.length ++ " Hyper Drivers")
-      | some (.prim (.equipmentOperation (.useEvoBreakerMaterial _ (some (.physical id))))) =>
+      | some (.prim (.equipmentOperation (.destroyEvoMaterial _ (some (.physical id))))) =>
         ("mode", none, (s.objectFace? id).map (·.name) |>.getD (toString (idx + 1)))
-      | some (.prim (.equipmentOperation (.useEvoBreakerMaterial _ (some (.token _))))) =>
+      | some (.prim (.equipmentOperation (.destroyEvoMaterial _ (some (.token _))))) =>
         ("mode", none, "Hyper Driver token")
       | some .nop =>
         if modes.any (fun | .prim (.equipmentOperation (.equipEvoBreaker _ _)) => true | _ => false) then
           ("mode", none, "Skip transformation")
-        else if modes.any (fun | .prim (.equipmentOperation (.useEvoBreakerMaterial _ _)) => true | _ => false) then
+        else if modes.any (fun | .prim (.equipmentOperation (.destroyEvoMaterial _ _)) => true | _ => false) then
           ("mode", none, "Keep the materials")
         else ("mode", none, toString (idx + 1))
       | _ => ("mode", none, toString (idx + 1))
