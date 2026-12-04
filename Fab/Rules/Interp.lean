@@ -12146,11 +12146,11 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | banishNamedThenSearchAttacker _ =>
       unfold execPrim revealNamedThenSearchAttacker
       try dsimp only
-      cases visible : namedAttackerTop? s src with
-      | none => simp only [visible]; exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      cases namedAttackerTop? s src with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some selection =>
         obtain ⟨player, name, cardId, card⟩ := selection
-        simp only [visible]
+        dsimp only
         split
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         · exact banishManyObjs_inv ctrl false [cardId] hwf hok
@@ -14161,11 +14161,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | banishNamedThenSearchAttacker _ =>
       unfold execPrim revealNamedThenSearchAttacker
       try dsimp only
-      cases visible : namedAttackerTop? s src with
-      | none => simp only [visible]; exact ⟨rfl, rfl, id⟩
+      cases namedAttackerTop? s src with
+      | none => exact ⟨rfl, rfl, id⟩
       | some selection =>
         obtain ⟨player, name, cardId, card⟩ := selection
-        simp only [visible]
+        dsimp only
         split
         · exact ⟨rfl, rfl, id⟩
         · have h := banishManyObjs_ttr ctrl false [cardId] s

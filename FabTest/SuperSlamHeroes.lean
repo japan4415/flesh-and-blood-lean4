@@ -53,7 +53,7 @@ private def kayo (card : CardDef) : Option Bool := do
   let (s, hand) ← placeInHand s payer attack
   let onStack ← runActions s [act (.playCard hand)]
   let source ← (onStack.zone .stack).head?
-  let buffed ← runActions onStack (act (.activateAbility kayo 0 (some source)) :: passBoth)
+  let buffed ← runActions onStack (act (.activateAbility kayo 1 (some source)) :: passBoth)
   let begun ← runActions buffed passBoth
   let affected : ContinuousEffect := {
     id := 1
@@ -76,7 +76,7 @@ private def lyath (card : CardDef) : Option Bool := do
   let (s, otherHand) ← placeInHand s opponent attack
   let announced ← runActions s [act (.playCard hand)]
   let source ← (announced.zone .stack).head?
-  let sponsored ← runActions announced (act (.activateAbility lyath 0) :: passBoth)
+  let sponsored ← runActions announced (act (.activateAbility lyath 2) :: passBoth)
   let done ← resolveSingleTrigger sponsored
   return (s.characteristics hand).any (·.basePower == some 3) &&
     (s.characteristics otherHand).any (·.basePower == some 3) &&
@@ -84,6 +84,21 @@ private def lyath (card : CardDef) : Option Bool := do
     (sponsored.obj? lyath).any (·.tapped) &&
     sponsored.crowdResponsesThisTurn.contains (payer, .boo) &&
     controlledPermanentCount done payer TCC.TCC_105.id == 1
+
+private def lyathDefense (card : CardDef) : Option Bool := do
+  let start := { board with active := some opponent, pending := [.priority opponent 0] }
+  let (s, lyath) ← placeCard start payer .hero card
+  let (s, guard) ← placeInHand s payer attack
+  let (s, incoming) ← placeInHand s opponent attack
+  let s := s.setPool opponent { actionPoints := 1 }
+  let announced ← runActions s [other (.playCard incoming), other .pass]
+  let booed ← runActions announced [act (.activateAbility lyath 2), act .pass, other .pass]
+  let boon ← resolveSingleTrigger booed
+  let defending ← runActions boon (passBoth.reverse ++ passBoth.reverse)
+  let blocked ← runActions defending [act (.defendCard guard), act .defendDone]
+  let link ← blocked.combat.bind CombatChain.activeLink?
+  return linkTotalDefense blocked link == 3 &&
+    link.defending.any (fun id => (blocked.characteristics id).any (·.baseDefense == some 2))
 
 private def hornet (enemy : Bool) : Option Bool := do
   let (s, card) ← placeInHand board payer SUP_217_Y
@@ -106,6 +121,33 @@ private def bowWard (faceUp : Bool) : Option Bool := do
   let (second, _) ← runEffect first opponent [shot]
   return first.lifeOf payer == 20 && second.lifeOf payer == 18 &&
     (shield.zone (.player payer .graveyard)).length == 1
+
+private def arrowHit (qualifying : Bool) : Option Bool := do
+  let bow : CardDef :=
+    { id := ⟨"Super Slam test bow"⟩
+      front := { name := "Super Slam test bow", types := [.weapon], subtypes := [.bow, .twoHanded] } }
+  let ordinary : CardDef :=
+    { id := ⟨"Super Slam ordinary hero"⟩
+      front := { name := "Super Slam ordinary hero", types := [.hero] } }
+  let start := { board with cards := ⟨board.cards.cards ++ [bow, ordinary]⟩ }
+  let (s, _) ← placeCard start payer .weapon bow
+  let (s, _) ← placeCard s opponent .hero (if qualifying then hero else ordinary)
+  let (s, arrow) ← placeCard s payer .arsenal SUP_257_R
+  let s := createTokens (createTokens s payer SUP_239.id 1) opponent SUP_239.id 1
+  let defending ← runActions s (act (.playCard arrow) :: passBoth ++ passBoth)
+  let hit ← runActions defending (other .defendDone :: passBoth ++ passBoth)
+  if !qualifying then
+    return hit.pendingTriggers.isEmpty && controlledPermanentCount hit opponent SUP_239.id == 1
+  let choose ← resolveSingleTrigger hit
+  let .chooseModal _ _ _ _ options _ :: _ := choose.pending | none
+  let destroy ← options.findIdx? fun
+    | .finishDestroyPermanentChoice .. => true
+    | _ => false
+  let declined ← runActions choose [act (.pickMode 0)]
+  let done ← runActions choose [act (.pickMode destroy)]
+  return options.length == 2 && controlledPermanentCount declined opponent SUP_239.id == 1 &&
+    controlledPermanentCount done opponent SUP_239.id == 0 &&
+    controlledPermanentCount done payer SUP_239.id == 1
 
 private def modeCount (counters count : Nat) : Option Bool := do
   let (s, blade) ← placeCard board payer .weapon WTR.WTR_115
@@ -147,12 +189,17 @@ private def bait : Option Bool := do
   let (s, _) ← runEffect s opponent [.prim (.createToken (.seated payer) SUP_259.id 1)]
   let id ← (s.zone (.player payer .permanent)).head?
   let isBorrowed := (s.obj? id).any (fun object => object.owner == opponent && object.controller == payer)
-  let blocking ← runActions s (act (.activateAbility id 0) :: passBoth ++ passBoth)
+  let blocking ← runActions s (act (.activateAbility id 1) :: passBoth ++ passBoth)
   let ready ← runActions blocking (other .defendDone :: passBoth)
-  let strengthened ← runActions ready (act (.activateAbility id 1) :: passBoth)
+  let strengthened ← runActions ready (act (.activateAbility id 2) :: passBoth)
+  let resolving ← runActions strengthened (passBoth ++ passBoth)
+  let finished ← resolveSingleTrigger resolving
   return isBorrowed && !(legalActions s).contains (act (.playCard owned)) &&
     activeAttackPower? strengthened == some 1 &&
-    strengthened.delayedTriggers.any (·.watch == .sourceAttackLinkResolves)
+    !(legalActions strengthened).contains (act (.activateAbility id 2)) &&
+    strengthened.delayedTriggers.any (·.watch == .sourceAttackLinkResolves) &&
+    finished.locate id == none && finished.lifeOf opponent == 19 &&
+    (finished.poolOf payer).actionPoints == 3
 
 private def hunt (correct : Bool) : Option Bool := do
   let (s, top) ← placeCard board payer .deck (if correct then attack else driver)
@@ -178,10 +225,13 @@ private def hunt (correct : Bool) : Option Bool := do
 
 #guard [SUP_063, SUP_064].all fun card => kayo card == some true
 #guard [SUP_071, SUP_072].all fun card => lyath card == some true
+#guard [SUP_071, SUP_072].all fun card => lyathDefense card == some true
 #guard hornet true == some true
 #guard hornet false == some true
 #guard bowWard true == some true
 #guard bowWard false == some true
+#guard arrowHit true == some true
+#guard arrowHit false == some true
 #guard modeCount 0 4 == some true
 #guard modeCount 1 6 == some true
 #guard modeCount 5 1 == some true

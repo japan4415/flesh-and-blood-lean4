@@ -6898,10 +6898,10 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     else remainingEffects
   let remainingEffects := if isAction then effectsAfterPayingAction remainingEffects p
     else remainingEffects
-  let remainingEffects := if (s.layerMeta.get? layerId.n).any (·.waivesBaseResources) || updatedInfo.runeGated
-    then remainingEffects
-    else remainingEffects.filter fun effect =>
-      effect.op != .allowOneBanishedPlay || updatedInfo.banishedPlayGroup != some effect.source || effect.controller != p
+  let waived := (s.layerMeta.get? layerId.n).any (·.waivesBaseResources)
+  let groupUsed := if waived || updatedInfo.runeGated then none else updatedInfo.banishedPlayGroup
+  let remainingEffects := remainingEffects.filter fun effect =>
+    effect.op != .allowOneBanishedPlay || groupUsed != some effect.source || effect.controller != p
   let graveyardGrant := if !fromGraveyard || wateryGravePlay then none else
     (s.objectFace? layerId).bind fun played =>
       (remainingEffects.find? (fun effect => effect.matchesGraveyardPlay p played)).map (·.id)
@@ -6912,7 +6912,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       let uses := s.activatedThisTurn.count (weapon, index)
       let permitted := weaponAttackLimit s remainingEffects p weapon
       if permitted ≤ uses then
-        remainingEffects.eraseP (fun effect => effect.allowsWeaponAttack p weapon)
+        remainingEffects.eraseP (fun (effect : ContinuousEffect) => effect.allowsWeaponAttack p weapon)
       else remainingEffects
     | none => remainingEffects
   let fusedTalentsThisTurn := updatedInfo.fusedTalents.foldl
@@ -7452,7 +7452,7 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
     | _ => none
   | .prim (.destroy (.slot 0)) =>
     match spec.kind with
-    | .cardDefendingControlledAttack _ => some (.prim (.destroy (.declared id)))
+    | .cardDefendingControlledAttack _ | .attackTargetingYou => some (.prim (.destroy (.declared id)))
     | _ => none
   | .prim (.destroyFrozenAlly (.slot 0)) =>
     if spec.kind == .frozenAlly then some (.prim (.destroyFrozenAlly (.declared id))) else none
@@ -7467,6 +7467,8 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
     match spec.kind with
     | .weapon _ | .anyWeapon => some (.grant (.obj (.declared id)) .additionalWeaponAttack .thisTurn)
     | _ => none
+  | .grant (.obj (.slot 0)) (.setBasePower value) .thisTurn =>
+    if spec.kind == .attackAction then some (.grant (.obj (.declared id)) (.setBasePower value) .thisTurn) else none
   | .grant (.obj (.slot 0)) mod duration =>
     let supported : Bool := match mod with
       | .addPower _ | .grantKeyword _ => duration == .thisTurn || duration == .thisChainLink
@@ -7481,13 +7483,9 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
     if spec.kind == .activeControlledAttackAction then
       some (.prim (.arcaneDamageToMany (.fromActiveAttackAction (.declared id) amount)))
     else none
-  | .prim (.destroy (.slot 0)) =>
-    if spec.kind == .attackTargetingYou then some (.prim (.destroy (.declared id))) else none
   | .prim (.shieldDamageFromChosenSource recipient amount life none kind (some (.slot 0))) =>
     if spec.kind == .publicDamageSource then
       some (.prim (.shieldDamageFromChosenSource recipient amount life (some id) kind)) else none
-  | .grant (.obj (.slot 0)) (.setBasePower value) .thisTurn =>
-    if spec.kind == .attackAction then some (.grant (.obj (.declared id)) (.setBasePower value) .thisTurn) else none
   | .prim (.substituteAttack (.slot 0) none) =>
     if spec.kind == .activeAttackingCard then some (.prim (.substituteAttack (.declared id))) else none
   | .prim (.sharpen (.slot 0)) =>
@@ -7963,7 +7961,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let sacrificesSource := extra.contains destroySelf
     let banishCost := activationBanishPermanentCost extra
     let otherCosts := match banishCost with
-      | none => (extra.erase destroySelf).erase ownDiscard
+      | none => (extra.erase destroySelf).erase discardsSource
       | some (filter, withoutCounter) =>
         extra.erase { cost := .banishControlledPermanent filter withoutCounter }
     let banishPermanent := banishCost.bind fun (filter, withoutCounter) =>
