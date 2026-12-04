@@ -829,3 +829,4 @@ import FabTest.Zyggy
 import FabTest.AstralStrike
 import FabTest.AdversityEquipment
 import FabTest.DragonsOfLegend
+import FabTest.DeathmatchArena

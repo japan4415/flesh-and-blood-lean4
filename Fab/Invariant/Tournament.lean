@@ -599,11 +599,13 @@ private theorem processGameStateWithDeaths_ttr (s : GameState) :
     let next := processGameStateWithDeaths s
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
   unfold processGameStateWithDeaths
-  let cleared := (clearOrphanedSubcards s).1
-  have move := moveManyObjs_ttr (.player ⟨0⟩ .graveyard) .top false (orphanedSubcards s) s
+  let surviving := settleDefeatedUpfPlayers s
+  let cleared := (clearOrphanedSubcards surviving).1
+  have elimination := settleDefeatedUpfPlayers_ttr s
+  have move := moveManyObjs_ttr (.player ⟨0⟩ .graveyard) .top false (orphanedSubcards surviving) surviving
   have fields := gspRun_turn_tournament cleared
-  exact ⟨fields.1.trans move.1, fields.2.trans move.2.1,
-    fun empty => move.2.2.symm.trans (gspRun_result_none empty)⟩
+  exact ⟨fields.1.trans (move.1.trans elimination.1), fields.2.trans (move.2.1.trans elimination.2.1),
+    fun empty => elimination.2.2 (move.2.2.symm.trans (gspRun_result_none empty))⟩
 
 set_option maxHeartbeats 800000 in
 private theorem timeLimitBounded_processGameStateWithDeaths {deadline : Nat} {s s1 : GameState}

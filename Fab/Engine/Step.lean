@@ -125,6 +125,18 @@ def consumeFirstOpposingHeroDamage (s : GameState) (events : List Event) :
     some (pending, false)
   (s.delayedTriggers.filter (fun trigger => (watched trigger).isNone), ready)
 
+/-- Collect lethal-damage triggers before a defeated owner loses their cards (CR 1.10.2). -/
+def lethalDamageTriggers (before after : GameState) (events : List Event) : List (PendingTrigger × Bool) :=
+  if after.result.isSome then [] else
+  let survivors := livingPlayers after
+  events.flatMap fun
+    | .heroDealtLethalDamage dealer _ =>
+      if !survivors.contains dealer then [] else
+      survivors.flatMap fun player =>
+        (installedCardTriggers before player (· == .onHeroDealsLethalDamage)).map fun (trigger, once) =>
+          ({ trigger with effect := trigger.effect.bindAttackingHero dealer }, once)
+    | _ => []
+
 /-- Observe public combat-stat and Go Again gains across one completed rules event. -/
 def recordCombatStatGain (before after : GameState) (events : List Event) : GameState :=
   let rolledBack := before.playRollback.any fun snapshot => after.nextId == snapshot.nextId
@@ -180,7 +192,8 @@ def recordCombatStatGain (before after : GameState) (events : List Event) : Game
   let (delayed, damageTriggers) := if resets then (after.delayedTriggers, [])
     else consumeFirstOpposingHeroDamage after events
   let powerTriggers := if resets then [] else reactionPowerGainTriggers before after
-  let queued := queueCardTriggers { after with delayedTriggers := delayed } (powerTriggers ++ damageTriggers)
+  let lethal := if resets then [] else lethalDamageTriggers before after events
+  let queued := queueCardTriggers { after with delayedTriggers := delayed } (powerTriggers ++ damageTriggers ++ lethal)
   { after with
     combatStatGainedThisTurn := gains, weaponsGainedGoAgainThisTurn := weaponGains
     defendedThisTurn := defenders

@@ -89,6 +89,8 @@ inductive Event where
   | targetedArsenalCard (layer target : ObjId)
   /-- `amount` damage of kind `kind` (physical or arcane) was dealt to `target`. -/
   | damageDealt (target : PlayerId) (kind : DamageKind) (amount : Nat)
+  /-- An opposing hero's positive life total reached zero after damage was committed. -/
+  | heroDealtLethalDamage (source target : PlayerId)
   /-- Independent hit event produced by an effect for a hero on this attack's active link. -/
   | heroHitOnLink (attacker target : PlayerId) (attack : ObjId)
   /-- A flicked dagger dealt damage and hit a hero independently of the current attack. -/

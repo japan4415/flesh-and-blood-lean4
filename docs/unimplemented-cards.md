@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **203 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **202 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -67,7 +67,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `HVY_000` | HVY000 | Deathmatch Arena | `todo` |
 | `HVY_053` | HVY053 | Gauntlets of Iron Will | `todo` |
 | `HVY_103_B` | HVY103 | Up the Ante | `todo` |
 | `HVY_136_B` | HVY136 | Talk a Big Game | `todo` |

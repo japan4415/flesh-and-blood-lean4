@@ -154,6 +154,7 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     (value : NumExpr) (source : Option ObjId := none) : Int :=
   match value with
   | .const n => n
+  | .startingHeroCount => Int.ofNat s.playerCount
   | .xValue | .xValuePlus _ | .xValueTimes _ =>
     let declared := (source.bind fun id =>
       ((s.layerMeta.get? id.n).bind (·.variableResources)).orElse fun _ =>
@@ -2686,6 +2687,15 @@ theorem settleDamagePrevention_ttr (s : GameState) (result : ReplacementState) :
   exact ⟨htFinal.trans (ht''.trans (ht'.trans ht)), htnFinal.trans (htn''.trans (htn'.trans htn)),
     hrFinal.trans (hr''.trans (hr'.trans hr))⟩
 
+/-- Emit damage and its lethal attribution from the exact post-prevention amount. -/
+def heroDamageEvents (s : GameState) (target : PlayerId) (kind : DamageKind) (amount : Nat)
+    (controller : Option PlayerId) : List Event :=
+  if amount == 0 then [] else
+  let life := s.lifeOf target
+  let lethal := controller.filter (fun source => source != target &&
+    decide (0 < life ∧ life ≤ Int.ofNat amount))
+  .damageDealt target kind amount :: lethal.toList.map (fun source => .heroDealtLethalDamage source target)
+
 /-- Commit damage after replacement choices, consuming shields and destroying prevention sources
 before updating life (CR 6.4, 6.5). -/
 def settleHeroDamage (s : GameState) (target : PlayerId) (kind : DamageKind) (result : ReplacementState) :
@@ -2694,7 +2704,7 @@ def settleHeroDamage (s : GameState) (target : PlayerId) (kind : DamageKind) (re
   let amount := remainingDamage result.event
   if amount = 0 then (settled, events)
   else (checkHeroDefeat (applyResolvedDamage settled target kind amount result.damageSource),
-    events ++ [.damageDealt target kind amount])
+    events ++ heroDamageEvents settled target kind amount (result.damageSource.map Prod.fst))
 
 /-- Settling an event preserves structural and rollback invariants. -/
 private theorem settleHeroDamage_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (p : PlayerId)
@@ -3100,8 +3110,8 @@ def applyDamageBatch (s : GameState) (batch : DamageBatch) : GameState × List E
   let (replacements, living) := prepareLivingDamage s batch
   let ready := { s with activeReplacements := replacements }
   let (livingLosses, livingEvents) := applyLivingDamageLosses batch ready living
-  let heroes := batch.settled.reverse.filterMap fun (target, amount) =>
-    if amount == 0 then none else some (.damageDealt target batch.kind amount)
+  let heroes := batch.settled.reverse.flatMap fun (target, amount) =>
+    heroDamageEvents livingLosses target batch.kind amount (some batch.controller)
   let events := if batch.livingSettled.isEmpty then heroes ++ livingEvents else livingEvents ++ heroes
   (applyDamageBatchLosses livingLosses batch, events)
 

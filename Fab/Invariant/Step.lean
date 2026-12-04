@@ -1737,9 +1737,13 @@ private theorem clearOrphanedSubcards_preserves {s : GameState} (hwf : s.WF) (ho
 
 private theorem processGameStateWithDeaths_core {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) : StepPreserves s (processGameStateWithDeaths s) := by
-  let cleared := (clearOrphanedSubcards s).1
+  let surviving := settleDefeatedUpfPlayers s
+  let cleared := (clearOrphanedSubcards surviving).1
   let settled := gspRun cleared
-  have hClear := clearOrphanedSubcards_preserves hwf hok hrb
+  obtain ⟨wf, owner, ids, config, rollback⟩ := settleDefeatedUpfPlayers_inv hwf hok
+  have hSurviving : StepPreserves s surviving :=
+    ⟨wf, owner, GameState.RollbackOk.preserve hrb config rollback ids, ids, config⟩
+  have hClear := hSurviving.trans (clearOrphanedSubcards_preserves wf owner hSurviving.rollbackOk)
   have hm := gspRun_meta cleared
   have hp := gspRun_physIds hClear.wf
   have hGsp : StepPreserves cleared settled :=
