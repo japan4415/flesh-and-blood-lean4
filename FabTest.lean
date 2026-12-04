@@ -309,6 +309,7 @@ import FabTest.GraveyardConcealment
 import FabTest.CombinedEquipmentCosts
 import FabTest.PenCloakCounters
 import FabTest.PenConcealedHit
+import FabTest.PenAttackAndDeclaration
 import FabTest.HuntedBasePower
 import FabTest.HuntedCompendiumThresholds
 import FabTest.SuperSlamPowerThresholds

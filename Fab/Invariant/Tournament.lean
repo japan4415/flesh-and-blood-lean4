@@ -1254,6 +1254,21 @@ private theorem selectedPermanentCost_ttr {s s' : GameState} {p : PlayerId}
   unfold paySelectedPlayPermanents at h
   split at h
   · exact selectedCounterCost_ttr h
+  split at h
+  · dsimp only at h
+    split at h
+    · cases h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, -⟩ := h
+      let tapped := changeTapStates s selected true
+      let info := s.layerMeta.getD layerId.n { controller := p }
+      let paid := { tapped.1 with
+        layerMeta := tapped.1.layerMeta.insert layerId.n { info with additionalCostPaid := true } }
+      let queued := queueRuleEventTriggers paid tapped.2 (before := some s)
+      obtain ⟨ht, htn, hr⟩ := changeTapStates_ttr s selected true
+      obtain ⟨hqt, hqtn, hqr⟩ := queueRuleEventTriggers_fields paid tapped.2 (before := some s)
+      obtain ⟨hft, hftn, hfr⟩ := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest
+      exact ⟨hft.trans (hqt.trans ht), hftn.trans (hqtn.trans htn), hfr.trans (hqr.trans hr)⟩
   obtain ⟨⟨filter, count⟩, _, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨destroyed, spentEvents⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
   cases h

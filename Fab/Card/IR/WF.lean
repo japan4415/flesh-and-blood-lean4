@@ -649,7 +649,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
       (match cond with | none => true | some c => c.wfBool slots) &&
       body.wfBool slots env hasX
   | .modifyMatchingDefendersDefense _ _ | .modifyMatchingDefendersDefenseAtPower _ _ _
-  | .modifyMatchingDefendersPower _ _ | .modifyOpposingCombatPower _ _
+  | .modifyMatchingDefendersPower _ _ | .modifyOpposingCombatPower _ _ | .setOtherAttackBasePower _
   | .grantSpellvoid _ | .modifyControlledAttackDefenders _ _ _ | .wardByCounter _ | .wardByPitchCount _ _ | .wardWithCounter _ _ _ | .wardByTurn _ _
   | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _
   | .loseOwnedBaseProperty _ | .loseOwnedNames
@@ -694,7 +694,7 @@ end
 /-- Whether an extra-cost list declares `{x}` (binding `NumExpr.xValue`). -/
 def hasXCost (ecs : List ExtraCostSpec) : Bool :=
   ecs.any fun ec => match ec.cost with
-    | .payX | .destroyVariablePermanents _ => true
+    | .payX | .destroyVariablePermanents _ | .tapVariablePermanents _ => true
     | _ => false
 
 /-- Static well-formedness check for a `ModeSpec`. -/

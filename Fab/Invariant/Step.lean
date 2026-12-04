@@ -1134,6 +1134,25 @@ private theorem selectedPermanentCost_preserves {s s' : GameState} {p : PlayerId
   unfold paySelectedPlayPermanents at h
   split at h
   · exact selectedCounterCost_preserves hwf hok hrb h
+  split at h
+  · dsimp only at h
+    split at h
+    · cases h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, -⟩ := h
+      let tapped := changeTapStates s selected true
+      obtain ⟨hw, ho, hp, hc, hr⟩ := changeTapStates_inv hwf hok selected true
+      have stable : StepPreserves s tapped.1 :=
+        ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
+      let info := s.layerMeta.getD layerId.n { controller := p }
+      let paid := { tapped.1 with
+        layerMeta := tapped.1.layerMeta.insert layerId.n { info with additionalCostPaid := true } }
+      have recorded : StepPreserves tapped.1 paid :=
+        sameBoard_preserves stable.wf stable.ownerOk stable.rollbackOk rfl rfl rfl rfl rfl
+      have queued := queueRuleEventTriggers_preserves recorded.wf recorded.ownerOk recorded.rollbackOk
+        tapped.2 (before := some s)
+      exact stable.trans (recorded.trans (queued.trans
+        (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId fromArsenal modeIdx rest)))
   obtain ⟨⟨filter, count⟩, _, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨destroyed, events⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
   cases h

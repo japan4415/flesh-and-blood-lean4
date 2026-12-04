@@ -135,6 +135,8 @@ structure CardFace where
   subtypes : List Subtype := []
   /-- Printed color strip (CR 2.0). -/
   color : Option ColorStrip := none
+  /-- Additional colors independently gained by the card (CR 2.0). -/
+  extraColors : List ColorStrip := []
   /-- Printed pitch value `{p}` (CR 2.8). `none` means the card cannot be pitched. -/
   pitch : Option Nat := none
   /-- Which asset is gained when this face is pitched (CR 2.8.2). -/
@@ -211,6 +213,14 @@ def CardFace.isGold (face : CardFace) : Bool :=
 def CardFace.isRunechant (face : CardFace) : Bool :=
   face.name == "Runechant" || face.abilities.contains (.static_ none .self_ .countsAsRunechant)
 
+/-- The colors this face has, including colors that were added to the printed strip. -/
+def CardFace.colors (face : CardFace) : List ColorStrip :=
+  (face.color.toList ++ face.extraColors).eraseDups
+
+/-- Whether this face has a given color. -/
+def CardFace.hasColor (face : CardFace) (color : ColorStrip) : Bool :=
+  face.color == some color || face.extraColors.contains color
+
 /-- Test whether a `CardFace` matches a syntactic `CardFilter`. -/
 def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
   f.supertypes.all (face.supertypes.contains ·) &&
@@ -263,10 +273,8 @@ def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
       match face.power with
       | some p => p ≤ hi
       | none => false) &&
-  (!face.color.any f.excludeColors.contains) &&
-  (match f.color with
-    | none => true
-    | some col => face.color == some col)
+  (!f.excludeColors.any face.hasColor) &&
+  f.color.all face.hasColor
 
 /-- Logical card definition uniquely identified by `CardId` (representing a `(name, pitch)` card)
 (CR 2.6, 2.8). -/

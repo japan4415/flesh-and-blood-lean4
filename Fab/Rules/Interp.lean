@@ -109,7 +109,7 @@ def destructionCandidates (s : GameState) (filter : CardFilter) : List ObjId :=
         filter.exactBasePower.all (fun power => chars.basePower == some power) &&
         filter.maxBasePower.all (fun maximum => chars.basePower.any (· ≤ maximum)) &&
         cardFaceMatches { filter with exactBasePower := none, maxBasePower := none } { face with
-        name := chars.name, splitNames := chars.names, color := chars.color, types := chars.types, subtypes := chars.subtypes
+        name := chars.name, splitNames := chars.names, color := chars.color, extraColors := chars.extraColors, types := chars.types, subtypes := chars.subtypes
         supertypes := chars.supertypes, keywords := chars.keywords, cost := chars.cost
         power := chars.power, defense := chars.baseDefense }
     | _, _, _ => false
@@ -124,6 +124,16 @@ def controlledPermanentsMatching (s : GameState) (ctrl : PlayerId) (filter : Car
     List ObjId :=
   (destructionCandidates s filter).filter fun id =>
     (s.characteristics id).any (·.controller == ctrl)
+
+/-- Public, live Aura tokens in the arena, independent of ownership and controller. -/
+def auraTokenTargets (s : GameState) : List ObjId :=
+  (destructionCandidates s { subtypes := [.aura] }).eraseDups.filter fun id =>
+    (s.obj? id).any (fun obj => match obj.kind with | .token _ => true | _ => false)
+
+/-- Revalidate the specific Aura token targets selected for this play. -/
+def declaredAuraTokenTargets (s : GameState) (source : ObjId) : List ObjId :=
+  let declared := ((s.layerMeta.get? source.n).map (·.playControlledTargets)).getD []
+  declared.filter (auraTokenTargets s).contains
 
 /-- Targetable Aura tokens and Auras with printed cost zero under the given hero's control. -/
 def zeroCostAuraTargets (s : GameState) (hero : PlayerId) : List ObjId :=
@@ -198,7 +208,7 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
           | some card, some live =>
             cardFaceMatches filter { card with
               name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes
-              supertypes := live.supertypes, color := live.color, keywords := live.keywords
+              supertypes := live.supertypes, color := live.color, extraColors := live.extraColors, keywords := live.keywords
               cost := live.cost, power := live.power, defense := live.defense }
           | _, _ => false)
   | .defendingCardsOnTargetAttack factor base =>
@@ -223,7 +233,7 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
         | some face, some chars => chars.controller == ctrl && cardFaceMatches filter
           { face with name := chars.name, splitNames := chars.names, types := chars.types, subtypes := chars.subtypes,
                       supertypes := chars.supertypes, power := chars.basePower, cost := chars.baseCost,
-                      keywords := chars.keywords, color := chars.color, defense := chars.baseDefense }
+                      keywords := chars.keywords, color := chars.color, extraColors := chars.extraColors, defense := chars.baseDefense }
         | _, _ => false)
   | .controlledCardsNamed name factor =>
     Int.ofNat (factor * s.controlledNamedCardCount ctrl name)
@@ -281,7 +291,8 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
         current.controller == player &&
           ((includeFrozen && s.isFrozen id) || filters.any fun criterion =>
             cardFaceMatches criterion { face with
-              name := current.name, splitNames := current.names, color := current.color, types := current.types, subtypes := current.subtypes
+              name := current.name, splitNames := current.names, color := current.color, extraColors := current.extraColors
+              types := current.types, subtypes := current.subtypes
               supertypes := current.supertypes, power := current.power, defense := current.defense
               cost := current.cost, keywords := current.keywords })
       | _, _ => false)
@@ -310,23 +321,31 @@ def singleAttackTargetSpec (card : CardDef) (modeIdx : Option Nat) : Option Targ
   | [spec@{ kind := .anyAttack, minCount := 1, maxCount := some 1, .. }] => some spec
   | _ => none
 
+/-- A restriction on the exact attack can remove its abilities and prevent further gains. -/
+def attackAbilitiesLost (s : GameState) (id : ObjId) : Bool :=
+  s.activeEffects.any fun effect =>
+    effect.target == .obj id && effect.op == .loseAllAbilities && !effect.waitsForNextTurn
+
 /-- The only attack a reaction can target on the active link, if it matches the slot (CR 7.4). -/
 def matchingActiveAttack (s : GameState) (link : ChainLink) (spec : TargetSpec) : Option ObjId := do
   let attack ← link.attack
   if !(s.zone .combatChain).contains attack then none else
+    let abilitiesLost := attackAbilitiesLost s attack
     match spec.kind, link.attackSource with
     | .attackAction, none =>
       let face ← s.objectFace? attack
+      let face := if abilitiesLost then { face with keywords := [] } else face
       if face.hasType .action && face.hasSubtype .attack && cardFaceMatches spec.filter face then
         some attack else none
     | .weaponAttack, some source =>
       let face ← s.objectFace? source
+      let face := if abilitiesLost then { face with keywords := [] } else face
       if face.hasType .weapon && cardFaceMatches spec.filter face then some attack else none
     | .anyAttack, source =>
       let id := source.getD attack
       let face ← s.objectFace? id
       let chars ← s.characteristics id
-      let keywords := if chars.abilitiesLost then [] else
+      let keywords := if chars.abilitiesLost || abilitiesLost then [] else
         (chars.keywords ++ link.grantedKeywords).filter
           (fun keyword => !(s.attackObjectKeywordDenials attack).contains keyword)
       if cardFaceMatches spec.filter { face with
@@ -464,7 +483,7 @@ def matchesPublicArsenalFilter (s : GameState) (filter : CardFilter) (id : ObjId
         { face with
           name := chars.name, splitNames := chars.names, types := chars.types, subtypes := chars.subtypes,
           supertypes := chars.supertypes, power := chars.basePower, cost := chars.baseCost,
-          keywords := chars.keywords, color := chars.color, defense := chars.baseDefense }
+          keywords := chars.keywords, color := chars.color, extraColors := chars.extraColors, defense := chars.baseDefense }
     | _, _ => false
 
 /-- Evaluate an IR condition in the current game state. -/
@@ -1393,7 +1412,8 @@ def changeTapStates (s : GameState) (targets : List ObjId) (tapped : Bool) : Gam
       if tapped then Event.tapped chars.controller id else Event.untapped chars.controller id
   (after, events)
 
-private theorem changeTapStates_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+/-- Changing tap state preserves the card inventory, structure, and rollback snapshot. -/
+theorem changeTapStates_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (targets : List ObjId) (tapped : Bool) :
     let after := (changeTapStates s targets tapped).1
     after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧
@@ -1405,7 +1425,8 @@ private theorem changeTapStates_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerO
     GameState.mapObjects_ownerOk hok (f := update) (fun _ => rfl) _, ?_, rfl, rfl⟩
   rw [GameState.mapObjects_physIds s (f := update) (fun _ => rfl) _]
 
-private theorem changeTapStates_ttr (s : GameState) (targets : List ObjId) (tapped : Bool) :
+/-- Changing tap state leaves the turn, tournament state, and result unchanged. -/
+theorem changeTapStates_ttr (s : GameState) (targets : List ObjId) (tapped : Bool) :
     let after := (changeTapStates s targets tapped).1
     after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result :=
   ⟨rfl, rfl, rfl⟩
@@ -1447,7 +1468,7 @@ def cardDestructionChoices (s : GameState) (p : PlayerId) : CardDestruction → 
   | .allyAtCost _ _ | .frozenArsenalOrPermanent | .weakenEquipment _ _ _ | .banDestroyedAuraNames _ | .destroyAuraOfHeroClass _ _
   | .eachHeroChooses _ | .eachHeroDestroys .. | .chooseHeroes .. | .collectPermanents .. => []
   | .repeatAuraDestruction _ _ | .chooseCostBoundedAuraAndTokens _ _ | .ownedAuraForHit _
-  | .replaceFromHand _ _ => []
+  | .replaceFromHand _ _ | .declaredAuraTokens => []
 
 /-- The source can change its visibility only while it is the same graveyard object (CR 8.3.41). -/
 def wateryGraveObject (s : GameState) (owner : PlayerId) (source : ObjId) : List ObjId :=
@@ -2302,13 +2323,13 @@ where
     return { face with
       name := live.name, splitNames := live.names, supertypes := live.supertypes, types := live.types
       subtypes := live.subtypes, keywords := live.keywords, cost := live.cost
-      power := live.power, defense := live.baseDefense, color := live.color }
+      power := live.power, defense := live.baseDefense, color := live.color, extraColors := live.extraColors }
   snapshotFace (lki : LkiSnapshot) : Option CardFace := do
     let card ← lki.cardId.bind s.cards.find?
     return { card.front with
       name := lki.name, types := lki.types, subtypes := lki.subtypes
       supertypes := lki.supertypes, keywords := lki.keywords, power := lki.power
-      defense := lki.defense, color := lki.color }
+      defense := lki.defense, color := lki.color, extraColors := lki.extraColors }
 
 /-- Check the exact card tracked by a restriction on increasing its arcane damage. -/
 def sourceArcaneIncreasesDenied (s : GameState) (source : ObjId) : Bool :=
@@ -4636,14 +4657,29 @@ def actionPhaseRestrictsPower (s : GameState) : Bool :=
 def exactPowerGainRestriction (s : GameState) (card : ObjId) : Option ContinuousEffect :=
   s.activeEffects.find? fun effect => effect.target == .obj card && effect.op == .cantGainAttackActionPower
 
+/-- Find any restriction applying to a live attack, including a weapon or ally proxy. -/
+def attackPowerRestriction (s : GameState) (card : ObjId) : Option ContinuousEffect :=
+  (exactPowerGainRestriction s card).orElse fun _ =>
+    let restrictions := s.activeEffects.filterMap fun effect => match effect.target, effect.op with
+      | .playerAttacks player, .cantGainAttackActionPower =>
+        if effect.waitsForNextTurn then none else some (player, effect)
+      | _, _ => none
+    if restrictions.isEmpty || !s.isAttackDamageSource card then none else
+    let source := match (s.obj? card).map Object.kind with
+      | some (.attackProxy source _) => source
+      | _ => card
+    let controller := ((s.characteristics source).map (·.controller)).or
+      ((s.obj? card).map (·.controller))
+    (restrictions.find? fun (player, _) => controller == some player).map Prod.snd
+
 /-- Whether this card is restricted from gaining power. -/
 def cardPowerGainForbidden (s : GameState) (card : ObjId) : Bool :=
-  (exactPowerGainRestriction s card).isSome ||
+  (attackPowerRestriction s card).isSome ||
     (actionPhaseRestrictsPower s && (s.characteristics card).any (·.powerGainForbidden))
 
 /-- Whether the attack can receive only non-positive power adjustments. -/
 def attackPowerGainForbidden (s : GameState) (link : ChainLink) : Bool :=
-  link.attack.any (fun id => (exactPowerGainRestriction s id).isSome) ||
+  link.attack.any (fun id => (attackPowerRestriction s id).isSome) ||
     (actionPhaseRestrictsPower s &&
       match link.attack.bind s.characteristics with
       | some chars => chars.powerGainForbidden
@@ -5191,7 +5227,7 @@ def randomHandColorStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : L
     | some id =>
       let card := if hand.contains id then s.cardDefOf? id else none
       let revealed := card.toList.map fun definition => Event.revealed owner id definition.id
-      let hasColor := card.isSome && (s.characteristics id).any (·.color == some color)
+      let hasColor := card.isSome && (s.characteristics id).any (·.hasColor color)
       let matchesColor := if hasColor then discards ++ [(owner, id)] else discards
       (revealed, [run [resume rest matchesColor none]])
 
@@ -5277,7 +5313,7 @@ def matchesPublicCombatCard (s : GameState) (filter : CardFilter) (id : ObjId)
     | some face, some live =>
       let effective := { face with
         name := live.name, splitNames := live.names, types := live.types
-        subtypes := live.subtypes, supertypes := live.supertypes, color := live.color
+        subtypes := live.subtypes, supertypes := live.supertypes, color := live.color, extraColors := live.extraColors
         keywords := live.keywords, cost := live.baseCost, power := live.power, defense := live.defense }
       cardFaceMatches filter (if announced then announcedFace s id effective else effective)
     | _, _ => false
@@ -6103,7 +6139,7 @@ def controlledCounterTargets (s : GameState) (player : PlayerId) (filter : CardF
         chars.controller == player && !chars.types.contains .hero &&
           (s.objectFace? id).any (fun base => cardFaceMatches filter { base with
             name := chars.name, splitNames := chars.names, supertypes := chars.supertypes, types := chars.types,
-            subtypes := chars.subtypes, keywords := chars.keywords, color := chars.color,
+            subtypes := chars.subtypes, keywords := chars.keywords, color := chars.color, extraColors := chars.extraColors,
             cost := chars.cost, power := chars.power, defense := chars.defense }))
 
 /-- Counter donors may be either public cards on the stack or controlled arena objects. -/
@@ -8651,6 +8687,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           let chooser := if controllerChooses then ctrl else hero
           [.chooseModal ctrl src false env options (some chooser)]
     (s, [], frames)
+  | .destroyCards _ .declaredAuraTokens =>
+    let (after, events) := destroyManyObjs s (declaredAuraTokenTargets s src)
+    (after, events, [])
   | .destroyCards pref selection =>
     let target := evalPlayerRef s ctrl pref
     let candidates := cardDestructionChoices s target selection
@@ -8761,7 +8800,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let card ← s.cardDefOf? id
       return .madePublic object.owner id card.id
     let hasMatchingColor := arsenal.any fun id =>
-      (exposed.obj? id).any (!·.faceDown) && (exposed.characteristics id).any (·.color == some color)
+      (exposed.obj? id).any (!·.faceDown) && (exposed.characteristics id).any (·.hasColor color)
     let next := if hasMatchingColor then
       [.run ctrl src false env [.prim (.createToken .controller token count)]] else []
     (exposed, events, next)
@@ -11433,6 +11472,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       obtain ⟨hw, ho, hp, hc, hr⟩ :=
         destroyManyObjs_inv (permanentDestructionChoices s (evalPlayerRef s ctrl pref) filter) hwf hok
       exact ⟨GameState.WF.congr hw rfl rfl rfl rfl, GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
+    | declaredAuraTokens => exact destroyManyObjs_inv (declaredAuraTokenTargets s src) hwf hok
     | _ => exact destroyManyObjs_inv (cardDestructionChoices s (evalPlayerRef s ctrl pref) _) hwf hok
   | banishArsenal pref =>
     exact banishManyObjs_inv ctrl false (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) hwf hok
@@ -13086,6 +13126,9 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | permanents filter => exact preserved (.permanents filter)
     | permanentsForAttack filter amount defeat link => exact preserved (.permanentsForAttack filter amount defeat link)
     | allyAtCost target token => exact preserved (.allyAtCost target token)
+    | declaredAuraTokens =>
+      have h := destroyManyObjs_ttr (declaredAuraTokenTargets s src) s
+      exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banishArsenal pref =>
     have h := banishManyObjs_ttr ctrl false (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
@@ -13529,7 +13572,7 @@ def actionPhaseRestriction? (scope : ModScope) (mod : ContinuousMod) : Option (P
 
 /-- The attack itself or its controller is subject to a restriction on this keyword. -/
 def linkAttackKeywordDenied (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
-  link.attack.any (fun id => (s.attackObjectKeywordDenials id).contains kw) ||
+  link.attack.any (fun id => attackAbilitiesLost s id || (s.attackObjectKeywordDenials id).contains kw) ||
   (s.activeEffects.any (fun effect => effect.op == .denyAttackKeyword kw && !effect.waitsForNextTurn)) &&
     s.attackKeywordDenied ((link.attack.bind s.characteristics).map (·.controller) |>.getD link.attacker) kw
 
@@ -13778,6 +13821,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .addPower d => some (.addPower (evalNumExpr s ctrl env d (some src)))
       | .cantGainOwnOrReactionPower => some .cantGainOwnOrReactionPower
       | .cantGainPower => some .cantGainAttackActionPower
+      | .loseAllAbilities =>
+        match scope with
+        | .paidAttack _ => some .loseAllAbilities
+        | _ => none
       | .forbidOpponentWeaponAttacks => some .forbidOpponentWeaponAttacks
       | .forbidAttackingEffectController => some .forbidAttackingEffectController
       | .forbidDamagePrevention =>
@@ -14010,6 +14057,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           match (s.obj? id).map Object.kind with
           | some (ObjectKind.attackProxy weapon _) => .obj weapon
           | _ => .objects []
+        | .player player, .cantGainAttackActionPower => .playerAttacks (evalPlayerRef s ctrl player)
         | .player player, .addCostRes _
         | .player player, .grantTappedAllyAttack _ _ _
         | .player player, .discountPlayAttackingInfectedHero _ _
@@ -14472,7 +14520,7 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
         | some face, some live => cardFaceMatches filter { face with
             name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes,
             supertypes := live.supertypes, keywords := live.keywords,
-            power := live.power, cost := live.cost, color := live.color, defense := live.baseDefense }
+            power := live.power, cost := live.cost, color := live.color, extraColors := live.extraColors, defense := live.baseDefense }
         | _, _ => false
     let next := if matched then ifMatches else otherwise
     ({ discarded with pending := .run ctrl src fromArsenal env (next :: more) :: rest }, markRandomDiscards events)

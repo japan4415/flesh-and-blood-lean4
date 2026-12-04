@@ -34,6 +34,8 @@ structure LkiSnapshot where
   supertypes : List Supertype := []
   /-- Color of the card at its last known location, if any (CR 2.0). -/
   color : Option ColorStrip := none
+  /-- Colors independently gained by the object at its last known location. -/
+  extraColors : List ColorStrip := []
   /-- Effective power `{p}`, if any. -/
   power : Option Int := none
   /-- Effective defense `{d}`, if any. -/
@@ -80,6 +82,7 @@ def LkiSnapshot.ofFace (owner controller : PlayerId) (cardId : Option CardId)
     subtypes := face.subtypes
     supertypes := face.supertypes
     color := face.color
+    extraColors := face.extraColors
     power := face.power
     defense := face.defense
     keywords := face.keywords

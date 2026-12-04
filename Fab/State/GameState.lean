@@ -1154,12 +1154,22 @@ def withPublicFaceUpTalents (s : GameState) (id : ObjId) (face : CardFace) : Car
       if !face.faceUpTalents.isEmpty && s.hasPublicFace id then face.withFaceUpTalents.supertypes
       else face.supertypes }
 
+/-- Colors declared during the card play itself survive from the stack to the combat chain. -/
+def withDeclaredPlayColors (s : GameState) (id : ObjId) (face : CardFace) : CardFace :=
+  s.activeEffects.foldl (fun current effect =>
+    match effect.target, effect.op with
+    | .playTrackedCard card, .addPlayColor color =>
+      if card == id && !current.hasColor color then
+        { current with extraColors := insertUnique color current.extraColors }
+      else current
+    | _, _ => current) face
+
 /-- The rules-visible definition of a card or token, including supertype grants and the declared split. -/
 def cardDefOf? (s : GameState) (id : ObjId) : Option CardDef :=
   do
     let object ← s.obj? id
     let card ← s.declaredCardDefOf? id
-    let visible := fun face => s.withOwnedHeroClasses id
+    let visible := fun face => s.withDeclaredPlayColors id <| s.withOwnedHeroClasses id
       (s.withPublicFaceUpTalents id (s.withModularSubtype id (s.withOwnedBasePropertyLoss object face)))
     return { card with front := visible card.front, back := card.back.map visible }
 
@@ -1291,7 +1301,7 @@ def objectFace? (s : GameState) (id : ObjId) : Option CardFace := do
   let object ← s.obj? id
   let face ← s.copiableObjectFace? id
   let face := s.propertyStaticFace object face id
-  return s.withOwnedHeroClasses id
+  return s.withDeclaredPlayColors id <| s.withOwnedHeroClasses id
     (s.withPublicFaceUpTalents id (s.withModularSubtype id (s.withOwnedBasePropertyLoss object face)))
 
 /-- Whether one of this hero's living opponents has a card in their soul. -/
@@ -2402,6 +2412,27 @@ def isAttackDamageSource (s : GameState) (source : ObjId) : Bool :=
     (s.zone .combatChain).contains source &&
       s.combat.any (fun chain => chain.links.any (·.attack == some source))
 
+/-- Base power set by other live attacks controlled by the same player (CR 6.3.2g). -/
+def otherAttackBasePowerEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
+  if !s.isAttackDamageSource id then [] else
+  let source := match (s.obj? id).map Object.kind with
+    | some (.attackProxy source _) => source
+    | _ => id
+  let controller := ((s.obj? source).map fun obj =>
+    ((s.objectFace? source).map fun face => (evalCharacteristics s.activeEffects obj face source).controller)
+      |>.getD obj.controller).or ((s.obj? id).map (·.controller))
+  let attacks := (s.combat.toList.flatMap (·.links)).filterMap fun link =>
+    link.attack.filter fun source => source != id && (s.zone .combatChain).contains source &&
+      link.attackSource.all (s.zone .combatChain).contains
+  attacks.eraseDups.flatMap fun source =>
+    (s.installedStaticModifiers source).filterMap fun
+      | (owner, timestamp, .self_, .setOtherAttackBasePower power) =>
+        if controller == some owner then some ({
+          id := 0, source, controller := owner, target := .obj id
+          op := .setBasePower power, timestamp, duration := .whileSourceInArena } : ContinuousEffect)
+        else none
+      | _ => none
+
 /-- Whether this object is still a defender on an open chain link. -/
 def isSourceDefending (s : GameState) (id : ObjId) : Bool :=
   (s.zone .combatChain).contains id && s.combat.any fun chain =>
@@ -2929,7 +2960,8 @@ def attackKeywordDenied (s : GameState) (p : PlayerId) (keyword : KeywordInst) :
     effect.target == .player p && effect.op == .denyAttackKeyword keyword && !effect.waitsForNextTurn
 
 /-- Derive an object's characteristics before applying restrictions on its current attack. -/
-def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Option DerivedChars :=
+def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId)
+    (proxyEffects : List ContinuousEffect := []) : Option DerivedChars :=
   match s.obj? id, s.declaredCardDefOf? id with
   | some o, some c =>
     let face := match o.faceState with
@@ -2961,6 +2993,10 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Opti
         if !o.faceDown && o.kind.isCard &&
           ((s.zone .stack).contains id || ((activationArenaZones s).flatMap s.zone).contains id) then
           some effect else none
+      | .playerAttacks player, .cantGainAttackActionPower =>
+        if s.isAttackDamageSource id then
+          some { effect with target := .matching (ctrl := some player) }
+        else none
       | .attackingCards _ _, _ =>
         if s.isSourceAttacking id && o.kind.isCard then some effect else none
       | .attackDefenders attack filter, _ => do
@@ -2974,6 +3010,10 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Opti
           !(effect.duration == .thisActionPhase && s.phase == .actionPhase && s.active == some player)
         then none else some effect
       | _, _ => some effect) ++ classes ++ ownedEffects ++ s.arenaCombatEffects id
+    let projected := s.otherAttackBasePowerEffects id ++ proxyEffects
+    let effects := if projected.isEmpty then effects else
+      let nextId := effects.foldl (fun n effect => max n (effect.id + 1)) 0
+      effects ++ projected.zipIdx.map fun (effect, i) => { effect with id := nextId + i }
     let name (_ : Unit) := (evalCharacteristics effects o face id).name
     let materials := s.physicalMaterialEffects id o name
     let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects ++ materials) o face id

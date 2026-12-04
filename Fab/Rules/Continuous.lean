@@ -90,6 +90,8 @@ structure DerivedChars where
   names : List String := []
   /-- Effective color strip (Stage 3) (CR 2.8, 6.3.2c). -/
   color : Option ColorStrip := none
+  /-- Colors gained independently of the primary strip. -/
+  extraColors : List ColorStrip := []
   /-- Effective card types (Stage 4) (CR 2.10, 6.3.2d). -/
   types : List CardType := []
   /-- Effective card subtypes (Stage 4) (CR 2.12, 6.3.2d). -/
@@ -130,12 +132,17 @@ deriving DecidableEq, Repr
 def DerivedChars.allNames (chars : DerivedChars) : List String :=
   (if chars.names.isEmpty then [chars.name] else chars.names).filter (!·.isEmpty)
 
+/-- Whether these characteristics include the given color. -/
+def DerivedChars.hasColor (chars : DerivedChars) (color : ColorStrip) : Bool :=
+  chars.color == some color || chars.extraColors.contains color
+
 /-- Initialize `DerivedChars` from an object's base controller and active `CardFace` (CR 2.0). -/
 def DerivedChars.ofBase (o : Object) (face : CardFace) : DerivedChars :=
   { controller := o.controller
     name := face.name
     names := face.splitNames
     color := face.color
+    extraColors := face.extraColors
     types := face.types
     subtypes := face.subtypes
     supertypes := face.supertypes
@@ -167,6 +174,8 @@ inductive EffectOp where
   | addNames (names : List String)
   /-- Stage 3: change color strip (CR 6.3.2c). -/
   | setColor (c : Option ColorStrip)
+  /-- Stage 3: gain a color without replacing existing colors (CR 6.3.2c). -/
+  | addPlayColor (color : ColorStrip)
   /-- Remove a base property from cards owned by the player target before applying other grants. -/
   | loseOwnedBaseProperty (property : OwnedBaseProperty)
   /-- Stage 4: add card type `t` (CR 6.3.2d). -/
@@ -261,6 +270,8 @@ inductive EffectOp where
   | limitEachActionCardKind (maximum : Nat)
   /-- A player cannot pitch cards of this color while the restriction is active. -/
   | cantPitchColor (color : ColorStrip)
+  /-- The player cannot announce a card with this color. -/
+  | cantPlayColor (color : ColorStrip)
   /-- Restrict the player to card plays originating in arsenal. -/
   | onlyPlayFromArsenal
   /-- Require this supertype when the affected player announces a card play. -/
@@ -421,7 +432,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack | .waiveWeaponAttackBaseResources _ _ => .stage6Ability
   | .copyFace _ => .stage1Copy
   | .setController _ => .stage2Controller
-  | .setName _ | .addNames _ | .setColor _ | .loseOwnedBaseProperty .color | .loseOwnedNames => .stage3NameColorText
+  | .setName _ | .addNames _ | .setColor _ | .addPlayColor _ | .loseOwnedBaseProperty .color | .loseOwnedNames => .stage3NameColorText
   | .addType _ | .addSubtype _ | .setSubtypes _ => .stage4TypeSubtype
   | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _
   | .loseOwnedBaseProperty .classAndTalent => .stage5Supertype
@@ -432,7 +443,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _
   | .grantTappedAllyAttack _ _ _
   | .playedCardEntryCounter _
-  | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens
+  | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .cantPlayColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .replaceNextLifeGainWithLoss
   | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _ | .addToFirstDamageOfNextCard _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
@@ -456,14 +467,14 @@ def EffectOp.subStage : EffectOp → SubStage
   | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .cantGainAttackActionPower
   | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _ | .replaceNextLifeGainWithLoss
   | .cantGainOwnOrReactionPower | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
-  | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _
+  | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .cantPlayColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .requireDefenseAgainstController _ | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard | .returnBanishedWhenSourceLeaves
   | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens | .cantUntapUnless _ | .cantUntap | .skipHeroEndPhaseUntap => .restrict
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ | .setBaseIntellect _ => .set
   | .scaleBasePower _ _ | .halveBasePowerRoundedUp | .halveBaseDefenseRoundedUp | .mulPower _ | .divPower _ => .mulDiv
-  | .addNames _ | .addType _ | .addSubtype _ | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowOneBanishedPlay | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
+  | .addNames _ | .addPlayColor _ | .addType _ | .addSubtype _ | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowOneBanishedPlay | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
   | .addPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .addPowerWithKeyword _ _
   | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
   | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _
@@ -491,6 +502,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
       name := face.name
       names := face.splitNames
       color := face.color
+      extraColors := face.extraColors
       types := face.types
       subtypes := face.subtypes
       supertypes := face.supertypes
@@ -506,7 +518,9 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .setController p => { c with controller := p }
   | .setName n => { c with name := n, names := [] }
   | .addNames names => { c with names := (c.allNames ++ names).eraseDups }
-  | .setColor col => { c with color := col }
+  | .setColor col => { c with color := col, extraColors := [] }
+  | .addPlayColor col =>
+    if c.hasColor col then c else { c with extraColors := insertUnique col c.extraColors }
   | .addType t => { c with types := insertUnique t c.types }
   | .addSubtype st => { c with subtypes := insertUnique st c.subtypes }
   | .setSubtypes sts => { c with subtypes := sts }
@@ -520,7 +534,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .requireDefenseAgainstController _ | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
-  | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens
+  | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .cantPlayColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _ | .addToFirstDamageOfNextCard _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
   | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .denyPhysicalPreventionThisCombatChain | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero
@@ -641,6 +655,8 @@ inductive EffectTarget where
   | opposingAttacks (hero : PlayerId)
   /-- A live attacking card matching the filter by base power. -/
   | attackingCards (controller : Option PlayerId) (filter : CardFilter)
+  /-- Only attacks controlled by this player, including attack proxies. -/
+  | playerAttacks (player : PlayerId)
   /-- A numbered attack chosen by its subtypes at the time it attacked. -/
   | attackSubtypeOrdinal (ordinal : Nat) (subtypes : List Subtype)
   /-- Currently active attacks matching a card filter. -/
@@ -661,7 +677,7 @@ deriving DecidableEq, Repr
 def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bool :=
   let matchesCard (filter : CardFilter) (power : Option Int) := !filter.isWeaponAttack && cardFaceMatches filter {
     name := c.name, splitNames := c.names, types := c.types, subtypes := c.subtypes,
-    supertypes := c.supertypes, color := c.color, keywords := c.keywords,
+    supertypes := c.supertypes, color := c.color, extraColors := c.extraColors, keywords := c.keywords,
     cost := c.baseCost, power }
   match t with
   | .obj tid => tid == id
@@ -670,7 +686,7 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .player _ | .cardPlaysBy _ _ _ | .nextDefendingHeroPlay _ | .weaponAttacks _ | .nextAttackCard _ _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
   | .nextWeaponAttack _ | .nextPermanentAttack _ | .nextDefend _ | .nextDefendGroup _ _ | .nextMatchingDefender _ _ | .nextDefendObject _ | .allAttacks _ | .attacksTargetingHero _
   | .allFaceUpArsenalAttacks _ | .chainAttacks | .opposingAttacks _ | .nextHeroEndPhase _ _ | .nextAttackTargetingHeroClass _
-  | .attackDefenders _ _ | .nextAttackWithCost _ | .attackSubtypeOrdinal _ _ | .liveAttacks _ _ => false
+  | .attackDefenders _ _ | .nextAttackWithCost _ | .attackSubtypeOrdinal _ _ | .liveAttacks _ _ | .playerAttacks _ => false
   | .matchingCard controller filter | .matchingControlledCard controller filter =>
     c.controller == controller && matchesCard filter c.power
   | .matchingAllCards filter | .matchingDefenders filter => matchesCard filter c.power

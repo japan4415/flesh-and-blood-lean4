@@ -49,6 +49,10 @@ inductive DefendCriterion where
   | attackKeyword (keyword : KeywordInst)
   /-- The attack's effective power exceeds its base power. -/
   | attackAboveBasePower
+  /-- The defending attack is above base power and has every listed keyword. -/
+  | attackAboveBasePowerWithKeywords (keywords : List KeywordInst)
+  /-- The attacker controls this many attacks with power above base power. -/
+  | attackerControlsBoostedAttacks (minimum : Nat)
   /-- The attack's effective power is lower than its base power. -/
   | attackBelowBasePower
   /-- The opposing attack is from a hero, including attacks they make with a weapon. -/
@@ -518,6 +522,8 @@ inductive ExtraCost where
   | banishControlledPermanent (filter : CardFilter) (withoutCounter : CounterKind)
   /-- Destroy exactly X chosen matching permanents controlled by the payer. -/
   | destroyVariablePermanents (filter : CardFilter)
+  /-- Tap exactly X chosen untapped permanents controlled by the payer. -/
+  | tapVariablePermanents (filter : CardFilter)
   /-- Optionally destroy any number of controlled permanents matching any of the filters. -/
   | destroyAnyPermanents (filters : List PermanentCostFilter)
   /-- Remove counters from controlled objects instead of paying the printed resource cost. -/
@@ -1471,6 +1477,8 @@ inductive CardDestruction where
   | repeatAuraDestruction (costLimit : NumExpr) (repeatCost : CardFilter)
   /-- Choose up to one cost-bounded Aura and up to that many Aura tokens, then destroy them together. -/
   | chooseCostBoundedAuraAndTokens (limit : NumExpr) (selected : List ObjId := [])
+  /-- Destroy the still-legal Aura token targets declared for the current play. -/
+  | declaredAuraTokens
   /-- Each living hero chooses and destroys their own matching permanent in turn order. -/
   | eachHeroChooses (filter : CardFilter)
   /-- Each living hero chooses the required number of permanents, then destroy all selections. -/
@@ -2742,6 +2750,8 @@ inductive ContinuousMod where
   | modifyMatchingDefendersPower (filter : CardFilter) (delta : Int)
   /-- Change matching opposing cards' power while they are attacking or defending. -/
   | modifyOpposingCombatPower (filter : CardFilter) (delta : Int)
+  /-- While attacking, set the base power of the controller's other attacks. -/
+  | setOtherAttackBasePower (power : Int)
   /-- Static defense bonus that applies only while the affected card is defending (CR 7.3). -/
   | addDefenseWhileDefending (delta : Int)
   /-- Controlled equipment skips Temper and Battleworn for attacks at or below this power. -/
@@ -3402,6 +3412,8 @@ structure ModeSpec where
   label : Option String := none
   /-- Require or forbid another play of this color before this mode can be declared. -/
   otherPlayedColor : Option (ColorStrip × Bool) := none
+  /-- Add a color to the card when declaring this choice, before paying for the card. -/
+  addedPlayColor : Option ColorStrip := none
   /-- Target slots specific to this mode. -/
   targets : List TargetSpec := []
   /-- Resolution effect body for this mode. -/
@@ -3416,6 +3428,8 @@ inductive VariablePlayTargets where
   | controlled (filter : CardFilter)
   /-- Aura tokens and Auras with printed cost zero controlled by a separately declared hero. -/
   | zeroCostAurasOfTargetHero
+  /-- All face-up Aura tokens currently in the arena. -/
+  | auraTokens
 deriving DecidableEq, Repr
 
 /-- The instructions, declarations, and alternate payments of a printed ability. -/

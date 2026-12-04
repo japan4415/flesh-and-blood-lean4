@@ -29,7 +29,12 @@ def captureLki (s : GameState) (id : ObjId) (fallbackOwner : PlayerId) : LkiSnap
           o.minusDefenseCounters o.plusPowerCounters o.extraCounters
         match s.characteristics id with
         | none => snapshot
-        | some chars => { snapshot with name := chars.name, names := chars.names, color := chars.color }
+        | some chars =>
+          { snapshot with
+            name := chars.name
+            names := chars.names
+            color := chars.color
+            extraColors := chars.extraColors }
       | none =>
         { cardId := o.kind.cardId?, name := "", owner := o.owner, controller := o.controller,
           minusDefenseCounters := o.minusDefenseCounters,
