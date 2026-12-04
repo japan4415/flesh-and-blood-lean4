@@ -665,6 +665,7 @@ import FabTest.RosettaChoiceCards
 import FabTest.AttackThresholds
 import FabTest.ShieldBeaterAndRuneSnare
 import FabTest.BlessingOfThemis
+import FabTest.FarflightLongbow
 
 /-!
 # FabTest
