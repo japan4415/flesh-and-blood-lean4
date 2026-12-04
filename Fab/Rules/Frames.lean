@@ -5933,6 +5933,10 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
   | .opposingHero => spec.filter == .any && (activationHeroTarget? s id).any (· != p)
   | .heroWithRepeatedCardPlay =>
     spec.filter == .any && (activationHeroTarget? s id).any (heroRepeatedCardName s)
+  | .defendingHero attackedByHero =>
+    spec.filter == .any && (s.combat.bind CombatChain.activeLink?).any fun link =>
+      link.attacker == p && link.targetsHero && activationHeroTarget? s id == some link.defender &&
+        (!attackedByHero || !link.attackLki.subtypes.contains .ally)
   | .cardInZone .controller .banished => matchesBanishedAction s p spec.filter id
   | .cardInZone .controller .graveyard => matchesActivationGraveyardTarget s p spec id
   | .cardDefendingSource source => source.any (fun attack => matchingDefenderOnAttack s attack id spec.filter)
@@ -6111,7 +6115,7 @@ def activationResolution? (s : GameState) (p : PlayerId) (effect : EffectDef) (t
   | [spec], some id =>
     if spec.minCount != 1 || spec.maxCount != some 1 || !matchesActivationTarget s p spec id then none else
     let bound := match spec.kind with
-      | .hero | .opposingHero | .heroWithName _ | .heroWithRepeatedCardPlay =>
+      | .hero | .opposingHero | .heroWithName _ | .heroWithRepeatedCardPlay | .defendingHero _ =>
         (activationHeroTarget? s id).bind effect.body.bindHeroTarget
       | .livingCard _ =>
         (bindLivingCardTarget (some id) (activationHeroTarget? s id) effect.body).orElse
