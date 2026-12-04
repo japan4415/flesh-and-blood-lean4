@@ -215,6 +215,9 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     Int.ofNat (s.zone (.player target .soul)).length
   | .nonAttackCardsPlayedThisTurn p =>
     Int.ofNat (s.nonAttackActionsThisTurn.count (evalPlayerRef s ctrl p))
+  | .cardsPlayedWithSupertypeThisTurn tag =>
+    Int.ofNat (s.cardPlaysThisTurn.countP fun record =>
+      record.player == ctrl && record.supertypes.contains tag)
   | .banishedCount p =>
     let target := evalPlayerRef s ctrl p
     Int.ofNat (s.zone (.player target .banished)).length
@@ -12439,6 +12442,10 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .onNextHeroArcaneDamageCreate token :: more =>
     let registered := registerDelayedEffect s ctrl src (.nextHeroArcaneDamageThisTurn s.turn token) .nop
     ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
+  | .onNextArcaneDamageCreate token :: more =>
+    let registered := registerDelayedEffect s ctrl src (.nextArcaneDamageThisTurn s.turn)
+      (.prim (.createToken .controller token 1))
+    ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
   | .onNextTalentFusionThisTurn talent body :: more =>
     let registered := registerDelayedEffect s ctrl src (.nextTalentFusionThisTurn s.turn talent) body
     ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
@@ -12619,7 +12626,7 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     cases eff with
     | nop | seq _ | randomOne _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
-    | onCombatClose _ | onAttackActionHitsThisChain _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | onPlayerEndPhase _ _
+    | onCombatClose _ | onAttackActionHitsThisChain _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onNextArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
@@ -12670,7 +12677,7 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     cases eff with
     | nop | seq _ | randomOne _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
-    | onCombatClose _ | onAttackActionHitsThisChain _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | onPlayerEndPhase _ _
+    | onCombatClose _ | onAttackActionHitsThisChain _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onNextArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
@@ -12722,7 +12729,7 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     cases eff with
     | nop | seq _ | randomOne _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
-    | onCombatClose _ | onAttackActionHitsThisChain _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | onPlayerEndPhase _ _
+    | onCombatClose _ | onAttackActionHitsThisChain _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onNextArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
@@ -12775,7 +12782,7 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
     cases eff with
     | nop | seq _ | randomOne _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
-    | onCombatClose _ | onAttackActionHitsThisChain _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | onPlayerEndPhase _ _
+    | onCombatClose _ | onAttackActionHitsThisChain _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onNextArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>

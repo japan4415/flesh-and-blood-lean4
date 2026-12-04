@@ -491,7 +491,7 @@ private theorem payActivationSource_preserves {s paid : GameState}
   have before := payActivationTaps_preserves payment.tapTargets hwf hok hrb ht
   exact before.trans (payActivationSourceCosts_preserves before.wf before.ownerOk before.rollbackOk hs)
 
-set_option maxHeartbeats 1800000 in
+set_option maxHeartbeats 3500000 in
 private theorem finishPaidPlay_preserves_board {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame)
     (discarded : Option CardFace := none) (revealedHandCost : Bool := false) (discardEvents : List Event := [])
@@ -720,7 +720,9 @@ private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
     · subst s'
       exact hp.trans hi
     · subst s'
-      let candidates := paidActivationTriggers paid p (some payment.source) (s.objectFace? payment.source) ++
+      let info := paid.layerMeta.getD layerId.n { controller := p }
+      let pitch := some (payment.index, info.pitchedForPlay)
+      let candidates := paidActivationTriggers paid p (some payment.source) (s.objectFace? payment.source) pitch ++
         opposingAttackReactionTriggers paid p payment.isAttackReaction
       have queued := queueCardTriggers_preserves hp.wf hp.ownerOk hp.rollbackOk candidates
       exact hp.trans (queued.trans ⟨
@@ -1921,7 +1923,7 @@ private theorem runEffectWithTriggers_preserves {s : GameState}
     hClear.rollbackOk (ruleTriggerEventsForEffect s.phase events) (resolvingActionOrActivation s rest) (before := some s)
     (source := some (ctrl, src)) (drawFromActionCard := actionDraw))
 
-set_option maxHeartbeats 10500000 in
+set_option maxHeartbeats 20000000 in
 /-- One `microStep` preserves `WF`, `OwnerOk`, `RollbackOk`, `physIds`, and `config` (L2 + L4). -/
 theorem microStep_preserves {s s' : GameState} {es : List Event}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)

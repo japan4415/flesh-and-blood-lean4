@@ -448,6 +448,8 @@ inductive Trigger where
   | onCranked (ordinal : Nat)
   /-- A player finished paying one of this object's activated abilities. -/
   | onSelfActivateAbility
+  /-- This object paid for the indicated ability by pitching one or more matching cards. -/
+  | onSelfActivateAbilityMatchingPitch (abilityIndex : Nat) (filter : CardFilter)
   /-- A distinct Contract of this controller was completed (CR 8.5.39). -/
   | onContractCompleted
   /-- A player fulfilled a Contract to create Diseases for opposing heroes. -/
@@ -2302,6 +2304,8 @@ inductive Effect where
   | onNextTalentFusionThisTurn (talent : Talent) (heroEffect : Effect)
   /-- When the controller next deals arcane damage to a hero this turn, give that hero one token per damage. -/
   | onNextHeroArcaneDamageCreate (token : CardId)
+  /-- The next time the controller deals positive arcane damage this turn, they create one token. -/
+  | onNextArcaneDamageCreate (token : CardId)
   /-- Amp when a matching controlled aura leaves the arena during this turn. -/
   | ampOnAuraDepartureThisTurn (filter : CardFilter) (amount : Nat)
   /-- Resolve once when the controller next plays a matching card from banishment this turn. -/
@@ -3054,6 +3058,8 @@ structure EffectDef where
   resourceDiscountForObjectTarget : Option (CardFilter × Nat) := none
   /-- Reduce this ability's activation cost for each controlled link with the matching supertype. -/
   activationDiscountPerChainLink : Option (Supertype × Nat) := none
+  /-- Reduce this activation's resource cost once if the player controls a matching permanent. -/
+  activationDiscountForPermanent : Option (CardFilter × Nat) := none
   /-- Choose X before a public object target whose resource cost must equal the declared X. -/
   requiresExactXObjectCost : Bool := false
   /-- Additional non-asset or optional costs declared at play time. -/

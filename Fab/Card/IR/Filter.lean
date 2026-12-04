@@ -452,6 +452,8 @@ inductive NumExpr where
   | chargedForPlayCount (filter : CardFilter)
   /-- Number of non-attack action cards the indicated player paid to play this turn. -/
   | nonAttackCardsPlayedThisTurn (p : PlayerRef)
+  /-- Count the controller's card plays with this supertype at the time of play. -/
+  | cardsPlayedWithSupertypeThisTurn (supertype : Supertype)
   /-- Arcane damage dealt by the controller to a hero this turn. -/
   | arcaneDamageDealtTo (p : PlayerRef)
   /-- Total arcane damage the controller dealt to opposing heroes this turn. -/

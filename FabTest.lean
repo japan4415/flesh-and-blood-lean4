@@ -727,3 +727,4 @@ import FabTest.CycloneRoundhouse
 import FabTest.MachinationsOfDominion
 
 import FabTest.EarthsEmbrace
+import FabTest.RosettaStaves
