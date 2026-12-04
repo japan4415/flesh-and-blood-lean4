@@ -6053,6 +6053,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
   | some .sourceDefending => s.isSourceDefending source
   | some condition@(.playedCardTypeThisTurn _) => evalCondition s p source false condition
   | some .sourceInBanished => (s.zone (.player p .banished)).contains source
+  | some .sourceInGraveyard => (s.zone (.player p .graveyard)).contains source
   | some .attackedWithWeaponThisTurn => s.weaponAttackersThisTurn.contains p
   | some condition@(.attackedWithNameThisTurn _) => evalCondition s p source false condition
   | some (.rolledDieResult minimum maximum) => s.rolledDieResult p minimum maximum
@@ -6238,7 +6239,7 @@ def arenaAttackSubtype? : Effect → Option Subtype
 def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat)
     (target : Option ObjId) (secondTarget : Option ObjId := none) : Option ActivationPlan := do
   if opposingAnnouncementsProhibited s p then none else
-  let origin ← ((.player p .hand :: .player p .banished :: activationArenaZones s).find?
+  let origin ← ((.player p .hand :: .player p .banished :: .player p .graveyard :: activationArenaZones s).find?
     (fun z => (s.zone z).contains source))
   let fromHand := origin == .player p .hand
   let obj ← s.obj? source
@@ -6263,7 +6264,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         nativeExhausted && s.extraBowActivationsUsed.countP (fun (id, recorded, _) =>
           id == source && recorded == grant.id) < maximum
     let limit := if extraUse.isSome then none else nativeLimit
-    if (origin == .player p .banished) != (condition == some .sourceInBanished) then none else
+    if (origin == .player p .banished) != (condition == some .sourceInBanished) ||
+        (origin == .player p .graveyard) != (condition == some .sourceInGraveyard) then none else
     let isTap (entry : ExtraCostSpec) : Bool := match entry.cost with
       | .tapSource | .tapHero | .setPermanentTapped .. => true
       | _ => false
@@ -6483,7 +6485,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
 
 /-- The indexed abilities currently available to a player holding priority. -/
 def availableActivations (s : GameState) (p : PlayerId) : List (ObjId × Nat × Option ObjId × Option ObjId) :=
-  let sources := s.zone (.player p .hand) ++ s.zone (.player p .banished) ++ (activationArenaZones s).flatMap s.zone
+  let sources := s.zone (.player p .hand) ++ s.zone (.player p .banished) ++
+    s.zone (.player p .graveyard) ++ (activationArenaZones s).flatMap s.zone
   let candidates := sources.flatMap fun source =>
     (activationOptions s source).zipIdx.flatMap fun ((ability, _), index) =>
       match ability with
