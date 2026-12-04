@@ -674,8 +674,7 @@ def declaredAttackController? (s : GameState) (id : ObjId) : Option PlayerId :=
 /-- The live defenders of attacks matching the specified source characteristics. -/
 def combatDefenderChoices (s : GameState) (filter : CardFilter) : List ObjId :=
   ((s.combat.map (·.links)).getD []).flatMap fun link =>
-    if (link.attackSource.or link.attack).any (fun id =>
-        matchesPublicCombatCard s filter id (includeTokens := true)) then
+    if link.attack.any (fun id => matchesAttackOnChainOrQueue s id filter) then
       link.defending.filter (s.zone .combatChain).contains
     else []
 
@@ -1808,10 +1807,12 @@ def bindPublicCardRef (targets : List (Option ObjId)) (index : Nat) (instruction
 mutual
 
 /-- Bind the chosen public cards, skipping effects that depend on an invalid target (CR 1.8.9, 5.3.4b). -/
-def bindCombatCardTargets (targets : List (Option ObjId)) (attack : Bool) : Effect → Effect
+def bindCombatCardTargets (targets : List (Option ObjId)) (attackSlots : List Bool) : Effect → Effect
   | .grant (.obj (.slot index)) modifier duration =>
     bindPublicCardRef targets index fun ref =>
-      let target := match ref with | .declared id => if attack then .paidAttack id else .obj ref | _ => .obj ref
+      let target := match ref with
+        | .declared id => if attackSlots[index]?.getD false then .paidAttack id else .obj ref
+        | _ => .obj ref
       .grant target modifier duration
   | .prim (.moveCard (.slot index) zone position faceDown) =>
     bindPublicCardRef targets index fun ref => .prim (.moveCard ref zone position faceDown)
@@ -1837,22 +1838,22 @@ def bindCombatCardTargets (targets : List (Option ObjId)) (attack : Bool) : Effe
     bindPublicCardRef targets index fun ref => .prim (.removeWeaponCounter ref kind reward optional follow)
   | .prim (.addCounter (.slot index) counter amount) =>
     bindPublicCardRef targets index fun ref => .prim (.addCounter ref counter amount)
-  | .seq body => .seq (bindCombatCardTargetList targets attack body)
+  | .seq body => .seq (bindCombatCardTargetList targets attackSlots body)
   | .ifThen condition result otherwise =>
-    .ifThen condition (bindCombatCardTargets targets attack result) (bindCombatCardTargets targets attack otherwise)
+    .ifThen condition (bindCombatCardTargets targets attackSlots result) (bindCombatCardTargets targets attackSlots otherwise)
   | other => other
 
 /-- Bind the chosen cards to each modifier in the effect sequence. -/
-def bindCombatCardTargetList (targets : List (Option ObjId)) (attack : Bool) : EffectList → EffectList
+def bindCombatCardTargetList (targets : List (Option ObjId)) (attackSlots : List Bool) : EffectList → EffectList
   | .nil => .nil
   | .cons effect rest =>
-    .cons (bindCombatCardTargets targets attack effect) (bindCombatCardTargetList targets attack rest)
+    .cons (bindCombatCardTargets targets attackSlots effect) (bindCombatCardTargetList targets attackSlots rest)
 
 end
 
 /-- Bind a play or trigger with a single public object target. -/
 def bindCombatCardTarget (target : Option ObjId) (attack : Bool) : Effect → Effect :=
-  bindCombatCardTargets [target] attack
+  bindCombatCardTargets [target] [attack]
 
 /-- Bind one separately declared living target using its live legality at resolution. -/
 def playLivingTargetBinding (s : GameState) (info : LayerInfo) (spec : TargetSpec) (index : Nat) :
@@ -1897,7 +1898,7 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
       let validate (spec : TargetSpec) (target : Option ObjId) :=
         target.filter ((publicCardTargetChoices s info.controller spec).getD []).contains
       bindCombatCardTargets [validate first info.playObjectTarget, validate second info.secondPlayObjectTarget]
-        (first.kind == .attackOnChainOrQueue || second.kind == .attackOnChainOrQueue) effect
+        [first.kind == .attackOnChainOrQueue, second.kind == .attackOnChainOrQueue] effect
     else if let some target := info.playObjectTarget then
       let valid := (cardPlayObjectChoices s info.controller card info.modeIdx).any (·.contains target) &&
         (!card.front.playEffect.any (·.requiresExactXObjectCost) ||

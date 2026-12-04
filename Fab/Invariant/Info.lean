@@ -1073,13 +1073,8 @@ private theorem HiddenEquiv.triggerTargetChoices_eq {p : PlayerId} {s1 s2 : Game
       h.visibleZones .combatChain rfl, h.combat, hobj, hface, h.characteristics_eq]
   have hdefender : defendingTargetChoices s1 = defendingTargetChoices s2 := by
     funext filter
-    have hpublic (f : CardFilter) (id : ObjId) :
-        matchesPublicCombatCard s1 f id (includeTokens := true) =
-          matchesPublicCombatCard s2 f id (includeTokens := true) := by
-      simp only [matchesPublicCombatCard, GameState.obj?, h.objects, (h.cardDef_face id).2,
-        h.characteristics_eq] <;> rfl
     simp only [defendingTargetChoices, combatDefenderChoices, h.combat,
-      h.visibleZones .combatChain rfl, hpublic]
+      h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq]
   have hfreeze : freezablePermanents s1 = freezablePermanents s2 := by
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
@@ -1270,7 +1265,8 @@ private theorem HiddenEquiv.cardPlayObjectChoices_eq {viewer : PlayerId} {s1 s2 
   have hchoices : combatCardTargetCandidates s1 = combatCardTargetCandidates s2 := by
     funext kind
     cases kind <;> simp only [combatCardTargetCandidates, combatDefenderChoices, h.combat, hs,
-      h.visibleZones .combatChain rfl, hmatching, h.arenaContents_eq, h.characteristics_eq]
+      h.visibleZones .combatChain rfl, hmatching, h.arenaContents_eq, h.characteristics_eq,
+      h.matchesAttackOnChainOrQueue_eq]
   have hpermanentChoices (who : PlayerRef) (filter : CardFilter) :
       permanentDestructionChoices s1 (evalPlayerRef s1 p who) filter =
         permanentDestructionChoices s2 (evalPlayerRef s2 p who) filter := by
@@ -1574,7 +1570,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     simp only [matchesPublicCombatCard, hobjects, hfaces, h.characteristics_eq] <;> rfl
   have hattackDefenders (filter : CardFilter) :
       combatDefenderChoices s1 filter = combatDefenderChoices s2 filter := by
-    simp only [combatDefenderChoices, h.combat, hchain, hpublicMatch]
+    simp only [combatDefenderChoices, h.combat, hchain, h.matchesAttackOnChainOrQueue_eq]
   have hheroName : heroNamed s1 = heroNamed s2 := by
     funext hero name
     simp only [heroNamed, hheroZones, h.characteristics_eq]
