@@ -8573,6 +8573,19 @@ def startingGraveyardFrames (s : GameState) : List Frame :=
       moveFaceDown := true, viewedCards := some eligible }
     some (.chooseShuffleCards p 1 eligible [] false (some selection))
 
+/-- Collect only the active attack's triggers as its Reaction Step begins. -/
+def startOfOwnReactionStepTriggers (s : GameState) (attack : ObjId) : List (PendingTrigger × Bool) :=
+  let triggers : Option (List (PendingTrigger × Bool)) := do
+    let link ← s.combat.bind CombatChain.activeLink?
+    if link.attack != some attack then none else
+    let chars ← s.characteristics attack
+    if chars.abilitiesLost then none else
+    let printed : List Ability := ((s.objectFace? attack).map fun face => face.abilities).getD []
+    let abilities := printed ++ grantedAttackAbilities s attack
+    some (matchingCardTriggers s attack chars.controller link.playedFromArsenal abilities fun trigger cond =>
+      trigger == .onStartOfOwnReactionStep && cond.all (evalCondition s chars.controller attack link.playedFromArsenal))
+  triggers.getD []
+
 /-- Advance a single automatic work frame on top of `s.pending` (non-recursive: design.md §6.1). -/
 def microStep (s : GameState) : Option (GameState × List Event) :=
   match s.pending with
@@ -8917,9 +8930,11 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       some ({ queued with pending := .combatStep .close atkId :: rest }, events)
     else
       let cc' := s.combat.map fun cc => { cc with step := .reaction }
-      some ({ s with
-                combat := cc'
-                pending := .gameStateProcess :: .priority tp 0 :: .combatStep .damage atkId :: rest }, [])
+      let reaction := { s with combat := cc' }
+      let queued := queueCardTriggers reaction (startOfOwnReactionStepTriggers reaction atkId)
+      let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
+      some ({ queued with
+        pending := flush ++ (.gameStateProcess :: .priority tp 0 :: .combatStep .damage atkId :: rest) }, [])
   | .combatStep .damage atkId :: rest =>
     match s.combat.bind CombatChain.activeLink? with
     | some link =>

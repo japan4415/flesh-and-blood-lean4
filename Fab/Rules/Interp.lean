@@ -7091,6 +7091,27 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s, [], frames)
   | .concealPublicCards (.choose choice selected) =>
     (s, [], [publicConcealFrame s ctrl src env choice selected])
+  | .banishedCardEffect .randomDefenderFromEachLink =>
+    let links := ((s.combat.map (·.links)).getD []).reverse
+    let effects := links.map fun link => Effect.prim (.banishedCardEffect (.randomDefenderFromLink link.linkId))
+    (s, [], [.run ctrl src false env effects])
+  | .banishedCardEffect (.randomDefenderFromLink link selected) =>
+    let candidates := currentDefendingCards s (some link)
+    let cards := selected.toList.filter candidates.contains
+    let (moved, events) := banishManyObjs s ctrl false cards
+    let remove (entry : ChainLink) := if entry.linkId != link then entry else
+      cards.foldl (fun current id =>
+        if moved.locate id == some .combatChain then current
+        else current.removeDefender id ((s.objectFace? id).any (·.hasType .action))) entry
+    let combat := moved.combat.map fun chain => { chain with links := chain.links.map remove }
+    let next : List Frame := if selected.isSome then [] else
+      let outcomes := candidates.map fun id =>
+        Effect.prim (.banishedCardEffect (.randomDefenderFromLink link (some id)))
+      match outcomes with
+      | [] => []
+      | [only] => [.run ctrl src false env [only]]
+      | _ => [.chanceEffect ctrl src false env outcomes]
+    ({ moved with combat }, events, next)
   | .banishedCardEffect (.untilAuraLeaves target maximumCost) =>
     let targets := (evalObjRef src target).toList.filter fun id =>
       (s.locate src).any Zone.isArena && (temporaryBanishAuraChoices s ctrl maximumCost).contains id
@@ -9687,6 +9708,12 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       exact banishManyObjs_inv ctrl false ((s.zone (.player (evalPlayerRef s ctrl pref) .deck)).take 1) hwf hok
     | revealAttackForPowerLoss _ =>
       exact banishManyObjs_inv ctrl false (banishedPlayFromDeckCards s ctrl .attackAction .revealThroughMatch) hwf hok
+    | randomDefenderFromEachLink =>
+      exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | randomDefenderFromLink link selected =>
+      obtain ⟨hw, ho, hp, hc, hr⟩ := banishManyObjs_inv ctrl false
+        (selected.toList.filter (currentDefendingCards s (some link)).contains) hwf hok
+      exact ⟨GameState.WF.congr hw rfl rfl rfl rfl, GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
     | untilAuraLeaves target maximumCost =>
       obtain ⟨hw, ho, hp, hc, hr⟩ := banishManyObjs_inv ctrl false
         ((evalObjRef src target).toList.filter fun id =>
@@ -10996,6 +11023,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banishedCardEffect instruction =>
     cases instruction with
+    | randomDefenderFromEachLink => exact ⟨rfl, rfl, id⟩
+    | randomDefenderFromLink link selected =>
+      have h := banishManyObjs_ttr ctrl false
+        (selected.toList.filter (currentDefendingCards s (some link)).contains) s
+      exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
     | untilAuraLeaves target maximumCost =>
       have h := banishManyObjs_ttr ctrl false
         ((evalObjRef src target).toList.filter fun id =>

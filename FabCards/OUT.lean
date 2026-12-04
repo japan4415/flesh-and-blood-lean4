@@ -322,6 +322,12 @@ def OUT_166_Y : CardDef := { toxicity OUT_166_Y_meta 4 with status := .full }
 /-- Toxicity, blue. -/
 def OUT_167_B : CardDef := { toxicity OUT_167_B_meta 3 with status := .full }
 
+/-- Cyclone Roundhouse's Combo ability samples one defender from each link at reaction timing. -/
+def OUT_050_Y : CardDef :=
+  { WTR.draftCard OUT_050_Y_meta [
+      .triggered .onStartOfOwnReactionStep false none (some (.prevChainLinkNamed "Spinning Wheel Kick")) {
+        body := .prim (.banishedCardEffect .randomDefenderFromEachLink) }] with status := .full }
+
 /-- The previous Head Jab enables this attack's hero-hit effect. -/
 def headJabHit (base : CardDef) (effect : Effect) : CardDef :=
   WTR.draftCard base [.triggered .onHitHero false none (some (.prevChainLinkNamed "Head Jab")) { body := effect }]
@@ -1117,7 +1123,7 @@ def overrides : List CardDef := [OUT_000_Y, OUT_102_B, OUT_051_B, OUT_143_B, OUT
   OUT_195_R, OUT_196_Y, OUT_197_B,
   OUT_062_R, OUT_063_Y, OUT_064_B,
   OUT_049, OUT_068_R, OUT_069_Y, OUT_070_B,
-  OUT_052_R,
+  OUT_052_R, OUT_050_Y,
   OUT_005, OUT_007, OUT_009, OUT_101_R, OUT_106_Y,
   OUT_091, OUT_092, OUT_103_B, OUT_104_B, OUT_107_Y, OUT_108_Y,
   OUT_184_R, OUT_188_R, OUT_192_R, OUT_193_Y, OUT_194_B, OUT_225_R, OUT_226_Y, OUT_227_B,
