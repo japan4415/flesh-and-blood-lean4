@@ -754,3 +754,4 @@ import FabTest.GravenCall
 import FabTest.EvoMagneto
 import FabTest.JudgeJuryExecutioner
 import FabTest.CoerciveTendency
+import FabTest.EverfestMerchants

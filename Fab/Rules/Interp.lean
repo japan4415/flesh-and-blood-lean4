@@ -830,6 +830,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .controlledAuraDestroyedThisTurn =>
     s.destroyedCardsThisTurn.any fun (player, face) => player == ctrl && face.hasSubtype .aura
   | .createdObjectThisTurn card => s.objectsCreatedThisTurn.contains (ctrl, card)
+  | .objectCreationsAbove card previous => previous < s.objectsCreatedThisTurn.count (ctrl, card)
   | .controlledTokenThisTurn card => s.tokensControlledThisTurn.contains (ctrl, card)
   | .stoleGoldThisTurn => s.stoleGoldThisTurn.contains ctrl
   | .createdCardThisTurn => s.createdCardThisTurn ctrl
@@ -7110,11 +7111,34 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
                               nextTimestamp := loaded.nextTimestamp + 1 }
               else loaded
             (granted, events ++ [.moved top loadedId deck arsenal], [])
+  | .privateCardMove (.cycleOtherHeroes token) =>
+    let previous := s.objectsCreatedThisTurn.count (ctrl, token)
+    let order := (heroEffectOrder s (s.active.getD ctrl)).filter (· != ctrl)
+    let offers := order.map fun player => Effect.prim (.privateCardMove (.offerHandCycle player token))
+    let draw := Effect.prim (.draw .controller (.const 1))
+    let fallback := Effect.ifThen (.objectCreationsAbove token previous) .nop draw
+    (s, [], [.run ctrl src false env (offers ++ [fallback])])
+  | .privateCardMove (.offerHandCycle player token) =>
+    let hand := s.zone (.player player .hand)
+    let choice : DeckSearchChoice :=
+      { destination := .player player .deck, reveal := false, mayFail := true, moveFaceDown := true
+        shuffleAfter := false, searchesDeck := false, bottomSelection := some (.moveToBottom 1)
+        drawOnSelection := 1, drawSource := some (ctrl, src), tokenOnSelection := some (ctrl, src, ctrl, token) }
+    (s, [], if hand.isEmpty || !(livingPlayers s).contains player then [] else
+      [.chooseShuffleCards player 1 hand [] false (some choice)])
+  | .privateCardMove (.offerDrawForToken player token) =>
+    let chooser := evalPlayerRef s ctrl player
+    let previous := s.drewCardThisTurn.length
+    let yes := Effect.seqL [
+      .prim (.draw (.seated chooser) (.const 1)),
+      .prim (.createTokenAmount .controller token (.drawsSince previous)) ]
+    (s, [], [.chooseModal ctrl src false env [.nop, yes] (some chooser)])
   | .privateCardMove mode =>
     let arsenal := s.zone (.player ctrl .arsenal)
     let candidates := match mode with
       | .cycleHand => s.zone (.player ctrl .hand)
       | .cycleHandOrArsenal => s.zone (.player ctrl .hand) ++ arsenal
+      | .cycleOtherHeroes _ | .offerHandCycle _ _ | .offerDrawForToken _ _ => []
       | .cycleArsenal | .recoverArsenal => arsenal
     let recover := mode == .recoverArsenal
     let destination := if recover then ZoneKind.hand else .deck
@@ -7195,7 +7219,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         shuffleAfter := false, searchesDeck := false, moveFaceDown := true,
         bottomSelection := some (.moveToBottom 1),
         drawOnSelection := 1, drawRecipient := some target, drawSource := some (ctrl, src),
-        tokenOnSelection := some (src, target, token) }
+        tokenOnSelection := some (target, src, target, token) }
     (s, [], if cards.isEmpty then [] else [.chooseShuffleCards target 1 cards [] false (some choice)])
   | .putSelectedCardOnDeckBottom pref (.arsenal ownerChooses) =>
     let target := evalPlayerRef s ctrl pref
@@ -8313,7 +8337,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         let selection : DeckSearchChoice := {
           destination := .player ctrl .deck, reveal := false, mayFail := mayDecline,
           moveFaceDown := true, bottomSelection := some (.moveToBottom 1),
-          tokenOnSelection := reward.map (src, ctrl, ·), shuffleAfter := false, searchesDeck := false }
+          tokenOnSelection := reward.map (ctrl, src, ctrl, ·), shuffleAfter := false, searchesDeck := false }
         [.chooseShuffleCards ctrl 1 candidates [] false (some selection)]
       else
         match candidates with
@@ -8587,7 +8611,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         shuffleAfter := false, searchesDeck := false, moveFaceDown := true,
         viewedCards := some hand, bottomSelection := some (.moveToBottom 1),
         drawOnSelection := if token.isNone then 1 else 0, drawRecipient := some owner,
-        tokenOnSelection := token.map (src, owner, ·) }
+        tokenOnSelection := token.map (ctrl, src, owner, ·) }
     let frames := if candidates.isEmpty then
         if token.isNone && hand.isEmpty then [effectDrawFrame ctrl src owner 1] else acknowledgePrivateCards ctrl hand
       else [Frame.chooseShuffleCards ctrl 1 candidates [] false (some choice)]
@@ -9918,7 +9942,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       exact ⟨createTokens_wf _ _ _ hwf, createTokens_ownerOk _ _ _ hwf hok,
         createTokens_physIds _ _ _ hwf, hm.1, hm.2⟩
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | privateCardMove _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | privateCardMove mode =>
+    cases mode <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | equipWeaponTokens token limit =>
     let count := equippedWeaponTokenCount s ctrl token limit
     have hm := createTokens_meta ctrl token count s 0 .weapon
@@ -11537,7 +11562,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · have h := createTokens_ttr recipient token count s
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
     · exact ⟨rfl, rfl, id⟩
-  | privateCardMove _ | cycleHandOnDeckBottom _ => exact ⟨rfl, rfl, id⟩
+  | privateCardMove mode => cases mode <;> exact ⟨rfl, rfl, id⟩
+  | cycleHandOnDeckBottom _ => exact ⟨rfl, rfl, id⟩
   | equipWeaponTokens token limit =>
     have h := createTokens_ttr ctrl token (equippedWeaponTokenCount s ctrl token limit) s 0 .weapon
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩

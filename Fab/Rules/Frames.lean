@@ -3126,7 +3126,7 @@ def creationHistory (s : GameState) (events : List Event) :
     List PlayerId × List (PlayerId × CardId) × List PlayerId :=
   events.foldl (fun (auraActivity, tokens, auraCreations) event =>
     let record (creator : PlayerId) (card : CardId) :=
-      let seen := insertUnique (creator, card) tokens
+      let seen := (creator, card) :: tokens
       if (s.cards.find? card).any (fun c => c.front.hasSubtype .aura) then
         (insertUnique creator auraActivity, seen, creator :: auraCreations)
       else (auraActivity, seen, auraCreations)
@@ -7251,8 +7251,8 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
       | .moved id _ _ (.player _ .deck) => selected.contains id
       | _ => false
     if !moved then [] else
-      instruction.tokenOnSelection.toList.map fun (source, recipient, card) =>
-        Frame.run p source false [] [.prim (.createToken (.seated recipient) card 1)]
+      instruction.tokenOnSelection.toList.map fun (creator, source, recipient, card) =>
+        Frame.run creator source false [] [.prim (.createToken (.seated recipient) card 1)]
   let revealHand := (search.bind (·.revealHandChoice)).toList.map fun choice =>
     Frame.run choice.controller choice.source false [] [
       .prim (.finishHandReveal choice.owner selected.reverse choice.followUp) ]
