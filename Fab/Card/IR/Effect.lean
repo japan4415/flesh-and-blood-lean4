@@ -1535,6 +1535,11 @@ inductive PermanentControl where
   | takeAuraTokenUntilEnd (previous : PlayerRef) (chosen : Option ObjId := none)
   /-- Restore the previous controller of this borrowed permanent. -/
   | returnBorrowedPermanent (owner borrower : PlayerId) (target : ObjId)
+  /-- Choose and steal a permanent until this action phase ends, optionally untapping it first. -/
+  | stealUntilActionPhaseEnd (victim : PlayerRef) (filter : CardFilter)
+      (untapFirst : Bool) (chosen : Option ObjId := none)
+  /-- Restore an exact stolen object to its previous controller and equipment zone if appropriate. -/
+  | returnAfterActionPhase (owner borrower : PlayerId) (target : ObjId) (wasEquipped : Bool)
   /-- The effect controller chooses a matching permanent. -/
   | transfer (previous next : PlayerRef) (filter : CardFilter)
       (drawIfUnchanged : Bool) (chosen : Option ObjId)
@@ -1745,6 +1750,8 @@ inductive HeroGroupEffect where
   | gainLife (includeController : Bool)
   /-- Each hero chooses their permitted action category for their next turn. -/
   | chooseActionCategoryNextTurn
+  /-- Make the first opposing hero who draws in this action phase discard one card. -/
+  | discardOnNextOpposingDraw
   /-- The chosen hero loses the game. -/
   | defeatHero (player : PlayerRef)
   /-- Each controlled Dagger deals damage to this hero; destroy them after all damage. -/
@@ -2882,6 +2889,8 @@ inductive ContinuousMod where
   | cantUntapUnless (supertype : Supertype)
   /-- Prevent a specific object from untapping while the effect’s source remains in the arena. -/
   | cantUntap
+  /-- Hero abilities cannot create cards or tokens while this permanent is in the arena. -/
+  | forbidHeroCreation
   /-- Give the affected player's next successfully played card the given supertype. -/
   | nextPlayedCardSupertype (supertype : Supertype)
   /-- The next matching card enters the arena with an additional counter of this kind. -/

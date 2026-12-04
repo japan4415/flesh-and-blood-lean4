@@ -2573,6 +2573,10 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
       exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   · -- endPhaseStart
     rename_i tp rest _
+    split at h
+    swap
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+      exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
     let phaseState := { s with phase := .endPhase }
     have hphase : StepPreserves s phaseState := sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
     have hbd := applyBloodDebt_inv hphase.wf hphase.ownerOk tp
@@ -4003,7 +4007,7 @@ theorem microStep_isSome {s : GameState} {f : Frame} {rest : List Frame}
     cases n
     · rfl
     · dsimp only; split <;> rfl
-  | endPhaseStart _ => rfl
+  | endPhaseStart _ => dsimp only; split <;> rfl
   | endPhaseArsenal _ => rfl
   | returnPitch _ => dsimp only; split <;> rfl
   | endTurnCleanup _ => rfl

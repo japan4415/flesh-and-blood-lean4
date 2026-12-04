@@ -1298,8 +1298,47 @@ def SEA_260_R : CardDef :=
         { arcaneDamage := some (.inl (.slot 0), 2) } { color := some .yellow }) } ]
     with status := .full }
 
+/-- Each Jack optionally banishes Nimblism to strengthen its own attack and grant Go Again. -/
+def jackPirate (base : CardDef) (filter : CardFilter) (untapFirst : Bool) : CardDef :=
+  let reward := Effect.seqL [
+    .grant .self_ (.addPower (.const 1)) .thisChainLink,
+    .grant .self_ (.grantKeyword .goAgain) .thisChainLink ]
+  WTR.draftCard base [
+    .triggered .onAttack false none none {
+      body := .banishChosen .controller .graveyard true .any reward .nop { nameIn := ["Nimblism"] } },
+    .triggered .onHitHero false none none {
+      body := .prim (.permanentControl (.stealUntilActionPhaseEnd .defendingHero filter untapFirst)) } ]
+
+/-- Jack Be Nimble takes an opposing Item until the action phase ends. -/
+def SEA_201_R : CardDef :=
+  { jackPirate SEA_201_R_meta { subtypes := [.item] } false with status := .full }
+
+/-- Jack Be Quick untaps and takes an opposing Ally until the action phase ends. -/
+def SEA_202_R : CardDef :=
+  { jackPirate SEA_202_R_meta { subtypes := [.ally] } true with status := .full }
+
+/-- Preach Modesty limits creation by hero abilities while its controller spends its balance counter. -/
+def SEA_252_R : CardDef :=
+  let balance := CounterKind.named "balance"
+  let destroy := Effect.prim (.destroy .self_)
+  let spend := Effect.prim (.removeCounter .self_ balance (.const 1))
+  let card := WTR.draftCard SEA_252_R_meta [
+    .triggered .onStartOfActionPhase false none none {
+      body := .ifThen (.sourceCounterLt balance 1) destroy (.chooseOneL [spend, destroy]) },
+    .static_ none .self_ .forbidHeroCreation ]
+  { card with front := { card.front with entryCounters := [(balance, 1)] }, status := .full }
+
+/-- Anka can attack or force a discard the next time an opposing hero draws this action phase. -/
+def SEA_262_Y : CardDef :=
+  let watery : CardFilter := { keywords := [.wateryGrave] }
+  { WTR.draftCard SEA_262_Y_meta [
+    pirateAttack 1,
+    .activated .instant false {} [{ cost := .tapSource }, { cost := .discardChoice watery 1 }]
+      none false { body := .prim (.heroGroup .discardOnNextOpposingDraw) } ]
+    with status := .full }
+
 /-- Supported High Seas and Armory Deck behavior overrides. -/
-def overrides : List CardDef := [SEA_209_B, SEA_253_R, SEA_256_R, SEA_260_R, SEA_251_B, SEA_254_R, AGB_027_B, AGB_028_B, SEA_211_B,
+def overrides : List CardDef := [SEA_201_R, SEA_202_R, SEA_252_R, SEA_262_Y, SEA_209_B, SEA_253_R, SEA_256_R, SEA_260_R, SEA_251_B, SEA_254_R, AGB_027_B, AGB_028_B, SEA_211_B,
   AGB_004,
   SEA_247, SEA_144_B, SEA_151_Y, SEA_155_R, SEA_156_R, SEA_157_R, SEA_158_R,
   SEA_172_R, SEA_173_R, SEA_174_Y, SEA_175_B,

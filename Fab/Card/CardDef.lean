@@ -340,6 +340,10 @@ def CardDef.isTwoHanded (c : CardDef) : Bool :=
 def CardDef.isOffHand (c : CardDef) : Bool :=
   c.isEquipment && c.front.hasSubtype .offHand
 
+/-- Whether a Perched Off-Hand companion can occupy a weapon zone (CR 8.3). -/
+def CardDef.isPerchedOffHand (c : CardDef) : Bool :=
+  c.front.hasType .companion && c.front.hasSubtype .offHand && c.front.keywords.contains .perched
+
 /-- Whether a card is a quiver that can occupy a weapon zone (CR 8.2.15). -/
 def CardDef.isQuiver (c : CardDef) : Bool :=
   c.isEquipment && c.front.hasSubtype .quiver
@@ -353,7 +357,7 @@ def CardFace.weaponZoneCapacity (face : CardFace) : Nat :=
 /-- Check the hand requirements of cards sharing the hero's weapon zones (CR 8.2.1, 8.2.2, 8.2.15). -/
 def weaponZoneCardsFit (cards : List CardDef) (capacity : Nat := 2) : Bool :=
   cards.length ≤ capacity &&
-    cards.all (fun c => c.isOneHanded || c.isTwoHanded || c.isOffHand || c.isQuiver) &&
+    cards.all (fun c => c.isOneHanded || c.isTwoHanded || c.isOffHand || c.isQuiver || c.isPerchedOffHand) &&
     cards.countP CardDef.isQuiver ≤ 1 &&
     (cards.find? CardDef.isTwoHanded).all (fun weapon =>
       2 ≤ capacity && (cards.length == 1 || (weapon.front.hasSubtype .bow && cards.countP CardDef.isQuiver == 1)))

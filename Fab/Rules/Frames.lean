@@ -3844,6 +3844,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .prim (.transferPermanent (bind previous) (bind next) filter draw chosen)
   | .prim (.permanentControl (.takeAuraTokenUntilEnd .defendingHero chosen)) =>
     .prim (.permanentControl (.takeAuraTokenUntilEnd (.seated p) chosen))
+  | .prim (.permanentControl (.stealUntilActionPhaseEnd .defendingHero filter untap chosen)) =>
+    .prim (.permanentControl (.stealUntilActionPhaseEnd (.seated p) filter untap chosen))
   | .prim (.permanentControl (.stealGold .defendingHero fallback chosen damage)) =>
     .prim (.permanentControl (.stealGold (.seated p) fallback chosen damage))
   | .prim (.permanentControl (.demandGold .defendingHero damage remaining chosen)) =>
@@ -4380,6 +4382,22 @@ def differentEvoTransformationTriggers (before after : GameState) (material host
   (after.characteristics host).toList.flatMap (collect before material) ++
     (before.characteristics material).toList.flatMap (collect after host)
 
+/-- The first matching hero in an atomic draw batch consumes each independent delayed watcher. -/
+def opposingActionPhaseDrawTriggers (s : GameState) (events : List Event) :
+    List (Nat × PendingTrigger) :=
+  if s.phase != .actionPhase then [] else
+  s.delayedTriggers.filterMap fun trigger => do
+    let .nextOpposingActionPhaseDraw turn := trigger.watch | none
+    if turn != s.turn then none else
+    let player ← events.findSome? fun
+      | .drawn recipient _ => if recipient != trigger.controller then some recipient else none
+      | _ => none
+    let effect ← trigger.effect.bindHeroTarget player
+    some (trigger.id, {
+      id := 0, source := trigger.source, controller := trigger.controller,
+      sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
+      effect })
+
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
     (fromActionOrActivation : Bool := false) (before : Option GameState := none)
@@ -4465,7 +4483,12 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | _ => []
   let observed := consumeSuppressedTriggerUses observed suppressed (events.flatMap hitTriggers)
   let reveals := compoundRevealTriggers prior events
-  let draws := compoundDrawTriggers prior events drawFromActionCard
+  let delayedDraws := opposingActionPhaseDrawTriggers prior events
+  let consumed := delayedDraws.map Prod.fst
+  let observed := { observed with
+    delayedTriggers := observed.delayedTriggers.filter (fun trigger => !consumed.contains trigger.id) }
+  let draws := compoundDrawTriggers prior events drawFromActionCard ++
+    delayedDraws.map (fun (_, trigger) => (trigger, false))
   let firstDamage := source.toList.flatMap fun (player, _) => firstDamageDealtTriggers prior s player events
   let arsenalFaceUp (owner : PlayerId) (id : ObjId) (placed : Bool) :=
     if (s.obj? id).any (!·.faceDown) && (s.characteristics id).any (!·.abilitiesLost) then
@@ -10428,8 +10451,15 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     | [] =>
       some ({ s with pending := rest }, [])
   | .endPhaseStart tp :: rest =>
-    let debt := applyBloodDebt { s with phase := .endPhase } tp
-    some (beginEndPhase debt.1 tp rest debt.2, debt.2)
+    let (returning, waiting) := s.delayedTriggers.partition (·.watch == .finishActionPhaseControl)
+    if returning.isEmpty then
+      let phaseState := { s with phase := .endPhase }
+      let debt := applyBloodDebt phaseState tp
+      some (beginEndPhase debt.1 tp rest debt.2, debt.2)
+    else
+      let returns := returning.reverse.map fun trigger =>
+        Frame.run trigger.controller trigger.source false [] [trigger.effect]
+      some ({ s with delayedTriggers := waiting, pending := returns ++ (.endPhaseStart tp :: rest) }, [])
   | .endPhaseArsenal tp :: rest =>
     let next :=
       if s.hasArsenalSpace tp && !(s.zone (.player tp .hand)).isEmpty then
@@ -10476,6 +10506,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         | .boostThisTurn turn | .nextAttackActionHitThisTurn turn | .suppressNextAttackActionHitThisTurn turn
         | .attackHitThisTurn turn _
         | .heroDamageThisTurn _ turn | .weaponAttackThisTurn turn _ _ | .attackMarkedHeroThisTurn turn _
+        | .nextOpposingActionPhaseDraw turn
         | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _ | .matchingCardThisTurn turn _
         | .nextInstantCardThisLink turn _ _
         | .nextTalentFusionThisTurn turn _ | .nextHeroArcaneDamageThisTurn turn _

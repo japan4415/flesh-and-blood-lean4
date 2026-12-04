@@ -141,6 +141,10 @@ inductive DelayedTriggerWatch where
   | playerEndPhase (player : PlayerId)
   /-- Complete a control return after the turn's other end-phase procedures. -/
   | finishTurnControl
+  /-- Complete an object’s control return before the action phase ends. -/
+  | finishActionPhaseControl
+  /-- Observe the first opposing draw event in the current action phase. -/
+  | nextOpposingActionPhaseDraw (turn : Nat)
   /-- Trigger only at this player's next start phase, even when scheduled during a start phase. -/
   | nextPlayerStartPhase (player : PlayerId) (afterTurn : Nat)
   /-- Trigger once during the next combat-chain Close Step (CR 6.6.3a, 7.7.3). -/

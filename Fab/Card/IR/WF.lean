@@ -156,7 +156,9 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     selected.isEmpty && limit.wfBool numSlots env hasX && sharpenReward.all (·.wfBool numSlots env)
   | .permanentControl selection =>
     match selection with
-    | .gainLowCostItem _ _ | .returnBorrowedPermanent _ _ _ => false
+    | .gainLowCostItem _ _ | .returnBorrowedPermanent _ _ _
+    | .returnAfterActionPhase _ _ _ _ => false
+    | .stealUntilActionPhaseEnd victim _ _ chosen => victim.wfBool numSlots && chosen.isNone
     | .takeAuraTokenUntilEnd previous chosen => previous.wfBool numSlots && chosen.isNone
     | .transfer previous next _ _ chosen =>
       previous.wfBool numSlots && next.wfBool numSlots && chosen.isNone
@@ -612,7 +614,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .nextCardAsInstant _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _
   | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
   | .nextWagerPower amount _ _ | .wagerTokenBonus amount => decide (0 < amount)
-  | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .cantUntap
+  | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .cantUntap | .forbidHeroCreation
   | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .playArsenalAsInstantOffTurn _ => true
   | .weaponZoneCapacity _ | .ownedCardPowerOutsideCombat _ _ | .enterArenaInsteadOfSoul | .goldToRepeatFirstFailedClash
   | .forbidDefenseReactionsFrom _ | .nextPlayedCardSupertype _ | .playedCardEntryCounter _

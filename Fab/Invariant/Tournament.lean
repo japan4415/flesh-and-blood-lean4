@@ -1971,6 +1971,10 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
       exact timeLimitBounded_of_eq hb rfl rfl id
   · -- endPhaseStart
     rename_i tp rest _
+    split at h
+    swap
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+      exact timeLimitBounded_of_eq hb rfl rfl id
     let debt := applyBloodDebt { s with phase := .endPhase } tp
     let ending := beginEndPhase debt.1 tp rest debt.2
     have hstate : s' = ending := congrArg Prod.fst (Option.some.inj h).symm

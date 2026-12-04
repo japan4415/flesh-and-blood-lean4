@@ -160,4 +160,103 @@ private def heraldOfSekem (leaves : Bool) : Option Bool := do
 #guard heraldOfSekem false == some true
 #guard heraldOfSekem true == some true
 
+private def jackPirate (quick : Bool) : Option Bool := do
+  let jack := if quick then SEA.SEA_202_R else SEA.SEA_201_R
+  let nimblism := WTR.WTR_219_Y
+  let prize : CardDef := { fixtureAura with front := { fixtureAura.front with
+    subtypes := [if quick then .ally else .item], life := if quick then some 3 else none,
+    power := if quick then some 2 else none } }
+  let (s, target) ← placeCard (setup [jack, nimblism, prize]) opponent .permanent prize
+  let prepared := updateSingleObject s target (fun object => { object with tapped := true })
+  let (s, payment) ← placeCard prepared payer .graveyard nimblism
+  let (s, source) ← placeInHand s payer jack
+  let actions := [act (.playCard source)] ++ (if quick then [act (.pickHeroTarget opponent)] else []) ++ passBoth
+  let attacking ← runActions s actions
+  let offered ← resolveSingleTrigger attacking
+  let paid ← runActions offered [act (.pickShuffleCard (some payment)), act (.pickShuffleCard none)]
+  let link ← paid.combat.bind CombatChain.activeLink?
+  let defending ← runActions paid passBoth
+  let hit ← runActions defending (act .defendDone opponent :: passBoth ++ passBoth)
+  let stolen ← resolveSingleTrigger hit
+  let (returned, _) ← (advance 64 { stolen with pending := [.endPhaseStart payer] } []).toOption
+  return jack.wfBool && linkAttackPower paid link == 4 && link.grantedKeywords.contains .goAgain &&
+    (paid.zone (.player payer .banished)).length == 1 &&
+    stolen.locate target == some (.player payer .permanent) &&
+    (stolen.obj? target).any (fun object => object.owner == opponent && object.tapped == !quick) &&
+    returned.locate target == some (.player opponent .permanent) && returned.phase == .endPhase
+
+private def perchedJack (free : Bool) : Option Bool := do
+  let parrot := SEA.Meta.SEA_124_meta
+  let sword := WTR.WTR_115
+  let (s, id) ← placeCard (setup [parrot, sword]) opponent .weapon parrot
+  let tapped := updateSingleObject s id (fun object => { object with tapped := true })
+  let s ← if free then some tapped else (placeCard tapped payer .weapon sword).map Prod.fst
+  let take := Effect.prim (.permanentControl (.stealUntilActionPhaseEnd (.seated opponent)
+    { subtypes := [.ally] } true))
+  let (taken, _) ← run s payer id [take]
+  let (retired, _) ← (advance 64 { taken with pending := [.endPhaseStart payer] } []).toOption
+  return taken.locate id == some (.player (if free then payer else opponent) .weapon) &&
+    (taken.obj? id).any (fun obj => obj.owner == opponent && !obj.tapped) &&
+    retired.locate id == some (.player opponent .weapon)
+
+private def preachModesty : Option Bool := do
+  let card := SEA.SEA_252_R
+  let gold := DYN.DYN_243
+  let make := Effect.seqL [
+    .prim (.createToken .controller gold.id 1),
+    .prim (.createCard .controller blue.id (.const 1) .hand) ]
+  let brewer := hero "Sea Creation Hero" false
+  let brewer := { brewer with front := { brewer.front with abilities :=
+    [.activated .instant false {} [] none false { body := make }] } }
+  let (s, preacher) ← placeInHand (setup [card, gold, brewer, blue]) payer card
+  let (s, activeHero) ← placeCard s payer .hero brewer
+  let played ← runActions s (act (.playCard preacher) :: passBoth)
+  let deity ← runActions played (act (.activateAbility activeHero 0) :: passBoth)
+  let aura ← (deity.zone (.player payer .permanent)).head?
+  let (independent, _) ← run deity payer aura [make]
+  let (start, _) ← (advance 64 { deity with pending := [.actionPhaseStart payer] } []).toOption
+  let upkeep ← resolveSingleTrigger start
+  let paid ← runActions upkeep [act (.pickMode 0)]
+  let (next, _) ← (advance 64 { paid with pending := [.actionPhaseStart payer] } []).toOption
+  let ended ← resolveSingleTrigger next
+  let allowed ← runActions ended (act (.activateAbility activeHero 0) :: passBoth)
+  return card.wfBool && (deity.obj? aura).any (fun object => object.counterCount (.named "balance") == 1) &&
+    (deity.zone (.player payer .hand)).isEmpty && (deity.zone (.player payer .permanent)) == [aura] &&
+    (independent.zone (.player payer .hand)).length == 1 && (independent.zone (.player payer .permanent)).length == 2 &&
+    (paid.obj? aura).any (fun object => object.counterCount (.named "balance") == 0) &&
+    (ended.obj? aura).isNone && (allowed.zone (.player payer .permanent)).length == 1 &&
+    (allowed.zone (.player payer .hand)).length == 1
+
+private def anka : Option Bool := do
+  let card := SEA.SEA_262_Y
+  let watery := SEA.SEA_051_Y
+  let (s, source) ← placeCard (setup [card, watery, yellow, blue]) payer .permanent card
+  let (s, payment) ← placeInHand s payer watery
+  let (s, rejected) ← placeInHand s payer blue
+  let (s, _) ← placeCard s payer .deck blue
+  let (s, _) ← placeCard s opponent .deck yellow
+  let (s, _) ← placeCard s opponent .deck blue
+  let choosing ← runActions s [act (.activateAbility source 1)]
+  let pay := fun id => act (.pickShuffleCard (some id))
+  let enabled ← runActions choosing ([pay payment, act (.pickShuffleCard none)] ++ passBoth)
+  let (friendlyDraw, _) ← run enabled payer source [.prim (.draw .controller (.const 1))]
+  let (opposingDraw, _) ← run friendlyDraw opponent source [.prim (.draw .controller (.const 2))]
+  let (triggered, _) ← (advance 64 { opposingDraw with pending := [.flushTriggers, .priority payer 0] } []).toOption
+  let looking ← resolveSingleTrigger triggered
+  let discard ← (looking.zone (.player opponent .hand)).head?
+  let ended ← runActions looking [act (.pickDiscardCard discard) opponent]
+  return card.wfBool && !(legalActions choosing).contains (pay rejected) &&
+    (enabled.obj? source).any (·.tapped) && enabled.delayedTriggers.length == 1 &&
+    (enabled.zone (.player payer .graveyard)).length == 1 && friendlyDraw.delayedTriggers.length == 1 &&
+    friendlyDraw.pendingTriggers.isEmpty && opposingDraw.pendingTriggers.length == 1 &&
+    opposingDraw.delayedTriggers.isEmpty && (opposingDraw.zone (.player opponent .hand)).length == 2 &&
+    (ended.zone (.player opponent .hand)).length == 1
+
+#guard jackPirate false == some true
+#guard jackPirate true == some true
+#guard perchedJack true == some true
+#guard perchedJack false == some true
+#guard preachModesty == some true
+#guard anka == some true
+
 end FabTest.SeaRemainingCardEffects

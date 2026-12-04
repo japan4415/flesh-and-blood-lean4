@@ -3769,12 +3769,33 @@ def finishTokenEntry (s : GameState) (src : ObjId) (creator recipient : PlayerId
   let binding := (List.range created).flatMap fun index => bindEntrant after recipient ⟨s.nextId + index⟩
   (after, events, binding ++ frames ++ counters ++ goAgain)
 
+/-- Identify a hero ability by the source recorded on its resolving layer. -/
+def heroAbilitySource (s : GameState) (source : ObjId) : Bool :=
+  let resolving := s.pending.findSome? fun
+    | .finishResolve id => some id
+    | _ => none
+  resolving.any fun id =>
+    match (s.obj? id).map Object.kind with
+    | some (.layer original (some lki) _ _) =>
+      (original == source || id == source) && (lki.types.contains .hero || lki.types.contains .demiHero)
+    | _ => false
+
+/-- Check card and token creation restrictions against the source of the resolving ability. -/
+def heroCreationForbidden (s : GameState) (source : ObjId) : Bool :=
+  heroAbilitySource s source && s.hasArenaStaticModifier (· == .forbidHeroCreation)
+
+/-- Apply all applicable creation modifiers to one token batch. -/
+def sourceTokenCreationCount (s : GameState) (source : ObjId) (recipient creator : PlayerId)
+    (token : CardId) (requested : Nat) : Nat :=
+  if heroCreationForbidden s source then 0
+  else tokenCreationCount s recipient token requested (some creator)
+
 /-- Apply creation restrictions and obtain any Crank choices before entering (CR 8.3.29, 8.5.2). -/
 def createTokenBatch (s : GameState) (src : ObjId) (creator recipient : PlayerId) (token : CardId)
     (requested : Nat) (entryCounters : List (CounterKind × Nat) := [])
     (reward : Option TokenCounterReward := none) (goAgainThreshold : Option Nat := none) :
     GameState × List Event × List Frame :=
-  let count := tokenCreationCount s recipient token requested (some creator)
+  let count := sourceTokenCreationCount s src recipient creator token requested
   if count == 0 || !tokenCanCrank s recipient token entryCounters then
     finishTokenEntry s src creator recipient token count 0 entryCounters reward goAgainThreshold
   else
@@ -4314,6 +4335,17 @@ def returningEquipmentZone? (s : GameState) (p : PlayerId) (source : ObjId) : Op
       let hands := Zone.player p .weapon
       if card.isEquipment && s.canEquipInWeaponZone p card then some hands
       else none
+
+/-- Find the slot used when gaining or returning an equipped permanent. -/
+def permanentControlDestination (s : GameState) (receiving : PlayerId) (id : ObjId)
+    (instruction : PermanentControl) : Zone :=
+  let equipped := match instruction with
+    | .stealUntilActionPhaseEnd .. =>
+      (s.locate id).any fun | .player _ .weapon => true | _ => false
+    | .returnAfterActionPhase _ _ _ wasEquipped => wasEquipped
+    | _ => false
+  .player receiving (if equipped && (s.cardDefOf? id).any (s.canEquipInWeaponZone receiving)
+    then .weapon else .permanent)
 
 /-- Compile the selected prize into ordinary effects for its winning player. -/
 def wagerPrizeEffect (s : GameState) (winner other : PlayerId) : WagerPrize → Effect
@@ -5961,6 +5993,34 @@ def preparePermanentControl (s : GameState) (ctrl : PlayerId) (src : ObjId)
       .proceed []
     else if (s.zone .stack).contains id then .changeStack giving ctrl id
     else .change giving ctrl id false [] []
+  | .stealUntilActionPhaseEnd victim filter untapFirst chosen =>
+    let giving := evalPlayerRef s ctrl victim
+    let eligible := if giving == ctrl || !(livingPlayers s).contains ctrl then [] else
+      (permanentDestructionChoices s giving filter).filter fun id =>
+        (s.locate id).any fun
+          | .player _ .permanent | .player _ .weapon => true
+          | _ => false
+    let equippedCanTransfer (id : ObjId) :=
+      (s.locate id).any fun zone =>
+        match zone with
+        | .player _ .weapon => (s.cardDefOf? id).any (s.canEquipInWeaponZone ctrl)
+        | .player _ .permanent => true
+        | _ => false
+    match chosen with
+    | some id => select giving ctrl (eligible.filter equippedCanTransfer) id [] [] true
+    | none =>
+      let choices := eligible.map fun id =>
+        let changes := if untapFirst then [Effect.prim (.tapCards (.selected (.declared id) false))] else []
+        Effect.seqL (changes ++ [effect (.stealUntilActionPhaseEnd (.seated giving) filter untapFirst (some id))])
+      match choices with
+      | [] => .proceed []
+      | [one] => .proceed [run [one]]
+      | _ => modes choices
+  | .returnAfterActionPhase previous borrower id _ =>
+    if previous != borrower && (livingPlayers s).contains previous &&
+        (permanentDestructionChoices s borrower .any).contains id then
+      .change borrower previous id false [] []
+    else .proceed []
   | .takeAuraTokenUntilEnd previous chosen =>
     let giving := evalPlayerRef s ctrl previous
     let candidates := transferCandidates s giving ctrl { types := [.token], subtypes := [.aura] }
@@ -7224,7 +7284,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       else []
     (next, events, follow)
   | .createCard pref card count destination =>
-    if (s.cards.find? card).any CardDef.isDeckCardType then
+    if !heroCreationForbidden s src && (s.cards.find? card).any CardDef.isDeckCardType then
       let recipient := evalPlayerRef s ctrl pref
       let copies := clampNonNeg (evalNumExpr s ctrl env count (some src))
       let (ready, copies) := adjustEphemeralCreation s ctrl card copies
@@ -7547,6 +7607,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s, [], frames)
   | .heroGroup (.draw includeController) =>
     (s, [], (heroEffectOrder s ctrl includeController).map fun player => effectDrawFrame ctrl src player 1)
+  | .heroGroup .discardOnNextOpposingDraw =>
+    let reward := Effect.prim (.discardChoice (.ownerOfSlot 0) .any (.const 1))
+    let watched := if s.phase == .actionPhase then
+      registerDelayedEffect s ctrl src (.nextOpposingActionPhaseDraw s.turn) reward
+    else s
+    (watched, [], [])
   | .heroGroup .chooseActionCategoryNextTurn =>
     let players := heroEffectOrder s ctrl false ++ (heroEffectOrder s ctrl).filter (· == ctrl)
     let choices (player : PlayerId) := [ActionCategoryAllowance.attackAndWeaponOnly, .nonAttackAndNonWeaponOnly].map
@@ -7708,7 +7774,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let layers := transferred.layerMeta.insert id.n { layer with controller := receiving }
       ({ transferred with layerMeta := layers }, [.changedControl id giving receiving], [])
     | .change giving receiving id stealing success failure =>
-      match moveObj s id (.player receiving .permanent) with
+      let destination := permanentControlDestination s receiving id instruction
+      match moveObj s id destination with
       | none => (s, [], failure)
       | some (moved, current) =>
         let transferred := updateSingleObject moved current (fun object => { object with controller := receiving })
@@ -7720,10 +7787,15 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           | .takeAuraTokenUntilEnd _ _ =>
             registerDelayedEffect transferred ctrl src .finishTurnControl
               (.prim (.permanentControl (.returnBorrowedPermanent giving receiving current)))
-          | .returnBorrowedPermanent _ _ _ => transferred
+          | .stealUntilActionPhaseEnd _ _ _ _ =>
+            let equipped := s.locate id == some (Zone.player giving ZoneKind.weapon)
+            registerDelayedEffect transferred ctrl src .finishActionPhaseControl
+              (.prim (.permanentControl (.returnAfterActionPhase giving receiving current equipped)))
+          | .returnBorrowedPermanent _ _ _ | .returnAfterActionPhase _ _ _ _ => transferred
           | _ => { transferred with delayedTriggers := transferred.delayedTriggers.filter fun trigger =>
               match trigger.watch, trigger.effect with
-              | .finishTurnControl, .prim (.permanentControl (.returnBorrowedPermanent _ _ target)) =>
+              | .finishTurnControl, .prim (.permanentControl (.returnBorrowedPermanent _ _ target))
+              | .finishActionPhaseControl, .prim (.permanentControl (.returnAfterActionPhase _ _ target _)) =>
                 target != current
               | _, _ => true }
         ({ transferred with
@@ -10363,6 +10435,11 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | heroGroup effect =>
     cases effect with
+    | discardOnNextOpposingDraw =>
+      unfold execPrim
+      dsimp only
+      split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+        GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     | defeatHero player =>
       let defeated := s.setLife (evalPlayerRef s ctrl player) 0
       have hw : defeated.WF := GameState.WF.congr hwf rfl rfl rfl rfl
@@ -10975,7 +11052,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           exact performInvocationTransformation_inv hwf hok chosen
   | createToken pref token requested counters _ =>
     let recipient := evalPlayerRef s ctrl pref
-    let count := tokenCreationCount s recipient token requested (some ctrl)
+    let count := sourceTokenCreationCount s src recipient ctrl token requested
     unfold execPrim createTokenBatch
     dsimp only
     split
@@ -10989,7 +11066,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     let amount := clampNonNeg (evalNumExpr s ctrl env amount (some src))
     let requested := (entryCounter.map (fun _ => 1)).getD amount
     let counters := entryCounter.toList.map (·, amount)
-    let count := tokenCreationCount s recipient token requested (some ctrl)
+    let count := sourceTokenCreationCount s src recipient ctrl token requested
     unfold execPrim createTokenBatch
     dsimp only
     split
@@ -11134,7 +11211,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         List.Perm.of_eq unchanged, fields.1, fields.2⟩
     | change giving receiving target stealing success failure =>
       dsimp only
-      cases hm : moveObj s target (.player receiving .permanent) with
+      cases hm : moveObj s target (permanentControlDestination s receiving target instruction) with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some outcome =>
         obtain ⟨moved, current⟩ := outcome
@@ -12202,6 +12279,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | _ => exact ⟨rfl, rfl, fun h => h⟩
   | heroGroup effect =>
     cases effect with
+    | discardOnNextOpposingDraw =>
+      unfold execPrim
+      dsimp only
+      split <;> exact ⟨rfl, rfl, id⟩
     | defeatHero player => exact checkHeroDefeat_ttr_core (s.setLife (evalPlayerRef s ctrl player) 0)
     | _ => exact ⟨rfl, rfl, id⟩
   | banishFromHeroesWithLifeLoss _ banishSourceFaceDown =>
@@ -12704,7 +12785,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           exact ⟨ht, htn, fun noneResult => hr ▸ noneResult⟩
   | createToken pref token requested counters _ =>
     let recipient := evalPlayerRef s ctrl pref
-    let count := tokenCreationCount s recipient token requested (some ctrl)
+    let count := sourceTokenCreationCount s src recipient ctrl token requested
     unfold execPrim createTokenBatch
     dsimp only
     split
@@ -12716,7 +12797,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let amount := clampNonNeg (evalNumExpr s ctrl env amount (some src))
     let requested := (entryCounter.map (fun _ => 1)).getD amount
     let counters := entryCounter.toList.map (·, amount)
-    let count := tokenCreationCount s recipient token requested (some ctrl)
+    let count := sourceTokenCreationCount s src recipient ctrl token requested
     unfold execPrim createTokenBatch
     dsimp only
     split
@@ -12819,7 +12900,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       cases found : s.objects[target.n]? <;> simp [updateSingleObject, found]
     | change giving receiving target stealing success failure =>
       dsimp only
-      cases hm : moveObj s target (.player receiving .permanent) with
+      cases hm : moveObj s target (permanentControlDestination s receiving target instruction) with
       | none => exact ⟨rfl, rfl, id⟩
       | some outcome =>
         obtain ⟨moved, current⟩ := outcome
