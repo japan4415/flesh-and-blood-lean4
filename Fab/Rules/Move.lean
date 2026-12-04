@@ -288,6 +288,15 @@ def replacesMoveWithRemoval (s : GameState) (id : ObjId) (dst : Zone) : Bool :=
         (!dst.isArena && (s.locate id).any Zone.isArena &&
           chars.subtypes.contains .ally && chars.life.isSome && chars.keywords.contains .incarnate))
 
+/-- Determine where the card actually goes when an instruction would put it into soul. -/
+def soulEntryDestination (s : GameState) (id : ObjId) (p : PlayerId) : Zone :=
+  let soul := Zone.player p .soul
+  if s.locate id != some soul && (s.characteristics id).any (!·.abilitiesLost) &&
+      (s.objectFace? id).any (fun face =>
+        face.abilities.contains (.static_ none .self_ .enterArenaInsteadOfSoul)) then
+    .player p .permanent
+  else soul
+
 /-- Resolve the destination, insertion position and facing of a proposed rule movement
 (CR 3.0.8a, 6.4). -/
 def ruleMoveParameters (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos) (fd : Bool) :
@@ -304,6 +313,9 @@ def ruleMoveParameters (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos) (fd
         else if s.locate id != some proposed && replacesGraveyardWithBanishment s id then
           (.player owner .banished, .top, false)
         else (proposed, pos, fd)
+      | .player p .soul =>
+        let actual := soulEntryDestination s id p
+        if actual == proposed then (proposed, pos, fd) else (actual, .top, false)
       | _ => (proposed, pos, fd)
   else (proposed, pos, fd)
 

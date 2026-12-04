@@ -873,7 +873,7 @@ private theorem payActivationSingleHand_ttr {s s' : GameState} {p : PlayerId}
           let paid := { moved with
             layerMeta := moved.layerMeta.insert layerId.n { info with activationHandCard := none }
             chargedThisTurn := p :: moved.chargedThisTurn }
-          let chargeEvents := [Event.moved id current (.player p .hand) (.player p .soul), .charged p current]
+          let chargeEvents := [Event.moved id current (.player p .hand) (soulEntryDestination s id p), .charged p current]
           obtain ⟨ht, htn, hr⟩ := moveObj_turn_tournament_result (s' := moved) hm
           obtain ⟨hqt, hqtn, hqr⟩ := queueRuleEventTriggers_fields paid chargeEvents (before := some s)
           exact ⟨hqt.trans ht, hqtn.trans htn, hqr.trans hr⟩
@@ -1958,12 +1958,12 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
       exact ⟨paid.1.trans ht, paid.2.1.trans htn, paid.2.2.trans hr⟩
   | charge =>
     unfold paySelectedHandCardCost at h
-    cases hm : moveObj s id (.player p .soul) .bottom false with
+    cases hm : moveObj s id (soulEntryDestination s id p) .bottom false with
     | none => simp [hm] at h
     | some outcome =>
       rcases outcome with ⟨moved, newId⟩
       simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
-      let events := [Event.moved id newId (.player p .hand) (.player p .soul), .charged p newId]
+      let events := [Event.moved id newId (.player p .hand) (soulEntryDestination s id p), .charged p newId]
       let info := moved.layerMeta.getD layerId.n { controller := p }
       let outcome := { info with
         additionalCostPaid := true
@@ -2086,7 +2086,7 @@ private theorem finishRepeatedChargePayment_ttr (s : GameState) (p : PlayerId) (
     split
     · unfold rollbackPlay
       cases s.playRollback <;> exact ⟨rfl, rfl, rfl⟩
-    · let recorded := recordRepeatedCharge paid p layer (cardsChargedByMoves p moves)
+    · let recorded := recordRepeatedCharge paid p layer (cardsMovedForSoul p moves)
       let events := chargeEventsForMoves p moves
       obtain ⟨ht, htn, hr⟩ := queueRuleEventTriggers_fields recorded events
       obtain ⟨pt, ptn, pr⟩ := finishPaidPlay_ttr (queueRuleEventTriggers recorded events) p layer fromArsenal mode rest

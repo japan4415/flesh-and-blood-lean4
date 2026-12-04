@@ -234,15 +234,16 @@ theorem untapObject_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (id : Obj
 def soulCount (s : GameState) (p : PlayerId) : Nat :=
   (s.zone (.player p .soul)).length
 
-/-- Place card `id` face-up into player `p`'s Soul sub-zone (CR 3.9). -/
+/-- Place card `id` face up, applying its replacement for entry into player `p`'s soul. -/
 def putIntoSoul (s : GameState) (p : PlayerId) (id : ObjId) :
     Option (GameState × ObjId × List Event) :=
   match s.locate id with
   | none => none
   | some srcZ =>
-    match moveObj s id (.player p .soul) .bottom false with
+    let destination := soulEntryDestination s id p
+    match moveObj s id destination .bottom false with
     | none => none
-    | some (s1, id') => some (s1, id', [.moved id id' srcZ (.player p .soul)])
+    | some (s1, id') => some (s1, id', [.moved id id' srcZ destination])
 
 /-- **Charge** (CR 8.2): put card `id` from player `p`'s hand face-up into their Hero's Soul. -/
 def chargeFromHand (s : GameState) (p : PlayerId) (id : ObjId) :
@@ -262,7 +263,8 @@ theorem putIntoSoul_inv {s s' : GameState} {p : PlayerId} {id id' : ObjId} {es :
   | none => rw [hloc] at h; cases h
   | some srcZ =>
     rw [hloc] at h
-    cases hm : moveObj s id (.player p .soul) .bottom false with
+    dsimp only at h
+    cases hm : moveObj s id (soulEntryDestination s id p) .bottom false with
     | none => rw [hm] at h; cases h
     | some res =>
       obtain ⟨s1, newId⟩ := res
