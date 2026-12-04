@@ -1466,6 +1466,14 @@ private theorem HiddenEquiv.opposingInstantsProhibited_eq {p : PlayerId} {s1 s2 
   simp only [opposingInstantsProhibited, GameState.isSourceAttacking, hobj, hface,
     h.visibleZones .combatChain rfl, h.visibleZones .stack rfl, h.characteristics_eq, h.combat]
 
+/-- Graveyard play permissions depend on public cards and continuous effects. -/
+private theorem HiddenEquiv.graveyardPlayCandidates_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : graveyardPlayCandidates s1 p = graveyardPlayCandidates s2 p := by
+  have hz := h.visibleZones (.player p .graveyard) rfl
+  have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
+  simp only [graveyardPlayCandidates, GameState.faceUpGraveyardContents, hz, hobj,
+    h.wateryGravePlayCandidates_eq, h.activeEffects]
+
 /-- Play legality for the viewing player depends only on observable information. -/
 theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : HiddenEquiv p s1 s2)
     (id : ObjId) (asInstant : Bool := false) (mode : MeldMode := .left) :
@@ -1561,7 +1569,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
     simp only [GameState.visibleControlledPermanentCount, h.playerCount, hzone, GameState.obj?, h.objects, hfaces]
   unfold canPlayCard
-  simp only [hbanished, h.wateryGravePlayCandidates_eq, h.deckTopInstantPlay_eq, h.visibleZones (.player p .graveyard) rfl,
+  simp only [hbanished, h.graveyardPlayCandidates_eq, h.deckTopInstantPlay_eq, h.visibleZones (.player p .graveyard) rfl,
     h.isFrozen_eq id, h.arsenalAuraFrozen_eq, h.opposingAnnouncementsProhibited_eq,
     h.opposingInstantsProhibited_eq, hname]
   rw [hh, ha, h.baseCardDef_eq id, h.withOwnedHeroClasses_eq, hs, hp, h.phase, h.active, h.combat,
@@ -2113,7 +2121,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                 have hb : s1.zone (.player q .banished) = s2.zone (.player q .banished) :=
                   h.visibleZones _ (by simp [Zone.isSecretTo])
                 simp only [playCardCandidateIds, hh, ha, hb, banishedPlayCandidates, h.playerCount, hpublic,
-                  h.activeEffects, h.wateryGravePlayCandidates_eq, h.deckTopInstantPlay_eq]
+                  h.activeEffects, h.graveyardPlayCandidates_eq, h.deckTopInstantPlay_eq]
               have hwep : canDeclareWeaponAttack s1 q = canDeclareWeaponAttack s2 q :=
                 funext h.canDeclareWeaponAttack_eq
               have hplay :

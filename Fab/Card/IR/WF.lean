@@ -365,10 +365,11 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .chooseTokenRepeatedly tokens count => !tokens.isEmpty && count.wfBool numSlots env hasX
   | .createTokenForDefendingCards _ => true
   | .createTokenForLifeDifference _ multiplier => decide (0 < multiplier)
-  | .banishGraveyardForPlay instruction =>
+  | .prepareGraveyardPlay instruction =>
     match instruction with
     | .asInstant _ => true
     | .choose player _ _ => player.wfBool numSlots
+    | .allowDiscardedInstant card => card.isNone
   | .loadArrowWithBonus _ => true
   | .destroy o => o.wfBool numSlots env
   | .discardHand p _ | .deckTopToGraveyard p _ _ => p.wfBool numSlots

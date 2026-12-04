@@ -9590,24 +9590,29 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       activeEffects := banished.activeEffects ++ permissions
       nextTimestamp := banished.nextTimestamp + permissions.length }
     (withPermission, revealed ++ events, [])
-  | .banishGraveyardForPlay instruction =>
-    let next := match instruction with
-      | .asInstant filter =>
-        let candidates := (s.zone (.player ctrl .graveyard)).filter (matchesPublicCombatCard s filter ·)
-        let choice : DeckSearchChoice :=
-          { destination := .player ctrl .banished, reveal := false, mayFail := true, shuffleAfter := false
-            playableDuration := some .thisTurn, playAsInstant := true, searchesDeck := false
-            banishingPlayer := some ctrl, rebanishOnGraveyard := true }
-        if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some choice)]
-      | .choose owner filter duration =>
-        let player := evalPlayerRef s ctrl owner
-        let cards := (s.faceUpGraveyardContents player).filter (matchesPublicCombatCard s filter ·)
-        let options := cards.map fun id => Effect.prim (.banishCardToPlay (.declared id) duration)
-        match options with
+  | .prepareGraveyardPlay instruction =>
+    match instruction with
+    | .allowDiscardedInstant card =>
+      let effects := (card.filter (s.faceUpGraveyardContents ctrl).contains).toList.map fun id =>
+        { id := s.nextTimestamp, source := src, controller := ctrl, target := .obj id
+          op := .allowGraveyardPlay, duration := .thisTurn, timestamp := ⟨s.nextTimestamp⟩ : ContinuousEffect }
+      ({ s with activeEffects := s.activeEffects ++ effects, nextTimestamp := s.nextTimestamp + effects.length }, [], [])
+    | .asInstant filter =>
+      let candidates := (s.zone (.player ctrl .graveyard)).filter (matchesPublicCombatCard s filter ·)
+      let choice : DeckSearchChoice :=
+        { destination := .player ctrl .banished, reveal := false, mayFail := true, shuffleAfter := false
+          playableDuration := some .thisTurn, playAsInstant := true, searchesDeck := false
+          banishingPlayer := some ctrl, rebanishOnGraveyard := true }
+      (s, [], if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some choice)])
+    | .choose owner filter duration =>
+      let player := evalPlayerRef s ctrl owner
+      let cards := (s.faceUpGraveyardContents player).filter (matchesPublicCombatCard s filter ·)
+      let options := cards.map fun id => Effect.prim (.banishCardToPlay (.declared id) duration)
+      let next := match options with
         | [] => []
         | [one] => [.run ctrl src false env [one]]
         | _ => [.chooseModal ctrl src false env options]
-    (s, [], next)
+      (s, [], next)
   | .banishHandThenDraw pref filter drawCount =>
     let player := evalPlayerRef s ctrl pref
     let candidates := (s.zone (.player player .hand)).filter fun id =>
@@ -11516,12 +11521,15 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       exact moveManyObjs_inv (.player owner .graveyard) .top false
         (viewed.filter (s.zone (.player owner .deck)).contains).reverse hwf hok
     | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | prepareGraveyardPlay instruction =>
+    cases instruction <;>
+      exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+        List.Perm.refl _, rfl, rfl⟩
   | lookAtHand _ _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _ _
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCard _ _ _ | putHandCardIntoSoul _ _
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
   | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
-  | banishGraveyardForPlay _
   | putBanishedCardOnDeckTop _ _
   | putGraveyardCardOnDeck _ _ _ _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _ _ _ _
@@ -13182,12 +13190,13 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         (viewed.filter (s.zone (.player owner .deck)).contains).reverse s
       exact ⟨h.1, h.2.1, fun result => h.2.2 ▸ result⟩
     | _ => exact ⟨rfl, rfl, id⟩
+  | prepareGraveyardPlay instruction =>
+    cases instruction <;> exact ⟨rfl, rfl, id⟩
   | lookAtHand _ _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _ _
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCard _ _ _ | putHandCardIntoSoul _ _
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
   | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
-  | banishGraveyardForPlay _
   | putBanishedCardOnDeckTop _ _
   | putGraveyardCardOnDeck _ _ _ _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _ _ _ _

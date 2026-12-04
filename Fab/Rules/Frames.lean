@@ -675,6 +675,14 @@ def deckTopPlayGrant? (s : GameState) (p : PlayerId) (id : ObjId) : Option DeckT
       else none
     | _ => none
 
+/-- Public graveyard cards allowed by their abilities or by a grant for a specific object. -/
+def graveyardPlayCandidates (s : GameState) (p : PlayerId) : List ObjId :=
+  let wateryGrave := wateryGravePlayCandidates s p
+  (s.faceUpGraveyardContents p).filter fun id =>
+    wateryGrave.contains id || s.activeEffects.any fun effect =>
+      effect.controller == p && effect.target == .obj id && effect.op == .allowGraveyardPlay &&
+        !effect.waitsForNextTurn
+
 /-- An unused permission to announce the visible top card as an instant. -/
 def deckTopInstantPlay? (s : GameState) (p : PlayerId) : Option (ObjId × DeckTopPlayGrant) :=
   (visibleDeckTopId? s p).bind fun id => (deckTopPlayGrant? s p id).map (id, ·)
@@ -682,7 +690,7 @@ def deckTopInstantPlay? (s : GameState) (p : PlayerId) : Option (ObjId × DeckTo
 /-- Card IDs that might supply plays during priority (CR 5.1.1a). -/
 def playCardCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
   s.zone (.player p .hand) ++ s.zone (.player p .arsenal) ++ banishedPlayCandidates s p ++
-    wateryGravePlayCandidates s p ++ ((deckTopInstantPlay? s p).map Prod.fst).toList
+    graveyardPlayCandidates s p ++ ((deckTopInstantPlay? s p).map Prod.fst).toList
 
 /-- Whether an active permission waives the printed resource cost of this banished card. -/
 def banishedPlayWaivesResources (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
@@ -1148,7 +1156,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
   let fromHand := id ∈ s.zone (.player p .hand)
   let fromArsenal := id ∈ s.zone (.player p .arsenal)
   let fromGraveyard := (s.zone (.player p .graveyard)).contains id &&
-    (wateryGravePlayCandidates s p).contains id
+    (graveyardPlayCandidates s p).contains id
   let fromDeck := asInstant && (deckTopInstantPlay? s p).any (·.1 == id)
   if !opposingAnnouncementsProhibited s p && !s.isFrozen id && !(fromArsenal && s.arsenalAuraFrozen p) &&
       (fromHand || fromArsenal || canPlayFromBanished s p id || fromGraveyard || fromDeck) then
@@ -3648,8 +3656,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .prim (.chooseSteamCounterRemoval (.seated p))
   | .onPlayerEndPhase who body =>
     .onPlayerEndPhase (if who == .defendingHero then .seated p else who) (body.bindDefendingHero p)
-  | .prim (.banishGraveyardForPlay (.choose .defendingHero filter duration)) =>
-    .prim (.banishGraveyardForPlay (.choose (.seated p) filter duration))
+  | .prim (.prepareGraveyardPlay (.choose .defendingHero filter duration)) =>
+    .prim (.prepareGraveyardPlay (.choose (.seated p) filter duration))
   | .prim (.banishArsenal .defendingHero) => .prim (.banishArsenal (.seated p))
   | .prim (.banishOneArsenal .defendingHero filter) => .prim (.banishOneArsenal (.seated p) filter)
   | .prim (.arsenalEffect (.banishWithDeckTop .defendingHero choice)) =>
@@ -8361,16 +8369,30 @@ def useDieReroll (s : GameState) (batch : Die6Roll) (rolled : List Nat) (source 
   else nextDieReroll queued batch rolled remaining
   ({ queued with pending := next :: rest }, events)
 
+/-- The discarded card qualifies using its live type at the time of the discard, including either meld face. -/
+def qualifiesAsDiscardedInstant (s : GameState) (id : ObjId) : Bool :=
+  (s.characteristics id).any (·.types.contains .instant) ||
+    (s.baseCardDefOf? id).any fun card => card.splitRight.isSome &&
+      (card.front.hasType .instant || card.splitRight.any (·.hasType .instant))
+
 /-- Resolve one completed discard selection before resuming its effect. -/
 def finishChosenDiscard (s : GameState) (p : PlayerId) (chosen : List ObjId)
     (resume : Option SelectionContinuation) (rest : List Frame) : GameState × List Event :=
   let (discarded, events) := discardManyObjs s p chosen
   let continuation := resume.bind fun plan =>
     (events.findSome? fun
-      | .discarded _ moved => discarded.objectFace? moved
-      | _ => none).map fun face =>
+      | .discarded _ moved => (discarded.objectFace? moved).map (moved, ·)
+      | _ => none).map fun (moved, face) =>
         let effect := if cardFaceMatches plan.classify face then plan.ifMatches else plan.otherwise
-        Frame.run plan.controller plan.source plan.fromArsenal plan.env [effect]
+        let resolved := match effect with
+          | .prim (.prepareGraveyardPlay (.allowDiscardedInstant none)) =>
+            let allowed := events.any fun
+              | .moved original current (.player fromOwner .hand) (.player intoOwner .graveyard) =>
+                current == moved && fromOwner == p && intoOwner == p && qualifiesAsDiscardedInstant s original
+              | _ => false
+            if allowed then .prim (.prepareGraveyardPlay (.allowDiscardedInstant (some moved))) else .nop
+          | _ => effect
+        Frame.run plan.controller plan.source plan.fromArsenal plan.env [resolved]
   let queued := queueRuleEventTriggers discarded events (before := some s) (source := selectionEffectSource? rest)
   ({ queued with pending := continuation.toList ++ rest }, events)
 

@@ -495,6 +495,20 @@ def OMN_047 : CardDef := { auroraEmbodiment OMN_047_meta with status := .full }
 /-- Aurora, Emissary of Lightning. -/
 def OMN_048 : CardDef := { auroraEmbodiment OMN_048_meta with status := .full }
 
+/-- Oscilio discards a card, creates a Ponder, and may play the discarded instant from graveyard this turn. -/
+def oscilioDiscard (base : CardDef) : CardDef :=
+  WTR.draftCard base [.activated .instant false { resources := 1 }
+    [{ cost := .tapSource }, { cost := .destroyPermanent lightningFlowFilter 1 }] none false {
+      body := .seqL [
+        .discardChosen .controller .any .any (.prim (.prepareGraveyardPlay .allowDiscardedInstant)) .nop,
+        .prim (.createToken .controller DYN.DYN_244.id 1) ] }]
+
+/-- Oscilio, Forked Continuum. -/
+def OMN_094 : CardDef := { oscilioDiscard OMN_094_meta with status := .full }
+
+/-- Oscilio, Scion of the Third Age. -/
+def OMN_095 : CardDef := { oscilioDiscard OMN_095_meta with status := .full }
+
 /-- Deal four arcane damage to the declared living target. Starfall also leaves a Lightning Flow. -/
 def lightningOverload (base : CardDef) : CardDef :=
   WTR.draftCard base [] (some {
@@ -1029,7 +1043,7 @@ def OMN_241_B : CardDef :=
   let redAction : CardFilter := { types := [.action], color := some .red }
   { WTR.draftCard OMN_241_B_meta [
     .triggered .onHitHero false none (some .activatedCannonThisTurn) {
-      body := .prim (.banishGraveyardForPlay (.choose .defendingHero redAction .untilEndOfNextTurn)) } ]
+      body := .prim (.prepareGraveyardPlay (.choose .defendingHero redAction .untilEndOfNextTurn)) } ]
     with status := .full }
 
 /-- Path of Same Ends gets Go Again from damage to its attacked hero or a paid activation. -/
@@ -1270,7 +1284,7 @@ def omnCards : List CardDef :=
   OMN_091_R, OMN_092_R, OMN_093_R,
   OMN_245_R, OMN_246_Y, OMN_247,
   OMN_244_Y,
-  OMN_049, OMN_050, OMN_086, OMN_051_R, OMN_053_Y, OMN_054_Y, OMN_055_Y, OMN_071_R, OMN_072_Y, OMN_073_B, OMN_074_R, OMN_075_Y, OMN_076_B,
+  OMN_049, OMN_050, OMN_086, OMN_094, OMN_095, OMN_051_R, OMN_053_Y, OMN_054_Y, OMN_055_Y, OMN_071_R, OMN_072_Y, OMN_073_B, OMN_074_R, OMN_075_Y, OMN_076_B,
   OMN_127_R, OMN_128_Y, OMN_129_B, OMN_130_Y, OMN_131_Y, OMN_132_Y,
   OMN_236_B, OMN_239_Y, OMN_240_Y,
   OMN_003, OMN_005_B, OMN_006_R, OMN_012_R, OMN_013_Y, OMN_014_B, OMN_027_R, OMN_028_Y, OMN_029_B, OMN_030_R, OMN_031_Y, OMN_032_B,
