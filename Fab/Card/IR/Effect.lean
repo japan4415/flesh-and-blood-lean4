@@ -947,7 +947,9 @@ inductive NamedCardModifier where
   /-- The source card gains the chosen name while it remains on the combat chain. -/
   | nameSource
   /-- Give the exact card observed by the play trigger an additional name. -/
-  | namePlayedCard (object : Option ObjId := none)
+  | namePlayedCard (object : Option ObjId := none) (formatLegal : Bool := false)
+  /-- Name the exact played card after each matching card play this turn. -/
+  | nameMatchingPlaysThisTurn (filter : CardFilter)
   /-- Turn banished cards with the chosen name face down and remember the name while installed. -/
   | concealInBanishment
 deriving DecidableEq, Repr
@@ -2931,8 +2933,8 @@ def Effect.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool := true) : Effe
   | .grant (.obj .currentAttack) mod duration =>
     .grant (if bindCurrent then .paidAttack attack else .obj .currentAttack) mod duration
   | .grant .playedCard mod duration => .grant (.paidAttack attack) mod duration
-  | .prim (.modifyCardsByName (.namePlayedCard none) chosen) =>
-    .prim (.modifyCardsByName (.namePlayedCard (some attack)) chosen)
+  | .prim (.modifyCardsByName (.namePlayedCard none formatLegal) chosen) =>
+    .prim (.modifyCardsByName (.namePlayedCard (some attack) formatLegal) chosen)
   | .prim (.equipmentOperation (.destroyEvoMaterial (.attackPower none) material)) =>
     .prim (.equipmentOperation (.destroyEvoMaterial (.attackPower (some attack)) material))
   | .mayPayResources player amount paid => .mayPayResources player amount (paid.bindPlayedAttack attack bindCurrent)

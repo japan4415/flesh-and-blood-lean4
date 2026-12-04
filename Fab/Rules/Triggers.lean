@@ -189,6 +189,8 @@ inductive DelayedTriggerWatch where
   | activatedAbilityThroughNextTurn (hero : PlayerId) (createdTurn : Nat)
   /-- The next matching card paid from banishment by this effect's controller. -/
   | nextBanishedCardThisTurn (turn : Nat) (filter : CardFilter)
+  /-- Observe every matching card paid for this turn. -/
+  | matchingCardThisTurn (turn : Nat) (filter : CardFilter)
   /-- Watch qualifying completions on the same turn, optionally consuming the first. -/
   | contractCompletedThisTurn (turn : Nat) (once : Bool)
 deriving DecidableEq, Repr
