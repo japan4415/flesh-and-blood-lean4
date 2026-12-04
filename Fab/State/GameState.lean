@@ -207,6 +207,8 @@ structure LayerInfo where
   activationGraveyardTargets : List (TargetSpec × ObjId) := []
   /-- Activation awaiting the payment of assets and effect-costs (CR 5.2.2b). -/
   activationPayment : Option ActivationPayment := none
+  /-- The source’s use number for this paid activation, independent of later activations. -/
+  activationUseOrdinal : Option Nat := none
   /-- The chosen hand card while the payer is still paying. -/
   activationHandCard : Option ObjId := none
   /-- Cards privately reserved for the activation's hand or soul cost. -/

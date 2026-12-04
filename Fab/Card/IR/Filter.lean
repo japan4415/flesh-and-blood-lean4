@@ -277,6 +277,8 @@ inductive TargetKind where
   | attackAboveBasePower
   /-- The attacking card on the active link, including a weapon used as an attack-source (CR 7.2.2b). -/
   | activeAttackingCard
+  /-- A current attacking card whose attack is directed at the activating hero. -/
+  | attackTargetingYou
   /-- An attack action card the announcing player controls on the active link. -/
   | activeControlledAttackAction
   /-- A weapon permanent controlled by a player. -/
@@ -546,6 +548,8 @@ inductive Condition where
   | sourceAttackingOrDefending
   /-- The source is an attacking object on the open combat chain (CR 7.0.4). -/
   | sourceAttacking
+  /-- This resolving layer was the indicated paid activation of its source this turn. -/
+  | activationUseOrdinal (number : Nat)
   /-- Activation requires a controlled weapon attack with power greater than twice its base. -/
   | weaponAttackAboveDoubleBase
   /-- At resolution, the source's active attack exceeds twice its own live base power. -/

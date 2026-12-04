@@ -158,7 +158,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .permanentControl selection =>
     match selection with
     | .gainLowCostItem _ _ | .returnBorrowedPermanent _ _ _
-    | .returnAfterActionPhase _ _ _ _ => false
+    | .returnAfterActionPhase _ _ _ _ | .stealSelectedItem _ _ => false
+    | .stealItems victim amount chosen => victim.wfBool numSlots && amount == 0 && chosen.isEmpty
     | .stealUntilActionPhaseEnd victim _ _ chosen => victim.wfBool numSlots && chosen.isNone
     | .takeAuraTokenUntilEnd previous chosen => previous.wfBool numSlots && chosen.isNone
     | .transfer previous next _ _ chosen =>
@@ -259,7 +260,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishedCardEffect (.moveIntimidatedToGraveyard p) => p.wfBool numSlots
   | .chooseArsenalToTurnFaceUp p _ selected _ _ _ => p.wfBool numSlots && selected.isNone
   | .arsenalEffect (.scheduleBanishmentLoad ..) | .arsenalEffect (.loadFromBanishment ..) => false
-  | .arsenalEffect (.addAim arrow) => arrow.isNone
+  | .arsenalEffect (.addAim target) | .arsenalEffect (.paidFaceUpGoAgain target) => target.isNone
   | .arsenalEffect (.banishWithDeckTop owner choice) => owner.wfBool numSlots && choice.isNone
   | .arsenalEffect (.banishUntilLinkMisses player selected) => player.wfBool numSlots && selected.isNone
   | .arsenalEffect (.returnFaceUpBanishment ..) => false
@@ -287,6 +288,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishedCardEffect (.pitchOrBanishHand _ count .offer) => decide (0 < count)
   | .banishedCardEffect (.pitchOrBanishHand _ _ _) => false
   | .banishedCardEffect (.resetItems (.select selected)) => hasX && selected.isEmpty
+  | .banishedCardEffect (.returnTappedWithCounter _ card crank) => card.isNone && crank.isNone
   | .banishedCardEffect (.resetItems (.banish _)) | .banishedCardEffect (.resetItems (.returnCards _)) => false
   | .banishedCardEffect (.randomDefenderFromLink _ _) => false
   | .banishedCardEffect (.grant _ _ chosen) => chosen.isNone
@@ -631,13 +633,13 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .onlyDefendIfAttackerDrew => true
   | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .forbidDefendingSubtype _ | .forbidDefendingTypes _ | .forbidMatchingDefender _ | .forbidDefendersNamedInBanishment | .onlyDefendAttackBasePowerAtMost _ | .onlyDefendIfAttackerDestroyed _
   | .nonBlockDefenseLimit _
-  | .requireEquipmentDefenseForBoosts | .requireEquipmentDefenseAfterBoost
+  | .requireEquipmentDefenseForBoosts | .requireEquipmentDefenseAfterBoost | .requireEquipmentDefense
   | .requireCounterEquipmentDefenseByEquipped _
   | .forbidHandDefenseAtPowerAtMost _
   | .allowAdditionalDeckCopies _ | .deckCardsMustBeColor _ | .allowAnyHeroSpecialization
   | .onlyActionDefenders _ | .capDefenderBasePowerByChainLinks | .minimumDefenderCostByChainLinks
   | .minimumAttackDefenderCostByEquipped _
-  | .allowAttackActionDefendFromArsenal | .mayDefendSelfFromArsenal | .mustBeAttackTarget => true
+  | .allowAttackActionDefendFromArsenal | .mayDefendSelfFromArsenal | .mustBeAttackTarget | .unequipOnAttack => true
   | .suppressEquipmentWearAtAttackPower _ => true
   | .destroySelfToPreventDamage amount | .banishSelfToPreventDamage amount
   | .preventDamagePerEvent amount _ _ | .preventFirstDamageEachTurn amount _ | .preventExactDamage amount =>
@@ -686,7 +688,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .cantGainOwnOrReactionPower | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
   | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _
   | .limitActions _ | .limitNonAttackActionCards _ | .limitEachActionCardKind _ | .cantPitchColor _ => true
-  | .cantDrawCards | .cantGainLife | .preventLifeGain _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantPlayFromBanished
+  | .cantDrawCards | .replaceNextOpposingGoldDraw | .cantGainLife | .preventLifeGain _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantPlayFromBanished
   | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantReceiveOpposingTokens
   | .forbidEffectDrawRevealSearch | .cantDrawDuringActionPhases => true
   | .waiveWeaponAttackBaseResources ordinal _ => decide (0 < ordinal)

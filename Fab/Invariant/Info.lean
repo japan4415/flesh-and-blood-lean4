@@ -1568,7 +1568,8 @@ private theorem HiddenEquiv.availableAttackRecipients_eq {p : PlayerId} {s1 s2 :
       matchesPublicCombatCard] <;> rfl
   have hvalid (target : AttackTarget) (usedSource : Option ObjId) :
       validAttackRecipient s1 player target usedSource = validAttackRecipient s2 player target usedSource := by
-    cases target <;> simp only [validAttackRecipient, canAttackTargetUpf, h.config, h.turnOrder,
+    cases target <;> simp only [validAttackRecipient, isEquippedPerched, h.equippedCardIds_eq,
+      canAttackTargetUpf, h.config, h.turnOrder,
       GameState.lifeOf, h.heroLife, hgrant, AttackTarget.defendingHero, hchars,
       h.livingPermanent_eq, hspectra] <;> rfl
   have hrestriction (id : ObjId) : attackSourceTargetRestrictions s1 id = attackSourceTargetRestrictions s2 id := by
@@ -1867,6 +1868,9 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   have hcardTarget (filter : CardFilter) : matchingActiveAttackingCard? s1 filter =
       matchingActiveAttackingCard? s2 filter := by
     simp only [matchingActiveAttackingCard?, h.combat, hchain, hobjects, hfaces, h.characteristics_eq]
+  have hcardTargetingHero (filter : CardFilter) :
+      attackCardsTargetingHero s1 p filter = attackCardsTargetingHero s2 p filter := by
+    simp only [attackCardsTargetingHero, h.combat, hchain, hobjects, hfaces, h.characteristics_eq]
   have hcounterChoices (filter : CardFilter) (kind : CounterKind) (amount : Nat) (attacking : Bool) :
       activationCounterChoices s1 p filter kind amount attacking =
         activationCounterChoices s2 p filter kind amount attacking := by
@@ -1900,7 +1904,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       funext (h.matchesAttackOnChainOrQueue_eq id)
     simp only [matchesActivationTarget, GameState.isEquippedFaceDownEquipment,
       h.equippedCardIds_eq, hheroName, hrepeated, hfrozenAlly, hattackMatches,
-      unresolvedActiveLink?, hchain, h.combat, h.matchingActiveAttack_eq, hcardTarget,
+      unresolvedActiveLink?, hchain, h.combat, h.matchingActiveAttack_eq, hcardTarget, hcardTargetingHero,
       htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id,
       h.controlsDagger_eq, hdestruction, h.destructionCandidates_eq, h.livingTargetChoices_eq,
       hheroTarget, hbanishedTarget, hgraveTarget, htargetDefender,
@@ -2102,7 +2106,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       h.combatResponseRestricted, h.opposingInstantsProhibited_eq, canActivateDefenseReaction, h.combat, hdiscardCount,
       h.visibleZones (.player p .soul) rfl,
       hhero, htaps, htappedChoices, hcounterChoices, hattackOwner, hcures, htokens, hcrank, h.cards, hsubcards, hprepared,
-      hheld, hcolorGroups, hbanishPermanents,
+      hheld, hcolorGroups, hbanishPermanents, hfaces,
       cardPlayOrActivationDiscount, nextActivationDiscount, activationSourceDiscount,
       GameState.equipmentActivationsDisabled, GameState.hasObjectRestriction, h.activeEffects] <;> rfl
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
@@ -2110,7 +2114,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   unfold availableActivations
   simp only [hz, hsources, hoptions, hplan, htargets, ha, hgrave, hgraveFilter, hh, hheroTargets,
     hbanished, hchain, h.combat, h.attacksAboveBasePower, funext hcanFlick, hsubcards, htappedChoices,
-    hcounterChoices, hbanishPermanents]
+    hcounterChoices, hbanishPermanents, hcardTargetingHero]
 
 /-- Candidate defenders depend only on the defender’s visible zones and permissions. -/
 private theorem HiddenEquiv.defendCandidateIds_eq {p : PlayerId} {s1 s2 : GameState}

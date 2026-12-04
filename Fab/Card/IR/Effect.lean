@@ -541,6 +541,8 @@ inductive ExtraCost where
   | countersInsteadOfResources (filter : CardFilter) (kind : CounterKind) (count : Nat)
   /-- Turn a selected face-down card in the controller’s arsenal face up. -/
   | turnArsenalFaceUp
+  /-- Turn a matching face-down card in the payer’s arsenal face up. -/
+  | turnMatchingArsenalFaceUp (filter : CardFilter)
   /-- Turn the source equipment face up as part of this activation's payment. -/
   | turnSelfFaceUp
   /-- Add one resource to the activation cost for each controlled permanent of this card ID. -/
@@ -1153,6 +1155,8 @@ deriving DecidableEq, Repr
 
 /-- Instructions for cards in the arsenal or entering the arsenal. -/
 inductive ArsenalEffect where
+  /-- Give the card that was turned face up to pay for this layer Go Again this turn. -/
+  | paidFaceUpGoAgain (card : Option ObjId := none)
   /-- The controller may turn a face-down arrow face up and add an aim counter. -/
   | turnFaceUp
   /-- Turn every arsenal card face up, then create tokens if any arsenal has the given color. -/
@@ -1342,6 +1346,8 @@ inductive BanishedCardEffect where
   | pitchOrBanishHand (filter : CardFilter) (count : Nat) (stage : PitchOrBanishHandStage := .offer)
   /-- Banish the declared X cost-0 or cost-1 controlled Mechanologist items and return the cards. -/
   | resetItems (stage : ItemResetStage := .select)
+  /-- Return the equipped ability source paid into banishment, with an entry counter and a tapped state. -/
+  | returnTappedWithCounter (counter : CounterKind) (card : Option ObjId := none) (crank : Option Bool := none)
   /-- Banish a declared opposing Aura until the source leaves the arena. -/
   | untilAuraLeaves (target : ObjRef) (maximumCost : Nat)
   /-- Randomly banish one current defender from each link of the open chain. -/
@@ -1493,6 +1499,8 @@ inductive CardDestruction where
   | permanents (filter : CardFilter)
   /-- Choose and destroy one matching public permanent controlled by any hero. -/
   | onePermanent (filter : CardFilter)
+  /-- The controller chooses and destroys a defending card from any open link. -/
+  | defendingCard
   /-- Destroy all matching permanents and strengthen the specified attack per successful destruction. -/
   | permanentsForAttack (filter : CardFilter) (powerPerDestroyed : Nat) (defeatOnMiss : Option PlayerRef)
       (link : Option LinkId := none)
@@ -1566,6 +1574,10 @@ inductive PermanentControl where
       (untapFirst : Bool) (chosen : Option ObjId := none)
   /-- Restore an exact stolen object to its previous controller and equipment zone if appropriate. -/
   | returnAfterActionPhase (owner borrower : PlayerId) (target : ObjId) (wasEquipped : Bool)
+  /-- Choose the indicated number of a hero’s Items before transferring any of them. -/
+  | stealItems (victim : PlayerRef) (amount : Nat := 0) (chosen : List ObjId := [])
+  /-- Transfer one already selected Item if it still belongs to the original controller. -/
+  | stealSelectedItem (victim : PlayerId) (chosen : ObjId)
   /-- The effect controller chooses a matching permanent. -/
   | transfer (previous next : PlayerRef) (filter : CardFilter)
       (drawIfUnchanged : Bool) (chosen : Option ObjId)
@@ -2889,6 +2901,8 @@ inductive ContinuousMod where
   | countsAsGold
   /-- The opponent must select this permanent when it is a legal attack-target. -/
   | mustBeAttackTarget
+  /-- An equipped source becomes unequipped when its activated attack enters the chain. -/
+  | unequipOnAttack
   /-- Increase a nonempty creation of the given token by this amount. -/
   | addTokenCreation (token : CardId) (amount : Nat)
   /-- Increase a positive creation of tokens matching the specified properties. -/
@@ -3083,6 +3097,8 @@ inductive ContinuousMod where
   | onlyPlayWithSupertype (supertype : Supertype)
   /-- Affected player cannot draw cards (Cranial Crush). -/
   | cantDrawCards
+  /-- Replace the next card an opposing hero would draw from a Gold token this turn. -/
+  | replaceNextOpposingGoldDraw
   /-- Heroes cannot draw during any action phase while this arena source is functional. -/
   | cantDrawDuringActionPhases
   /-- Heroes cannot draw, reveal cards, or search decks through effects. -/
@@ -3199,6 +3215,8 @@ inductive ContinuousMod where
   | requireEquipmentDefenseForBoosts
   /-- Require one equipment if the attacker controls a boosted card on the combat chain. -/
   | requireEquipmentDefenseAfterBoost
+  /-- The defending hero must defend with one eligible equipped card. -/
+  | requireEquipmentDefense
   /-- Require equipment with -1 Defense counters up to the attacker's matching equipped count. -/
   | requireCounterEquipmentDefenseByEquipped (filter : CardFilter)
   /-- Only attack or only non-attack action cards can defend this link. -/

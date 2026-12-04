@@ -711,6 +711,9 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       s.combat.any (fun chain => chain.links.any (fun link =>
         link.attack == some src || link.attackSource == some src || link.defending.contains src))
   | .sourceAttacking => s.isSourceAttacking src
+  | .activationUseOrdinal number =>
+    (s.pending.findSome? (fun | .finishResolve id => some id | _ => none)).any fun id =>
+      (s.layerMeta.get? id.n).any (fun info => info.activationUseOrdinal == some number)
   | .weaponAttackAboveDoubleBase | .sourceAttackAboveDoubleBase => false
   | .sourceDefending => s.isSourceDefending src
   | .sourceTapped => (s.obj? src).any (·.tapped)
@@ -1473,7 +1476,7 @@ def cardDestructionChoices (s : GameState) (p : PlayerId) : CardDestruction → 
   | .allyAtCost _ _ | .frozenArsenalOrPermanent | .weakenEquipment _ _ _ | .banDestroyedAuraNames _ | .destroyAuraOfHeroClass _ _
   | .eachHeroChooses _ | .eachHeroDestroys .. | .chooseHeroes .. | .collectPermanents .. => []
   | .repeatAuraDestruction _ _ | .chooseCostBoundedAuraAndTokens _ _ | .ownedAuraForHit _
-  | .replaceFromHand _ _ | .onePermanent _ | .declaredAuraTokens => []
+  | .replaceFromHand _ _ | .onePermanent _ | .declaredAuraTokens | .defendingCard => []
 
 /-- The source can change its visibility only while it is the same graveyard object (CR 8.3.41). -/
 def wateryGraveObject (s : GameState) (owner : PlayerId) (source : ObjId) : List ObjId :=
@@ -3788,16 +3791,17 @@ def finishTokenEntry (s : GameState) (src : ObjId) (creator recipient : PlayerId
   let binding := (List.range created).flatMap fun index => bindEntrant after recipient ⟨s.nextId + index⟩
   (after, events, binding ++ frames ++ counters ++ goAgain)
 
-/-- Identify a hero ability by the source recorded on its resolving layer. -/
-def heroAbilitySource (s : GameState) (source : ObjId) : Bool :=
-  let resolving := s.pending.findSome? fun
+/-- Retrieve the resolving ability's source even when that object left play to pay its costs. -/
+def resolvingAbilityLki (s : GameState) (source : ObjId) : Option LkiSnapshot := do
+  let id ← s.pending.findSome? fun
     | .finishResolve id => some id
     | _ => none
-  resolving.any fun id =>
-    match (s.obj? id).map Object.kind with
-    | some (.layer original (some lki) _ _) =>
-      (original == source || id == source) && (lki.types.contains .hero || lki.types.contains .demiHero)
-    | _ => false
+  let .layer original lki _ _ ← (s.obj? id).map Object.kind | none
+  if original == source || id == source then lki else none
+
+/-- Identify a hero ability by the source recorded on its resolving layer. -/
+def heroAbilitySource (s : GameState) (source : ObjId) : Bool :=
+  (resolvingAbilityLki s source).any fun lki => lki.types.contains .hero || lki.types.contains .demiHero
 
 /-- Check card and token creation restrictions against the source of the resolving ability. -/
 def heroCreationForbidden (s : GameState) (source : ObjId) : Bool :=
@@ -3808,6 +3812,82 @@ def sourceTokenCreationCount (s : GameState) (source : ObjId) (recipient creator
     (token : CardId) (requested : Nat) : Nat :=
   if heroCreationForbidden s source then 0
   else tokenCreationCount s recipient token requested (some creator)
+
+/-- Identify the owner of an exact physical card still face up in their banished zone. -/
+def banishedReturnOwner (s : GameState) (card : ObjId) : Option PlayerId := do
+  let object ← s.obj? card
+  if object.faceDown || !object.kind.isCard || s.locate card != some (Zone.player object.owner .banished) then
+    none
+  else some object.owner
+
+/-- Apply a pre-entry Crank choice and return the exact banished source under its owner. -/
+def returnBanishedTapped (s : GameState) (source : ObjId) (counter : CounterKind)
+    (card : Option ObjId) (paid : Option Bool) : GameState × List Event × List Frame :=
+  match card.bind (fun id => (banishedReturnOwner s id).map (id, ·)) with
+  | none => (s, [], [])
+  | some (id, owner) =>
+    if paid.isNone && physicalCardCanCrank s id owner (some counter) then
+      let resume (cranked : Bool) := Effect.prim (.banishedCardEffect (.returnTappedWithCounter counter (some id) (some cranked)))
+      (s, [], [.chooseModal owner source false [] [resume false, resume true]])
+    else
+      match applyRuleMove s id (.player owner .banished) (.player owner .permanent) .top false with
+      | none => (s, [], [])
+      | some (moved, current, events) =>
+        let entered := updateSingleObject moved current (fun object => { object.addCounterVal counter 1 with tapped := true })
+        let settled := settleCardCrank entered owner current (paid.getD false)
+        (settled.1, events ++ settled.2, [])
+
+private theorem returnBanishedTapped_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (source : ObjId) (counter : CounterKind) (card : Option ObjId) (paid : Option Bool) :
+    let after := (returnBanishedTapped s source counter card paid).1
+    after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧ after.config = s.config ∧
+      after.playRollback = s.playRollback := by
+  unfold returnBanishedTapped
+  split
+  · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  · rename_i id owner _
+    split
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · cases hm : applyRuleMove s id (.player owner .banished) (.player owner .permanent) .top false with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some result =>
+        obtain ⟨moved, current, events⟩ := result
+        dsimp only
+        obtain ⟨w, o, permutation, cfg, rollback⟩ := applyRuleMove_inv hwf hok hm
+        let enter (object : Object) : Object := { object.addCounterVal counter 1 with tapped := true }
+        let entered := updateSingleObject moved current enter
+        have w' := updateSingleObject_wf w current enter
+        have o' := updateSingleObject_ownerOk o current (f := enter) (Object.addCounterVal_owner · counter 1)
+        have ids := updateSingleObject_physIds moved current (f := enter) (Object.addCounterVal_kind · counter 1)
+        have fields := updateSingleObject_meta moved current enter
+        obtain ⟨ws, os, ps, cs, rs⟩ := settleCardCrank_inv w' o' owner current (paid.getD false)
+        exact ⟨ws, os, (ps.trans (List.Perm.of_eq ids)).trans permutation, cs.trans (fields.1.trans cfg),
+          rs.trans (fields.2.trans rollback)⟩
+
+private theorem returnBanishedTapped_ttr (s : GameState) (source : ObjId) (counter : CounterKind)
+    (card : Option ObjId) (paid : Option Bool) :
+    let after := (returnBanishedTapped s source counter card paid).1
+    after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result := by
+  unfold returnBanishedTapped
+  split
+  · exact ⟨rfl, rfl, rfl⟩
+  · rename_i id owner _
+    split
+    · exact ⟨rfl, rfl, rfl⟩
+    · cases hm : applyRuleMove s id (.player owner .banished) (.player owner .permanent) .top false with
+      | none => exact ⟨rfl, rfl, rfl⟩
+      | some result =>
+        obtain ⟨moved, current, events⟩ := result
+        dsimp only
+        let enter (object : Object) : Object := { object.addCounterVal counter 1 with tapped := true }
+        let entered := updateSingleObject moved current enter
+        have henter : entered.turn = moved.turn ∧ entered.tournament = moved.tournament ∧
+            entered.result = moved.result := by
+          unfold entered updateSingleObject
+          split <;> exact ⟨rfl, rfl, rfl⟩
+        obtain ⟨t, c, r⟩ := applyRuleMove_ttr hm
+        obtain ⟨t', c', r'⟩ := settleCardCrank_ttr entered owner current (paid.getD false)
+        exact ⟨t'.trans (henter.1.trans t), c'.trans (henter.2.1.trans c), r'.trans (henter.2.2.trans r)⟩
 
 /-- Apply creation restrictions and obtain any Crank choices before entering (CR 8.3.29, 8.5.2). -/
 def createTokenBatch (s : GameState) (src : ObjId) (creator recipient : PlayerId) (token : CardId)
@@ -5607,32 +5687,40 @@ inductive ActionPhaseDrawReplacement where
   | createTokens (token : CardId)
   /-- Consume one scheduled Gold token draw replacement and draw two instead. -/
   | drawTwoFromGoldAbility (effectId : Nat)
+  /-- Assign one card of this draw to a different hero and consume the effect. -/
+  | redirectOne (recipient : PlayerId) (effectId : Nat)
 
 /-- Find functional sources that can replace this particular draw. -/
-def actionPhaseDrawReplacements (s : GameState) (request : DrawReplacementRequest) :
-    List (ObjId × ActionPhaseDrawReplacement) :=
-  if request.count == 0 || s.phase != .actionPhase || (s.zone (.player request.recipient .deck)).isEmpty ||
+def actionPhaseDrawReplacements (s : GameState) (request : DrawReplacementRequest) : List (ObjId × ActionPhaseDrawReplacement) :=
+  if request.count == 0 || (s.zone (.player request.recipient .deck)).isEmpty ||
       drawForbidden s request.recipient then [] else
-  let scheduled := if request.origin == .goldTokenAbility then
+  let scheduled := if request.origin != .goldTokenAbility then [] else
     s.activeEffects.filterMap fun effect =>
-      if effect.op == .replaceNextGoldAbilityDraw && !effect.waitsForNextTurn &&
-          effect.target == .player request.recipient then
-        some (effect.source, ActionPhaseDrawReplacement.drawTwoFromGoldAbility effect.id)
-      else none
-    else []
-  let installed := ((activationArenaZones s).flatMap s.zone).eraseDups.filterMap fun source => do
-    if request.applied.contains source || (s.obj? source).any (·.faceDown) then none else
-    let chars ← (s.characteristics source).filter (!·.abilitiesLost)
-    let face ← s.objectFace? source
-    face.abilities.findSome? fun
-      | .static_ none .self_ (.reduceOpposingActionPhaseDraw amount) =>
-        if s.active == some chars.controller && chars.controller != request.recipient && 0 < amount then
-          some (source, .destroyAndReduce amount)
+      if effect.waitsForNextTurn then none else
+      match effect.op with
+      | .replaceNextGoldAbilityDraw =>
+        if request.count == 1 && effect.target == .player request.recipient then
+          some (effect.source, ActionPhaseDrawReplacement.drawTwoFromGoldAbility effect.id)
         else none
-      | .static_ none .self_ .banishInsteadOfActionPhaseDraw => some (source, .banishAndAllowPlay)
-      | .static_ none .self_ (.createTokensInsteadOfActionPhaseDraw token) => some (source, .createTokens token)
+      | .replaceNextOpposingGoldDraw =>
+        if effect.controller != request.recipient && !request.applied.contains effect.source then
+          some (effect.source, ActionPhaseDrawReplacement.redirectOne effect.controller effect.id)
+        else none
       | _ => none
-  scheduled ++ installed
+  let arena := if s.phase != .actionPhase then [] else
+    ((activationArenaZones s).flatMap s.zone).eraseDups.filterMap fun source => do
+      if request.applied.contains source || (s.obj? source).any (·.faceDown) then none else
+      let chars ← (s.characteristics source).filter (!·.abilitiesLost)
+      let face ← s.objectFace? source
+      face.abilities.findSome? fun
+        | .static_ none .self_ (.reduceOpposingActionPhaseDraw amount) =>
+          if s.active == some chars.controller && chars.controller != request.recipient && 0 < amount then
+            some (source, .destroyAndReduce amount)
+          else none
+        | .static_ none .self_ .banishInsteadOfActionPhaseDraw => some (source, .banishAndAllowPlay)
+        | .static_ none .self_ (.createTokensInsteadOfActionPhaseDraw token) => some (source, .createTokens token)
+        | _ => none
+  scheduled ++ arena
 
 /-- Apply one replacement or perform the resulting draw as a single event. -/
 def finishDrawEffect (s : GameState) (controller : PlayerId) (source : ObjId)
@@ -5658,6 +5746,12 @@ def finishDrawEffect (s : GameState) (controller : PlayerId) (source : ObjId)
     let updated := { request with count := request.count - amount, applied := replacer :: request.applied, chosen := none }
     let next := if updated.count == 0 then [] else [.run controller source false [] [.prim (.finishDraw updated)]]
     (destroyed, events, next)
+  | some (replacer, .redirectOne recipient effectId) =>
+    let consumed := { s with activeEffects := s.activeEffects.filter (·.id != effectId) }
+    let updated := { request with count := request.count - 1, applied := replacer :: request.applied, chosen := none }
+    let remaining := if updated.count == 0 then [] else
+      [.run controller source false [] [.prim (.finishDraw updated)]]
+    (consumed, [], effectDrawFrame controller source recipient 1 :: remaining)
   | none =>
     if candidates.isEmpty then
       let (drawn, events) := drawEffectCards s request.recipient request.count
@@ -5676,13 +5770,15 @@ private theorem finishDrawEffect_inv (controller : PlayerId) (source : ObjId) (r
   unfold finishDrawEffect
   dsimp only
   split
-  · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
-      List.Perm.refl _, rfl, rfl⟩
   · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   · split
+    · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+        List.Perm.refl _, rfl, rfl⟩
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · exact destroyManyObjs_inv _ hwf hok
+    · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+        List.Perm.refl _, rfl, rfl⟩
     · split
       · exact drawEffectCards_inv request.recipient request.count hwf hok
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -5699,7 +5795,9 @@ private theorem finishDrawEffect_ttr (s : GameState) (controller : PlayerId) (so
   · split
     · exact ⟨rfl, rfl, rfl⟩
     · exact ⟨rfl, rfl, rfl⟩
+    · exact ⟨rfl, rfl, rfl⟩
     · exact destroyManyObjs_ttr _ s
+    · exact ⟨rfl, rfl, rfl⟩
     · split
       · exact drawEffectCards_ttr s request.recipient request.count
       · exact ⟨rfl, rfl, rfl⟩
@@ -6180,6 +6278,18 @@ def preparePermanentControl (s : GameState) (ctrl : PlayerId) (src : ObjId)
         (permanentDestructionChoices s borrower .any).contains id then
       .change borrower previous id false [] []
     else .proceed []
+  | .stealItems victim amount chosen =>
+    let giving := evalPlayerRef s ctrl victim
+    let candidates := (transferablePermanents s giving { subtypes := [.item] }).filter (!chosen.contains ·)
+    if giving == ctrl || amount == 0 || !(livingPlayers s).contains ctrl then .proceed []
+    else if amount ≤ chosen.length || candidates.isEmpty then
+      .proceed [run (chosen.map (fun id => effect (.stealSelectedItem giving id)))]
+    else if candidates.length + chosen.length ≤ amount then
+      .proceed [run ((chosen ++ candidates).map (fun id => effect (.stealSelectedItem giving id)))]
+    else
+      modes (candidates.map (fun id => effect (.stealItems (.seated giving) amount (chosen ++ [id]))))
+  | .stealSelectedItem giving id =>
+    select giving ctrl (transferablePermanents s giving { subtypes := [.item] }) id [] [] true
   | .takeAuraTokenUntilEnd previous chosen =>
     let giving := evalPlayerRef s ctrl previous
     let candidates := transferCandidates s giving ctrl { types := [.token], subtypes := [.aura] }
@@ -8748,6 +8858,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     | .banish =>
       let (banished, events) := banishManyObjs s ctrl false (s.zone (.player ctrl .hand))
       (banished, events, [])
+  | .banishedCardEffect (.returnTappedWithCounter counter card pay) =>
+    returnBanishedTapped s src counter card pay
   | .banishedCardEffect (.resetItems (.select selected)) =>
     let candidates := resetItemCandidates s ctrl |>.filter (!selected.contains ·)
     let maximum := s.declaredCardX src
@@ -9200,6 +9312,15 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .destroyCards _ .declaredAuraTokens =>
     let (after, events) := destroyManyObjsByEffect s ctrl (declaredAuraTokenTargets s src)
     (after, events, [])
+  | .destroyCards _ .defendingCard =>
+    let candidates := (s.combat.toList.flatMap (·.links)).flatMap (·.defending)
+    let choices := (candidates.eraseDups.filter (s.zone .combatChain).contains).map fun id =>
+      Effect.prim (.destroy (.declared id))
+    let next := match choices with
+      | [] => []
+      | [only] => [.run ctrl src false env [only]]
+      | _ => [.chooseModal ctrl src false env choices]
+    (s, [], next)
   | .destroyCards pref selection =>
     let target := evalPlayerRef s ctrl pref
     let candidates := cardDestructionChoices s target selection
@@ -9336,6 +9457,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       [Frame.chooseShuffleCards ctrl 1 arrows [] false (some choice)]
       else acknowledgePrivateCards ctrl top
     (s, [], next)
+  | .arsenalEffect (.paidFaceUpGoAgain card) =>
+    let selected := card.filter (s.zone (.player ctrl .arsenal)).contains
+    let modifiers := selected.toList.map fun id =>
+      ({ id := s.nextTimestamp, source := src, controller := ctrl, target := .playTrackedCard id
+         op := .grantKeyword .goAgain, duration := .thisTurn, timestamp := ⟨s.nextTimestamp⟩ } : ContinuousEffect)
+    ({ s with activeEffects := s.activeEffects ++ modifiers, nextTimestamp := s.nextTimestamp + modifiers.length }, [], [])
   | .arsenalEffect (.addAim arrow) =>
     let next := arrow.toList.filterMap fun id =>
       if s.locate id == some (.player ctrl .arsenal) &&
@@ -11930,6 +12057,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | banishedCardEffect instruction =>
     cases instruction with
     | banishDeckCardFaceDownForPlay _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | returnTappedWithCounter counter card pay => exact returnBanishedTapped_inv hwf hok src counter card pay
     | borrowFromOpponent _ _ =>
       unfold execPrim
       dsimp only
@@ -12062,7 +12190,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases selection with
     | frozenArsenalOrPermanent | weakenEquipment _ _ _ | eachHeroChooses _ | eachHeroDestroys _ _
     | chooseHeroes _ _ _ | collectPermanents _ _ _ _ _ _ | repeatAuraDestruction _ _
-    | chooseCostBoundedAuraAndTokens _ _ | ownedAuraForHit _ | replaceFromHand _ _ | onePermanent _ =>
+    | chooseCostBoundedAuraAndTokens _ _ | ownedAuraForHit _ | replaceFromHand _ _ | onePermanent _ | defendingCard =>
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | destroyAuraOfHeroClass class_ selected =>
       cases selected with
@@ -12145,6 +12273,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | arsenalEffect effect =>
     cases effect with
+    | paidFaceUpGoAgain _ =>
+      exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     | revealAllForColorToken _ _ _ => exact turnCardsFaceUp_inv hwf hok _
     | loadSelectedForHero instruction player card _ _ =>
       unfold execPrim
@@ -13661,6 +13791,9 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishedCardEffect instruction =>
     cases instruction with
     | banishDeckCardFaceDownForPlay _ => exact ⟨rfl, rfl, id⟩
+    | returnTappedWithCounter counter card pay =>
+      obtain ⟨t, c, r⟩ := returnBanishedTapped_ttr s src counter card pay
+      exact ⟨t, c, fun unchanged => r ▸ unchanged⟩
     | pitchOrBanishHand _ _ stage =>
       cases stage with
       | offer | select _ => exact ⟨rfl, rfl, id⟩
@@ -13803,7 +13936,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases selection with
     | frozenArsenalOrPermanent | weakenEquipment _ _ _ | eachHeroChooses _ | eachHeroDestroys _ _
     | chooseHeroes _ _ _ | collectPermanents _ _ _ _ _ _ | repeatAuraDestruction _ _
-    | chooseCostBoundedAuraAndTokens _ _ | ownedAuraForHit _ | replaceFromHand _ _ | onePermanent _ =>
+    | chooseCostBoundedAuraAndTokens _ _ | ownedAuraForHit _ | replaceFromHand _ _ | onePermanent _ | defendingCard =>
       exact ⟨rfl, rfl, id⟩
     | destroyAuraOfHeroClass class_ selected =>
       cases selected with
@@ -13914,6 +14047,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
   | arsenalEffect effect =>
     cases effect with
+    | paidFaceUpGoAgain _ => exact ⟨rfl, rfl, id⟩
     | loadSelectedForHero instruction player card _ _ =>
       unfold execPrim
       dsimp only
@@ -14540,6 +14674,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | _ => none
       | .forbidOpponentWeaponAttacks => some .forbidOpponentWeaponAttacks
       | .forbidAttackingEffectController => some .forbidAttackingEffectController
+      | .mustBeAttackTarget => some (.grantAttackAbility (.static_ none .self_ .mustBeAttackTarget))
+      | .replaceNextOpposingGoldDraw => some .replaceNextOpposingGoldDraw
       | .forbidDamagePrevention =>
         if scope == .targetedWeaponAttacks then
           some (.grantAttackAbility (.static_ none .self_ .forbidDamagePrevention))
@@ -14792,6 +14928,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .nextCardAsInstant _ _ _ _ | .player player, .nextCardAsInstantWithEntryCounter _ _
         | .player player, .playMatchingCardsAsInstant _
         | .player player, .nextNonAttackActionGoAgain | .player player, .suppressAttackHitsOnHero
+        | .player player, .replaceNextOpposingGoldDraw
         | .player player, .nextRunechantDamageUnpreventable | .player player, .denyArcanePreventionFromController
         | .player player, .denyPhysicalPreventionThisCombatChain | .player player, .replaceNextGoldAbilityDraw
         | .player player, .putOnDeckBottomInsteadOfTop
