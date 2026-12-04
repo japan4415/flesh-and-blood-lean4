@@ -757,3 +757,4 @@ import FabTest.CoerciveTendency
 import FabTest.EverfestMerchants
 import FabTest.ToothAndClaw
 import FabTest.VengefulApparition
+import FabTest.MistveilAttackDefense

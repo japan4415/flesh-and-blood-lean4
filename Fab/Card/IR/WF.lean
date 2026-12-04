@@ -71,7 +71,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .nextCardPlayed _ | .nextAttackCardFromArsenal _ => true
   | .nextAttacks _ count | .nextCardCosts _ count => decide (0 < count)
   | .nextAttack _ | .nextAttackWithCost _ | .nextAttackTargetingHeroClass _ => true
-  | .allAttacks _ | .chainAttacks | .attackingCards _ _ | .liveAttacks _ _ | .allFaceUpArsenalAttacks _ => true
+  | .allAttacks _ | .chainAttacks | .opposingAttacks | .attackingCards _ _ | .liveAttacks _ _ | .allFaceUpArsenalAttacks _ => true
   | .attackOrdinal n => decide (0 < n)
   | .attackSubtypeOrdinal n subtypes => decide (0 < n) && !subtypes.isEmpty
   | .nextDefend _ => true
@@ -626,7 +626,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addPowerPerEquipmentDefender _ | .addPowerPerDefenderWithPower _ _
   | .addPowerPerControlledPermanent _ _ | .addPowerIfOnlyAttackerEquippedMatching _ _ => true
   | .aurasAsWeapons _ _ _ _ => true
-  | .doubleDamageToHero | .forbidDamagePrevention | .suppressHitTriggers | .suppressAttackActionHitTriggers
+  | .doubleDamageToHero | .forbidDamagePrevention | .suppressHitTriggers
+  | .suppressAttackHitsOnHero | .suppressAttackActionHitTriggers
   | .countsAsRunechant | .countsAsGold | .modifyPlayCostPerRunechant _ => true
   | .playableFromBanished | .playWateryGraveAfterColor _ | .firstWateryGravePlayGoAgain
   | .firstAttackActionOfSupertypePower _ _ | .denyNonAttackActionGoAgain

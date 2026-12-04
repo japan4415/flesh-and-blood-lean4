@@ -4425,6 +4425,19 @@ def hitEffectFromAttackAction (s : GameState) (trigger : PendingTrigger) : Bool 
   | some chars => chars.types.contains .action && chars.subtypes.contains .attack
   | none => trigger.sourceLki.types.contains .action && trigger.sourceLki.subtypes.contains .attack
 
+/-- An effect may suppress hit and damage triggers when this link deals combat damage to its hero target. -/
+def combatHitTriggersSuppressedOnHero (s : GameState) (link : ChainLink) : Bool :=
+  link.targetsHero && s.activeEffects.any fun effect =>
+    effect.target == .player link.defender && effect.op == .suppressAttackHitsOnHero &&
+      !effect.waitsForNextTurn
+
+/-- Record first-damage triggers, preserving their usage when a hero suppresses the combat hit. -/
+def queueFirstCombatDamageTriggers (before after : GameState)
+    (triggers : List (PendingTrigger × Bool)) : GameState :=
+  if (before.combat.bind CombatChain.activeLink?).any (combatHitTriggersSuppressedOnHero before) then
+    consumeSuppressedTriggerUses after true triggers
+  else queueCardTriggers after triggers
+
 /-- Record a resolved damage event on the current combat link and queue its hit triggers (CR 7.5). -/
 def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
     (rest : List Frame) : GameState :=
@@ -4521,16 +4534,17 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
            effect := .prim (.awardWager wager.attack winner other wager.prize
              (if attackWon then some attackController else none)) : PendingTrigger }, false)
         else []
-      let suppressed := damagedLink.hitTriggersSuppressed || suppressedByTrap
+      let suppressedOnHero := hit && combatHitTriggersSuppressedOnHero withDamage damagedLink
+      let suppressed := damagedLink.hitTriggersSuppressed || suppressedByTrap || suppressedOnHero
       let auraSuppression := hit && attackActionHitEffectsSuppressed withDamage
       let suppressSource := fun (candidate : PendingTrigger × Bool) =>
         auraSuppression && hitEffectFromAttackAction withDamage candidate.1
       let (stopped, active) := hitTriggers.partition (fun candidate => suppressed || suppressSource candidate)
       let (stoppedDamage, activeDamage) := damageTriggers.partition fun candidate =>
-        suppressedByTrap || suppressSource candidate
+        suppressedByTrap || suppressedOnHero || suppressSource candidate
       let observed := consumeSuppressedTriggerUses cleared true (stopped ++ stoppedDamage)
       let completed := if hit && s.result.isNone && !suppressed then contractHitTriggers withDamage damagedLink else []
-      let treasure := if damagedLink.targetsHero && s.result.isNone then
+      let treasure := if damagedLink.targetsHero && s.result.isNone && !suppressedOnHero then
           let controller := ((link.attackSource.or link.attack).bind s.characteristics).map (·.controller)
             |>.getD link.attacker
           treasureIslandDamageTrigger s controller damagedLink.defender amount
@@ -4575,7 +4589,8 @@ def finishArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replacemen
         let afterDepartures := queueArenaDepartures s settled events
         let firstDamage := result.damageSource.toList.flatMap fun (player, _) =>
           firstDamageDealtTriggers s settled player events
-        finishCombatDamage (queueCardTriggers afterDepartures firstDamage) id (remainingDamage result.event) rest
+        let observed := queueFirstCombatDamageTriggers s afterDepartures firstDamage
+        finishCombatDamage observed id (remainingDamage result.event) rest
       | none =>
         let queued := queueRuleEventTriggers settled events (before := some s) (source := result.damageSource)
         { settled with
@@ -9286,7 +9301,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
               | _ => none
             let afterDepartures := queueArenaDepartures s settled events
             let firstDamage := firstDamageDealtTriggers s settled link.attacker events
-            some (finishCombatDamage (queueCardTriggers afterDepartures firstDamage) atkId (dealt.getD 0) rest, events)
+            let observed := queueFirstCombatDamageTriggers s afterDepartures firstDamage
+            some (finishCombatDamage observed atkId (dealt.getD 0) rest, events)
     | none => some (finishCombatDamage s atkId 0 rest, [])
   | .combatStep .resolution atkId :: rest =>
     let tp := s.active.getD ⟨0⟩
