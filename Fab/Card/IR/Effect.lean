@@ -379,6 +379,8 @@ inductive Trigger where
   | onControlledAttackWithSubtype (subtype : Subtype)
   /-- An attack controlled by this object's controller becomes attacking. -/
   | onControlledAttack
+  /-- An attack controlled by this object's controller selects a particular hero. -/
+  | onControlledAttackAgainstHero
   /-- The controller reaches the specified attack ordinal this turn. -/
   | onControlledAttackOrdinal (ordinal : Nat)
   /-- When a controlled attack action card with this supertype hits. -/

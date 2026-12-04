@@ -4821,16 +4821,10 @@ def palaceEventTriggers (prior s : GameState) (events : List Event)
       else []
     | _ => []
 
-/-- Record which heroes can still receive priority in a running Smash Palace match. -/
-def palaceLivingOrder (s : GameState) : List PlayerId :=
-  if s.config.smashPalace && s.phase != .setup && s.active.isSome then
-    s.turnOrder.filter (playerStillAlive s) else s.turnOrder
-
 /-- Record just the shared event's observers when ordinary combat already handles other damage triggers. -/
 def queuePalaceCombatEvents (before after : GameState) (events : List Event)
     (source : Option (PlayerId × ObjId)) : GameState :=
-  queueCardTriggers { after with turnOrder := palaceLivingOrder after }
-    (palaceEventTriggers before after events source)
+  queueCardTriggers after (palaceEventTriggers before after events source)
 
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
@@ -4885,7 +4879,6 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | none => adjustedCombat
   let observed := { (rememberDepartedAttackPower prior s events) with
     combat := historyCombat
-    turnOrder := palaceLivingOrder s
     banishedSixPowerThisTurn := recordBanishedEntryPowers prior s events
     itemsDestroyedThisTurn := itemDestructions
     destroyedCardsThisTurn := destructionHistory prior s events
@@ -5890,6 +5883,11 @@ def installedAttackStepTriggers (s : GameState) : List (PendingTrigger × Bool) 
       let bound := trigger.bindDefendingHero link.defender
       let effect := (link.attack.map (bound.effect.bindPlayedAttack ·)).getD bound.effect
       ({ bound with effect }, once)
+  let eachHero := link.attackedHeroes.flatMap fun player =>
+    let focused := s.combat.map fun chain => chain.updateActiveLink fun attack =>
+      { attack with defender := player, attackRecipient := some (.hero player), additionalAttackRecipients := [] }
+    let triggers := installedCardTriggers { s with combat := focused } link.attacker (· == .onControlledAttackAgainstHero)
+    triggers.map fun (trigger, once) => (trigger.bindDefendingHero player, once)
   let wagers := link.attack.toList.flatMap fun attack =>
     s.activeEffects.flatMap fun effect =>
       match effect.op with
@@ -5903,7 +5901,7 @@ def installedAttackStepTriggers (s : GameState) : List (PendingTrigger × Bool) 
           ({ id := 0, source := effect.source, controller := effect.controller,
              sourceLki := lki, effect := body : PendingTrigger }, false)
       | _ => []
-  return attributed ++ allAttacks ++ wagers ++
+  return attributed ++ allAttacks ++ eachHero ++ wagers ++
     installedCardTriggers s link.attacker (· == .onControlledAttackOrdinal link.turnAttackOrdinal)
 
 /-- Collect an attack's own triggered abilities when it becomes attacking (CR 7.2.3). -/

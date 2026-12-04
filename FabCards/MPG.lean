@@ -415,7 +415,7 @@ def SMP_004 : CardDef :=
   let surge : CardFilter := { types := [.token], nameIn := ["Seismic Surge"] }
   { WTR.draftCard SMP_004_meta [
       .static_ (some (.defendingHeroControlsPermanent surge)) (.allAttacks .any) (.addPower (.const 1)),
-      .triggered .onControlledAttack false none (some (.activeDefenderSupertype (.class_ .guardian))) {
+      .triggered .onControlledAttackAgainstHero false none (some (.activeDefenderSupertype (.class_ .guardian))) {
         body := .prim (.clash .defendingHero (.winnerToken WTR.WTR_075.id)) } ] with status := .full }
 
 /-- Reya's owned Blocks and controlled equipment can protect a hero and earn Gold. -/
@@ -476,12 +476,6 @@ def SMP_011 : CardDef :=
       .prim (.createToken .controller DYN.DYN_243.id 1), .prim (.draw .controller .controlledGold) ] })
     with status := .full }
 
-/-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
-def mpgCards : List CardDef :=
-  let overrides := [
-  SMP_003, SMP_004, SMP_005, SMP_006, SMP_007, SMP_008, SMP_009, SMP_010, SMP_011,
-  BDD_001, MPG_113, BDD_008_R, MPG_015_Y, MPG_017_R, MPG_022_B, MPG_028_R, MPG_032_R, MPG_034_R,
-
 /-- Lion's Pounce brings every living hero into one shared three-power attack. -/
 def SMP_028 : CardDef :=
   { WTR.draftCard SMP_028_meta [] (some { palaceAttackAllHeroes := true }) with status := .full }
@@ -540,8 +534,9 @@ def SMP_031 : CardDef :=
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [SMP_028,
+  SMP_001, SMP_003, SMP_004, SMP_005, SMP_006, SMP_007, SMP_008, SMP_009, SMP_010, SMP_011,
   SMP_022, SMP_023, SMP_024, SMP_025, SMP_026, SMP_027, SMP_029, SMP_030, SMP_031,
-  BDD_008_R, MPG_015_Y, MPG_017_R, MPG_022_B, MPG_028_R, MPG_032_R, MPG_034_R,
+  BDD_001, MPG_113, BDD_008_R, MPG_015_Y, MPG_017_R, MPG_022_B, MPG_028_R, MPG_032_R, MPG_034_R,
   MPG_004, MPG_018_R, MPG_020_B, MPG_027_R, MPG_030_Y,
   MPG_103_R, MPG_104_Y, MPG_105_B,
   MPG_021_B,
