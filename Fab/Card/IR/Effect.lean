@@ -2846,6 +2846,10 @@ inductive ContinuousMod where
   | allowSecondWeaponAttack
   /-- Matching auras are weapons in this source's controller's action phase. -/
   | aurasAsWeapons (power : Int) (resourceCost : Nat) (goAgain : Bool) (always : Bool := false)
+  /-- Controlled auras with Ward are weapons during the controller’s turn, with power equal to Ward. -/
+  | wardAurasAsWeapons (resourceCost : Nat)
+  /-- Aura attacks with a +1 power counter have Go Again while this source is installed. -/
+  | auraAttacksWithPowerCountersGoAgain
   /-- Disease tokens cannot be created under the affected player's control. -/
   | cantCreateDiseaseTokens
   /-- Prevent creation of matching tokens by the affected player or all heroes on an arena source. -/
