@@ -1443,7 +1443,7 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
             StepPreserves s (queueAttackTargetTrigger selected target next) := by
           have hSelected := sameBoard_preserves hwf hok hrb hc ho hz hn hr
           exact hSelected.trans (preserveTarget selected next hSelected.wf hSelected.ownerOk hSelected.rollbackOk)
-        dsimp only
+        try dsimp only
         split
         · exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
         · exact fromSelected _ _ rfl rfl rfl rfl rfl
@@ -1728,7 +1728,7 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
       | split at h
   · -- chooseTriggerMode pickMode
     split at h
-    · dsimp only at h
+    · try dsimp only at h
       split at h
       · cases h
         exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
@@ -3395,7 +3395,7 @@ private theorem stackPendingTrigger_isSome {s : GameState} {p : PlayerId}
     (stackPendingTrigger s p trig hero equipment targets rem rest secondTarget).isSome = true := by
   simp [stackPendingTrigger, bind, addObject, Zone.valid_stack, Zone.allowsOwner]
 
-set_option maxHeartbeats 1800000 in
+set_option maxHeartbeats 2600000 in
 /-- Under `WF` and `OwnerOk`, every legal frame action applies without failing. -/
 theorem applyFrame_isSome {s : GameState} {a : Action}
     (hwf : s.WF) (hok : s.OwnerOk) (hlf : LegalFrame s a) :

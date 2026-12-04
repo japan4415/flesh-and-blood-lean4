@@ -2640,6 +2640,44 @@ inductive HeroDamageWatch where
   | firstOpposing
 deriving DecidableEq, Repr
 
+/-- Eligibility and requirements affecting which cards can defend. -/
+inductive DefenseDeclarationRule where
+  /-- Equipment cannot defend this attack while the ability is functional (CR 7.3.2c). -/
+  | forbidEquipmentDefenseOnAttack
+  /-- Cards with this subtype cannot defend this attack (CR 7.3.2c). -/
+  | forbidDefendingSubtype (subtype : Subtype)
+  /-- Cards with any of these types cannot defend this attack. -/
+  | forbidDefendingTypes (types : List CardType)
+  /-- Cards matching this filter cannot be added as defenders of this attack. -/
+  | forbidMatchingDefender (filter : CardFilter)
+  /-- Cards with a name in the defending hero's public banishment cannot defend this attack. -/
+  | forbidDefendersNamedInBanishment
+  /-- This card can defend only an attack with no more than this base power. -/
+  | onlyDefendAttackBasePowerAtMost (maximum : Int)
+  /-- This card can defend only if the attacking player destroyed a matching permanent this turn. -/
+  | onlyDefendIfAttackerDestroyed (filter : CardFilter)
+  /-- Controlled attack action cards at or below this power cannot be defended from hand. -/
+  | forbidHandDefenseAtPowerAtMost (maximum : Nat)
+  /-- Require up to one equipment defender for each of the attacker's Boosts on this chain. -/
+  | requireEquipmentDefenseForBoosts
+  /-- Require one equipment if the attacker controls a boosted card on the combat chain. -/
+  | requireEquipmentDefenseAfterBoost
+  /-- The defending hero must defend with one eligible equipped card. -/
+  | requireEquipmentDefense
+  /-- Require equipment with -1 Defense counters up to the attacker's matching equipped count. -/
+  | requireCounterEquipmentDefenseByEquipped (filter : CardFilter)
+  /-- Only attack or only non-attack action cards can defend this link. -/
+  | onlyActionDefenders (attackCards : Bool)
+  /-- An attack action card cannot defend with base power above the attacker's link count. -/
+  | capDefenderBasePowerByChainLinks
+  /-- A card with a cost below the attacker's link count cannot defend this link. -/
+  | minimumDefenderCostByChainLinks
+  /-- Only attack action cards below the attacker's matching equipped count are barred. -/
+  | minimumAttackDefenderCostByEquipped (filter : CardFilter)
+  /-- Restrict the number of defending cards whose type is not Block. -/
+  | nonBlockDefenseLimit (maximum : Nat)
+deriving DecidableEq, Repr
+
 mutual
 
 /-- Deeply embedded discrete effect syntax (CR 1.7, 6.0). -/
@@ -3238,49 +3276,89 @@ inductive ContinuousMod where
   | addPowerIfOnlyAttackerEquippedMatching (filter : CardFilter) (amount : Int)
   /-- Add power for every live defender with at least the specified effective power. -/
   | addPowerPerDefenderWithPower (minimum : Nat) (amount : Int)
-  /-- Equipment cannot defend this attack while the ability is functional (CR 7.3.2c). -/
-  | forbidEquipmentDefenseOnAttack
-  /-- Cards with this subtype cannot defend this attack (CR 7.3.2c). -/
-  | forbidDefendingSubtype (subtype : Subtype)
-  /-- Cards with any of these types cannot defend this attack. -/
-  | forbidDefendingTypes (types : List CardType)
-  /-- Cards matching this filter cannot be added as defenders of this attack. -/
-  | forbidMatchingDefender (filter : CardFilter)
-  /-- Cards with a name in the defending hero's public banishment cannot defend this attack. -/
-  | forbidDefendersNamedInBanishment
-  /-- This card can defend only an attack with no more than this base power. -/
-  | onlyDefendAttackBasePowerAtMost (maximum : Int)
-  /-- This card can defend only if the attacking player destroyed a matching permanent this turn. -/
-  | onlyDefendIfAttackerDestroyed (filter : CardFilter)
-  /-- Controlled attack action cards at or below this power cannot be defended from hand. -/
-  | forbidHandDefenseAtPowerAtMost (maximum : Nat)
+  /-- Apply a restriction or requirement to the declaration of defending cards. -/
+  | defenseDeclaration (rule : DefenseDeclarationRule)
   /-- Meta-static permission to include cards with any hero's Specialization. -/
   | allowAnyHeroSpecialization
   /-- This hero's deck cards must each have the given printed color. -/
   | deckCardsMustBeColor (color : ColorStrip)
   /-- Waive the ordinary format copy limit for this named card. -/
   | allowAdditionalDeckCopies (name : String)
-  /-- Require up to one equipment defender for each of the attacker's Boosts on this chain. -/
-  | requireEquipmentDefenseForBoosts
-  /-- Require one equipment if the attacker controls a boosted card on the combat chain. -/
-  | requireEquipmentDefenseAfterBoost
-  /-- The defending hero must defend with one eligible equipped card. -/
-  | requireEquipmentDefense
-  /-- Require equipment with -1 Defense counters up to the attacker's matching equipped count. -/
-  | requireCounterEquipmentDefenseByEquipped (filter : CardFilter)
-  /-- Only attack or only non-attack action cards can defend this link. -/
-  | onlyActionDefenders (attackCards : Bool)
-  /-- An attack action card cannot defend with base power above the attacker's link count. -/
-  | capDefenderBasePowerByChainLinks
-  /-- A card with a cost below the attacker's link count cannot defend this link. -/
-  | minimumDefenderCostByChainLinks
-  /-- Only attack action cards below the attacker's matching equipped count are barred. -/
-  | minimumAttackDefenderCostByEquipped (filter : CardFilter)
-  /-- Restrict the number of defending cards whose type is not Block. -/
-  | nonBlockDefenseLimit (maximum : Nat)
 deriving DecidableEq, Repr
 
 end
+
+namespace ContinuousMod
+
+@[inherit_doc DefenseDeclarationRule.forbidEquipmentDefenseOnAttack, match_pattern]
+abbrev forbidEquipmentDefenseOnAttack : ContinuousMod :=
+  .defenseDeclaration .forbidEquipmentDefenseOnAttack
+
+@[inherit_doc DefenseDeclarationRule.forbidDefendingSubtype, match_pattern]
+abbrev forbidDefendingSubtype (subtype : Subtype) : ContinuousMod :=
+  .defenseDeclaration (.forbidDefendingSubtype subtype)
+
+@[inherit_doc DefenseDeclarationRule.forbidDefendingTypes, match_pattern]
+abbrev forbidDefendingTypes (types : List CardType) : ContinuousMod :=
+  .defenseDeclaration (.forbidDefendingTypes types)
+
+@[inherit_doc DefenseDeclarationRule.forbidMatchingDefender, match_pattern]
+abbrev forbidMatchingDefender (filter : CardFilter) : ContinuousMod :=
+  .defenseDeclaration (.forbidMatchingDefender filter)
+
+@[inherit_doc DefenseDeclarationRule.forbidDefendersNamedInBanishment, match_pattern]
+abbrev forbidDefendersNamedInBanishment : ContinuousMod :=
+  .defenseDeclaration .forbidDefendersNamedInBanishment
+
+@[inherit_doc DefenseDeclarationRule.onlyDefendAttackBasePowerAtMost, match_pattern]
+abbrev onlyDefendAttackBasePowerAtMost (maximum : Int) : ContinuousMod :=
+  .defenseDeclaration (.onlyDefendAttackBasePowerAtMost maximum)
+
+@[inherit_doc DefenseDeclarationRule.onlyDefendIfAttackerDestroyed, match_pattern]
+abbrev onlyDefendIfAttackerDestroyed (filter : CardFilter) : ContinuousMod :=
+  .defenseDeclaration (.onlyDefendIfAttackerDestroyed filter)
+
+@[inherit_doc DefenseDeclarationRule.forbidHandDefenseAtPowerAtMost, match_pattern]
+abbrev forbidHandDefenseAtPowerAtMost (maximum : Nat) : ContinuousMod :=
+  .defenseDeclaration (.forbidHandDefenseAtPowerAtMost maximum)
+
+@[inherit_doc DefenseDeclarationRule.requireEquipmentDefenseForBoosts, match_pattern]
+abbrev requireEquipmentDefenseForBoosts : ContinuousMod :=
+  .defenseDeclaration .requireEquipmentDefenseForBoosts
+
+@[inherit_doc DefenseDeclarationRule.requireEquipmentDefenseAfterBoost, match_pattern]
+abbrev requireEquipmentDefenseAfterBoost : ContinuousMod :=
+  .defenseDeclaration .requireEquipmentDefenseAfterBoost
+
+@[inherit_doc DefenseDeclarationRule.requireEquipmentDefense, match_pattern]
+abbrev requireEquipmentDefense : ContinuousMod :=
+  .defenseDeclaration .requireEquipmentDefense
+
+@[inherit_doc DefenseDeclarationRule.requireCounterEquipmentDefenseByEquipped, match_pattern]
+abbrev requireCounterEquipmentDefenseByEquipped (filter : CardFilter) : ContinuousMod :=
+  .defenseDeclaration (.requireCounterEquipmentDefenseByEquipped filter)
+
+@[inherit_doc DefenseDeclarationRule.onlyActionDefenders, match_pattern]
+abbrev onlyActionDefenders (attackCards : Bool) : ContinuousMod :=
+  .defenseDeclaration (.onlyActionDefenders attackCards)
+
+@[inherit_doc DefenseDeclarationRule.capDefenderBasePowerByChainLinks, match_pattern]
+abbrev capDefenderBasePowerByChainLinks : ContinuousMod :=
+  .defenseDeclaration .capDefenderBasePowerByChainLinks
+
+@[inherit_doc DefenseDeclarationRule.minimumDefenderCostByChainLinks, match_pattern]
+abbrev minimumDefenderCostByChainLinks : ContinuousMod :=
+  .defenseDeclaration .minimumDefenderCostByChainLinks
+
+@[inherit_doc DefenseDeclarationRule.minimumAttackDefenderCostByEquipped, match_pattern]
+abbrev minimumAttackDefenderCostByEquipped (filter : CardFilter) : ContinuousMod :=
+  .defenseDeclaration (.minimumAttackDefenderCostByEquipped filter)
+
+@[inherit_doc DefenseDeclarationRule.nonBlockDefenseLimit, match_pattern]
+abbrev nonBlockDefenseLimit (maximum : Nat) : ContinuousMod :=
+  .defenseDeclaration (.nonBlockDefenseLimit maximum)
+
+end ContinuousMod
 
 /-- Convert a standard `List Effect` into `EffectList`. -/
 def EffectList.ofList : List Effect → EffectList
