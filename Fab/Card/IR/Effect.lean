@@ -2903,6 +2903,8 @@ inductive ContinuousMod where
   | firstAttackActionOfSupertypePower (supertype : Supertype) (amount : Int)
   /-- Modify the first attack that targeted this card's controller this turn. -/
   | firstAttackTargetingControllerPower (amount : Int)
+  /-- The card's resource cost to play, power, and defense cannot be modified in any zone. -/
+  | fixedCombatValues
   /-- With the required pitch color present, grant Go Again to the first named attack action card played. -/
   | firstNamedAttackCardGoAgain (name : String) (pitch : ColorStrip)
   /-- Grant Go Again to the first attack with this subtype while the colored pitch is present. -/

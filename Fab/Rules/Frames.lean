@@ -1552,8 +1552,11 @@ def modifiedCardPlayCost (s : GameState) (p : PlayerId) (card : CardDef)
   let base := Int.ofNat ((if replaceBaseResources then 0 else printed.resources) + additionalResources + deckSurcharge)
   let x := declaredX * card.front.xCostFactor
   let firstDiscount := firstCardResourceDiscount s p (printed.resources + x)
-  let resources := clampNonNeg
-    (base + cardResourceAdjustment s p card fromBanished source - Int.ofNat (banishedDiscount + firstDiscount))
+  let fixed := card.front.hasFixedCombatValues &&
+    !source.any (fun id => (s.characteristics id).any (·.abilitiesLost))
+  let resources := if fixed then (if replaceBaseResources then 0 else printed.resources)
+    else clampNonNeg
+      (base + cardResourceAdjustment s p card fromBanished source - Int.ofNat (banishedDiscount + firstDiscount))
   { printed with resources }
 
 /-- The chosen attack recipient, or the only eligible hero when no choice is needed. -/
@@ -1596,6 +1599,7 @@ def infectedHeroAttackPaymentCost (s : GameState) (p : PlayerId) (layer : ObjId)
 
 /-- Apply recipient-dependent discounts after attack targets have been declared (CR 5.1.4, 5.1.7). -/
 def attackRecipientPaymentCost (s : GameState) (p : PlayerId) (layer : ObjId) (cost : AssetCost) : AssetCost :=
+  if (s.characteristics layer).any (·.fixedCombatValues) then cost else
   let cost := infectedHeroAttackPaymentCost s p layer cost
   let namedDiscount := (namedHeroAttackDiscounts s p layer).foldl (fun total (_, amount) => total + amount) 0
   { cost with resources := cost.resources - namedDiscount }
@@ -5712,7 +5716,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
   let playedPower (_ : Unit) : Option Int :=
     if !isCard then none else
       let withEffects := { s with activeEffects := effects }
-      ((withEffects.characteristics layerId).bind (·.power)).map (· + updatedInfo.attackPowerBonus)
+      (withEffects.characteristics layerId).bind fun live =>
+        live.power.map (· + if live.fixedCombatValues then 0 else updatedInfo.attackPowerBonus)
   let attackTargetTriggers := if isAttack then
     (attackRecipientForPayment? s p layerId).toList.flatMap (arenaOpponentAttackTriggers s p) else []
   let timingDraw := updatedInfo.instantTimingGrant.toList.flatMap fun grantId =>

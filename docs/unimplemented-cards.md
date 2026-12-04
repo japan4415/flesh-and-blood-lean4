@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **265 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **264 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -60,7 +60,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_081_Y` | DTD081 | Radiant Forcefield | `todo` |
 | `DTD_106` | DTD106 | Spoiled Skull | `todo` |
 | `DTD_164` | DTD164 | Levia, Redeemed | `todo` |
-| `DTD_201_R` | DTD201 | Numbskull | `todo` |
 | `DTD_209_B` | DTD209 | Morlock Hill | `todo` |
 | `DTD_215_Y` | DTD215 | Alluring Inducement | `todo` |
 

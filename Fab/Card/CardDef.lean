@@ -191,6 +191,10 @@ def CardFace.containsNameWords (face : CardFace) (part : String) : Bool :=
     let complete := " " ++ String.intercalate " " (CardFace.nameWords name) ++ " "
     (complete.splitOn phrase).length > 1
 
+/-- Whether the face keeps its printed resource cost, power, and defense. -/
+def CardFace.hasFixedCombatValues (face : CardFace) : Bool :=
+  face.abilities.contains (.static_ none .self_ .fixedCombatValues)
+
 /-- Whether this face has an ability that rewards completing a Contract. -/
 def CardFace.hasContract (face : CardFace) : Bool :=
   face.abilities.any fun
