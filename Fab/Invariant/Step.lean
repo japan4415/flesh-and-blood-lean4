@@ -1483,11 +1483,11 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
         obtain ⟨hwf1, hok1, hids, hconfig, hrollback⟩ := hinv
         have hDiscarded : StepPreserves s discarded :=
           ⟨hwf1, hok1, GameState.RollbackOk.preserve hrb hconfig hrollback hids, hids, hconfig⟩
-        have hQueued := queueRuleEventTriggers_preserves
-          hDiscarded.wf hDiscarded.ownerOk hDiscarded.rollbackOk events
+        have queuedFor (source : Option (PlayerId × ObjId)) := queueRuleEventTriggers_preserves
+          hDiscarded.wf hDiscarded.ownerOk hDiscarded.rollbackOk events (before := some s) (source := source)
         rw [← hResult]
-        exact hDiscarded.trans
-          (hQueued.trans (pending_preserves hQueued.wf hQueued.ownerOk hQueued.rollbackOk _))
+        refine hDiscarded.trans ((queuedFor _).trans ?_)
+        exact pending_preserves (queuedFor _).wf (queuedFor _).ownerOk (queuedFor _).rollbackOk _
       · cases h
         exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
     · cases h

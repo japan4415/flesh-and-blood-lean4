@@ -1156,9 +1156,16 @@ def HVY_047 : CardDef := { victorGoldmane HVY_047_meta with status := .full }
 /-- Victor Goldmane. -/
 def HVY_048 : CardDef := { victorGoldmane HVY_048_meta with status := .full }
 
+/-- Nasty Surprise rewards its owner when an opposing effect moves it to their graveyard. -/
+def HVY_207_B : CardDef :=
+  { WTR.draftCard HVY_207_B_meta [
+    .triggered .onEnterGraveyardByOpponentEffect false none none {
+      body := .seqL ([HVY_240.id, TCC.TCC_105.id, TCC.TCC_107.id].map fun id =>
+        .prim (.createToken .controller id 1)) } ] with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  HVY_047, HVY_048, HVY_061_R, HVY_254, HVY_090, HVY_091, HVY_099,
+  HVY_207_B, HVY_047, HVY_048, HVY_061_R, HVY_254, HVY_090, HVY_091, HVY_099,
   HVY_102_Y,
   HVY_012_Y, HVY_059_Y, HVY_105_Y, HVY_208_R, HVY_245, HVY_246_B, HVY_248_B, HVY_249_R, HVY_250_B, HVY_251_R,
   HVY_001, HVY_002, HVY_014_R, HVY_016_R,
