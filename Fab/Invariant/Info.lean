@@ -117,6 +117,7 @@ structure PlayerView where
   combatDamageDealersThisTurn : List PlayerId
   /-- Public damage sources and hero recipients this turn. -/
   heroDamageThisTurn : List (Option PlayerId × PlayerId)
+  livingSourcesDamagingHeroesThisTurn : List (ObjId × PlayerId)
   /-- Heroes whose public life total decreased during the current turn. -/
   lifeLostThisTurn : List PlayerId
   /-- Tournament clock & ID offer state. -/
@@ -180,6 +181,7 @@ def view (p : PlayerId) (s : GameState) : PlayerView :=
     nonArcaneDamageThisTurn := s.nonArcaneDamageThisTurn
     combatDamageDealersThisTurn := s.combatDamageDealersThisTurn
     heroDamageThisTurn := s.heroDamageThisTurn
+    livingSourcesDamagingHeroesThisTurn := s.livingSourcesDamagingHeroesThisTurn
     lifeLostThisTurn := s.lifeLostThisTurn
     sharpenedThisTurn := s.sharpenedThisTurn
     intimidatedOpponentsThisTurn := s.intimidatedOpponentsThisTurn
@@ -414,6 +416,7 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   combatDamageDealersThisTurn : s1.combatDamageDealersThisTurn = s2.combatDamageDealersThisTurn
   /-- The same heroes have been dealt damage by the same controllers so far this turn. -/
   heroDamageThisTurn : s1.heroDamageThisTurn = s2.heroDamageThisTurn
+  livingSourcesDamagingHeroesThisTurn : s1.livingSourcesDamagingHeroesThisTurn = s2.livingSourcesDamagingHeroesThisTurn
   /-- Players who dealt or received physical damage this turn agree. -/
   physicalDamageParticipantsThisTurn : s1.physicalDamageParticipantsThisTurn = s2.physicalDamageParticipantsThisTurn
   /-- Same public history of Sharpen effects. -/
@@ -2312,6 +2315,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       defendedThisTurn := rfl, defendedCardColorsThisTurn := rfl, attacksFragmentedThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, weaponHitSubtypesThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
+      livingSourcesDamagingHeroesThisTurn := rfl,
       lifeLostThisTurn := rfl, nonArcaneDamageThisTurn := rfl, combatDamageDealersThisTurn := rfl,
       physicalDamageParticipantsThisTurn := rfl,
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
@@ -2448,6 +2452,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       defendedThisTurn := rfl, defendedCardColorsThisTurn := rfl, attacksFragmentedThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, weaponHitSubtypesThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
+      livingSourcesDamagingHeroesThisTurn := rfl,
       lifeLostThisTurn := rfl, nonArcaneDamageThisTurn := rfl, combatDamageDealersThisTurn := rfl,
       physicalDamageParticipantsThisTurn := rfl,
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,

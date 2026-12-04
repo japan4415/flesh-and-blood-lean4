@@ -10119,6 +10119,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       nonArcaneDamageThisTurn := []
       combatDamageDealersThisTurn := []
       heroDamageThisTurn := []
+      livingSourcesDamagingHeroesThisTurn := []
       physicalDamageParticipantsThisTurn := []
       lifeGainsThisTurn := []
       effectResourceGainedThisTurn := false

@@ -1740,6 +1740,14 @@ inductive LifeGainEffect where
   | applyLossReplacement (id : Nat) (player : PlayerId) (amount : Nat)
 deriving DecidableEq, Repr
 
+/-- Life-loss effects can apply to living arena cards independently of damage. -/
+inductive LifeLossInstruction where
+  /-- Each opposing hero and ally that damaged the controller this turn loses this amount. -/
+  | opposingLivingDamageSources (amount : Nat)
+  /-- Reduce the life of this exact non-hero living object. -/
+  | livingCard (card : ObjId) (amount : Nat)
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Put or remove gold counters on the shared macro if it is in play. -/
@@ -1863,6 +1871,8 @@ inductive Prim where
   | lifeGainEffect (instruction : LifeGainEffect)
   /-- Player `p` loses `n` life `{h}`. -/
   | loseLife (p : PlayerRef) (n : NumExpr)
+  /-- Life loss for one or more living sources, independent of damage. -/
+  | lifeLossEffect (instruction : LifeLossInstruction)
   /-- Adjust the unique highest- or lowest-life living hero and optionally give them a token. -/
   | adjustExtremeHeroLife (highest : Bool) (delta : Int) (token : Option CardId := none)
   /-- Player `p` gains `n` Action Points (CR 1.14.2). -/

@@ -97,6 +97,8 @@ inductive Event where
   | lifeGained (player : PlayerId) (amount : Nat)
   /-- Player `player` lost `amount` life. -/
   | lifeLost (player : PlayerId) (amount : Nat)
+  /-- An effect reduced a non-hero living card's life. -/
+  | livingCardLostLife (card : ObjId) (amount : Nat)
   /-- The given layer declared a public living card as a target (CR 5.1.4a). -/
   | targetedLivingCard (layer target : ObjId)
   /-- A non-hero living card was dealt damage (CR 8.5.3). -/
