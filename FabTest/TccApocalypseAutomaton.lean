@@ -64,6 +64,10 @@ private def multiTarget (boosted : Bool) : Option Bool := do
   let recipients := damage.pendingTriggers.filterMap fun trigger => match trigger.effect with
     | .prim (.discardChoice (.seated player) _ _) => some player
     | _ => none
+  let ordered ← if boosted then
+    runActions damage (own (.pickTriggerStart payer) ::
+      damage.pendingTriggers.map (fun trigger => own (.pickTrigger trigger.id)))
+    else some damage
   return attack.wfBool && unavailable && firstActs.contains ⟨.player opponent, .defendDone⟩ &&
     secondActs.contains ⟨.player third, .defendDone⟩ && link.attackRecipients.length == 2 &&
     link.attackRecipients.contains (.hero opponent) && link.attackRecipients.contains (.hero third) &&
@@ -72,7 +76,8 @@ private def multiTarget (boosted : Bool) : Option Bool := do
         else [(.hero opponent, 4), (.hero third, 6)]) &&
     damage.lifeOf opponent == (if boosted then 22 else 26) && damage.lifeOf third == (if boosted then 20 else 24) &&
     link.damageDealt == (if boosted then 18 else 10) && link.hit &&
-    (if boosted then recipients.length == 2 && recipients.contains opponent && recipients.contains third
+    (if boosted then recipients.length == 2 && recipients.contains opponent && recipients.contains third &&
+      (ordered.zone .stack).length == 2 && ordered.pendingTriggers.isEmpty
      else recipients.isEmpty)
 
 private def oneEvoIgnoresSpectra : Option Bool := do

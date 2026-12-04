@@ -51,7 +51,7 @@ private def protection : Option Bool := do
   let finished ← runActions selected [act opponent .defendDone, act third .defendDone]
   let damaged ← runActions finished (passAll ++ passAll)
   let struck ← damaged.combat.bind CombatChain.activeLink?
-  let closed ← runActions damaged passAll
+  let closed ← runActions damaged (passAll ++ passAll)
   let deck := (closed.zone .eventDeck).filterMap closed.cardDefOf?
   return MPG.SMP_028.wfBool && link.isPalaceEventAttack && link.attackedHeroes == seats &&
     opened.attacksThisTurn.isEmpty && attack.attacksThisTurn.isEmpty && !link.playedFromHand &&
@@ -77,7 +77,7 @@ private def cycleAfterElimination : Option Bool := do
   let opened ← flip s
   let defending ← runActions opened (choices ++ choices)
   let defended ← runActions defending (clockwise.map (act · .defendDone))
-  let damaged ← runActions defended choices
+  let damaged ← runActions defended (choices ++ choices)
   let survivors := [act opponent .pass, act third .pass]
   let closed ← runActions damaged (survivors ++ survivors)
   let eventIds := (closed.zone .eventDeck).filterMap (fun id => (closed.cardDefOf? id).map (·.id))
