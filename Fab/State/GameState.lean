@@ -392,6 +392,8 @@ structure BoardSnapshot where
   completedContractsThisTurn : List PlayerId := []
   /-- One entry for each card that entered a player's banished zone this turn. -/
   cardsEnteredBanishedThisTurn : List PlayerId := []
+  /-- Players who banished a publicly identified card of each supertype this turn. -/
+  banishedCardSupertypesThisTurn : List (PlayerId × Supertype) := []
   /-- Players who have had a card put into their hero's Soul this turn. -/
   cardsEnteredSoulThisTurn : List PlayerId := []
   /-- Public colors of cards put into each hero's soul this turn. -/
@@ -622,6 +624,8 @@ structure GameState where
   completedContractsThisTurn : List PlayerId := []
   /-- Saved per-card banished entries for the current turn. -/
   cardsEnteredBanishedThisTurn : List PlayerId := []
+  /-- Players who banished a publicly identified card of each supertype this turn. -/
+  banishedCardSupertypesThisTurn : List (PlayerId × Supertype) := []
   /-- Players who have had a card put into their hero's Soul this turn. -/
   cardsEnteredSoulThisTurn : List PlayerId := []
   /-- Public colors of cards put into each hero's soul this turn. -/
@@ -1374,6 +1378,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     fusedTalentsThisTurn := s.fusedTalentsThisTurn
     completedContractsThisTurn := s.completedContractsThisTurn
     cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
+    banishedCardSupertypesThisTurn := s.banishedCardSupertypesThisTurn
     cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
     colorsEnteredSoulThisTurn := s.colorsEnteredSoulThisTurn
     soulEntryNamesThisTurn := s.soulEntryNamesThisTurn
@@ -1482,6 +1487,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     fusedTalentsThisTurn := snap.fusedTalentsThisTurn
     completedContractsThisTurn := snap.completedContractsThisTurn
     cardsEnteredBanishedThisTurn := snap.cardsEnteredBanishedThisTurn
+    banishedCardSupertypesThisTurn := snap.banishedCardSupertypesThisTurn
     cardsEnteredSoulThisTurn := snap.cardsEnteredSoulThisTurn
     colorsEnteredSoulThisTurn := snap.colorsEnteredSoulThisTurn
     soulEntryNamesThisTurn := snap.soulEntryNamesThisTurn

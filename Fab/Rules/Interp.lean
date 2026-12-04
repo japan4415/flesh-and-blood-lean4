@@ -777,6 +777,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .activatedWeaponThisTurn => s.weaponActivatedThisTurn.contains ctrl
   | .boostedOnChain => s.boostsOnChain.contains ctrl
   | .banishedSixPowerThisTurn => s.banishedSixPowerThisTurn.contains ctrl
+  | .banishedSupertypeThisTurn supertype => s.banishedCardSupertypesThisTurn.contains (ctrl, supertype)
   | .attacksReceivedThisTurn minimum => decide (minimum ≤ s.attackRecipientsThisTurn.count ctrl)
   | .itemDestroyedThisTurn => s.itemsDestroyedThisTurn.contains ctrl
   | .discardedSixPowerThisTurn => s.discardedSixPowerThisTurn.contains ctrl

@@ -9058,6 +9058,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       fusedTalentsThisTurn := []
       completedContractsThisTurn := []
       cardsEnteredBanishedThisTurn := []
+      banishedCardSupertypesThisTurn := []
       cardsEnteredSoulThisTurn := []
       colorsEnteredSoulThisTurn := []
       soulEntryNamesThisTurn := []
