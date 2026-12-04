@@ -1374,7 +1374,7 @@ def applyEquipmentWear (s : GameState) (id : ObjId) : GameState × List Event :=
       | some .chest => .player o.owner .chest
       | some .arms => .player o.owner .arms
       | some .legs => .player o.owner .legs
-      | none => .player o.owner .weapon
+      | none => if o.demiHeroBaseLife.isSome then .player o.controller .hero else .player o.owner .weapon
     if kws.contains .bladeBreak then
       let graveyard := Zone.player o.owner .graveyard
       match moveRuleObj s id graveyard .top false with
@@ -1617,7 +1617,7 @@ def closeChainObj (s : GameState) (id : ObjId) : GameState × List Event :=
             match moveRuleObj s id (.player o.owner .weapon) .top false with
             | some (s1, id') => (s1, [.moved id id' .combatChain (.player o.owner .weapon)])
             | none => (s, [])
-          else if c.isEquipment then
+          else if c.isEquipment || o.demiHeroBaseLife.isSome then
             applyEquipmentWear s id
           else
             match moveRuleObj s id (.player o.owner .graveyard) .top false with
@@ -1639,7 +1639,7 @@ def closeChainList (s : GameState) : List ObjId → GameState × List Event
 /-- Settle defending equipment before clearing the attacks that can modify its defense (CR 7.7). -/
 def combatCloseOrder (s : GameState) : List ObjId :=
   let (equipment, others) := (s.zone .combatChain).partition fun id =>
-    (s.cardDefOf? id).any CardDef.isEquipment
+    (s.cardDefOf? id).any CardDef.isEquipment || (s.obj? id).any (·.demiHeroBaseLife.isSome)
   equipment ++ others
 
 /-- Snapshot link power before equipment starts leaving the combat chain. -/
