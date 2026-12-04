@@ -962,6 +962,12 @@ private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {laye
     · subst s'
       exact fields
 
+private theorem queueCardTriggers_fields (s : GameState) (triggers : List (PendingTrigger × Bool)) :
+    let queued := queueCardTriggers s triggers
+    queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result := by
+  unfold queueCardTriggers
+  exact ⟨rfl, rfl, rfl⟩
+
 private theorem queueFirstCombatDamageTriggers_fields (before s : GameState)
     (triggers : List (PendingTrigger × Bool)) :
     let next := queueFirstCombatDamageTriggers before s triggers
@@ -1071,12 +1077,6 @@ private theorem finishDamageBatch_ttr (s : GameState) (p : PlayerId)
   · change prepared.turn = s.turn ∧ prepared.tournament = s.tournament ∧
       (prepared.result = none → s.result = none)
     exact ⟨beforeDamage.1, beforeDamage.2.1, fun hr => beforeDamage.2.2.symm.trans hr⟩
-
-private theorem queueCardTriggers_fields (s : GameState) (triggers : List (PendingTrigger × Bool)) :
-    let queued := queueCardTriggers s triggers
-    queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result := by
-  unfold queueCardTriggers
-  exact ⟨rfl, rfl, rfl⟩
 
 private theorem finishArcaneDamage_ttr (s : GameState) (p : PlayerId)
     (effects : List ReplacementEffect) (damage : ReplacementState) (rest : List Frame)
