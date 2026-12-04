@@ -265,6 +265,8 @@ inductive EffectOp where
   | nextCardAsInstantWithEntryCounter (filter : CardFilter) (counter : CounterKind)
   /-- A one-card grant of Go Again for a non-attack action. -/
   | nextNonAttackActionGoAgain
+  /-- Combat hits on the affected hero do not create triggered layers. -/
+  | suppressAttackHitsOnHero
   /-- A one-use award to the affected player's next paid action. -/
   | nextActionGoAgain
   /-- Grant Go Again when the affected player pays for a card of this type. -/
@@ -406,7 +408,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .replaceNextLifeGainWithLoss
   | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
-  | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .nextNonAttackActionGoAgain
+  | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .skipHeroEndPhaseUntap | .suppressPhantasm => .stage6Ability
   | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .stage8ModNumeric
   | .setBasePower _ | .scaleBasePower _ _ | .halveBasePowerRoundedUp | .halveBaseDefenseRoundedUp
@@ -439,7 +441,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _
   | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
   | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _
-  | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .nextNonAttackActionGoAgain
+  | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero
   | .playedCardEntryCounter _ | .grantTappedAllyAttack _ _ _
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .add
   | .loseKeyword _ | .suppressPhantasm | .loseAllAbilities | .subPower _ | .subDefense _ | .subCostRes _
@@ -493,7 +495,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
-  | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .nextNonAttackActionGoAgain
+  | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .skipHeroEndPhaseUntap | .nextWagerPower _ _ _ | .wagerTokenBonus _ => c
   | .loseKeyword kw => { c with keywords := c.keywords.filter (· != kw) }
   | .suppressPhantasm => { c with keywords := c.keywords.filter (· != .phantasm) }
@@ -607,6 +609,8 @@ inductive EffectTarget where
   | attacksTargetingHero (hero : PlayerId)
   /-- Live attacks belonging to the current combat chain. -/
   | chainAttacks
+  /-- Live attacks controlled by the indicated hero's opponents. -/
+  | opposingAttacks (hero : PlayerId)
   /-- A live attacking card matching the filter by base power. -/
   | attackingCards (controller : Option PlayerId) (filter : CardFilter)
   /-- A numbered attack chosen by its subtypes at the time it attacked. -/
@@ -635,7 +639,7 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .objects ids => ids.contains id
   | .player _ | .cardPlaysBy _ _ _ | .nextDefendingHeroPlay _ | .weaponAttacks _ | .nextAttackCard _ _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
   | .nextWeaponAttack _ | .nextDefend _ | .nextDefendGroup _ _ | .nextMatchingDefender _ _ | .nextDefendObject _ | .allAttacks _ | .attacksTargetingHero _
-  | .allFaceUpArsenalAttacks _ | .chainAttacks | .nextHeroEndPhase _ _ | .nextAttackTargetingHeroClass _
+  | .allFaceUpArsenalAttacks _ | .chainAttacks | .opposingAttacks _ | .nextHeroEndPhase _ _ | .nextAttackTargetingHeroClass _
   | .attackDefenders _ _ | .nextAttackWithCost _ | .attackSubtypeOrdinal _ _ | .liveAttacks _ _ => false
   | .matchingCard controller filter | .matchingControlledCard controller filter =>
     c.controller == controller && matchesCard filter c.power

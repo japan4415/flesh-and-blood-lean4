@@ -962,6 +962,21 @@ private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {laye
     · subst s'
       exact fields
 
+private theorem queueCardTriggers_fields (s : GameState) (triggers : List (PendingTrigger × Bool)) :
+    let queued := queueCardTriggers s triggers
+    queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result := by
+  unfold queueCardTriggers
+  exact ⟨rfl, rfl, rfl⟩
+
+private theorem queueFirstCombatDamageTriggers_fields (before s : GameState)
+    (triggers : List (PendingTrigger × Bool)) :
+    let next := queueFirstCombatDamageTriggers before s triggers
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
+  unfold queueFirstCombatDamageTriggers
+  split
+  · exact ⟨rfl, rfl, rfl⟩
+  · exact queueCardTriggers_fields s triggers
+
 set_option maxHeartbeats 3000000 in
 private theorem finishCombatDamage_ttr (s : GameState) (attack : ObjId) (amount : Nat)
     (rest : List Frame) :
@@ -1063,12 +1078,6 @@ private theorem finishDamageBatch_ttr (s : GameState) (p : PlayerId)
       (prepared.result = none → s.result = none)
     exact ⟨beforeDamage.1, beforeDamage.2.1, fun hr => beforeDamage.2.2.symm.trans hr⟩
 
-private theorem queueCardTriggers_fields (s : GameState) (triggers : List (PendingTrigger × Bool)) :
-    let queued := queueCardTriggers s triggers
-    queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result := by
-  unfold queueCardTriggers
-  exact ⟨rfl, rfl, rfl⟩
-
 private theorem finishArcaneDamage_ttr (s : GameState) (p : PlayerId)
     (effects : List ReplacementEffect) (damage : ReplacementState) (rest : List Frame)
     (attack : Option ObjId) :
@@ -1092,9 +1101,9 @@ private theorem finishArcaneDamage_ttr (s : GameState) (p : PlayerId)
       let departures := queueArenaDepartures s settled events
       let firstDamage := result.damageSource.toList.flatMap fun (player, _) =>
         firstDamageDealtTriggers s settled player events
-      let queued := queueCardTriggers departures firstDamage
+      let queued := queueFirstCombatDamageTriggers s departures firstDamage
       obtain ⟨ft, ftn, fr⟩ := finishCombatDamage_ttr queued id (remainingDamage result.event) rest
-      obtain ⟨qt, qtn, qr⟩ := queueCardTriggers_fields departures firstDamage
+      obtain ⟨qt, qtn, qr⟩ := queueFirstCombatDamageTriggers_fields s departures firstDamage
       obtain ⟨dt, dtn, dr⟩ := queueArenaDepartures_fields s settled events
       exact ⟨ft.trans (qt.trans (dt.trans ht)), ftn.trans (qtn.trans (dtn.trans htn)),
         fun hn => hr (dr.symm.trans (qr.symm.trans (fr hn)))⟩
@@ -1740,7 +1749,8 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
               | mk settled events =>
                 rw [hd] at h httr
                 let departures := queueArenaDepartures s settled events
-                let queued := queueCardTriggers departures (firstDamageDealtTriggers s settled link.attacker events)
+                let queued := queueFirstCombatDamageTriggers s departures
+                  (firstDamageDealtTriggers s settled link.attacker events)
                 let amount := (events.reverse.findSome? fun
                   | .damageDealt _ .physical n => some n
                   | _ => none).getD 0
@@ -1749,7 +1759,11 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
                 rw [← finished]
                 obtain ⟨ht, htn, hr⟩ := httr
                 obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr queued atkId amount rest
-                exact timeLimitBounded_of_eq hb (ht'.trans ht) (htn'.trans htn) (hr ∘ hr')
+                obtain ⟨qt, qtn, qr⟩ := queueFirstCombatDamageTriggers_fields s departures
+                  (firstDamageDealtTriggers s settled link.attacker events)
+                obtain ⟨dt, dtn, dr⟩ := queueArenaDepartures_fields s settled events
+                exact timeLimitBounded_of_eq hb (ht'.trans (qt.trans (dt.trans ht)))
+                  (htn'.trans (qtn.trans (dtn.trans htn))) (fun hn => hr (dr.symm.trans (qr.symm.trans (hr' hn))))
   · -- combatStep .resolution
     dsimp only at h
     split at h

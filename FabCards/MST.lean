@@ -1066,9 +1066,25 @@ def MST_156_Y : CardDef :=
 def MST_157_B : CardDef :=
   { vengefulApparition MST_157_B_meta 0 with status := .full }
 
+/-- Dense Blue Mist weakens attacks and suppresses hit abilities when paid for by a Chi pitch. -/
+def MST_079_B : CardDef :=
+  let chi : CardFilter := { subtypes := [.chi] }
+  { WTR.draftCard MST_079_B_meta [] (some { body := .seqL [
+      .grant (.attacksTargetingHero .controller) (.addPower (.const (-1))) .thisTurn,
+      .ifThen (.pitchedForCurrentPlay chi)
+        (.grant (.player .controller) .suppressAttackHitsOnHero .thisTurn) .nop ] })
+    with status := .full }
+
+/-- Stonewall Gauntlet weakens opposing attacks on the chain after defending a powered-up attack. -/
+def MST_190 : CardDef :=
+  { WTR.draftCard MST_190_meta [
+      .triggered (.onDefendAttack .attackAboveBasePower) false none none {
+        body := .grant .opposingAttacks (.addPower (.const (-1))) .thisCombatChain } ]
+    with status := .full }
+
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
-  MST_051_R, MST_155_R, MST_156_Y, MST_157_B,
+  MST_051_R, MST_079_B, MST_190, MST_155_R, MST_156_Y, MST_157_B,
   MST_048, MST_066, MST_075_B, MST_160, MST_163_B, MST_191_B,
   MST_104_B, MST_109_R, MST_110_Y, MST_111_B, MST_115_R, MST_116_Y, MST_117_B,
   MST_005, MST_028, MST_029, MST_049, MST_068,

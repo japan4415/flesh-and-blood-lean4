@@ -628,6 +628,8 @@ inductive ModScope where
   | attacksTargetingHero (p : PlayerRef)
   /-- All live attacks on the current combat chain, including earlier links. -/
   | chainAttacks
+  /-- All live attacks controlled by a player opposing this effect's controller. -/
+  | opposingAttacks
   /-- Apply to currently attacking cards, matching the filter by base power. -/
   | attackingCards (filter : CardFilter) (controllerOnly : Bool := true)
   /-- The controller's nth attack matching any listed subtype since the start of the turn. -/
@@ -2812,6 +2814,8 @@ inductive ContinuousMod where
   | forbidDamagePrevention
   /-- Hit effects cannot create triggered layers on this chain link. -/
   | suppressHitTriggers
+  /-- Combat hits on the affected hero do not create triggered layers. -/
+  | suppressAttackHitsOnHero
   /-- Attack action card effects cannot trigger from a hit while this is functional. -/
   | suppressAttackActionHitTriggers
   /-- Affected card may be played from its owner's banished zone during duration (MON: Shadow). -/

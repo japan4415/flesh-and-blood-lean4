@@ -1730,6 +1730,15 @@ private theorem queueArenaDepartures_preserves {s : GameState} (hwf : s.WF) (hok
     StepPreserves s (queueArenaDepartures before s events) :=
   sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
 
+private theorem queueFirstCombatDamageTriggers_preserves {s : GameState}
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) (before : GameState)
+    (triggers : List (PendingTrigger × Bool)) :
+    StepPreserves s (queueFirstCombatDamageTriggers before s triggers) := by
+  unfold queueFirstCombatDamageTriggers
+  split
+  · exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+  · exact queueCardTriggers_preserves hwf hok hrb triggers
+
 /-- Settling a damage event preserves the board invariants. -/
 private theorem finishArcaneDamage_preserves {s : GameState} {p : PlayerId}
     {effects : List ReplacementEffect} {damage : ReplacementState} {rest : List Frame}
@@ -1749,7 +1758,8 @@ private theorem finishArcaneDamage_preserves {s : GameState} {p : PlayerId}
     · let departures := queueArenaDepartures_preserves h.wf h.ownerOk h.rollbackOk s outcome.2
       let firstDamage := result.damageSource.toList.flatMap fun (player, _) =>
         firstDamageDealtTriggers s settled player outcome.2
-      have queued := queueCardTriggers_preserves departures.wf departures.ownerOk departures.rollbackOk firstDamage
+      have queued := queueFirstCombatDamageTriggers_preserves departures.wf departures.ownerOk
+        departures.rollbackOk s firstDamage
       exact h.trans (departures.trans (queued.trans
         (finishCombatDamage_preserves queued.wf queued.ownerOk queued.rollbackOk _ (remainingDamage result.event) rest)))
     · exact h.trans (sameBoard_preserves h.wf h.ownerOk h.rollbackOk rfl rfl rfl rfl rfl)
@@ -2345,7 +2355,8 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
                   ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
                 let departures := queueArenaDepartures_preserves hw ho applied.rollbackOk s events
                 let firstDamage := firstDamageDealtTriggers s settled link.attacker events
-                have queued := queueCardTriggers_preserves departures.wf departures.ownerOk departures.rollbackOk firstDamage
+                have queued := queueFirstCombatDamageTriggers_preserves departures.wf departures.ownerOk
+                  departures.rollbackOk s firstDamage
                 let amount := (events.reverse.findSome? fun
                   | .damageDealt _ .physical n => some n
                   | _ => none).getD 0

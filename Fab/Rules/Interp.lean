@@ -12813,6 +12813,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .denyArcaneDamageIncreases => some .denyArcaneDamageIncreases
       | .nextCardAsInstant filter bonus drawOnUse => some (.nextCardAsInstant filter bonus none drawOnUse)
       | .nextCardAsInstantWithEntryCounter filter counter => some (.nextCardAsInstantWithEntryCounter filter counter)
+      | .suppressAttackHitsOnHero => some .suppressAttackHitsOnHero
       | .addDamageFromMatching amount kind attacksOnly => some (.addDamageFromMatching amount kind attacksOnly)
       | .addArcaneDamageFromMatching amount =>
         match clampNonNeg (evalNumExpr s ctrl env amount (some src)) with
@@ -12945,6 +12946,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .allAttacks filter, .addCostRes _
         | .allAttacks filter, .subCostRes _ => .allAttacks filter
         | .chainAttacks, .addPower _ | .chainAttacks, .addSupertype _ => .chainAttacks
+        | .opposingAttacks, .addPower _ => .opposingAttacks ctrl
+        | .attacksTargetingHero player, .addPower _ => .attacksTargetingHero (evalPlayerRef s ctrl player)
         | .attackingCards filter controllerOnly, .addPower _ =>
           .attackingCards (if controllerOnly then some ctrl else none) filter
         | .attackOrdinal ordinal, .addPower _ => .attackSubtypeOrdinal ordinal []
@@ -12989,7 +12992,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .addTokenCreationMatching _ _
         | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _ _ _
         | .player player, .nextCardAsInstant _ _ _ _ | .player player, .nextCardAsInstantWithEntryCounter _ _
-        | .player player, .nextNonAttackActionGoAgain
+        | .player player, .nextNonAttackActionGoAgain | .player player, .suppressAttackHitsOnHero
         | .player player, .nextActionGoAgain | .player player, .cardTypePlayGoAgain _
         | .player player, .nextWagerPower _ _ _
         | .player player, .wagerTokenBonus _
