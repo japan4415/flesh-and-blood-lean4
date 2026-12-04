@@ -737,3 +737,4 @@ import FabTest.Truce
 import FabTest.SystemReset
 import FabTest.MeganeticLockwave
 import FabTest.TomeOfImperialFlame
+import FabTest.Fabricate

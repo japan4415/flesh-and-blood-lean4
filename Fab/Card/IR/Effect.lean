@@ -1253,6 +1253,12 @@ inductive EquipmentOperation where
   | chooseRequiredDefender (player : PlayerRef) (selected : List ObjId := [])
   /-- Require this exact equipment when its controller next defends this source's attacks during the turn. -/
   | requireDefender (player : PlayerId) (equipment : ObjId)
+  /-- Equip a Base with Proto in its name to an empty slot from the controller's inventory. -/
+  | equipProto (selected : Option ObjId := none)
+  /-- Give each currently controlled Evo permanent +1 defense this turn. -/
+  | increaseEvoDefense
+  /-- Put the resolving physical source under a controlled Evo permanent. -/
+  | putSourceUnderEvo (host : Option ObjId := none)
   /-- Remove all of the designated counters from up to one opposing object per matching equipped card. -/
   | clearCountersByEquippedCount (player : PlayerRef) (equipped targets : CardFilter) (kind : CounterKind)
   /-- Create Frostbite in exposed armor zones, under the control of their respective heroes. -/
@@ -3079,6 +3085,8 @@ end
 /-- A single modal branch declaring its own play-time target slots and resolution body;
 modes are declared before targets, as on Pummel and Razor Reflex (CR 5.1.2a, 5.1.2c). -/
 structure ModeSpec where
+  /-- A short description of the mode to show during announcement. -/
+  label : Option String := none
   /-- Require or forbid another play of this color before this mode can be declared. -/
   otherPlayedColor : Option (ColorStrip × Bool) := none
   /-- Target slots specific to this mode. -/

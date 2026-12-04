@@ -110,6 +110,10 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
   | .cancelPlay => ("cancel", none, "")
   | .pickMode idx =>
     match s.pending with
+    | .chooseMode _ layer _ _ _ :: _ =>
+      let label := (s.cardDefOf? layer).bind (·.front.playEffect) |>.bind fun effect =>
+        effect.modes[idx]?.bind (·.label)
+      ("mode", none, label.getD (toString (idx + 1)))
     | .chooseTriggerMode _ _ trigger :: _ =>
       let label := (trigger.modes[idx]?.bind (triggerModeSummary s)).getD (toString (idx + 1))
       ("mode", none, trigger.sourceLki.name ++ " · " ++ label)
@@ -130,6 +134,10 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
       | some (.prim (.banishedCardEffect (.pitchOrBanishHand _ _ (.select selected)))) =>
         let name := selected.getLast?.bind s.objectFace? |>.map (·.name)
         ("mode", none, name.getD (toString (idx + 1)))
+      | some (.prim (.equipmentOperation (.equipProto (some id)))) =>
+        ("mode", none, (s.objectFace? id).map (·.name) |>.getD (toString (idx + 1)))
+      | some (.prim (.equipmentOperation (.putSourceUnderEvo (some id)))) =>
+        ("mode", none, (s.objectFace? id).map (·.name) |>.getD (toString (idx + 1)))
       | _ => ("mode", none, toString (idx + 1))
     | _ => ("mode", none, toString (idx + 1))
   | .pickHeroTarget p => ("heroTarget", none, toString p.n)

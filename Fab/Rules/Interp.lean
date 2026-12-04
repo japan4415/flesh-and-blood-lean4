@@ -3875,6 +3875,24 @@ def eligibleEvoBase? (s : GameState) (player : PlayerId) (slot : EquipSlot) :
   if object.faceDown || !chars.types.contains .equipment || !chars.subtypes.contains .base ||
       chars.controller != player then none else return (base, ← s.locate base, object.owner)
 
+/-- The empty armor slot a matching Proto can enter from this player's inventory (CR 8.5.41c). -/
+def protoInventorySlot? (s : GameState) (player : PlayerId) (id : ObjId) : Option Zone := do
+  if s.locate id != some (.player player .inventory) then none else
+    let card ← s.cardDefOf? id
+    let slot ← card.equipSlot?
+    if card.front.hasType .equipment && card.front.hasSubtype .base &&
+        (card.front.name.splitOn "Proto").length > 1 && (equippedArmor? s player slot).isNone then
+      some (equipSlotZone player slot)
+    else none
+
+/-- Public Evo permanents controlled by a player, including equipment currently defending. -/
+def controlledEvoPermanents (s : GameState) (player : PlayerId) : List ObjId :=
+  let filter : CardFilter := { subtypes := [.evo] }
+  let defending := (s.equippedCardIds player).filter fun id =>
+    (s.obj? id).any (!·.faceDown) && (s.characteristics id).any fun chars =>
+      chars.controller == player && chars.subtypes.contains .evo
+  (controlledPermanentsMatching s player filter ++ defending).eraseDups
+
 /-- Transform the equipped Base into the Evo and put the Base and its materials under it (CR 8.5.36). -/
 def equipEvo (s : GameState) (player : PlayerId) (evo : ObjId) (slot : EquipSlot) :
     Option (GameState × ObjId × List Event) :=
@@ -6204,6 +6222,39 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let valid := (requiredDefenseEquipmentChoices s defender).contains id
     let changed := if valid then addEquipmentRestriction s ctrl src id (.requireDefenseAgainstController defender) none else s
     (changed, [], [])
+  | .equipmentOperation (.equipProto none) =>
+    let choices := (s.zone (.player ctrl .inventory)).filter fun id => (protoInventorySlot? s ctrl id).isSome
+    let options := choices.map fun id => Effect.prim (.equipmentOperation (.equipProto (some id)))
+    let next := match options with
+      | [] => []
+      | [option] => [Frame.run ctrl src false env [option]]
+      | _ => [.chooseModal ctrl src false env options]
+    (s, [], next)
+  | .equipmentOperation (.equipProto (some id)) =>
+    match protoInventorySlot? s ctrl id with
+    | none => (s, [], [])
+    | some zone =>
+      match moveRuleObj s id zone .top false with
+      | none => (s, [], [])
+      | some (equipped, newId) =>
+        (equipped, ruleMoveEvents s id newId (.player ctrl .inventory) zone, [])
+  | .equipmentOperation .increaseEvoDefense =>
+    let effects := (controlledEvoPermanents s ctrl).map fun id =>
+      Effect.grant (.obj (.declared id)) (.addDefense (.const 1)) .thisTurn
+    (s, [], [Frame.run ctrl src false env effects])
+  | .equipmentOperation (.putSourceUnderEvo none) =>
+    let options := (controlledEvoPermanents s ctrl).map fun id =>
+      Effect.prim (.equipmentOperation (.putSourceUnderEvo (some id)))
+    let next := match options with
+      | [] => []
+      | [option] => [Frame.run ctrl src false env [option]]
+      | _ => [.chooseModal ctrl src false env options]
+    (s, [], next)
+  | .equipmentOperation (.putSourceUnderEvo (some id)) =>
+    if s.locate src != some .stack || !(controlledEvoPermanents s ctrl).contains id then (s, [], []) else
+    match attachTransformationMaterial s src id with
+    | none => (s, [], [])
+    | some (attached, events) => (attached, events, [])
   | .equipmentOperation (.clearCountersByEquippedCount player equipped targets kind) =>
     let owner := evalPlayerRef s ctrl player
     let candidates := (equipmentItemOrWeaponChoices s).filter fun id =>
@@ -9270,6 +9321,34 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
           GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | increaseEvoDefense =>
+      exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | equipProto selected =>
+      cases selected with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some id =>
+        simp only [execPrim]
+        split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · rename_i zone _
+          cases hmove : moveRuleObj s id zone .top false with
+          | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+          | some _ =>
+            have fields := moveObj_config_rollback hmove
+            exact ⟨moveObj_wf hwf hmove, moveObj_ownerOk hwf hok hmove,
+              moveObj_physIds hwf hmove, fields.1, fields.2⟩
+    | putSourceUnderEvo host =>
+      cases host with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some id =>
+        unfold execPrim
+        dsimp only
+        split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · split
+          · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+          · rename_i after events attached
+            exact attachTransformationMaterial_inv hwf hok attached
     | createFrostbiteAt placement selected =>
       exact fillExposedFrostbiteZones_inv ctrl _ hwf hok
     | takeEquippedEquipment player selected =>
@@ -10714,6 +10793,33 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       unfold execPrim
       dsimp only
       split <;> exact ⟨rfl, rfl, id⟩
+    | increaseEvoDefense => exact ⟨rfl, rfl, id⟩
+    | equipProto selected =>
+      cases selected with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some id =>
+        simp only [execPrim]
+        split
+        · exact ⟨rfl, rfl, fun h => h⟩
+        · rename_i zone _
+          cases hmove : moveRuleObj s id zone .top false with
+          | none => exact ⟨rfl, rfl, fun h => h⟩
+          | some _ =>
+            have fields := moveObj_ttr_core hmove
+            exact ⟨fields.1, fields.2.1, fun hr => fields.2.2 ▸ hr⟩
+    | putSourceUnderEvo host =>
+      cases host with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some id =>
+        unfold execPrim
+        dsimp only
+        split
+        · exact ⟨rfl, rfl, fun h => h⟩
+        · split
+          · exact ⟨rfl, rfl, fun h => h⟩
+          · rename_i after events attached
+            have fields := attachTransformationMaterial_ttr attached
+            exact ⟨fields.1, fields.2.1, fun hr => fields.2.2 ▸ hr⟩
     | createFrostbiteAt placement selected =>
       let choices := exposedFrostbiteChoices s ctrl placement
       have fields := fillExposedFrostbiteZones_ttr ctrl s (selectedExposedFrostbiteZones choices placement selected)
