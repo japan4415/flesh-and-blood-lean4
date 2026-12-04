@@ -860,6 +860,8 @@ inductive HandRevealFollowUp where
   | discardUnlessPowerAbove (damage : Nat)
   /-- Reveal one card per paid Boost, then have the attacker add a revealed action as a defender. -/
   | defendActionAfterBoost (maximumDefense : Option Nat := none)
+  /-- Add the revealed action as a defender, or discard the revealed non-action. -/
+  | defendActionOrDiscard
 deriving DecidableEq, Repr
 
 /-- Destination of a card chosen by the effect controller after revealing a hand. -/

@@ -727,6 +727,9 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .dealtDamageThisTurn => 0 < s.damageDealtThisTurn ctrl
   | .dealtDamageToDefendingHeroThisTurn => s.attackControllerDamagedDefendingHero src
   | .attackedWithWeaponThisTurn => s.weaponAttackersThisTurn.contains ctrl
+  | .attackingHeroWithWeapon => (s.combat.bind CombatChain.activeLink?).any fun link =>
+    link.attacker == ctrl && link.targetsHero && link.attack.any (s.zone .combatChain).contains &&
+      (link.attackSource.bind s.characteristics).any (·.types.contains .weapon)
   | .previousAttackNamedThisTurn name => s.attackNamesThisTurn[1]? == some name
   | .sourceWeaponAttackCount count => s.weaponSourcesAttackedThisTurn.count src == count
   | .weaponAttacksThisTurn minimum subtype =>
@@ -7991,7 +7994,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let next : List Frame := if quantity == 0 then
         if minimumPower.isSome && !hand.isEmpty then
           [.run ctrl src false env [.prim (.discardChoice (.seated player) .any (.const 1))]] else []
-      else if quantity == hand.length && !inspect && !optional then
+      else if quantity == hand.length && !inspect && !optional && followUp != .defendActionOrDiscard then
         [.run ctrl src false env [.prim (.finishHandReveal player hand followUp)]]
       else [.chooseShuffleCards (if inspect then ctrl else player) quantity candidates [] false (some selection)]
     (s, [], next)
@@ -8038,6 +8041,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           reveal := false, mayFail := false, shuffleAfter := false, searchesDeck := false
           viewedCards := some (cards.map Prod.fst), topSelection := some 1 }
         if eligible.isEmpty then [] else [.chooseShuffleCards ctrl 1 eligible [] false (some selection)]
+      | .defendActionOrDiscard => []
     (s, events, next)
   | .revealHand pref =>
     (s, handRevealEvents s (evalPlayerRef s ctrl pref), [])

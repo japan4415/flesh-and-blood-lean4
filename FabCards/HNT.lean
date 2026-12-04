@@ -830,6 +830,12 @@ def HNT_198_R : CardDef :=
       .onAttackHitThisTurn watch (.prim (.draw .controller (.const 1))) ] })
     with status := .full }
 
+/-- Provoke makes the defending hero reveal a card, then adds an action or discards a non-action. -/
+def HNT_117_B : CardDef :=
+  { WTR.draftCard HNT_117_B_meta [] (some {
+      body := .ifThen .attackingHeroWithWeapon
+        (.prim (.revealHandSubset .defendingHero 1 false .defendActionOrDiscard)) .nop }) with status := .full }
+
 /-- Sharpened Senses evaluates each weapon attack's power against its current base. -/
 def HNT_118_Y : CardDef :=
   let weapons := ModScope.allAttacks CardFilter.weaponAttack
@@ -1427,7 +1433,7 @@ def overrides : List CardDef := [
   HNT_128_R, HNT_129_Y, HNT_130_B, HNT_166_R, HNT_169, HNT_170, HNT_171, HNT_172,
   HNT_173, HNT_174_R, HNT_175_B, HNT_224_R, HNT_225_R,
   HNT_105_R, HNT_126_R, HNT_197_Y, HNT_211_R, HNT_212_Y, HNT_213_B, HNT_237_B,
-  HNT_058_R, HNT_073_B, HNT_100, HNT_101_R, HNT_118_Y, HNT_149_R, HNT_196, HNT_198_R, HNT_228_R, HNT_247, HNT_248_B,
+  HNT_058_R, HNT_073_B, HNT_100, HNT_101_R, HNT_117_B, HNT_118_Y, HNT_149_R, HNT_196, HNT_198_R, HNT_228_R, HNT_247, HNT_248_B,
   HNT_252, HNT_253_Y, HNT_254_R]
 
 /-- Logical cards first printed in The Hunted and its launch decks. -/
