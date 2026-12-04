@@ -663,6 +663,7 @@ import FabTest.DeepRecesses
 import FabTest.FloatingDojo
 import FabTest.RosettaChoiceCards
 import FabTest.AttackThresholds
+import FabTest.ShieldBeaterAndRuneSnare
 
 /-!
 # FabTest

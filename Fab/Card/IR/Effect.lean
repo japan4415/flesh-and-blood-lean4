@@ -33,6 +33,8 @@ inductive DefendCriterion where
   | attackerUsedReaction
   /-- The attacking hero dealt arcane damage during this turn. -/
   | attackerDealtArcane
+  /-- The attacking player has played or created at least this many Auras this turn. -/
+  | attackerAuraActivityGe (minimum : Nat)
   /-- The attack has the indicated keyword. -/
   | attackKeyword (keyword : KeywordInst)
   /-- The attack's effective power exceeds its base power. -/

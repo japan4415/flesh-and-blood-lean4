@@ -2855,15 +2855,19 @@ def rememberDepartedAttackPower (before after : GameState) (events : List Event)
         { trigger with sourceAttackPower := updatePower trigger.sourceAttackPower } }
 
 /-- Record creation history shared by ordinary effects and rewards from damage prevention. -/
-def creationHistory (s : GameState) (events : List Event) : List PlayerId × List (PlayerId × CardId) :=
-  events.foldl (fun (auraActivity, tokens) event =>
-    let addAura (creator : PlayerId) (card : CardId) :=
-      if (s.cards.find? card).any (fun c => c.front.hasSubtype .aura) then insertUnique creator auraActivity
-      else auraActivity
+def creationHistory (s : GameState) (events : List Event) :
+    List PlayerId × List (PlayerId × CardId) × List PlayerId :=
+  events.foldl (fun (auraActivity, tokens, auraCreations) event =>
+    let record (creator : PlayerId) (card : CardId) :=
+      let seen := insertUnique (creator, card) tokens
+      if (s.cards.find? card).any (fun c => c.front.hasSubtype .aura) then
+        (insertUnique creator auraActivity, seen, creator :: auraCreations)
+      else (auraActivity, seen, auraCreations)
     match event with
-    | .tokenCreated creator _ card => (addAura creator card, insertUnique (creator, card) tokens)
-    | .cardCreated creator _ _ card _ => (addAura creator card, insertUnique (creator, card) tokens)
-    | _ => (auraActivity, tokens)) (s.auraActivityThisTurn, s.objectsCreatedThisTurn)
+    | .tokenCreated creator _ card => record creator card
+    | .cardCreated creator _ _ card _ => record creator card
+    | _ => (auraActivity, tokens, auraCreations))
+    (s.auraActivityThisTurn, s.objectsCreatedThisTurn, s.auraCreationsThisTurn)
 
 /-- Record token control by recipients of creation and control-change events. -/
 def tokenControlHistory (s : GameState) (events : List Event) : List (PlayerId × CardId) :=
@@ -2936,7 +2940,8 @@ def queueArenaDepartures (before after : GameState) (events : List Event) : Game
     banishedSixPowerThisTurn := recordBanishedEntryPowers before after events
     destroyedDiseaseNamesThisTurn := names
     auraActivityThisTurn := creations.1
-    objectsCreatedThisTurn := creations.2
+    objectsCreatedThisTurn := creations.2.1
+    auraCreationsThisTurn := creations.2.2
     tokensControlledThisTurn := tokenControlHistory after events
     triggeredThisTurn := queued.triggeredThisTurn
     pendingTriggers := queued.pendingTriggers
@@ -3690,7 +3695,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     auraActivityThisTurn := creations.1
     crankedThisTurn := crankPayments
     crankEventsThisTurn := crankProgress.1
-    objectsCreatedThisTurn := creations.2
+    objectsCreatedThisTurn := creations.2.1
+    auraCreationsThisTurn := creations.2.2
     tokensControlledThisTurn := tokenControlHistory s events }
   let (names, copied) := firstDiseaseDestructionTriggers prior s events
   let suppressed := (s.combat.bind CombatChain.activeLink?).any (·.hitTriggersSuppressed)
@@ -3863,7 +3869,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     auraActivityThisTurn := creations.1
     crankedThisTurn := crankPayments
     crankEventsThisTurn := crankProgress.1
-    objectsCreatedThisTurn := creations.2
+    objectsCreatedThisTurn := creations.2.1
+    auraCreationsThisTurn := creations.2.2
     tokensControlledThisTurn := observed.tokensControlledThisTurn
     delayedTriggers := queued.delayedTriggers
     pendingTriggers := queued.pendingTriggers
@@ -4245,6 +4252,7 @@ def finishArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replacemen
           tokensLeftArenaThisTurn := queued.tokensLeftArenaThisTurn
           destroyedDiseaseNamesThisTurn := queued.destroyedDiseaseNamesThisTurn
           auraActivityThisTurn := queued.auraActivityThisTurn
+          auraCreationsThisTurn := queued.auraCreationsThisTurn
           objectsCreatedThisTurn := queued.objectsCreatedThisTurn
           tokensControlledThisTurn := queued.tokensControlledThisTurn
           pending := if settled.result.isSome then [] else rest }
@@ -4582,6 +4590,10 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         match criterion with
         | .attackerUsedReaction => attack.attackReactionUsed && !attack.attackLki.subtypes.contains .ally
         | .attackerDealtArcane => s.hasDealtArcaneDamage attack.attacker false
+        | .attackerAuraActivityGe minimum =>
+          let played := s.cardPlaysThisTurn.countP fun record =>
+            record.player == attack.attacker && record.subtypes.contains .aura
+          minimum ≤ played + s.auraCreationsThisTurn.count attack.attacker
         | .attackKeyword keyword => linkHasKeyword s attack keyword
         | .attackSupertype supertype => s.linkHasSupertype attack supertype
         | .attackColor color => attack.attack.any fun id => (s.characteristics id).any (·.color == some color)
@@ -8744,6 +8756,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       bloodDebtCardsPlayedThisTurn := []
       cardNamesPlayedThisTurn := []
       auraActivityThisTurn := []
+      auraCreationsThisTurn := []
       objectsCreatedThisTurn := []
       tokensControlledThisTurn := []
       supertypesPlayedThisTurn := []

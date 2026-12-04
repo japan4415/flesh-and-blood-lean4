@@ -464,6 +464,8 @@ structure BoardSnapshot where
   cardNamesPlayedThisTurn : List (PlayerId × String) := []
   /-- Players who have played or created at least one Aura this turn. -/
   auraActivityThisTurn : List PlayerId := []
+  /-- One entry per Aura created by each player this turn. -/
+  auraCreationsThisTurn : List PlayerId := []
   /-- Public card and token creations by actor and card identity this turn. -/
   objectsCreatedThisTurn : List (PlayerId × CardId) := []
   /-- Token identities controlled by each player at any point this turn. -/
@@ -682,6 +684,8 @@ structure GameState where
   cardNamesPlayedThisTurn : List (PlayerId × String) := []
   /-- Players who have played or created at least one Aura this turn. -/
   auraActivityThisTurn : List PlayerId := []
+  /-- One entry per Aura created by each player this turn. -/
+  auraCreationsThisTurn : List PlayerId := []
   /-- Public card and token creations by actor and card identity this turn. -/
   objectsCreatedThisTurn : List (PlayerId × CardId) := []
   /-- Token identities controlled by each player at any point this turn. -/
@@ -1372,6 +1376,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     bloodDebtCardsPlayedThisTurn := s.bloodDebtCardsPlayedThisTurn
     cardNamesPlayedThisTurn := s.cardNamesPlayedThisTurn
     auraActivityThisTurn := s.auraActivityThisTurn
+    auraCreationsThisTurn := s.auraCreationsThisTurn
     objectsCreatedThisTurn := s.objectsCreatedThisTurn
     tokensControlledThisTurn := s.tokensControlledThisTurn
     treasureIsland := s.treasureIsland
@@ -1474,6 +1479,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     bloodDebtCardsPlayedThisTurn := snap.bloodDebtCardsPlayedThisTurn
     cardNamesPlayedThisTurn := snap.cardNamesPlayedThisTurn
     auraActivityThisTurn := snap.auraActivityThisTurn
+    auraCreationsThisTurn := snap.auraCreationsThisTurn
     objectsCreatedThisTurn := snap.objectsCreatedThisTurn
     tokensControlledThisTurn := snap.tokensControlledThisTurn
     treasureIsland := snap.treasureIsland
@@ -1751,6 +1757,17 @@ def nonAttackActionGoAgainDenied (s : GameState) : Bool :=
     (installedStaticModifiers s source).any fun
       | (_, _, .self_, .denyNonAttackActionGoAgain) => true
       | _ => false
+
+/-- Live keyword grants that follow the owner of a card across zones and changes of controller. -/
+def installedOwnedKeywordEffects (s : GameState) (owner : PlayerId) : List ContinuousEffect :=
+  ((activationArenaZones s).flatMap s.zone).flatMap fun source =>
+    (s.installedStaticModifiers source).filterMap fun
+      | (controller, timestamp, .allOwnedMatchingCards .controller filter, .grantKeyword keyword) =>
+        if owner != controller then none else
+          some {
+            id := 0, source, controller, timestamp, target := .matchingAllCards filter,
+            op := .grantKeyword keyword, duration := .whileSourceInArena }
+      | _ => none
 
 /-- Collect live static combat modifications from arena sources (CR 6.2.3, 6.3.2). -/
 def arenaCombatEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
@@ -2586,6 +2603,7 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Opti
     let face := { face with keywords := face.keywords ++ s.materialKeywords o }
     let classes := (s.ownedCardHeroClassGrants o).map fun (effect, supertypes) =>
       { effect with target := .obj id, op := .addSupertypes supertypes }
+    let ownedKeywords := if o.kind.isCard then s.installedOwnedKeywordEffects o.owner else []
     let effects := (s.activeEffects.filterMap fun effect =>
       match effect.target, effect.op with
       | _, .grantOwnedCardHeroClass => none
@@ -2616,7 +2634,7 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Opti
         if effect.op == .cantGainAttackActionPower &&
           !(effect.duration == .thisActionPhase && s.phase == .actionPhase && s.active == some player)
         then none else some effect
-      | _, _ => some effect) ++ classes ++ s.arenaCombatEffects id
+      | _, _ => some effect) ++ classes ++ ownedKeywords ++ s.arenaCombatEffects id
     let name (_ : Unit) := (evalCharacteristics effects o face id).name
     let materials := s.physicalMaterialEffects id o name
     let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects ++ materials) o face id

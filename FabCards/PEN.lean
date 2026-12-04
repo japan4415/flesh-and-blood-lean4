@@ -769,6 +769,16 @@ def trapWithTargetToken (card : CardDef) (token : CardId) (criterion : DefendCri
   WTR.draftCard card [.triggered (.onDefendAttack criterion) false none none defending]
     (some { targets := [{ kind := .hero }], body := .prim (.createToken (.ownerOfSlot 0) token 1) })
 
+/-- Rune Snare tracks individual Aura plays and creations by the attacking player. -/
+def PEN_084_R : CardDef :=
+  let aura : CardFilter := { subtypes := [.aura] }
+  let arrow : CardFilter := { subtypes := [.arrow] }
+  { WTR.draftCard PEN_084_R_meta [
+      .triggered (.onDefendAttack (.attackerAuraActivityGe 2)) false none none {
+        body := .destroyPermanentChoice .controller aura false .nop .nop (some .attackingHero) }]
+      (some { body := .grant (.nextAttack arrow) (.addPower (.const 3)) .thisTurn })
+    with status := .full }
+
 /-- Frail Swingline makes the attacker discard when their power is below base. -/
 def PEN_087_B : CardDef :=
   { trapWithTargetToken PEN_087_B_meta OUT.OUT_235.id .attackBelowBasePower {
@@ -1464,6 +1474,14 @@ def PEN_082 : CardDef :=
         body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink } ]
     with status := .full }
 
+/-- Shield Beater taps to attack and grants Go Again to Visit Anvilheim cards its controller owns. -/
+def PEN_015 : CardDef :=
+  { WTR.draftCard PEN_015_meta [
+      .activated .action false { actionPoints := 1, resources := 4 } [{ cost := .tapSource }] none false {
+        body := .prim .weaponAttack },
+      .static_ none (.allOwnedMatchingCards .controller { nameIn := ["Visit Anvilheim"] }) (.grantKeyword .goAgain) ]
+    with status := .full }
+
 /-- Savage Claw taps to attack and gains power from a six-power card pitched for that attack. -/
 def PEN_001 : CardDef :=
   { WTR.draftCard PEN_001_meta [
@@ -1588,7 +1606,7 @@ def PEN_250_R : CardDef :=
 /-- Logical cards introduced with Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
-  PEN_017, PEN_021_B, PEN_060, PEN_141_R, PEN_190_B, PEN_250_R, PEN_264_B,
+  PEN_015, PEN_017, PEN_021_B, PEN_060, PEN_084_R, PEN_141_R, PEN_190_B, PEN_250_R, PEN_264_B,
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
   PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_035_R, PEN_043, PEN_050_B, PEN_062_R, PEN_063_B, PEN_064_R, PEN_065_R, PEN_067_B, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_166_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
