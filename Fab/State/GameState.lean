@@ -105,6 +105,8 @@ structure ActivationPayment where
   banishPermanent : Option ActivationPermanentBanishment := none
   /-- Physical sub-card reserved to pay the activation cost. -/
   destroySubcard : Option ObjId := none
+  /-- Paid by banishing the selected material from under the activating permanent. -/
+  subcardPaymentBanishes : Bool := false
   /-- If present, the required permanent destruction is a Cure of this opponent's Disease. -/
   cureController : Option PlayerId := none
   /-- Destination of an additional card reserved from the payer's hand. -/
@@ -317,6 +319,8 @@ structure LayerInfo where
   triggerAura : Option (Option PlayerId × CardFilter × ObjId) := none
   /-- Permanent and filter to recheck when the triggered layer resolves. -/
   triggerPermanent : Option (CardFilter × ObjId) := none
+  /-- Public object declared for the selected mode of a triggered layer. -/
+  triggerModeTarget : Option (TargetSpec × ObjId) := none
   /-- Low-cost item target and the attacking hero who must still control it at resolution. -/
   triggerItem : Option (PlayerId × ObjId) := none
   /-- Declared living object and its opposing-target restriction (CR 1.8.9). -/
@@ -640,6 +644,7 @@ structure BoardSnapshot where
 deriving DecidableEq, Repr
 
 /-- Complete state of a Flesh and Blood game (M2-M5 core). -/
+set_option maxRecDepth 4096 in
 structure GameState where
   /-- Fixed ruleset, format, mode, and ban list (design.md §6.1). -/
   config : GameConfig
@@ -1308,7 +1313,7 @@ def propertyStaticFace (s : GameState) (object : Object) (face : CardFace) (id :
 def objectFace? (s : GameState) (id : ObjId) : Option CardFace := do
   let object ← s.obj? id
   let face ← s.copiableObjectFace? id
-  let face := s.propertyStaticFace object face id
+  let face := s.propertyStaticFace object ((object.animatedAllyFace? s.turn).getD face) id
   return s.withDeclaredPlayColors id <| s.withOwnedHeroClasses id
     (s.withPublicFaceUpTalents id (s.withModularSubtype id (s.withOwnedBasePropertyLoss object face)))
 
@@ -3028,7 +3033,7 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId)
       | .front => c.front
       | .back => c.back.getD c.front
     let copied := s.copiedObjectFace? id
-    let face := copied.getD face
+    let face := (o.animatedAllyFace? s.turn).getD (copied.getD face)
     let face := s.withPublicFaceUpTalents id
       (s.withModularSubtype id (s.withOwnedBasePropertyLoss o (s.propertyStaticFace o face id)))
     let face := { face with keywords := face.keywords ++ s.materialKeywords o }
@@ -3168,6 +3173,10 @@ def hasArenaStaticModifier (s : GameState) (predicate : ContinuousMod → Bool) 
       | .static_ none .self_ modifier => predicate modifier
       | _ => false
 
+/-- An arena prohibition affects card-library effects for all heroes. -/
+def drawRevealSearchProhibited (s : GameState) : Bool :=
+  s.hasArenaStaticModifier (· == .forbidEffectDrawRevealSearch)
+
 /-- The player's number of arsenal zones, including live grants from arena cards (CR 3.3). -/
 def arsenalCapacity (s : GameState) (p : PlayerId) : Nat :=
   let arsenal := s.zone (.player p .arsenal)
@@ -3193,8 +3202,8 @@ def isFrozen (s : GameState) (id : ObjId) : Bool :=
     effect.target == .obj id && effect.op == .freeze && !effect.waitsForNextTurn &&
       (effect.duration != .whileSourceInArena || ((activationArenaZones s).flatMap s.zone).contains effect.source)
 
-/-- Whether an opposing aura freezes this player's entire arsenal based on their public arena. -/
-def arsenalAuraFrozen (s : GameState) (player : PlayerId) : Bool :=
+/-- Opposing auras currently freezing this player's arsenal based on public arena objects. -/
+def arsenalFreezeSources (s : GameState) (player : PlayerId) : List ObjId :=
   let installed := (installedArenaZones s).flatMap s.zone
   let attacking := (s.combat.toList.flatMap (·.links)).filterMap fun link =>
     link.attackSource.filter fun id => link.attackSourceOrigin.any Zone.isArena &&
@@ -3204,16 +3213,32 @@ def arsenalAuraFrozen (s : GameState) (player : PlayerId) : Bool :=
     (s.characteristics id).any fun chars =>
       chars.controller == player && (s.isFrozen id ||
         (chars.name == "Frostbite" && (s.obj? id).any (!·.faceDown)))
-  exposed && ((activationArenaZones s).flatMap s.zone).any fun source =>
+  if !exposed then [] else ((activationArenaZones s).flatMap s.zone).filter fun source =>
     (s.obj? source).any (!·.faceDown) &&
       (s.characteristics source).any (fun chars => chars.controller != player && !chars.abilitiesLost) &&
       (s.objectFace? source).any fun face =>
         face.abilities.contains (.static_ none .self_ .freezeOpposingArsenals)
 
-/-- Frozen cards in this player's arsenal, including a continuous aura's zone restriction. -/
+/-- Whether any active aura imposes an arsenal freeze on this player. -/
+def arsenalAuraFrozen (s : GameState) (player : PlayerId) : Bool :=
+  !(s.arsenalFreezeSources player).isEmpty
+
+/-- Applying aura sources for a particular card, excluding effects already ended by Unfreeze. -/
+def arsenalCardFreezeSources (s : GameState) (player : PlayerId) (card : ObjId) : List ObjId :=
+  (s.arsenalFreezeSources player).filter fun source =>
+    !s.activeEffects.any (fun effect => effect.source == source && effect.target == .obj card &&
+      effect.op == .unfrozenFromAura)
+
+/-- Frozen cards in this player's arsenal, including applicable continuous aura effects. -/
 def frozenArsenalCards (s : GameState) (player : PlayerId) : List ObjId :=
-  let cards := s.zone (.player player .arsenal)
-  if s.arsenalAuraFrozen player then cards else cards.filter s.isFrozen
+  (s.zone (.player player .arsenal)).filter fun id =>
+    s.isFrozen id || !(s.arsenalCardFreezeSources player id).isEmpty
+
+/-- Frozen physical cards, including face-down arsenal cards whose faces remain private. -/
+def frozenCardChoices (s : GameState) : List ObjId :=
+  let arena := ((activationArenaZones s).flatMap s.zone).filter s.isFrozen
+  let arsenals := (allPlayers s.playerCount).flatMap s.frozenArsenalCards
+  (arena ++ arsenals).eraseDups.filter fun id => (s.obj? id).any (·.kind.isCard)
 
 /-- Whether a resolved effect restricts this exact object. -/
 def hasObjectRestriction (s : GameState) (id : ObjId) (op : EffectOp) : Bool :=

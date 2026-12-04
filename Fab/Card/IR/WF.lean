@@ -174,7 +174,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .createTokensForHeroes _ (.choosing _ _) => false
   | .createTokensForHeroes _ (.randomForOpponents otherTokens) => !otherTokens.isEmpty
   | .banishTopDeckForEachHero _ | .createTokensForHeroes _ _ | .cure _ _ => true
-  | .heroGroup (.defeatHero player) | .heroGroup (.controlledDaggersHitHero player) => player.wfBool numSlots
+  | .heroGroup (.defeatHero player) | .heroGroup (.controlledDaggersHitHero player)
+  | .heroGroup (.redirectNextDamageToSource player _) => player.wfBool numSlots
   | .heroGroup (.secretNumberDeckSearch maximum none []) => decide (0 < maximum)
   | .heroGroup (.secretNumberDeckSearch _ _ _) => false
   | .heroGroup (.banishHandForPower _ remaining losses selected) =>
@@ -334,8 +335,10 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .transform (.selectedToken _ _ _ _) | .transform (.copyAttackFace _ (some _)) => false
   | .transform (.copyPermanentAsToken _ selected cranked) => selected.isNone && cranked.isNone
   | .transform (.copyAttackFace target none) => target.wfBool numSlots env
+  | .transform (.construct requirements) =>
+    !requirements.isEmpty && requirements.all (fun (_, count) => decide (0 < count))
   | .transform (.becomeDemiHero _) | .transform .returnToBaseHero
-  | .transform (.returnActivationBanishedPermanent _) => true
+  | .transform (.animateEquipmentAsAlly _ _ _) | .transform (.returnActivationBanishedPermanent _) => true
   | .transform (.invocation _ target) | .transform (.targetedToken _ _ target _)
   | .transform (.awaken target) => target.wfBool numSlots env
   | .createToken p _ _ _ _
@@ -436,7 +439,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     p.wfBool numSlots && remaining.isNone && selected.isEmpty
   | .freezeHero _ (.selectedEquipmentItemsAndAllies _) => false
   | .freezeHero p _ | .freezeChosenCard p _ _ => p.wfBool numSlots
-  | .freezeObject target _ => target.wfBool numSlots env
+  | .freezeObject target _ _ => target.wfBool numSlots env
   | .chooseHeroToFreeze => true
   | .destroyFrozenArsenal player => player.wfBool numSlots
   | .destroyFrozenAlly target => target.wfBool numSlots env
@@ -486,7 +489,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .preventAllDamageOnce p _ | .loseLifeForActionPlays p _ => p.wfBool numSlots
   | .tokenForAbilityActivations p _ => p.wfBool numSlots
   | .closeCombatChain => true
-  | .reactionPhantasm _ => false
+  | .phantasmOperation (.resolve _ _) => false
+  | .phantasmOperation (.negate attack) => attack.wfBool numSlots env
   | .charge p => p.wfBool numSlots
   | .banishFromSoul p _ | .banishSoulAndLoseLife p => p.wfBool numSlots
   | .banishChosenSoulCard p _ => p.wfBool numSlots
@@ -628,7 +632,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .requireEquipmentDefenseForBoosts | .requireEquipmentDefenseAfterBoost
   | .requireCounterEquipmentDefenseByEquipped _
   | .forbidHandDefenseAtPowerAtMost _
-  | .allowAdditionalDeckCopies _ | .allowAnyHeroSpecialization
+  | .allowAdditionalDeckCopies _ | .deckCardsMustBeColor _ | .allowAnyHeroSpecialization
   | .onlyActionDefenders _ | .capDefenderBasePowerByChainLinks | .minimumDefenderCostByChainLinks
   | .minimumAttackDefenderCostByEquipped _
   | .allowAttackActionDefendFromArsenal | .mayDefendSelfFromArsenal | .mustBeAttackTarget => true
@@ -668,7 +672,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .reduceOpposingActionPhaseDraw amount => 0 < amount
   | .banishInsteadOfActionPhaseDraw | .createTokensInsteadOfActionPhaseDraw _ | .replaceNextGoldAbilityDraw => true
   | .discountPlayAttackingInfectedHero _ amount | .discountNextAttackTargetingHeroName _ amount
-  | .discountNextCardPlayOrActivation _ amount | .discountNextActivation amount =>
+  | .discountNextCardPlayOrActivation _ amount | .discountNextActivation amount
+  | .discountNextActivationSubtype _ amount =>
     decide (0 < amount)
   | .conditionalPower c _ | .conditionalKeyword c _ | .conditionalDefenderDefense c _ _ => c.wfBool numSlots
   | .loseAllAbilities | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations
@@ -681,7 +686,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .limitActions _ | .limitNonAttackActionCards _ | .limitEachActionCardKind _ | .cantPitchColor _ => true
   | .cantDrawCards | .cantGainLife | .preventLifeGain _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantPlayFromBanished
   | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantReceiveOpposingTokens
-  | .cantDrawDuringActionPhases => true
+  | .forbidEffectDrawRevealSearch | .cantDrawDuringActionPhases => true
   | .waiveWeaponAttackBaseResources ordinal _ => decide (0 < ordinal)
   | .additionalWeaponAttack | .allowSecondWeaponAttack | .addPowerPerNonEquipmentDefender _
   | .addPowerPerEquipmentDefender _ | .addPowerPerDefenderWithPower _ _

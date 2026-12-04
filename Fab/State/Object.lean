@@ -86,6 +86,8 @@ structure Object where
   extraCounters : List (String × Nat) := []
   /-- Current life total for living objects such as Heroes and Allies (CR 2.5). -/
   life : Option Int := none
+  /-- The turn and live face of equipment temporarily animated as an Ally. -/
+  animatedAlly : Option (Nat × CardFace) := none
   /-- The fixed base life of a demi-hero that became a player's hero (CR 8.1.11b). -/
   demiHeroBaseLife : Option Int := none
   /-- Non-physical sub-cards carried by this permanent, in attachment order (CR 3.0.14). -/
@@ -113,11 +115,17 @@ def Object.resetOnZoneChange (o : Object) (ts : Timestamp) (faceDown : Bool := f
     minusDefenseCounters := 0
     plusPowerCounters := 0
     extraCounters := []
+    life := if o.animatedAlly.isSome then none else o.life
+    animatedAlly := none
     demiHeroBaseLife := none
     tokenMaterials := []
     subCardOf := none
     boundTo := none
     timestamp := ts }
+
+/-- Applicable face of a temporary Ally. Its printed and copiable face is unaffected. -/
+def Object.animatedAllyFace? (o : Object) (turn : Nat) : Option CardFace :=
+  (o.animatedAlly.filter (·.1 == turn)).map Prod.snd
 
 /-- Resetting an object on zone change preserves its `ObjectKind` (and thus `PhysId`). -/
 theorem Object.resetOnZoneChange_kind (o : Object) (ts : Timestamp) (fd : Bool) :

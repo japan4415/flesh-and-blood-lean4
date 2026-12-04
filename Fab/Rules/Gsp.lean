@@ -25,7 +25,7 @@ def isStrayNonPhys (s : GameState) (id : ObjId) : Bool :=
   match s.obj? id with
   | some o =>
     match o.kind with
-    | .token _ => true
+    | .token _ => !(o.subCardOf.isSome && s.locate id == some (.player o.owner .subcards))
     | .attackProxy source _ => s.locate id != some .stack || (s.obj? source).isNone
     | .createdCard _ => s.locate id == some (.player o.owner .outside)
     | .card _ _ | .layer _ _ _ _ => false
@@ -38,17 +38,15 @@ def nonArenaNonPhys (s : GameState) : List ObjId :=
 
 /-- Whether `id` is a living non-hero permanent with life `≤ 0` (CR 1.10.2b). -/
 def isDeadAlly (s : GameState) (id : ObjId) : Bool :=
-  match s.obj? id with
-  | some o =>
-    match o.life with
-    | some hp => decide (hp ≤ 0)
-    | none => false
-  | none => false
+  (s.obj? id).any fun o =>
+    (o.animatedAlly.isNone || (o.animatedAllyFace? s.turn).isSome) &&
+      o.life.any (fun hp => decide (hp ≤ 0))
 
 /-- Zones where a living non-hero permanent can be, including while it attacks (CR 7.2.2b). -/
 def permanentGspZones (playerCount : Nat) : List Zone :=
   (allZones playerCount).filter fun
     | .combatChain | .player _ .permanent => true
+    | .player _ kind => ZoneKind.equipmentSlots.contains kind
     | _ => false
 
 /-- Each of the zones inspected for dead living permanents is part of the arena. -/

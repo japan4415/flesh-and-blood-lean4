@@ -271,6 +271,8 @@ inductive Trigger where
   | onControlledAttackingAllyDies
   /-- Phantasm destroys an attack action card under the controller. -/
   | onControlledAttackActionDestroyedByPhantasm
+  /-- An Illusionist attack controlled by this object's controller was destroyed by Phantasm. -/
+  | onControlledIllusionistAttackDestroyedByPhantasm
   /-- When this is destroyed (CR 1.10). -/
   | onDestroy
   /-- An attack destroyed this Runechant to pay its Usurp cost (CR 8.3.49). -/
@@ -381,6 +383,8 @@ inductive Trigger where
   | onAttackActionHitHeroWithSupertype (kind : Supertype)
   /-- The controlling hero was actually dealt positive damage after prevention. -/
   | onControllerDamaged
+  /-- This object successfully prevented arcane damage. -/
+  | onPreventArcaneDamage
   /-- The controller was dealt damage by an opposing hero for the first time this turn. -/
   | onFirstOpposingHeroDamageThisTurn
   /-- The controller dealt damage or damage was dealt to their hero. -/
@@ -518,6 +522,8 @@ inductive ExtraCost where
   | destroySelf
   /-- Destroy a physical card under the activating permanent (CR 3.0.14). -/
   | destroySubcard
+  /-- Banish a physical card held under the source permanent. -/
+  | banishSubcard
   /-- Destroy a chosen set of controlled permanents (CR 5.1.5, 5.1.9). -/
   | destroyPermanent (filter : CardFilter) (count : Nat)
   /-- Banish another controlled permanent that has no counter of the indicated kind. -/
@@ -1276,6 +1282,8 @@ inductive Transformation where
   | targetedToken (filter : CardFilter) (result : CardId) (target : ObjRef) (power : Int)
   /-- Resolve a double-faced invocation into the arena with the selected material underneath. -/
   | invocation (filter : CardFilter) (target : ObjRef)
+  /-- Resolve a construct using one group of declared materials per printed requirement. -/
+  | construct (materials : List (CardFilter × Nat))
   /-- Flip a controlled Figment to its back face without changing its identity. -/
   | awaken (target : ObjRef)
   /-- Copy the printed face of the card banished by the enclosing choice onto this attack. -/
@@ -1290,6 +1298,8 @@ inductive Transformation where
   | returnToBaseHero
   /-- Choose the permanent to which this card binds as it enters the arena. -/
   | bindAsEntering (filter : CardFilter) (chosen : Option ObjId := none)
+  /-- Become a nameless Phantasm Ally until the turn ends, retaining the same object. -/
+  | animateEquipmentAsAlly (counter : CounterKind) (classType : ClassType) (resourcesToAttack : Nat)
 deriving DecidableEq, Repr
 
 /-- A continuous bonus for a specifically chosen banished card. -/
@@ -1760,6 +1770,10 @@ deriving DecidableEq, Repr
 
 /-- An effect applied independently to the heroes in turn order. -/
 inductive HeroGroupEffect where
+  /-- Search for a card and attack with it without playing that card. -/
+  | attackWithSearchedCard (filter : CardFilter)
+  /-- The next damage to the declared other hero is dealt to this hero, with fixed prevention. -/
+  | redirectNextDamageToSource (target : PlayerRef) (prevent : Nat)
   /-- Each eligible hero draws one card. -/
   | draw (includeController : Bool)
   /-- Each eligible hero gains one life. -/
@@ -1822,6 +1836,14 @@ inductive LifeLossInstruction where
   | livingCard (card : ObjId) (amount : Nat)
   /-- Lose life for permanents counted at a phase boundary; destroy the source above a threshold. -/
   | forPhasePermanentCount (filter : CardFilter) (destroyAt : Nat) (snapshot : Option (PlayerId × Nat) := none)
+deriving DecidableEq, Repr
+
+/-- The public effect of triggering or negating Phantasm on an attack. -/
+inductive PhantasmOperation where
+  /-- A pending Phantasm trigger for one qualifying defender. -/
+  | resolve (attack defender : ObjId)
+  /-- Negate every Phantasm trigger for the declared attack. -/
+  | negate (attack : ObjRef)
 deriving DecidableEq, Repr
 
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
@@ -2057,7 +2079,7 @@ inductive Prim where
   /-- Choose a card to freeze until the effect controller's next turn (CR 8.5.34). -/
   | freezeChosenCard (p : PlayerRef) (choices : FreezeChoices) (mayDecline : Bool := false)
   /-- Resolve a freeze against the exact object chosen by the effect's controller. -/
-  | freezeObject (target : ObjRef) (whileSourceInArena : Bool := false)
+  | freezeObject (target : ObjRef) (whileSourceInArena : Bool := false) (unfreeze : Bool := false)
   /-- Choose one hero and optionally freeze one arsenal card and one Ally of theirs. -/
   | chooseHeroToFreeze
   /-- During resolution, choose and destroy one frozen card in the specified hero's arsenal. -/
@@ -2221,7 +2243,7 @@ inductive Prim where
   /-- Immediately close the combat chain (Phantasm, Spectra) (CR 7.7). -/
   | closeCombatChain
   /-- Runtime marker for a Phantasm layer created when a defender joins during reactions. -/
-  | reactionPhantasm (attack : ObjId)
+  | phantasmOperation (operation : PhantasmOperation)
   /-- Charge: put a card from player `p`'s hand into their hero's Soul (CR 3.9, 8.5). -/
   | charge (p : PlayerRef)
   /-- Banish up to `n` cards from player `p`'s Soul (MON: Boltyn / Light) (CR 3.9). -/
@@ -2857,6 +2879,8 @@ inductive ContinuousMod where
   | discountNextCardPlayOrActivation (supertype : Supertype) (amount : Nat)
   /-- Reduce the resource cost of a player's next paid ability activation. -/
   | discountNextActivation (amount : Nat)
+  /-- Discount the next paid activation from a source with the specified subtype. -/
+  | discountNextActivationSubtype (subtype : Subtype) (amount : Nat)
   /-- A face-up arena object counts as a Runechant without changing name or other properties. -/
   | countsAsRunechant
   /-- A face-up arena object counts as Gold without gaining that name or type. -/
@@ -3059,6 +3083,8 @@ inductive ContinuousMod where
   | cantDrawCards
   /-- Heroes cannot draw during any action phase while this arena source is functional. -/
   | cantDrawDuringActionPhases
+  /-- Heroes cannot draw, reveal cards, or search decks through effects. -/
+  | forbidEffectDrawRevealSearch
   /-- The affected hero's life gain is zero during the designated action phase. -/
   | cantGainLife
   /-- Heroes cannot gain life, optionally restricted to the hero with strictly the most life. -/
@@ -3163,6 +3189,8 @@ inductive ContinuousMod where
   | forbidHandDefenseAtPowerAtMost (maximum : Nat)
   /-- Meta-static permission to include cards with any hero's Specialization. -/
   | allowAnyHeroSpecialization
+  /-- This hero's deck cards must each have the given printed color. -/
+  | deckCardsMustBeColor (color : ColorStrip)
   /-- Waive the ordinary format copy limit for this named card. -/
   | allowAdditionalDeckCopies (name : String)
   /-- Require up to one equipment defender for each of the attacker's Boosts on this chain. -/
@@ -3238,6 +3266,8 @@ mutual
 /-- Bind the single hero target declared for an effect (CR 5.1.4a). -/
 def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) (slot : Nat := 0) : Option Effect :=
   match effect with
+  | .prim (.heroGroup (.redirectNextDamageToSource (.ownerOfSlot index) prevent)) =>
+    if index == slot then some (.prim (.heroGroup (.redirectNextDamageToSource (.seated hero) prevent))) else none
   | .prim op => (bindPrimitive op).map .prim
   | .seq effects => (effects.bindHeroTarget hero slot).map .seq
   | .grant (.player (.ownerOfSlot index)) mod duration =>

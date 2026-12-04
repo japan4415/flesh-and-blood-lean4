@@ -851,3 +851,11 @@ import FabTest.UprTigerStripeShuko
 import FabTest.TopsyTurvy
 import FabTest.HelmOfSafeHaven
 import FabTest.TemporalWobble
+
+import FabTest.UprAlluvionConstellas
+import FabTest.UprPhantasmSimulations
+import FabTest.UprThaw
+import FabTest.DynYoji
+import FabTest.DynEmperor
+import FabTest.DynConstructNitro
+import FabTest.UprChannelBleakExpanse

@@ -420,6 +420,17 @@ structure DeckPrefixPitchChoice where
 deriving DecidableEq, Repr
 
 /-- Extra instructions attached to a card selection while resolving an effect. -/
+def groupedMaterialSlots (groups : List (List ObjId × Nat)) : List (List ObjId) :=
+  groups.flatMap fun (choices, count) => List.replicate count choices
+
+/-- Whether a selection can assign distinct objects to all slots and include the required objects. -/
+def completeGroupedSelection : List (List ObjId) → List ObjId → List ObjId → Bool
+  | [], _, required => required.isEmpty
+  | group :: rest, available, required =>
+    (group.filter available.contains).any fun id =>
+      completeGroupedSelection rest (available.erase id) (required.erase id)
+
+/-- How a pending public or private selection handles its chosen objects. -/
 structure DeckSearchChoice where
   /-- Zone that receives the chosen cards before the deck is shuffled. -/
   destination : Zone
@@ -431,6 +442,8 @@ structure DeckSearchChoice where
   defenderInspection : Option (ObjId × DefenderInspection) := none
   /-- Open hands and the hand requirement of each selectable weapon. -/
   weaponEquipCapacity : Option (Nat × List (ObjId × Nat)) := none
+  /-- Attack target of a deck card put onto the stack by an attack-layer. -/
+  attackingDeckCard : Option AttackTarget := none
   /-- Whether to reveal the chosen cards before moving them. -/
   reveal : Bool
   /-- Whether the player may finish without selecting a card. -/
@@ -541,6 +554,8 @@ structure DeckSearchChoice where
   requiresOneFromEachGroup : Bool := false
   /-- Disjoint groups that cap how many selected objects may come from each group. -/
   cappedSelectionGroups : List (List ObjId × Nat) := []
+  /-- Each material slot requires a distinct object, selected with all slots still satisfiable. -/
+  requiredGroupedSelection : List (List ObjId) := []
   /-- Finish an optional additional play cost by revealing, preserving the cards' locations. -/
   fusion : Option FusionSelection := none
   /-- Finish an additional play cost by revealing cards with sufficient combined power. -/
@@ -622,10 +637,13 @@ def shuffleSelectionRemaining (search : Option DeckSearchChoice) (selected candi
   else if search.any (fun choice => choice.counterDistribution.any (·.mayRepeat)) then candidates else
   let groups := (search.map (·.exclusiveGroups)).getD []
   let caps := (search.map (·.cappedSelectionGroups)).getD []
+  let slots := (search.map (·.requiredGroupedSelection)).getD []
+  let reserved := id :: selected
   let remaining := candidates.filter fun candidate =>
     candidate != id && !groups.any (fun group => group.contains id && group.contains candidate) &&
       caps.all (fun (group, limit) =>
-        !group.contains candidate || decide ((id :: selected).countP group.contains < limit))
+        !group.contains candidate || decide (reserved.countP group.contains < limit)) &&
+      (slots.isEmpty || completeGroupedSelection slots (reserved ++ candidates).eraseDups (candidate :: reserved))
   if let some (capacity, slots) := search.bind (·.weaponEquipCapacity) then
     let used := ((id :: selected).map (fun weapon => (slots.lookup weapon).getD 0)).sum
     remaining.filter fun candidate => (slots.lookup candidate).any (fun hands => decide (used + hands ≤ capacity))

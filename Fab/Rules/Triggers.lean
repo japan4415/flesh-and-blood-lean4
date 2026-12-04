@@ -48,6 +48,10 @@ structure PendingTrigger where
   sourceAttackPower : Option (ObjId × Nat) := none
   /-- Untargeted mode choices declared before the trigger is stacked (CR 6.6.6a). -/
   modes : List Effect := []
+  /-- Public target specifications for declared modes, when any mode requires a target. -/
+  modeTargets : List (Option TargetSpec) := []
+  /-- The selected mode's public target, to be declared before the trigger is added. -/
+  selectedModeTarget : Option TargetSpec := none
   /-- Evaluate this many distinct modes before stacking this trigger, capped by available modes. -/
   modeCount : Option NumExpr := none
   /-- When set, this player declares the mode and receives its relative effects. -/
@@ -112,7 +116,7 @@ def PendingTrigger.declaredEffect (t : PendingTrigger) (hero : Option PlayerId)
   | .prim (.lockEquipmentActivations (.slot 0)), some id, _ =>
     .prim (.lockEquipmentActivations (.declared id))
   | .destroyThen (.slot 0) reward, some id, _ => .destroyThen (.declared id) reward
-  | .prim (.freezeObject (.slot 0) true), some id, _ =>
+  | .prim (.freezeObject (.slot 0) true false), some id, _ =>
     .prim (.freezeObject (.declared id) true)
   | .prim (.banishedCardEffect (.untilAuraLeaves (.slot 0) maximumCost)), target, _ =>
     (target.map (fun id => Effect.prim (.banishedCardEffect (.untilAuraLeaves (.declared id) maximumCost)))).getD .nop

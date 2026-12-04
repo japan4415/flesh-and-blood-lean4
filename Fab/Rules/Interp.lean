@@ -4,6 +4,7 @@ public import Fab.Rules.Move
 public import Fab.Rules.Reorder
 public import Fab.Rules.Add
 public import Fab.Rules.Objects
+public import Fab.Rules.Gsp
 public import Fab.Rules.Actions.Banish
 public import Fab.Rules.Actions.Discard
 public import Fab.Rules.Actions.Draw
@@ -925,16 +926,15 @@ def evalObjRef (src : ObjId) : ObjRef → Option ObjId
 
 /-- A public non-hero living card and its current life (CR 1.8.5, 8.5.3c). -/
 def livingPermanent? (s : GameState) (target : ObjId) : Option (PlayerId × Int) := do
-  let onChain := (s.zone .combatChain).contains target
-  let inArena := (allPlayers s.playerCount).any fun player =>
-    (s.zone (.player player .permanent)).contains target
-  if !(onChain || inArena) then none else
+  let inArena := ((permanentGspZones s.playerCount).flatMap s.zone).contains target
+  if !inArena then none else
     let obj ← s.obj? target
     match obj.kind with
     | .attackProxy _ _ | .layer _ _ _ _ => none
     | _ =>
       let chars ← s.characteristics target
-      let life ← obj.life.or chars.life
+      let stored := if obj.animatedAlly.isSome && (obj.animatedAllyFace? s.turn).isNone then none else obj.life
+      let life ← stored.or chars.life
       if !obj.faceDown && !chars.types.contains .hero && life > 0 then some (chars.controller, life) else none
 
 /-- Replacements that add an extra Sharpen to this player's current Sharpen event. -/
@@ -1754,16 +1754,16 @@ theorem moveManyObjs_ttr (dst : Zone) (pos : Pos) (fd : Bool) :
     exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.trans h1.2.2⟩
 
 /-- Remove nonphysical deck arrivals before shuffling, preserving departure events. -/
-def removeNonPhysicalDeckArrivals (s : GameState) (ids : List ObjId) : GameState :=
+def removeNonPhysicalObjects (s : GameState) (ids : List ObjId) : GameState :=
   ids.foldl removeNonPhysObj s
 
-private theorem removeNonPhysicalDeckArrivals_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+private theorem removeNonPhysicalObjects_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (ids : List ObjId) :
-    (removeNonPhysicalDeckArrivals s ids).WF ∧
-    (removeNonPhysicalDeckArrivals s ids).OwnerOk ∧
-    (removeNonPhysicalDeckArrivals s ids).physIds.Perm s.physIds ∧
-    (removeNonPhysicalDeckArrivals s ids).config = s.config ∧
-    (removeNonPhysicalDeckArrivals s ids).playRollback = s.playRollback := by
+    (removeNonPhysicalObjects s ids).WF ∧
+    (removeNonPhysicalObjects s ids).OwnerOk ∧
+    (removeNonPhysicalObjects s ids).physIds.Perm s.physIds ∧
+    (removeNonPhysicalObjects s ids).config = s.config ∧
+    (removeNonPhysicalObjects s ids).playRollback = s.playRollback := by
   induction ids generalizing s with
   | nil => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | cons current rest ih =>
@@ -1773,10 +1773,10 @@ private theorem removeNonPhysicalDeckArrivals_inv {s : GameState} (hwf : s.WF) (
     exact ⟨hw, ho, hp.trans (removeNonPhysObj_physIds hwf current),
       hc.trans fields.1, hr.trans fields.2⟩
 
-private theorem removeNonPhysicalDeckArrivals_ttr (s : GameState) (ids : List ObjId) :
-    (removeNonPhysicalDeckArrivals s ids).turn = s.turn ∧
-    (removeNonPhysicalDeckArrivals s ids).tournament = s.tournament ∧
-    (removeNonPhysicalDeckArrivals s ids).result = s.result := by
+private theorem removeNonPhysicalObjects_ttr (s : GameState) (ids : List ObjId) :
+    (removeNonPhysicalObjects s ids).turn = s.turn ∧
+    (removeNonPhysicalObjects s ids).tournament = s.tournament ∧
+    (removeNonPhysicalObjects s ids).result = s.result := by
   induction ids generalizing s with
   | nil => exact ⟨rfl, rfl, rfl⟩
   | cons current rest ih =>
@@ -2157,7 +2157,7 @@ def phantasmDestructionSource (s : GameState) (attack : ObjId) : ObjId :=
   | some (ObjectKind.attackProxy source _) => source
   | _ => attack
 
-/-- Destroy an attack with Phantasm, recording only actual attack action card destructions. -/
+/-- Record the actual destruction of a Phantasm attack and any narrower attack-action history. -/
 def destroyByPhantasm (s : GameState) (attack : ObjId) : GameState × List Event :=
   let id := phantasmDestructionSource s attack
   let destruction := destroyObject s id
@@ -2170,10 +2170,13 @@ def destroyByPhantasm (s : GameState) (attack : ObjId) : GameState × List Event
     card && chars.types.contains .action && chars.subtypes.contains .attack
   let observed := attack.filter fun _ => events.contains (.destroyed id)
   let history := observed.filter (·.supertypes.contains (.class_ .illusionist))
+  let illusionist := (s.characteristics id).filter fun chars =>
+    events.contains (.destroyed id) && chars.supertypes.contains (.class_ .illusionist)
   ({ destroyed with
     illusionistAttackDestroyedByPhantasmThisTurn := history.toList.foldl (fun earlier chars =>
       insertUnique chars.controller earlier) destroyed.illusionistAttackDestroyedByPhantasmThisTurn },
-    events ++ observed.toList.map (fun chars => .attackActionDestroyedByPhantasm chars.controller id))
+    events ++ observed.toList.map (fun chars => .attackActionDestroyedByPhantasm chars.controller id) ++
+      illusionist.toList.map (fun chars => .illusionistAttackDestroyedByPhantasm chars.controller id))
 
 /-- Equipment open to inspection in the arena, including on the combat chain. -/
 def arenaEquipment (s : GameState) : List ObjId :=
@@ -2631,7 +2634,9 @@ def settleDamagePrevention (s : GameState) (result : ReplacementState) : GameSta
     | _ => none
   let logged := { rewarded with
     destroyedCardsByPlayerThisTurn := playerDestructionHistory paid rewarded destroyed actor }
-  (logged, spent ++ destroyed ++ moved ++ created)
+  let preventionEvents := result.arcanePreventions.map fun (source, amount) =>
+    Event.arcaneDamagePrevented source amount
+  (logged, spent ++ destroyed ++ moved ++ created ++ preventionEvents)
 
 /-- Removing counters preserves board, ownership, physical cards, and rollback fields. -/
 theorem removeCountersFromObjects_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
@@ -2921,7 +2926,7 @@ theorem settleDamage_ttr (s : GameState) (p : PlayerId) (kind : DamageKind) (dam
 
 /-- Printed prevention from public permanents controlled by the affected player. -/
 def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind := .physical)
-    (origin : Option (PlayerId × ObjId) := none) : List ReplacementEffect :=
+    (origin : Option (PlayerId × ObjId) := none) (minimumGeneratedId : Nat := 0) : List ReplacementEffect :=
   let sources := ((activationArenaZones s).flatMap s.zone).eraseDups
   let shields := sources.flatMap fun source =>
     if !(s.obj? source).any (fun obj => !obj.faceDown) then [] else
@@ -2979,12 +2984,15 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
         | _ => none
   let damageSource := origin.map fun (_, id) => damageSourceCardId s id
   let applicable := s.activeReplacements.filter fun effect =>
+    (match effect.action with
+      | .redirectDamageToHero hero _ => s.lifeOf hero > 0 && s.isHeroTarget hero effect.source
+      | _ => true) &&
     effect.onlyDamageSource.all (fun id => some id == damageSource) &&
       effect.onlyMatchingDamageSource.all (fun filter =>
         origin.any (fun (_, source) => matchesDamageCard s source filter))
   let active := withMatchingDamageReplacements s kind origin
     (applicable ++ (if kind == .arcane then sourceArcaneDamageReplacements s else []))
-  let firstId := active.foldl (fun id effect => max id (effect.id + 1)) s.nextTimestamp
+  let firstId := active.foldl (fun id effect => max id (effect.id + 1)) (max s.nextTimestamp minimumGeneratedId)
   active ++ (shields ++ stackShields).zipIdx.map fun ((source, action, wardPitchCount), index) =>
     { id := firstId + index, source, controller := p, stage := .prevention
       action, wardPitchCount, optional := match action with | .banishPrevent _ => true | _ => false }
@@ -3246,6 +3254,24 @@ theorem applyDamageBatch_ttr (batch : DamageBatch) (s : GameState) :
     after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result :=
   applyLivingDamageLosses_ttr batch _ _
 
+/-- Inventory active and printed prevention for the original or a redirected hero. -/
+def damagePreventionEffects (s : GameState) (p : PlayerId) (kind : DamageKind)
+    (origin : Option (PlayerId × ObjId)) (attack : Option ObjId)
+    (minimumGeneratedId : Nat := 0) : List ReplacementEffect :=
+  let replacements := activeDamageReplacements s p kind origin minimumGeneratedId
+  let firstId := replacements.foldl (fun id effect => max id (effect.id + 1)) (max s.nextTimestamp minimumGeneratedId)
+  let barriers := if kind == .arcane then arcaneBarrierEffects s p firstId else []
+  let nextId := (barriers.getLast?.map (fun effect => effect.id + 1)).getD firstId
+  let spellvoid := if kind == .arcane then spellvoidEffects s p nextId else []
+  let finalId := (spellvoid.getLast?.map (fun effect => effect.id + 1)).getD nextId
+  let quell := quellEffects s p finalId
+  let nextAfterQuell := (quell.getLast?.map (fun effect => effect.id + 1)).getD finalId
+  let attacker := attack.bind fun id =>
+    ((s.combat.bind CombatChain.activeLink?).filter (·.attack == some id)).map (·.attacker)
+  let source := (origin.map (·.1)).or attacker
+  let resist := resistEffects s p source nextAfterQuell
+  replacements ++ barriers ++ spellvoid ++ quell ++ resist
+
 /-- Open a prevention choice when Arcane Barrier is available or fixed prevention competes
 with another eligible effect (CR 6.4.10, 6.5.1). -/
 def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (amount : Nat)
@@ -3254,24 +3280,13 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
     (daggerFlick : Option DaggerFlickOutcome := none) : Option Frame :=
   if amount = 0 then none
   else
-    let replacements := activeDamageReplacements s p kind origin
-    let firstAvailableId := replacements.foldl (fun id effect => max id (effect.id + 1)) s.nextTimestamp
-    let barriers := if kind == .arcane then arcaneBarrierEffects s p firstAvailableId else []
-    let nextId := (barriers.getLast?.map (fun effect => effect.id + 1)).getD firstAvailableId
-    let spellvoid := if kind == .arcane then spellvoidEffects s p nextId else []
-    let finalId := (spellvoid.getLast?.map (fun effect => effect.id + 1)).getD nextId
-    let quell := quellEffects s p finalId
-    let nextAfterQuell := (quell.getLast?.map (fun effect => effect.id + 1)).getD finalId
-    let attacker := attack.bind fun id =>
-      ((s.combat.bind CombatChain.activeLink?).filter (·.attack == some id)).map (·.attacker)
-    let source := (origin.map (·.1)).or attacker
-    let resist := resistEffects s p source nextAfterQuell
-    let effects := replacements ++ barriers ++ spellvoid ++ quell ++ resist
+    let effects := damagePreventionEffects s p kind origin attack
+    let inherentlyPreventable := preventable && !deniesCombatPhysicalPrevention s kind &&
+      !deniesSourceDamagePrevention s origin
     let proposed : ReplacementState :=
       { event := .damage p kind amount, damageSource := origin
-        damagePreventable := preventable && !deniesCombatPhysicalPrevention s kind &&
-          !deniesArcanePrevention s p kind origin && !deniesSourceDamagePrevention s origin
-        positiveDamageProposed := true, batch, daggerFlick }
+        damagePreventable := inherentlyPreventable && !deniesArcanePrevention s p kind origin
+        inherentlyPreventable, preventionRecipients := [p], positiveDamageProposed := true, batch, daggerFlick }
     let damage := applyReplacementStage .standard [] effects
       (applyReplacementStage .selfOrIdentity [] effects (proposed.armPreventionReductions effects))
     let candidates := effects.filter fun effect =>
@@ -3286,11 +3301,14 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
     let needsChoice := candidates.any fun effect =>
       match effect.action with
       | .banishPrevent _ | .spellvoidPrevent _ | .spellvoidByEquipmentNamePrevent _
-      | .quellPrevent _ | .resistPrevent _
+      | .quellPrevent _ | .resistPrevent _ | .redirectDamageToHero _ _
       | .permanentPrevent _ => true
       | _ => false
     let preventionDependsOnOrder := canRequireOrder || !damage.preventionReductions.isEmpty
-    if batch.isSome || !barriers.isEmpty || needsChoice || (preventionDependsOnOrder && candidates.length > 1) then
+    let barriers := effects.any fun effect => match effect.action with
+      | .arcaneBarrierPrevent _ | .variableArcaneBarrierPrevent => true
+      | _ => false
+    if batch.isSome || barriers || needsChoice || (preventionDependsOnOrder && candidates.length > 1) then
       some (.arcaneDamage p effects damage .offer attack)
     else none
 
@@ -3874,9 +3892,13 @@ def banishDefendingCardFrame (player : PlayerId) (source : ObjId) (candidates : 
     banishingSource := some (player, source) }
   if candidates.isEmpty then [] else [Frame.chooseShuffleCards player 1 candidates [] false (some choice)]
 
+/-- Failed reveal instructions expose and select no private cards. -/
+def cardsForReveal (s : GameState) (cards : List ObjId) : List ObjId :=
+  if s.drawRevealSearchProhibited then [] else cards
+
 /-- Return the player's revealed card and its effective power without moving the card. -/
 def revealForClash (s : GameState) (p : PlayerId) : Option Event × Option Int :=
-  match (s.zone (.player p .deck)).head? with
+  match (cardsForReveal s (s.zone (.player p .deck))).head? with
   | none => (none, none)
   | some id =>
     let reveal := (s.cardDefOf? id).map (fun card => Event.revealed p id card.id)
@@ -4033,7 +4055,7 @@ def knownCardNames (s : GameState) (formatLegal : Bool := false) : List String :
 
 /-- Read the current top card when a resolving effect instructs a reveal (CR 8.5.17). -/
 def revealedDeckTop (s : GameState) (player : PlayerId) : Option (ObjId × CardDef) := do
-  let id ← (s.zone (.player player .deck)).head?
+  let id ← (cardsForReveal s (s.zone (.player player .deck))).head?
   let card ← s.cardDefOf? id
   some (id, card)
 
@@ -4114,7 +4136,7 @@ def EquipSlot.zoneKind : EquipSlot → ZoneKind
 /-- Map an `EquipSlot` to player `p`'s corresponding Arena equipment `Zone`. -/
 def equipSlotZone (p : PlayerId) (slot : EquipSlot) : Zone := .player p slot.zoneKind
 
-/-- Physical sub-cards in their owners' rule-storage zones (CR 3.0.14). -/
+/-- Material objects in their owners' rule-storage zones (CR 3.0.14). -/
 def physicalSubcards (s : GameState) : List ObjId :=
   (allPlayers s.playerCount).flatMap fun owner => s.zone (.player owner .subcards)
 
@@ -4390,6 +4412,11 @@ def transformationChoices (s : GameState) (player : PlayerId) (filter : CardFilt
       | .token _ => true
       | _ => false
 
+/-- One public candidate group for each printed material requirement. -/
+def constructMaterialGroups (s : GameState) (player : PlayerId)
+    (requirements : List (CardFilter × Nat)) : List (List ObjId × Nat) :=
+  requirements.map fun (filter, count) => ((transformationChoices s player filter).eraseDups, count)
+
 /-- Add the token part of the transformation's material to the new top-card. -/
 def retainTransformationTokens (material target : Object) : Object :=
   let tokens := match material.kind with
@@ -4397,34 +4424,63 @@ def retainTransformationTokens (material target : Object) : Object :=
     | _ => material.tokenMaterials
   { target with tokenMaterials := tokens ++ target.tokenMaterials }
 
+/-- Whether this object is a token that can be kept as a construct material. -/
+def ObjectKind.isTokenMaterial : ObjectKind → Bool
+  | .token _ => true
+  | _ => false
+
 /-- Put the chosen material and its underlying sub-cards under the new permanent. -/
-def attachTransformationMaterial (s : GameState) (material host : ObjId) :
-    Option (GameState × List Event) :=
+def attachTransformationMaterial (s : GameState) (material host : ObjId)
+    (keepTokens : Bool := false) : Option (GameState × List Event) :=
   match s.obj? material, s.locate material with
   | some object, some origin =>
-    let installed := updateSingleObject s host (retainTransformationTokens object)
-    match object.kind with
-    | .token _ =>
-      let children := (physicalSubcards installed).filter fun id =>
-        (installed.obj? id).any (·.subCardOf == some material)
-      some (removeNonPhysObj (rehostSubcards installed children host) material, [.transformedToken material host])
-    | _ =>
-      if !object.kind.isCard then none else
+    if keepTokens && object.kind.isTokenMaterial then
+      -- Construct materials remain individual sub-cards, including Hyper Driver tokens.
       let destination := Zone.player object.owner .subcards
-      match moveObj installed material destination .top false with
+      match moveObj s material destination .top false with
       | none => none
       | some (moved, subcard) =>
         some (rehostSubcards moved (evoSubcardIds moved material subcard) host,
           [.moved material subcard origin destination])
+    else
+      let installed := updateSingleObject s host (retainTransformationTokens object)
+      match object.kind with
+      | .token _ =>
+        let children := (physicalSubcards installed).filter fun id =>
+          (installed.obj? id).any (·.subCardOf == some material)
+        some (removeNonPhysObj (rehostSubcards installed children host) material, [.transformedToken material host])
+      | _ =>
+        if !object.kind.isCard then none else
+        let destination := Zone.player object.owner .subcards
+        match moveObj installed material destination .top false with
+        | none => none
+        | some (moved, subcard) =>
+          some (rehostSubcards moved (evoSubcardIds moved material subcard) host,
+            [.moved material subcard origin destination])
   | _, _ => none
 
 /-- Attach all selected materials atomically, carrying each material's sub-cards with it. -/
-def attachTransformationMaterials (host : ObjId) : List ObjId → GameState → Option (GameState × List Event)
-  | [], s => some (s, [])
-  | id :: remaining, s => do
-    let (attached, first) ← attachTransformationMaterial s id host
-    let (finished, rest) ← attachTransformationMaterials host remaining attached
+def attachTransformationMaterials (host : ObjId) :
+    List ObjId → GameState → (keepTokens : Bool := false) → Option (GameState × List Event)
+  | [], s, _ => some (s, [])
+  | id :: remaining, s, keepTokens => do
+    let (attached, first) ← attachTransformationMaterial s id host keepTokens
+    let (finished, rest) ← attachTransformationMaterials host remaining attached keepTokens
     some (finished, first ++ rest)
+
+/-- Resolve a construct atomically, leaving every object in place if a material cannot move. -/
+def performConstructTransformation (s : GameState) (player : PlayerId) (layer : ObjId)
+    (requirements : List (CardFilter × Nat)) : Option (GameState × List Event) := do
+  let card ← s.cardDefOf? layer
+  let info ← s.layerMeta.get? layer.n
+  let selected := info.playControlledTargets
+  let groups := constructMaterialGroups s player requirements
+  if s.locate layer != some .stack || !card.front.hasSubtype .construct || card.back.isNone ||
+      !decide selected.Nodup || !completeGroupedSelection (groupedMaterialSlots groups) selected selected then none else
+  let destination := Zone.player player .permanent
+  let (entered, host) ← moveObj s layer destination .top false
+  let (attached, events) ← attachTransformationMaterials host selected entered true
+  return (attached, events ++ [.moved layer host .stack destination])
 
 /-- The Hyper Drivers controlled in the arena or on the stack (CR 1.3.1). -/
 def evoBreakerDrivers (s : GameState) (controller : PlayerId) (source : ObjId) : List ObjId :=
@@ -4595,52 +4651,65 @@ private theorem addObject_transformationFields {s s' : GameState} {zone : Zone} 
   · cases h
 
 private theorem attachTransformationMaterial_inv {s s' : GameState} {material host : ObjId}
-    {events : List Event} (hwf : s.WF) (hok : s.OwnerOk)
-    (h : attachTransformationMaterial s material host = some (s', events)) :
+    {events : List Event} {keepTokens : Bool} (hwf : s.WF) (hok : s.OwnerOk)
+    (h : attachTransformationMaterial s material host keepTokens = some (s', events)) :
     s'.WF ∧ s'.OwnerOk ∧ s'.physIds.Perm s.physIds ∧
       s'.config = s.config ∧ s'.playRollback = s.playRollback := by
   unfold attachTransformationMaterial at h
   split at h
   · rename_i object origin hObject hOrigin
-    let retain := retainTransformationTokens object
-    let installed := updateSingleObject s host retain
-    have hw := updateSingleObject_wf hwf host retain
-    have ho := updateSingleObject_ownerOk hok host (f := retain) (fun _ => rfl)
-    have hp := updateSingleObject_physIds s host (f := retain) (fun _ => rfl)
-    have hmeta := updateSingleObject_meta s host retain
     dsimp only at h
     split at h
-    · have hs := congrArg Prod.fst (Option.some.inj h)
-      dsimp only at hs
-      subst s'
-      let children := (physicalSubcards installed).filter fun id =>
-        (installed.obj? id).any (·.subCardOf == some material)
-      let rehosted := rehostSubcards installed children host
-      have hroots := rehostSubcards_inv children host hw ho
-      have hm := removeNonPhysObj_meta rehosted material
-      exact ⟨removeNonPhysObj_wf hroots.1 material, removeNonPhysObj_ownerOk hroots.2.1 material,
-        (removeNonPhysObj_physIds hroots.1 material).trans (List.Perm.of_eq (hroots.2.2.1.trans hp)),
-        hm.1.trans (hroots.2.2.2.1.trans hmeta.1), hm.2.trans (hroots.2.2.2.2.trans hmeta.2)⟩
     · split at h
       · cases h
+      · rename_i moved subcard movement
+        have hs := congrArg Prod.fst (Option.some.inj h)
+        dsimp only at hs
+        subst s'
+        have metadata := moveObj_config_rollback movement
+        have roots := rehostSubcards_inv (evoSubcardIds moved material subcard) host
+          (moveObj_wf hwf movement) (moveObj_ownerOk hwf hok movement)
+        exact ⟨roots.1, roots.2.1,
+          (List.Perm.of_eq roots.2.2.1).trans (moveObj_physIds hwf movement),
+          roots.2.2.2.1.trans metadata.1, roots.2.2.2.2.trans metadata.2⟩
+    · let retain := retainTransformationTokens object
+      let installed := updateSingleObject s host retain
+      have hw := updateSingleObject_wf hwf host retain
+      have ho := updateSingleObject_ownerOk hok host (f := retain) (fun _ => rfl)
+      have hp := updateSingleObject_physIds s host (f := retain) (fun _ => rfl)
+      have hmeta := updateSingleObject_meta s host retain
+      split at h
+      · have hs := congrArg Prod.fst (Option.some.inj h)
+        dsimp only at hs
+        subst s'
+        let children := (physicalSubcards installed).filter fun id =>
+          (installed.obj? id).any (·.subCardOf == some material)
+        let rehosted := rehostSubcards installed children host
+        have hroots := rehostSubcards_inv children host hw ho
+        have hm := removeNonPhysObj_meta rehosted material
+        exact ⟨removeNonPhysObj_wf hroots.1 material, removeNonPhysObj_ownerOk hroots.2.1 material,
+          (removeNonPhysObj_physIds hroots.1 material).trans (List.Perm.of_eq (hroots.2.2.1.trans hp)),
+          hm.1.trans (hroots.2.2.2.1.trans hmeta.1), hm.2.trans (hroots.2.2.2.2.trans hmeta.2)⟩
       · split at h
         · cases h
-        · rename_i moved subcard hm
-          have hs := congrArg Prod.fst (Option.some.inj h)
-          dsimp only at hs
-          subst s'
-          have movedMeta := moveObj_config_rollback hm
-          have hroots := rehostSubcards_inv (evoSubcardIds moved material subcard) host
-            (moveObj_wf hw hm) (moveObj_ownerOk hw ho hm)
-          exact ⟨hroots.1, hroots.2.1,
-            (List.Perm.of_eq hroots.2.2.1).trans ((moveObj_physIds hw hm).trans (List.Perm.of_eq hp)),
-            hroots.2.2.2.1.trans (movedMeta.1.trans hmeta.1),
-            hroots.2.2.2.2.trans (movedMeta.2.trans hmeta.2)⟩
+        · split at h
+          · cases h
+          · rename_i moved subcard hm
+            have hs := congrArg Prod.fst (Option.some.inj h)
+            dsimp only at hs
+            subst s'
+            have movedMeta := moveObj_config_rollback hm
+            have hroots := rehostSubcards_inv (evoSubcardIds moved material subcard) host
+              (moveObj_wf hw hm) (moveObj_ownerOk hw ho hm)
+            exact ⟨hroots.1, hroots.2.1,
+              (List.Perm.of_eq hroots.2.2.1).trans ((moveObj_physIds hw hm).trans (List.Perm.of_eq hp)),
+              hroots.2.2.2.1.trans (movedMeta.1.trans hmeta.1),
+              hroots.2.2.2.2.trans (movedMeta.2.trans hmeta.2)⟩
   · cases h
 
 private theorem attachTransformationMaterials_inv (host : ObjId) (materials : List ObjId)
-    {s s' : GameState} {events : List Event} (hwf : s.WF) (hok : s.OwnerOk)
-    (h : attachTransformationMaterials host materials s = some (s', events)) :
+    {s s' : GameState} {events : List Event} {keepTokens : Bool} (hwf : s.WF) (hok : s.OwnerOk)
+    (h : attachTransformationMaterials host materials s keepTokens = some (s', events)) :
     s'.WF ∧ s'.OwnerOk ∧ s'.physIds.Perm s.physIds ∧
       s'.config = s.config ∧ s'.playRollback = s.playRollback := by
   induction materials generalizing s s' events with
@@ -4655,6 +4724,26 @@ private theorem attachTransformationMaterials_inv (host : ObjId) (materials : Li
     obtain ⟨hw₁, ho₁, hp₁, hc₁, hr₁⟩ := attachTransformationMaterial_inv hwf hok hfirst
     obtain ⟨hw₂, ho₂, hp₂, hc₂, hr₂⟩ := ih hw₁ ho₁ hrest
     exact ⟨hw₂, ho₂, hp₂.trans hp₁, hc₂.trans hc₁, hr₂.trans hr₁⟩
+
+private theorem performConstructTransformation_inv {s s' : GameState} {player : PlayerId} {layer : ObjId}
+    {requirements : List (CardFilter × Nat)} {events : List Event} (hwf : s.WF) (hok : s.OwnerOk)
+    (run : performConstructTransformation s player layer requirements = some (s', events)) :
+    s'.WF ∧ s'.OwnerOk ∧ s'.physIds.Perm s.physIds ∧
+      s'.config = s.config ∧ s'.playRollback = s.playRollback := by
+  unfold performConstructTransformation at run
+  obtain ⟨card, _, run⟩ := Option.bind_eq_some_iff.mp run
+  obtain ⟨info, _, run⟩ := Option.bind_eq_some_iff.mp run
+  dsimp only at run
+  split at run
+  · cases run
+  · obtain ⟨⟨entered, host⟩, movement, run⟩ := Option.bind_eq_some_iff.mp run
+    obtain ⟨⟨attached, transformed⟩, materials, run⟩ := Option.bind_eq_some_iff.mp run
+    obtain ⟨rfl, _⟩ := Prod.mk.inj (Option.some.inj run)
+    have moved := moveObj_config_rollback movement
+    have result := attachTransformationMaterials_inv host info.playControlledTargets (moveObj_wf hwf movement)
+      (moveObj_ownerOk hwf hok movement) materials
+    exact ⟨result.1, result.2.1, result.2.2.1.trans (moveObj_physIds hwf movement),
+      result.2.2.2.1.trans moved.1, result.2.2.2.2.trans moved.2⟩
 
 private theorem performTokenTransformation_inv {s s' : GameState} {player : PlayerId} {id newId : ObjId}
     {filter : CardFilter} {result : CardId} {count : Nat} {events : List Event}
@@ -5305,7 +5394,7 @@ def randomHandColorStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : L
         | _ => Frame.chanceEffect ctrl src false env outcomes
       ([], [next])
     | some id =>
-      let card := if hand.contains id then s.cardDefOf? id else none
+      let card := if (cardsForReveal s hand).contains id then s.cardDefOf? id else none
       let revealed := card.toList.map fun definition => Event.revealed owner id definition.id
       let hasColor := card.isSome && (s.characteristics id).any (·.hasColor color)
       let matchesColor := if hasColor then discards ++ [(owner, id)] else discards
@@ -5338,6 +5427,21 @@ def freezeObjects (s : GameState) (ctrl : PlayerId) (source : ObjId) (objects : 
       timestamp := ⟨timestamp⟩ }
   { s with activeEffects := s.activeEffects ++ effects, nextTimestamp := s.nextTimestamp + effects.length }
 
+/-- End existing explicit and static-aura freezes for the same card (CR 8.5.37). -/
+def unfreezeObject (s : GameState) (ctrl : PlayerId) (target : Option ObjId) : GameState :=
+  let freezeSources := target.toList.flatMap fun id =>
+    (allPlayers s.playerCount).flatMap fun player =>
+      if (s.zone (.player player .arsenal)).contains id then
+        (s.arsenalCardFreezeSources player id).map (·, id)
+      else []
+  let exemptions : List ContinuousEffect := freezeSources.zipIdx.map fun ((source, id), index) =>
+    let timestamp := s.nextTimestamp + index
+    { id := timestamp, source, controller := ctrl, target := .obj id
+      op := .unfrozenFromAura, duration := .whileSourceInArena, timestamp := ⟨timestamp⟩ }
+  { s with
+    activeEffects := s.activeEffects.filter (fun effect => target.all (fun id => effect.target != .obj id) || effect.op != .freeze) ++ exemptions
+    nextTimestamp := s.nextTimestamp + exemptions.length }
+
 /-- Find freeze candidates without exposing the faces of arsenal cards. -/
 def freezeCandidates (s : GameState) (player : PlayerId) (choices : FreezeChoices) : List ObjId :=
   let arsenal := s.zone (.player player .arsenal)
@@ -5360,7 +5464,7 @@ def revealCardsCoverTalents (s : GameState) (cards : List ObjId) (talents : List
 
 /-- Public reveal events for the cards currently in this hero's hand. -/
 def handRevealEvents (s : GameState) (player : PlayerId) : List Event :=
-  (s.zone (.player player .hand)).filterMap fun id =>
+  (cardsForReveal s (s.zone (.player player .hand))).filterMap fun id =>
     (s.cardDefOf? id).map (fun card => .revealed player id card.id)
 
 /-- Whether the object remains a public, living and frozen Ally. -/
@@ -5533,6 +5637,7 @@ def actionPhaseDrawReplacements (s : GameState) (request : DrawReplacementReques
 /-- Apply one replacement or perform the resulting draw as a single event. -/
 def finishDrawEffect (s : GameState) (controller : PlayerId) (source : ObjId)
     (request : DrawReplacementRequest) : GameState × List Event × List Frame :=
+  if s.drawRevealSearchProhibited then (s, [], []) else
   let candidates := actionPhaseDrawReplacements s request
   let selected := (request.chosen.bind (fun id => candidates.find? (·.1 == id))).or
     (match candidates with | [only] => some only | _ => none)
@@ -5574,11 +5679,13 @@ private theorem finishDrawEffect_inv (controller : PlayerId) (source : ObjId) (r
   · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
       List.Perm.refl _, rfl, rfl⟩
   · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  · exact destroyManyObjs_inv _ hwf hok
   · split
-    · exact drawEffectCards_inv request.recipient request.count hwf hok
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · exact destroyManyObjs_inv _ hwf hok
+    · split
+      · exact drawEffectCards_inv request.recipient request.count hwf hok
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
 
 private theorem finishDrawEffect_ttr (s : GameState) (controller : PlayerId) (source : ObjId)
     (request : DrawReplacementRequest) :
@@ -5589,12 +5696,13 @@ private theorem finishDrawEffect_ttr (s : GameState) (controller : PlayerId) (so
   dsimp only
   split
   · exact ⟨rfl, rfl, rfl⟩
-  · exact ⟨rfl, rfl, rfl⟩
-  · exact ⟨rfl, rfl, rfl⟩
-  · exact destroyManyObjs_ttr _ s
   · split
-    · exact drawEffectCards_ttr s request.recipient request.count
     · exact ⟨rfl, rfl, rfl⟩
+    · exact ⟨rfl, rfl, rfl⟩
+    · exact destroyManyObjs_ttr _ s
+    · split
+      · exact drawEffectCards_ttr s request.recipient request.count
+      · exact ⟨rfl, rfl, rfl⟩
 
 /-- Cards and macros in public arena and stack zones may be chosen as damage sources (CR 1.2.4). -/
 def publicDamageSources (s : GameState) : List ObjId :=
@@ -5687,13 +5795,14 @@ def banishedPlayFromDeckCards (s : GameState) (ctrl : PlayerId) (filter : CardFi
   | .top owner => (s.zone (.player (evalPlayerRef s ctrl owner) .deck)).take 1
   | .topCount count => (s.zone (.player ctrl .deck)).take count
   | .revealThroughMatch =>
-    ((s.zone (.player ctrl .deck)).find? (fun id => (s.revealedObjectFace? id).any (cardFaceMatches filter))).toList
+    ((cardsForReveal s (s.zone (.player ctrl .deck))).find? (fun id =>
+      (s.revealedObjectFace? id).any (cardFaceMatches filter))).toList
   | .eachTop => (heroEffectOrder s ctrl).flatMap fun player => (s.zone (.player player .deck)).take 1
 
 /-- The public reveal of the deck prefix through a selected card, or the whole deck if none matches. -/
 def revealThroughDeckSelection (s : GameState) (ctrl : PlayerId) (selected : List ObjId) : List Event :=
   let cards := (s.zone (.player ctrl .deck)).takeWhile (fun id => !selected.contains id) ++ selected
-  cards.filterMap fun id => (s.cardDefOf? id).map (fun card => .revealed ctrl id card.id)
+  (cardsForReveal s cards).filterMap fun id => (s.cardDefOf? id).map (fun card => .revealed ctrl id card.id)
 
 /-- Flip the exact declared equipment and award tokens only after checking its exposed Ward. -/
 def turnTargetEquipmentFaceUp (s : GameState) (ctrl : PlayerId) (src : ObjId) (target : ObjRef)
@@ -6500,6 +6609,47 @@ theorem banishHandForPowerStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjI
       have h := banishManyObjs_ttr player false ((s.zone (.player player .hand)).filter (· == card)) s
       exact ⟨h.1, h.2.1, fun noneResult => h.2.2 ▸ noneResult⟩
 
+/-- Take the current haunt count after paying the animation cost. -/
+def animateEquipmentObject (turn : Nat) (counter : CounterKind) (classType : ClassType)
+    (resources : Nat) (obj : Object) : Object :=
+  let count := Int.ofNat (obj.counterCount counter)
+  let face : CardFace := {
+    name := "", subtypes := [.ally], supertypes := [.class_ classType], power := some count, life := some count
+    keywords := [.phantasm]
+    abilities := [.activated .action true { actionPoints := 1, resources } [] none false
+      { body := .prim .allyAttack }] }
+  { obj with life := some count, animatedAlly := some (turn, face) }
+
+/-- Whether this effect is a Phantasm trigger for the given attack. -/
+def isPhantasmForAttack (attack : ObjId) : Effect → Bool
+  | .prim (.phantasmOperation (.resolve source _)) => source == attack
+  | _ => false
+
+/-- Stack layers that resolve Phantasm for this attack. -/
+def phantasmLayerIds (s : GameState) (attack : ObjId) : List ObjId :=
+  (s.zone .stack).filter fun id =>
+    ((s.layerMeta.get? id.n).bind (·.triggerEffect)).any (isPhantasmForAttack attack)
+
+/-- Negate stacked and waiting Phantasm triggers for this exact attack. -/
+def negatePhantasmLayers (s : GameState) (attack : ObjId) : GameState :=
+  let layers := phantasmLayerIds s attack
+  let removed := removeNonPhysicalObjects s layers
+  { removed with
+    layerMeta := layers.foldl (fun entries id => entries.erase id.n) removed.layerMeta
+    pendingTriggers := removed.pendingTriggers.filter (fun trigger => !isPhantasmForAttack attack trigger.effect) }
+
+private theorem negatePhantasmLayers_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (attack : ObjId) :
+    (negatePhantasmLayers s attack).WF ∧ (negatePhantasmLayers s attack).OwnerOk ∧
+    (negatePhantasmLayers s attack).physIds.Perm s.physIds ∧
+      (negatePhantasmLayers s attack).config = s.config ∧
+      (negatePhantasmLayers s attack).playRollback = s.playRollback := by
+  unfold negatePhantasmLayers
+  dsimp only
+  obtain ⟨hw, ho, hp, hc, hr⟩ := removeNonPhysicalObjects_inv hwf hok _
+  exact ⟨GameState.WF.congr hw rfl rfl rfl rfl,
+    GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -6987,7 +7137,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         (s, [.revealed ctrl id card.id], [.run ctrl src false env effects])
     | .damageTargetThenShuffle count filter kind target =>
       let n := clampNonNeg (evalNumExpr s ctrl env count (some src))
-      let cards := ((s.zone (.player ctrl .deck)).take n).filterMap fun id =>
+      let cards := (cardsForReveal s ((s.zone (.player ctrl .deck)).take n)).filterMap fun id =>
         (s.cardDefOf? id).map (id, ·)
       let amount := cards.countP fun (id, _) => (s.revealedObjectFace? id).any (cardFaceMatches filter)
       let damage := if amount == 0 then [] else
@@ -6998,7 +7148,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let reveals := cards.map fun (id, card) => Event.revealed ctrl id card.id
       (s, reveals, [.run ctrl src false env (damage ++ [.prim (.shuffleZone .controller .deck)])])
     | .rewardCount count filter reward =>
-      let cards := ((s.zone (.player ctrl .deck)).take count).filterMap fun id =>
+      let cards := (cardsForReveal s ((s.zone (.player ctrl .deck)).take count)).filterMap fun id =>
         (s.cardDefOf? id).map (id, ·)
       let matching := cards.countP fun (id, _) => (s.revealedObjectFace? id).any (cardFaceMatches filter)
       let choices := if matching == 0 then [] else
@@ -7456,6 +7606,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         | [] => []
         | [only] => [.run ctrl src false env [only]]
         | _ => [.chooseModal ctrl src false env options])
+  | .transform (.animateEquipmentAsAlly counter classType resources) =>
+    if (s.locate src).any Zone.isArena &&
+        (s.characteristics src).any (fun chars => chars.types.contains .equipment && chars.controller == ctrl) then
+      (updateSingleObject s src (animateEquipmentObject s.turn counter classType resources), [], [])
+    else (s, [], [])
   | .transform (.becomeDemiHero card) =>
     let result := (demiHeroCopy? s ctrl card).map fun (hero, face) =>
       let form : ContinuousEffect := {
@@ -7507,6 +7662,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     match (evalObjRef src target).filter (canAwakenFigment s ctrl) with
     | some id => (updateSingleObject s id awakenFigment, [.awakened ctrl id], [])
     | none => (s, [], [])
+  | .transform (.construct requirements) =>
+    match performConstructTransformation s ctrl src requirements with
+    | some (transformed, events) => (transformed, events, [])
+    | none =>
+      let info := s.layerMeta.getD src.n { controller := ctrl }
+      ({ s with layerMeta := s.layerMeta.insert src.n { info with attackGoAgainForbidden := true } }, [], [])
   | .transform (.invocation filter target) =>
     match evalObjRef src target with
     | none => (s, [], [])
@@ -7714,6 +7875,27 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .eachHeroCreatesToken token =>
     (s, [], (heroEffectOrder s ctrl).map fun player =>
       .run player src false [] [.prim (.createToken .controller token 1)])
+  | .heroGroup (.redirectNextDamageToSource player amount) =>
+    let target := evalPlayerRef s ctrl player
+    let redirect : ReplacementEffect := {
+      id := s.nextTimestamp, source := src, controller := target, stage := .prevention
+      action := .redirectDamageToHero ctrl amount }
+    let effects := if ctrl == target || !s.isHeroTarget ctrl src then [] else [redirect]
+    ({ s with
+      activeReplacements := s.activeReplacements ++ effects
+      nextTimestamp := s.nextTimestamp + effects.length }, [], [])
+  | .heroGroup (.attackWithSearchedCard filter) =>
+    let deck := Zone.player ctrl .deck
+    let target := (s.layerMeta.get? src.n).bind (·.attackRecipient)
+    let frames := target.toList.flatMap fun recipient =>
+      if (s.zone deck).isEmpty then [.chanceShuffle deck] else
+        let candidates := (s.zone deck).filter fun id =>
+          (s.objectFace? id).any (cardFaceMatches filter)
+        let choice : DeckSearchChoice := {
+          destination := .stack, reveal := false, mayFail := filter != .any,
+          attackingDeckCard := some recipient }
+        [.chooseShuffleCards ctrl 1 candidates [] false (some choice)]
+    (s, [], frames)
   | .heroGroup (.defeatHero player) =>
     let defeated := s.setLife (evalPlayerRef s ctrl player) 0
     (checkHeroDefeat defeated, [], [])
@@ -8185,7 +8367,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           | _ => [Frame.chanceEffect ctrl src false env outcomes]
         (s, [], frames)
       | .reveal name card =>
-        let revealed := if hand.contains card then s.cardDefOf? card else none
+        let revealed := if (cardsForReveal s hand).contains card then s.cardDefOf? card else none
         let events := revealed.toList.map fun defn => Event.revealed ctrl card defn.id
         let matched := revealed.isSome && (s.revealedObjectFace? card).any (fun face =>
           cardFaceMatches { nameIn := [name] } face)
@@ -9529,14 +9711,17 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | [choice] => [.run ctrl src false env [choice]]
       | _ => [.chooseModal ctrl src false env options]
     (s, [], next)
-  | .freezeObject ref whileSourceInArena =>
+  | .freezeObject ref whileSourceInArena unfreeze =>
     let targets := (evalObjRef src ref).toList.filter fun id =>
       if whileSourceInArena then
         ((activationArenaZones s).flatMap s.zone).contains src && (freezablePermanents s).contains id
       else
         (s.locate id).any fun zone =>
           zone.isArena || (match zone with | .player _ .arsenal => true | _ => false)
-    (freezeObjects s ctrl src targets none whileSourceInArena, [], [])
+    let changed := if unfreeze then
+      unfreezeObject s ctrl targets.head?
+    else freezeObjects s ctrl src targets none whileSourceInArena
+    (changed, [], [])
   | .destroyFrozenArsenal pref =>
     let player := evalPlayerRef s ctrl pref
     let targets := s.frozenArsenalCards player
@@ -9773,7 +9958,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         let equipped := s.countMatchingEquippedCards ctrl filter
         (equipped, HandRevealFollowUp.defendRevealedAction (equipped - 1))
       | _ => (count, followUp)
-    let quantity := if !revealCardsCoverTalents s candidates talents then 0
+    let quantity := if s.drawRevealSearchProhibited || !revealCardsCoverTalents s candidates talents then 0
       else if allOffTurn && s.active.any (· != ctrl) then candidates.length
       else min count candidates.length
     let inspect := match followUp with
@@ -9794,7 +9979,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s, [], next)
   | .finishHandReveal owner chosen followUp =>
     let hand := s.zone (.player owner .hand)
-    let selected := chosen.filter hand.contains
+    let selected := (cardsForReveal s chosen).filter hand.contains
     let reveal := match followUp with
       | .talentCoverageAttackBonus talents _ _ _ => revealCardsCoverTalents s selected talents
       | _ => true
@@ -9901,7 +10086,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s, revealed, next)
   | .revealAndDiscardHand pref filter redraw =>
     let owner := evalPlayerRef s ctrl pref
-    let hand := s.zone (.player owner .hand)
+    let hand := cardsForReveal s (s.zone (.player owner .hand))
     let revealed := hand.filterMap fun id =>
       (s.cardDefOf? id).map (fun card => Event.revealed owner id card.id)
     let candidates := hand.filter fun id => (s.revealedObjectFace? id).any (cardFaceMatches filter)
@@ -10136,14 +10321,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (granted, banished.2, [])
   | .revealTopPairToHand pref first second =>
     let player := evalPlayerRef s ctrl pref
-    let top := (s.zone (.player player .deck)).take 2
+    let top := cardsForReveal s ((s.zone (.player player .deck)).take 2)
     let revealed := top.filterMap fun id =>
       (s.cardDefOf? id).map (fun card => Event.revealed player id card.id)
     let (moved, events) :=
       moveManyObjs s (matchingRevealedPair s first second top) (.player player .hand) .top false
     (moved, revealed ++ events, [])
   | .revealActionPairsForArcane target offset =>
-    let top := (s.zone (.player ctrl .deck)).take (s.declaredCardX src + offset)
+    let top := cardsForReveal s ((s.zone (.player ctrl .deck)).take (s.declaredCardX src + offset))
     let revealed := top.filterMap fun id =>
       (s.cardDefOf? id).map (fun card => Event.revealed ctrl id card.id)
     let matchesCard (filter : CardFilter) (id : ObjId) := (s.revealedObjectFace? id).any (cardFaceMatches filter)
@@ -10245,7 +10430,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let (moved, events) := moveManyObjs s candidates (.player ctrl .deck) .top true
     let arrivals := deckArrivals events
     let decks := (arrivals.map Prod.snd).eraseDups
-    (removeNonPhysicalDeckArrivals moved (arrivals.map Prod.fst), events, decks.map Frame.chanceShuffle)
+    (removeNonPhysicalObjects moved (arrivals.map Prod.fst), events, decks.map Frame.chanceShuffle)
   | .shufflePublicCards (.sampleGraveyard remaining selected gainLifePerReturn) filter =>
     let candidates := graveyardSampleCandidates s ctrl selected
     if 0 < remaining && remaining < candidates.length then
@@ -10266,7 +10451,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let target := evalPlayerRef s ctrl pref
     let deck := Zone.player target .deck
     let arsenal := Zone.player target .arsenal
-    match s.zone deck with
+    match cardsForReveal s (s.zone deck) with
     | [] => (s, [], [])
     | topId :: _ =>
       let revealed := ((s.cardDefOf? topId).map fun card => Event.revealed target topId card.id).toList
@@ -10334,7 +10519,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       id := s.nextTimestamp, source := src, controller := target, stage := .prevention
       action := .boundedPrevent maximum }
     ({ s with activeReplacements := s.activeReplacements ++ [re], nextTimestamp := s.nextTimestamp + 1 }, [], [])
-  | .reactionPhantasm id => let (after, events) := destroyByPhantasm s id; (after, events, [])
+  | .phantasmOperation (.resolve id _) =>
+    let (after, events) := destroyByPhantasm s id
+    (after, events, [])
+  | .phantasmOperation (.negate ref) =>
+    ((evalObjRef src ref).map (negatePhantasmLayers s) |>.getD s, [], [])
   | .closeCombatChain =>
     (s, [], [.combatStep .close src])
   | .preventAllDamageOnce pref filter =>
@@ -10636,12 +10825,21 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | banishHandForPower minimum remaining losses selected =>
       exact banishHandForPowerStep_inv hwf hok ctrl src env minimum
         (remaining.getD (heroEffectOrder s ctrl)) losses selected
+    | redirectNextDamageToSource _ _ =>
+      exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+        List.Perm.refl _, rfl, rfl⟩
     | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | banishFromHeroesWithLifeLoss _ banishSourceFaceDown =>
     cases banishSourceFaceDown
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · exact banishManyObjs_inv ctrl true [src] hwf hok
-  | reactionPhantasm id => exact destroyByPhantasm_inv hwf hok id
+  | phantasmOperation operation =>
+    cases operation with
+    | resolve id _ => exact destroyByPhantasm_inv hwf hok id
+    | negate ref =>
+      cases h : evalObjRef src ref with
+      | none => simp only [execPrim, h]; exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some id => simp only [execPrim, h]; exact negatePhantasmLayers_inv hwf hok id
   | arenaAttack subtype =>
     unfold execPrim enqueueGeneratedArenaAttack
     dsimp only
@@ -11167,6 +11365,18 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
               fields.1, fields.2⟩
           · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero | returnActivationBanishedPermanent _ =>
+    | animateEquipmentAsAlly counter classType resources =>
+      simp only [execPrim]
+      split
+      · let animate := animateEquipmentObject s.turn counter classType resources
+        have fields := updateSingleObject_meta s src animate
+        exact ⟨updateSingleObject_wf hwf src animate,
+          updateSingleObject_ownerOk hok src (fun _ => rfl),
+          by
+            change (updateSingleObject s src animate).physIds.Perm s.physIds
+            rw [updateSingleObject_physIds s src (f := animate) (fun _ => rfl)], fields.1, fields.2⟩
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero =>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     | copyPermanentAsToken filter selected cranked =>
@@ -11227,6 +11437,15 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           by
             change (updateSingleObject s id awakenFigment).physIds.Perm s.physIds
             rw [updateSingleObject_physIds s id (f := awakenFigment) (fun _ => rfl)], hm.1, hm.2⟩
+    | construct requirements =>
+      simp only [execPrim]
+      cases h : performConstructTransformation s ctrl src requirements with
+      | none =>
+        exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+          List.Perm.refl _, rfl, rfl⟩
+      | some outcome =>
+        rcases outcome with ⟨transformed, events⟩
+        exact performConstructTransformation_inv hwf hok h
     | invocation filter target =>
       unfold execPrim
       dsimp only
@@ -11656,7 +11875,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | freezeHero _ scope =>
     cases scope <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
       List.Perm.refl _, rfl, rfl⟩
-  | freezeObject _ _ =>
+  | freezeObject _ _ unfreeze =>
+    cases unfreeze <;>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
       List.Perm.refl _, rfl, rfl⟩
   | revealTopAttackForPlay limit =>
@@ -12058,7 +12278,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
   | revealTopPairToHand pref first second =>
     let player := evalPlayerRef s ctrl pref
-    let ids := matchingRevealedPair s first second ((s.zone (.player player .deck)).take 2)
+    let ids := matchingRevealedPair s first second (cardsForReveal s ((s.zone (.player player .deck)).take 2))
     exact moveManyObjs_inv (.player player .hand) .top false ids hwf hok
   | putChosenDeckCardsOnBottom pref ids =>
     unfold execPrim; dsimp only
@@ -12090,7 +12310,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | allControlledPermanents =>
       obtain ⟨hw, ho, hp, hc, hr⟩ :=
         moveManyObjs_inv (.player ctrl .deck) .top true (controlledPermanentsMatching s ctrl filter) hwf hok
-      obtain ⟨hw', ho', hp', hc', hr'⟩ := removeNonPhysicalDeckArrivals_inv hw ho _
+      obtain ⟨hw', ho', hp', hc', hr'⟩ := removeNonPhysicalObjects_inv hw ho _
       exact ⟨hw', ho', hp'.trans hp, hc'.trans hc, hr'.trans hr⟩
     | sampleGraveyard remaining selected _ =>
       simp only [execPrim]
@@ -12107,7 +12327,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | some _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | revealTopToArsenalIf pref _ withAim =>
     unfold execPrim; dsimp only
-    cases s.zone (.player (evalPlayerRef s ctrl pref) .deck) with
+    cases cardsForReveal s (s.zone (.player (evalPlayerRef s ctrl pref) .deck)) with
     | nil => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | cons topId _ =>
       dsimp only
@@ -12290,47 +12510,57 @@ private theorem formMechropotent_ttr {s after : GameState} {player : PlayerId} {
           placed.2.2.trans (installed.2.2.trans (moved.2.2.trans gathered.2.2))⟩
 
 private theorem attachTransformationMaterial_ttr {s s' : GameState} {material host : ObjId}
-    {events : List Event}
-    (h : attachTransformationMaterial s material host = some (s', events)) :
+    {events : List Event} {keepTokens : Bool}
+    (h : attachTransformationMaterial s material host keepTokens = some (s', events)) :
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
   unfold attachTransformationMaterial at h
   split at h
   · rename_i object origin hObject hOrigin
-    let retain := retainTransformationTokens object
-    let installed := updateSingleObject s host retain
-    have ⟨ht, hm, hr⟩ := updateTransformationObject_ttr s host retain
     dsimp only at h
     split at h
-    · have hs := congrArg Prod.fst (Option.some.inj h)
-      dsimp only at hs
-      subst s'
-      let children := (physicalSubcards installed).filter fun id =>
-        (installed.obj? id).any (·.subCardOf == some material)
-      let rehosted := rehostSubcards installed children host
-      have ⟨ht', hm', hr'⟩ := rehostSubcards_ttr installed children host
-      have removed : (removeNonPhysObj rehosted material).turn = rehosted.turn ∧
-          (removeNonPhysObj rehosted material).tournament = rehosted.tournament ∧
-          (removeNonPhysObj rehosted material).result = rehosted.result := by
-        unfold removeNonPhysObj
-        split <;> first | exact ⟨rfl, rfl, rfl⟩ | (split <;> exact ⟨rfl, rfl, rfl⟩)
-      exact ⟨removed.1.trans (ht'.trans ht), removed.2.1.trans (hm'.trans hm),
-        removed.2.2.trans (hr'.trans hr)⟩
     · split at h
       · cases h
+      · rename_i moved subcard movement
+        have hs := congrArg Prod.fst (Option.some.inj h)
+        dsimp only at hs
+        subst s'
+        have ⟨ht, hm, hr⟩ := moveObj_ttr_core movement
+        have ⟨ht', hm', hr'⟩ := rehostSubcards_ttr moved (evoSubcardIds moved material subcard) host
+        exact ⟨ht'.trans ht, hm'.trans hm, hr'.trans hr⟩
+    · let retain := retainTransformationTokens object
+      let installed := updateSingleObject s host retain
+      have ⟨ht, hm, hr⟩ := updateTransformationObject_ttr s host retain
+      split at h
+      · have hs := congrArg Prod.fst (Option.some.inj h)
+        dsimp only at hs
+        subst s'
+        let children := (physicalSubcards installed).filter fun id =>
+          (installed.obj? id).any (·.subCardOf == some material)
+        let rehosted := rehostSubcards installed children host
+        have ⟨ht', hm', hr'⟩ := rehostSubcards_ttr installed children host
+        have removed : (removeNonPhysObj rehosted material).turn = rehosted.turn ∧
+            (removeNonPhysObj rehosted material).tournament = rehosted.tournament ∧
+            (removeNonPhysObj rehosted material).result = rehosted.result := by
+          unfold removeNonPhysObj
+          split <;> first | exact ⟨rfl, rfl, rfl⟩ | (split <;> exact ⟨rfl, rfl, rfl⟩)
+        exact ⟨removed.1.trans (ht'.trans ht), removed.2.1.trans (hm'.trans hm),
+          removed.2.2.trans (hr'.trans hr)⟩
       · split at h
         · cases h
-        · rename_i moved subcard hmove
-          have hs := congrArg Prod.fst (Option.some.inj h)
-          dsimp only at hs
-          subst s'
-          have ⟨ht₁, hm₁, hr₁⟩ := moveObj_ttr_core hmove
-          have ⟨ht₂, hm₂, hr₂⟩ := rehostSubcards_ttr moved (evoSubcardIds moved material subcard) host
-          exact ⟨ht₂.trans (ht₁.trans ht), hm₂.trans (hm₁.trans hm), hr₂.trans (hr₁.trans hr)⟩
+        · split at h
+          · cases h
+          · rename_i moved subcard hmove
+            have hs := congrArg Prod.fst (Option.some.inj h)
+            dsimp only at hs
+            subst s'
+            have ⟨ht₁, hm₁, hr₁⟩ := moveObj_ttr_core hmove
+            have ⟨ht₂, hm₂, hr₂⟩ := rehostSubcards_ttr moved (evoSubcardIds moved material subcard) host
+            exact ⟨ht₂.trans (ht₁.trans ht), hm₂.trans (hm₁.trans hm), hr₂.trans (hr₁.trans hr)⟩
   · cases h
 
 private theorem attachTransformationMaterials_ttr (host : ObjId) (materials : List ObjId)
-    {s s' : GameState} {events : List Event}
-    (h : attachTransformationMaterials host materials s = some (s', events)) :
+    {s s' : GameState} {events : List Event} {keepTokens : Bool}
+    (h : attachTransformationMaterials host materials s keepTokens = some (s', events)) :
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
   induction materials generalizing s s' events with
   | nil =>
@@ -12344,6 +12574,23 @@ private theorem attachTransformationMaterials_ttr (host : ObjId) (materials : Li
     obtain ⟨ht₁, hm₁, hr₁⟩ := attachTransformationMaterial_ttr hfirst
     obtain ⟨ht₂, hm₂, hr₂⟩ := ih hrest
     exact ⟨ht₂.trans ht₁, hm₂.trans hm₁, hr₂.trans hr₁⟩
+
+private theorem performConstructTransformation_ttr {s s' : GameState} {player : PlayerId} {layer : ObjId}
+    {requirements : List (CardFilter × Nat)} {events : List Event}
+    (run : performConstructTransformation s player layer requirements = some (s', events)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold performConstructTransformation at run
+  obtain ⟨_card, _, run⟩ := Option.bind_eq_some_iff.mp run
+  obtain ⟨info, _, run⟩ := Option.bind_eq_some_iff.mp run
+  dsimp only at run
+  split at run
+  · cases run
+  · obtain ⟨⟨entered, host⟩, movement, run⟩ := Option.bind_eq_some_iff.mp run
+    obtain ⟨⟨attached, transformed⟩, materials, run⟩ := Option.bind_eq_some_iff.mp run
+    obtain ⟨rfl, _⟩ := Prod.mk.inj (Option.some.inj run)
+    obtain ⟨ht, hc, hr⟩ := moveObj_ttr_core movement
+    obtain ⟨ht', hc', hr'⟩ := attachTransformationMaterials_ttr host info.playControlledTargets materials
+    exact ⟨ht'.trans ht, hc'.trans hc, hr'.trans hr⟩
 
 private theorem performTokenTransformation_ttr {s s' : GameState} {player : PlayerId} {id newId : ObjId}
     {filter : CardFilter} {result : CardId} {count : Nat} {events : List Event}
@@ -12496,9 +12743,20 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · exact ⟨rfl, rfl, id⟩
     · have h := banishManyObjs_ttr ctrl true [src] s
       exact ⟨h.1, h.2.1, fun result => h.2.2 ▸ result⟩
-  | reactionPhantasm id =>
-    obtain ⟨ht, hc, hr⟩ := destroyByPhantasm_ttr s id
-    exact ⟨ht, hc, fun h => hr.symm.trans h⟩
+  | phantasmOperation operation =>
+    cases operation with
+    | resolve id _ =>
+      obtain ⟨ht, hc, hr⟩ := destroyByPhantasm_ttr s id
+      exact ⟨ht, hc, fun h => hr.symm.trans h⟩
+    | negate ref =>
+      cases h : evalObjRef src ref with
+      | none => simp only [execPrim, h]; exact ⟨rfl, rfl, id⟩
+      | some attack =>
+        simp only [execPrim, h, Option.map, Option.getD]
+        unfold negatePhantasmLayers
+        dsimp only
+        have fields := removeNonPhysicalObjects_ttr s (phantasmLayerIds s attack)
+        exact ⟨fields.1, fields.2.1, fun h => fields.2.2.symm.trans h⟩
   | arenaAttack subtype =>
     unfold execPrim enqueueGeneratedArenaAttack
     dsimp only
@@ -12923,6 +13181,14 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
             split <;> exact ⟨rfl, rfl, id⟩
           · exact ⟨rfl, rfl, id⟩
     | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero | returnActivationBanishedPermanent _ => exact ⟨rfl, rfl, id⟩
+    | animateEquipmentAsAlly counter classType resources =>
+      simp only [execPrim]
+      split
+      · obtain ⟨turn, tournament, result⟩ := updateTransformationObject_ttr s src
+          (animateEquipmentObject s.turn counter classType resources)
+        exact ⟨turn, tournament, fun h => result ▸ h⟩
+      · exact ⟨rfl, rfl, id⟩
+    | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero => exact ⟨rfl, rfl, id⟩
     | copyPermanentAsToken filter selected cranked =>
       unfold execPrim copyPermanentTokenStep
       dsimp only
@@ -12977,6 +13243,14 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | some id =>
         obtain ⟨turn, tournament, result⟩ := updateTransformationObject_ttr s id awakenFigment
         exact ⟨turn, tournament, fun h => result ▸ h⟩
+    | construct requirements =>
+      simp only [execPrim]
+      cases h : performConstructTransformation s ctrl src requirements with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some outcome =>
+        rcases outcome with ⟨transformed, events⟩
+        obtain ⟨ht, hc, hr⟩ := performConstructTransformation_ttr h
+        exact ⟨ht, hc, fun result => hr.symm.trans result⟩
     | invocation filter target =>
       unfold execPrim
       dsimp only
@@ -13320,7 +13594,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | revealAndDiscardHand pref filter _ =>
     let player := evalPlayerRef s ctrl pref
     have h := discardManyObjs_ttr player
-      ((s.zone (.player player .hand)).filter fun id => (s.revealedObjectFace? id).any (cardFaceMatches filter)) s
+      ((cardsForReveal s (s.zone (.player player .hand))).filter fun id =>
+        (s.revealedObjectFace? id).any (cardFaceMatches filter)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | discardHandPrefix cnt _ =>
     have h := discardManyObjs_ttr ctrl ((s.zone (.player ctrl .hand)).take cnt) s
@@ -13601,7 +13876,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       fun hr => h.2.2.symm.trans (fields.2.2.symm.trans hr)⟩
   | revealTopPairToHand pref first second =>
     let player := evalPlayerRef s ctrl pref
-    let ids := matchingRevealedPair s first second ((s.zone (.player player .deck)).take 2)
+    let ids := matchingRevealedPair s first second (cardsForReveal s ((s.zone (.player player .deck)).take 2))
     have ht := moveManyObjs_ttr (.player player .hand) .top false ids s
     exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
   | arsenalEffect effect =>
@@ -13707,7 +13982,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | putBanishedCardOnDeckTop _ _
   | putGraveyardCardOnDeck _ _ _ _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _ _ _ _
-  | freezeObject _ _ | chooseHeroToFreeze
+  | chooseHeroToFreeze
   | destroyFrozenArsenal _
   | banishOneArsenal _ _ | destroyOneArsenal _ _ _
   | putDeclaredGraveyardOnDeckTop _
@@ -13717,6 +13992,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | taxNextDefendingHeroPlay _ _ | preventAllDamageOnce _ _ | loseLifeForActionPlays _ _ | tokenForAbilityActivations _ _ =>
     exact ⟨rfl, rfl, id⟩
   | freezeHero _ scope => cases scope <;> exact ⟨rfl, rfl, id⟩
+  | freezeObject _ _ unfreeze => cases unfreeze <;> exact ⟨rfl, rfl, id⟩
   | discountCardPlaysOnLink _ _ _ =>
     simp only [execPrim]
     split <;> exact ⟨rfl, rfl, id⟩
@@ -13740,7 +14016,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | allControlledPermanents =>
       let moved := moveManyObjs s (controlledPermanentsMatching s ctrl filter) (.player ctrl .deck) .top true
       have first := moveManyObjs_ttr (.player ctrl .deck) .top true (controlledPermanentsMatching s ctrl filter) s
-      have second := removeNonPhysicalDeckArrivals_ttr moved.1 ((deckArrivals moved.2).map Prod.fst)
+      have second := removeNonPhysicalObjects_ttr moved.1 ((deckArrivals moved.2).map Prod.fst)
       exact ⟨second.1.trans first.1, second.2.1.trans first.2.1,
         fun hr => (second.2.2.trans first.2.2).symm.trans hr⟩
     | sampleGraveyard remaining selected _ =>
@@ -13759,7 +14035,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | some _ => exact ⟨rfl, rfl, id⟩
   | revealTopToArsenalIf pref _ withAim =>
     unfold execPrim; dsimp only
-    cases s.zone (.player (evalPlayerRef s ctrl pref) .deck) with
+    cases cardsForReveal s (s.zone (.player (evalPlayerRef s ctrl pref) .deck)) with
     | nil => exact ⟨rfl, rfl, id⟩
     | cons topId _ =>
       dsimp only
@@ -14278,6 +14554,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .discountNextAttackTargetingHeroName name amount => some (.discountNextAttackTargetingHeroName name amount)
       | .discountNextCardPlayOrActivation supertype amount => some (.discountNextCardPlayOrActivation supertype amount)
       | .discountNextActivation amount => some (.discountNextActivation amount)
+      | .discountNextActivationSubtype kind amount => some (.discountNextActivationSubtype kind amount)
       | .addToNextEphemeralCreation amount => some (.addToNextEphemeralCreation amount)
       | .extraNextSharpen subtype => some (.extraNextSharpen subtype)
       | .addTokenCreation token amount => some (.addTokenCreation token amount)
@@ -14493,7 +14770,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .addPowerAgainstMarkedHero _
         | .player player, .nextPlayedCardSupertype _
         | .player player, .discountNextCardPlayOrActivation _ _
-        | .player player, .discountNextActivation _ =>
+        | .player player, .discountNextActivation _
+        | .player player, .discountNextActivationSubtype _ _ =>
           .player (evalPlayerRef s ctrl player)
         | .player player, .extraBowInstantActivation => .player (evalPlayerRef s ctrl player)
         | .obj (.slot 0), .extraBowActivations _ =>
@@ -14755,7 +15033,14 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .nop :: more | .defendWithSourceEquipment _ :: more =>
     ({ s with pending := .run ctrl src fromArsenal env more :: rest }, [])
   | .prim p :: more =>
-    let (s1, es, extra) := execPrim s ctrl src env p
+    let (s1, es, choices) := execPrim s ctrl src env p
+    let extra := choices.flatMap fun frame =>
+      match frame with
+      | .chooseShuffleCards player _ _ _ _ (some choice) =>
+        if s.drawRevealSearchProhibited && choice.searchesDeck then
+          if choice.shuffleAfter then [.chanceShuffle (.player (choice.shuffleDeckOwner.getD player) .deck)] else []
+        else [frame]
+      | _ => [frame]
     let rest := match p with
       | .substituteAttack _ _ =>
         let activeAttack (state : GameState) :=
@@ -14797,7 +15082,7 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
           .run ctrl src fromArsenal env more :: rest }, [])
   | .bindRevealTopCount pref n f bindVar cont :: more =>
     let target := evalPlayerRef s ctrl pref
-    let topN := (s.zone (.player target .deck)).take n
+    let topN := cardsForReveal s ((s.zone (.player target .deck)).take n)
     let revealed := topN.filterMap fun id =>
       (s.cardDefOf? id).map fun card => Event.revealed target id card.id
     let matched := topN.countP fun id =>
@@ -14810,8 +15095,7 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     ({ state with pending := extra ++ (.run ctrl src fromArsenal env more :: rest) }, events)
   | .bindRevealTopPitch pref bindVar cont fallbackPitch :: more =>
     let target := evalPlayerRef s ctrl pref
-    let revealed := (s.zone (.player target .deck)).head?.bind fun id =>
-      (s.cardDefOf? id).map fun card => (id, card)
+    let revealed := revealedDeckTop s target
     let pitch := (revealed.map fun (_, card) => card.front.pitch.getD 0).or fallbackPitch
     let next := pitch.toList.map fun value =>
       Frame.run ctrl src fromArsenal ((bindVar, Int.ofNat value) :: env) [cont]

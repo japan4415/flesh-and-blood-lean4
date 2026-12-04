@@ -62,6 +62,13 @@ def CardFace.deckSupertypesMatch (face : CardFace) (hero : List Supertype) : Boo
   | none => decide (Supertype.matchesHero hero face.supertypes)
   | some (left, right) => decide (Supertype.matchesHero hero left ∨ Supertype.matchesHero hero right)
 
+/-- Permanent arena cards are unaffected by an explicit printed deck-card color restriction. -/
+def legalDeckCardColor (hero c : CardDef) : Bool :=
+  !c.isDeckCard || hero.front.abilities.all fun
+    | .static_ none .self_ (.deckCardsMustBeColor color) =>
+      c.front.color == some color && c.splitRight.all (·.color == some color)
+    | _ => true
+
 /-- Whether a single pool card `cid` satisfies hero supertype, specialization, and card-pool type
 requirements (CR 1.1.3, 2.11, 8.3.16). Both halves of a split-card must qualify (CR 9.2.2a). -/
 def CardAllowedForHero (db : CardDB) (heroDef : CardDef) (cid : CardId) : Prop :=
@@ -70,6 +77,7 @@ def CardAllowedForHero (db : CardDB) (heroDef : CardDef) (cid : CardId) : Prop :
     c.isHero = false ∧ c.front.hasType .placeholder = false ∧ c.front.hasType .event = false ∧
     (c.front.hasType .mentor = false ∨ heroDef.isYoungHero = true) ∧
     c.front.keywords.contains .incarnate = false ∧ c.front.keywords.contains .ephemeral = false ∧
+    legalDeckCardColor heroDef c = true ∧
     ((heroDef.front.abilities.contains (.static_ none .self_ .allowAnyHeroSpecialization) = true ∧
         c.specializations.isEmpty = false) ∨
       ((c.isUniversal = true ∨ c.front.deckSupertypesMatch hero = true) ∧

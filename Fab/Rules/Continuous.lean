@@ -246,6 +246,8 @@ inductive EffectOp where
   | cantPlayFromBanished
   /-- The object cannot be played or have its abilities activated (CR 8.5.34). -/
   | freeze
+  /-- One freeze aura's existing effect has ended for this exact arsenal card. -/
+  | unfrozenFromAura
   /-- Player restriction removes and prohibits Go Again during the affected action phase. -/
   | cantGainGoAgain
   /-- Cards owned by the specified player lose and cannot gain Go Again. -/
@@ -330,6 +332,8 @@ inductive EffectOp where
   | discountNextCardPlayOrActivation (supertype : Supertype) (amount : Nat)
   /-- A resource reduction consumed by the next activation. -/
   | discountNextActivation (amount : Nat)
+  /-- Discount the next paid activation with a matching source subtype. -/
+  | discountNextActivationSubtype (subtype : Subtype) (amount : Nat)
   /-- The selected ability source costs this many fewer resources to activate during this effect. -/
   | discountActivationFromSource (amount : Nat)
   /-- Increase arcane damage dealt by the attached source. -/
@@ -434,7 +438,7 @@ deriving DecidableEq, Repr
 def EffectOp.stage : EffectOp → EffectStage
   | .restrictCardName _ _ | .chosenCardName _ => .stage6Ability
   | .discountPlayAttackingInfectedHero _ _ | .discountNextAttackTargetingHeroName _ _
-  | .discountNextCardPlayOrActivation _ _ | .discountNextActivation _ | .discountActivationFromSource _ => .stage8ModNumeric
+  | .discountNextCardPlayOrActivation _ _ | .discountNextActivation _ | .discountNextActivationSubtype _ _ | .discountActivationFromSource _ => .stage8ModNumeric
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack | .waiveWeaponAttackBaseResources _ _ => .stage6Ability
   | .copyFace _ => .stage1Copy
   | .setController _ => .stage2Controller
@@ -443,7 +447,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _
   | .loseOwnedBaseProperty .classAndTalent => .stage5Supertype
   | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowOneBanishedPlay | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources | .loseKeyword _ | .loseAllAbilities
-  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
+  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .unfrozenFromAura | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .requireDefenseAgainstController _ | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard | .returnBanishedWhenSourceLeaves
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _
@@ -467,10 +471,10 @@ def EffectOp.stage : EffectOp → EffectStage
 def EffectOp.subStage : EffectOp → SubStage
   | .restrictCardName _ _ | .loseOwnedNames => .restrict
   | .discountPlayAttackingInfectedHero _ _ | .discountNextAttackTargetingHeroName _ _
-  | .discountNextCardPlayOrActivation _ _ | .discountNextActivation _ | .discountActivationFromSource _ => .sub
+  | .discountNextCardPlayOrActivation _ _ | .discountNextActivation _ | .discountNextActivationSubtype _ _ | .discountActivationFromSource _ => .sub
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack | .waiveWeaponAttackBaseResources _ _ | .chosenCardName _ => .add
   | .extraBowInstantActivation | .extraBowActivations _ => .add
-  | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .cantGainAttackActionPower
+  | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .unfrozenFromAura | .cantGainAttackActionPower
   | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _ | .replaceNextLifeGainWithLoss | .replaceNextGoldAbilityDraw | .putOnDeckBottomInsteadOfTop
   | .cantGainOwnOrReactionPower | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
   | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .cantPlayColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _
@@ -500,7 +504,7 @@ def insertUnique {α : Type} [BEq α] (x : α) (xs : List α) : List α :=
 def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   match op with
   | .restrictCardName _ _ | .loseOwnedNames | .chosenCardName _ | .discountPlayAttackingInfectedHero _ _ | .discountNextAttackTargetingHeroName _ _
-  | .discountNextCardPlayOrActivation _ _ | .discountNextActivation _ | .discountActivationFromSource _
+  | .discountNextCardPlayOrActivation _ _ | .discountNextActivation _ | .discountNextActivationSubtype _ _ | .discountActivationFromSource _
   | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .addPowerWithKeyword _ _ => c
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .loseOwnedBaseProperty _ => c
   | .copyFace face =>
@@ -537,7 +541,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
   | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .waiveWeaponAttackBaseResources _ _ | .allowBanishedPlay _ | .allowOneBanishedPlay | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _ | .replaceNextLifeGainWithLoss | .replaceNextGoldAbilityDraw | .putOnDeckBottomInsteadOfTop
-  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
+  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .unfrozenFromAura | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .requireDefenseAgainstController _ | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .cantPlayColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens

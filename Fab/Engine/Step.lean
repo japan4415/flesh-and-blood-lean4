@@ -396,7 +396,10 @@ def legalFrameActions (s : GameState) : List Action :=
     (s.pendingTriggers.filter fun t => t.controller == p).flatMap fun t =>
       (t.targetDeclarations s).map fun (hero, first, second) => ⟨.player p, .pickTrigger t.id hero first second⟩
   | .chooseTriggerMode p _ trig :: _ =>
-    (List.range trig.modes.length).map fun idx => ⟨.player (trig.modalBeneficiary.getD p), .pickMode idx⟩
+    let actor := Actor.player (trig.modalBeneficiary.getD p)
+    if trig.selectedModeTarget.isSome then
+      (trig.chosenModeTargets s).map fun id => ⟨actor, .pickObjectTarget id⟩
+    else ((List.range trig.modes.length).filter (trig.canChooseMode s)).map fun idx => ⟨actor, .pickMode idx⟩
   | .chooseTriggerGraveyard p _ _ _ candidates _ :: _ =>
     candidates.map fun id => ⟨.player p, .pickTriggerGraveyardCard id⟩
   | .chooseReplacement aff _ cands canDecl :: _ =>

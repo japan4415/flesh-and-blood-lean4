@@ -339,7 +339,7 @@ private theorem resolvedLayerContinuation_pending (s finished : GameState)
     (next.pending = afterLayerResolution next :: rest ∨
       next.pending = .flushTriggers :: afterLayerResolution next :: rest) ∨
     ∃ attack, next.pending =
-      .combatStep .close attack :: rest.filter (· != .combatStep .damage attack) := by
+      afterPhantasmCloseFrames attack rest := by
   dsimp only
   have hnext (pending : List Frame) :
       afterLayerResolution { finished with pending := pending } = afterLayerResolution finished := rfl
@@ -347,10 +347,10 @@ private theorem resolvedLayerContinuation_pending (s finished : GameState)
   have continuation (close : Option ObjId) :
       let pending := match close with
         | none => finished.pending
-        | some attack => Frame.combatStep .close attack :: rest.filter (· != .combatStep .damage attack)
+        | some attack => afterPhantasmCloseFrames attack rest
       (pending = afterLayerResolution finished :: rest ∨
         pending = .flushTriggers :: afterLayerResolution finished :: rest) ∨
-      ∃ attack, pending = .combatStep .close attack :: rest.filter (· != .combatStep .damage attack) := by
+      ∃ attack, pending = afterPhantasmCloseFrames attack rest := by
     cases close with
     | none => exact Or.inl hp
     | some attack => exact Or.inr ⟨attack, rfl⟩
@@ -363,7 +363,7 @@ private theorem finishResolvedLayer_pending (s : GameState) (layer : ObjId) (inf
     (next.pending = afterLayerResolution next :: rest ∨
       next.pending = .flushTriggers :: afterLayerResolution next :: rest) ∨
     ∃ attack, next.pending =
-      .combatStep .close attack :: rest.filter (· != .combatStep .damage attack) := by
+      afterPhantasmCloseFrames attack rest := by
   unfold finishResolvedLayer
   apply resolvedLayerContinuation_pending
   apply afterPermanentEntry_pending
@@ -378,7 +378,7 @@ theorem finishResolve_continues_stack {s s' : GameState} {layerId : ObjId} {rest
     (s'.pending = afterLayerResolution s' :: rest ∨
       s'.pending = .flushTriggers :: afterLayerResolution s' :: rest) ∨
     (∃ attack, s'.pending =
-      .combatStep .close attack :: rest.filter (· != .combatStep .damage attack)) ∨
+      afterPhantasmCloseFrames attack rest) ∨
     ∃ decision,
       afflictionControllerPrompt? s layerId (s.layerMeta.getD layerId.n { controller := s.active.getD ⟨0⟩ }) =
         some decision ∧ s'.pending = decision :: .finishResolve layerId :: rest := by

@@ -820,13 +820,22 @@ private theorem payActivationPermanents_ttr {s s' : GameState} {p : PlayerId}
   · rename_i id _
     split at h
     · cases h
-    · dsimp only at h
-      split at h
-      · cases h
-      · obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
-        let destroyed := destroyManyObjs s [id]
-        have paid := destroyManyObjs_ttr [id] s
-        have queued := queueRuleEventTriggers_fields destroyed.1 destroyed.2 (before := some s) (destroyer := some p)
+    · let spent := if payment.subcardPaymentBanishes then banishManyObjs s p false [id]
+          else destroyManyObjs s [id]
+      let paidCost := paidActivationSubcardCost p id payment.subcardPaymentBanishes spent.2
+      change (if !paidCost then none
+        else some (queueRuleEventTriggers spent.1 spent.2 (before := some s) (destroyer := some p), spent.2)) = some (s', events) at h
+      by_cases failed : (!paidCost) = true
+      · simp only [failed, ↓reduceIte] at h
+        cases h
+      · simp only [failed] at h
+        obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+        have paid : spent.1.turn = s.turn ∧ spent.1.tournament = s.tournament ∧ spent.1.result = s.result := by
+          unfold spent
+          split
+          · exact banishManyObjs_ttr p false [id] s
+          · exact destroyManyObjs_ttr [id] s
+        have queued := queueRuleEventTriggers_fields spent.1 spent.2 (before := some s) (destroyer := some p)
         exact ⟨queued.1.trans paid.1, queued.2.1.trans paid.2.1, queued.2.2.trans paid.2.2⟩
   ·
     split at h
@@ -1150,6 +1159,7 @@ private theorem finishDamageBatch_ttr (s : GameState) (p : PlayerId)
       (prepared.result = none → s.result = none)
     exact ⟨beforeDamage.1, beforeDamage.2.1, fun hr => beforeDamage.2.2.symm.trans hr⟩
 
+set_option maxHeartbeats 1500000 in
 private theorem finishArcaneDamage_ttr (s : GameState) (p : PlayerId)
     (effects : List ReplacementEffect) (damage : ReplacementState) (rest : List Frame)
     (attack : Option ObjId) :
@@ -1170,15 +1180,21 @@ private theorem finishArcaneDamage_ttr (s : GameState) (p : PlayerId)
     cases attack with
     | none => exact ⟨ht, htn, hr⟩
     | some id =>
-      let departures := queueArenaDepartures s settled events
-      let firstDamage := result.damageSource.toList.flatMap fun (player, _) =>
-        firstDamageDealtTriggers s settled player events
-      let queued := queueFirstCombatDamageTriggers s departures firstDamage
-      obtain ⟨ft, ftn, fr⟩ := finishCombatDamage_ttr queued id (remainingDamage result.event) rest
-      obtain ⟨qt, qtn, qr⟩ := queueFirstCombatDamageTriggers_fields s departures firstDamage
-      obtain ⟨dt, dtn, dr⟩ := queueArenaDepartures_fields s settled events
-      exact ⟨ft.trans (qt.trans (dt.trans ht)), ftn.trans (qtn.trans (dtn.trans htn)),
-        fun hn => hr (dr.symm.trans (qr.symm.trans (fr hn)))⟩
+      split
+      · let redirected := redirectedCombatDamage settled s events result
+        obtain ⟨ft, ftn, fr⟩ := finishCombatDamage_ttr redirected id 0 rest
+        obtain ⟨qt, qtn, qr⟩ := queueRuleEventTriggers_fields settled events
+          (before := some s) (source := result.damageSource)
+        exact ⟨ft.trans (qt.trans ht), ftn.trans (qtn.trans htn), fun hn => hr (qr.symm.trans (fr hn))⟩
+      · let departures := queueArenaDepartures s settled events
+        let firstDamage := result.damageSource.toList.flatMap fun (player, _) =>
+          firstDamageDealtTriggers s settled player events
+        let queued := queueFirstCombatDamageTriggers s departures firstDamage
+        obtain ⟨ft, ftn, fr⟩ := finishCombatDamage_ttr queued id (remainingDamage result.event) rest
+        obtain ⟨qt, qtn, qr⟩ := queueFirstCombatDamageTriggers_fields s departures firstDamage
+        obtain ⟨dt, dtn, dr⟩ := queueArenaDepartures_fields s settled events
+        exact ⟨ft.trans (qt.trans (dt.trans ht)), ftn.trans (qtn.trans (dtn.trans htn)),
+          fun hn => hr (dr.symm.trans (qr.symm.trans (fr hn)))⟩
 
 private theorem advanceArcaneDamage_ttr (s : GameState) (p : PlayerId)
     (effects : List ReplacementEffect) (damage : ReplacementState) (stage : ArcaneDamageStep)
@@ -2251,6 +2267,25 @@ private theorem stackPendingTrigger_turn_tournament_result
     exact ⟨hturn, htournament, hresult⟩
 
 set_option maxHeartbeats 1500000 in
+private theorem finishQueuedDefenseTriggers_turn_tournament_result (s : GameState)
+    (rest : List Frame) :
+    (finishQueuedDefenseTriggers s rest).turn = s.turn ∧
+      (finishQueuedDefenseTriggers s rest).tournament = s.tournament ∧
+      (finishQueuedDefenseTriggers s rest).result = s.result := by
+  unfold finishQueuedDefenseTriggers
+  dsimp only
+  cases implicitDefenseTrigger? s with
+  | none => exact ⟨rfl, rfl, rfl⟩
+  | some trigger =>
+    cases h : stackPendingTrigger s trigger.controller trigger none none [] [] rest with
+    | none =>
+      simp only [h, Option.map, Option.getD]
+      exact ⟨rfl, rfl, rfl⟩
+    | some result =>
+      rcases result with ⟨next, events⟩
+      simp only [h, Option.map, Option.getD]
+      exact stackPendingTrigger_turn_tournament_result h
+
 private theorem useDieReroll_turn_tournament_result
     {s s' : GameState} {batch : Die6Roll} {rolled : List Nat} {source : ObjId}
     {remaining : List (PlayerId × ObjId)} {rest : List Frame} {events : List Event}
@@ -2376,8 +2411,9 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
   · -- defendPick defendDone
     split at h
     · dsimp only at h
-      split at h <;>
-        (simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact ⟨rfl, rfl, rfl⟩)
+      split at h <;> (simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h)
+      · exact ⟨rfl, rfl, rfl⟩
+      · exact finishQueuedDefenseTriggers_turn_tournament_result _ _
     · cases h
   · -- chooseAttackRecipient
     split at h
@@ -2397,7 +2433,10 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
           | spectra id =>
             cases hcard : selected.characteristics id <;> simp [hcard, queueCardTriggers]
           | _ => exact ⟨rfl, rfl, rfl⟩
-        exact fields _ _
+        dsimp only
+        split
+        · exact ⟨rfl, rfl, rfl⟩
+        · exact fields _ _
   · -- chooseMode pickMode
     split at h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact ⟨rfl, rfl, rfl⟩
@@ -2643,10 +2682,17 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
       | (cases h; exact ⟨rfl, rfl, rfl⟩)
       | contradiction
       | split at h
-  · -- chooseTriggerMode
+  · -- chooseTriggerMode pickMode
     split at h
-    · obtain ⟨_, _, hstack⟩ := Option.bind_eq_some_iff.mp h
-      exact stackPendingTrigger_turn_tournament_result hstack
+    · dsimp only at h
+      split at h
+      · cases h
+        exact ⟨rfl, rfl, rfl⟩
+      · exact stackPendingTrigger_turn_tournament_result h
+    · cases h
+  · -- chooseTriggerMode pickObjectTarget
+    split at h
+    · exact stackPendingTrigger_turn_tournament_result h
     · cases h
   · -- chooseTriggerGraveyard
     split at h

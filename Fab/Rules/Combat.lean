@@ -1688,8 +1688,9 @@ def returningAttackPermanent (s : GameState) (source : ObjId) : Option Zone :=
   s.combat.bind fun chain => chain.links.findSome? fun link =>
     if link.attackSource == some source then
       match link.attackSourceOrigin with
-      | some (.player player .permanent) => some (.player player .permanent)
-      | some (.player player .hero) => some (.player player .hero)
+      | some (.player player kind) =>
+        if ([.permanent, .hero, .head, .chest, .arms, .legs] : List ZoneKind).contains kind then
+          some (.player player kind) else none
       | _ => none
     else none
 
@@ -2011,6 +2012,9 @@ def attackSourceEntryZone (s : GameState) (attacker : PlayerId) (source : ObjId)
       (s.characteristics source).any (fun chars => chars.controller == attacker)
     | .player _ .hero =>
       (s.obj? source).any (fun obj => obj.demiHeroBaseLife.isSome && obj.controller == attacker)
+    | .player _ kind =>
+      ZoneKind.equipmentSlots.contains kind &&
+        (s.characteristics source).any (fun chars => chars.subtypes.contains .ally && chars.controller == attacker)
     | _ => false
 
 /-- Move an attack source from its arena zone to the combat chain (CR 7.2.2b). -/
@@ -2141,7 +2145,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
         (attackSourceEntryZone s0 attacker source).or
           (prevLinks.findSome? fun link =>
             if link.attackSource == some source then link.attackSourceOrigin else none)
-      playedFromHand := (s.obj? layerId).any (·.kind.isCard) &&
+      playedFromHand := !attackInfo.generatedAttack && (s.obj? layerId).any (·.kind.isCard) &&
         !attackInfo.fromArsenal && !attackInfo.fromBanished && !attackInfo.fromGraveyard
       playedFromArsenal := attackInfo.fromArsenal
       playedFromBanished := attackInfo.fromBanished

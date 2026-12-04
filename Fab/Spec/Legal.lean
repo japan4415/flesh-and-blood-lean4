@@ -125,7 +125,9 @@ def LegalFrame (s : GameState) (a : Action) : Prop :=
   | .chooseTriggerOrder p _ :: _, .player q, .pickTrigger tid hero first second =>
     q = p ∧ (s.pendingTriggers.any fun t => t.matchesDeclaration s tid p hero first second) = true
   | .chooseTriggerMode p _ trig :: _, .player q, .pickMode idx =>
-    q = trig.modalBeneficiary.getD p ∧ idx < trig.modes.length
+    q = trig.modalBeneficiary.getD p ∧ trig.canChooseMode s idx
+  | .chooseTriggerMode p _ trig :: _, .player q, .pickObjectTarget id =>
+    q = trig.modalBeneficiary.getD p ∧ id ∈ trig.chosenModeTargets s
   | .chooseTriggerGraveyard p _ _ _ candidates _ :: _, .player q, .pickTriggerGraveyardCard id =>
     q = p ∧ id ∈ candidates
   | .chooseReplacement aff _ cands canDecl :: _, .player q, .pickReplacement choice =>

@@ -269,6 +269,8 @@ inductive TargetKind where
   | attackTargetingHeroName (name : String)
   /-- An attack on any open combat-chain link or on the stack. -/
   | attackOnChainOrQueue
+  /-- An attack on the combat chain or stack controlled by the announcing hero. -/
+  | controlledAttackOnChainOrQueue
   /-- An attack on the chain or stack matching an attack filter, or made by a source matching a source filter. -/
   | attackMatching (filters sourceFilters : List CardFilter)
   /-- An attack on the combat chain or stack whose current power exceeds its base power. -/
@@ -295,6 +297,8 @@ inductive TargetKind where
   | equipmentItemOrWeapon
   /-- A public permanent without a controller requirement. -/
   | anyPermanent
+  /-- A public card or face-down arsenal card with a freeze effect. -/
+  | frozenCard
   /-- A public non-hero permanent controlled by an opponent. -/
   | opposingPermanent
   /-- A face-up aura permanent controlled by a player. -/

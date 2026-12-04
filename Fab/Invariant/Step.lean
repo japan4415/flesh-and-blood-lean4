@@ -573,16 +573,27 @@ private theorem payActivationPermanents_preserves {s s' : GameState}
   · rename_i id _
     split at h
     · cases h
-    · dsimp only at h
-      split at h
-      · cases h
-      · obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
-        let destroyed := destroyManyObjs s [id]
-        have ⟨wf, owner, ids, config, rollback⟩ := destroyManyObjs_inv [id] hwf hok
-        have paid : StepPreserves s destroyed.1 :=
-          ⟨wf, owner, GameState.RollbackOk.preserve hrb config rollback ids, ids, config⟩
-        exact paid.trans
-          (queueRuleEventTriggers_preserves paid.wf paid.ownerOk paid.rollbackOk destroyed.2 (before := some s) (destroyer := some p))
+    · let spent := if payment.subcardPaymentBanishes then banishManyObjs s p false [id]
+          else destroyManyObjs s [id]
+      let paidCost := paidActivationSubcardCost p id payment.subcardPaymentBanishes spent.2
+      change (if !paidCost then none
+        else some (queueRuleEventTriggers spent.1 spent.2 (before := some s) (destroyer := some p), spent.2)) = some (s', events) at h
+      by_cases failed : (!paidCost) = true
+      · simp only [failed, ↓reduceIte] at h
+        cases h
+      · simp only [failed] at h
+        obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+        have preserved : StepPreserves s spent.1 := by
+          have fields : spent.1.WF ∧ spent.1.OwnerOk ∧ spent.1.physIds.Perm s.physIds ∧
+              spent.1.config = s.config ∧ spent.1.playRollback = s.playRollback := by
+            unfold spent
+            split
+            · exact banishManyObjs_inv p false [id] hwf hok
+            · exact destroyManyObjs_inv [id] hwf hok
+          obtain ⟨wf, owner, ids, config, rollback⟩ := fields
+          exact ⟨wf, owner, GameState.RollbackOk.preserve hrb config rollback ids, ids, config⟩
+        exact preserved.trans
+          (queueRuleEventTriggers_preserves preserved.wf preserved.ownerOk preserved.rollbackOk spent.2 (before := some s) (destroyer := some p))
   ·
     split at h
     · cases h
@@ -928,6 +939,31 @@ private theorem stackPendingTrigger_preserves {s s' : GameState} {p : PlayerId}
            GameState.OwnerOk.congr hok1 rfl rfl,
            GameState.RollbackOk.preserve hrb hcfg.1 hcfg.2 hperm,
            hperm, hcfg.1⟩
+
+private theorem finishQueuedDefenseTriggers_preserves {s : GameState}
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) (rest : List Frame) :
+    StepPreserves s (finishQueuedDefenseTriggers s rest) := by
+  unfold finishQueuedDefenseTriggers
+  dsimp only
+  cases implicitDefenseTrigger? s with
+  | none => exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+  | some trigger =>
+    cases h : stackPendingTrigger s trigger.controller trigger none none [] [] rest with
+    | none =>
+      simp only [h, Option.map, Option.getD]
+      exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+    | some result =>
+      rcases result with ⟨next, events⟩
+      simp only [h, Option.map, Option.getD]
+      exact stackPendingTrigger_preserves hwf hok hrb h
+
+private theorem finishDefendDeclarations_preserves {s : GameState}
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) (rest : List Frame) :
+    StepPreserves s (finishDefendDeclarations s rest) := by
+  have queued : StepPreserves s (queueDeclaredDefenseEvents s) := by
+    unfold queueDeclaredDefenseEvents queueCombatStateTriggers queueCardTriggers
+    exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+  exact queued.trans (finishQueuedDefenseTriggers_preserves queued.wf queued.ownerOk queued.rollbackOk _)
 
 private theorem finishFusionPayment_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) (p : PlayerId) (fusion : FusionSelection) (selected : List ObjId)
@@ -1379,9 +1415,9 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
   · -- defendPick defendDone
     split at h
     · dsimp only at h
-      split at h <;>
-        (simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-         exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl)
+      split at h <;> (simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h)
+      · exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+      · exact finishDefendDeclarations_preserves hwf hok hrb _
     · cases h
   · -- chooseAttackRecipient
     split at h
@@ -1407,7 +1443,10 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
             StepPreserves s (queueAttackTargetTrigger selected target next) := by
           have hSelected := sameBoard_preserves hwf hok hrb hc ho hz hn hr
           exact hSelected.trans (preserveTarget selected next hSelected.wf hSelected.ownerOk hSelected.rollbackOk)
-        exact fromSelected _ _ rfl rfl rfl rfl rfl
+        dsimp only
+        split
+        · exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+        · exact fromSelected _ _ rfl rfl rfl rfl rfl
   · -- chooseMode pickMode
     split at h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
@@ -1688,8 +1727,15 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
       | split at h
   · -- chooseTriggerMode pickMode
     split at h
-    · obtain ⟨_, _, hstack⟩ := Option.bind_eq_some_iff.mp h
-      exact stackPendingTrigger_preserves hwf hok hrb hstack
+    · dsimp only at h
+      split at h
+      · cases h
+        exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+      · exact stackPendingTrigger_preserves hwf hok hrb h
+    · cases h
+  · -- chooseTriggerMode pickObjectTarget
+    split at h
+    · exact stackPendingTrigger_preserves hwf hok hrb h
     · cases h
   · -- chooseTriggerGraveyard pickTriggerGraveyardCard
     split at h
@@ -1902,6 +1948,7 @@ private theorem queueFirstCombatDamageTriggers_preserves {s : GameState}
   · exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   · exact queueCardTriggers_preserves hwf hok hrb triggers
 
+set_option maxHeartbeats 1500000 in
 /-- Settling a damage event preserves the board invariants. -/
 private theorem finishArcaneDamage_preserves {s : GameState} {p : PlayerId}
     {effects : List ReplacementEffect} {damage : ReplacementState} {rest : List Frame}
@@ -1918,13 +1965,19 @@ private theorem finishArcaneDamage_preserves {s : GameState} {p : PlayerId}
   split
   · exact finishDamageBatch_preserves hwf hok hrb
   · split
-    · let departures := queueArenaDepartures_preserves h.wf h.ownerOk h.rollbackOk s outcome.2
-      let firstDamage := result.damageSource.toList.flatMap fun (player, _) =>
-        firstDamageDealtTriggers s settled player outcome.2
-      have queued := queueFirstCombatDamageTriggers_preserves departures.wf departures.ownerOk
-        departures.rollbackOk s firstDamage
-      exact h.trans (departures.trans (queued.trans
-        (finishCombatDamage_preserves queued.wf queued.ownerOk queued.rollbackOk _ (remainingDamage result.event) rest)))
+    · split
+      · have redirected : StepPreserves settled (redirectedCombatDamage settled s outcome.2 result) := by
+          unfold redirectedCombatDamage queueRuleEventTriggers
+          exact sameBoard_preserves h.wf h.ownerOk h.rollbackOk rfl rfl rfl rfl rfl
+        exact h.trans (redirected.trans
+          (finishCombatDamage_preserves redirected.wf redirected.ownerOk redirected.rollbackOk _ 0 rest))
+      · let departures := queueArenaDepartures_preserves h.wf h.ownerOk h.rollbackOk s outcome.2
+        let firstDamage := result.damageSource.toList.flatMap fun (player, _) =>
+          firstDamageDealtTriggers s settled player outcome.2
+        have queued := queueFirstCombatDamageTriggers_preserves departures.wf departures.ownerOk
+          departures.rollbackOk s firstDamage
+        exact h.trans (departures.trans (queued.trans
+          (finishCombatDamage_preserves queued.wf queued.ownerOk queued.rollbackOk _ (remainingDamage result.event) rest)))
     · exact h.trans (sameBoard_preserves h.wf h.ownerOk h.rollbackOk rfl rfl rfl rfl rfl)
 
 private theorem advanceArcaneDamage_preserves {s : GameState} {p : PlayerId}
@@ -3176,8 +3229,9 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
       | chance | clock | judge =>
         cases kind <;> simp [Actor.isPlayer]
     | chooseTriggerMode p _ trig =>
-      cases actor <;> cases kind <;> simp [Actor.isPlayer]
-      grind
+      cases htarget : trig.selectedModeTarget <;>
+        cases actor <;> cases kind <;>
+        simp [Actor.isPlayer, htarget, PendingTrigger.canChooseMode, PendingTrigger.chosenModeTargets] <;> grind
     | chooseTriggerGraveyard p _ _ _ candidates _ =>
       cases actor <;> cases kind <;> simp [Actor.isPlayer]
       grind
@@ -3338,7 +3392,7 @@ private theorem stackPendingTrigger_isSome {s : GameState} {p : PlayerId}
     (stackPendingTrigger s p trig hero equipment targets rem rest secondTarget).isSome = true := by
   simp [stackPendingTrigger, bind, addObject, Zone.valid_stack, Zone.allowsOwner]
 
-set_option maxHeartbeats 900000 in
+set_option maxHeartbeats 1800000 in
 /-- Under `WF` and `OwnerOk`, every legal frame action applies without failing. -/
 theorem applyFrame_isSome {s : GameState} {a : Action}
     (hwf : s.WF) (hok : s.OwnerOk) (hlf : LegalFrame s a) :
@@ -3909,9 +3963,14 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         cases kind <;> exact False.elim hlf
     | chooseTriggerMode _ _ _ =>
       cases actor <;> cases kind <;> try exact False.elim hlf
-      obtain ⟨rfl, hlt⟩ := hlf
-      simp only [↓reduceIte, List.getElem?_eq_getElem hlt]
-      exact stackPendingTrigger_isSome
+      · obtain ⟨actor, mode⟩ := hlf
+        simp only [actor, mode, and_self, ↓reduceIte]
+        split
+        · rfl
+        · exact stackPendingTrigger_isSome
+      · obtain ⟨actor, target⟩ := hlf
+        simp only [actor, target, and_self, ↓reduceIte]
+        exact stackPendingTrigger_isSome
     | chooseTriggerGraveyard _ _ _ _ _ _ =>
       cases actor <;> cases kind <;> try exact False.elim hlf
       obtain ⟨rfl, hmem⟩ := hlf

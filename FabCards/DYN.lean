@@ -1317,9 +1317,37 @@ def DYN_121_B : CardDef :=
     .triggered .onChainClose false none (some .sourceAttacking) {
       body := .prim (.heroGroup (.defeatHero .controller)) } ] with status := .full }
 
+/-- Emperor can only include red deck cards and can seek out Command and Conquer to attack. -/
+def DYN_001 : CardDef :=
+  let attack : CardFilter := { CardFilter.attackAction with nameIn := ["Command and Conquer"] }
+  { WTR.draftCard DYN_001_meta [
+    .static_ none .self_ (.deckCardsMustBeColor .red),
+    .activated .action false { actionPoints := 1, resources := 3 } [] none false {
+      body := .prim (.heroGroup (.attackWithSearchedCard attack)) } ] with status := .full }
+
+/-- Yoji redirects the next damage for a different hero to himself and prevents one point. -/
+def DYN_025 : CardDef :=
+  { WTR.draftCard DYN_025_meta [
+    .activated .instant true { resources := 3 } [] none false {
+      targets := [{ kind := .opposingHero }]
+      body := .prim (.heroGroup (.redirectNextDamageToSource (.ownerOfSlot 0) 1)) } ] with status := .full }
+
+/-- Build Nitro Mechanoid from eight distinct declared materials and spend a sub-card to attack. -/
+def DYN_092_Y : CardDef :=
+  let types := [Supertype.class_ .mechanologist]
+  let armor (slot : Subtype) : CardFilter := { supertypes := types, types := [.equipment], subtypes := [slot] }
+  let weapon : CardFilter := { supertypes := types, types := [.weapon] }
+  let driver : CardFilter := { nameIn := ["Hyper Driver"] }
+  let requirements := ([.head, .chest, .arms, .legs].map fun slot => (armor slot, 1)) ++ [(weapon, 1), (driver, 3)]
+  let back := DYN_092_Y_meta.back.map fun face => { face with abilities := [
+    .activated .action false { actionPoints := 1 } [{ cost := .banishSubcard }] none false {
+      body := .prim (.arenaAttack .item) } ] }
+  { DYN_092_Y_meta with back, front := { DYN_092_Y_meta.front with
+      playEffect := some { body := .prim (.transform (.construct requirements)) } }, status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
-  DYN_121_B, DYN_172, DYN_173_Y, DYN_174_R, DYN_175_B, DYN_212_Y, DYN_242_R,
+  DYN_001, DYN_025, DYN_121_B, DYN_172, DYN_173_Y, DYN_174_R, DYN_175_B, DYN_212_Y, DYN_242_R,
   DYN_029_B,
   DYN_213,
   DYN_171,
@@ -1328,7 +1356,7 @@ def overrides : List CardDef := [
   DYN_005, DYN_030_R, DYN_031_Y, DYN_032_B,
   DYN_039_R, DYN_040_Y, DYN_041_B, DYN_042_R, DYN_043_Y, DYN_044_B,
   DYN_028_B, DYN_045, DYN_066_Y, DYN_067, DYN_068, DYN_069, DYN_071_R, DYN_072_R,
-  DYN_088, DYN_090_R, DYN_091_R, DYN_093_R, DYN_094_B, DYN_098_R, DYN_099_Y, DYN_100_B, DYN_107_R, DYN_108_Y, DYN_109_B, DYN_111_Y, DYN_112_B,
+  DYN_088, DYN_090_R, DYN_091_R, DYN_092_Y, DYN_093_R, DYN_094_B, DYN_098_R, DYN_099_Y, DYN_100_B, DYN_107_R, DYN_108_Y, DYN_109_B, DYN_111_Y, DYN_112_B,
   DYN_113, DYN_114, DYN_115, DYN_148_R, DYN_149_Y, DYN_150_B, DYN_192, DYN_193,
   DYN_120_R, DYN_151, DYN_152, DYN_153_R, DYN_154_R, DYN_168_R, DYN_169_Y, DYN_170_B,
   DYN_117, DYN_118,

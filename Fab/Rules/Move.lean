@@ -162,7 +162,8 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
         | .player player .permanent => player
         | .combatChain => if src == .stack then o.controller else o.owner
         | _ => o.owner
-      let invocation := (s.cardDefOf? id).filter (fun card => card.front.hasSubtype .invocation)
+      let invocation := (s.cardDefOf? id).filter fun card =>
+        card.front.hasSubtype .invocation || card.front.hasSubtype .construct
       let back := if src == .stack && dst == .player controller .permanent then invocation.bind (·.back) else none
       let entry := if dst.isArena then
           (back.map (faceEntryCounters s controller)).getD (arenaEntryCounters s id controller)
