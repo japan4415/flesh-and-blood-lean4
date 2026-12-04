@@ -5452,6 +5452,32 @@ def opposingAttackReactionTriggers (s : GameState) (p : PlayerId) (isAttackReact
   (s.turnOrder.filter (· != p)).flatMap fun opponent =>
     installedCardTriggers s opponent (· == .onOpposingAttackReaction) (includeDefendingEquipment := true)
 
+/-- Collect link-local reactions as soon as a card or ability finishes payment (CR 7.4). -/
+def linkReactionPaymentTriggers (s : GameState) (player : PlayerId)
+    (attackReaction defenseReaction : Bool) : List (PendingTrigger × Bool) :=
+  if !attackReaction && !defenseReaction then [] else
+  match s.combat.bind CombatChain.activeLink? with
+  | none => []
+  | some link =>
+    let defending := if link.attacker != player then [] else
+      link.defending.flatMap fun id =>
+        if !(s.zone .combatChain).contains id || !(s.obj? id).any (!·.faceDown) then [] else
+        match s.characteristics id, s.objectFace? id with
+        | some chars, some face =>
+          if chars.abilitiesLost then [] else
+            matchingCardTriggers s id chars.controller false face.abilities fun trigger cond =>
+              trigger == .onAttackerReactionWhileDefending &&
+                cond.all (evalCondition s chars.controller id false)
+        | _, _ => []
+    let attacking := if !defenseReaction then [] else
+      link.attack.toList.flatMap fun id =>
+        if !(s.zone .combatChain).contains id || (s.characteristics id).any (·.abilitiesLost) then [] else
+        let abilities := activeAttackPrintedAbilities s id ++ link.grantedAbilities ++ grantedAttackAbilities s id
+        matchingCardTriggers s id link.attacker link.playedFromArsenal abilities fun trigger cond =>
+          trigger == .onDefenseReactionOnAttackLink &&
+            cond.all (evalCondition s link.attacker id link.playedFromArsenal)
+    defending ++ attacking
+
 /-- Record a completed attack reaction payment only on its own active attack link (CR 7.4). -/
 def combatAfterPayment (s : GameState) (p : PlayerId) (isAttackReaction : Bool)
     (isReactionCard : Bool := false) (isInstantCard : Bool := false)
@@ -5745,7 +5771,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
   let newTriggers := playedCardTriggers s layerId p fromArsenal ++
     (variablePaymentTrigger s p layerId fromArsenal).toList ++ arenaAttackPlayTriggers s layerId p
   let attackReaction := card.any (fun definition => definition.front.hasType .attackReaction)
-  let reaction := attackReaction || card.any (fun definition => definition.front.hasType .defenseReaction)
+  let defenseReaction := card.any (fun definition => definition.front.hasType .defenseReaction)
+  let reaction := attackReaction || defenseReaction
   let instant := (s.obj? layerId).any (·.kind.isCard) &&
     (s.characteristics layerId).any (·.types.contains .instant)
   let reactionTriggers := if reaction then firstReactionCardPlayTriggers s p else []
@@ -5777,7 +5804,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
   let queued := queueCardTriggers s
     (newTriggers.map (·, false) ++ attackTargetTriggers ++
       installedCardPlayTriggers s layerId p dealsArcane current.supertypesPlayedThisTurn playedPower ++ delayed ++
-      reactionTriggers ++ opposingAttackReactionTriggers s p attackReaction ++ costTriggers ++ fusionTriggers ++ timingDraw)
+      reactionTriggers ++ opposingAttackReactionTriggers s p attackReaction ++
+      linkReactionPaymentTriggers s p attackReaction defenseReaction ++ costTriggers ++ fusionTriggers ++ timingDraw)
   let permissions := (card.bind (·.front.playEffect)).toList.flatMap fun definition =>
     definition.playOnePaidBanishment.toList.flatMap fun (filter, minimum) =>
       if (s.characteristics layerId).any (·.abilitiesLost) ||
@@ -7108,7 +7136,8 @@ def finalizePaidActivation (s paidSource paid : GameState) (p : PlayerId) (layer
       let sourceFace := s.objectFace? payment.source
       let pitch := some (payment.index, info.pitchedForPlay)
       let queued := queueCardTriggers paid (paidActivationTriggers paid p (some payment.source) sourceFace pitch ++
-        opposingAttackReactionTriggers paid p payment.isAttackReaction)
+        opposingAttackReactionTriggers paid p payment.isAttackReaction ++
+        linkReactionPaymentTriggers paid p payment.isAttackReaction payment.isDefenseReaction)
       let resolvedEffect := match payment.turnArsenalFaceUp with
         | some (_, card) => info.triggerEffect.map (Effect.bindArsenalCostFace (paidSource.objectFace? card))
         | none => info.triggerEffect

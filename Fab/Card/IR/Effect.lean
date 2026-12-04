@@ -167,6 +167,10 @@ inductive Trigger where
   | onFirstReactionCardPlay
   /-- An opponent finished paying for an attack reaction card or ability (CR 7.4.2a). -/
   | onOpposingAttackReaction
+  /-- A defense reaction was played or activated on this attack's link. -/
+  | onDefenseReactionOnAttackLink
+  /-- The attacking hero played or activated a reaction on the link this card defends. -/
+  | onAttackerReactionWhileDefending
   /-- When this attacking object's link starts its Reaction Step (CR 7.4). -/
   | onStartOfOwnReactionStep
   /-- An attack controlled by this source's controller gained exactly one power in the Reaction Step. -/
