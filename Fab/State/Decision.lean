@@ -417,6 +417,8 @@ structure DeckSearchChoice where
   defendingSource : Option ZoneKind := none
   /-- The defending hero when a different player chooses which card is added by the effect. -/
   defendingPlayer : Option PlayerId := none
+  /-- Open hands and the hand requirement of each selectable weapon. -/
+  weaponEquipCapacity : Option (Nat × List (ObjId × Nat)) := none
   /-- Whether to reveal the chosen cards before moving them. -/
   reveal : Bool
   /-- Whether the player may finish without selecting a card. -/
@@ -573,7 +575,10 @@ def shuffleSelectionRemaining (search : Option DeckSearchChoice) (selected candi
   let sameName := (search.map (·.distinctNameGroups)).getD []
   let remaining := candidates.filter fun candidate =>
     candidate != id && !sameName.any (fun group => group.contains id && group.contains candidate)
-  if let some plan := search.bind (·.decomposing) then
+  if let some (capacity, slots) := search.bind (·.weaponEquipCapacity) then
+    let used := ((id :: selected).map (fun weapon => (slots.lookup weapon).getD 0)).sum
+    remaining.filter fun candidate => (slots.lookup candidate).any (fun hands => decide (used + hands ≤ capacity))
+  else if let some plan := search.bind (·.decomposing) then
     plan.continuations (id :: selected) remaining
   else match search.bind (·.fusion) with
   | some fusion => fusion.continuations (id :: selected) remaining
