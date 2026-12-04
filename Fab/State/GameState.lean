@@ -59,6 +59,8 @@ structure ActivationPayment where
   destroySourceOnCombatClose : Bool := false
   /-- Whether paying for the ability moves the source to the owner's deck bottom. -/
   bottomSource : Bool := false
+  /-- Whether the owner's deck is shuffled to complete payment of the ability. -/
+  shuffleSource : Bool := false
   /-- Credit this player for banishing the physical source from the arena as payment. -/
   banishArenaSource : Option PlayerId := none
   /-- Whether a successful payment counts toward a per-turn limit. -/

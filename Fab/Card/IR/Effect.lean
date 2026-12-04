@@ -478,8 +478,8 @@ inductive ExtraCost where
   | putHeldCardOnDeckBottom
   /-- Put a chosen hand card at this deck position as a play cost. -/
   | putHandCardAtDeckIndex (preceding : Nat)
-  /-- Put the source card on the bottom of its owner's deck to pay for an activation. -/
-  | putSelfOnDeckBottom
+  /-- Move this card to its owner's deck and optionally shuffle as part of the activation cost. -/
+  | putSelfOnDeckBottom (shuffleAfter : Bool := false)
   /-- Put a card from arsenal on the bottom of the deck, optionally requiring a face-down card. -/
   | putArsenalCardOnDeckBottom (faceDownOnly : Bool := false)
   /-- Put a chosen hand card on top of the deck as a play cost. -/

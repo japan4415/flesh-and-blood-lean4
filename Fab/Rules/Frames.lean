@@ -5973,7 +5973,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let usesSubcardCost := extra == [{ cost := .destroySubcard }]
     let subcard := if usesSubcardCost && origin.isArena then
       target.filter (activationSubcardChoices s source).contains else none
-    let bottomSource := extra == [{ cost := .putSelfOnDeckBottom }] &&
+    let shuffleSource := extra == [{ cost := .putSelfOnDeckBottom true }]
+    let bottomSource := (extra == [{ cost := .putSelfOnDeckBottom }] || shuffleSource) &&
       origin.isArena && obj.kind.isCard && (s.baseCardDefOf? source).any CardDef.isDeckCard
     let removeCounters := match extra with
       | [{ cost := .removeCounters kind n, optional := false, cond := none }] => some (kind, n)
@@ -6063,11 +6064,12 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       else resources
     let cost := { cost with resources }
     some (speed, limit.isSome, extraUse.map (fun grant => (grant.id, grant.abilityIndex)),
-      cost, destroy, bottomSource, banishArenaSource, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
+      cost, destroy, bottomSource, shuffleSource, banishArenaSource, removeCounters, arsenalCard,
+      bottomCard, goAgain, body, declared, graveyard,
       taps, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
       discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp, counterPayment, scheduleDestruction,
       effect.invalidActivationTargetEffect))
-  let (speed, tracksUsage, extraBowUse, cost, destroy, bottomSource, banishArenaSource, removeCounters, arsenalCard,
+  let (speed, tracksUsage, extraBowUse, cost, destroy, bottomSource, shuffleSource, banishArenaSource, removeCounters, arsenalCard,
     bottomCard, goAgain, body, declared, graveyard,
     taps, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
     discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp, counterPayment, scheduleDestruction,
@@ -6086,7 +6088,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     else canPitchForCost s p cost reserved
   if cost.actionPoints ≤ pool.actionPoints && (pool.canPay cost || canPitch) then
     let payment : ActivationPayment :=
-      { source, index, origin, owner := obj.owner, destroySource := destroy, bottomSource, banishArenaSource,
+      { source, index, origin, owner := obj.owner, destroySource := destroy, bottomSource, shuffleSource, banishArenaSource,
         tracksTurnUsage := tracksUsage, extraBowUse, destroySourceOnCombatClose := scheduleDestruction,
         removeCounters, removeDeclaredCounters := counterPayment, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
         bottomArsenalCard := bottomCard.map fun (id, faceDownOnly) => (p, id, faceDownOnly)
@@ -6421,6 +6423,7 @@ def finalizePaidActivation (s paidSource paid : GameState) (p : PlayerId) (layer
         | some (_, card) => info.triggerEffect.map (Effect.bindArsenalCostFace (paidSource.objectFace? card))
         | none => info.triggerEffect
       let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
+      let shuffle := if payment.shuffleSource then [Frame.chanceShuffle (.player payment.owner .deck)] else []
       let tags := (s.characteristics payment.source).map (·.supertypes) |>.getD []
       let consumesGoAgain (effect : ContinuousEffect) : Bool :=
         payment.isAction && effect.appliesMatchingActionGoAgain p tags
@@ -6436,7 +6439,7 @@ def finalizePaidActivation (s paidSource paid : GameState) (p : PlayerId) (layer
           info with activationPayment := none, activationCostCards := [], triggerEffect := resolvedEffect,
                     goAgain := info.goAgain || fromNextAction }
         playRollback := none
-        pending := flush ++ (.priority p 0 :: rest) }
+        pending := shuffle ++ flush ++ (.priority p 0 :: rest) }
 
 /-- Finish an activation after paying its assets and effect-costs (CR 5.2.2b). -/
 def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
