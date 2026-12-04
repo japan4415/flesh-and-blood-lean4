@@ -1609,6 +1609,7 @@ private theorem placeEquipmentDefender_fields {s moved : GameState} {src id : Ob
       cases h
       exact moveObj_turn_tournament_result hm
 
+set_option maxHeartbeats 1000000 in
 private theorem placeSourceEquipmentDefense_ttr (s : GameState) (ctrl : PlayerId) (source : ObjId)
     (recipient : Option AttackTarget) (rest : List Frame) :
     let next := (placeSourceEquipmentDefense s ctrl source recipient rest).1
@@ -2928,6 +2929,9 @@ theorem legalFrame_not_tournament {s : GameState} {actor : Actor} {kind : Action
        cases f <;> cases actor <;>
          first
          | exact hlf
+         | obtain ⟨_, picked⟩ := hlf
+           obtain ⟨target, _, selection⟩ := List.mem_map.mp picked
+           cases target <;> cases selection
          | obtain ⟨_, h⟩ := hlf
            rcases h with canceled | picked
            · cases canceled
