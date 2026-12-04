@@ -81,8 +81,8 @@ deriving DecidableEq, Repr
 /-- Bind the chosen opposing hero, including damage that follows destruction of the source. -/
 def Effect.bindOpposingHeroTarget (effect : Effect) (hero : PlayerId) : Option Effect :=
   match effect with
-  | .seq (.cons (.prim (.destroy .self_)) (.cons (.prim (.dealDamage kind (.ownerOfSlot 0) amount)) .nil)) =>
-    some (.seqL [.prim (.destroy .self_), .prim (.dealDamage kind (.seated hero) amount)])
+  | .seq (.cons (.prim (.destroy .self_)) (.cons (.prim (.dealDamage kind (.ownerOfSlot 0) amount preventable)) .nil)) =>
+    some (.seqL [.prim (.destroy .self_), .prim (.dealDamage kind (.seated hero) amount preventable)])
   | _ => effect.bindHeroTarget hero
 
 /-- Whether this triggered effect must bind the exact public hero object. -/

@@ -1241,8 +1241,65 @@ def AGB_028_B : CardDef :=
   { pirateAllyLoot AGB_028_B_meta (.discardChosen .defendingHero .any .any gold .nop)
     with status := .full }
 
+/-- Surface Shaking stores Seismic Surges and then cycles a hand subset up to their live count. -/
+def SEA_251_B : CardDef :=
+  let surge : CardFilter := { types := [.token], nameIn := ["Seismic Surge"] }
+  { WTR.draftCard SEA_251_B_meta [
+    .triggered .onEnterArena false none none {
+      body := .prim (.createToken .controller WTR.WTR_075.id 3) },
+    .triggered .onStartOfActionPhase false none none {
+      body := .seqL [
+        .prim (.destroy .self_), .prim (.cycleHandOnDeckBottom 0 (liveMaximum := some (.controlledPermanentCountPlus surge 0))) ] } ]
+    with status := .full }
+
+/-- Deny Redemption's attack pierces prevention, and discarding it forbids all life gain. -/
+def SEA_254_R : CardDef :=
+  { WTR.draftCard SEA_254_R_meta [
+    .triggered .onAttackHero false none (some (.compareLifeToDefendingHero .lt)) {
+      body := .prim (.dealDamage .arcane .defendingHero (.const 1) false) },
+    .discardFromHand { body := .prim (.lifeGainEffect .prohibitThisTurn) } ]
+    with status := .full }
+
+/-- Clap ‘Em in Irons binds one Pirate as the item enters, even if it was already tapped. -/
+def SEA_209_B : CardDef :=
+  { WTR.draftCard SEA_209_B_meta [
+    .triggered .onEnterArena false none none {
+      targets := [{ kind := .livingCard, filter := { supertypes := [.class_ .pirate] } }]
+      body := .seqL [
+        .prim (.tapCards (.selected (.slot 0) true)),
+        .grant (.obj (.slot 0)) .cantUntap .whileSourceInArena ] },
+    .triggered .onStartOfTurn false none none { body := .prim (.destroy .self_) } ]
+    with status := .full }
+
+/-- Escalate Bloodshed watches draws and phase boundaries of all heroes. -/
+def SEA_253_R : CardDef :=
+  { WTR.draftCard SEA_253_R_meta [
+    .triggered .onAnyHeroDrawDuringActionPhase false none none {
+      body := .prim (.loseLife (.ownerOfSlot 0) (.const 1)) },
+    .triggered .onEachActionPhase false none none {
+      body := .prim (.draw (.ownerOfSlot 0) (.const 1)) },
+    .triggered .onEachEndPhase false none none {
+      body := .ifThen .anyWeaponAttackedThisTurn .nop (.prim (.destroy .self_)) } ]
+    with status := .full }
+
+/-- Riddle with Regret records the number of Auras at the end-phase boundary. -/
+def SEA_256_R : CardDef :=
+  { WTR.draftCard SEA_256_R_meta [
+    .triggered .onEachEndPhase false none none {
+      body := .prim (.lifeLossEffect (.forPhasePermanentCount { subtypes := [.aura] } 3)) } ]
+    with status := .full }
+
+/-- Herald of Sekem declares its damage target before offering one yellow card from hand. -/
+def SEA_260_R : CardDef :=
+  { WTR.draftCard SEA_260_R_meta [
+    .triggered .onAttack false none none {
+      targets := [{ kind := .livingCard, resolveUntargetedEffects := true }]
+      body := .prim (.putHandCardIntoSoul true
+        { arcaneDamage := some (.inl (.slot 0), 2) } { color := some .yellow }) } ]
+    with status := .full }
+
 /-- Supported High Seas and Armory Deck behavior overrides. -/
-def overrides : List CardDef := [AGB_027_B, AGB_028_B, SEA_211_B,
+def overrides : List CardDef := [SEA_209_B, SEA_253_R, SEA_256_R, SEA_260_R, SEA_251_B, SEA_254_R, AGB_027_B, AGB_028_B, SEA_211_B,
   AGB_004,
   SEA_247, SEA_144_B, SEA_151_Y, SEA_155_R, SEA_156_R, SEA_157_R, SEA_158_R,
   SEA_172_R, SEA_173_R, SEA_174_Y, SEA_175_B,

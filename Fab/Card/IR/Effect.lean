@@ -339,6 +339,8 @@ inductive Trigger where
   | onOpponentStartOfTurn
   /-- At the beginning of controller's action phase (Guardian Auras, Seismic Surge). -/
   | onStartOfActionPhase
+  /-- At the beginning of every hero’s action phase. -/
+  | onEachActionPhase
   /-- At the beginning of controller's end phase (Dawnblade, Blood Debt). -/
   | onStartOfEndPhase
   /-- At the start of any player's end phase. -/
@@ -353,6 +355,8 @@ inductive Trigger where
   | onDrawDuringOwnActionPhase
   /-- The controller draws a card during an action phase, including an opponent's. -/
   | onDrawDuringActionPhase
+  /-- Whenever any hero draws one card during an action phase. -/
+  | onAnyHeroDrawDuringActionPhase
   /-- At the start of any end phase, affect each hero with enough matching pitch cards. -/
   | onEachEndPhaseWithPitch (filter : CardFilter) (minimum : Nat)
   /-- When an attack action card you control hits (Katsu). -/
@@ -937,6 +941,8 @@ structure SoulEntryReward where
   tokenIf : Option (CardFilter × CardId) := none
   /-- The soul placement instruction is a Charge even if its destination is replaced. -/
   countsAsCharge : Bool := false
+  /-- Deal arcane damage to this declared target after the selected card actually enters soul. -/
+  arcaneDamage : Option (Sum ObjRef PlayerRef × Nat) := none
 deriving DecidableEq, Repr
 
 /-- A draw instruction while its mandatory replacement effects are being resolved. -/
@@ -1747,6 +1753,8 @@ inductive LifeGainEffect where
   | gain (player : PlayerRef) (amount : NumExpr)
   /-- The next positive life gain by any hero this turn becomes life loss. -/
   | installLossReplacement
+  /-- Prevent all heroes from gaining life for the remainder of this turn. -/
+  | prohibitThisTurn
   /-- Consume the chosen replacement and make this hero lose the proposed amount instead. -/
   | applyLossReplacement (id : Nat) (player : PlayerId) (amount : Nat)
 deriving DecidableEq, Repr
@@ -1757,6 +1765,8 @@ inductive LifeLossInstruction where
   | opposingLivingDamageSources (amount : Nat)
   /-- Reduce the life of this exact non-hero living object. -/
   | livingCard (card : ObjId) (amount : Nat)
+  /-- Lose life for permanents counted at a phase boundary; destroy the source above a threshold. -/
+  | forPhasePermanentCount (filter : CardFilter) (destroyAt : Nat) (snapshot : Option (PlayerId × Nat) := none)
 deriving DecidableEq, Repr
 
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
@@ -1873,7 +1883,7 @@ inductive Prim where
   /-- Resolve the declared return and check the revealed card for a Zombie reward. -/
   | recoverSelectedBanished (player : PlayerId) (card : ObjId) (reward : BanishedRecoveryReward)
   /-- Deal `n` damage of kind `kind` to player `p`'s hero (CR 7.5, 8.5.3). -/
-  | dealDamage (kind : DamageKind) (p : PlayerRef) (n : NumExpr)
+  | dealDamage (kind : DamageKind) (p : PlayerRef) (n : NumExpr) (preventable : Bool := true)
   /-- Deal arcane damage to more than one living recipient (CR 1.8.6d and 4.5.4a). -/
   | arcaneDamageToMany (damage : ArcaneDamageInstruction)
   /-- Turn this instance face up in its owner's arsenal. -/
@@ -2022,7 +2032,7 @@ inductive Prim where
   /-- Look at this hero's hand and put one card on the bottom of their deck. They then draw a card. -/
   | inspectAndBottomHandCard (owner : PlayerRef) (filter : CardFilter) (reward : HandBottomReward)
   /-- The controller chooses a card to move from hand to soul and receives matching rewards. -/
-  | putHandCardIntoSoul (optional : Bool) (reward : SoulEntryReward)
+  | putHandCardIntoSoul (optional : Bool) (reward : SoulEntryReward) (eligible : CardFilter := .any)
   /-- Discard a previously selected object still in the indicated owner's hand. -/
   | discardInspectedCard (owner : PlayerId) (card : ObjId) (drawForChooser : Bool)
       (rewardToken : Option CardId := none)
@@ -2077,7 +2087,7 @@ inductive Prim where
   /-- Put the chosen deck cards on the bottom in the given order. -/
   | putChosenDeckCardsOnBottom (p : PlayerRef) (cards : List ObjId)
   /-- The controller may put up to this many hand cards on the deck bottom, then draws that many. -/
-  | cycleHandOnDeckBottom (maximum : Nat)
+  | cycleHandOnDeckBottom (maximum : Nat) (liveMaximum : Option NumExpr := none)
   /-- If the arsenal is empty, optionally put a card from hand into it face down. -/
   | reload (p : PlayerRef)
   /-- Optionally put one matching card from hand into the arena with an additional entry counter. -/
@@ -2837,6 +2847,8 @@ inductive ContinuousMod where
   | nextMatchingActionGoAgain (supertypes : List Supertype)
   /-- Prevent an object from untapping unless it has the indicated live supertype. -/
   | cantUntapUnless (supertype : Supertype)
+  /-- Prevent a specific object from untapping while the effect’s source remains in the arena. -/
+  | cantUntap
   /-- Give the affected player's next successfully played card the given supertype. -/
   | nextPlayedCardSupertype (supertype : Supertype)
   /-- The next matching card enters the arena with an additional counter of this kind. -/
@@ -3302,7 +3314,7 @@ where
     if index == slot then some (.arcaneDamageToMany (.runechant (.seated hero))) else none
   | .arcaneDamageToMany (.fromHero (.ownerOfSlot index) amount) =>
     if index == slot then some (.arcaneDamageToMany (.fromHero (.seated hero) amount)) else none
-  | .dealDamage kind (.ownerOfSlot index) amount =>
+  | .dealDamage kind (.ownerOfSlot index) amount preventable =>
     if index != slot then none else
     let amount := match amount with
       | .arcaneDamageDealtTo (.ownerOfSlot i) =>
@@ -3310,7 +3322,7 @@ where
       | .controlledCardCountPlus (.ownerOfSlot i) filters includeFrozen base =>
         .controlledCardCountPlus (if i == slot then .seated hero else .ownerOfSlot i) filters includeFrozen base
       | other => other
-    some (.dealDamage kind (.seated hero) amount)
+    some (.dealDamage kind (.seated hero) amount preventable)
   | .revealActionPairsForArcane (.ownerOfSlot index) offset =>
     if index != slot then none else
     some (.revealActionPairsForArcane (.seated hero) offset)
@@ -3336,7 +3348,7 @@ mutual
 
 /-- Whether resolving this effect can deal arcane damage from its source. -/
 def Effect.hasArcaneDamage : Effect → Bool
-  | .prim (.dealDamage .arcane _ _) | .prim (.arcaneDamageToMany _)
+  | .prim (.dealDamage .arcane _ _ _) | .prim (.arcaneDamageToMany _)
   | .prim (.revealDeckTop (.damageAndBanish _ _ _))
   | .prim (.revealActionPairsForArcane _ _)
   | .prim (.dealDamageToLiving .arcane _ _ _) => true

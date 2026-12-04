@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **208 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **202 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -112,13 +112,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_149_Y` | SEA149 | Not So Fast | `todo` |
 | `SEA_201_R` | SEA201 | Jack Be Nimble | `todo` |
 | `SEA_202_R` | SEA202 | Jack Be Quick | `todo` |
-| `SEA_209_B` | SEA209 | Clap 'Em in Irons | `todo` |
-| `SEA_251_B` | SEA251 | Surface Shaking | `todo` |
 | `SEA_252_R` | SEA252 | Preach Modesty | `todo` |
-| `SEA_253_R` | SEA253 | Escalate Bloodshed | `todo` |
-| `SEA_254_R` | SEA254 | Deny Redemption | `todo` |
-| `SEA_256_R` | SEA256 | Riddle with Regret | `todo` |
-| `SEA_260_R` | SEA260 | Herald of Sekem | `todo` |
 | `SEA_262_Y` | SEA262 | Anka, Drag Under | `todo` |
 | `SEA_264_Y` | SEA264 | Sawbones, Dock Hand | `todo` |
 

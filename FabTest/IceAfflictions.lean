@@ -83,7 +83,7 @@ private def frostHex : Option Bool := do
   let ending ← endPhase frozen opponent
   let fire := ending.pendingTriggers.filter fun trigger =>
     match trigger.effect with
-    | .prim (.dealDamage .arcane .controller (.const 1)) => true
+    | .prim (.dealDamage .arcane .controller (.const 1) true) => true
     | _ => false
   let destroys := ending.pendingTriggers.filter fun trigger =>
     trigger.effect == .prim (.destroy .self_)

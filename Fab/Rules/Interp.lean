@@ -5139,6 +5139,8 @@ def uniqueLifeExtreme? (s : GameState) (highest : Bool) : Option PlayerId :=
 def lifeGainForbidden (s : GameState) (target : PlayerId) : Bool :=
   let isLeader := uniqueLifeExtreme? s true == some target
   s.hasActionPhaseEffect target .cantGainLife ||
+    s.activeEffects.any (fun effect =>
+      effect.target == .player target && effect.op == .cantGainLife && effect.duration == .thisTurn) ||
     ((activationArenaZones s).flatMap s.zone).any fun source =>
       (s.obj? source).any (fun obj => !obj.faceDown) &&
       (s.characteristics source).any (fun chars => !chars.abilitiesLost) &&
@@ -6215,6 +6217,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       id := s.nextTimestamp, source := src, controller := ctrl, target := .player ctrl
       op := .replaceNextLifeGainWithLoss, duration := .thisTurn, timestamp := ⟨s.nextTimestamp⟩ }
     ({ s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }, [], [])
+  | .lifeGainEffect .prohibitThisTurn =>
+    let restrictions := (allPlayers s.playerCount).zipIdx.map fun (player, index) =>
+      let timestamp := s.nextTimestamp + index
+      ({ id := timestamp, source := src, controller := ctrl, target := .player player
+         op := .cantGainLife, duration := .thisTurn, timestamp := ⟨timestamp⟩ } : ContinuousEffect)
+    ({ s with activeEffects := s.activeEffects ++ restrictions, nextTimestamp := s.nextTimestamp + restrictions.length }, [], [])
   | .lifeGainEffect (.applyLossReplacement id player amount) =>
     let loss := Effect.prim (.loseLife (.seated player) (.const amount))
     let remaining := s.activeEffects.filter fun effect =>
@@ -6225,6 +6233,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))
     let s1 := checkHeroDefeat (s.loseLife target amt)
     (s1, if amt == 0 then [] else [.lifeLost target amt], [])
+  | .lifeLossEffect (.forPhasePermanentCount _ threshold snapshot) =>
+    let frames := snapshot.toList.map fun (player, count) =>
+      let loss := Effect.prim (.loseLife (.seated player) (.const (Int.ofNat count)))
+      let destruction := if threshold ≤ count then [Effect.prim (.destroy .self_)] else []
+      Frame.run ctrl src false env (loss :: destruction)
+    (s, [], frames)
   | .lifeLossEffect (.opposingLivingDamageSources amount) =>
     let sources := s.livingSourcesDamagingHeroesThisTurn.filterMap fun (card, target) =>
       if target == ctrl then some card else none
@@ -6265,13 +6279,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let reward := token.toList.map fun id => Effect.prim (.createToken .controller id 1)
       Frame.run player src false env (.prim change :: reward)
     (s, [], frames)
-  | .dealDamage kind pref n =>
+  | .dealDamage kind pref n preventable =>
     let target := evalPlayerRef s ctrl pref
     let amt := modifiedDamageAmount s src kind (clampNonNeg (evalNumExpr s ctrl env n (some src)))
-    match damagePreventionFrame? s target kind amt none (some (ctrl, src)) with
+    match damagePreventionFrame? s target kind amt none (some (ctrl, src)) (preventable := preventable) with
     | some frame => (s, [], [frame])
     | none =>
-      let (s1, es) := applyDamageWithPrevention s target kind amt (some (ctrl, src))
+      let (s1, es) := applyDamageWithPrevention s target kind amt (some (ctrl, src)) (preventable := preventable)
       (s1, es, [])
   | .dealDamageToLiving kind ref n preventable =>
     let amount := modifiedDamageAmount s src kind (clampNonNeg (evalNumExpr s ctrl env n (some src)))
@@ -9309,8 +9323,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         if token.isNone && hand.isEmpty then [effectDrawFrame ctrl src owner 1] else acknowledgePrivateCards ctrl hand
       else [Frame.chooseShuffleCards ctrl 1 candidates [] false (some choice)]
     (s, [], frames)
-  | .putHandCardIntoSoul optional reward =>
-    let hand := s.zone (.player ctrl .hand)
+  | .putHandCardIntoSoul optional reward eligible =>
+    let hand := (s.zone (.player ctrl .hand)).filter (matchesPublicCombatCard s eligible ·)
     let choice : DeckSearchChoice :=
       { destination := .player ctrl .soul, reveal := false, mayFail := optional,
         shuffleAfter := false, searchesDeck := false, soulEntryReward := some (src, reward) }
@@ -9628,7 +9642,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         shuffleAfter := false, searchesDeck := false, drawOnSelection := drawCount }
     (s, [], if candidates.isEmpty then [] else
       [.chooseShuffleCards player 1 candidates [] false (some choice)])
-  | .cycleHandOnDeckBottom maximum =>
+  | .cycleHandOnDeckBottom printedMaximum liveMaximum =>
+    let maximum := liveMaximum.elim printedMaximum (fun limit => clampNonNeg (evalNumExpr s ctrl env limit (some src)))
     let hand := s.zone (.player ctrl .hand)
     let choice : DeckSearchChoice :=
       { destination := .player ctrl .deck, reveal := false, mayFail := true,
@@ -10359,7 +10374,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
           GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-    | installLossReplacement | applyLossReplacement _ _ _ =>
+    | installLossReplacement | prohibitThisTurn | applyLossReplacement _ _ _ =>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | amp _ _ | gainResource _ _ | gainChi _ _ | recordDieResult _ =>
@@ -10368,7 +10383,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
            List.Perm.refl _, rfl, rfl⟩
   | lifeLossEffect instruction =>
     cases instruction with
-    | opposingLivingDamageSources => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | opposingLivingDamageSources | forPhasePermanentCount _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | livingCard card amount =>
       unfold execPrim
       dsimp only
@@ -10393,14 +10408,14 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     have hm := checkHeroDefeat_config_rollback s1
     exact ⟨checkHeroDefeat_wf hwf1, checkHeroDefeat_ownerOk hok1,
            by rw [checkHeroDefeat_physIds]; exact List.Perm.refl _, hm.1, hm.2⟩
-  | dealDamage kind pref n =>
+  | dealDamage kind pref n preventable =>
     unfold execPrim
     dsimp only
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · exact applyDamageWithPrevention_inv hwf hok (evalPlayerRef s ctrl pref) kind
         (modifiedDamageAmount s src kind (clampNonNeg (evalNumExpr s ctrl env n (some src))))
-        (some (ctrl, src))
+        (some (ctrl, src)) preventable
   | arcaneDamageToMany instruction =>
     cases instruction with
     | fromHero | fromHeroToLiving | fromActiveAttackAction | pair => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -11532,7 +11547,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
         List.Perm.refl _, rfl, rfl⟩
   | lookAtHand _ _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _ _
-  | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCard _ _ _ | putHandCardIntoSoul _ _
+  | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCard _ _ _ | putHandCardIntoSoul _ _ _
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
   | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
@@ -11551,7 +11566,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     simp only [execPrim]
     split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | createDistinctTokenCopies _ _ _ | cycleHandOnDeckBottom _ | taxOpposingPaymentsThisTurn _
+  | createDistinctTokenCopies _ _ _ | cycleHandOnDeckBottom _ _ | taxOpposingPaymentsThisTurn _
   | putHandOnTop _ _ | orderDeckTop _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | preventAllDamageOnce _ _ | loseLifeForActionPlays _ _ | tokenForAbilityActivations _ _ =>
@@ -12055,7 +12070,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       split
       · exact ⟨rfl, rfl, id⟩
       · split <;> exact ⟨rfl, rfl, id⟩
-    | installLossReplacement | applyLossReplacement _ _ _ => exact ⟨rfl, rfl, id⟩
+    | installLossReplacement | prohibitThisTurn | applyLossReplacement _ _ _ => exact ⟨rfl, rfl, id⟩
   | choosePermanentsToDestroy filter _ selected _ _ _ =>
     unfold execPrim
     dsimp only
@@ -12150,7 +12165,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases name <;> unfold execPrim <;> dsimp only <;> split <;> exact ⟨rfl, rfl, id⟩
   | lifeLossEffect instruction =>
     cases instruction with
-    | opposingLivingDamageSources => exact ⟨rfl, rfl, id⟩
+    | opposingLivingDamageSources | forPhasePermanentCount _ _ _ => exact ⟨rfl, rfl, id⟩
     | livingCard card amount =>
       unfold execPrim
       dsimp only
@@ -12163,14 +12178,14 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         split <;> exact ⟨rfl, rfl, id⟩
   | loseLife _ _ =>
     exact checkHeroDefeat_ttr_core _
-  | dealDamage kind pref n =>
+  | dealDamage kind pref n preventable =>
     unfold execPrim
     dsimp only
     split
     · exact ⟨rfl, rfl, id⟩
     · exact applyDamageWithPrevention_ttr s (evalPlayerRef s ctrl pref) kind
         (modifiedDamageAmount s src kind (clampNonNeg (evalNumExpr s ctrl env n (some src))))
-        (some (ctrl, src))
+        (some (ctrl, src)) preventable
   | amp _ _ | ampAmount _ _ => exact ⟨rfl, rfl, id⟩
   | arcaneDamageToMany instruction =>
     cases instruction with
@@ -12528,7 +12543,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
     · exact ⟨rfl, rfl, id⟩
   | privateCardMove mode => cases mode <;> exact ⟨rfl, rfl, id⟩
-  | cycleHandOnDeckBottom _ => exact ⟨rfl, rfl, id⟩
+  | cycleHandOnDeckBottom _ _ => exact ⟨rfl, rfl, id⟩
   | equipWeaponTokens token limit =>
     have h := createTokens_ttr ctrl token (equippedWeaponTokenCount s ctrl token limit) s 0 .weapon
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
@@ -13199,7 +13214,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | prepareGraveyardPlay instruction =>
     cases instruction <;> exact ⟨rfl, rfl, id⟩
   | lookAtHand _ _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _ _
-  | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCard _ _ _ | putHandCardIntoSoul _ _
+  | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCard _ _ _ | putHandCardIntoSoul _ _ _
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
   | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
@@ -13594,6 +13609,14 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         { cc with links := cc.links.map fun link => if link.attack == some id then modify link else link }
       | _, _ => cc.updateActiveLink modify
     { s with combat := some cc' }
+  | .whileSourceInArena, _ =>
+    match scope, mod with
+    | .obj (.declared target), .cantUntap =>
+      let effect : ContinuousEffect := {
+        id := s.nextTimestamp, source := src, controller := ctrl, target := .obj target,
+        op := .cantUntap, duration := dur, timestamp := ⟨s.nextTimestamp⟩ }
+      { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
+    | _, _ => s
   | .nextActionPhase, _ =>
     match actionPhaseRestriction? scope mod with
     | some (player, op) =>

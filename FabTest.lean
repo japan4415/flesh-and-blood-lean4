@@ -321,6 +321,7 @@ import FabTest.CogActivationCosts
 import FabTest.OptionalPermanentTap
 import FabTest.OmensHistoryAndSuspense
 import FabTest.HighSeasAttackAndActions
+import FabTest.SeaRemainingCardEffects
 import FabTest.SoulAndGraveyardEntryHistory
 import FabTest.PrivateArrowLoading
 import FabTest.LivingTargetsAndTapEffects

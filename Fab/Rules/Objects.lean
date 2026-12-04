@@ -78,6 +78,9 @@ def GameState.mapObjects (s : GameState) (f : Object → Object) (skip : ObjId �
 def GameState.untapForbidden (s : GameState) (id : ObjId) : Bool :=
   s.activeEffects.any fun effect =>
     match effect.target, effect.op with
+    | .obj target, .cantUntap =>
+      target == id && effect.duration == .whileSourceInArena &&
+        ((activationArenaZones s).flatMap s.zone).contains effect.source
     | .objects ids, .cantUntapUnless supertype =>
       ids.contains id && !effect.waitsForNextTurn &&
         !(s.characteristics id).any (·.supertypes.contains supertype)

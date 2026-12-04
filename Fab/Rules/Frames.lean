@@ -2042,7 +2042,7 @@ def bindLivingCardTargets (targets : List (Option ObjId × Option PlayerId)) : E
   | .prim (.dealDamageToLiving kind (.slot index) amount preventable) =>
     let (target, hero) := targets[index]?.getD (none, none)
     some (match hero with
-      | some player => .prim (.dealDamage kind (.seated player) amount)
+      | some player => .prim (.dealDamage kind (.seated player) amount preventable)
       | none => (target.map fun id => Effect.prim (.dealDamageToLiving kind (.declared id) amount preventable)).getD .nop)
   | .prim (.revealDeckTop (.damageTargetThenShuffle count filter kind (.inl (.slot index)))) =>
     let (target, hero) := targets[index]?.getD (none, none)
@@ -2057,6 +2057,17 @@ def bindLivingCardTargets (targets : List (Option ObjId × Option PlayerId)) : E
     let (target, hero) := targets[0]?.getD (none, none)
     some (if hero.isSome then .nop else
       (target.map fun id => Effect.prim (.destroyFrozenAlly (.declared id))).getD .nop)
+  | .grant (.obj (.slot index)) .cantUntap duration =>
+    let target := targets[index]?.bind Prod.fst
+    some ((target.map fun id => Effect.grant (.obj (.declared id)) .cantUntap duration).getD .nop)
+  | .prim (.putHandCardIntoSoul optional reward eligible) =>
+    match reward.arcaneDamage with
+    | some (.inl (.slot index), amount) =>
+      let (target, hero) := targets[index]?.getD (none, none)
+      let recipient := (hero.map (Sum.inr ∘ PlayerRef.seated)).or (target.map (Sum.inl ∘ ObjRef.declared))
+      some (.prim (.putHandCardIntoSoul optional
+        { reward with arcaneDamage := recipient.map (·, amount) } eligible))
+    | _ => none
   | .prim (.tapCards (.selected (.slot index) tapped)) =>
     let target := targets[index]?.bind Prod.fst
     some ((target.map fun id => Effect.prim (.tapCards (.selected (.declared id) tapped))).getD .nop)
@@ -2842,8 +2853,8 @@ def trapTriggerObservers (s : GameState) (trigger : PendingTrigger) : List (Pend
   | some link =>
     (installedCardTriggers s trigger.controller (· == .onControlledTrapTriggered)).map fun (observer, once) =>
       match observer.effect with
-      | .prim (.dealDamage kind .attackingHero amount) =>
-        ({ observer with effect := .prim (.dealDamage kind (.seated link.attacker) amount) }, once)
+      | .prim (.dealDamage kind .attackingHero amount preventable) =>
+        ({ observer with effect := .prim (.dealDamage kind (.seated link.attacker) amount preventable) }, once)
       | _ => (observer, once)
 
 /-- Queue abilities in event order, consuming a once-per-turn use as soon as it triggers (CR 6.6.5e). -/
@@ -3559,8 +3570,8 @@ def fragmentEventTriggers (s : GameState) (attack : ObjId)
       trigger == .onFragment && condition.all (evalCondition s attacker attack false)
     triggers.map fun (trigger, once) =>
       match trigger.effect with
-      | .prim (.dealDamage kind .defendingHero amount) =>
-        ({ trigger with effect := .prim (.dealDamage kind (.seated defender) amount) }, once)
+      | .prim (.dealDamage kind .defendingHero amount preventable) =>
+        ({ trigger with effect := .prim (.dealDamage kind (.seated defender) amount preventable) }, once)
       | _ => (trigger, once)
 
 /-- Record public cards banished by an effect on the exact corresponding attack link. -/
@@ -3705,9 +3716,9 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .prim (.loseLifeForActionPlays (.seated p) amount)
   | .prim (.tokenForAbilityActivations .defendingHero token) =>
     .prim (.tokenForAbilityActivations (.seated p) token)
-  | .prim (.dealDamage kind .defendingHero (.controlledEquipment .defendingHero)) =>
-    .prim (.dealDamage kind (.seated p) (.controlledEquipment (.seated p)))
-  | .prim (.dealDamage kind .defendingHero amount) => .prim (.dealDamage kind (.seated p) amount)
+  | .prim (.dealDamage kind .defendingHero (.controlledEquipment .defendingHero) preventable) =>
+    .prim (.dealDamage kind (.seated p) (.controlledEquipment (.seated p)) preventable)
+  | .prim (.dealDamage kind .defendingHero amount preventable) => .prim (.dealDamage kind (.seated p) amount preventable)
   | .prim (.putRandomHandCardsOnBottom .defendingHero count sampled) =>
     .prim (.putRandomHandCardsOnBottom (.seated p) count sampled)
   | .prim (.putHandOnDeck .defendingHero position) => .prim (.putHandOnDeck (.seated p) position)
@@ -4163,7 +4174,12 @@ def compoundDrawTriggers (s : GameState) (events : List Event) (fromActionCard :
       matchingCardTriggers s hero player false abilities fun kind condition =>
         kind == .onDrawDuringActionPhase && condition.all (evalCondition s player hero false)
     else []
-  singleDraws ++ gainedDraws ++ (drawn.eraseDups.flatMap fun player =>
+  let anyHeroDraws := if s.phase == .actionPhase then drawn.flatMap fun player =>
+    s.turnOrder.flatMap fun controller =>
+      (installedCardTriggers s controller (· == .onAnyHeroDrawDuringActionPhase)).map fun (trigger, once) =>
+        ({ trigger with effect := (trigger.effect.bindHeroTarget player).getD trigger.effect }, once)
+    else []
+  singleDraws ++ gainedDraws ++ anyHeroDraws ++ (drawn.eraseDups.flatMap fun player =>
     let count := drawn.count player
     let self := if fromActionCard then installedCardTriggers s player (· == .onDrawFromActionCard) else []
     let others := if s.phase == .actionPhase then
@@ -5281,8 +5297,8 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
       match trigger.effect, link with
       | .unlessPayResources .attackingHero cost effect, some attack =>
         let reward := match effect with
-          | .prim (.dealDamage kind .attackingHero amount) =>
-            Effect.prim (.dealDamage kind (.seated attack.attacker) amount)
+          | .prim (.dealDamage kind .attackingHero amount preventable) =>
+            Effect.prim (.dealDamage kind (.seated attack.attacker) amount preventable)
           | _ => effect
         ({ trigger with effect := .unlessPayResources (.seated attack.attacker) cost reward }, once)
       | .prim (.revealDeckTop (.grantCombatStats .attackingHero filter power defense)), some attack =>
@@ -5296,9 +5312,9 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         ({ trigger with effect := .prim (.loseLife (.seated attack.attacker) amount) }, once)
       | .prim (.discardChoice .attackingHero filter count), some attack =>
         ({ trigger with effect := .prim (.discardChoice (.seated attack.attacker) filter count) }, once)
-      | .ifThen condition (.prim (.dealDamage kind .attackingHero amount)) .nop, some attack =>
+      | .ifThen condition (.prim (.dealDamage kind .attackingHero amount preventable)) .nop, some attack =>
         let effect := Effect.ifThen condition
-          (.prim (.dealDamage kind (.seated attack.attacker) amount)) .nop
+          (.prim (.dealDamage kind (.seated attack.attacker) amount preventable)) .nop
         ({ trigger with effect }, once)
       | .prim (.removeWeaponCounter .triggerAttackSource kind reward optional follow), some attack =>
         let effect := attack.attackSource.map fun id =>
@@ -7891,7 +7907,17 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     soulPlacementFace.toList.flatMap fun face =>
       let token := reward.tokenIf.toList.filterMap fun (filter, token) =>
         if cardFaceMatches filter face then some (Effect.prim (.createToken .controller token 1)) else none
-      let effects := token ++ if reward.drawIf.any (fun filter => cardFaceMatches filter face) then [.prim (.draw .controller (.const 1))] else []
+      let draw := if reward.drawIf.any (fun filter => cardFaceMatches filter face) then
+        [Effect.prim (.draw .controller (.const 1))] else []
+      let arrivedInSoul := events.any fun
+        | .moved _ _ (.player fromOwner .hand) (.player toOwner .soul) => fromOwner == p && toOwner == p
+        | _ => false
+      let damage := if !arrivedInSoul then [] else reward.arcaneDamage.toList.map fun (target, amount) =>
+        let value := NumExpr.const (Int.ofNat amount)
+        match target with
+        | .inl object => Effect.prim (.dealDamageToLiving .arcane object value)
+        | .inr player => Effect.prim (.dealDamage .arcane player value)
+      let effects := token ++ draw ++ damage
       if effects.isEmpty then [] else [.run p source false [] effects]
   let arcaneReward := (search.bind (·.arcaneDamageOnHandSelection)).toList.flatMap fun (source, target) =>
     let count := events.countP fun
@@ -9322,7 +9348,14 @@ def beginEndPhase (s : GameState) (tp : PlayerId) (rest : List Frame)
   let scheduled := installedCardTriggers phaseState tp (· == .onStartOfEndPhase) ++ grantedDamage ++ arenaOpponentTriggers ++
     (phaseState.turnOrder.flatMap fun controller => installedCardTriggers phaseState controller (· == .onEachEndPhase)) ++
     pitchThresholdEndPhaseTriggers phaseState ++ decayTriggers phaseState tp ++ lifeLoss
-  let queued := queueCardTriggers phaseState scheduled
+  let captured := scheduled.map fun (trigger, once) =>
+    match trigger.effect with
+    | .prim (.lifeLossEffect (.forPhasePermanentCount filter threshold none)) =>
+      let count := (controlledPermanentsMatching phaseState tp filter).length
+      let effect := Effect.prim (.lifeLossEffect (.forPhasePermanentCount filter threshold (some (tp, count))))
+      ({ trigger with effect }, once)
+    | _ => (trigger, once)
+  let queued := queueCardTriggers phaseState captured
   let selected := s.delayedTriggers.partition fun trigger =>
     trigger.watch == .phase .endPhase || trigger.watch == .playerEndPhase tp ||
       trigger.watch == .intimidationReturn s.turn
@@ -9746,7 +9779,10 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     some ({ queued with pending := defeat ++ offered ++ triggers ++ rest }, [])
   | .actionPhaseStart tp :: rest =>
     let s1 := { s.startActionPhaseEffects tp with phase := .actionPhase }
-    let queued := queueCardTriggers s1 (installedCardTriggers s1 tp (· == .onStartOfActionPhase))
+    let every := s1.turnOrder.flatMap fun controller =>
+      (installedCardTriggers s1 controller (· == .onEachActionPhase)).map fun (trigger, once) =>
+        ({ trigger with effect := (trigger.effect.bindHeroTarget tp).getD trigger.effect }, once)
+    let queued := queueCardTriggers s1 (installedCardTriggers s1 tp (· == .onStartOfActionPhase) ++ every)
     let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
     some ({ queued.setPool tp ((s.poolOf tp).addActionPoints 1) with
       pending := flush ++ (.priority tp 0 :: rest) }, [])
