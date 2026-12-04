@@ -508,6 +508,8 @@ inductive ExtraCost where
   | destroySubcard
   /-- Destroy a chosen set of controlled permanents (CR 5.1.5, 5.1.9). -/
   | destroyPermanent (filter : CardFilter) (count : Nat)
+  /-- Banish another controlled permanent that has no counter of the indicated kind. -/
+  | banishControlledPermanent (filter : CardFilter) (withoutCounter : CounterKind)
   /-- Destroy exactly X chosen matching permanents controlled by the payer. -/
   | destroyVariablePermanents (filter : CardFilter)
   /-- Optionally destroy any number of controlled permanents matching any of the filters. -/
@@ -1239,6 +1241,8 @@ inductive Transformation where
   | copyAttackFace (target : ObjRef) (banishedCard : Option ObjId := none)
   /-- Create a token copy of one controlled permanent, chosen when this effect resolves. -/
   | copyPermanentAsToken (filter : CardFilter) (selected : Option ObjId := none) (cranked : Option Nat := none)
+  /-- Return the exact card banished in payment for this activation, with a new counter. -/
+  | returnActivationBanishedPermanent (counter : CounterKind)
   /-- Become a different demi-hero without changing the existing hero object's identity. -/
   | becomeDemiHero (card : CardId)
   /-- Remove copied hero forms, revealing the base hero on the same object. -/

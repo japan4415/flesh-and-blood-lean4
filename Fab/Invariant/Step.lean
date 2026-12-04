@@ -730,6 +730,52 @@ private theorem payActivationCards_preserves {s s' : GameState} {p : PlayerId}
         exact paymentOk.trans (queueRuleEventTriggers_preserves hw ho paymentOk.rollbackOk paid.2
           (before := some s))
 
+private theorem payActivationPermanentBanishment_preserves {s s' : GameState}
+    {p : PlayerId} {layerId : ObjId} {payment : ActivationPayment} {events : List Event}
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
+    (h : payActivationPermanentBanishment s p layerId payment = some (s', events)) :
+    StepPreserves s s' := by
+  unfold payActivationPermanentBanishment at h
+  cases reservation : payment.banishPermanent with
+  | none =>
+    simp only [reservation, pure, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, -⟩ := h
+    exact StepPreserves.refl hwf hok hrb
+  | some selected =>
+    simp only [reservation] at h
+    split at h
+    · cases h
+    · obtain ⟨current, _, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+      let paid := banishManyObjs s p false [selected.object]
+      obtain ⟨wf, owner, ids, config, rollback⟩ := banishManyObjs_inv p false [selected.object] hwf hok
+      have moved : StepPreserves s paid.1 :=
+        ⟨wf, owner, GameState.RollbackOk.preserve hrb config rollback ids, ids, config⟩
+      let retained := (s.obj? selected.object).any (·.kind.isCard)
+      let state := if retained then paid.1 else removeNonPhysObj paid.1 current
+      have cleaned : StepPreserves paid.1 state := by
+        unfold state
+        split
+        · exact StepPreserves.refl moved.wf moved.ownerOk moved.rollbackOk
+        · have metaInfo := removeNonPhysObj_meta paid.1 current
+          have cards := removeNonPhysObj_physIds moved.wf current
+          exact ⟨removeNonPhysObj_wf moved.wf current, removeNonPhysObj_ownerOk moved.ownerOk current,
+            GameState.RollbackOk.preserve moved.rollbackOk metaInfo.1 metaInfo.2 cards, cards, metaInfo.1⟩
+      let events := if retained then paid.2 else paid.2.filter fun
+        | .banished .. => false
+        | _ => true
+      let metadata := state.layerMeta.getD layerId.n { controller := p }
+      let body : Option Effect := match metadata.triggerEffect with
+        | some (.prim (.transform (.returnActivationBanishedPermanent counter))) =>
+          some (if retained then .prim (.putCrankPermanent current p (some counter)) else .nop)
+        | other => other
+      let bound := { state with layerMeta := state.layerMeta.insert layerId.n { metadata with triggerEffect := body } }
+      have paymentOk : StepPreserves state bound :=
+        sameBoard_preserves cleaned.wf cleaned.ownerOk cleaned.rollbackOk rfl rfl rfl rfl rfl
+      exact moved.trans (cleaned.trans (paymentOk.trans
+        (queueRuleEventTriggers_preserves paymentOk.wf paymentOk.ownerOk paymentOk.rollbackOk events
+          (before := some s))))
+
 set_option maxHeartbeats 4000000 in
 private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {payment : ActivationPayment} {rest : List Frame} {es : List Event}
@@ -738,12 +784,15 @@ private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
   unfold finishPaidActivation at h
   obtain ⟨⟨handPaid, handEvents⟩, hhand, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨sourcePaid, sourceEvents⟩, hsource, h⟩ := Option.bind_eq_some_iff.mp h
-  obtain ⟨⟨committed, spent⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨⟨destroyed, spent⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨⟨committed, _⟩, hbanish, h⟩ := Option.bind_eq_some_iff.mp h
   simp only [pure, Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨h, -⟩ := h
   have hand := payActivationCards_preserves hwf hok hrb hhand
   have first := hand.trans (payActivationSource_preserves hand.wf hand.ownerOk hand.rollbackOk hsource)
-  have hc := first.trans (payActivationPermanents_preserves first.wf first.ownerOk first.rollbackOk hpay)
+  have destroyedOk := first.trans (payActivationPermanents_preserves first.wf first.ownerOk first.rollbackOk hpay)
+  have hc := destroyedOk.trans
+    (payActivationPermanentBanishment_preserves destroyedOk.wf destroyedOk.ownerOk destroyedOk.rollbackOk hbanish)
   let paid := recordPaidActivationUse s committed p payment
   have hp : StepPreserves s paid :=
     hc.trans (sameBoard_preserves hc.wf hc.ownerOk hc.rollbackOk rfl rfl rfl rfl rfl)

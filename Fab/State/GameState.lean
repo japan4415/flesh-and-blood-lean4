@@ -43,6 +43,16 @@ inductive ActivationHandDestination where
   | charge
 deriving DecidableEq, Repr
 
+/-- An arena permanent reserved at announcement to pay an activation cost. -/
+structure ActivationPermanentBanishment where
+  /-- The selected permanent before payment. -/
+  object : ObjId
+  /-- Its required live characteristics. -/
+  filter : CardFilter
+  /-- The selected permanent may not have this kind of counter. -/
+  withoutCounter : CounterKind
+deriving DecidableEq, Repr
+
 /-- Source and effect-cost declared for an activation before asset payment (CR 5.2.2b). -/
 structure ActivationPayment where
   /-- Object activating the ability. -/
@@ -91,6 +101,8 @@ structure ActivationPayment where
   banishHandSource : Bool := false
   /-- Controlled permanents required to pay for this activation. -/
   destroyPermanents : Option (CardFilter × Nat) := none
+  /-- Another controlled permanent reserved for banishment during payment. -/
+  banishPermanent : Option ActivationPermanentBanishment := none
   /-- Physical sub-card reserved to pay the activation cost. -/
   destroySubcard : Option ObjId := none
   /-- If present, the required permanent destruction is a Cure of this opponent's Disease. -/
