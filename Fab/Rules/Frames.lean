@@ -8416,13 +8416,13 @@ def recordEquipmentDefense (s : GameState) (source defender : ObjId) (chain : Co
 def runResolvedEffectStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
     (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) : GameState × List Event :=
   match todo with
-  | .defendWithSourceEquipment confirmed :: more =>
+  | .defendWithSourceEquipment choice :: more =>
     let next := .run ctrl src fromArsenal env more :: rest
     match equipmentDefensePlan? s src with
     | none => ({ s with pending := next }, [])
     | some (chain, link, origin) =>
-      if !confirmed then
-        ({ s with pending := .chooseMay ctrl src fromArsenal env (.defendWithSourceEquipment true) .nop :: next }, [])
+      if choice == .optional then
+        ({ s with pending := .chooseMay ctrl src fromArsenal env (.defendWithSourceEquipment .accepted) .nop :: next }, [])
       else match placeEquipmentDefender s src origin with
         | none => ({ s with pending := next }, [])
         | some (moved, id, events) =>
@@ -9023,6 +9023,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       weaponAttackersThisTurn := []
       attackCardAttackersThisTurn := []
       attackCardDefendersThisTurn := []
+      defendedThisTurn := []
       triggeredThisTurn := [] }
     let draws := endPhaseDrawFrames s2 tp
     some ({ s2 with pending := draws ++ [.endTurnFinish] ++ rest }, [])

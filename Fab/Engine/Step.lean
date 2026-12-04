@@ -103,7 +103,12 @@ def recordCombatStatGain (before after : GameState) (events : List Event) : Game
         !weaponHasBaseGoAgain after id && !after.weaponsGainedGoAgainThisTurn.contains id &&
         !liveWeaponGoAgain before id
     recordWeaponGoAgainGains candidates candidates.length after
-  { after with combatStatGainedThisTurn := gains, weaponsGainedGoAgainThisTurn := weaponGains }
+  let defenders := if resets then after.defendedThisTurn else
+    ((after.combat.bind CombatChain.activeLink?).map (·.defending)).getD [] |>.foldl
+      (fun seen id => insertUnique id seen) after.defendedThisTurn
+  { after with
+    combatStatGainedThisTurn := gains, weaponsGainedGoAgainThisTurn := weaponGains
+    defendedThisTurn := defenders }
 
 /-- Find the next player required to clear an occupied arsenal zone (CR 3.0.10c). -/
 def arsenalOverflowChoice? (s : GameState) : Option (PlayerId × List ObjId) := do

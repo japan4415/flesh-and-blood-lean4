@@ -540,6 +540,8 @@ structure BoardSnapshot where
   attackCardAttackersThisTurn : List PlayerId := []
   /-- Players who defended with an attack action card this turn. -/
   attackCardDefendersThisTurn : List PlayerId := []
+  /-- Exact objects which defended on a combat chain this turn. -/
+  defendedThisTurn : List ObjId := []
   /-- Saved private cards to place in the starting graveyards once decks are shuffled. -/
   startingGraveyardCards : List (PlayerId × ObjId) := []
   /-- Saved unopened outside-game boosters (CR 1.9.1a). -/
@@ -766,6 +768,8 @@ structure GameState where
   attackCardAttackersThisTurn : List PlayerId := []
   /-- Players who defended with an attack action card this turn. -/
   attackCardDefendersThisTurn : List PlayerId := []
+  /-- Exact objects which defended on a combat chain this turn. -/
+  defendedThisTurn : List ObjId := []
   /-- Private cards to place in the starting graveyards once decks are shuffled. -/
   startingGraveyardCards : List (PlayerId × ObjId) := []
   /-- Unopened outside-game boosters, in supplied order, each with its tracked physical cards. -/
@@ -1433,6 +1437,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     weaponAttackersThisTurn := s.weaponAttackersThisTurn
     attackCardAttackersThisTurn := s.attackCardAttackersThisTurn
     attackCardDefendersThisTurn := s.attackCardDefendersThisTurn
+    defendedThisTurn := s.defendedThisTurn
     startingGraveyardCards := s.startingGraveyardCards
     unopenedBoosters := s.unopenedBoosters
     sharpenedThisTurn := s.sharpenedThisTurn
@@ -1539,6 +1544,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     weaponAttackersThisTurn := snap.weaponAttackersThisTurn
     attackCardAttackersThisTurn := snap.attackCardAttackersThisTurn
     attackCardDefendersThisTurn := snap.attackCardDefendersThisTurn
+    defendedThisTurn := snap.defendedThisTurn
     startingGraveyardCards := snap.startingGraveyardCards
     unopenedBoosters := snap.unopenedBoosters
     sharpenedThisTurn := snap.sharpenedThisTurn

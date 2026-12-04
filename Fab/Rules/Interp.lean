@@ -783,6 +783,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .playedFromBanished => s.playedCardFromBanished src
   | .playedFromBanishmentThisTurn => s.playedFromBanishmentThisTurn.contains ctrl
   | .defendedOnThisChain => s.combat.any fun chain => chain.links.any (·.defending.contains src)
+  | .sourceDefendedThisTurn => s.defendedThisTurn.contains src
   | .attackEnteredOutsideHandOrArsenal => s.attackEnteredOutsideHandOrArsenal src
   | .hitWithWeaponThisChain subtype => s.combat.any (fun chain => chain.hitWithWeapon ctrl subtype)
   | .completedContractThisTurn => s.completedContractsThisTurn.contains ctrl
@@ -11338,30 +11339,38 @@ def modifyPendingAction (s : GameState) (ctrl : PlayerId) (src : ObjId)
 def linkDefenseGrant (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (env : List (VarId × Int)) (scope : ModScope) (mod : ContinuousMod) (dur : Duration) :
     Option ContinuousEffect := do
-  let .addDefense delta := mod | none
-  let target ← match scope with
-    | .obj (.declared id) =>
-      let defending := (s.zone .combatChain).contains id &&
-        s.combat.any (fun chain => chain.links.any (·.defending.contains id))
-      if (dur == .thisChainLink || dur == .thisTurn) && defending then some (.obj id) else none
-    | _ =>
-      if dur != .thisChainLink then none else
-      match scope with
-      | .defendingCards | .matchingDefenders _ =>
-        let filter := match scope with | .matchingDefenders f => f | _ => .any
-        ((s.combat.bind CombatChain.activeLink?).bind (·.attack)).map (.attackDefenders · filter)
-      | _ => do
-        let face ← s.objectFace? src
-        let resolvingReaction := s.locate src == some .stack && face.hasType .defenseReaction
-        let defending := (s.combat.bind CombatChain.activeLink?).any (·.defending.contains src)
-        if scope.isSelf && (resolvingReaction || defending) then some (.obj src) else none
-  some { id := s.nextTimestamp
-         source := src
-         controller := ctrl
-         target
-         op := .addDefense (evalNumExpr s ctrl env delta (some src))
-         duration := dur
-         timestamp := ⟨s.nextTimestamp⟩ }
+  if let .setBaseDefense value := mod then
+    if dur == .thisChainLink && scope.isSelf && (s.combat.bind CombatChain.activeLink?).isSome &&
+        (s.characteristics src).any (·.defense.isSome) then
+      return {
+        id := s.nextTimestamp, source := src, controller := ctrl, target := .obj src
+        op := .setBaseDefense value, duration := dur, timestamp := ⟨s.nextTimestamp⟩ }
+    else none
+  else
+    let .addDefense delta := mod | none
+    let target ← match scope with
+      | .obj (.declared id) =>
+        let defending := (s.zone .combatChain).contains id &&
+          s.combat.any (fun chain => chain.links.any (·.defending.contains id))
+        if (dur == .thisChainLink || dur == .thisTurn) && defending then some (.obj id) else none
+      | _ =>
+        if dur != .thisChainLink then none else
+        match scope with
+        | .defendingCards | .matchingDefenders _ =>
+          let filter := match scope with | .matchingDefenders f => f | _ => .any
+          ((s.combat.bind CombatChain.activeLink?).bind (·.attack)).map (.attackDefenders · filter)
+        | _ => do
+          let face ← s.objectFace? src
+          let resolvingReaction := s.locate src == some .stack && face.hasType .defenseReaction
+          let defending := (s.combat.bind CombatChain.activeLink?).any (·.defending.contains src)
+          if scope.isSelf && (resolvingReaction || defending) then some (.obj src) else none
+    some { id := s.nextTimestamp
+           source := src
+           controller := ctrl
+           target
+           op := .addDefense (evalNumExpr s ctrl env delta (some src))
+           duration := dur
+           timestamp := ⟨s.nextTimestamp⟩ }
 
 /-- Match a player restriction and the scope on which it can be scheduled (CR 4.3, 6.2). -/
 def actionPhaseRestriction? (scope : ModScope) (mod : ContinuousMod) : Option (PlayerRef × EffectOp) :=
