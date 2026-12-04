@@ -1683,6 +1683,34 @@ def PEN_250_R : CardDef :=
     (.ifThen (qualifies 3) (.seqL [goAgain, draconic]) (.ifThen (qualifies 2) goAgain .nop))
   { WTR.draftCard PEN_250_R_meta [.triggered .onAttack false none none { body }] with status := .full }
 
+/-- Havoc Wrap discounts every hero's card plays while it remains tapped. -/
+def PEN_275 : CardDef :=
+  { WTR.draftCard PEN_275_meta [
+    .activated .action false { actionPoints := 1 } [{ cost := .tapSource }] none true { body := .nop },
+    .static_ (some .sourceTapped) (.allMatchingCards .any) (.modifyCost (-1)),
+    .static_ none .self_ .skipEndPhaseUntapWhileTapped,
+    .triggered .onStartOfTurn false none (some .sourceTapped) { body := .prim (.destroy .self_) } ]
+    with status := .full }
+
+/-- Discarding Herald of Victoria reduces the power of opposing attack cards on the chain. -/
+def PEN_177_Y : CardDef :=
+  { WTR.draftCard PEN_177_Y_meta [
+    .activated .instant false {} [{ cost := .discardSelf }] none false {
+      body := .grant (.player .controller) (.modifyCombatParticipantPower .attackAction (-1)) .thisTurn } ]
+    with status := .full }
+
+/-- Maintain Haboob by destroying one controlled Ash for each storm counter. -/
+def PEN_249_R : CardDef :=
+  let storm : CounterKind := .named "storm"
+  let upkeep : Effect := .seqL [
+    .prim (.addCounter .self_ storm (.const 1)),
+    .prim (.payCounterMaintenance (.destroyControlled storm { subtypes := [.ash] })) ]
+  { WTR.draftCard PEN_249_R_meta [
+    .triggered .onStartOfTurn false none none { body := upkeep },
+    .triggered .onOpponentStartOfTurn false none none { body := upkeep },
+    .static_ none .self_ (.modifyCombatParticipantPower .attackAction (-1) (opponentsOnly := false)) ]
+    with status := .full }
+
 /-- Pay two Silver to equip Graven Gaslight from its current graveyard instance. -/
 def PEN_136 : CardDef :=
   let silver : CardFilter := { nameIn := ["Silver"] }
@@ -1693,6 +1721,7 @@ def PEN_136 : CardDef :=
 /-- Logical cards introduced with Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+    PEN_177_Y, PEN_249_R, PEN_275,
   PEN_015, PEN_017, PEN_021_B, PEN_060, PEN_078, PEN_084_R, PEN_086_B, PEN_141_R, PEN_182_Y, PEN_190_B, PEN_250_R, PEN_264_B,
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
   PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_035_R, PEN_043, PEN_050_B, PEN_062_R, PEN_063_B, PEN_064_R, PEN_065_R, PEN_067_B, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_166_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,

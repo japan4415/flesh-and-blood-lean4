@@ -693,6 +693,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .sourceAttacking => s.isSourceAttacking src
   | .weaponAttackAboveDoubleBase | .sourceAttackAboveDoubleBase => false
   | .sourceDefending => s.isSourceDefending src
+  | .sourceTapped => (s.obj? src).any (·.tapped)
   | .involvedInPhysicalDamageThisTurn => s.physicalDamageParticipantsThisTurn.contains ctrl
   | .pitchPowerExceedsSourceBase => s.pitchPowerExceedsBase ctrl src
   | .sourceDefendedByAtLeast minimum => sourceDefendedByAtLeast s src minimum
@@ -8892,10 +8893,26 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let player := evalPlayerRef s ctrl pref
     let (moved, events) := moveManyObjs s (s.zone (.player player .arsenal)) (.player player .hand) .top false
     (moved, events, [])
+  | .payCounterMaintenance (.destroyControlled counter filter selected) =>
+    let required := effectSourceCounterCount s src counter
+    if required == 0 || !(s.locate src).any Zone.isArena then (s, [], []) else
+    let choices := permanentDestructionChoices s ctrl filter
+    let reserved := (selected.filter choices.contains).eraseDups
+    let decline := Effect.prim (.destroy .self_)
+    if choices.length < required then (s, [], [.run ctrl src false env [decline]])
+    else if reserved.length < required then
+      let options := (choices.filter (!reserved.contains ·)).map fun id =>
+        Effect.prim (.payCounterMaintenance (.destroyControlled counter filter (reserved ++ [id])))
+      (s, [], [.chooseModal ctrl src false env (decline :: options)])
+    else
+      let (destroyed, events) := destroyManyObjs s (reserved.take required)
+      let spent := events.countP fun | .destroyed _ => true | _ => false
+      (destroyed, events, if spent < required then [.run ctrl src false env [decline]] else [])
   | .payCounterMaintenance rule =>
     let (counter, origin, destination, filter, bottom) : CounterKind × ZoneKind × ZoneKind × CardFilter × Bool := match rule with
       | .channel tag => (.named "flow", ZoneKind.pitch, ZoneKind.deck, { supertypes := [tag] : CardFilter }, true)
       | .graveyard counter filter => (counter, .graveyard, .banished, filter, false)
+      | .destroyControlled counter filter _ => (counter, .permanent, .permanent, filter, false)
     let remaining := effectSourceCounterCount s src counter
     let sourceZone := Zone.player ctrl origin
     let candidates := (s.zone sourceZone).filter fun id =>
@@ -11421,7 +11438,19 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | returnArsenalToHand pref =>
     let player := evalPlayerRef s ctrl pref
     exact moveManyObjs_inv (.player player .hand) .top false (s.zone (.player player .arsenal)) hwf hok
-  | payCounterMaintenance _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | payCounterMaintenance rule =>
+    cases rule with
+    | destroyControlled counter filter selected =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · split
+          · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+          · exact destroyManyObjs_inv _ hwf hok
+    | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | intimidate pref =>
     unfold execPrim; dsimp only
     split
@@ -13074,7 +13103,20 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let player := evalPlayerRef s ctrl pref
     have h := moveManyObjs_ttr (.player player .hand) .top false (s.zone (.player player .arsenal)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
-  | payCounterMaintenance _ => exact ⟨rfl, rfl, id⟩
+  | payCounterMaintenance rule =>
+    cases rule with
+    | destroyControlled counter filter selected =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · split
+        · exact ⟨rfl, rfl, id⟩
+        · split
+          · exact ⟨rfl, rfl, id⟩
+          · obtain ⟨ht, hm, hr⟩ := destroyManyObjs_ttr _ s
+            exact ⟨ht, hm, fun noneResult => hr.symm.trans noneResult⟩
+    | _ => exact ⟨rfl, rfl, id⟩
   | intimidate pref =>
     unfold execPrim; dsimp only
     split
@@ -13749,6 +13791,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let op? : Option EffectOp :=
       match mod with
       | .addPower d => some (.addPower (evalNumExpr s ctrl env d (some src)))
+      | .modifyCombatParticipantPower filter delta opponentsOnly =>
+        some (.combatParticipantPower filter delta opponentsOnly)
       | .cantGainOwnOrReactionPower => some .cantGainOwnOrReactionPower
       | .cantGainPower => some .cantGainAttackActionPower
       | .forbidOpponentWeaponAttacks => some .forbidOpponentWeaponAttacks
@@ -14003,6 +14047,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .nextNonAttackActionGoAgain | .player player, .suppressAttackHitsOnHero
         | .player player, .nextRunechantDamageUnpreventable | .player player, .denyArcanePreventionFromController
         | .player player, .denyPhysicalPreventionThisCombatChain
+        | .player player, .combatParticipantPower _ _ _
         | .player player, .nextActionGoAgain | .player player, .cardTypePlayGoAgain _
         | .player player, .nextWagerPower _ _ _
         | .player player, .wagerTokenBonus _

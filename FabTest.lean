@@ -831,3 +831,5 @@ import FabTest.AdversityEquipment
 import FabTest.DragonsOfLegend
 import FabTest.DeathmatchArena
 import FabTest.GravenGaslight
+import FabTest.CombatAuraPower
+import FabTest.HavocWrap

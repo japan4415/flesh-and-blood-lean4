@@ -1742,6 +1742,13 @@ def countMatchingEquippedCards (s : GameState) (player : PlayerId) (filter : Car
           | _ => count) 0
   equipped + virtualEvos
 
+/-- Match the required cards and represent the numeric adjustment in its usual stage. -/
+def combatParticipantPowerAdjustment (controller : PlayerId) (filter : CardFilter)
+    (delta : Int) (opponentsOnly : Bool) : EffectTarget × EffectOp :=
+  let target := if opponentsOnly then EffectTarget.matchingOpposingCards controller filter
+    else EffectTarget.matchingAllCards filter
+  (target, if delta < 0 then .subPower (-delta).toNat else .addPower delta)
+
 /-- Constant matching-card combat effects of a public source (CR 6.2.3, 6.3.2). -/
 def arenaCombatSourceEffects (s : GameState) (defending participating : Bool) (source : ObjId)
     (inArsenal : Bool := false) :
@@ -1810,10 +1817,9 @@ def arenaCombatSourceEffects (s : GameState) (defending participating : Bool) (s
             s.combat.any (fun chain => chain.links.any (·.attack == some source)) then
           some (fun _ => (.matchingAllCards filter, .addDefense delta))
         else none
-      | .static_ none .self_ (.modifyOpposingCombatPower filter delta) =>
+      | .static_ none .self_ (.modifyCombatParticipantPower filter delta opponentsOnly) =>
         if !inArsenal && participating then
-          some (fun player => (.matchingOpposingCards player filter,
-            if delta < 0 then .subPower (-delta).toNat else .addPower delta))
+          some (fun player => combatParticipantPowerAdjustment player filter delta opponentsOnly)
         else none
       | _ => none
     if mods.isEmpty then [] else
@@ -2070,7 +2076,12 @@ def arenaCombatEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
   let participating := (s.zone .combatChain).contains id && (attacking || defending)
   let arsenals := if (s.copiableObjectFace? id).any (·.hasType .weapon) then
     (allPlayers s.playerCount).flatMap (fun owner => s.zone (.player owner .arsenal)) else []
-  let effects := arena.flatMap (s.arenaCombatSourceEffects defending participating ·) ++
+  let temporary := if !participating then [] else s.activeEffects.filterMap fun effect => do
+    let .combatParticipantPower filter delta opponentsOnly := effect.op | none
+    if effect.waitsForNextTurn then none else
+    let (target, op) := combatParticipantPowerAdjustment effect.controller filter delta opponentsOnly
+    some { effect with target, op }
+  let effects := temporary ++ arena.flatMap (s.arenaCombatSourceEffects defending participating ·) ++
     arsenals.flatMap (s.arenaCombatSourceEffects defending participating · true) ++
     s.defendingAgainstPowerEffects id ++ s.controlledAttackDefenderEffects arena id ++
     s.auraWeaponEffects id ++ firstPlayedAttackPowerEffects s id ++ firstTargetedAttackPowerEffects s id ++
@@ -3187,10 +3198,13 @@ def expireEffects (s : GameState) (dur : Duration) : GameState :=
 def isScheduledEffectTurn (s : GameState) (e : ContinuousEffect) : Bool :=
   e.endAfterTurnOf.any fun (p, createdTurn) => s.active == some p && decide (createdTurn < s.turn)
 
-/-- Whether a temporary effect skips this hero's end-phase untap (CR 4.4.4). -/
-def skipsHeroEndPhaseUntap (s : GameState) (id : ObjId) : Bool :=
-  s.activeEffects.any fun effect =>
-    effect.target == .obj id && effect.op == .skipHeroEndPhaseUntap && s.isScheduledEffectTurn effect
+/-- Whether a currently functional effect skips this object's end-phase untap (CR 4.4.4). -/
+def skipsEndPhaseUntap (s : GameState) (id : ObjId) : Bool :=
+  (s.activeEffects.any fun effect =>
+    effect.target == .obj id && effect.op == .skipHeroEndPhaseUntap && s.isScheduledEffectTurn effect) ||
+  ((s.obj? id).any (fun card => !card.faceDown && card.tapped) &&
+    (s.installedStaticModifiers id).any (fun (_, _, scope, modifier) =>
+      scope == .self_ && modifier == .skipEndPhaseUntapWhileTapped))
 
 /-- Preserve accumulated life changes when a hero's copyable base life changes (CR 2.5.3). -/
 def lifeAfterHeroCopy (s changed : GameState) (player : PlayerId) (hero : ObjId) : Int :=

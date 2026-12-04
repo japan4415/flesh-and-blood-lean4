@@ -1605,6 +1605,17 @@ def cardPlayPaymentSupertypes (s : GameState) (p : PlayerId) (card : CardDef) (s
       if effect.controller == p && cardFaceMatches filter card.front then insertUnique supertype tags else tags
     | _, _ => tags) (live.getD card.front.supertypes)
 
+/-- Arena-wide costs watching cards played by any hero while their source stays tapped. -/
+def tappedArenaPlayCostModifier (s : GameState) (face : CardFace) : Int :=
+  ((activationArenaZones s).flatMap s.zone).eraseDups.foldl (fun total source =>
+    if !(s.obj? source).any (fun object => !object.faceDown && object.tapped) ||
+        (s.characteristics source).any (·.abilitiesLost) then total else
+    (((s.objectFace? source).map (·.abilities)).getD []).foldl (fun sum ability =>
+      match ability with
+      | .static_ (some .sourceTapped) (.allMatchingCards filter) (.modifyCost delta) =>
+        if cardFaceMatches filter face then sum + delta else sum
+      | _ => sum) total) 0
+
 /-- Resource adjustments applying to the announced action (CR 5.1.7). -/
 def cardResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
     (fromBanished : Bool := false) (source : Option ObjId := none) : Int :=
@@ -1620,6 +1631,7 @@ def cardResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
   Int.ofNat (paymentResourceSurcharge s p) + playCost - Int.ofNat discount +
   cardStaticResourceAdjustment s p card fromBanished +
   equippedCardPlayCostModifier s p card.front + heroCardPlayCostModifier s p card.front +
+  tappedArenaPlayCostModifier s card.front +
   (if card.front.hasType .action then
     let attackSurcharge := if card.front.hasSubtype .attack then nextAttackSurcharge s p else 0
     s.activeEffects.foldl (fun total effect =>
@@ -9642,7 +9654,8 @@ def effectDestroyer (controller : PlayerId) : Effect → Option PlayerId
   | .prim (.destroy _) | .prim (.destroyCards ..) | .prim (.destroyItemsForDamage ..)
   | .prim (.arcaneDamageToMany .afterDestroyingDeclaredAuras) | .prim (.destroyHitLinkDefenders _)
   | .prim (.destroyControlledRunechants _) | .prim (.destroyFrozenAlly _) | .prim (.finishGalvanize ..)
-  | .prim (.payUsurp _) | .prim .destroyAllArsenals | .prim (.finishCure ..) => some controller
+  | .prim (.payUsurp _) | .prim .destroyAllArsenals | .prim (.finishCure ..)
+  | .prim (.payCounterMaintenance (.destroyControlled ..)) => some controller
   | _ => none
 
 /-- Run one effect step and record the rule events produced by that step. -/
@@ -10176,7 +10189,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       some ({ s with pending := .choosePitchOrder p :: rest }, [])
   | .endTurnCleanup tp :: rest =>
     let s0 := resetAlliesLife s
-    let s1 := untapPlayer s0 tp (fun id => s0.untapForbidden id || s0.skipsHeroEndPhaseUntap id)
+    let s1 := untapPlayer s0 tp (fun id => s0.untapForbidden id || s0.skipsEndPhaseUntap id)
     let s2 := { s1 with
       pools := ∅
       activeReplacements := []
