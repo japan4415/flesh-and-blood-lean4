@@ -11935,6 +11935,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .conditionalKeyword condition@(.defendedByMatching _) keyword
       | .conditionalKeyword condition@(.attackMatchesAtStart _) keyword =>
         some (.grantAttackAbility (.static_ (some condition) .self_ (.grantKeyword keyword)))
+      | .conditionalKeyword .auraActivityThisTurn .goAgain =>
+        some (.grantAttackAbility (.static_ (some .auraActivityThisTurn) .self_ (.grantKeyword .goAgain)))
       | .conditionalKeyword .fusedForPlay keyword =>
         some (.grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.grantKeyword keyword)))
       | .conditionalDefenderDefense condition filter delta => match scope with

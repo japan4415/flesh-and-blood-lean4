@@ -930,6 +930,15 @@ def ROS_216_R : CardDef :=
         body := .destroyPermanentChoice .controller { subtypes := [.aura] } true .nop .nop (some .defendingHero) }]
     with status := .full }
 
+/-- Machinations grants Overpower and live Aura-dependent Go Again to the next Runeblade attack action. -/
+def ROS_118_B : CardDef :=
+  let attack : CardFilter := { CardFilter.attackAction with supertypes := [.class_ .runeblade] }
+  { WTR.draftCard ROS_118_B_meta [] (some {
+      body := .seqL [
+        .grant (.nextCardPlayed attack) (.grantKeyword .overpower) .thisTurn,
+        .grant (.nextCardPlayed attack) (.conditionalKeyword .auraActivityThisTurn .goAgain) .thisTurn ]
+    }) with status := .full }
+
 /-- Arcane damage opens instant timing for a one-use Runeblade hit reward. -/
 def ROS_119_Y : CardDef :=
   let runeblade : CardFilter := { CardFilter.attackAction with supertypes := [.class_ .runeblade] }
@@ -1082,7 +1091,7 @@ def overrides : List CardDef := [
   ROS_252_R,
   ROS_120_R, ROS_169_B, ROS_220_R, ROS_221_R, ROS_222_R,
   ROS_248_R,
-  ROS_119_Y, ROS_217_R, ROS_244_R,
+  ROS_118_B, ROS_119_Y, ROS_217_R, ROS_244_R,
   ROS_035_B, ROS_216_R,
   ROS_012_R, ROS_013, ROS_014, ROS_253_B,
   ROS_017_Y, ROS_018_R,
