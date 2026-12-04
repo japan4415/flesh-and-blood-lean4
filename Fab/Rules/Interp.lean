@@ -3358,11 +3358,12 @@ def controlledWeapons (s : GameState) (player : PlayerId) : List ObjId :=
 
 /-- Record a delayed effect and its source identity at creation (CR 6.6.3). -/
 def registerDelayedEffect (s : GameState) (ctrl : PlayerId) (src : ObjId)
-    (watch : DelayedTriggerWatch) (body : Effect) (count : Nat := 1) : GameState :=
+    (watch : DelayedTriggerWatch) (body : Effect) (count : Nat := 1) (onlyIfLinkMissed : Bool := false) :
+    GameState :=
   let delayed : DelayedTrigger :=
     { id := s.nextTimestamp, controller := ctrl, source := src
       sourceLki := some (captureLki s src ctrl)
-      watch := watch
+      watch := watch, onlyIfLinkMissed
       effect := body }
   let triggers := (List.range count).map fun offset => { delayed with id := delayed.id + offset }
   { s with delayedTriggers := s.delayedTriggers ++ triggers, nextTimestamp := s.nextTimestamp + count }
@@ -8032,6 +8033,39 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let ids := decks ++ (selection.filter arsenal.contains).toList
       let (board, events) := banishManyObjs s ctrl false ids
       (board, events, [])
+  | .arsenalEffect (.banishUntilLinkMisses player none) =>
+    let owner := evalPlayerRef s ctrl player
+    let select (card : ObjId) := Effect.prim (.arsenalEffect (.banishUntilLinkMisses (.seated owner) (some card)))
+    (s, [], arsenalCardChoice s ctrl owner src env select)
+  | .arsenalEffect (.banishUntilLinkMisses player (some selected)) =>
+    let owner := evalPlayerRef s ctrl player
+    let origin := Zone.player owner .arsenal
+    let link := (s.combat.bind CombatChain.activeLink?).filter fun link => link.attack == some src
+    match s.obj? selected with
+    | some object =>
+      if !(s.zone origin).contains selected then (s, [], []) else
+        let destination := Zone.player object.owner .banished
+        match moveObj s selected destination .top false with
+        | none => (s, [], [])
+        | some (moved, id) =>
+          let concealments := ((moved.obj? id).map (·.concealments)).getD 0
+          let effect := Effect.prim (.arsenalEffect (.returnFaceUpBanishment id concealments))
+          let delayed := link.elim moved fun current =>
+            registerDelayedEffect moved ctrl src (.combatLinkResolves current.linkId) effect (onlyIfLinkMissed := true)
+          (delayed, [.moved selected id origin destination, .banished object.owner id false (some ctrl)], [])
+    | none => (s, [], [])
+  | .arsenalEffect (.returnFaceUpBanishment card concealments) =>
+    match s.obj? card with
+    | none => (s, [], [])
+    | some object =>
+      let origin := Zone.player object.owner .banished
+      let destination := Zone.player object.owner .hand
+      if object.faceDown || object.concealments != concealments || !(s.zone origin).contains card then
+        (s, [], [])
+      else
+        match moveRuleObj s card destination .top false with
+        | none => (s, [], [])
+        | some (moved, id) => (moved, ruleMoveEvents s card id origin destination, [])
   | .destroyOneArsenal pref filter token =>
     let destroy (id : ObjId) := match token with
       | none => Effect.prim (.destroy (.declared id))
@@ -10450,6 +10484,37 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         let ids := (s.zone (.player owner .deck)).take 1 ++
           (selection.filter (s.zone (.player owner .arsenal)).contains).toList
         exact banishManyObjs_inv ctrl false ids hwf hok
+    | banishUntilLinkMisses _ selected =>
+      cases selected with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some card =>
+        unfold execPrim
+        dsimp only
+        split
+        · split
+          · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+          · split
+            · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+            · rename_i moved id hmove
+              have fields := moveObj_config_rollback hmove
+              have ids := moveObj_physIds hwf hmove
+              cases (s.combat.bind CombatChain.activeLink?).filter (fun link => link.attack == some src) <;>
+                exact ⟨GameState.WF.congr (moveObj_wf hwf hmove) rfl rfl rfl rfl,
+                  GameState.OwnerOk.congr (moveObj_ownerOk hwf hok hmove) rfl rfl,
+                  ids, fields.1, fields.2⟩
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | returnFaceUpBanishment _ _ =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · split
+          · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+          · rename_i moved id hmove
+            exact ⟨moveObj_wf hwf hmove, moveObj_ownerOk hwf hok hmove,
+              moveObj_physIds hwf hmove, moveObj_config_rollback hmove⟩
     | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookAtDeckTop who mode =>
     cases mode with
@@ -11977,6 +12042,34 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           (selection.filter (s.zone (.player owner .arsenal)).contains).toList
         have preserved := banishManyObjs_ttr ctrl false ids s
         exact ⟨preserved.1, preserved.2.1, fun result => preserved.2.2 ▸ result⟩
+    | banishUntilLinkMisses _ selected =>
+      cases selected with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some card =>
+        unfold execPrim
+        dsimp only
+        split
+        · split
+          · exact ⟨rfl, rfl, id⟩
+          · split
+            · exact ⟨rfl, rfl, id⟩
+            · rename_i moved id hmove
+              have fields := moveObj_ttr_core hmove
+              cases (s.combat.bind CombatChain.activeLink?).filter (fun link => link.attack == some src) <;>
+                exact ⟨fields.1, fields.2.1, fun h => fields.2.2 ▸ h⟩
+        · exact ⟨rfl, rfl, id⟩
+    | returnFaceUpBanishment _ _ =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · split
+        · exact ⟨rfl, rfl, id⟩
+        · split
+          · exact ⟨rfl, rfl, id⟩
+          · rename_i moved id hmove
+            have fields := moveObj_ttr_core hmove
+            exact ⟨fields.1, fields.2.1, fun h => fields.2.2 ▸ h⟩
     | _ => exact ⟨rfl, rfl, id⟩
   | lookAtDeckTop who mode =>
     cases mode with

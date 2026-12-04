@@ -1044,6 +1044,10 @@ inductive ArsenalEffect where
   | bottomForCombatStats (power defense : Int)
   /-- Banish a hero's deck top and optionally an arsenal card in the same instruction. -/
   | banishWithDeckTop (owner : PlayerRef) (choice : Option (Option ObjId) := none)
+  /-- Banish one arsenal card and return it if this attack's link resolves without a hit. -/
+  | banishUntilLinkMisses (player : PlayerRef) (selected : Option ObjId := none)
+  /-- Return that exact banishment if it has stayed face up. -/
+  | returnFaceUpBanishment (card : ObjId) (concealments : Nat)
   /-- Optionally banish a hand card to load at the start of the controller's next turn. -/
   | banishToLoadNextTurn (filter : CardFilter) (bonus : ArsenalEntryBonus)
   /-- Schedule the load of the exact card that moved to banishment. -/
