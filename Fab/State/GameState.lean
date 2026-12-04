@@ -2578,8 +2578,8 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (condition, EffectOp.addPower amount)
     | .static_ (some condition@(.banishedForPlayMatches _ _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
-    | .static_ (some condition@(.banishedForPlayMatches _ _)) .self_ (.addPower (.banishedForPlayCount filter)) =>
-      some (condition, EffectOp.addPower (Int.ofNat (banishedForPlay.countP (cardFaceMatches filter))))
+    | .static_ (some condition@(.banishedForPlayMatches _ _)) .self_ (.addPower (.banishedForPlayCount filter base)) =>
+      some (condition, EffectOp.addPower (base + Int.ofNat (banishedForPlay.countP (cardFaceMatches filter))))
     | .static_ (some condition@(.banishedForPlayMatches _ _)) .self_ (.grantKeyword keyword) =>
       some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .nonAttackActionPlayedThisTurn) .self_ (.grantKeyword keyword) =>

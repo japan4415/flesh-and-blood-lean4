@@ -717,3 +717,5 @@ import FabTest.Featherfoot
 import FabTest.SkeletalPuppetry
 
 import FabTest.LifeOfTheParty
+
+import FabTest.NoFear

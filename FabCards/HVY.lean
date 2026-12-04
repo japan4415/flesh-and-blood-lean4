@@ -444,6 +444,12 @@ def HVY_181_R : CardDef :=
     body := .ifThen (.controlledPermanentCountGe { nameIn := ["Vigor"] } 1)
       (.prim (.gainLife .controller (.const 1))) .nop }] with status := .full }
 
+/-- No Fear temporarily banishes chosen six-power cards and prevents damage from one event. -/
+def HVY_016_R : CardDef :=
+  { WTR.draftCard HVY_016_R_meta [] (some {
+      extraCosts := [{ cost := .banishMatchingHand { minPower := some 6 } true }]
+      body := .prim (.preventDamageOnce .controller (.banishedForPlayCount .any 2)) }) with status := .full }
+
 /-- Standing Order can bottom an arsenal card to improve both combat stats on attack or defense. -/
 def HVY_210_R : CardDef :=
   let effect : EffectDef := { body := .prim (.arsenalEffect (.bottomForCombatStats 2 2)) }
@@ -1007,7 +1013,7 @@ def HVY_095 : CardDef :=
 
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  HVY_001, HVY_002, HVY_014_R,
+  HVY_001, HVY_002, HVY_014_R, HVY_016_R,
   HVY_060_B, HVY_212_Y, HVY_252_B, HVY_253_Y,
   HVY_058_R, HVY_104_R, HVY_213_R, HVY_214_Y, HVY_215_B,
   HVY_195,

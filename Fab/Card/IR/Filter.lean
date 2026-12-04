@@ -444,8 +444,8 @@ inductive NumExpr where
   | soulCount (p : PlayerRef)
   /-- Number of cards currently in player `p`'s Banished zone (MON: Shadow / Chane / Levia). -/
   | banishedCount (p : PlayerRef)
-  /-- Cards matching the filter that were banished to pay for this play. -/
-  | banishedForPlayCount (filter : CardFilter)
+  /-- Count matching cards banished to pay for this play, plus a printed constant. -/
+  | banishedForPlayCount (filter : CardFilter) (base : Int := 0)
   /-- Scale the number of Scrap payments for this card. -/
   | scrapCountTimes (factor : Nat)
   /-- Cards matching the filter that were charged to pay for this play. -/

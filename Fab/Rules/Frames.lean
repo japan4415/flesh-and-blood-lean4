@@ -4504,9 +4504,9 @@ def playedCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
       trigger == .onPlay && (cond.map (evalCondition s controller source fromArsenal)).getD true
     triggers.map fun trigger =>
       match trigger.effect with
-      | .prim (.gainResource recipient (.banishedForPlayCount filter)) =>
+      | .prim (.gainResource recipient (.banishedForPlayCount filter base)) =>
         let count := (s.effectCostBanishedForCard source).countP (cardFaceMatches filter)
-        { trigger with effect := .prim (.gainResource recipient (.const (Int.ofNat count))) }
+        { trigger with effect := .prim (.gainResource recipient (.const (base + Int.ofNat count))) }
       | _ => trigger
 
 /-- Observe this attack from installed cards, attributing subtype-triggered damage to the attack. -/
@@ -6739,12 +6739,27 @@ def powerRevealPaymentFrame? (s : GameState) (p : PlayerId) (layer : ObjId) (fro
         shuffleAfter := false, searchesDeck := false, powerReveal := some payment }
     some (.chooseShuffleCards p candidates.length candidates [] false (some selection))
 
+/-- An announced card may pay by banishing any number of matching hand cards. -/
+def matchingHandBanishPlayCost? (card : CardDef) : Option (CardFilter × Bool) :=
+  match card.front.playEffect with
+  | some { extraCosts := [{ cost := .banishMatchingHand filter returns, optional := false, cond := none }], .. } =>
+    some (filter, returns)
+  | _ => none
+
+/-- Evaluate each card's live power before any of the selected cards move to banishment. -/
+def matchingHandBanishChoices (s : GameState) (p : PlayerId) (filter : CardFilter) : List ObjId :=
+  (s.zone (.player p .hand)).filter fun id => (s.objectFaceWithLivePower? id).any (cardFaceMatches filter)
+
 /-- Available cards for this banishment payment, with the printed Scrap restriction when applicable. -/
 def banishPaymentCandidates (s : GameState) (p : PlayerId) (payment : BanishPlaySelection) : List ObjId :=
   let cards := if payment.source == .graveyard then
       match (s.cardDefOf? payment.layer).bind variableGraveyardBanishCost? with
       | some filter => variableGraveyardBanishChoices s p filter
       | none => s.faceUpGraveyardContents p
+    else if payment.source == .hand then
+      match (s.cardDefOf? payment.layer).bind matchingHandBanishPlayCost? with
+      | some (filter, _) => matchingHandBanishChoices s p filter
+      | none => s.zone (.player p .hand)
     else s.zone (.player p payment.source)
   if !payment.scrap then cards else cards.filter fun id =>
     (s.obj? id).any (fun card => !card.faceDown && card.kind.isCard) &&
@@ -6769,6 +6784,10 @@ def cardSelectionPayment? (s : GameState) (p : PlayerId) (layer : ObjId) (fromAr
     some (powerRevealPaymentFrame? s p layer fromArsenal modeIndex filter minimum)
   else if s.handBanishAlternativeForPlay layer then
     some (banishPaymentFrame? s p ⟨layer, fromArsenal, modeIndex, 1, (s.zone (.player p .hand)).length, .hand, false⟩)
+  else if let some (filter, _) := (s.cardDefOf? layer).bind matchingHandBanishPlayCost? then
+    let count := (matchingHandBanishChoices s p filter).length
+    if count == 0 then none else
+      some (banishPaymentFrame? s p ⟨layer, fromArsenal, modeIndex, 0, count, .hand, false⟩)
   else if ((s.cardDefOf? layer).bind variableGraveyardBanishCost?).isSome && 0 < s.declaredCardX layer then
     let count := s.declaredCardX layer
     some (banishPaymentFrame? s p ⟨layer, fromArsenal, modeIndex, count, count, .graveyard, false⟩)
@@ -6834,7 +6853,14 @@ def recordBanishPayment (s : GameState) (p : PlayerId) (layerId : ObjId) (events
     effectCostBanishedIds := banished.map Prod.fst
     additionalCostPaid := info.additionalCostPaid || paidExtra
     cardsScrapped := if scrap then banished.length else info.cardsScrapped }
-  { s with layerMeta := s.layerMeta.insert layerId.n recorded }
+  let returns := ((s.cardDefOf? layerId).bind matchingHandBanishPlayCost?).any Prod.snd
+  let returnBody := Effect.seqL (banished.map fun (id, _) => .prim (.moveCard (.declared id) .hand .top false))
+  let scheduled := registerDelayedEffect s p layerId (.phase .endPhase) returnBody
+    (if returns && !banished.isEmpty then 1 else 0)
+  { s with
+    layerMeta := s.layerMeta.insert layerId.n recorded
+    delayedTriggers := scheduled.delayedTriggers
+    nextTimestamp := scheduled.nextTimestamp }
 
 /-- Add one Scrap event for each card actually banished to pay that keyword. -/
 def markScrapPayments (scrap : Bool) (player : PlayerId) (events : List Event) : List Event :=

@@ -220,8 +220,8 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     Int.ofNat (s.zone (.player target .banished)).length
   | .scrapCountTimes factor =>
     Int.ofNat (((source.map (s.cardsScrappedForPlay ·)).getD 0) * factor)
-  | .banishedForPlayCount filter =>
-    Int.ofNat ((source.toList.flatMap s.effectCostBanishedForCard).countP (cardFaceMatches filter))
+  | .banishedForPlayCount filter base =>
+    base + Int.ofNat ((source.toList.flatMap s.effectCostBanishedForCard).countP (cardFaceMatches filter))
   | .chargedForPlayCount filter =>
     Int.ofNat ((source.toList.flatMap s.chargedCardsForCard).countP (cardFaceMatches filter))
   | .arcaneDamageDealtTo p => Int.ofNat (s.arcaneDamageDealtTo ctrl (evalPlayerRef s ctrl p))
