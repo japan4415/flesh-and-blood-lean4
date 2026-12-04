@@ -680,8 +680,14 @@ def MPW_066_B : CardDef :=
       body := .prim (.choosePermanentsToDestroy names (.const 2)
         (onePerName := true) (sharpenPerDestroyed := some (.slot 0))) }) with status := .full }
 
+/-- All In stakes its controller's game on the next sword attack this turn. -/
+def MPW_027_R : CardDef :=
+  let risk := Effect.prim (.destroyCards .controller (.permanentsForAttack { goldObject := true } 2 (some .controller)))
+  { WTR.draftCard MPW_027_R_meta [] (some {
+      body := .onWeaponAttackThisTurn risk { subtypes := [.sword] } (once := true) }) with status := .full }
+
 /-- Implemented Mastery Pack Warrior card rules. -/
-def overrides : List CardDef := [MPW_066_B, MPW_075_B, DDD_011_Y, MPW_034_R, MPW_037_Y, MPW_038_B, DDD_005, MPW_005, MPW_068_R,
+def overrides : List CardDef := [MPW_027_R, MPW_066_B, MPW_075_B, DDD_011_Y, MPW_034_R, MPW_037_Y, MPW_038_B, DDD_005, MPW_005, MPW_068_R,
   MPW_013, MPW_046_B, MPW_047_B, MPW_144_R,
   MPW_009, MPW_063_Y,
   MPW_036_B,

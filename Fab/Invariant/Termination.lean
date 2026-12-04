@@ -38,7 +38,7 @@ def effectSize : Effect → Nat
   | .rollDie6 _ _ c => 1 + effectSize c
   | .bindRevealTopCount _ _ _ _ c | .bindBanishTopCount _ _ _ _ c _ | .bindNumber _ _ c
   | .bindRevealTopPitch _ _ c _ => 1 + effectSize c
-  | .onAttackHitThisTurn _ body | .onBoostThisTurn body | .onWeaponAttackThisTurn body | .onAttackMarkedHeroThisTurn _ body
+  | .onAttackHitThisTurn _ body | .onBoostThisTurn body | .onWeaponAttackThisTurn body _ _ | .onAttackMarkedHeroThisTurn _ body
   | .onNextActionCardThisTurn _ body | .onNextInstantCardThisLink body _ | .onNextBanishedCardThisTurn _ body
   | .onContractCompletedThisTurn _ body | .onCombatClose body | .onGoAgainThisTurn body _ | .onAttackActionHitsThisChain body | .onHeroDamageThisTurn _ body
   | .onPlayerEndPhase _ body | .onNextTalentFusionThisTurn _ body =>
@@ -86,7 +86,7 @@ theorem todoSize_append (xs ys : List Effect) :
 /-- Whether an `Effect` is a pure automatic IR step that never spawns external sub-frames or
 interactive prompts. -/
 def Effect.isPureAuto : Effect → Bool
-  | .nop | .seq _ | .ifThen _ _ _ | .grant _ _ _ | .installNextBoostBanishThisTurn _ | .onBoostThisTurn _ | .onWeaponAttackThisTurn _ | .onAttackMarkedHeroThisTurn _ _
+  | .nop | .seq _ | .ifThen _ _ _ | .grant _ _ _ | .installNextBoostBanishThisTurn _ | .onBoostThisTurn _ | .onWeaponAttackThisTurn _ _ _ | .onAttackMarkedHeroThisTurn _ _
   | .onCombatClose _ | .onGoAgainThisTurn _ _ | .onAttackActionHitsThisChain _ | .onAttackHitThisTurn _ _ | .onNextActionCardThisTurn _ _ | .onNextInstantCardThisLink _ _ | .onNextBanishedCardThisTurn _ _
   | .onContractCompletedThisTurn _ _ | .onHeroDamageThisTurn _ _ | .onPlayerEndPhase _ _
   | .onNextTalentFusionThisTurn _ _ | .onNextHeroArcaneDamageCreate _ | .onNextArcaneDamageCreate _ | .ampOnAuraDepartureThisTurn _ _ | .custom _ _ => true
@@ -123,7 +123,7 @@ theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : Ob
   | grant _ mod dur =>
     refine ⟨_, [], more, rfl, rfl, ?_⟩
     simp [todoSize, effectSize]
-  | onCombatClose _ | onGoAgainThisTurn _ _ | onAttackActionHitsThisChain _ | onAttackHitThisTurn _ _ | installNextBoostBanishThisTurn _ | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _
+  | onCombatClose _ | onGoAgainThisTurn _ _ | onAttackActionHitsThisChain _ | onAttackHitThisTurn _ _ | installNextBoostBanishThisTurn _ | onBoostThisTurn _ | onWeaponAttackThisTurn _ _ _ | onAttackMarkedHeroThisTurn _ _
   | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _
   | onContractCompletedThisTurn _ _ | onHeroDamageThisTurn _ _ | onPlayerEndPhase _ _
   | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onNextArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | custom _ _ =>

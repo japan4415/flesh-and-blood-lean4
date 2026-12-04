@@ -239,6 +239,9 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .destroyCards p (.banDestroyedAuraNames selected) | .destroyCards p (.destroyAuraOfHeroClass _ selected) =>
     p.wfBool numSlots && selected.isNone
   | .banishedCardEffect (.untilAuraLeaves target _) => target.wfBool numSlots env
+  | .destroyCards p (.permanentsForAttack _ amount defeat none) =>
+    p.wfBool numSlots && decide (0 < amount) && defeat.all (·.wfBool numSlots)
+  | .destroyCards _ (.permanentsForAttack _ _ _ (some _)) => false
   | .destroyCards p _ | .destroyOneArsenal p _ _ | .banishArsenal p | .banishOneArsenal p _
   | .banishedCardEffect (.concealAll p) => p.wfBool numSlots
   | .banishedCardEffect (.moveIntimidatedToGraveyard p) => p.wfBool numSlots
@@ -506,7 +509,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
       (!watch.includeFlickedDaggers || (!watch.damageFromAttack && !watch.requirePowerAboveBase)) &&
       body.wfBool 0 [] false
   | .onCombatClose body | .onAttackActionHitsThisChain body | .onHeroDamageThisTurn _ body
-  | .onBoostThisTurn body | .onWeaponAttackThisTurn body | .onAttackMarkedHeroThisTurn _ body
+  | .onBoostThisTurn body | .onWeaponAttackThisTurn body _ _ | .onAttackMarkedHeroThisTurn _ body
   | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
   | .onContractCompletedThisTurn _ body => body.wfBool 0 [] false
   | .onNextTalentFusionThisTurn _ body => body.wfBool 1 [] false

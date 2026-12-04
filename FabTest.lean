@@ -802,3 +802,4 @@ import FabTest.MpwReactionPayments
 import FabTest.MpwSwordReactions
 import FabTest.MpwMomentsPeace
 import FabTest.MpwOffBeat
+import FabTest.MpwAllIn
