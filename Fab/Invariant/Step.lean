@@ -468,12 +468,15 @@ private theorem finishPaidPlay_preserves_board {s : GameState} (hwf : s.WF) (hok
   have hconfig : paid.config = s.config := rfl
   have hobjects : paid.objects = s.objects := rfl
   have hzones : paid.zones = s.zones := rfl
+  have hzone : paid.zone = s.zone := funext fun zone => by simp only [GameState.zone, hzones]
   have hnext : paid.nextId = s.nextId := rfl
+  have hrollback : paid.playRollback = none := rfl
   have hphys : paid.physIds = s.physIds := by
-    simp only [GameState.physIds, GameState.zoneIds, GameState.playerCount, GameState.zone,
-      GameState.obj?, hconfig, hzones, hobjects]
+    simp only [GameState.physIds, GameState.zoneIds, GameState.playerCount, GameState.obj?,
+      hconfig, hzone, hobjects]
+  have hperm : paid.physIds.Perm s.physIds := by rw [hphys]
   exact ⟨GameState.WF.congr hwf hconfig hobjects hzones hnext, GameState.OwnerOk.congr hok hobjects hzones,
-    GameState.RollbackOk.of_none rfl, by simpa only [hphys] using List.Perm.refl s.physIds, hconfig⟩
+    GameState.RollbackOk.of_none hrollback, hperm, hconfig⟩
 
 set_option maxHeartbeats 800000 in
 private theorem finishBoostedPlay_preserves {s s' : GameState} {p : PlayerId} {layerId : ObjId}
