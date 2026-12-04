@@ -1110,8 +1110,16 @@ def ROS_021 : CardDef :=
         body := .prim (.ampAmount .controller (.cardsPlayedWithSupertypeThisTurn (.talent .lightning))) } ]
     with status := .full }
 
+/-- Eclectic Magnetism can let a non-attack action use instant timing during its attack's link. -/
+def ROS_075_R : CardDef :=
+  let nonAttack : CardFilter := { types := [.action], excludeSubtypes := [.attack] }
+  { WTR.draftCard ROS_075_R_meta [.triggered .onAttack false none none {
+      body := .may (.grant (.player .controller) (.nextCardAsInstant nonAttack) .thisChainLink) .nop }]
+    with status := .full }
+
 /-- Behavior overrides for the generated ROS metadata. -/
 def overrides : List CardDef := [
+  ROS_075_R,
   ROS_015, ROS_021,
   ROS_115,
   ROS_071, ROS_072, ROS_073, ROS_074_B, ROS_243_R,

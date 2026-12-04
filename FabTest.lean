@@ -728,3 +728,4 @@ import FabTest.MachinationsOfDominion
 
 import FabTest.EarthsEmbrace
 import FabTest.RosettaStaves
+import FabTest.EclecticMagnetism
