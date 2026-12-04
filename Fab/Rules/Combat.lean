@@ -352,6 +352,8 @@ def linkStateConditionalGoAgain (s : GameState) (link : ChainLink) : Bool :=
           link.targetsHero && !(s.zone (.player link.defender .soul)).isEmpty
         | .static_ (some .auraActivityThisTurn) .self_ (.grantKeyword .goAgain) =>
           s.auraActivityThisTurn.contains link.attacker
+        | .static_ (some (.auraActivityAtLeast minimum)) .self_ (.grantKeyword .goAgain) =>
+          decide (minimum ≤ s.auraActivityCount link.attacker)
         | _ => false
 
 /-- The printed abilities of a face-up attack card currently on the combat chain. -/

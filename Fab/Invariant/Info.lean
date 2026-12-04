@@ -369,6 +369,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   cardEnteredGraveyardThisTurn : s1.cardEnteredGraveyardThisTurn = s2.cardEnteredGraveyardThisTurn
   /-- Same public history of Aura plays and creation this turn. -/
   auraActivityThisTurn : s1.auraActivityThisTurn = s2.auraActivityThisTurn
+  /-- Public aura creation history. -/
+  auraCreationsThisTurn : s1.auraCreationsThisTurn = s2.auraCreationsThisTurn
   /-- Same cheers and boos during the current turn. -/
   crowdResponsesThisTurn : s1.crowdResponsesThisTurn = s2.crowdResponsesThisTurn
   /-- Visible roll results agree, including after rerolls. -/
@@ -953,6 +955,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         h.supertypesPlayedThisTurn,
         h.boostsThisTurn, h.objectsCreatedThisTurn, h.tokensControlledThisTurn, h.playedCardFromBanished, h.chargedColorForCard,
         h.cardsEnteredBanishedThisTurn, h.drewCardThisTurn, h.auraActivityThisTurn, h.crowdResponsesThisTurn,
+        GameState.auraActivityCount, h.cardPlaysThisTurn, h.auraCreationsThisTurn,
         h.alliesEnteredGraveyardThisTurn,
         hpreceding, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl, hpitch, hgrave, hface, hinstant, houtside,
         h.handSizes, h.deckSizes,
@@ -2280,7 +2283,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       cardsEnteredBanishedThisTurn := rfl, banishedCardSupertypesThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
       colorsEnteredSoulThisTurn := rfl, soulEntryNamesThisTurn := rfl, colorsEnteredGraveyardThisTurn := rfl,
       playedWateryGraveFromGraveyardThisTurn := rfl, alliesEnteredGraveyardThisTurn := rfl,
-      instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
+      instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, auraCreationsThisTurn := rfl, crowdResponsesThisTurn := rfl,
       dieResultsThisTurn := rfl,
       objectsCreatedThisTurn := rfl, tokensControlledThisTurn := rfl, tokensLeftArenaThisTurn := rfl,
       clashesWonThisTurn := rfl,
@@ -2413,7 +2416,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       cardsEnteredBanishedThisTurn := rfl, banishedCardSupertypesThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
       colorsEnteredSoulThisTurn := rfl, soulEntryNamesThisTurn := rfl, colorsEnteredGraveyardThisTurn := rfl,
       playedWateryGraveFromGraveyardThisTurn := rfl, alliesEnteredGraveyardThisTurn := rfl,
-      instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
+      instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, auraCreationsThisTurn := rfl, crowdResponsesThisTurn := rfl,
       dieResultsThisTurn := rfl,
       objectsCreatedThisTurn := rfl, tokensControlledThisTurn := rfl, tokensLeftArenaThisTurn := rfl,
       clashesWonThisTurn := rfl,
