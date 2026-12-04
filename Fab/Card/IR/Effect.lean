@@ -199,6 +199,10 @@ inductive Trigger where
   | onHeroHitOnSourceLink
   /-- An object of this subtype owned by the source's controller hit a hero on the same chain. -/
   | onOwnedSubtypeHitHeroOnChain (subtype : Subtype)
+  /-- An owned source of this subtype hits a hero. -/
+  | onOwnedSubtypeHitHero (subtype : Subtype)
+  /-- The controller became the source's demi-hero face. -/
+  | onBecomeDemiHero
   /-- A controlled attack has won its first wager. -/
   | onControlledAttackFirstWagerWin
   /-- A controlled attack declares a wager. -/
@@ -1223,6 +1227,10 @@ inductive Transformation where
   | awaken (target : ObjRef)
   /-- Copy the printed face of the card banished by the enclosing choice onto this attack. -/
   | copyAttackFace (target : ObjRef) (banishedCard : Option ObjId := none)
+  /-- Become a different demi-hero without changing the existing hero object's identity. -/
+  | becomeDemiHero (card : CardId)
+  /-- Remove copied hero forms, revealing the base hero on the same object. -/
+  | returnToBaseHero
 deriving DecidableEq, Repr
 
 /-- A continuous bonus for a specifically chosen banished card. -/
@@ -1257,6 +1265,8 @@ deriving DecidableEq, Repr
 
 /-- Instructions that banish cards or modify cards already in banishment. -/
 inductive BanishedCardEffect where
+  /-- Search for any card, banish it face down, and privately allow play if it matches. -/
+  | banishDeckCardFaceDownForPlay (filter : CardFilter)
   /-- The controller may pitch the indicated number of matching cards, otherwise banish their hand. -/
   | pitchOrBanishHand (filter : CardFilter) (count : Nat) (stage : PitchOrBanishHandStage := .offer)
   /-- Banish the declared X cost-0 or cost-1 controlled Mechanologist items and return the cards. -/

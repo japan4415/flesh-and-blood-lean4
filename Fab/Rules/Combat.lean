@@ -236,11 +236,21 @@ def liveAttackEffectApplies (s : GameState) (link : ChainLink) (effect : Continu
 def installedFilteredAttackModifiers (s : GameState) (link : ChainLink) : List (ObjId × ContinuousMod) :=
   let owner := liveAttackController s link
   ((activationArenaZones s).flatMap s.zone).flatMap fun source =>
-    (s.installedStaticModifiers source).filterMap fun
+    let ongoing := (s.installedStaticModifiers source).filterMap fun
       | (controller, _, .allAttacks filter, modifier@(.addPower _))
       | (controller, _, .allAttacks filter, modifier@(.goAgainAboveBaseMultiple _)) =>
         if owner == controller && liveAttackMatchesFilter s link filter then some (source, modifier) else none
       | _ => none
+    let marked :=
+      if link.targetsHero && isPlayerMarked s link.defender &&
+          (s.obj? source).any (!·.faceDown) &&
+          (s.characteristics source).any (fun chars => chars.controller == owner && !chars.abilitiesLost) then
+        ((s.objectFace? source).map (·.abilities)).getD [] |>.filterMap fun
+          | .static_ (some .attackingMarkedHero) (.allAttacks filter) modifier@(.addPower _) =>
+            if liveAttackMatchesFilter s link filter then some (source, modifier) else none
+          | _ => none
+      else []
+    ongoing ++ marked
 
 /-- Match a live attack to an ordinal in its controller's recorded subtype history. -/
 def attackSubtypeOrdinalApplies (s : GameState) (link : ChainLink) (effect : ContinuousEffect)

@@ -695,6 +695,11 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     (s.combat.bind CombatChain.activeLink?).any (fun link => isPlayerMarked s link.defender)
   | .activeAttackerMarked =>
     (s.combat.bind CombatChain.activeLink?).any (fun link => isPlayerMarked s link.attacker)
+  | .opponentMarked =>
+    s.turnOrder.any (fun opponent => opponent != ctrl && s.lifeOf opponent > 0 && isPlayerMarked s opponent)
+  | .markedHeroAttacking =>
+    (s.combat.bind CombatChain.activeLink?).any fun link =>
+      !link.attackLki.subtypes.contains .ally && isPlayerMarked s link.attacker
   | .attackedHeroThisTurn hero =>
     s.heroAttacksThisTurn.contains (ctrl, evalPlayerRef s ctrl hero)
   | .defendingHeroNamed name =>
@@ -812,7 +817,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       s.combat.any fun chain =>
         chain.links.any fun link => link.attack == some id && link.attacker == ctrl && link.turnAttackOrdinal == ordinal
     | _ => false
-  | .targetAttackHasGoAgain _ => false
+  | .targetAttackHasGoAgain _ | .targetAttackHasKeyword _ _ => false
   | .targetAttackAttacksMarkedHero (.declared id) =>
     (s.zone .combatChain).contains id && s.combat.any fun chain =>
       chain.links.any (fun link => link.attack == some id && link.targetsHero && isPlayerMarked s link.defender)
@@ -5996,6 +6001,22 @@ def consumeRunechantPreventionDenials (s : GameState) (ctrl : PlayerId) (amount 
   { s with activeEffects := if amount == 0 then s.activeEffects
       else s.activeEffects.filter (!appliesRunechantPreventionDenial ctrl ·) }
 
+/-- Face substitutions belonging to a hero's current form, including a copied demi-hero. -/
+def isDirectHeroFormEffect (hero : ObjId) (effect : ContinuousEffect) : Bool :=
+  effect.target == .obj hero &&
+    (match effect.op with
+     | .copyFace _ => true
+     | .grantOwnedCardHeroClass => effect.source == hero
+     | _ => false)
+
+/-- Read the selected demi-hero and give it the same base life as the player's original hero. -/
+def demiHeroCopy? (s : GameState) (ctrl : PlayerId) (card : CardId) : Option (ObjId × CardFace) := do
+  let hero ← s.heroTargetObject? ctrl
+  let base ← s.baseCardDefOf? hero
+  let face ← (s.cards.find? card).map (·.front)
+  if !face.types.contains .demiHero || (s.copiableObjectFace? hero).any (·.name == face.name) then none
+  else some (hero, { face with life := base.front.life, types := insertUnique .hero face.types })
+
 /-- A resolving card with a declared weapon can generate an attack without activating it. -/
 def generatedWeaponAttackPlan? (s : GameState) (ctrl : PlayerId) (src : ObjId) (subtype : Subtype) :
     Option (ObjId × Option AttackTarget) := do
@@ -6903,6 +6924,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let (created, events) := createCards ready ctrl recipient src card destination copies
       (created, events, [])
     else (s, [], [])
+  | .transform (.becomeDemiHero card) =>
+    let result := (demiHeroCopy? s ctrl card).map fun (hero, face) =>
+      let form : ContinuousEffect := {
+        id := s.nextTimestamp, source := hero, controller := ctrl, target := .obj hero
+        op := .copyFace face, duration := .whileSourceInArena, timestamp := ⟨s.nextTimestamp⟩ }
+      (s.activeEffects.filter (!isDirectHeroFormEffect hero ·) ++ [form], [Event.becameDemiHero ctrl hero card])
+    ({ s with activeEffects := (result.map Prod.fst).getD s.activeEffects
+              nextTimestamp := s.nextTimestamp + if result.isSome then 1 else 0 },
+      (result.map Prod.snd).getD [], [])
+  | .transform .returnToBaseHero =>
+    let effects := (s.heroTargetObject? ctrl).map fun hero => s.activeEffects.filter (!isDirectHeroFormEffect hero ·)
+    ({ s with activeEffects := effects.getD s.activeEffects }, [], [])
   | .transform (.copyAttackFace target banishedCard) =>
     let selectedCopy : Option ContinuousEffect := do
       let attack ← evalObjRef src target
@@ -8075,6 +8108,15 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | _ => none).getD missing
     let penalty := Effect.grant .self_ (.addPower (.const (-amount))) .thisChainLink
     (banished, reveals ++ moves, [.run ctrl src false env [penalty], .chanceShuffle (.player ctrl .deck)])
+  | .banishedCardEffect (.banishDeckCardFaceDownForPlay filter) =>
+    let deck := Zone.player ctrl .deck
+    let candidates := s.zone deck
+    let frames := if candidates.isEmpty then [.chanceShuffle deck] else
+      let choice : DeckSearchChoice := {
+        destination := .player ctrl .banished, reveal := false, mayFail := false
+        moveFaceDown := true, playableDuration := some .untilStartOfNextTurn, faceDownPlayableFilter := some filter }
+      [.chooseShuffleCards ctrl 1 candidates [] false (some choice)]
+    (s, [], frames)
   | .banishedCardEffect (.searchDeckForSameName duration names) =>
     let deck := Zone.player ctrl .deck
     let required := names.getD []
@@ -10453,7 +10495,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | transform effect =>
     cases effect with
-    | copyAttackFace _ _ => exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+    | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero =>
+      exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     | chooseTokens _ _ _ =>
       unfold execPrim
@@ -10936,6 +10979,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     · exact discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok
   | banishedCardEffect instruction =>
     cases instruction with
+    | banishDeckCardFaceDownForPlay _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | borrowFromOpponent _ _ =>
       unfold execPrim
       dsimp only
@@ -12128,7 +12172,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | copyFirstDestroyedDiseasesThisTurn => exact ⟨rfl, rfl, id⟩
   | transform effect =>
     cases effect with
-    | copyAttackFace _ _ => exact ⟨rfl, rfl, id⟩
+    | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero => exact ⟨rfl, rfl, id⟩
     | chooseTokens _ _ _ =>
       unfold execPrim
       dsimp only
@@ -12536,6 +12580,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banishedCardEffect instruction =>
     cases instruction with
+    | banishDeckCardFaceDownForPlay _ => exact ⟨rfl, rfl, id⟩
     | pitchOrBanishHand _ _ stage =>
       cases stage with
       | offer | select _ => exact ⟨rfl, rfl, id⟩

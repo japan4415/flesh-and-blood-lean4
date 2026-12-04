@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **238 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **229 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -91,15 +91,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `HNT_001` | HNT001 | Arakni, Marionette | `todo` |
-| `HNT_002` | HNT002 | Arakni, Web of Deceit | `todo` |
-| `HNT_003` | HNT003 | Arakni, Black Widow | `todo` |
-| `HNT_004` | HNT004 | Arakni, Funnel Web | `todo` |
-| `HNT_005` | HNT005 | Arakni, Orb-Weaver | `todo` |
-| `HNT_006` | HNT006 | Arakni, Redback | `todo` |
-| `HNT_007` | HNT007 | Arakni, Tarantula | `todo` |
-| `HNT_008` | HNT008 | Arakni, Trap-Door | `todo` |
-| `HNT_011` | HNT011 | Mask of Deceit | `todo` |
 | `HNT_016_B` | HNT016 | Anaphylactic Shock | `todo` |
 | `HNT_102_R` | HNT102 | Long Whisker Loyalty | `todo` |
 | `HNT_257_Y` | HNT257 | War Cry of Themis | `todo` |

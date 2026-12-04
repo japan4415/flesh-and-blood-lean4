@@ -617,7 +617,12 @@ def cardWeaponTargetChoices (s : GameState) (p : PlayerId) (card : CardDef) : Op
 
 /-- Public banished objects may be played by another hero if an effect grants that permission. -/
 def banishedPlayCandidates (s : GameState) : List ObjId :=
-  (allPlayers s.playerCount).flatMap s.faceUpBanishedContents
+  let publiclyAvailable := (allPlayers s.playerCount).flatMap s.faceUpBanishedContents
+  let privateOffers := s.activeEffects.filterMap fun effect =>
+    match effect.target, effect.op with
+    | .obj id, .allowFaceDownBanishedPlay _ => some id
+    | _, _ => none
+  (publiclyAvailable ++ privateOffers).eraseDups
 
 /-- Watery Grave cards exposed by a source that permits playing them from the graveyard. -/
 def wateryGravePlayCandidates (s : GameState) (p : PlayerId) : List ObjId :=
@@ -726,10 +731,16 @@ def hasBanishedPlayPermission (s : GameState) (p : PlayerId) (id : ObjId)
       | .allowBanishedPlay attack =>
         !asInstant && attack.all (fun source => ((s.combat.bind CombatChain.activeLink?).bind (·.attack)) == some source)
       | _ => false
-  (banishedPlayCandidates s).contains id &&
+  let faceDownGrant := !asInstant && (s.zone (.player p .banished)).contains id &&
+    s.activeEffects.any fun effect =>
+      effect.controller == p && effect.target == .obj id && !effect.waitsForNextTurn &&
+        match effect.op with
+        | .allowFaceDownBanishedPlay filter => (s.printedObjectFace? id).any (cardFaceMatches filter)
+        | _ => false
+  faceDownGrant || ((banishedPlayCandidates s).contains id &&
     (s.obj? id).any (fun obj => !obj.faceDown) &&
     (printed || granted || (!asInstant && heroAllowsBanishedPlay s p id) ||
-      (includeWaiver && !asInstant && banishedPlayWaivesResources s p id))
+      (includeWaiver && !asInstant && banishedPlayWaivesResources s p id)))
 
 /-- Check Rune Gate using only face-up Runechants the acting player currently controls (CR 8.3.27). -/
 def canRuneGate (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
@@ -2131,6 +2142,10 @@ def bindCombatCardTargets (targets : List (Option ObjId)) (attackSlots : List Bo
   | .ifThen (.targetAttackAttacksMarkedHero (.slot index)) result otherwise =>
     bindPublicCardRef targets index fun ref =>
       .ifThen (.targetAttackAttacksMarkedHero ref) (bindCombatCardTargets targets attackSlots result)
+        (bindCombatCardTargets targets attackSlots otherwise)
+  | .ifThen (.targetAttackHasKeyword (.slot index) keyword) result otherwise =>
+    bindPublicCardRef targets index fun ref =>
+      .ifThen (.targetAttackHasKeyword ref keyword) (bindCombatCardTargets targets attackSlots result)
         (bindCombatCardTargets targets attackSlots otherwise)
   | .ifThen (.targetAttackHasGoAgain (.slot index)) result otherwise =>
     bindPublicCardRef targets index fun ref =>
@@ -3876,7 +3891,11 @@ def grantedAttackAbilities (s : GameState) (source : ObjId) : List Ability :=
 def ownedSubtypeHitTriggers (s : GameState) (owner target : PlayerId) (subtypes : List Subtype) :
     List (PendingTrigger × Bool) :=
   if subtypes.isEmpty then [] else
-  (s.combat.map (·.links)).getD [] |>.flatMap fun link =>
+  let observers := installedCardTriggers s owner fun
+    | .onOwnedSubtypeHitHero subtype => subtypes.contains subtype
+    | _ => false
+  let bound := observers.map fun (trigger, once) => (trigger.bindDefendingHero target, once)
+  bound ++ ((s.combat.map (·.links)).getD [] |>.flatMap fun link =>
     link.attack.toList.flatMap fun source =>
       if !(s.characteristics source).any (fun chars => chars.controller == owner && !chars.abilitiesLost) then [] else
       let abilities := activeAttackPrintedAbilities s source ++ link.grantedAbilities
@@ -3885,7 +3904,7 @@ def ownedSubtypeHitTriggers (s : GameState) (owner target : PlayerId) (subtypes 
           match trigger with
           | .onOwnedSubtypeHitHeroOnChain subtype =>
             subtypes.contains subtype && condition.all (evalCondition s owner source link.playedFromArsenal)
-          | _ => false).map fun (trigger, once) => (trigger.bindDefendingHero target, once)
+          | _ => false).map fun (trigger, once) => (trigger.bindDefendingHero target, once))
 
 /-- Match a delayed hit effect against the source and recipient of a dagger flick. -/
 def DelayedTrigger.matchesFlickedDaggerHit (trigger : DelayedTrigger) (s : GameState)
@@ -4292,6 +4311,10 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       delayedAuraDepartureTriggers prior s events ++ (events.flatMap fun event =>
     let standard := match event with
     | .discarded p id => discardEventTriggers observed p id (events.contains (.discardedAtRandom p id))
+    | .becameDemiHero player hero _ =>
+      let abilities := ((observed.objectFace? hero).map (·.abilities)).getD []
+      matchingCardTriggers observed hero player false abilities fun trigger cond =>
+        trigger == .onBecomeDemiHero && cond.all (evalCondition observed player hero false)
     | .crowdResponded player response =>
       installedCardTriggers observed player (· == .onCrowdResponse response) (includeDefendingEquipment := true)
     | .pitched p id _ _ =>
@@ -4554,6 +4577,12 @@ def installedAttackTriggerGrants (s : GameState) (attack : ObjId) (controller : 
       else ((s.objectFace? source).map (·.abilities) |>.getD []).filterMap fun
         | .static_ none (.allMatching .controller filter) (.grantTrigger trigger condition body targets) =>
           if matchesPublicCombatCard s filter attack then some (.triggered trigger false none condition { body, targets })
+          else none
+        | .static_ (some .attackingMarkedHero) (.allAttacks filter) (.grantTrigger trigger condition body targets) =>
+          let link := s.combat.bind fun chain => chain.links.find? (·.attack == some attack)
+          if link.any (fun current => current.targetsHero && isPlayerMarked s current.defender &&
+              liveAttackMatchesFilter s current filter) then
+            some (.triggered trigger false none condition { body, targets })
           else none
         | _ => none
 
@@ -6401,6 +6430,7 @@ def activationResolution? (s : GameState) (p : PlayerId) (effect : EffectDef) (t
       | .livingCard _ =>
         (bindLivingCardTarget (some id) (activationHeroTarget? s id) effect.body).orElse
           (fun _ => bindActivationObjectTarget spec id effect.body)
+      | .attackOnChainOrQueue => some (bindCombatCardTarget (some id) true effect.body)
       | _ => bindActivationObjectTarget spec id effect.body
     bound.map (fun resolved => (resolved, some (spec, id)))
   | _, _ => none
@@ -7814,11 +7844,15 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     else
       let random := if count > 1 then [Frame.chanceShufflePrefix zone count] else []
       random ++ [.run p source false [] [.prim (.privateCardMove (.arsenalRandomBanishment cards))]]
+  let faceDownPermission := search.bind (·.faceDownPlayableFilter)
   let playable := banished.filter fun id =>
-    search.all (fun choice => (entered.objectFace? id).any (cardFaceMatches choice.playableFilter))
+    faceDownPermission.isSome ||
+      search.all (fun choice => (entered.objectFace? id).any (cardFaceMatches choice.playableFilter))
   let rebanishing := search.any (·.rebanishOnGraveyard)
   let permissions : List ContinuousEffect := ((search.bind (·.playableDuration)).bind fun duration =>
-    (searchPlayOp s (search.any (·.playAsInstant)) ((search.map (·.resourceDiscount)).getD 0) duration).map fun op =>
+    let opcode := (faceDownPermission.map EffectOp.allowFaceDownBanishedPlay).orElse fun _ =>
+      searchPlayOp s (search.any (·.playAsInstant)) ((search.map (·.resourceDiscount)).getD 0) duration
+    opcode.map fun op =>
       playable.zipIdx.flatMap fun (id, index) =>
         let timestamp := entered.nextTimestamp + (if rebanishing then 2 * index else index)
         let permission : ContinuousEffect :=
@@ -9333,6 +9367,12 @@ def closeWithInvalidAttack (s : GameState) (layer : ObjId) (rest : List Frame) :
 
 /-- Evaluate conditions that depend on the active link's computed attack or defense. -/
 def resolveCombatEffectConditions (s : GameState) (controller : PlayerId) (source : ObjId) : List Effect → List Effect
+  | .ifThen (.targetAttackHasKeyword attack keyword) yes no :: more =>
+    let hasKeyword := (evalObjRef source attack).any fun id =>
+      let link := s.combat.bind fun chain => chain.links.find? (·.attack == some id)
+      (link.map (fun current => linkHasKeyword s current keyword)).getD
+        ((s.characteristics id).any (·.keywords.contains keyword))
+    .ifThen (if hasKeyword then .always else .not_ .always) yes no :: more
   | .ifThen (.targetAttackHasGoAgain attack) yes no :: more =>
     let link := (evalObjRef source attack).bind fun id =>
       (s.combat.bind fun chain => chain.links.find? (·.attack == some id))

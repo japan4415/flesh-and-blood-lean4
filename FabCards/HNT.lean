@@ -1424,8 +1424,97 @@ def HNT_255_B : CardDef :=
   { WTR.draftCard HNT_255_B_meta [] (some {
       body := .prim (.heroGroup (.secretNumberDeckSearch 6)) }) with status := .full }
 
+/-- The six Agent of Chaos identities in their printed numerical order. -/
+def agentsOfChaos : EffectList :=
+  .ofList ([HNT_003_meta, HNT_004_meta, HNT_005_meta, HNT_006_meta, HNT_007_meta, HNT_008_meta].map
+    (fun card => .prim (.transform (.becomeDemiHero card.id))))
+
+/-- Revert to the original hero at the start of its own end phase. -/
+def returnToTheBrood : Ability :=
+  .triggered .onStartOfEndPhase false none none { body := .prim (.transform .returnToBaseHero) }
+
+/-- The base Arakni forms strengthen stealth attacks against marked heroes and become an Agent. -/
+def arakniBroodHero (card : CardDef) : CardDef :=
+  let stealth := ModScope.allAttacks { keywords := [.stealth] }
+  let goAgain := Effect.grant .self_ (.grantKeyword .goAgain) .thisChainLink
+  { WTR.draftCard card [
+      .static_ (some .attackingMarkedHero) stealth (.addPower (.const 1)),
+      .static_ (some .attackingMarkedHero) stealth (.grantTrigger .onHit none goAgain),
+      .triggered .onStartOfEndPhase false none none {
+        body := .ifThen .opponentMarked (.randomOne agentsOfChaos) .nop } ] with status := .full }
+
+/-- Arakni, Marionette uses the shared Brood hero abilities. -/
+def HNT_001 : CardDef := { arakniBroodHero HNT_001_meta with status := .full }
+
+/-- The young Arakni, Web of Deceit has the same abilities. -/
+def HNT_002 : CardDef := { arakniBroodHero HNT_002_meta with status := .full }
+
+/-- The Agents' printed discard payment accepts any card with the Assassin class. -/
+def agentDiscardCost : ExtraCostSpec :=
+  { cost := .discardChoice { supertypes := [.class_ .assassin] } 1 }
+
+/-- Each attack-reaction Agent strengthens its selected attack and can apply a printed bonus. -/
+def agentReaction (filter : CardFilter) (bonus : Effect := .nop) : Ability :=
+  .activated .attackReaction true {} [agentDiscardCost] none false {
+    targets := [{ kind := .attackOnChainOrQueue, filter }]
+    body := .seqL [
+      .grant (.obj (.slot 0)) (.addPower (.const 3)) .thisChainLink,
+      .ifThen (.targetAttackHasKeyword (.slot 0) .stealth) bonus .nop ] }
+
+/-- The Agents' class-restricted reaction abilities target Assassin attacks. -/
+def agentAssassinAttack : CardFilter := { supertypes := [.class_ .assassin] }
+
+/-- Black Widow lets a stealth attack banish a card from its victim's hand. -/
+def HNT_003 : CardDef :=
+  let banish := Effect.banishChosen .defendingHero .hand false .any .nop .nop
+  let bonus := Effect.grant (.obj (.slot 0)) (.grantTrigger .onHitHero none banish) .thisChainLink
+  { WTR.draftCard HNT_003_meta [agentReaction agentAssassinAttack bonus, returnToTheBrood] with status := .full }
+
+/-- Funnel Web lets a stealth attack banish a card from the defender's arsenal. -/
+def HNT_004 : CardDef :=
+  let bonus := Effect.grant (.obj (.slot 0))
+    (.grantTrigger .onHitHero none (.prim (.banishOneArsenal .defendingHero))) .thisChainLink
+  { WTR.draftCard HNT_004_meta [agentReaction agentAssassinAttack bonus, returnToTheBrood] with status := .full }
+
+/-- Orb-Weaver discounts Chelicera activations and can equip a new Chelicera. -/
+def HNT_005 : CardDef :=
+  let chelicera := ModScope.allAttacks { nameIn := [HNT_053.front.name] }
+  let ready := Effect.seqL [
+    .prim (.equipWeaponTokens HNT_053.id),
+    .grant (.nextAttack { keywords := [.stealth] }) (.addPower (.const 3)) .thisTurn ]
+  { WTR.draftCard HNT_005_meta [
+      .static_ none chelicera (.modifyCost (-1)),
+      .activated .instant true {} [agentDiscardCost] none false { body := ready },
+      returnToTheBrood ] with status := .full }
+
+/-- Redback gives the strengthened attack Go Again while resolving against a stealth target. -/
+def HNT_006 : CardDef :=
+  let goAgain := Effect.grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink
+  { WTR.draftCard HNT_006_meta [agentReaction agentAssassinAttack goAgain, returnToTheBrood] with status := .full }
+
+/-- Tarantula punishes a hero who is hit by a dagger it owns and strengthens dagger attacks. -/
+def HNT_007 : CardDef :=
+  let sting := Ability.triggered (.onOwnedSubtypeHitHero .dagger) false none none {
+    body := .prim (.loseLife .defendingHero (.const 1)) }
+  { WTR.draftCard HNT_007_meta [sting, agentReaction { subtypes := [.dagger] }, returnToTheBrood] with status := .full }
+
+/-- Trap-Door optionally searches for a face-down card that it may play if it is a Trap. -/
+def HNT_008 : CardDef :=
+  let trap := Effect.prim (.banishedCardEffect (.banishDeckCardFaceDownForPlay { subtypes := [.trap] }))
+  { WTR.draftCard HNT_008_meta [
+      .triggered .onBecomeDemiHero false none none { body := .may trap .nop },
+      returnToTheBrood ] with status := .full }
+
+/-- Mask of Deceit chooses a form if a marked hero is attacking and chooses randomly otherwise. -/
+def HNT_011 : CardDef :=
+  { WTR.draftCard HNT_011_meta [
+      .triggered .onDefend false none none {
+        body := .ifThen .markedHeroAttacking (.chooseOne agentsOfChaos) (.randomOne agentsOfChaos) } ] with
+    status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  HNT_001, HNT_002, HNT_003, HNT_004, HNT_005, HNT_006, HNT_007, HNT_008, HNT_011,
   HNT_014_Y, HNT_255_B,
   HNT_057_R,
   HNT_030_R, HNT_031_R,

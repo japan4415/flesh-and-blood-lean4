@@ -1473,7 +1473,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
       simp only [matchesPublicCombatCard, hobj, hface, h.characteristics_eq] <;> rfl
     simp only [canPlayFromBanished, hasBanishedPlayPermission, heroAllowsBanishedPlay, canRuneGate,
       banishedPlayCandidates, banishedPlayWaivesResources, hmatching, h.heroTargetObject_eq,
-      hb, hobj, hface, h.playerCount, hpublic,
+      hb, hobj, hface, h.printedObjectFace_eq, h.playerCount, hpublic,
       h.characteristics_eq, h.combat, h.activeEffects, h.controlledRunechants_eq, h.nonAttackActionsThisTurn,
       h.banishedSixPowerThisTurn, h.boostBanishedThisTurn, GameState.opposingSoulNonempty, h.turnOrder, GameState.lifeOf, h.turn,
       h.heroLife, hsoul, h.phase, h.active] <;> rfl
@@ -2083,7 +2083,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                 h.visibleZones _ (by simp [Zone.isSecretTo])
               have hcards : playCardCandidateIds s1 q = playCardCandidateIds s2 q := by
                 have hpublic : s1.faceUpBanishedContents = s2.faceUpBanishedContents := funext h.faceUpBanished
-                simp only [playCardCandidateIds, hh, ha, banishedPlayCandidates, h.playerCount, hpublic,
+                simp only [playCardCandidateIds, hh, ha, banishedPlayCandidates, h.playerCount, hpublic, h.activeEffects,
                   h.wateryGravePlayCandidates_eq, h.deckTopInstantPlay_eq]
               have hwep : canDeclareWeaponAttack s1 q = canDeclareWeaponAttack s2 q :=
                 funext h.canDeclareWeaponAttack_eq

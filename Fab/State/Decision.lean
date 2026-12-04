@@ -447,6 +447,8 @@ structure DeckSearchChoice where
   playableDuration : Option Duration := none
   /-- Only selected cards matching this filter receive the play permission. -/
   playableFilter : CardFilter := .any
+  /-- Grant this filtered permission without exposing whether the face-down card matches. -/
+  faceDownPlayableFilter : Option CardFilter := none
   /-- Source and the exact number to banish before putting a random one into arsenal. -/
   randomArsenalAfterBanish : Option (ObjId × Nat) := none
   /-- Player credited with the selection effect's banishment, if specified. -/

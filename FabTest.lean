@@ -808,3 +808,4 @@ import FabTest.MpwHeartOfBladehold
 import FabTest.MpwAndAgain
 import FabTest.TakeUpTheMantle
 import FabTest.SpurLocked
+import FabTest.AgentsOfChaos
