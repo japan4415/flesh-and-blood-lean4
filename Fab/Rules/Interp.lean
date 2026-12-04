@@ -7105,6 +7105,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let (created, events) := createCards ready ctrl recipient src card destination copies
       (created, events, [])
     else (s, [], [])
+  | .transform (.returnActivationBanishedPermanent _) => (s, [], [])
   | .transform (.becomeDemiHero card) =>
     let result := (demiHeroCopy? s ctrl card).map fun (hero, face) =>
       let form : ContinuousEffect := {
@@ -10718,7 +10719,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | transform effect =>
     cases effect with
-    | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero =>
+    | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero | returnActivationBanishedPermanent _ =>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     | copyPermanentAsToken filter selected cranked =>
@@ -12437,7 +12438,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | copyFirstDestroyedDiseasesThisTurn => exact ⟨rfl, rfl, id⟩
   | transform effect =>
     cases effect with
-    | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero => exact ⟨rfl, rfl, id⟩
+    | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero | returnActivationBanishedPermanent _ => exact ⟨rfl, rfl, id⟩
     | copyPermanentAsToken filter selected cranked =>
       unfold execPrim copyPermanentTokenStep
       dsimp only

@@ -6679,6 +6679,20 @@ def activationSubcardChoices (s : GameState) (source : ObjId) : List ObjId :=
   (physicalSubcards s).filter fun id => (s.obj? id).any fun card =>
     card.kind.isCard && card.subCardOf == some source
 
+/-- A controlled permanent that can be reserved for banishment as an activation cost. -/
+def activationBanishPermanentChoices (s : GameState) (p : PlayerId) (source : ObjId)
+    (filter : CardFilter) (withoutCounter : CounterKind) : List ObjId :=
+  (permanentDestructionChoices s p filter).filter fun id =>
+    id != source && !(s.zone .combatChain).contains id &&
+      (s.obj? id).any (fun object => object.counterCount withoutCounter == 0)
+
+/-- Read the first printed permanent banishment cost, if the player must pay it. -/
+def activationBanishPermanentCost (costs : List ExtraCostSpec) : Option (CardFilter × CounterKind) :=
+  costs.findSome? fun
+    | { cost := .banishControlledPermanent filter withoutCounter, optional := false, cond := none } =>
+      some (filter, withoutCounter)
+    | _ => none
+
 /-- A tap or untap cost must change a public permanent's current state (CR 8.5.55-56). -/
 def canPayActivationTapCost (s : GameState) (p : PlayerId) (tapped : Bool) (id : ObjId) : Bool :=
   if tapped then canPayTapCost s p id else
@@ -6815,7 +6829,14 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let discardOther := extra == [{ cost := .discardChoice .any 1 }]
     let destroySelf : ExtraCostSpec := { cost := .destroySelf }
     let sacrificesSource := extra.contains destroySelf
-    let otherCosts := extra.erase destroySelf
+    let banishCost := activationBanishPermanentCost extra
+    let otherCosts := match banishCost with
+      | none => extra.erase destroySelf
+      | some (filter, withoutCounter) =>
+        extra.erase { cost := .banishControlledPermanent filter withoutCounter }
+    let banishPermanent := banishCost.bind fun (filter, withoutCounter) =>
+      (target.filter (activationBanishPermanentChoices s p source filter withoutCounter).contains).map fun object =>
+        ({ object, filter, withoutCounter } : ActivationPermanentBanishment)
     let chargeOther := otherCosts == [{ cost := .chargeHandCard }]
     let graveyardColorCost := match otherCosts with
       | [{ cost := .banishGraveyardColors colors, optional := false, cond := none }] =>
@@ -6888,7 +6909,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let destroyPermanents := match otherCosts with
       | [{ cost := .destroyPermanent filter (n + 1), optional := false, cond := none }] =>
         let candidates := (permanentDestructionChoices s p filter).filter fun id =>
-          !sacrificesSource || id != source
+          (!sacrificesSource || id != source) && banishPermanent.all (·.object != id)
         if n + 1 ≤ candidates.length then some (filter, n + 1) else none
       | _ => cureController.map (fun _ => (disease, 1))
     let destroy := bottomHand || (bottomHeld && bottomCard.isSome) || extra == [destroySelf] ||
@@ -6901,6 +6922,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         (!fromHand && chars.controller != p && !effect.anyHeroMayActivate) ||
         !activationConditionMet s p source condition ||
         (banishesSource && banishArenaSource.isNone) ||
+        (banishCost.isSome && (banishPermanent.isNone || usesTapChoice ||
+          (!otherCosts.isEmpty && destroyPermanents.isNone))) ||
         (exhausted && !spendsAdditionalAttack) ||
         !taps.all (fun (id, tapped) => canPayActivationTapCost s p tapped id) ||
         !(extra.isEmpty || handCost || banishOther || discardOther || discardHandCost.isSome || banishSoulCost.isSome ||
@@ -6908,7 +6931,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
           chargeOther || destroy || bottomSource || banishArenaSource.isSome || canRemove ||
           bottomHeldCardCost.isSome ||
           addCounters.isSome || arsenalCard.isSome || bottomCard.isSome ||
-          surcharge.isSome || destroyPermanents.isSome || subcard.isSome || createToken.isSome ||
+          surcharge.isSome || destroyPermanents.isSome || banishPermanent.isSome || subcard.isSome || createToken.isSome ||
           turnEquipmentFaceUp || counterPayment.isSome) ||
         !(effect.modes.isEmpty && effect.extraCosts.isEmpty) ||
         (nativeSpeed == .action && s.prohibitsActionCategory p
@@ -6922,7 +6945,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | .cardDefendingSource _ => { spec with kind := .cardDefendingSource (some source) }
       | .otherAttackOnChainOrQueue _ => { spec with kind := .otherAttackOnChainOrQueue (some source) }
       | _ => spec }
-    let usesCostTarget := usesArsenalCost || usesSubcardCost || usesTapChoice || counterPayment.isSome
+    let usesCostTarget := usesArsenalCost || usesSubcardCost || usesTapChoice || counterPayment.isSome ||
+      banishPermanent.isSome
     let (body, declared, graveyard) ←
       match activationFlickTargets? effect with
       | some specs => do
@@ -6940,7 +6964,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
           else none
         | none => do
           let usesSecondTarget := (turnArsenalFaceUp && effect.targets == [{ kind := .hero }]) ||
-            ((usesSubcardCost || usesTapChoice || counterPayment.isSome) && !effect.targets.isEmpty)
+            ((usesSubcardCost || usesTapChoice || counterPayment.isSome || banishPermanent.isSome) &&
+              !effect.targets.isEmpty)
           if !usesSecondTarget && secondTarget.isSome then none else
           let object := if usesSecondTarget then secondTarget
             else if usesCostTarget then none else target
@@ -6960,12 +6985,13 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       bottomCard, goAgain, body, declared, graveyard,
       taps, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
       discardHandCost, banishSoulCost, bottomHeldCardCost, subcard, turnEquipmentFaceUp, counterPayment, scheduleDestruction,
-      effect.invalidActivationTargetEffect, linkDiscount + permanentDiscount, spendsAdditionalAttack, graveyardColorCost))
+      effect.invalidActivationTargetEffect, linkDiscount + permanentDiscount, spendsAdditionalAttack, graveyardColorCost,
+      banishPermanent))
   let (speed, tracksUsage, extraBowUse, cost, destroy, bottomSource, shuffleSource, banishArenaSource, removeCounters, arsenalCard,
     bottomCard, goAgain, body, declared, graveyard,
     taps, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
     discardHandCost, banishSoulCost, bottomHeldCardCost, subcard, turnEquipmentFaceUp, counterPayment, scheduleDestruction,
-    invalidTargetEffect, announcedDiscount, spendsAdditionalAttack, graveyardColorCost) := terms
+    invalidTargetEffect, announcedDiscount, spendsAdditionalAttack, graveyardColorCost, banishPermanent) := terms
   let isAction := speed == .action
   let cost := { cost with resources := cost.resources + paymentResourceSurcharge s p }
   let cost := if isAction then
@@ -6993,7 +7019,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         isDefenseReaction := speed == .defenseReaction
         tapTargets := taps.map (fun (id, tapped) => (p, id, tapped)), banishHandSource := banishHand, destroyPermanents
         cureController, handDestination, handFilter, addCounters, createToken, discardHandCost, banishSoulCost,
-        banishGraveyardColorCost := graveyardColorCost, bottomHeldCardCost, destroySubcard := subcard }
+        banishGraveyardColorCost := graveyardColorCost, bottomHeldCardCost, destroySubcard := subcard, banishPermanent }
     some ⟨payment, cost, goAgain, body, declared, graveyard, invalidTargetEffect⟩
   else none
 
@@ -7016,6 +7042,11 @@ def availableActivations (s : GameState) (p : PlayerId) : List (ObjId × Nat × 
           else choices.map fun id => (source, index, some id, none)
         else if extra.any (·.cost == .destroySubcard) then
           (activationSubcardChoices s source).flatMap fun id =>
+            if effect.targets.isEmpty then [(source, index, some id, none)]
+            else ((activationTargetZones s).flatMap s.zone).map fun target =>
+              (source, index, some id, some target)
+        else if let some (filter, withoutCounter) := activationBanishPermanentCost extra then
+          (activationBanishPermanentChoices s p source filter withoutCounter).flatMap fun id =>
             if effect.targets.isEmpty then [(source, index, some id, none)]
             else ((activationTargetZones s).flatMap s.zone).map fun target =>
               (source, index, some id, some target)
@@ -7367,15 +7398,39 @@ def finalizePaidActivation (s paidSource paid : GameState) (p : PlayerId) (layer
         playRollback := none
         pending := shuffle ++ flush ++ (.priority p 0 :: rest) }
 
+/-- Pay permanent banishment and bind the resolution effect to the new public object. -/
+def payActivationPermanentBanishment (s : GameState) (p : PlayerId) (layerId : ObjId)
+    (payment : ActivationPayment) : Option (GameState × List Event) := do
+  let some selected := payment.banishPermanent | return (s, [])
+  let candidates := activationBanishPermanentChoices s p payment.source selected.filter selected.withoutCounter
+  if !candidates.contains selected.object then none else
+  let retained := (s.obj? selected.object).any (·.kind.isCard)
+  let (banished, paidEvents) := banishManyObjs s p false [selected.object]
+  let current ← paidEvents.findSome? fun
+    | .moved old current _ (.player _ .banished) => if old == selected.object then some current else none
+    | _ => none
+  let state := if retained then banished else removeNonPhysObj banished current
+  let events := if retained then paidEvents else paidEvents.filter fun
+    | .banished .. => false
+    | _ => true
+  let metadata := state.layerMeta.getD layerId.n { controller := p }
+  let body := match metadata.triggerEffect with
+    | some (.prim (.transform (.returnActivationBanishedPermanent counter))) =>
+      some (if retained then .prim (.putCrankPermanent current p (some counter)) else .nop)
+    | other => other
+  let bound := { state with layerMeta := state.layerMeta.insert layerId.n { metadata with triggerEffect := body } }
+  some (queueRuleEventTriggers bound events (before := some s), events)
+
 /-- Finish an activation after paying its assets and effect-costs (CR 5.2.2b). -/
 def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
     (payment : ActivationPayment) (rest : List Frame) : Option (GameState × List Event) := do
   let (cardsPaid, cardEvents) ← payActivationCards s p layerId payment
   let (paidSource, sourceEvents) ← payActivationSource cardsPaid payment
-  let (committed, destroyedEvents) ← payActivationPermanents paidSource p layerId payment
+  let (destroyed, destroyedEvents) ← payActivationPermanents paidSource p layerId payment
+  let (committed, banishmentEvents) ← payActivationPermanentBanishment destroyed p layerId payment
   let paid := recordPaidActivationUse s committed p payment
   let finished := finalizePaidActivation s paidSource paid p layerId payment rest
-  return (finished, cardEvents ++ sourceEvents ++ destroyedEvents)
+  return (finished, cardEvents ++ sourceEvents ++ destroyedEvents ++ banishmentEvents)
 
 /-- Announce an activation and enter the normal asset payment procedure (CR 5.2.2). -/
 def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat)
@@ -7427,7 +7482,7 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | some (filter, count) =>
         let controller := plan.payment.cureController.getD p
         let candidates := (permanentDestructionChoices s controller filter).filter fun id =>
-          !plan.payment.destroySource || id != source
+          (!plan.payment.destroySource || id != source) && plan.payment.banishPermanent.all (·.object != id)
         .choosePermanentCost p layerId false none plan.cost count candidates []
   let revealed := if plan.payment.origin == .player p .hand then
       (s.cardDefOf? source).toList.map (fun card => Event.madePublic p source card.id)

@@ -1705,6 +1705,11 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
     simp only [permanentDestructionChoices, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+  have hbanishPermanents (source : ObjId) (filter : CardFilter) (counter : CounterKind) :
+      activationBanishPermanentChoices s1 p source filter counter =
+        activationBanishPermanentChoices s2 p source filter counter := by
+    simp only [activationBanishPermanentChoices, hdestruction, h.visibleZones .combatChain rfl,
+      GameState.obj?, h.objects]
   have htaps (tapped : Bool) :
       canPayActivationTapCost s1 p tapped = canPayActivationTapCost s2 p tapped := by
     funext object
@@ -1967,14 +1972,15 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       h.combatResponseRestricted, h.opposingInstantsProhibited_eq, canActivateDefenseReaction, h.combat, hdiscardCount,
       h.visibleZones (.player p .soul) rfl,
       hhero, htaps, htappedChoices, hcounterChoices, hattackOwner, hcures, htokens, hcrank, h.cards, hsubcards, hprepared,
-      hheld, hcolorGroups,
+      hheld, hcolorGroups, hbanishPermanents,
       cardPlayOrActivationDiscount, nextActivationDiscount, activationSourceDiscount,
       GameState.equipmentActivationsDisabled, GameState.hasObjectRestriction, h.activeEffects] <;> rfl
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
     funext fun spec => funext (hgraveTarget spec)
   unfold availableActivations
   simp only [hz, hsources, hoptions, hplan, htargets, ha, hgrave, hgraveFilter, hh, hheroTargets,
-    hbanished, hchain, h.combat, h.attacksAboveBasePower, funext hcanFlick, hsubcards, htappedChoices, hcounterChoices]
+    hbanished, hchain, h.combat, h.attacksAboveBasePower, funext hcanFlick, hsubcards, htappedChoices,
+    hcounterChoices, hbanishPermanents]
 
 /-- Candidate defenders depend only on the defender’s visible zones and permissions. -/
 private theorem HiddenEquiv.defendCandidateIds_eq {p : PlayerId} {s1 s2 : GameState}

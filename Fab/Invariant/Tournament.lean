@@ -948,6 +948,47 @@ private theorem payActivationCards_ttr {s s' : GameState} {p : PlayerId}
         obtain ⟨hqt, hqtn, hqr⟩ := queueRuleEventTriggers_fields paid.1 paid.2 (before := some s)
         exact ⟨hqt.trans ht, hqtn.trans htn, hqr.trans hr⟩
 
+private theorem payActivationPermanentBanishment_ttr {s s' : GameState} {p : PlayerId}
+    {layerId : ObjId} {payment : ActivationPayment} {events : List Event}
+    (h : payActivationPermanentBanishment s p layerId payment = some (s', events)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold payActivationPermanentBanishment at h
+  cases reservation : payment.banishPermanent with
+  | none =>
+    simp only [reservation, pure, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, -⟩ := h
+    exact ⟨rfl, rfl, rfl⟩
+  | some selected =>
+    simp only [reservation] at h
+    split at h
+    · cases h
+    · obtain ⟨current, _, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+      let paid := banishManyObjs s p false [selected.object]
+      have moved := banishManyObjs_ttr p false [selected.object] s
+      let retained := (s.obj? selected.object).any (·.kind.isCard)
+      let state := if retained then paid.1 else removeNonPhysObj paid.1 current
+      have cleaned : state.turn = paid.1.turn ∧ state.tournament = paid.1.tournament ∧
+          state.result = paid.1.result := by
+        unfold state
+        split
+        · exact ⟨rfl, rfl, rfl⟩
+        · unfold removeNonPhysObj
+          cases paid.1.locate current <;> cases paid.1.obj? current <;>
+            first | (exact ⟨rfl, rfl, rfl⟩) | (split <;> exact ⟨rfl, rfl, rfl⟩)
+      let events := if retained then paid.2 else paid.2.filter fun
+        | .banished .. => false
+        | _ => true
+      let metadata := state.layerMeta.getD layerId.n { controller := p }
+      let body := match metadata.triggerEffect with
+        | some (.prim (.transform (.returnActivationBanishedPermanent counter))) =>
+          some (if retained then .prim (.putCrankPermanent current p (some counter)) else .nop)
+        | other => other
+      let bound := { state with layerMeta := state.layerMeta.insert layerId.n { metadata with triggerEffect := body } }
+      have queued := queueRuleEventTriggers_fields bound events (before := some s)
+      exact ⟨queued.1.trans (cleaned.1.trans moved.1),
+        queued.2.1.trans (cleaned.2.1.trans moved.2.1), queued.2.2.trans (cleaned.2.2.trans moved.2.2)⟩
+
 set_option maxHeartbeats 16000000 in
 private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {layerId : ObjId}
     {payment : ActivationPayment} {rest : List Frame} {es : List Event}
@@ -956,18 +997,21 @@ private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {laye
   unfold finishPaidActivation at h
   obtain ⟨⟨handPaid, handEvents⟩, hhand, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨sourcePaid, sourceEvents⟩, hsource, h⟩ := Option.bind_eq_some_iff.mp h
-  obtain ⟨⟨committed, spent⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨⟨destroyed, spent⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨⟨committed, _⟩, hbanish, h⟩ := Option.bind_eq_some_iff.mp h
   simp only [pure, Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨h, -⟩ := h
   obtain ⟨ht, htn, hr⟩ := payActivationSource_turn_tournament_result hsource
   obtain ⟨ht', htn', hr'⟩ := payActivationPermanents_ttr hpay
+  obtain ⟨htBanish, htnBanish, hrBanish⟩ := payActivationPermanentBanishment_ttr hbanish
   let paid := recordPaidActivationUse s committed p payment
   let uses := if payment.tracksTurnUsage then (payment.source, payment.index) :: paid.activatedThisTurn
     else paid.activatedThisTurn
   let base := { paid with activatedThisTurn := uses }
   have hand := payActivationCards_ttr hhand
   have fields : paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result :=
-    ⟨ht'.trans (ht.trans hand.1), htn'.trans (htn.trans hand.2.1), hr'.trans (hr.trans hand.2.2)⟩
+    ⟨htBanish.trans (ht'.trans (ht.trans hand.1)),
+      htnBanish.trans (htn'.trans (htn.trans hand.2.1)), hrBanish.trans (hr'.trans (hr.trans hand.2.2))⟩
   have finished (state : GameState) (next : List Frame) :
       let done := finishPaidPlay state p layerId false none next
       done.turn = state.turn ∧ done.tournament = state.tournament ∧ done.result = state.result := by
