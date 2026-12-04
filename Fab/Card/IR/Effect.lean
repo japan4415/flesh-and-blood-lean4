@@ -738,6 +738,10 @@ inductive PrivateCardMove where
   | offerDrawForToken (player : PlayerRef) (token : CardId)
   /-- Look at the active defending hero’s cards and add the chosen card as a defender. -/
   | inspectForDefender (choice : DefenderInspection)
+  /-- Inspect a hero’s hand to select the name shared by the cards to banish. -/
+  | chooseBanishNameFromHand (owner : PlayerRef) (count : Nat)
+  /-- Search hand, deck, and graveyard for the chosen names, then shuffle that deck. -/
+  | searchForChosenBanishNames (owner : PlayerId) (count : Nat) (names : List String)
 deriving DecidableEq, Repr
 
 /-- Which Disease cards a Cure effect can destroy. -/

@@ -3508,6 +3508,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.lookAtPrivateEquipmentOrArsenal .defendingHero) =>
     .prim (.lookAtPrivateEquipmentOrArsenal (.seated p))
   | .prim (.lookAtHand .defendingHero) => .prim (.lookAtHand (.seated p))
+  | .prim (.privateCardMove (.chooseBanishNameFromHand .defendingHero count)) =>
+    .prim (.privateCardMove (.chooseBanishNameFromHand (.seated p) count))
   | .prim (.inspectAndBanishFromHand .defendingHero permission filter) =>
     .prim (.inspectAndBanishFromHand (.seated p) permission filter)
   | .prim (.banishedCardEffect (.matchDeckTopInHand .defendingHero)) =>
@@ -7376,7 +7378,11 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
       | _ => false
     if count == 0 then [] else
       [.run p source false [] [.prim (.dealDamage .arcane (.seated target) (.const (Int.ofNat count)))]]
-  let shuffle := if search.all (·.shuffleAfter) then [.chanceShuffle deck] else []
+  let shuffle := if search.all (·.shuffleAfter) then
+    [.chanceShuffle (.player ((search.bind (·.shuffleDeckOwner)).getD p) .deck)] else []
+  let searchNames := (search.bind (·.banishNameChoice)).toList.map fun (source, owner, count) =>
+    let names := (selected.head?.bind entered.characteristics).map DerivedChars.allNames |>.getD []
+    Frame.run p source false [] [.prim (.privateCardMove (.searchForChosenBanishNames owner count names))]
   let topOrder : List Frame := match search with
     | some choice =>
       if choice.reorderTop then
@@ -7592,7 +7598,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     chargedThisTurn := List.replicate charged.length p ++ entered.chargedThisTurn
     pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ inspectedOrder ++ bottomSelection ++ draw ++ arsenalReward ++ token ++ soulReward ++
       afterBanish ++ decomposition ++ pairDamage ++ recoveryReward ++ crankEntry ++
-      view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ pitch ++
+      view ++ searchNames ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ pitch ++
       graveyardPitch ++ graveyardPower ++ delayedArsenal ++ nextHeldChoice ++ rest
     activeEffects := defenseEffects ++ permissions ++ bonuses ++ banishedAttackEffects ++ inspectedDefense
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length + inspectedDefense.length }
