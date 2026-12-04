@@ -874,8 +874,9 @@ private theorem finishBanishPlayPayment_preserves {s : GameState} (hwf : s.WF) (
     · obtain ⟨hwf1, hok1, hperm, hcfg, hr⟩ := hinv
       have hPaid : StepPreserves s paid :=
         ⟨hwf1, hok1, GameState.RollbackOk.preserve hrb hcfg hr hperm, hperm, hcfg⟩
+      let handOrder := if payment.source == .hand then some (s, selected.reverse) else none
       let recorded := recordBanishPayment paid p payment.layer events
-        (!s.handBanishAlternativeForPlay payment.layer) payment.scrap
+        (!s.handBanishAlternativeForPlay payment.layer) payment.scrap handOrder
       let marked := markScrapPayments payment.scrap p events
       have hRecorded : StepPreserves paid recorded :=
         sameBoard_preserves hPaid.wf hPaid.ownerOk hPaid.rollbackOk rfl rfl rfl rfl rfl

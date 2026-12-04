@@ -6784,6 +6784,11 @@ def cardSelectionPayment? (s : GameState) (p : PlayerId) (layer : ObjId) (fromAr
     some (powerRevealPaymentFrame? s p layer fromArsenal modeIndex filter minimum)
   else if s.handBanishAlternativeForPlay layer then
     some (banishPaymentFrame? s p ⟨layer, fromArsenal, modeIndex, 1, (s.zone (.player p .hand)).length, .hand, false⟩)
+  else if (s.cardDefOf? layer).any (fun card => card.front.playEffect.any fun effect =>
+      effect.extraCosts == [{ cost := .banishEntireHand }]) then
+    let count := (s.zone (.player p .hand)).length
+    if count == 0 then none else
+      some (banishPaymentFrame? s p ⟨layer, fromArsenal, modeIndex, count, count, .hand, false⟩)
   else if let some (filter, _) := (s.cardDefOf? layer).bind matchingHandBanishPlayCost? then
     let count := (matchingHandBanishChoices s p filter).length
     if count == 0 then none else
@@ -6840,12 +6845,24 @@ def reserveActivationCostCards (s : GameState) (p : PlayerId) (layer : ObjId) (c
     layerMeta := s.layerMeta.insert layer.n { info with activationCostCards := selected.reverse }
     pending := .playPayCost p layer false none cost :: rest }
 
+/-- Observe a batch in payment order so a later card can see earlier banishments. -/
+def handBanishPaymentFaces (s : GameState) (p : PlayerId) : List ObjId → List (ObjId × CardFace)
+  | [] => []
+  | id :: rest =>
+    match banishOne s id false (some p) with
+    | none => handBanishPaymentFaces s p rest
+    | some (moved, banishedId, _) =>
+      ((s.objectFaceWithLivePower? id).map (banishedId, ·)).toList ++ handBanishPaymentFaces moved p rest
+
 /-- Record the public face of each card actually banished to pay this layer's cost. -/
 def recordBanishPayment (s : GameState) (p : PlayerId) (layerId : ObjId) (events : List Event)
-    (additional : Bool := true) (scrap : Bool := false) : GameState :=
-  let banished := events.filterMap fun
-    | .banished _ id false _ => (s.objectFace? id).map (id, ·)
-    | _ => none
+    (additional : Bool := true) (scrap : Bool := false) (handOrder : Option (GameState × List ObjId) := none) : GameState :=
+  let banished : List (ObjId × CardFace) := match handOrder with
+    | some (before, order) => handBanishPaymentFaces before p order
+    | none =>
+      events.filterMap fun
+        | Event.banished _ id false _ => (s.objectFace? id).map (id, ·)
+        | _ => none
   let info := s.layerMeta.getD layerId.n { controller := p }
   let paidExtra := additional && (!scrap || !banished.isEmpty)
   let recorded := { info with
@@ -6876,8 +6893,9 @@ def finishBanishPlayPayment (s : GameState) (p : PlayerId) (payment : BanishPlay
     let (paid, events) := banishManyObjs s p false selected.reverse
     let count := events.countP fun | .banished _ _ _ _ => true | _ => false
     if count != selected.length || !payment.accepts count then (rollbackPlay s rest, []) else
+      let handOrder := if payment.source == .hand then some (s, selected.reverse) else none
       let recorded := recordBanishPayment paid p payment.layer events
-        (!s.handBanishAlternativeForPlay payment.layer) payment.scrap
+        (!s.handBanishAlternativeForPlay payment.layer) payment.scrap handOrder
       let marked := markScrapPayments payment.scrap p events
       let queued := queueRuleEventTriggers recorded marked (before := some s)
       (finishPaidPlay queued p payment.layer payment.fromArsenal payment.modeIndex rest, marked)
