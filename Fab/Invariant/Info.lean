@@ -1122,7 +1122,8 @@ theorem HiddenEquiv.linkHasKeyword_eq_of_ne_goAgain {p : PlayerId} {s1 s2 : Game
   have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
   have hlive : liveAttackGrantedKeywords s1 link = liveAttackGrantedKeywords s2 link := by
     simp only [liveAttackGrantedKeywords, liveAttackEffectApplies, attackSubtypeOrdinalApplies,
-      h.activeEffects, hchars, h.visibleZones .combatChain rfl] <;> rfl
+      liveAttackController, liveAttackMatchesFilter, h.activeEffects, hchars,
+      h.visibleZones .combatChain rfl] <;> rfl
   have hfirst : firstAttackPhantasmSuppressed s1 link = firstAttackPhantasmSuppressed s2 link := by
     have hfaces : s1.objectFace? = s2.objectFace? := funext fun source => (h.cardDef_face source).2
     simp only [firstAttackPhantasmSuppressed, h.arenaContents_eq, GameState.obj?, h.objects, hchars, hfaces]
