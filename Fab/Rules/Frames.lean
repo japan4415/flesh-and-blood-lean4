@@ -911,7 +911,8 @@ def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List Obj
 
 /-- Recognize a public card target that is bound directly as an object reference. -/
 def isPublicCardTarget : TargetKind → Bool
-  | .combatCard | .attackingOrDefendingCard | .stackCard | .cardDefendingAttack _ | .attackOnChainOrQueue | .anyEquipment
+  | .combatCard | .attackingOrDefendingCard | .stackCard | .stackCardCostBelowControlled _
+  | .cardDefendingAttack _ | .attackOnChainOrQueue | .anyEquipment
   | .activeAttackingCard | .attackAboveBasePower
   | .cardInZone .controller .graveyard | .cardInZone .opposingHero .graveyard
   | .cardInZone .controller .arsenal
@@ -927,6 +928,11 @@ def publicCardTargetChoices (s : GameState) (p : PlayerId) (spec : TargetSpec) :
     some ((s.zone .stack ++ s.zone .combatChain).filter (matchesAttackOnChainOrQueue s · spec.filter))
   else if spec.kind == .attackAboveBasePower then
     some ((attacksAboveBasePower s).filter (matchesAttackOnChainOrQueue s · spec.filter))
+  else if let .stackCardCostBelowControlled permanents := spec.kind then
+    let count := (permanentDestructionChoices s p permanents).length
+    some ((s.zone .stack).filter fun id =>
+      matchesPublicCombatCard s spec.filter id (announced := true) &&
+      (s.characteristics id).any (fun face => face.baseCost.any (·.resources < count)))
   else if spec.kind == .cardInZone .controller .graveyard then
     some ((s.zone (.player p .graveyard)).filter (matchesPublicCombatCard s spec.filter ·))
   else if spec.kind == .cardInZone .opposingHero .graveyard then
@@ -2290,6 +2296,9 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
           else if targets.any (·.kind == .stackCard) then
             let owner := (selected.bind s.obj?).map (·.owner)
             (owner.bind bound.bindHeroTarget).getD bound
+          else if targets.any (fun spec => match spec.kind with | .stackCardCostBelowControlled _ => true | _ => false) then
+            let controller := ((s.obj? target).map (·.controller)).or info.playStackTargetController
+            (controller.bind bound.bindHeroTarget).getD bound
           else bound
       else if !valid then .nop
       else
@@ -5840,6 +5849,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       weaponTarget := (s.layerMeta.get? layerId.n).bind (·.weaponTarget)
       playObjectTarget := (s.layerMeta.get? layerId.n).bind (·.playObjectTarget)
       secondPlayObjectTarget := (s.layerMeta.get? layerId.n).bind (·.secondPlayObjectTarget)
+      playStackTargetController := (s.layerMeta.get? layerId.n).bind (·.playStackTargetController)
       playGraveyardTargets := ((s.layerMeta.get? layerId.n).map (·.playGraveyardTargets)).getD []
       playLivingTargets := ((s.layerMeta.get? layerId.n).map (·.playLivingTargets)).getD []
       playControlledTargets := ((s.layerMeta.get? layerId.n).map (·.playControlledTargets)).getD []
@@ -8845,7 +8855,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let event := match spec.map (·.kind) with
         | some .attackOnChainOrQueue | some .attackAboveBasePower => Event.targetedAttack layerId id
         | some (.cardDefendingAttack _) => Event.targetedDefendingCard layerId id
-        | some .combatCard | some .attackingOrDefendingCard => Event.targetedCombatCard layerId id
+        | some .combatCard | some .attackingOrDefendingCard | some (.stackCardCostBelowControlled _) =>
+          Event.targetedCombatCard layerId id
         | some (.cardInZone .controller .graveyard)
         | some (.cardInZone .opposingHero .graveyard) => Event.targetedGraveyardCard layerId id
         | some (.cardInZone .controller .arsenal) => Event.targetedArsenalCard layerId id
@@ -8878,7 +8889,11 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           { info with playLivingTargets := info.playLivingTargets ++ [id] }
         else if publicPair.isSome && info.playObjectTarget.isSome then
           { info with secondPlayObjectTarget := some id }
-        else { info with playObjectTarget := some id }
+        else
+          let controller := match spec.map (·.kind) with
+            | some (.stackCardCostBelowControlled _) => (s.obj? id).map (·.controller)
+            | _ => none
+          { info with playObjectTarget := some id, playStackTargetController := controller }
       some ({ s with
         layerMeta := s.layerMeta.insert layerId.n selected
         pending := next :: rest }, [event])
