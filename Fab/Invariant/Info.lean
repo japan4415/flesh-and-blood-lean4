@@ -621,7 +621,8 @@ private theorem HiddenEquiv.propertyStaticFace_eq {p : PlayerId} {s1 s2 : GameSt
       h.controlsNamedArenaObject_eq, h.paidPlayPitches, h.combat, h.banishedSixPowerThisTurn] <;> rfl
   funext obj face id
   unfold GameState.propertyStaticFace
-  rw [h.activeEffects, hvalues]
+  simp only [GameState.hasActionPhaseEffect, h.phase, h.active, h.activeEffects,
+    h.visibleZones (.player obj.owner .hero) rfl, hvalues]
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `cardDefOf?` and `objectFace?`. -/
 theorem HiddenEquiv.cardDef_face {p : PlayerId} {s1 s2 : GameState} (h : HiddenEquiv p s1 s2)

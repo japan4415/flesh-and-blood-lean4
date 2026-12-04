@@ -696,8 +696,6 @@ def permittedPowerDelta (gainForbidden : Bool) (amount : Int) : Int :=
 /-- Whether `e` currently applies to `(c, oid)`. -/
 def ContinuousEffect.appliesTo (e : ContinuousEffect) (c : DerivedChars) (oid : ObjId) : Bool :=
   match e.op, e.target with
-  | .loseAllAbilities, .player player =>
-    e.duration == .thisActionPhase && c.controller == player && c.types.contains .hero
   | .cantGainAttackActionPower, .player player =>
     c.controller == player && c.types.contains .action && c.subtypes.contains .attack
   | _, _ => e.target.matches c oid
