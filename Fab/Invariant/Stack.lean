@@ -304,7 +304,7 @@ theorem resolveStack_lifo {s : GameState} {topId : ObjId} {below : List ObjId}
       (info.triggerModalBeneficiary.getD info.controller, resolvingSource s topId)
     ∃ eff continuation,
       microStep s = some ({ s with
-        layerMeta := if meldedLivingTargetsInvalid s topId info then
+        layerMeta := if meldedTargetsInvalid s topId info then
           s.layerMeta.insert topId.n { info with meldRightResolved := true } else s.layerMeta
         pending := .run controller source info.fromArsenal [] (eff :: continuation) ::
           .finishResolve topId :: rest }, []) := by
