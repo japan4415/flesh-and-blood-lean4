@@ -44,7 +44,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr â
   | .allGraveyardsCountPlus _ _ | .controlledPermanentCountPlus _ _
   | .cardsPlayedWithSupertypeThisTurn _ => true
   | .subtractBanishedWithKeyword _ _ => true
-  | .halfRoundDown v | .subtractBound _ v | .sourceArcaneDamageSince v => env.contains v
+  | .halfRoundDown v | .subtractBound _ v | .sourceArcaneDamageSince v _ => env.contains v
   | .sourceArcaneHeroHits previous => previous.all env.contains
   | .soulCount p => p.wfBool numSlots
   | .banishedCount p | .arcaneDamageDealtTo p | .lifeGainedThisTurn p | .nonAttackCardsPlayedThisTurn p

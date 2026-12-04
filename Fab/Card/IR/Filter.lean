@@ -485,7 +485,7 @@ inductive NumExpr where
   /-- Resolved arcane damage dealt by the current effect source this turn. -/
   | sourceArcaneDamage
   /-- Actual arcane damage dealt by this source since the bound total. -/
-  | sourceArcaneDamageSince (previous : VarId)
+  | sourceArcaneDamageSince (previous : VarId) (maximum : Option Nat := none)
   /-- Positive arcane damage events this source dealt to heroes, optionally since a bound count. -/
   | sourceArcaneHeroHits (previous : Option VarId := none)
   /-- Amount of life the indicated player has gained during the current turn. -/

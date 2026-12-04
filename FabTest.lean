@@ -818,3 +818,4 @@ import FabTest.SnapFingers
 import FabTest.AnaphylacticShock
 import FabTest.MiragingMetamorph
 import FabTest.LionclawMaul
+import FabTest.GauntletOfSwordAndSorcery

@@ -2067,6 +2067,8 @@ def bindLivingCardTargets (targets : List (Option ObjId × Option PlayerId)) : E
     some (.prim (.putGraveyardCardOnDeck .controller filter bottom mayDecline bonus limit reveal))
   | .grant .self_ (.grantKeyword keyword) duration =>
     some (.grant .self_ (.grantKeyword keyword) duration)
+  | .grant .self_ (.addPower amount) duration =>
+    some (.grant .self_ (.addPower amount) duration)
   | .prim (.amp .controller amount) => some (.prim (.amp .controller amount))
   | .prim (.createToken .controller token amount counters) =>
     some (.prim (.createToken .controller token amount counters))

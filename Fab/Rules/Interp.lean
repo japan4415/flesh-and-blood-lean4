@@ -264,8 +264,9 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     Int.ofNat (s.arcaneDamageThisTurn.foldl (fun total hit =>
       if hit.controller == ctrl then total + hit.amount else total) 0)
   | .sourceArcaneDamage => Int.ofNat ((source.map s.arcaneDamageFrom).getD 0)
-  | .sourceArcaneDamageSince previous =>
-    Int.ofNat ((source.map s.arcaneDamageFrom).getD 0) - lookupVar env previous
+  | .sourceArcaneDamageSince previous maximum =>
+    let amount := Int.ofNat ((source.map s.arcaneDamageFrom).getD 0) - lookupVar env previous
+    (maximum.map (fun cap => min amount (Int.ofNat cap))).getD amount
   | .sourceArcaneHeroHits previous =>
     let hits := s.arcaneDamageThisTurn.countP fun hit =>
       source == some hit.source && hit.controller == ctrl && hit.permanentTarget.isNone && 0 < hit.amount
