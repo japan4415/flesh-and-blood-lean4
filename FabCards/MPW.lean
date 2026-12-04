@@ -694,8 +694,15 @@ def MPW_007 : CardDef :=
         weaponAttackPowerIfWagered := 1,
         body := .prim .weaponAttack } ] with status := .full }
 
+/-- Heart of Bladehold lets its hero waive base resources for the turn's second sword attack. -/
+def MPW_018 : CardDef :=
+  { WTR.draftCard MPW_018_meta [
+      .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none true {
+        body := .grant (.player .controller) (.waiveWeaponAttackBaseResources 2 .sword) .thisTurn } ] with
+    status := .full }
+
 /-- Implemented Mastery Pack Warrior card rules. -/
-def overrides : List CardDef := [MPW_007, MPW_027_R, MPW_066_B, MPW_075_B, DDD_011_Y, MPW_034_R, MPW_037_Y, MPW_038_B, DDD_005, MPW_005, MPW_068_R,
+def overrides : List CardDef := [MPW_018, MPW_007, MPW_027_R, MPW_066_B, MPW_075_B, DDD_011_Y, MPW_034_R, MPW_037_Y, MPW_038_B, DDD_005, MPW_005, MPW_068_R,
   MPW_013, MPW_046_B, MPW_047_B, MPW_144_R,
   MPW_009, MPW_063_Y,
   MPW_036_B,

@@ -1371,6 +1371,16 @@ def preparedAttackActivationResources (s : GameState) (p : PlayerId) (source : O
       | _ => total
     else total) base).toNat
 
+/-- Whether a live grant lets this player waive base resources for the next attack with this weapon. -/
+def mayWaiveWeaponAttackBaseResources (s : GameState) (p : PlayerId) (weapon : ObjId) : Bool :=
+  s.activeEffects.any fun effect =>
+    match effect.target, effect.op with
+    | .player player, .waiveWeaponAttackBaseResources ordinal subtype =>
+      player == p && !effect.waitsForNextTurn &&
+        (s.characteristics weapon).any (·.subtypes.contains subtype) &&
+        s.weaponAttacksThisTurn.countP (fun (attacker, subtypes) => attacker == p && subtypes.contains subtype) + 1 == ordinal
+    | _, _ => false
+
 /-- Apply the ongoing and next-attack modifiers before flooring the payment at zero (CR 5.2.2b). -/
 def nextWeaponAttackResourceCost (s : GameState) (p : PlayerId) (weapon : ObjId) (base : Nat) : Nat :=
   let face := attackActivationFace? s weapon
@@ -8457,7 +8467,9 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
                   layerMeta := layers
                   playRollback := some snap
                   pending := attackRecipientFrames s1 p proxyId
-                    (permanentResourcePaymentFrame p proxyId false none cost (costFor 0) none alternatives) rest' },
+                    (if mayWaiveWeaponAttackBaseResources s p wid then
+                      .chooseOptionalPlayCost p proxyId false none cost (.waiveWeaponBaseResources (costFor 0) alternatives)
+                    else permanentResourcePaymentFrame p proxyId false none cost (costFor 0) none alternatives) rest' },
               [])
     else
       none
@@ -8656,6 +8668,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         | .boost _ | .charge | .revealFromHand _ | .revealHandPower _ _ | .fusion _ | .discardFromHand _ | .banishFromHand _
         | .putHandCardOnDeckTop | .destroyPermanents _ _ => cost
         | .handCardInsteadOfResources adjusted | .banishHandInsteadOfResources adjusted | .runeGate adjusted
+        | .waiveWeaponBaseResources adjusted _
         | .permanentsInsteadOfResources adjusted _ _ _ _ | .waiveBanishedResources adjusted
         | .discardInsteadOfResources adjusted _ | .countersInsteadOfResources adjusted _ _ _ =>
           if accept then adjusted else cost
@@ -8670,7 +8683,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           { info with optionalDiscardCost := if accept then some filter else none }
         | .banishFromHand filter => { info with optionalBanishCost := if accept then some filter else none }
         | .putHandCardOnDeckTop => { info with payTopDeckAdditionalCost := accept }
-        | .destroyPermanents _ _ => info
+        | .destroyPermanents _ _ | .waiveWeaponBaseResources _ _ => info
         | .fusion requirement => { info with fusionRequirement := if accept then some requirement else none }
         | .handCardInsteadOfResources _ => { info with payHandCardInsteadOfResources := accept }
         | .banishHandInsteadOfResources _ => { info with payHandBanishInsteadOfResources := accept }
@@ -8697,6 +8710,9 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
             let donors := (counterGatherChoices recorded p layerId kind filter).map Prod.fst
             .choosePermanentCost p layerId fromArsenal modeIdx total count donors []
           else .playPayCost p layerId fromArsenal modeIdx total
+        | .waiveWeaponBaseResources adjusted alternatives =>
+          if accept then .playPayCost p layerId fromArsenal modeIdx adjusted
+          else permanentResourcePaymentFrame p layerId fromArsenal modeIdx cost adjusted none alternatives
         | .permanentsInsteadOfResources adjusted filter count remaining discardAlternative =>
           if accept then
             .choosePermanentCost p layerId fromArsenal modeIdx total count

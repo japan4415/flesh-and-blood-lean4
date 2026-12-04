@@ -13313,6 +13313,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .setBaseIntellect value => some (.setBaseIntellect (evalNumExpr s ctrl env value (some src)))
       | .additionalWeaponAttack => some .allowWeaponAttack
       | .allowSecondWeaponAttack => some .allowSecondWeaponAttack
+      | .waiveWeaponAttackBaseResources ordinal subtype => some (.waiveWeaponAttackBaseResources ordinal subtype)
       | .extraBowInstantActivation => some .extraBowInstantActivation
       | .extraBowActivations count => some (.extraBowActivations count)
       | .cantCreateDiseaseTokens => some .cantCreateDiseaseTokens
@@ -13526,6 +13527,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .discountPlayAttackingInfectedHero _ _
         | .player player, .discountNextAttackTargetingHeroName _ _
         | .player player, .onlyPlayFromArsenal | .player player, .onlyPlayWithSupertype _
+        | .player player, .waiveWeaponAttackBaseResources _ _
         | .player player, .forbidOpponentWeaponAttacks
         | .player player, .cantPlayGraveyardNamedDefenseReaction => .player (evalPlayerRef s ctrl player)
         | .obj ref, .denyArcaneDamageIncreases =>

@@ -2976,6 +2976,8 @@ inductive ContinuousMod where
   | endPhaseDamageFromControlledPermanents (filter : CardFilter) (amount : Nat)
   /-- The affected weapon may be used twice during the turn. -/
   | allowSecondWeaponAttack
+  /-- Offer to waive the base resources of the specified weapon attack ordinal this turn. -/
+  | waiveWeaponAttackBaseResources (ordinal : Nat) (subtype : Subtype)
   /-- Matching auras are weapons in this source's controller's action phase. -/
   | aurasAsWeapons (power : Int) (resourceCost : Nat) (goAgain : Bool) (always : Bool := false)
   /-- Controlled auras with Ward are weapons during the controller’s turn, with power equal to Ward. -/
