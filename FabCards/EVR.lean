@@ -985,9 +985,20 @@ def EVR_168_Y : CardDef := { pickACard EVR_168_Y_meta 3 with status := .full }
 /-- Pick a Card, Any Card, blue. -/
 def EVR_169_B : CardDef := { pickACard EVR_169_B_meta 2 with status := .full }
 
+/-- Nerves of Steel restores chest armor and protects equipment defending small attacks. -/
+def EVR_023_B : CardDef :=
+  let chest : CardFilter := { types := [.equipment], subtypes := [.chest] }
+  { WTR.draftCard EVR_023_B_meta [
+      .triggered .onEnterArena false none none {
+        body := .prim (.choosePermanentCounterRemoval .controller .minusOneDefense chest (optional := false)) },
+      .static_ none .self_ (.suppressEquipmentWearAtAttackPower 2),
+      .triggered .onControllerDamaged false none none { body := .prim (.destroy .self_) } ]
+    with status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
+  EVR_023_B,
   EVR_167_R, EVR_168_Y, EVR_169_B,
   EVR_142_B, EVR_143_B,
   EVR_033_R, EVR_034_Y, EVR_035_B,

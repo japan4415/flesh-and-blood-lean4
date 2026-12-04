@@ -2427,6 +2427,8 @@ inductive ContinuousMod where
   | modifyOpposingCombatPower (filter : CardFilter) (delta : Int)
   /-- Static defense bonus that applies only while the affected card is defending (CR 7.3). -/
   | addDefenseWhileDefending (delta : Int)
+  /-- Controlled equipment skips Temper and Battleworn for attacks at or below this power. -/
+  | suppressEquipmentWearAtAttackPower (maximum : Nat)
   /-- Add defense while defending for each token of this name controlled by the source's controller. -/
   | addDefensePerControlledTokenWhileDefending (name : String)
   /-- Give this permanent a Spellvoid ability with a value determined from the current state. -/

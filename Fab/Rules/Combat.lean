@@ -1303,10 +1303,29 @@ def canAttackWithWeapon (s : GameState) (p : PlayerId) (weaponId : ObjId) : Bool
       (uses < permitted || s.activeEffects.any (fun effect => effect.allowsWeaponAttack p weaponId))
   | none => false
 
-/-- The currently effective keywords that govern an equipment card's wear. -/
+/-- Whether an active aura suppresses equipment wear for a low-power attack it defended. -/
+def equipmentWearSuppressed (s : GameState) (id : ObjId) (controller : PlayerId) : Bool :=
+  let links := (s.combat.map (·.links)).getD []
+  let installed := ((installedArenaZones s).flatMap s.zone) ++ installedAurasOnChain s
+  installed.any fun source =>
+    (s.obj? source).any (!·.faceDown) &&
+      (s.characteristics source).any (fun chars => chars.controller == controller && !chars.abilitiesLost) &&
+      (s.objectFace? source).any (fun face => face.abilities.any fun
+        | .static_ none .self_ (.suppressEquipmentWearAtAttackPower maximum) =>
+          links.any fun link => link.defending.contains id &&
+            link.closingPower.any (fun power => decide (power ≤ maximum))
+        | _ => false)
+
+/-- The effective keywords that apply to an equipment card when the chain closes. -/
 @[irreducible] def equipmentWearKeywords (s : GameState) (id : ObjId) (fallback : List KeywordInst) :
     List KeywordInst :=
-  ((s.characteristics id).map (·.keywords)).getD fallback
+  match s.characteristics id with
+  | none => fallback
+  | some chars =>
+    if (chars.keywords.contains .battleworn || chars.keywords.contains .temper) &&
+        equipmentWearSuppressed s id chars.controller then
+      chars.keywords.filter (fun keyword => keyword != .battleworn && keyword != .temper)
+    else chars.keywords
 
 /-- Return an Arena equipment card `id` from `Zone.combatChain` during Close Step (CR 7.7),
 applying Battleworn (CR 8.3.2), Blade Break (CR 8.3.3), Temper (CR 8.3.10), or Guardwell
@@ -1589,11 +1608,16 @@ def combatCloseOrder (s : GameState) : List ObjId :=
     (s.cardDefOf? id).any CardDef.isEquipment
   equipment ++ others
 
+/-- Snapshot link power before equipment starts leaving the combat chain. -/
+def snapshotClosingAttackPower (s : GameState) : GameState :=
+  { s with combat := s.combat.map fun chain => { chain with links := chain.links.map fun link =>
+      { link with closingPower := some (linkAttackPower s link) } } }
+
 /-- Complete Close Step (CR 7.7): wear/return equipment and weapons, send non-equipment cards to
 owner's graveyard, remove attack-proxies, expire chain-scoped continuous effects, and clear
 `s.combat := none`. -/
 def closeCombatChainStep (s : GameState) : GameState × List Event :=
-  let (s1, es) := closeChainList s (combatCloseOrder s)
+  let (s1, es) := closeChainList (snapshotClosingAttackPower s) (combatCloseOrder s)
   let s2 := (s1.expireEffects .thisChainLink).expireEffects .thisCombatChain
   ({ s2 with
     combat := none
@@ -1777,8 +1801,10 @@ theorem closeCombatChainStep_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) 
     (closeCombatChainStep s).1.config = s.config ∧
     (closeCombatChainStep s).1.playRollback = s.playRollback := by
   unfold closeCombatChainStep
-  have hinv := closeChainList_inv (combatCloseOrder s) hwf hok
-  cases hcl : closeChainList s (combatCloseOrder s) with
+  have hclosing : (snapshotClosingAttackPower s).WF := GameState.WF.congr hwf rfl rfl rfl rfl
+  have howner : (snapshotClosingAttackPower s).OwnerOk := GameState.OwnerOk.congr hok rfl rfl
+  have hinv := closeChainList_inv (combatCloseOrder s) hclosing howner
+  cases hcl : closeChainList (snapshotClosingAttackPower s) (combatCloseOrder s) with
   | mk s1 es =>
     rw [hcl] at hinv
     obtain ⟨hwf1, hok1, hp1, hc1, hr1⟩ := hinv

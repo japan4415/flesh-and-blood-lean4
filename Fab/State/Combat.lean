@@ -86,6 +86,8 @@ def AttackTarget.permanent? : AttackTarget → Option ObjId
 structure ChainLink where
   /-- One-based link ordinal within this combat chain. -/
   linkId : LinkId
+  /-- Attack power captured as the chain starts closing, before defenses leave. -/
+  closingPower : Option Nat := none
   /-- One-based attack ordinal for the attacking player within the turn. -/
   turnAttackOrdinal : Nat := 0
   /-- Subtypes of this player's earlier attacks, captured only for an actual attack declaration. -/

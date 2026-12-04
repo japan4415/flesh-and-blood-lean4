@@ -700,6 +700,7 @@ import FabTest.ChorusOfIronsong
 import FabTest.HyperScrapper
 import FabTest.SigilOfTheMuse
 import FabTest.HackToReality
+import FabTest.NervesOfSteel
 
 /-!
 # FabTest
