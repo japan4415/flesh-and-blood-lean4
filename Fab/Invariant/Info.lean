@@ -916,7 +916,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         h.lessGoldThanOpponent_eq,
         hcontrolled, hnamed, h.controlledChainLinkCount_eq, h.publicBanishedSupertypeCount_eq,
         h.additionalCostPaidForCard, hinfected, h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat,
-        h.nonAttackActionsThisTurn, h.banishedSixPowerThisTurn, h.banishedCardSupertypesThisTurn, h.discardedSixPowerThisTurn, h.itemsDestroyedThisTurn,
+        h.nonAttackActionsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.itemsDestroyedThisTurn,
         h.attackRecipientsThisTurn, h.discardedCardForPlay, h.chargedThisTurn, h.transcendedThisTurn,
         h.supertypesPlayedThisTurn,
         h.boostsThisTurn, h.objectsCreatedThisTurn, h.tokensControlledThisTurn, h.playedCardFromBanished, h.chargedColorForCard,
