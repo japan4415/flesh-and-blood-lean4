@@ -792,9 +792,23 @@ def graveyardPlayCandidates (s : GameState) (p : PlayerId) : List ObjId :=
 def deckTopInstantPlay? (s : GameState) (p : PlayerId) : Option (ObjId × DeckTopPlayGrant) :=
   (visibleDeckTopId? s p).bind fun id => (deckTopPlayGrant? s p id).map (id, ·)
 
+/-- Own or annexed arsenal cards the acting player can announce, with their original zone owners. -/
+def arsenalPlayOrigins (s : GameState) (p : PlayerId) : List (PlayerId × ObjId) :=
+  let claims := s.activeEffects.filterMap fun effect =>
+    match effect.target, effect.op with
+    | .player owner, .annexFaceUpArsenal =>
+      if effect.waitsForNextTurn then none else some (effect.controller, owner)
+    | _, _ => none
+  let locked := claims.any (fun (controller, owner) => owner == p && controller != p)
+  let own := (s.zone (.player p .arsenal)).filter fun id =>
+    !locked || !(s.faceUpArsenalContents p).contains id
+  let foreign := (claims.filterMap fun (controller, owner) =>
+    if controller == p && owner != p then some owner else none).eraseDups
+  own.map (p, ·) ++ foreign.flatMap fun owner => (s.faceUpArsenalContents owner).map (owner, ·)
+
 /-- Card IDs that might supply plays during priority (CR 5.1.1a). -/
 def playCardCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
-  s.zone (.player p .hand) ++ s.zone (.player p .arsenal) ++ banishedPlayCandidates s p ++
+  s.zone (.player p .hand) ++ (arsenalPlayOrigins s p).map Prod.snd ++ banishedPlayCandidates s p ++
     graveyardPlayCandidates s p ++ ((deckTopInstantPlay? s p).map Prod.fst).toList
 
 /-- Whether an active permission waives the printed resource cost of this banished card. -/
@@ -840,7 +854,11 @@ def banishedPlayGroups (s : GameState) (p : PlayerId) (id : ObjId) : List ObjId 
         some effect.source
       else none
     | _ => none
-  (granted ++ live).eraseDups
+  let bloodDebt := if isFaceUpBloodDebt s id && (s.faceUpBanishedContents p).contains id &&
+      s.heroHasStaticModifier p .playOneBloodDebtFromBanishment then
+      (s.heroTargetObject? p).toList.filter (!s.usedBanishedPlaySources.contains ·)
+    else []
+  (granted ++ live ++ bloodDebt).eraseDups
 
 /-- A face-up banished card needs an applicable origin permission (CR 5.1.1a). -/
 def hasBanishedPlayPermission (s : GameState) (p : PlayerId) (id : ObjId)
@@ -1385,11 +1403,13 @@ def opposingInstantsProhibited (s : GameState) (p : PlayerId) : Bool :=
 def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool := false)
     (mode : MeldMode := .left) : Bool :=
   let fromHand := id ∈ s.zone (.player p .hand)
-  let fromArsenal := id ∈ s.zone (.player p .arsenal)
+  let arsenal := (arsenalPlayOrigins s p).find? (·.2 == id)
+  let fromArsenal := arsenal.isSome
   let fromGraveyard := (s.zone (.player p .graveyard)).contains id &&
     (graveyardPlayCandidates s p).contains id
   let fromDeck := asInstant && (deckTopInstantPlay? s p).any (·.1 == id)
-  if !opposingAnnouncementsProhibited s p && !ownedCardAnnouncementDenied s p id && !s.isFrozen id && !(fromArsenal && !(s.arsenalCardFreezeSources p id).isEmpty) &&
+  if !opposingAnnouncementsProhibited s p && !ownedCardAnnouncementDenied s p id && !s.isFrozen id &&
+      !arsenal.any (fun (owner, _) => !(s.arsenalCardFreezeSources owner id).isEmpty) &&
       (fromHand || fromArsenal || canPlayFromBanished s p id || fromGraveyard || fromDeck) then
     match s.baseCardDefOf? id with
     | none => false
@@ -3450,6 +3470,31 @@ def banishedCardTriggers (s : GameState) (events : List Event) (event : Event) :
     (trigger == .onBanish || (fromHandOrDeck && trigger == .onBanishedFromHandOrDeck)) &&
       condition.all (evalCondition s owner id false)
 
+/-- The optional inventory ability triggers after a Blood Debt loss reaches its printed life total. -/
+def inventoryBloodDebtTriggers (s : GameState) (p : PlayerId) : List (PendingTrigger × Bool) :=
+  if s.result.isSome || s.losesOwnedBaseProperty p .printedAbilities then [] else
+    (s.zone (.player p .inventory)).flatMap fun source =>
+      let back := (s.baseCardDefOf? source).bind (·.back)
+      match back with
+      | some face =>
+        (matchingCardTriggers s source p false face.abilities fun trigger condition =>
+          match trigger with
+          | .onBloodDebtLifeThreshold life =>
+            s.lifeOf p == Int.ofNat life && condition.all (evalCondition s p source false)
+          | _ => false).map fun (trigger, limited) =>
+            ({ trigger with sourceLki := { trigger.sourceLki with name := face.name, names := face.names } }, limited)
+      | none => []
+
+/-- Bind a hero's concealment trigger to the exact object that entered their banishment. -/
+def heroBanishmentEntryTriggers (s : GameState) : Event → List (PendingTrigger × Bool)
+  | .moved _ id origin (.player player .banished) =>
+    if origin == .player player .banished then [] else
+    let printed := installedCardTriggers s player (· == .onCardInOwnBanishment)
+    printed.map fun (trigger, once) =>
+      let choice : PublicConcealChoice := { scope := .banished (.seated player) }
+      ({ trigger with effect := .prim (.concealPublicCards (.finish choice [id])) }, once)
+  | _ => []
+
 /-- Bind each installed source's choice to the exact card that publicly entered banishment. -/
 def chosenNameBanishTriggers (s : GameState) (event : Event) : List (PendingTrigger × Bool) :=
   match event with
@@ -3715,7 +3760,26 @@ def phantasmDefenses (s : GameState) (chain : CombatChain) : List (ObjId × ObjI
         else []
       | none => []
 
-/-- Queue newly satisfied combat conditions before the next priority window (CR 6.6.5c). -/
+/-- Queue an empty-soul state trigger only when an instance of that ability is not already waiting. -/
+def emptySoulTriggers (s : GameState) : List (PendingTrigger × Bool) :=
+  let isWaiting (source : ObjId) (index : Nat) :=
+    s.pendingTriggers.any (fun trigger => trigger.source == source && trigger.abilityIdx == index) ||
+      (s.zone .stack).any (fun layer =>
+        (s.obj? layer).any fun object =>
+          match object.kind with
+          | .layer origin _ abilityIndex true => origin == source && abilityIndex == index
+          | _ => false)
+  (activationArenaZones s).flatMap s.zone |>.eraseDups |>.flatMap fun source =>
+    if !(s.obj? source).any (fun card => !card.faceDown) then [] else
+      match s.characteristics source, s.objectFace? source with
+      | some chars, some face =>
+        if chars.abilitiesLost || !(s.zone (.player chars.controller .soul)).isEmpty then [] else
+          (matchingCardTriggers s source chars.controller false face.abilities fun event cond =>
+            event == .onOwnSoulEmpty && cond.all (evalCondition s chars.controller source false)).filter
+            fun (trigger, _) => !isWaiting source trigger.abilityIdx
+      | _, _ => []
+
+/-- Queue newly satisfied combat and arena conditions before the next priority window (CR 6.6.5c). -/
 def queueCombatStateTriggers (s : GameState) : GameState :=
   let active := (s.combat.map (mirageDefenders s)).getD []
   let previous := (s.combat.map (·.mirageDefenders)).getD []
@@ -3737,7 +3801,7 @@ def queueCombatStateTriggers (s : GameState) : GameState :=
       return ({ id := 0, source := attack, controller
                 sourceLki := captureLki s attack controller
                 effect := .prim (.phantasmOperation (.resolve attack defender)) }, false)
-  let queued := queueCardTriggers s (mirage ++ newlyDefended ++ phantasms)
+  let queued := queueCardTriggers s (mirage ++ newlyDefended ++ phantasms ++ emptySoulTriggers s)
   { s with
     combat := s.combat.map (fun chain =>
       { chain with
@@ -5074,6 +5138,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       palaceEventTriggers prior s events source ++
       delayedAuraDepartureTriggers prior s events ++ (events.flatMap fun event =>
     let standard := match event with
+    | .moved _ _ _ (.player _ .banished) => heroBanishmentEntryTriggers observed event
     | .discarded p id => discardEventTriggers observed p id (events.contains (.discardedAtRandom p id))
     | .becameDemiHero player hero _ =>
       let abilities := ((observed.objectFace? hero).map (·.abilities)).getD []
@@ -5142,6 +5207,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
           damageParticipantTriggers s (source.map Prod.fst) none
       else []
     | .lifeLost p amount => ownTurnLifeLossTriggers s p amount
+    | .bloodDebtLifeLost p => inventoryBloodDebtTriggers s p
     | .lifeGained p amount =>
       if amount > 0 && s.active == some p && s.result.isNone then
         installedCardTriggers s p (· == .onControllerGainsLifeDuringOwnTurn)
@@ -5870,6 +5936,20 @@ def finishLivingDamagePrevention (s : GameState) (p : PlayerId) (target : ObjId)
       finishCombatDamage queued id amount rest
     (finished, events)
 
+/-- Expire one-event shields if the remaining hero damage is lethal after prevention choices. -/
+def expireLethalDamageShields (damage : ReplacementState)
+    (effects : List ReplacementEffect) : ReplacementState :=
+  if damage.livingTarget.isSome then damage else
+  match damage.event with
+  | .damage target _ amount _ =>
+    let expired := effects.filterMap fun effect => match effect.action with
+      | .lethalDamageHeldCardShield _ life _ =>
+        if effect.controller == target && decide (0 < life ∧ life ≤ Int.ofNat amount) then
+          some effect.id else none
+      | _ => none
+    { damage with usedIds := expired ++ damage.usedIds }
+  | _ => damage
+
 /-- Finish a damage event's outcome stage, including its combat link when applicable (CR 6.4.10, 7.5). -/
 def finishArcaneDamage (s : GameState) (p : PlayerId) (effects : List ReplacementEffect)
     (damage : ReplacementState) (rest : List Frame) (attack : Option ObjId := none) : GameState × List Event :=
@@ -5926,6 +6006,16 @@ def continueDamagePrevention (s : GameState) (p : PlayerId) (effects : List Repl
       preventionRecipients := insertUnique hero damage.preventionRecipients
       availResources := (s.poolOf hero).totalEnergy }
     [.arcaneDamage hero (effects ++ fresh) (applyOneReplacement ready effect) .offer attack]
+  | .lethalDamageHeldCardShield name life candidates, .damage .. =>
+    let available := damage.availablePreventionPermanents candidates
+    match selected.head?, available with
+    | none, _ :: _ :: _ =>
+      [.chooseReplacement p .prevention (available.map (·.n)) false,
+        .arcaneDamage p effects damage (.selectPermanent effect []) attack]
+    | chosen, _ =>
+      let paid := (chosen.toList ++ available).find? available.contains
+      [resume (applyOneReplacement damage { effect with
+        action := .lethalDamageHeldCardShield name life paid.toList })]
   | .permanentPrevent candidates, .damage target kind amount tag =>
     let available := (damage.availablePreventionPermanents candidates).filter (!selected.contains ·)
     let needed := amount - selected.length
@@ -6001,7 +6091,7 @@ def advanceArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replaceme
     let prompt := Frame.chooseReplacement p .prevention (available.map (·.id)) (!available.any (·.isMandatory))
     let waiting := { s with pending := prompt :: .arcaneDamage p effects damage .readChoice attack :: rest }
     match publicChoices with
-    | [] => finishArcaneDamage s p effects damage rest attack
+    | [] => finishArcaneDamage s p effects (expireLethalDamageShields damage effects) rest attack
     | [e] =>
       if e.isMandatory && preventionResourceCost e == 0 then
         ({ s with pending := continueDamagePrevention s p effects damage e attack ++ rest }, [])
@@ -6009,7 +6099,7 @@ def advanceArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replaceme
     | _ => (waiting, [])
   | .readChoice =>
     match (s.chosenReplacements.getLast?.join).bind (fun id => effects.find? (·.id == id)) with
-    | none => finishArcaneDamage s p effects damage rest attack
+    | none => finishArcaneDamage s p effects (expireLethalDamageShields damage effects) rest attack
     | some choice =>
       let next := if choice.action == .variableArcaneBarrierPrevent then
         let amounts := List.range (potentialResourceEnergy s p + 1)
@@ -7316,6 +7406,8 @@ structure ActivationPlan where
   target : Option (TargetSpec × ObjId)
   /-- Declared graveyard targets and their independent eligibility filters. -/
   graveyardTargets : List (TargetSpec × ObjId)
+  /-- Number of differently named banished actions to declare before paying assets. -/
+  banishedActionTargetCount : Option Nat
   /-- Independent instructions left after losing the declared target. -/
   invalidTargetEffect : Option Effect
 
@@ -7690,6 +7782,27 @@ def generatedArenaAttackTrigger? : Effect → Option Subtype
     some subtype
   | _ => none
 
+/-- Face-up Action cards in this player's banishment and their distinct-name restrictions. -/
+def activationBanishedActionGroups (s : GameState) (p : PlayerId) :
+    List ObjId × List (List ObjId) :=
+  let cards := (s.faceUpBanishedContents p).filter fun id =>
+    (s.characteristics id).any (·.types.contains .action)
+  let names := cards.map fun id =>
+    let current := ((s.characteristics id).map DerivedChars.allNames).getD []
+    (id, (current.filter (!·.isEmpty)).map String.toLower)
+  let groups := (names.flatMap Prod.snd).eraseDups.map fun name =>
+    names.filterMap fun (id, ownNames) => if ownNames.contains name then some id else none
+  (cards, groups)
+
+/-- Randomly choose among the targeted cards still eligible to be played from banishment. -/
+def permitRandomBanishedAction (s : GameState) (p : PlayerId) (targets : List ObjId) : Effect :=
+  let valid := (activationBanishedActionGroups s p).1
+  let effects : List Effect := targets.filterMap fun id =>
+    if valid.contains id then
+      some (.prim (.permitBanishedAction (.declared id) .thisTurn false none))
+    else none
+  if effects.isEmpty then .nop else .randomOne (.ofList effects)
+
 /-- Bind and revalidate a non-attack stack layer's effect before it resolves. -/
 def nonAttackLayerEffect (s : GameState) (topId : ObjId) (info : LayerInfo)
     (invalidMeld : Bool) : Effect :=
@@ -7733,6 +7846,8 @@ def nonAttackLayerEffect (s : GameState) (topId : ObjId) (info : LayerInfo)
       let valid := livingTargetChoices s info.controller spec
       .prim (.arcaneDamageToMany (.livingObjects amount (chosen.filter valid.contains)))
     | _ => .nop
+  else if !info.activationBanishedActions.isEmpty then
+    permitRandomBanishedAction s info.controller info.activationBanishedActions
   else if !info.activationGraveyardTargets.isEmpty then
     activationGraveyardResolution s info.controller info.activationGraveyardTargets
   else
@@ -8125,7 +8240,7 @@ def activationRequiresCondition (required : Condition) : Condition → Bool
 def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat)
     (target : Option ObjId) (secondTarget : Option ObjId := none) : Option ActivationPlan := do
   if opposingAnnouncementsProhibited s p || ownedCardAnnouncementDenied s p source then none else
-  let origin ← ((.player p .hand :: .player p .banished :: .player p .graveyard :: .player p .arsenal :: activationArenaZones s).find?
+  let origin ← ((.player p .hand :: .player p .banished :: .player p .graveyard :: .player p .arsenal :: .player p .inventory :: activationArenaZones s).find?
     (fun z => (s.zone z).contains source))
   let fromHand := origin == .player p .hand
   let obj ← s.obj? source
@@ -8134,6 +8249,9 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let chars ← s.characteristics source
     let (ability, extraUse) ← (activationOptions s source)[index]?
     let .activated nativeSpeed once assets printedCosts condition goAgain effect := ability | none
+    let inventory := origin == .player p .inventory
+    if inventory != effect.activationInventoryBanishmentCost.isSome ||
+        !effect.activationInventoryBanishmentCost.all (fun minimum => minimum ≤ bloodDebtCount s p) then none else
     let mixed := mixedActivationFilter? printedCosts
     let mixedMaterial ← match mixed with
       | none => some none
@@ -8160,10 +8278,11 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         nativeExhausted && s.extraBowActivationsUsed.countP (fun (id, recorded, _) =>
           id == source && recorded == grant.id) < maximum
     let limit := if extraUse.isSome then none else nativeLimit
+    let fromFaceDownArsenal := condition.any (activationRequiresCondition .sourceInFaceDownArsenal)
     if (origin == .player p .banished) != condition.any (activationRequiresCondition .sourceInBanished) ||
         (origin == .player p .graveyard) != condition.any (activationRequiresCondition .sourceInGraveyard) ||
         (origin == .player p .arsenal) != (condition.any (activationRequiresCondition .sourceInFaceUpArsenal) ||
-          condition.any (activationRequiresCondition .sourceInFaceDownArsenal)) then none else
+          fromFaceDownArsenal) then none else
     let isTap (entry : ExtraCostSpec) : Bool := match entry.cost with
       | .tapSource | .tapHero | .setPermanentTapped .. => true
       | _ => false
@@ -8383,6 +8502,9 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
             else if usesCostTarget then none else target
           let (body, declared) ← activationResolution? s p effect object
           some (body, declared, [])
+    if !effect.activationDistinctBanishedActions.all (fun count =>
+        let (available, groups) := activationBanishedActionGroups s p
+        hasDistinctSelection groups count available) then none else
     let surchargeFromTarget ←
       if effect.activationResourcesPerTargetCost == 0 then some 0 else do
         let (_, target) ← declared
@@ -8403,12 +8525,12 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       taps, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
       discardHandCost, banishSoulCost, bottomHeldCardCost, subcard, turnEquipmentFaceUp, counterPayment, scheduleDestruction, destroyOnLink,
       effect.invalidActivationTargetEffect, linkDiscount + permanentDiscount, spendsAdditionalAttack,
-      graveyardColorCost, banishPermanent, mixedMaterial, discardDefenseVar, paysX, variableSoulCost))
+      graveyardColorCost, banishPermanent, mixedMaterial, discardDefenseVar, paysX, variableSoulCost, effect.activationDistinctBanishedActions, inventory))
   let (speed, tracksUsage, extraBowUse, cost, destroy, bottomSource, shuffleSource, banishArenaSource, removeCounters, arsenalCard,
     bottomCard, goAgain, body, declared, graveyard,
     taps, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
     discardHandCost, banishSoulCost, bottomHeldCardCost, subcard, turnEquipmentFaceUp, counterPayment, scheduleDestruction, destroyOnLink,
-    invalidTargetEffect, announcedDiscount, spendsAdditionalAttack, graveyardColorCost, banishPermanent, mixedMaterial, discardDefenseVar, paysX, variableSoulCost) := terms
+    invalidTargetEffect, announcedDiscount, spendsAdditionalAttack, graveyardColorCost, banishPermanent, mixedMaterial, discardDefenseVar, paysX, variableSoulCost, banishedActionTargetCount, concealBanishment) := terms
   let isAction := speed == .action
   let cost := { cost with resources := cost.resources + paymentResourceSurcharge s p }
   let cost := if isAction then
@@ -8428,7 +8550,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     else canPitchForCost s p cost reserved
   if cost.actionPoints ≤ pool.actionPoints && (pool.canPay cost || canPitch) then
     let payment : ActivationPayment :=
-      { source, index, origin, owner := obj.owner, destroySource := destroy, resourceX, bottomSource, shuffleSource, banishArenaSource,
+      { source, index, origin, owner := obj.owner, destroySource := destroy, resourceX, bottomSource, shuffleSource, banishArenaSource, concealBanishment,
         tracksTurnUsage := tracksUsage, extraBowUse, destroySourceOnCombatClose := scheduleDestruction, destroySourceOnAttackLinkResolution := destroyOnLink,
         spendsAdditionalAttack
         removeCounters, removeDeclaredCounters := counterPayment, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
@@ -8443,13 +8565,15 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
           match ability with
           | .activated _ _ _ extra _ _ _ => extra.any (·.cost == .banishSubcard)
           | _ => false }
-    some ⟨payment, cost, goAgain, body, declared, graveyard, invalidTargetEffect⟩
+    some {
+      payment, cost, goAgain, body, target := declared, graveyardTargets := graveyard
+      banishedActionTargetCount, invalidTargetEffect }
   else none
 
 /-- The indexed abilities currently available to a player holding priority. -/
 def availableActivations (s : GameState) (p : PlayerId) : List (ObjId × Nat × Option ObjId × Option ObjId) :=
   let sources := s.zone (.player p .hand) ++ s.zone (.player p .banished) ++
-    s.zone (.player p .graveyard) ++ s.zone (.player p .arsenal) ++ (activationArenaZones s).flatMap s.zone
+    s.zone (.player p .graveyard) ++ s.zone (.player p .arsenal) ++ s.zone (.player p .inventory) ++ (activationArenaZones s).flatMap s.zone
   let candidates := sources.flatMap fun source =>
     (activationOptions s source).zipIdx.flatMap fun ((ability, _), index) =>
       match ability with
@@ -8887,6 +9011,10 @@ def payActivationPermanentBanishment (s : GameState) (p : PlayerId) (layerId : O
   let bound := { state with layerMeta := state.layerMeta.insert layerId.n { metadata with triggerEffect := body } }
   some (queueRuleEventTriggers bound events (before := some s), events)
 
+/-- Pay an inventory activation's public-banishment concealment at commitment. -/
+def concealActivationBanishment (s : GameState) (p : PlayerId) (payment : ActivationPayment) : GameState :=
+  if payment.concealBanishment then concealCards s (s.faceUpBanishedContents p) else s
+
 /-- Finish an activation after paying its assets and effect-costs (CR 5.2.2b). -/
 def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
     (payment : ActivationPayment) (rest : List Frame) : Option (GameState × List Event) := do
@@ -8894,7 +9022,7 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
   let (paidSource, sourceEvents) ← payActivationSource cardsPaid payment
   let (destroyed, destroyedEvents) ← payActivationPermanents paidSource p layerId payment
   let (committed, banishmentEvents) ← payActivationPermanentBanishment destroyed p layerId payment
-  let paid := recordPaidActivationUse s committed p payment sourceEvents
+  let paid := recordPaidActivationUse s (concealActivationBanishment committed p payment) p payment sourceEvents
   let finished := finalizePaidActivation s paidSource paid p layerId payment rest
   return (finished, cardEvents ++ sourceEvents ++ destroyedEvents ++ banishmentEvents)
 
@@ -8989,6 +9117,18 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     layerMeta := stacked.layerMeta.insert layerId.n info
     playRollback := some s.snapshot
     pending := if attacks then attackRecipientFrames stacked p layerId pay rest
+      else if let some count := plan.banishedActionTargetCount then
+        let (available, groups) := activationBanishedActionGroups s p
+        let candidates := available.filter fun id =>
+          hasDistinctSelection groups (count - 1) (removeSelectionGroupPeers groups id available)
+        let declaration : DeckSearchChoice := {
+          destination := .player p .banished, reveal := false, mayFail := false
+          shuffleAfter := false, searchesDeck := false, exactSelectionCount := some count
+          exclusiveGroups := groups
+          declarePlayTargets := some {
+            zone := .activationBanishedActions, layer := layerId
+            fromArsenal := false, modeIndex := none, cost := plan.cost } }
+        .chooseShuffleCards p count candidates [] false (some declaration) :: rest
       else if searchesDeckForAttack plan.body then
         .chooseAttackRecipient p layerId (attackRecipientChoices s p) :: pay :: rest
       else pay :: rest },
@@ -10303,8 +10443,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       none
   | .priority p _ :: rest, .player q, .playCard id asInstant mode =>
     if p = q ∧ canPlayCard s p id asInstant mode = true then
-      let fromArsenal := id ∈ s.zone (.player p .arsenal)
       let srcZone := (s.locate id).getD (.player p .hand)
+      let fromArsenal := match srcZone with | .player _ .arsenal => true | _ => false
       let fromBanished := match srcZone with | .player _ .banished => true | _ => false
       let fromGraveyard := srcZone == .player p .graveyard
       let snap := s.snapshot
@@ -10981,7 +11121,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
                       let targets := selected.reverse
                       let pay := Frame.playPayCost p layer choice.fromArsenal choice.modeIndex choice.cost
                       let next := match choice.zone with
-                        | .additionalPermanentCost | .countedModePayment => pay
+                        | .additionalPermanentCost | .countedModePayment | .activationBanishedActions => pay
                         | .additionalMixedCost modal =>
                           if modal && !targets.isEmpty then
                             let count := (s.cardDefOf? layer).map cardModeCount |>.getD 0
@@ -10995,6 +11135,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
                         | .livingArena => ({ info with playLivingTargets := targets }, targets.map (.targetedLivingCard layer))
                         | .controlledObjects =>
                           ({ info with playControlledTargets := targets }, targets.map (.targetedPermanent layer))
+                        | .activationBanishedActions =>
+                          ({ info with activationBanishedActions := targets }, targets.map (.targetedBanishedAction layer))
                         | .attackHeroes =>
                           let heroes := s.turnOrder.filterMap fun hero => do
                             let object ← s.heroTargetObject? hero
@@ -11182,6 +11324,15 @@ def pitchThresholdEndPhaseTriggers (s : GameState) : List (PendingTrigger × Boo
       let heroes := qualifying filter minimum
       let bindToHeroes (effect : Effect) := Effect.seqL (heroes.map (effect.bindDefendingHero ·))
       some ({ trigger with effect := bindToHeroes trigger.effect, modes := trigger.modes.map bindToHeroes }, once)
+
+/-- Queue every eligible Blood Debt card as its own triggered layer (CR 5.4.6, 8.3.11). -/
+def queueEndPhaseBloodDebt (s : GameState) (p : PlayerId) : GameState :=
+  let entering := { (s.expireEffects .thisActionPhase).startEndPhaseEffects p with phase := .endPhase }
+  let cards := (entering.faceUpBanishedContents p).filter (isFaceUpBloodDebt entering)
+  queueCardTriggers s (cards.map fun card =>
+    ({
+      id := 0, source := card, controller := p, sourceLki := captureLki entering card p
+      effect := .prim (.lifeLossEffect .bloodDebt) }, false))
 
 /-- Stack installed and delayed end-phase triggers before the rest of the phase (CR 4.4.2). -/
 def beginEndPhase (s : GameState) (tp : PlayerId) (rest : List Frame)
@@ -12107,9 +12258,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
   | .endPhaseStart tp :: rest =>
     let (returning, waiting) := s.delayedTriggers.partition (·.watch == .finishActionPhaseControl)
     if returning.isEmpty then
-      let phaseState := { s with phase := .endPhase }
-      let debt := applyBloodDebt phaseState tp
-      some (beginEndPhase debt.1 tp rest debt.2, debt.2)
+      some (beginEndPhase (queueEndPhaseBloodDebt s tp) tp rest, [])
     else
       let returns := returning.reverse.map fun trigger =>
         Frame.run trigger.controller trigger.source false [] [trigger.effect]

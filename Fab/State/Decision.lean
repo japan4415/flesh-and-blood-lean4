@@ -224,6 +224,8 @@ inductive PlayTargetZone where
   | controlledObjects
   /-- Opposing heroes targeted together by a hero-only attack. -/
   | attackHeroes
+  /-- Required differently named public Action cards in the activating hero's banishment. -/
+  | activationBanishedActions
   /-- Chosen permanents are reserved for the additional destruction cost. -/
   | additionalPermanentCost
   /-- Chosen permanents and hand cards reserved for a combined destruction/discard cost. -/
@@ -437,6 +439,17 @@ def completeGroupedSelection : List (List ObjId) → List ObjId → List ObjId �
   | group :: rest, available, required =>
     (group.filter available.contains).any fun id =>
       completeGroupedSelection rest (available.erase id) (required.erase id)
+
+/-- Candidates that do not share a group with the selected object. -/
+def removeSelectionGroupPeers (groups : List (List ObjId)) (chosen : ObjId)
+    (candidates : List ObjId) : List ObjId :=
+  candidates.filter fun id => id != chosen && !groups.any (fun group => group.contains chosen && group.contains id)
+
+/-- Whether a selection can fill each remaining slot without repeating a group. -/
+def hasDistinctSelection (groups : List (List ObjId)) : Nat → List ObjId → Bool
+  | 0, _ => true
+  | count + 1, candidates =>
+    candidates.any fun id => hasDistinctSelection groups count (removeSelectionGroupPeers groups id candidates)
 
 /-- How a pending public or private selection handles its chosen objects. -/
 structure DeckSearchChoice where
@@ -658,7 +671,12 @@ def shuffleSelectionRemaining (search : Option DeckSearchChoice) (selected candi
       caps.all (fun (group, limit) =>
         !group.contains candidate || decide (reserved.countP group.contains < limit)) &&
       (slots.isEmpty || completeGroupedSelection slots (reserved ++ candidates).eraseDups (candidate :: reserved))
-  if let some (capacity, slots) := search.bind (·.weaponEquipCapacity) then
+  if let some choice := search.filter (fun choice => choice.declarePlayTargets.any
+      (·.zone == .activationBanishedActions)) then
+    let requiredAfterChoice := choice.exactSelectionCount.getD 0 - (reserved.length + 1)
+    remaining.filter fun candidate =>
+      hasDistinctSelection groups requiredAfterChoice (removeSelectionGroupPeers groups candidate remaining)
+  else if let some (capacity, slots) := search.bind (·.weaponEquipCapacity) then
     let used := ((id :: selected).map (fun weapon => (slots.lookup weapon).getD 0)).sum
     remaining.filter fun candidate => (slots.lookup candidate).any (fun hands => decide (used + hands ≤ capacity))
   else if let some plan := search.bind (·.decomposing) then

@@ -86,6 +86,8 @@ inductive ReplacementAction where
   | fixedPrevent (amt : Nat) (onlyKind : Option DamageKind := none)
   /-- Prevent all remaining damage of this event (CR 6.4.10b). -/
   | fixedPreventAll
+  /-- Prevent lethal damage by banishing one candidate from the affected hero's hand or arsenal. -/
+  | lethalDamageHeldCardShield (name : String) (life : Int := 0) (candidates : List ObjId := [])
   /-- Redirect this event to another hero and prevent part of the redirected damage. -/
   | redirectDamageToHero (hero : PlayerId) (prevent : Nat)
   /-- Prevent damage from an exact Ally for the turn. Positive prevention banishes a Shadow Ally. -/
@@ -102,6 +104,8 @@ inductive ReplacementAction where
   | controlledCounterPrevent (card : ObjId) (kind : CounterKind) (available : Nat) (abilityIndex : Nat)
   /-- Banish a soul card for one prevention and mark the equipment to be destroyed. -/
   | soulCardPrevent (card : ObjId) (abilityIndex : Nat)
+  /-- The soul payment is required even when the resulting prevention is forbidden. -/
+  | mandatorySoulCardPrevent (card : ObjId) (abilityIndex : Nat)
   /-- Destroy one eligible permanent per point of incoming damage. -/
   | permanentPrevent (candidates : List ObjId)
   /-- Reduce the capacity of the next prevention effect applied to physical damage. -/
@@ -299,6 +303,9 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
     e.controller == target && st.preventionSourceAvailable e.source && decide (0 < dmg)
   | .fixedPreventAll, .damage target _ dmg _ =>
     e.controller == target && decide (0 < dmg)
+  | .lethalDamageHeldCardShield _ life candidates, .damage target _ dmg _ =>
+    e.controller == target && st.livingTarget.isNone && decide (0 < life ∧ life ≤ Int.ofNat dmg) &&
+      !(st.availablePreventionPermanents candidates).isEmpty
   | .redirectDamageToHero hero _, .damage target _ dmg _ =>
     e.controller == target && hero != target && decide (0 < dmg)
   | .preventAllFromAlly _, .damage _ _ dmg _ =>
@@ -315,7 +322,8 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
     e.controller == target && st.preventionSourceAvailable e.source &&
       st.preventionSourceAvailable card && !st.paidPreventionAbilities.contains (e.source, index) &&
       decide (0 < dmg && spent < available)
-  | .soulCardPrevent card index, .damage target _ dmg _ =>
+  | .soulCardPrevent card index, .damage target _ dmg _
+  | .mandatorySoulCardPrevent card index, .damage target _ dmg _ =>
     e.controller == target && st.preventionSourceAvailable e.source &&
       st.preventionSourceAvailable card && !st.paidPreventionAbilities.contains (e.source, index) &&
       decide (0 < dmg)
@@ -442,13 +450,24 @@ def performOneReplacement (st : ReplacementState) (e : ReplacementEffect) : Repl
       event := .damage target kind (remaining dmg maximum) tag
       counterRemovals := st.counterRemovals ++ [(card, counter, 1)]
       paidPreventionAbilities := (e.source, index) :: st.paidPreventionAbilities }
-  | .soulCardPrevent card index, .damage target kind dmg tag =>
+  | .soulCardPrevent card index, .damage target kind dmg tag
+  | .mandatorySoulCardPrevent card index, .damage target kind dmg tag =>
     let (adjusted, maximum) := stUsed.reducePrevention 1
+    let destroysAtEnd := match e.action with
+      | .soulCardPrevent .. => true
+      | _ => false
     { adjusted with
       event := .damage target kind (remaining dmg maximum) tag
       banishedSources := st.banishedSources ++ [card]
-      quellMarked := if st.quellMarked.contains e.source then st.quellMarked else e.source :: st.quellMarked
+      quellMarked := if destroysAtEnd && !st.quellMarked.contains e.source then
+        e.source :: st.quellMarked else st.quellMarked
       paidPreventionAbilities := (e.source, index) :: st.paidPreventionAbilities }
+  | .lethalDamageHeldCardShield _ _ candidates, .damage target kind dmg tag =>
+    let paid := (st.availablePreventionPermanents candidates).take 1
+    let (adjusted, maximum) := stUsed.reducePrevention (if paid.isEmpty then 0 else dmg)
+    { adjusted with
+      event := .damage target kind (remaining dmg maximum) tag
+      banishedSources := st.banishedSources ++ paid }
   | .permanentPrevent candidates, .damage target kind dmg tag =>
     let used := (st.availablePreventionPermanents candidates).take dmg
     let (adjusted, maximum) := stUsed.reducePrevention used.length

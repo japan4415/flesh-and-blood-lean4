@@ -32,7 +32,7 @@ private def runEffect (state : GameState) (player : PlayerId) (source : ObjId)
   ((advance 64 { state with pending := .run player source false [] effects :: state.pending } []).toOption).map Prod.fst
 
 private def atEnd (state : GameState) (player : PlayerId) : Option GameState :=
-  (microStep { state with pending := [.endPhaseStart player] }).map Prod.fst
+  (resolveEndPhaseBloodDebt state player).map Prod.fst
 
 private def offering (name : String) (tags : List Supertype) (debt : Bool) : CardDef :=
   { id := ⟨name⟩

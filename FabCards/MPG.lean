@@ -380,6 +380,20 @@ def MPG_126_R : CardDef :=
       .triggered .onDefend false none none { body := .chooseGraveyardSplit .attackAction } ]
     with status := .full }
 
+/-- Blinding blanks cards owned by the hit Guardian during that hero's next turn. -/
+def MPG_026_R : CardDef :=
+  { WTR.draftCard MPG_026_R_meta [
+      .triggered .onCrush false none (some (.activeDefenderSupertype (.class_ .guardian))) {
+        body := .grant (.player .defendingHero) (.loseOwnedBaseProperty .printedAbilities) .untilEndOfNextTurn } ]
+    with status := .partial }
+
+/-- Annexation gives the attacker access to the hit Guardian's face-up arsenal through the attacker's next turn. -/
+def MPG_029_Y : CardDef :=
+  { WTR.draftCard MPG_029_Y_meta [
+      .triggered .onCrush false none (some (.activeDefenderSupertype (.class_ .guardian))) {
+        body := .grant (.player .defendingHero) .annexFaceUpArsenal .untilEndOfNextTurn } ]
+    with status := .partial }
+
 /-- Annexation of the Forge equips existing equipment from the Guardian hero hit by Crush. -/
 def MPG_031_Y : CardDef :=
   { WTR.draftCard MPG_031_Y_meta [
@@ -598,6 +612,11 @@ def SMP_021 : CardDef :=
   { WTR.draftCard SMP_021_meta [] (some {
       body := .prim (.heroGroup (.raiseNextDamageTo 4)) }) with status := .«partial» }
 
+/-- Captain of the Guard improves the defense of cards with higher power than their attacks. -/
+def MPG_127_B : CardDef :=
+  { WTR.draftCard MPG_127_B_meta [
+      .static_ none .self_ .improveDefendersWithPowerAboveAttack ] with status := .partial }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [SMP_028, SMP_032,
@@ -617,8 +636,8 @@ def mpgCards : List CardDef :=
   MPG_019_B,
   MPG_076_R, MPG_077_Y, MPG_078_B, MPG_079_R, MPG_080_Y, MPG_081_B,
   MPG_082_R, MPG_083_Y, MPG_084_B, MPG_091_R, MPG_092_Y, MPG_093_B,
-  MPG_009, MPG_012, MPG_013_B, MPG_014_Y, MPG_016_B, MPG_023_B, MPG_031_Y, MPG_045_B, MPG_046_B, MPG_126_R,
-  MPG_006,MPG_038_R, MPG_039_Y, MPG_040_B, MPG_033_R, MPG_024_Y, MPG_025_R, MPG_061_R, MPG_062_Y, MPG_063_B]
+  MPG_009, MPG_012, MPG_013_B, MPG_014_Y, MPG_016_B, MPG_023_B, MPG_029_Y, MPG_031_Y, MPG_045_B, MPG_046_B, MPG_126_R, MPG_127_B,
+  MPG_006,MPG_038_R, MPG_039_Y, MPG_040_B, MPG_033_R, MPG_024_Y, MPG_025_R, MPG_026_R, MPG_061_R, MPG_062_Y, MPG_063_B]
   Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
 
 end FabCards.MPG

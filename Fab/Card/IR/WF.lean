@@ -341,7 +341,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .lifeGainEffect (.applyLossReplacement ..) | .lifeGainEffect (.applyOpposingLossAndTokens ..) => false
   | .loseLife p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .lifeLossEffect (.opposingLivingDamageSources amount) | .lifeLossEffect (.payLifeForTokens amount _) => decide (0 < amount)
-  | .lifeLossEffect (.livingCard ..) => false
+  | .lifeLossEffect (.livingCard ..) | .lifeLossEffect .bloodDebt => false
   | .lifeLossEffect (.forPhasePermanentCount _ threshold snapshot) => snapshot.isNone && decide (0 < threshold)
   | .gainAP p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .recordDieResult result => decide (1 ≤ result ∧ result ≤ 6)
@@ -360,7 +360,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .transform (.copyAttackFace target none) => target.wfBool numSlots env
   | .transform (.construct requirements) =>
     !requirements.isEmpty && requirements.all (fun (_, count) => decide (0 < count))
-  | .transform (.becomeDemiHero _) | .transform .returnToBaseHero
+  | .transform (.becomeDemiHero _) | .transform (.installInventoryDemiHero _) | .transform .returnToBaseHero
   | .transform (.animateEquipmentAsAlly _ _ _) | .transform (.returnActivationBanishedPermanent _) => true
   | .transform (.becomeLivingLegendHero names chosen) =>
     !names.isEmpty && decide names.Nodup && names.all (!·.isEmpty) && chosen.isNone
@@ -651,7 +651,10 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addDefense d | .addDefenseOnNextDefend d => d.wfBool numSlots env hasX
   | .setBaseDefense _ | .halveBaseDefenseRoundedUp => true
   | .addNames names => !names.isEmpty && names.all (!·.isEmpty)
-  | .addDefenseWhileDefending _ | .addDefensePerControlledTokenWhileDefending _ => true
+  | .addDefenseWhileDefending _ | .addDefensePerControlledTokenWhileDefending _
+  | .improveDefendersWithPowerAboveAttack | .ownedCardsLoseBloodDebt
+  | .playOneBloodDebtFromBanishment | .replaceBloodDebtLifeLoss => true
+  | .preventNextLethalWithHeldCard name => !name.isEmpty
   | .addIntellect _ => true
   | .setBaseIntellect value => value.wfBool numSlots env hasX
   | .reduceCostBy amount => amount.wfBool numSlots env hasX
@@ -693,7 +696,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
     decide (0 < amount)
   | .preventOwnDamageWithCounter _ amount => decide (0 < amount)
   | .removeCountersToPreventDamage _ | .preventArcaneWithControlledCounter _ _
-  | .preventWithSoulAndDestroyAtEnd | .replaceFrostbiteCreationByDestroyingSelf | .replaceFrostbiteCreationByBanishFromGraveyard | .destroyRunechantsToPreventDamage
+  | .preventWithSoulAndDestroyAtEnd | .mandatorySoulPrevention | .replaceFrostbiteCreationByDestroyingSelf | .replaceFrostbiteCreationByBanishFromGraveyard | .destroyRunechantsToPreventDamage
   | .entersWithTurnBoostCounters _ | .entersWithPitchCounter _ _ | .entersWithPlayPitchCounters _ _ _
   | .entersWithBanishedPlayCounter _ => true
   | .addToNextArcaneCard amount _ _ => amount.wfBool numSlots env hasX
@@ -739,7 +742,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .cantGainOwnOrReactionPower | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
   | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _
   | .limitActions _ | .limitNonAttackActionCards _ | .limitEachActionCardKind _ | .cantPitchColor _ => true
-  | .cantDrawCards | .replaceNextOpposingGoldDraw | .cantGainLife | .preventLifeGain _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantPlayFromBanished
+  | .cantDrawCards | .replaceNextOpposingGoldDraw | .cantGainLife | .preventLifeGain _ | .onlyPlayFromArsenal | .annexFaceUpArsenal | .onlyPlayWithSupertype _ | .cantPlayFromBanished
   | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantReceiveOpposingTokens
   | .forbidEffectDrawRevealSearch | .cantDrawDuringActionPhases => true
   | .waiveWeaponAttackBaseResources ordinal _ => decide (0 < ordinal)
@@ -793,6 +796,9 @@ def EffectDef.wfBool (ed : EffectDef) (inheritedHasX : Bool := false) (env : Lis
     spec.repeatLimit > 0 && ed.extraCosts.isEmpty && ed.variablePlayTargets.isNone &&
       ed.targets.isEmpty && !ed.modes.isEmpty && ed.modes.all (fun mode =>
         mode.targets.length == 1 && ed.modes.head?.any (fun first => mode.targets == first.targets))) &&
+  ed.activationInventoryBanishmentCost.all (fun minimum => decide (0 < minimum)) &&
+  ed.activationDistinctBanishedActions.all (fun count =>
+    decide (0 < count) && ed.targets.isEmpty && ed.modes.isEmpty) &&
   ed.targets.all (TargetSpec.wfBool numSlots) &&
   ed.body.wfBool numSlots env hasX &&
   ed.invalidActivationTargetEffect.all (·.wfBool 0 [] hasX) &&

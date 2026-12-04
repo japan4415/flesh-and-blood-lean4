@@ -171,6 +171,18 @@ structure CardFace where
   instantTiming : Option InstantTiming := none
 deriving DecidableEq, Repr
 
+/-- Treat this face's printed ability text as empty. -/
+def CardFace.withoutPrintedAbilities (face : CardFace) : CardFace :=
+  { face with
+    faceUpTalents := []
+    keywords := []
+    abilities := []
+    activationLimits := []
+    entryCounters := []
+    playEffect := none
+    playRequirement := none
+    instantTiming := none }
+
 /-- Apply the intrinsic talents of a face that has been made public. -/
 def CardFace.withFaceUpTalents (face : CardFace) : CardFace :=
   { face with supertypes := if face.faceUpTalents.isEmpty then face.supertypes else

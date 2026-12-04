@@ -805,9 +805,19 @@ private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
   have destroyedOk := first.trans (payActivationPermanents_preserves first.wf first.ownerOk first.rollbackOk hpay)
   have hc := destroyedOk.trans
     (payActivationPermanentBanishment_preserves destroyedOk.wf destroyedOk.ownerOk destroyedOk.rollbackOk hbanish)
-  let paid := recordPaidActivationUse s committed p payment sourceEvents
+  let concealed := concealActivationBanishment committed p payment
+  have concealedOk : StepPreserves committed concealed := by
+    unfold concealed concealActivationBanishment
+    split
+    · obtain ⟨hw, ho, ids, config, rollback⟩ :=
+        concealCards_inv (committed.faceUpBanishedContents p) hc.wf hc.ownerOk
+      let perm := List.Perm.of_eq ids
+      exact ⟨hw, ho, GameState.RollbackOk.preserve hc.rollbackOk config rollback perm, perm, config⟩
+    · exact sameBoard_preserves hc.wf hc.ownerOk hc.rollbackOk rfl rfl rfl rfl rfl
+  let paid := recordPaidActivationUse s concealed p payment sourceEvents
   have hp : StepPreserves s paid :=
-    hc.trans (sameBoard_preserves hc.wf hc.ownerOk hc.rollbackOk rfl rfl rfl rfl rfl)
+    hc.trans (concealedOk.trans (sameBoard_preserves concealedOk.wf concealedOk.ownerOk
+      concealedOk.rollbackOk rfl rfl rfl rfl rfl))
   let uses := if payment.tracksTurnUsage then (payment.source, payment.index) :: paid.activatedThisTurn
     else paid.activatedThisTurn
   let base := { paid with activatedThisTurn := uses }
@@ -2872,22 +2882,10 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
     rename_i tp rest _
     split at h
     split at h
-    · let phaseState := { s with phase := .endPhase }
-      have hphase : StepPreserves s phaseState := sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
-      have hbd := applyBloodDebt_inv hphase.wf hphase.ownerOk tp
-      change some (beginEndPhase (applyBloodDebt phaseState tp).1 tp rest (applyBloodDebt phaseState tp).2,
-         (applyBloodDebt phaseState tp).2) =
-        some (s', es) at h
-      cases hba : applyBloodDebt phaseState tp with
-      | mk sBd esBd =>
-        rw [hba] at h hbd
-        dsimp only at h hbd
-        obtain ⟨hwf1, hok1, hp1, hc1, hr1⟩ := hbd
-        have hperm1 : sBd.physIds.Perm phaseState.physIds := by rw [hp1]
-        have hrb1 : sBd.RollbackOk := GameState.RollbackOk.preserve hphase.rollbackOk hc1 hr1 hperm1
-        have hsp1 : StepPreserves phaseState sBd := ⟨hwf1, hok1, hrb1, hperm1, hc1⟩
-        simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-        exact hphase.trans (hsp1.trans (beginEndPhase_preserves hwf1 hok1 hrb1 tp rest esBd))
+    · have queued : StepPreserves s (queueEndPhaseBloodDebt s tp) :=
+        sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+      exact preservesOfOutput h (queued.trans
+        (beginEndPhase_preserves queued.wf queued.ownerOk queued.rollbackOk tp rest []))
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
       exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   · -- endPhaseArsenal

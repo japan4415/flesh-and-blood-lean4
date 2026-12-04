@@ -105,6 +105,8 @@ inductive Event where
   | lifeGained (player : PlayerId) (amount : Nat)
   /-- Player `player` lost `amount` life. -/
   | lifeLost (player : PlayerId) (amount : Nat)
+  /-- The preceding life loss was dealt by a resolving Blood Debt ability. -/
+  | bloodDebtLifeLost (player : PlayerId)
   /-- An effect reduced a non-hero living card's life. -/
   | livingCardLostLife (card : ObjId) (amount : Nat)
   /-- The given layer declared a public living card as a target (CR 5.1.4a). -/

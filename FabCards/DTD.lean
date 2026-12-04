@@ -627,6 +627,24 @@ def DTD_171 : CardDef :=
 def darknessArmor (base : CardDef) : CardDef :=
   WTR.draftCard base [.static_ none .self_ (.banishSelfToPreventDamage 2)]
 
+/-- Both sides of Levia's demi-hero, starting in the inventory. -/
+def DTD_164 : CardDef :=
+  let raw := DTD_164_meta
+  let front := { raw.front with
+    abilities := [
+      .activated .action false { actionPoints := 1 } [] none false {
+        activationInventoryBanishmentCost := some 13
+        body := .prim (.transform (.installInventoryDemiHero false)) },
+      .static_ none .self_ .ownedCardsLoseBloodDebt ] }
+  let back := raw.back.map fun face => { face with
+    abilities := [
+      .triggered (.onBloodDebtLifeThreshold 13) false none none {
+        body := .may (.prim (.transform (.installInventoryDemiHero true))) .nop },
+      .static_ none .self_ .playOneBloodDebtFromBanishment,
+      .triggered .onCardInOwnBanishment false none none {},
+      .static_ none .self_ .replaceBloodDebtLifeLoss ] }
+  { raw with front, back, status := .partial }
+
 /-- Shroud of Darkness. -/
 def DTD_165 : CardDef := { darknessArmor DTD_165_meta with status := .full }
 
@@ -853,6 +871,13 @@ def DTD_012_Y : CardDef :=
   { figmentAngel DTD_012_Y_meta { body := .prim (.createToken .controller DTD_232.id 1) }
     { body := .prim (.addCounterToControlledPermanent { subtypes := [.angel] } .plusOnePower 1 (every := true)) } with status := .full }
 
+/-- Radiant Forcefield spends one soul card for each prevention and destroys itself when the soul is empty. -/
+def DTD_081_Y : CardDef :=
+  { WTR.draftCard DTD_081_Y_meta [
+      .static_ none .self_ .mandatorySoulPrevention,
+      .triggered .onOwnSoulEmpty false none none { body := .prim (.destroy .self_) } ]
+    with status := .partial }
+
 /-- Radiant equipment can banish itself and one card in its controller's Soul for a prevention shield. -/
 def radiantEquipment (base : CardDef) : CardDef :=
   WTR.draftCard base [.activated .instant false {} [{ cost := .banishSelf }, { cost := .banishCardsFromSoul 1 }]
@@ -893,6 +918,12 @@ def DTD_135 : CardDef :=
       .activated .action true { life := 1, actionPoints := 1 } [] none false { body := .prim .weaponAttack },
       .triggered .onHit false none none { body := .prim (.createToken .controller ARC.ARC_112.id 1) } ]
     with status := .full }
+
+/-- Spoiled Skull grants one random targeted Action card permission to be played this turn. -/
+def DTD_106 : CardDef :=
+  { WTR.draftCard DTD_106_meta [.activated .action false { resources := 1 } [{ cost := .banishSelf }]
+      none true { activationDistinctBanishedActions := some 3 }]
+    with status := .partial }
 
 /-- Grimoire of the Haunt can banish itself to create Eloquence. -/
 def DTD_136 : CardDef :=
@@ -1128,6 +1159,12 @@ def DTD_080_Y : CardDef :=
         body := hit (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) } ] }
   { DTD_080_Y_meta with front := { DTD_080_Y_meta.front with playEffect := some play }, status := .partial }
 
+/-- Morlock Hill offers to banish Minerva Themis when the next remaining damage would be lethal. -/
+def DTD_209_B : CardDef :=
+  { WTR.draftCard DTD_209_B_meta [] (some {
+      body := .grant (.player .controller) (.preventNextLethalWithHeldCard "Minerva Themis") .thisTurn })
+    with status := .partial }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [DTD_215_Y, DTD_201_R, DTD_047, DTD_208_Y, DTD_229_Y, DTD_230_B, DTD_170_B,
   DTD_051_R, DTD_052_R, DTD_079_Y, DTD_110_B, DTD_111_B, DTD_202_B, DTD_203_Y, DTD_205, DTD_196_B, DTD_197_B, DTD_198_Y, DTD_216, DTD_231_B,
@@ -1142,13 +1179,13 @@ def overrides : List CardDef := [DTD_215_Y, DTD_201_R, DTD_047, DTD_208_Y, DTD_2
   DTD_228_B,
   DTD_094_R, DTD_095_Y, DTD_096_B,
   DTD_046,
-  DTD_105, DTD_109_R,
+  DTD_105, DTD_106, DTD_109_R,
   DTD_088_R, DTD_089_Y, DTD_090_B, DTD_100_R, DTD_101_Y, DTD_102_B,
   DTD_172_R, DTD_173_Y, DTD_174_B, DTD_187_R, DTD_188_Y, DTD_189_B, DTD_190_R, DTD_191_Y, DTD_192_B,
-  DTD_082_R, DTD_083_Y, DTD_084_B,
+  DTD_081_Y, DTD_082_R, DTD_083_Y, DTD_084_B,
   DTD_000_Y, DTD_226_R, DTD_054_Y, DTD_055_Y, DTD_056_Y,
   DTD_169_R,
-  DTD_165, DTD_166, DTD_167, DTD_168,
+  DTD_164, DTD_165, DTD_166, DTD_167, DTD_168,
   DTD_142_B, DTD_171, DTD_193,
   DTD_140_R, DTD_141_R, DTD_149_R, DTD_150_Y, DTD_151_B,
   DTD_161_R, DTD_162_Y, DTD_163_B, DTD_233,
@@ -1178,7 +1215,7 @@ def overrides : List CardDef := [DTD_215_Y, DTD_201_R, DTD_047, DTD_208_Y, DTD_2
   DTD_032_R, DTD_033_Y, DTD_034_B, DTD_035_R, DTD_036_Y, DTD_037_B, DTD_038_R, DTD_039_Y, DTD_040_B, DTD_041_R, DTD_042_Y, DTD_043_B,
   DTD_091_R, DTD_092_Y, DTD_093_B, DTD_097_R, DTD_098_Y, DTD_099_B,
   DTD_115_R, DTD_116_Y, DTD_117_B, DTD_121_R, DTD_122_Y, DTD_123_B,
-  DTD_207, DTD_211, DTD_213_R, DTD_222, DTD_223, DTD_224, DTD_225, DTD_232]
+  DTD_207, DTD_209_B, DTD_211, DTD_213_R, DTD_222, DTD_223, DTD_224, DTD_225, DTD_232]
 
 /-- Logical cards first printed in the Dusk till Dawn booster. -/
 def dtdCards : List CardDef :=

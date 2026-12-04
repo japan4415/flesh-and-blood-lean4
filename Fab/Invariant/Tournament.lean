@@ -1023,14 +1023,22 @@ private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {laye
   obtain ⟨ht, htn, hr⟩ := payActivationSource_turn_tournament_result hsource
   obtain ⟨ht', htn', hr'⟩ := payActivationPermanents_ttr hpay
   obtain ⟨htBanish, htnBanish, hrBanish⟩ := payActivationPermanentBanishment_ttr hbanish
-  let paid := recordPaidActivationUse s committed p payment sourceEvents
+  let concealed := concealActivationBanishment committed p payment
+  have hconceal : concealed.turn = committed.turn ∧ concealed.tournament = committed.tournament ∧
+      concealed.result = committed.result := by
+    unfold concealed concealActivationBanishment
+    split
+    · exact concealCards_ttr (committed.faceUpBanishedContents p) committed
+    · exact ⟨rfl, rfl, rfl⟩
+  let paid := recordPaidActivationUse s concealed p payment sourceEvents
   let uses := if payment.tracksTurnUsage then (payment.source, payment.index) :: paid.activatedThisTurn
     else paid.activatedThisTurn
   let base := { paid with activatedThisTurn := uses }
   have hand := payActivationCards_ttr hhand
   have fields : paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result :=
-    ⟨htBanish.trans (ht'.trans (ht.trans hand.1)),
-      htnBanish.trans (htn'.trans (htn.trans hand.2.1)), hrBanish.trans (hr'.trans (hr.trans hand.2.2))⟩
+    ⟨hconceal.1.trans (htBanish.trans (ht'.trans (ht.trans hand.1))),
+      hconceal.2.1.trans (htnBanish.trans (htn'.trans (htn.trans hand.2.1))),
+      hconceal.2.2.trans (hrBanish.trans (hr'.trans (hr.trans hand.2.2)))⟩
   have finished (state : GameState) (next : List Frame) :
       let done := finishPaidPlay state p layerId false none next
       done.turn = state.turn ∧ done.tournament = state.tournament ∧ done.result = state.result := by
@@ -1354,7 +1362,7 @@ private theorem advanceArcaneDamage_ttr (s : GameState) (p : PlayerId)
     (advanceArcaneDamage s p effects damage stage rest attack).1.turn = s.turn ∧
     (advanceArcaneDamage s p effects damage stage rest attack).1.tournament = s.tournament ∧
     ((advanceArcaneDamage s p effects damage stage rest attack).1.result = none → s.result = none) := by
-  have hfinish := finishArcaneDamage_ttr s p effects damage rest attack
+  have hfinish := finishArcaneDamage_ttr s p effects (expireLethalDamageShields damage effects) rest attack
   cases stage with
   | offerShatter _ =>
     unfold advanceArcaneDamage
@@ -1365,7 +1373,7 @@ private theorem advanceArcaneDamage_ttr (s : GameState) (p : PlayerId)
     unfold advanceArcaneDamage
     dsimp only
     split
-    · exact finishArcaneDamage_ttr s p _ damage rest attack
+    · exact finishArcaneDamage_ttr s p _ _ rest attack
     · split <;> exact ⟨rfl, rfl, id⟩
     · exact ⟨rfl, rfl, id⟩
   | readChoice =>
@@ -1503,18 +1511,6 @@ private theorem selectedPermanentCost_ttr {s s' : GameState} {p : PlayerId}
   exact ⟨finished.1.trans (eventFields.1.trans fields.1),
     finished.2.1.trans (eventFields.2.1.trans fields.2.1),
     finished.2.2.trans (eventFields.2.2.trans fields.2.2)⟩
-
-private theorem beginEndPhaseWithBloodDebt_ttr (s : GameState) (p : PlayerId) (rest : List Frame) :
-    let phaseState := { s with phase := .endPhase }
-    let debt := applyBloodDebt phaseState p
-    let ended := beginEndPhase debt.1 p rest debt.2
-    ended.turn = s.turn ∧ ended.tournament = s.tournament ∧ (ended.result = none → s.result = none) := by
-  let phaseState := { s with phase := .endPhase }
-  have debt := applyBloodDebt_ttr phaseState p
-  have phase := beginEndPhase_turn_tournament_result (applyBloodDebt phaseState p).1 p rest
-    (applyBloodDebt phaseState p).2
-  exact ⟨phase.1.trans debt.1, phase.2.1.trans debt.2.1,
-    fun hr => debt.2.2 (phase.2.2.symm.trans hr)⟩
 
 private theorem clearCombatStackLayer_ttr (s : GameState) (id : ObjId) :
     (clearCombatStackLayer s id).1.turn = s.turn ∧
@@ -2232,12 +2228,15 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     rename_i tp rest _
     split at h
     split at h
-    · let debt := applyBloodDebt { s with phase := .endPhase } tp
-      let ending := beginEndPhase debt.1 tp rest debt.2
-      have hstate : s' = ending := congrArg Prod.fst (Option.some.inj h).symm
-      subst hstate
-      obtain ⟨hturn, htournament, hresult⟩ := beginEndPhaseWithBloodDebt_ttr s tp rest
-      exact timeLimitBounded_of_eq (s' := ending) hb hturn htournament hresult
+    · let queued := queueEndPhaseBloodDebt s tp
+      have hstate : s' = beginEndPhase queued tp rest := congrArg Prod.fst (Option.some.inj h).symm
+      subst s'
+      obtain ⟨ht, htn, hr⟩ := beginEndPhase_turn_tournament_result queued tp rest []
+      have projected : queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result := by
+        unfold queued queueEndPhaseBloodDebt queueCardTriggers
+        exact ⟨rfl, rfl, rfl⟩
+      exact timeLimitBounded_of_eq hb (ht.trans projected.1) (htn.trans projected.2.1)
+        (fun hn => (hr.trans projected.2.2).symm.trans hn)
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
       exact timeLimitBounded_of_eq hb rfl rfl id
   · -- endPhaseArsenal

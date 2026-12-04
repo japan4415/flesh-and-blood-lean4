@@ -934,6 +934,18 @@ def activeAttackForbidsHandDefense (s : GameState) : Bool :=
     (handDefensePowerLimit? s link).any fun maximum =>
       (activeAttackPower? s).any (· ≤ maximum)
 
+/-- Each face-up defender with this static ability increases qualifying cards' defense. -/
+def powerBasedDefenderBonus (s : GameState) (link : ChainLink) (id : ObjId)
+    (defenderPower : Option Int) : Int :=
+  if !link.defending.contains id || !(s.printedObjectFace? id).any (·.defense.isSome) then 0 else
+  let sources := (s.zone .combatChain).filter fun source =>
+    s.isSourceDefending source && (s.obj? source).any (!·.faceDown) &&
+      (s.characteristics source).any (!·.abilitiesLost) &&
+      (s.objectFace? source).any fun face =>
+        face.abilities.contains (.static_ none .self_ .improveDefendersWithPowerAboveAttack)
+  if sources.isEmpty || !defenderPower.any (fun power => decide (Int.ofNat (linkAttackPower s link) < power)) then 0
+  else Int.ofNat sources.length
+
 /-- Effective defense of the indicated card while it defends this particular attack. -/
 def cardDefenseOnLink (s : GameState) (link : ChainLink) (id : ObjId) : Int :=
   let base := (objEffectiveDefense s id).getD 0
@@ -962,7 +974,7 @@ def cardDefenseOnLink (s : GameState) (link : ChainLink) (id : ObjId) : Int :=
             condition.all (evalCondition s link.attacker attack link.playedFromArsenal) then
           delta + adjust amount else delta
       | _ => delta) weaponModifier
-    base + modifier
+    base + modifier + powerBasedDefenderBonus s link id live.power
   | _, _, _ => base
 
 /-- Sum of effective defense values `{d}` of all defending cards on a `ChainLink` (CR 7.5.2). -/

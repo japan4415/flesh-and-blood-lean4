@@ -209,6 +209,10 @@ inductive Trigger where
   | onOwnedSubtypeHitHero (subtype : Subtype)
   /-- The controller became the source's demi-hero face. -/
   | onBecomeDemiHero
+  /-- Blood Debt reduces the controller's life to exactly this amount. -/
+  | onBloodDebtLifeThreshold (life : Nat)
+  /-- A card is put into the controller's banished zone. -/
+  | onCardInOwnBanishment
   /-- A controlled attack has won its first wager. -/
   | onControlledAttackFirstWagerWin
   /-- A controlled attack declares a wager. -/
@@ -482,6 +486,8 @@ inductive Trigger where
   | onControlledAttackDefendedFromHand (filter : CardFilter)
   /-- The number of cards defending this attack reaches the specified minimum (CR 6.6.5c). -/
   | onDefendedThreshold (minimum : Nat)
+  /-- The controller of this permanent has no cards in their soul. -/
+  | onOwnSoulEmpty
   /-- A card defending this attack has more defense than the attack's power (CR 6.6.5c). -/
   | onDefendedAbovePower
   /-- A face-up attacking card's controller fulfills its Contract by banishing an opposing card. -/
@@ -1392,6 +1398,8 @@ inductive Transformation where
   | returnActivationBanishedPermanent (counter : CounterKind)
   /-- Become a different demi-hero without changing the existing hero object's identity. -/
   | becomeDemiHero (card : CardId)
+  /-- Replace the current hero with this inventory card's given face and reset life. -/
+  | installInventoryDemiHero (backFace : Bool)
   /-- Name a Classic Constructed Living Legend and temporarily take that hero's identity. -/
   | becomeLivingLegendHero (names : List String) (chosen : Option CardId := none)
   /-- Remove copied hero forms, revealing the base hero on the same object. -/
@@ -2007,6 +2015,8 @@ deriving DecidableEq, Repr
 
 /-- Life-loss effects can apply to living arena cards independently of damage. -/
 inductive LifeLossInstruction where
+  /-- Resolve the Blood Debt ability of the exact face-up banished source. -/
+  | bloodDebt
   /-- Each opposing hero and ally that damaged the controller this turn loses this amount. -/
   | opposingLivingDamageSources (amount : Nat)
   /-- Choose and pay up to the given life, then create that many tokens in a single event. -/
@@ -2847,6 +2857,42 @@ inductive AnnouncementRestriction where
   | forbidDefenseReactionsFrom (origin : DefenseReactionOrigin)
 deriving DecidableEq, Repr
 
+/-- Rules that offer or constrain damage prevention. -/
+inductive DamagePreventionRule where
+  /-- Destroy this permanent to prevent up to the given amount of damage to its controller. -/
+  | destroySelfToPreventDamage (amount : Nat)
+  /-- The affected hero may banish this permanent to prevent part of one damage event. -/
+  | banishSelfToPreventDamage (amount : Nat)
+  /-- Prevent this much damage per event to this permanent's controller while it remains in the arena. -/
+  | preventDamagePerEvent (amount : Nat) (kind : Option DamageKind := none)
+  /-- Prevent a damage event if exactly this amount would reach the controller. -/
+  | preventExactDamage (amount : Nat)
+  /-- Prevent this much on the first damage event this source replaces each turn (CR 6.4.2b). -/
+  | preventFirstDamageEachTurn (amount : Nat) (earlierDamageCounts : Bool := false)
+  /-- Remove counters from the source to reduce damage dealt to its controller. -/
+  | removeCountersToPreventDamage (kind : CounterKind)
+  /-- Spend one counter from a matching controlled permanent to prevent one arcane damage. -/
+  | preventArcaneWithControlledCounter (filter : CardFilter) (kind : CounterKind)
+  /-- Banish a soul card to prevent one damage and destroy the source at the end phase. -/
+  | preventWithSoulAndDestroyAtEnd
+  /-- On each damage event, the controller must banish a soul card to prevent one damage. -/
+  | mandatorySoulPrevention
+  /-- May banish one held card with this name to prevent the next lethal damage this turn. -/
+  | preventNextLethalWithHeldCard (name : String)
+  /-- Remove one counter to prevent this amount of damage to this living permanent. -/
+  | preventOwnDamageWithCounter (kind : CounterKind) (amount : Nat)
+  /-- Destroy controlled Runechants to prevent one damage per Runechant destroyed. -/
+  | destroyRunechantsToPreventDamage
+  /-- Prevent effects from reducing damage that this attack would deal (CR 6.4.10h). -/
+  | forbidDamagePrevention
+  /-- The affected hero cannot prevent arcane damage from this modifier's controller. -/
+  | denyArcanePreventionFromController
+  /-- Physical damage during the open combat chain cannot be prevented. -/
+  | denyPhysicalPreventionThisCombatChain
+  /-- The controller’s next Runechant damage event this turn cannot be prevented. -/
+  | nextRunechantDamageUnpreventable
+deriving DecidableEq, Repr
+
 mutual
 
 /-- Deeply embedded discrete effect syntax (CR 1.7, 6.0). -/
@@ -3078,6 +3124,8 @@ inductive ContinuousMod where
   | setOtherAttackBasePower (power : Int)
   /-- Static defense bonus that applies only while the affected card is defending (CR 7.3). -/
   | addDefenseWhileDefending (delta : Int)
+  /-- While this is defending, increase the defense of cards with more power than their attack. -/
+  | improveDefendersWithPowerAboveAttack
   /-- Controlled equipment skips Temper and Battleworn for attacks at or below this power. -/
   | suppressEquipmentWearAtAttackPower (maximum : Nat)
   /-- Add defense while defending for each token of this name controlled by the source's controller. -/
@@ -3241,35 +3289,21 @@ inductive ContinuousMod where
   | allowAttackActionDefendFromArsenal
   /-- This attack action card can itself defend from its controller's arsenal. -/
   | mayDefendSelfFromArsenal
-  /-- Destroy this permanent to prevent up to the given amount of damage to its controller. -/
-  | destroySelfToPreventDamage (amount : Nat)
-  /-- The affected hero may banish this permanent to prevent part of one damage event. -/
-  | banishSelfToPreventDamage (amount : Nat)
-  /-- Prevent this much damage per event to this permanent's controller while it remains in the arena. -/
-  | preventDamagePerEvent (amount : Nat) (kind : Option DamageKind := none)
       (combatOrStackOnly : Bool := false)
-  /-- Prevent a damage event if exactly this amount would reach the controller. -/
-  | preventExactDamage (amount : Nat)
   /-- A hero tied with this controller counts as having less life than this controller. -/
   | equalLifeCountsAsHigher
   /-- Replace the first opposing life gain each turn with matching life loss and token creation. -/
   | replaceFirstOpposingLifeGain (token : CardId)
-  /-- Prevent this much on the first damage event this source replaces each turn (CR 6.4.2b). -/
-  | preventFirstDamageEachTurn (amount : Nat) (earlierDamageCounts : Bool := false)
-  /-- Remove counters from the source to reduce damage dealt to its controller. -/
-  | removeCountersToPreventDamage (kind : CounterKind)
-  /-- Spend one counter from a matching controlled permanent to prevent one arcane damage. -/
-  | preventArcaneWithControlledCounter (filter : CardFilter) (kind : CounterKind)
-  /-- Banish a soul card to prevent one damage and destroy the source at the end phase. -/
-  | preventWithSoulAndDestroyAtEnd
+  /-- This hero's owned cards lose Blood Debt. -/
+  | ownedCardsLoseBloodDebt
+  /-- Each turn this hero may play one face-up card with Blood Debt from their banishment. -/
+  | playOneBloodDebtFromBanishment
+  /-- Replace this hero's Blood Debt life loss with banishing the top card of their deck. -/
+  | replaceBloodDebtLifeLoss
   /-- The controller may destroy this source instead of creating a batch of Frostbite tokens. -/
   | replaceFrostbiteCreationByDestroyingSelf
   /-- From the graveyard, optionally banish the source instead of creating Frostbite tokens. -/
   | replaceFrostbiteCreationByBanishFromGraveyard
-  /-- Remove one counter to prevent this amount of damage to this living permanent. -/
-  | preventOwnDamageWithCounter (kind : CounterKind) (amount : Nat)
-  /-- Destroy controlled Runechants to prevent one damage per Runechant destroyed. -/
-  | destroyRunechantsToPreventDamage
   /-- Enter the arena with one of these counters for each Boost paid this turn. -/
   | entersWithTurnBoostCounters (kind : CounterKind)
   /-- Enter with this counter if the controller pitched a matching card this turn. -/
@@ -3363,6 +3397,8 @@ inductive ContinuousMod where
   | limitNonAttackActionCards (count : Nat)
   /-- The affected player may only play cards from their arsenal. -/
   | onlyPlayFromArsenal
+  /-- The grant's controller gains access to the affected player's face-up arsenal cards. -/
+  | annexFaceUpArsenal
   /-- The affected player may only play cards with this supertype. -/
   | onlyPlayWithSupertype (supertype : Supertype)
   /-- Affected player cannot draw cards (Cranial Crush). -/
@@ -3381,8 +3417,6 @@ inductive ContinuousMod where
   | additionalWeaponAttack
   /-- Damage dealt by affected attack to a hero is doubled (Pounding Gale). -/
   | doubleDamageToHero
-  /-- Prevent effects from reducing damage that this attack would deal (CR 6.4.10h). -/
-  | forbidDamagePrevention
   /-- Offer to destroy a defending equipment card in place of a weapon's positive physical damage. -/
   | weaponDamageMayShatter
   /-- Hit effects cannot create triggered layers on this chain link. -/
@@ -3419,12 +3453,6 @@ inductive ContinuousMod where
   | firstAttackSubtypeGoAgain (subtype : Subtype) (pitch : ColorStrip)
   /-- Add this installed source's arcane damage this turn to the first arcane damage card played. -/
   | firstArcaneCardBonusFromSourceDamage
-  /-- The controller’s next Runechant damage event this turn cannot be prevented. -/
-  | nextRunechantDamageUnpreventable
-  /-- The affected hero cannot prevent arcane damage from this modifier's controller. -/
-  | denyArcanePreventionFromController
-  /-- Physical damage during the open combat chain cannot be prevented. -/
-  | denyPhysicalPreventionThisCombatChain
   /-- Discount the first card with a positive cost property played each turn. -/
   | discountFirstCardWithPositiveCost (amount : Nat)
   /-- Discount the first hero ability on the owner's turn after a card with this name phrase entered their Soul. -/
@@ -3473,6 +3501,8 @@ inductive ContinuousMod where
   | defenseDeclaration (rule : DefenseDeclarationRule)
   /-- Restrict announcing cards, attacks, or activated abilities. -/
   | announcementRestriction (rule : AnnouncementRestriction)
+  /-- Modify or restrict prevention of a damage event. -/
+  | damagePreventionRule (rule : DamagePreventionRule)
   /-- Meta-static permission to include cards with any hero's Specialization. -/
   | allowAnyHeroSpecialization
   /-- This hero's deck cards must each have the given printed color. -/
@@ -3484,6 +3514,70 @@ deriving DecidableEq, Repr
 end
 
 namespace ContinuousMod
+
+@[inherit_doc DamagePreventionRule.destroySelfToPreventDamage, match_pattern]
+abbrev destroySelfToPreventDamage (amount : Nat) : ContinuousMod :=
+  .damagePreventionRule (.destroySelfToPreventDamage amount)
+
+@[inherit_doc DamagePreventionRule.banishSelfToPreventDamage, match_pattern]
+abbrev banishSelfToPreventDamage (amount : Nat) : ContinuousMod :=
+  .damagePreventionRule (.banishSelfToPreventDamage amount)
+
+@[inherit_doc DamagePreventionRule.preventDamagePerEvent, match_pattern]
+abbrev preventDamagePerEvent (amount : Nat) (kind : Option DamageKind := none) : ContinuousMod :=
+  .damagePreventionRule (.preventDamagePerEvent amount kind)
+
+@[inherit_doc DamagePreventionRule.preventExactDamage, match_pattern]
+abbrev preventExactDamage (amount : Nat) : ContinuousMod :=
+  .damagePreventionRule (.preventExactDamage amount)
+
+@[inherit_doc DamagePreventionRule.preventFirstDamageEachTurn, match_pattern]
+abbrev preventFirstDamageEachTurn (amount : Nat) (earlierDamageCounts : Bool := false) : ContinuousMod :=
+  .damagePreventionRule (.preventFirstDamageEachTurn amount earlierDamageCounts)
+
+@[inherit_doc DamagePreventionRule.removeCountersToPreventDamage, match_pattern]
+abbrev removeCountersToPreventDamage (kind : CounterKind) : ContinuousMod :=
+  .damagePreventionRule (.removeCountersToPreventDamage kind)
+
+@[inherit_doc DamagePreventionRule.preventArcaneWithControlledCounter, match_pattern]
+abbrev preventArcaneWithControlledCounter (filter : CardFilter) (kind : CounterKind) : ContinuousMod :=
+  .damagePreventionRule (.preventArcaneWithControlledCounter filter kind)
+
+@[inherit_doc DamagePreventionRule.preventWithSoulAndDestroyAtEnd, match_pattern]
+abbrev preventWithSoulAndDestroyAtEnd : ContinuousMod :=
+  .damagePreventionRule .preventWithSoulAndDestroyAtEnd
+
+@[inherit_doc DamagePreventionRule.mandatorySoulPrevention, match_pattern]
+abbrev mandatorySoulPrevention : ContinuousMod :=
+  .damagePreventionRule .mandatorySoulPrevention
+
+@[inherit_doc DamagePreventionRule.preventNextLethalWithHeldCard, match_pattern]
+abbrev preventNextLethalWithHeldCard (name : String) : ContinuousMod :=
+  .damagePreventionRule (.preventNextLethalWithHeldCard name)
+
+@[inherit_doc DamagePreventionRule.preventOwnDamageWithCounter, match_pattern]
+abbrev preventOwnDamageWithCounter (kind : CounterKind) (amount : Nat) : ContinuousMod :=
+  .damagePreventionRule (.preventOwnDamageWithCounter kind amount)
+
+@[inherit_doc DamagePreventionRule.destroyRunechantsToPreventDamage, match_pattern]
+abbrev destroyRunechantsToPreventDamage : ContinuousMod :=
+  .damagePreventionRule .destroyRunechantsToPreventDamage
+
+@[inherit_doc DamagePreventionRule.forbidDamagePrevention, match_pattern]
+abbrev forbidDamagePrevention : ContinuousMod :=
+  .damagePreventionRule .forbidDamagePrevention
+
+@[inherit_doc DamagePreventionRule.denyArcanePreventionFromController, match_pattern]
+abbrev denyArcanePreventionFromController : ContinuousMod :=
+  .damagePreventionRule .denyArcanePreventionFromController
+
+@[inherit_doc DamagePreventionRule.denyPhysicalPreventionThisCombatChain, match_pattern]
+abbrev denyPhysicalPreventionThisCombatChain : ContinuousMod :=
+  .damagePreventionRule .denyPhysicalPreventionThisCombatChain
+
+@[inherit_doc DamagePreventionRule.nextRunechantDamageUnpreventable, match_pattern]
+abbrev nextRunechantDamageUnpreventable : ContinuousMod :=
+  .damagePreventionRule .nextRunechantDamageUnpreventable
 
 @[inherit_doc AnnouncementRestriction.forbidResponsesUnlessDefendedByEqualPower, match_pattern]
 abbrev forbidResponsesUnlessDefendedByEqualPower : ContinuousMod :=
@@ -3960,6 +4054,10 @@ structure EffectDef where
   activationDiscountForPermanent : Option (CardFilter × Nat) := none
   /-- Add this many resources per point of the declared object's base resource cost. -/
   activationResourcesPerTargetCost : Nat := 0
+  /-- Announce this many differently named Action cards in your banishment and randomly allow one to play. -/
+  activationDistinctBanishedActions : Option Nat := none
+  /-- Inventory activation that conceals your banishment and requires this many face-up Blood Debt cards. -/
+  activationInventoryBanishmentCost : Option Nat := none
   /-- Choose X before a public object target whose resource cost must equal the declared X. -/
   requiresExactXObjectCost : Bool := false
   /-- Select exactly X distinct public objects in the declared group. -/

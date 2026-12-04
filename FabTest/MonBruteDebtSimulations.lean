@@ -34,7 +34,7 @@ private def runEffect (state : GameState) (ctrl : PlayerId) (source : ObjId) (ef
   ((advance 64 { state with pending := .run ctrl source false [] effects :: state.pending } []).toOption).map Prod.fst
 
 private def atEnd (state : GameState) (turnPlayer : PlayerId) : Option GameState :=
-  (microStep { state with pending := [.endPhaseStart turnPlayer] }).map Prod.fst
+  (resolveEndPhaseBloodDebt state turnPlayer).map Prod.fst
 
 private def addModifier (state : GameState) (source target : ObjId)
     (op : EffectOp) (duration : Duration := .thisTurn) : GameState :=

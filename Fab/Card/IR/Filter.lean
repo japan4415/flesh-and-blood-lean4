@@ -23,6 +23,8 @@ inductive OwnedBaseProperty where
   | color
   /-- Class and talent supertypes, independently of grants from other effects. -/
   | classAndTalent
+  /-- Abilities supplied by the card's printed text. -/
+  | printedAbilities
 deriving DecidableEq, Repr, Hashable
 
 /-- Lexical variable identifier bound by IR combinators such as die rolls or reveals. -/

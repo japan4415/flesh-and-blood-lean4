@@ -185,7 +185,7 @@ private def ursurScenario (fromBanished : Bool) (choice : Option Bool) : Option 
     let defending ← runActions modified passBoth
     let hit ← damage defending
     let resolved ← runActions hit passBoth
-    let ended ← (microStep { resolved with pending := [.endPhaseStart payer] }).map Prod.fst
+    let ended ← (resolveEndPhaseBloodDebt resolved payer).map Prod.fst
     return historyFromBanishment events id == fromBanished && moved == chosen.isSome &&
       linkHasKeyword defending link .bloodDebt && hit.lifeOf opponent == 18 &&
       (resolved.poolOf payer).actionPoints == (if moved then 3 else 2) &&
@@ -258,8 +258,7 @@ private def crossroadsEndScenario (ownTurn hidden : Bool) : Option Bool := do
   let (withDebt, id) ← placeCard withAura payer .banished debt
   let ready := updateSingleObject withDebt id (fun o => { o with faceDown := hidden })
   let turnPlayer := if ownTurn then payer else opponent
-  let setup := { ready with active := some turnPlayer, pending := [.endPhaseStart turnPlayer] }
-  let (ended, endingEvents) ← (advance 64 setup []).toOption
+  let (ended, endingEvents) ← resolveEndPhaseBloodDebt ready turnPlayer
   let loses := ended.lifeOf payer < ready.lifeOf payer
   let afterLoss ← if loses then do
     let [trigger] := ended.pendingTriggers | none

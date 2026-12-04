@@ -85,6 +85,8 @@ structure ActivationPayment where
   shuffleSource : Bool := false
   /-- Credit this player for banishing the physical source from the arena as payment. -/
   banishArenaSource : Option PlayerId := none
+  /-- Conceal all of the activating hero's banished cards while paying this activation. -/
+  concealBanishment : Bool := false
   /-- Whether a successful payment counts toward a per-turn limit. -/
   tracksTurnUsage : Bool
   /-- Grant timestamp and original ability index for an additional bow activation. -/
@@ -233,6 +235,8 @@ structure LayerInfo where
   activationTargetConditional : Bool := false
   /-- Graveyard targets declared before paying for an activated layer (CR 5.2.2b). -/
   activationGraveyardTargets : List (TargetSpec × ObjId) := []
+  /-- The activating player's differently named Action cards targeted in banishment. -/
+  activationBanishedActions : List ObjId := []
   /-- Activation awaiting the payment of assets and effect-costs (CR 5.2.2b). -/
   activationPayment : Option ActivationPayment := none
   /-- The source’s use number for this paid activation, independent of later activations. -/
@@ -1170,14 +1174,19 @@ def losesOwnedNames (s : GameState) (owner : PlayerId) : Bool :=
   s.activeEffects.any fun effect =>
     effect.target == .player owner && effect.op == .loseOwnedNames && !effect.waitsForNextTurn
 
+/-- An active effect removes a particular printed property from cards owned by this hero. -/
+def losesOwnedBaseProperty (s : GameState) (owner : PlayerId) (property : OwnedBaseProperty) : Bool :=
+  s.activeEffects.any fun effect =>
+    effect.target == .player owner && effect.op == .loseOwnedBaseProperty property && !effect.waitsForNextTurn
+
 /-- Remove owned base properties before independently granted properties are added (CR 6.3.6). -/
 def withOwnedBasePropertyLoss (s : GameState) (object : Object) (face : CardFace) : CardFace :=
   let face := if object.kind.cardId?.isSome && s.losesOwnedNames object.owner then
     { face with name := "", splitNames := [] }
     else face
   if !object.kind.isCard then face else
-  let loses (property : OwnedBaseProperty) := s.activeEffects.any fun effect =>
-    effect.target == .player object.owner && effect.op == .loseOwnedBaseProperty property
+  let loses := s.losesOwnedBaseProperty object.owner
+  let face := if loses .printedAbilities then face.withoutPrintedAbilities else face
   { face with
     color := if face.color.isSome && loses .color then none else face.color
     supertypes := if loses .classAndTalent then face.supertypes.filter (· == .generic)
@@ -1442,11 +1451,28 @@ def hasActionPhaseEffect (s : GameState) (p : PlayerId) (op : EffectOp) : Bool :
   s.phase == .actionPhase && s.active == some p &&
     s.activeEffects.any (fun e => e.duration == .thisActionPhase && e.target == .player p && e.op == op)
 
+/-- Determine whether a current hero supplies this particular unconditional static modifier. -/
+def heroHasStaticModifier (s : GameState) (player : PlayerId) (modifier : ContinuousMod) : Bool :=
+  !s.losesOwnedBaseProperty player .printedAbilities &&
+    !s.hasActionPhaseEffect player .loseAllAbilities &&
+    (s.heroZoneObjects player).any fun id =>
+      match s.obj? id, s.copiableObjectFace? id with
+      | some object, some face =>
+        !object.faceDown && !(evalCharacteristics s.activeEffects object face id).abilitiesLost &&
+          face.abilities.contains (.static_ none .self_ modifier)
+      | _, _ => false
+
 /-- Apply changes to printed properties before evaluating other continuous effects (CR 5.4.5). -/
 def propertyStaticFace (s : GameState) (object : Object) (face : CardFace) (id : ObjId) : CardFace :=
-  let face := if face.hasType .hero && (s.zone (.player object.owner .hero)).contains id &&
+  let face := if object.kind.isCard && s.losesOwnedBaseProperty object.owner .printedAbilities then
+      face.withoutPrintedAbilities
+    else if face.hasType .hero && (s.zone (.player object.owner .hero)).contains id &&
       s.hasActionPhaseEffect object.owner .loseAllAbilities then { face with abilities := [], keywords := [] }
     else s.withOwnedAbilitySuppression id face
+  let face := if object.kind.isCard && face.keywords.contains .bloodDebt &&
+      s.heroHasStaticModifier object.owner .ownedCardsLoseBloodDebt then
+      { face with keywords := face.keywords.erase .bloodDebt }
+    else face
   let (power, defense) := face.abilities.foldl (fun (power, defense) ability =>
     match ability with
     | .static_ none .self_ (.definePower value) => (some value, defense)

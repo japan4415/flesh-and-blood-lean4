@@ -2941,6 +2941,12 @@ theorem settleDamage_ttr (s : GameState) (p : PlayerId) (kind : DamageKind) (dam
       · obtain ⟨ft, fn, fr⟩ := destroyFlickedDagger_ttr recorded dagger outcome
         exact ⟨ft.trans ht, fn.trans htn, fun empty => hr (fr.symm.trans empty)⟩
 
+/-- Exact held cards that can pay an optional prevention cost. -/
+def heldPreventionCards (s : GameState) (p : PlayerId) (name : String) : List ObjId :=
+  (s.zone (.player p .hand) ++ s.zone (.player p .arsenal)).filter fun id =>
+    (s.obj? id).any (·.kind.isCard) &&
+      (s.objectFace? id).any (fun face => face.names.any (fun candidate => candidate.toLower == name.toLower))
+
 /-- Printed prevention from public permanents controlled by the affected player. -/
 def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind := .physical)
     (origin : Option (PlayerId × ObjId) := none) (minimumGeneratedId : Nat := 0) : List ReplacementEffect :=
@@ -2996,9 +3002,15 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
                 let available := ((s.obj? card).map (·.counterCount counter)).getD 0
                 if available == 0 then none else
                   some (source, .controlledCounterPrevent card counter available index)
-            | .static_ none .self_ .preventWithSoulAndDestroyAtEnd =>
-              (s.zone (.player p .soul)).filterMap fun card =>
-                if (s.obj? card).any (·.kind.cardId?.isSome) then some (source, .soulCardPrevent card index) else none
+            | .static_ none .self_ mod =>
+              let payment : Option (ObjId → Nat → ReplacementAction) := match mod with
+                | .preventWithSoulAndDestroyAtEnd => some .soulCardPrevent
+                | .mandatorySoulPrevention => some .mandatorySoulCardPrevent
+                | _ => none
+              payment.toList.flatMap fun action =>
+                (s.zone (.player p .soul)).filterMap fun card =>
+                  if (s.obj? card).any (·.kind.cardId?.isSome) then
+                    some (source, action card index) else none
             | _ => []
           (printed ++ constant ++ payments).map (fun (source, action) => (source, action, none)) ++ variableWard
       | none => []
@@ -3019,8 +3031,13 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
     effect.onlyDamageSource.all (fun id => some id == damageSource) &&
       effect.onlyMatchingDamageSource.all (fun filter =>
         origin.any (fun (_, source) => matchesDamageCard s source filter))
+  let prepared := applicable.map fun effect => match effect.action with
+    | .lethalDamageHeldCardShield name _ _ =>
+      if effect.controller != p then effect else { effect with
+        action := .lethalDamageHeldCardShield name (s.lifeOf p) (heldPreventionCards s p name) }
+    | _ => effect
   let active := withMatchingDamageReplacements s kind origin
-    (applicable ++ (if kind == .arcane then sourceArcaneDamageReplacements s else []))
+    (prepared ++ (if kind == .arcane then sourceArcaneDamageReplacements s else []))
   let firstId := active.foldl (fun id effect => max id (effect.id + 1)) (max s.nextTimestamp minimumGeneratedId)
   active ++ (shields ++ stackShields).zipIdx.map fun ((source, action, wardPitchCount), index) =>
     { id := firstId + index, source, controller := p, stage := .prevention
@@ -3494,7 +3511,13 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
       match effect.action with
       | .banishPrevent _ | .spellvoidPrevent _ | .spellvoidByEquipmentNamePrevent _
       | .quellPrevent _ | .resistPrevent _
-      | .permanentPrevent _ | .controlledCounterPrevent .. | .soulCardPrevent .. => true
+      | .permanentPrevent _ | .controlledCounterPrevent .. | .soulCardPrevent ..
+      | .mandatorySoulCardPrevent .. => true
+      | _ => false
+    let expiresOnLethal := effects.any fun effect => match effect.action with
+      | .lethalDamageHeldCardShield _ life _ =>
+        let hurt := remainingDamage damage.event
+        effect.controller == p && decide (0 < life ∧ life ≤ Int.ofNat hurt)
       | _ => false
     let preventionDependsOnOrder := canRequireOrder || !damage.preventionReductions.isEmpty
     let barriers := effects.any fun effect => match effect.action with
@@ -3503,7 +3526,7 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
     let replacements := if kind == .physical then weaponDamageReplacements s origin else []
     if !replacements.isEmpty then
       some (.arcaneDamage p effects damage (.offerShatter replacements) attack)
-    else if batch.isSome || barriers || needsChoice || (preventionDependsOnOrder && candidates.length > 1) then
+    else if batch.isSome || barriers || needsChoice || expiresOnLethal || (preventionDependsOnOrder && candidates.length > 1) then
       some (.arcaneDamage p effects damage .offer attack)
     else none
 
@@ -4977,6 +5000,104 @@ def putSoulTokenMaterials (player : PlayerId) : List CardId → GameState → Ga
 /-- Turn the back face into the new hero at the life total carried over from the old hero. -/
 def installDemiHero (player : PlayerId) (startingLife : Int) (object : Object) : Object :=
   { object with faceState := .back, controller := player, life := none, demiHeroBaseLife := some startingLife }
+
+/-- The original hero and printed life of the selected demi-hero face. -/
+def inventoryDemiHeroPlan? (s : GameState) (player : PlayerId) (source : ObjId)
+    (backFace : Bool) : Option (ObjId × Zone × CardId × Int) := do
+  if !(s.zone (.player player .inventory)).contains source then none else
+    let prior ← s.heroTargetObject? player
+    let priorZone ← s.locate prior
+    let card ← s.baseCardDefOf? source
+    let face ← if backFace then card.back else some card.front
+    if !face.types.contains .demiHero then none else
+      face.life.map fun life => (prior, priorZone, card.id, life)
+
+/-- Move a real demi-hero card into the hero zone as a new object with its printed life. -/
+def replaceHeroFromInventory (s : GameState) (player : PlayerId) (source : ObjId)
+    (backFace : Bool) : Option (GameState × List Event) :=
+  match inventoryDemiHeroPlan? s player source backFace with
+  | none => none
+  | some (prior, priorZone, card, life) =>
+    let soul := Zone.player player .soul
+    let heroZone := Zone.player player .hero
+    match moveObj s prior soul .top false with
+    | none => none
+    | some (departed, oldHero) =>
+      match moveObj departed source heroZone .top false with
+      | none => none
+      | some (entered, hero) =>
+        let install (object : Object) := {
+          installDemiHero player life object with faceState := if backFace then .back else .front }
+        let installed := updateSingleObject entered hero install
+        let settled := (installed.setLife player life)
+        let moved := [Event.moved prior oldHero priorZone soul,
+          Event.moved source hero (.player player .inventory) heroZone, Event.becameDemiHero player hero card]
+        some ({ settled with replacedHeroes := insertUnique player settled.replacedHeroes }, moved)
+
+private theorem replaceHeroFromInventory_inv {s after : GameState} {player : PlayerId}
+    {source : ObjId} {backFace : Bool} {events : List Event} (hwf : s.WF) (hok : s.OwnerOk)
+    (h : replaceHeroFromInventory s player source backFace = some (after, events)) :
+    after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧
+      after.config = s.config ∧ after.playRollback = s.playRollback := by
+  unfold replaceHeroFromInventory at h
+  split at h
+  · cases h
+  · rename_i prior priorZone card life _
+    dsimp only at h
+    split at h
+    · cases h
+    · rename_i departed oldHero leaving
+      split at h
+      · cases h
+      · rename_i entered hero arriving
+        have state := congrArg Prod.fst (Option.some.inj h)
+        dsimp only at state
+        subst after
+        let install (object : Object) := {
+          installDemiHero player life object with faceState := if backFace then .back else .front }
+        have hwDeparted := moveObj_wf hwf leaving
+        have hoDeparted := moveObj_ownerOk hwf hok leaving
+        have hwEntered := moveObj_wf hwDeparted arriving
+        have hoEntered := moveObj_ownerOk hwDeparted hoDeparted arriving
+        have hw := updateSingleObject_wf hwEntered hero install
+        have ho := updateSingleObject_ownerOk hoEntered hero (f := install) (fun _ => rfl)
+        have ids := updateSingleObject_physIds entered hero (f := install) (fun _ => rfl)
+        have props := updateSingleObject_meta entered hero install
+        have left := moveObj_config_rollback leaving
+        have arrived := moveObj_config_rollback arriving
+        exact ⟨GameState.WF.congr hw rfl rfl rfl rfl, GameState.OwnerOk.congr ho rfl rfl,
+          (List.Perm.of_eq ids).trans ((moveObj_physIds hwDeparted arriving).trans (moveObj_physIds hwf leaving)),
+          props.1.trans (arrived.1.trans left.1), props.2.trans (arrived.2.trans left.2)⟩
+
+private theorem replaceHeroFromInventory_ttr {s after : GameState} {player : PlayerId}
+    {source : ObjId} {backFace : Bool} {events : List Event}
+    (h : replaceHeroFromInventory s player source backFace = some (after, events)) :
+    after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result := by
+  unfold replaceHeroFromInventory at h
+  split at h
+  · cases h
+  · dsimp only at h
+    split at h
+    · cases h
+    · rename_i departed oldHero leaving
+      split at h
+      · cases h
+      · rename_i entered hero arriving
+        have state := congrArg Prod.fst (Option.some.inj h)
+        dsimp only at state
+        subst after
+        obtain ⟨lt, ltn, lr⟩ := moveObj_ttr_core leaving
+        obtain ⟨arrivedTurn, arrivedTournament, arrivedResult⟩ := moveObj_ttr_core arriving
+        have unchanged (install : Object → Object) :
+            let settled := updateSingleObject entered hero install
+            settled.turn = entered.turn ∧ settled.tournament = entered.tournament ∧
+              settled.result = entered.result := by
+          unfold updateSingleObject
+          split <;> exact ⟨rfl, rfl, rfl⟩
+        obtain ⟨ht, htn, hr⟩ := unchanged (fun object => {
+          installDemiHero player _ object with faceState := if backFace then .back else .front })
+        exact ⟨ht.trans (arrivedTurn.trans lt), htn.trans (arrivedTournament.trans ltn),
+          hr.trans (arrivedResult.trans lr)⟩
 
 /-- Resolve the transformation as one rule event, moving all of its material into the soul. -/
 def formMechropotent (s : GameState) (player : PlayerId) (source weapon : ObjId) :
@@ -7640,6 +7761,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))
     let s1 := checkHeroDefeat (s.loseLife target amt)
     (s1, if amt == 0 then [] else [.lifeLost target amt], [])
+  | .lifeLossEffect .bloodDebt =>
+    if s.heroHasStaticModifier ctrl .replaceBloodDebtLifeLoss then
+      let (exiled, events) := banishManyObjs s ctrl false ((s.zone (.player ctrl .deck)).take 1)
+      (exiled, events, [])
+    else
+      (checkHeroDefeat (s.loseLife ctrl 1), [.lifeLost ctrl 1, .bloodDebtLifeLost ctrl], [])
   | .lifeLossEffect (.forPhasePermanentCount _ threshold snapshot) =>
     let frames := snapshot.toList.map fun (player, count) =>
       let loss := Effect.prim (.loseLife (.seated player) (.const (Int.ofNat count)))
@@ -8602,6 +8729,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       (s, [], [.run ctrl src false env [.may yes .nop]])
     else
       (updateSingleObject s src (fun object => { object with faceState := if fromBack then .front else .back }), [], [])
+  | .transform (.installInventoryDemiHero backFace) =>
+    match replaceHeroFromInventory s ctrl src backFace with
+    | some (installed, events) => (installed, events, [])
+    | none => (s, [], [])
   | .transform (.becomeDemiHero card) =>
     let result := (demiHeroCopy? s ctrl card).map fun (hero, face) =>
       let form : ContinuousEffect := {
@@ -12142,6 +12273,17 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | lifeLossEffect instruction =>
     cases instruction with
     | opposingLivingDamageSources _ | payLifeForTokens _ _ | forPhasePermanentCount _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | bloodDebt =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact banishManyObjs_inv ctrl false ((s.zone (.player ctrl .deck)).take 1) hwf hok
+      · let lost := s.loseLife ctrl 1
+        have hw : lost.WF := GameState.WF.congr hwf rfl rfl rfl rfl
+        have ho : lost.OwnerOk := GameState.OwnerOk.congr hok rfl rfl
+        have fields := checkHeroDefeat_config_rollback lost
+        exact ⟨checkHeroDefeat_wf hw, checkHeroDefeat_ownerOk ho,
+          by rw [checkHeroDefeat_physIds]; exact List.Perm.refl _, fields.1, fields.2⟩
     | livingCard card amount =>
       unfold execPrim
       dsimp only
@@ -12547,6 +12689,12 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           by
             change (updateSingleObject s src animate).physIds.Perm s.physIds
             rw [updateSingleObject_physIds s src (f := animate) (fun _ => rfl)], fields.1, fields.2⟩
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | installInventoryDemiHero backFace =>
+      unfold execPrim
+      split
+      · rename_i installed events formed
+        exact replaceHeroFromInventory_inv hwf hok formed
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero | returnActivationBanishedPermanent _ =>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
@@ -14090,6 +14238,13 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | lifeLossEffect instruction =>
     cases instruction with
     | opposingLivingDamageSources _ | payLifeForTokens _ _ | forPhasePermanentCount _ _ _ => exact ⟨rfl, rfl, id⟩
+    | bloodDebt =>
+      unfold execPrim
+      dsimp only
+      split
+      · obtain ⟨ht, htn, hr⟩ := banishManyObjs_ttr ctrl false ((s.zone (.player ctrl .deck)).take 1) s
+        exact ⟨ht, htn, fun hn => hr.symm.trans hn⟩
+      · exact checkHeroDefeat_ttr_core _
     | livingCard card amount =>
       unfold execPrim
       dsimp only
@@ -14428,6 +14583,13 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       · obtain ⟨turn, tournament, result⟩ := updateTransformationObject_ttr s src
           (animateEquipmentObject s.turn counter classType resources)
         exact ⟨turn, tournament, fun h => result ▸ h⟩
+      · exact ⟨rfl, rfl, id⟩
+    | installInventoryDemiHero backFace =>
+      unfold execPrim
+      split
+      · rename_i installed events formed
+        obtain ⟨ht, htn, hr⟩ := replaceHeroFromInventory_ttr formed
+        exact ⟨ht, htn, fun none => hr.symm.trans none⟩
       · exact ⟨rfl, rfl, id⟩
     | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero | returnActivationBanishedPermanent _ => exact ⟨rfl, rfl, id⟩
     | copyPermanentAsToken filter selected cranked =>
@@ -15559,6 +15721,16 @@ def linkInstantPermission (s : GameState) (ctrl : PlayerId) (src : ObjId)
     target := .player (evalPlayerRef s ctrl player), op := .nextCardAsInstant filter bonus (some link.linkId) drawOnUse
     duration, timestamp := ⟨s.nextTimestamp⟩ }
 
+/-- Register a turn-scoped shield with a named card payment offered when damage is lethal. -/
+def heldLethalPreventionGrant (s : GameState) (ctrl : PlayerId) (src : ObjId)
+    (scope : ModScope) (mod : ContinuousMod) (dur : Duration) : Option ReplacementEffect := do
+  let .preventNextLethalWithHeldCard name := mod | none
+  let .player player := scope | none
+  if dur != .thisTurn then none else
+    some {
+      id := s.nextTimestamp, source := src, controller := evalPlayerRef s ctrl player
+      stage := .prevention, action := .lethalDamageHeldCardShield name, optional := true }
+
 /-- Apply combat buffs to a pending attack or a combat-chain link, and register
 turn- and chain-scoped continuous effects in `s.activeEffects` (CR 6.2-6.3, 7.4). -/
 def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
@@ -15568,6 +15740,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
   else if let some effect := (linkDefenseGrant s ctrl src env scope mod dur).or
       ((attackObjectKeywordDenial s ctrl src scope mod dur).or (linkInstantPermission s ctrl src scope mod dur)) then
     { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
+  else if let some shield := heldLethalPreventionGrant s ctrl src scope mod dur then
+    { s with activeReplacements := s.activeReplacements ++ [shield], nextTimestamp := s.nextTimestamp + 1 }
   else match dur, s.combat with
   | .thisChainLink, some cc =>
     let modify := fun (link : ChainLink) =>
@@ -15722,9 +15896,11 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | _, _ => s
   | .untilEndOfNextTurn, _ =>
     let timed : Option (PlayerId × EffectTarget × EffectOp × Bool) := match scope, mod with
+      | .player player, .annexFaceUpArsenal =>
+        some (ctrl, .player (evalPlayerRef s ctrl player), .annexFaceUpArsenal, false)
       | .player player, .loseOwnedBaseProperty property =>
         let affected := evalPlayerRef s ctrl player
-        some (affected, .player affected, .loseOwnedBaseProperty property, false)
+        some (affected, .player affected, .loseOwnedBaseProperty property, property == .printedAbilities)
       | .hero player, .loseAllAbilities =>
         let affected := evalPlayerRef s ctrl player
         some (affected, .objects (s.zone (.player affected .hero)), .loseAllAbilities, false)
@@ -16197,11 +16373,12 @@ theorem applyChainLinkMod_fields (s : GameState) (ctrl : PlayerId) (src : ObjId)
   · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   · split
     · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
-    · cases dur <;> cases s.combat <;>
-      first
-      | exact ⟨rfl, rfl, rfl, rfl, rfl⟩
-      | (dsimp only; split <;>
-          first
+    · split
+      · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+      · cases dur <;> cases s.combat <;>
+        first
+        | exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+        | (dsimp only; split <;> first
           | exact ⟨rfl, rfl, rfl, rfl, rfl⟩
           | split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
 
