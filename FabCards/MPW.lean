@@ -672,8 +672,16 @@ def MPW_075_B : CardDef :=
         body := .grant .triggerAttackSource .forbidAttackingEffectController .thisTurn } ] none with
     status := .full }
 
+/-- Off Beat destroys up to one token of each name, sharpening a chosen sword for each. -/
+def MPW_066_B : CardDef :=
+  let names : CardFilter := { types := [.token], nameIn := ["Blade Dance", "Flurry"] }
+  { WTR.draftCard MPW_066_B_meta [] (some {
+      targets := [{ kind := .weapon .controller, filter := { subtypes := [.sword] } }]
+      body := .prim (.choosePermanentsToDestroy names (.const 2)
+        (onePerName := true) (sharpenPerDestroyed := some (.slot 0))) }) with status := .full }
+
 /-- Implemented Mastery Pack Warrior card rules. -/
-def overrides : List CardDef := [MPW_075_B, DDD_011_Y, MPW_034_R, MPW_037_Y, MPW_038_B, DDD_005, MPW_005, MPW_068_R,
+def overrides : List CardDef := [MPW_066_B, MPW_075_B, DDD_011_Y, MPW_034_R, MPW_037_Y, MPW_038_B, DDD_005, MPW_005, MPW_068_R,
   MPW_013, MPW_046_B, MPW_047_B, MPW_144_R,
   MPW_009, MPW_063_Y,
   MPW_036_B,

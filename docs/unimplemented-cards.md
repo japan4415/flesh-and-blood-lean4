@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **245 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **244 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -296,7 +296,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPW_018` | MPW018 | Heart of Bladehold | `todo` |
 | `MPW_027_R` | MPW027 | All In | `todo` |
 | `MPW_028_B` | MPW028 | And Again... | `todo` |
-| `MPW_066_B` | MPW066 | Off Beat | `todo` |
 
 ## IAR
 
