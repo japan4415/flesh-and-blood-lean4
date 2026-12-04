@@ -196,6 +196,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .equipmentOperation (.attachBoostBanishedCard card) => card.isNone
   | .equipmentOperation (.drawWithMatchingSubcards _ _) => true
   | .equipmentOperation (.recoverCardAtDepth _ _) => true
+  | .equipmentOperation (.formMechropotent weapon) => weapon.isNone
   | .equipmentOperation (.clearCountersByEquippedCount player _ _ _) => player.wfBool numSlots
   | .equipmentOperation (.createFrostbiteAt placement selected) =>
     selected.isNone && (match placement with | .eachOf player => player.wfBool numSlots | _ => true)
@@ -541,7 +542,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .setBaseIntellect value => value.wfBool numSlots env hasX
   | .modifyCost _ | .modifyCostPerOpposingHero _ | .addPowerPerOpposingHero _ | .attackAnyOpposingHero
   | .attackAnyOpposingHeroOrAlly
-  | .playMatchingFromBanished _ | .lookAtOwnDeckTop | .playDeckTopAsInstant _ _
+  | .playMatchingFromBanished _ | .lookAtOwnDeckTop | .playDeckTopAsInstant _ _ | .countsAsEquippedEvos _
   | .addPaymentCost _ | .addOpposingPaymentCost _
   | .modifyPlayCostPerPermanent _ _ | .modifyPlayCostPerChainLink _ _
   | .modifyPlayCostPerCharge _ | .modifyPlayCostPerCounter _ _ _ | .discountByDaggerDamage

@@ -3299,13 +3299,14 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
               apply moveObj_isSome hwf (Zone.valid_player hq k) hmem
               intro o _
               exact ⟨Zone.valid_combatChain s.playerCount, by intro heq; cases heq⟩
-            rcases hcand with ((hh | (((hhe | hch) | har) | hle)) | hoff) | hars
+            rcases hcand with (((hh | (((hhe | hch) | har) | hle)) | hoff) | hhero) | hars
             · exact aux .hand hh
             · exact aux .head hhe
             · exact aux .chest hch
             · exact aux .arms har
             · exact aux .legs hle
             · exact aux .weapon ((List.mem_filter.mp hoff).1)
+            · exact aux .hero ((List.mem_filter.mp hhero).1)
             · exact aux .arsenal (List.mem_filter.mp hars).1
           obtain ⟨srcZ, hloc, hm⟩ := hloc_and_move
           rw [hloc]

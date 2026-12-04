@@ -374,6 +374,8 @@ structure BoardSnapshot where
   pools : Std.ExtTreeMap Nat AssetPool
   /-- Saved per-player hero life totals. -/
   heroLife : Std.ExtTreeMap Nat Int
+  /-- Seats whose original hero has been replaced by a demi-hero. -/
+  replacedHeroes : List PlayerId
   /-- Saved `nextId` counter. -/
   nextId : Nat
   /-- Saved `nextTimestamp` counter. -/
@@ -592,6 +594,8 @@ structure GameState where
   pools : Std.ExtTreeMap Nat AssetPool := ∅
   /-- Per-player hero life totals keyed by `PlayerId.n` (CR 2.5). -/
   heroLife : Std.ExtTreeMap Nat Int := ∅
+  /-- Seats whose original hero has been replaced by a demi-hero. -/
+  replacedHeroes : List PlayerId := []
   /-- Next `ObjId` counter (CR 3.0.9). -/
   nextId : Nat := 0
   /-- Next `Timestamp` counter (CR 6.3.3). -/
@@ -963,9 +967,10 @@ def declaredCardDefOf? (s : GameState) (id : ObjId) : Option CardDef := do
 def printedObjectFace? (s : GameState) (id : ObjId) : Option CardFace := do
   let obj ← s.obj? id
   let card ← s.declaredCardDefOf? id
-  match obj.faceState with
-  | .front => some card.front
-  | .back => card.back
+  let face ← match obj.faceState with | .front => some card.front | .back => card.back
+  return match obj.demiHeroBaseLife with
+  | some life => { face with types := insertUnique .hero face.types, life := some life }
+  | none => face
 
 /-- The latest direct copy of an object's face at Stage 1 (CR 6.3.2a). -/
 def copiedObjectFace? (s : GameState) (id : ObjId) : Option CardFace :=
@@ -1102,16 +1107,26 @@ def lifeOf (s : GameState) (p : PlayerId) : Int :=
 def opposingHeroCount (s : GameState) (p : PlayerId) : Nat :=
   s.turnOrder.countP fun hero => hero != p && decide (0 < s.lifeOf hero)
 
+/-- Hero objects in their usual zone or participating in combat without leaving the arena. -/
+def heroZoneObjects (s : GameState) (player : PlayerId) : List ObjId :=
+  let zone := Zone.player player .hero
+  let remote := (s.combat.toList.flatMap (·.links)).flatMap fun link =>
+    let attacking := if link.attackSourceOrigin == some zone then link.attackSource.toList else []
+    let defending := link.defendingEquipmentOrigins.filterMap fun (id, origin) =>
+      if origin == zone then some id else none
+    attacking ++ defending
+  s.zone zone ++ (remote.filter (s.zone .combatChain).contains).eraseDups
+
 /-- Whether this face-up object can currently be selected as the player's hero. -/
 def isHeroTarget (s : GameState) (player : PlayerId) (id : ObjId) : Bool :=
   s.turnOrder.contains player && decide (0 < s.lifeOf player) &&
-    (s.zone (.player player .hero)).contains id &&
+    (s.heroZoneObjects player).contains id &&
     (s.obj? id).any (fun obj => !obj.faceDown) &&
     (s.copiableObjectFace? id).any (·.hasType .hero)
 
 /-- Find the player's eligible hero object when declaring a hero target. -/
 def heroTargetObject? (s : GameState) (player : PlayerId) : Option ObjId :=
-  (s.zone (.player player .hero)).find? (s.isHeroTarget player)
+  (s.heroZoneObjects player).find? (s.isHeroTarget player)
 
 /-- Check names and control in the arena without using recursively derived numeric properties. -/
 def controlsNamedArenaObject (s : GameState) (player : PlayerId) (names : List String) : Bool :=
@@ -1377,6 +1392,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     zones := s.zones
     pools := s.pools
     heroLife := s.heroLife
+    replacedHeroes := s.replacedHeroes
     nextId := s.nextId
     nextTimestamp := s.nextTimestamp
     pending := s.pending
@@ -1486,6 +1502,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     zones := snap.zones
     pools := snap.pools
     heroLife := snap.heroLife
+    replacedHeroes := snap.replacedHeroes
     nextId := snap.nextId
     nextTimestamp := snap.nextTimestamp
     pending := snap.pending
@@ -1593,8 +1610,8 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
 def equippedCardIds (s : GameState) (player : PlayerId) : List ObjId :=
   let remote := ((s.combat.map (·.links)).getD []).flatMap fun link =>
     link.defendingEquipmentOrigins.filter fun (id, origin) => match origin with
-      | .player owner _ =>
-        owner == player && link.defending.contains id && (s.zone .combatChain).contains id
+      | .player owner kind =>
+        owner == player && kind != .hero && link.defending.contains id && (s.zone .combatChain).contains id
       | _ => false
   let installed := ZoneKind.equipmentSlots.flatMap fun slot =>
     let zone := Zone.player player slot
@@ -1605,7 +1622,7 @@ def equippedCardIds (s : GameState) (player : PlayerId) : List ObjId :=
 
 /-- Count equipped cards by public properties before combat modifications. -/
 def countMatchingEquippedCards (s : GameState) (player : PlayerId) (filter : CardFilter) : Nat :=
-  (s.equippedCardIds player).countP fun id =>
+  let equipped := (s.equippedCardIds player).countP fun id =>
     match s.obj? id, s.copiableObjectFace? id with
     | some obj, some printed =>
       let face := s.withOwnedHeroClasses id
@@ -1619,6 +1636,13 @@ def countMatchingEquippedCards (s : GameState) (player : PlayerId) (filter : Car
         supertypes := live.supertypes
         keywords := live.keywords }
     | _, _ => false
+  let virtualEvos := if !filter.subtypes.contains .evo then 0 else
+    ((s.heroTargetObject? player).toList.flatMap fun hero =>
+      (((s.copiableObjectFace? hero).filter (cardFaceMatches filter)).map (·.abilities)).getD []).foldl
+        (fun count ability => match ability with
+          | .static_ none .self_ (.countsAsEquippedEvos amount) => count + amount
+          | _ => count) 0
+  equipped + virtualEvos
 
 /-- Constant matching-card combat effects of a public source (CR 6.2.3, 6.3.2). -/
 def arenaCombatSourceEffects (s : GameState) (defending participating : Bool) (source : ObjId)

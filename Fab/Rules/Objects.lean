@@ -224,9 +224,13 @@ theorem resetAlliesLife_physIds (s : GameState) :
     (resetAlliesLife s).physIds = s.physIds :=
   GameState.mapObjects_physIds s (resetAllyLife_kind s.cards)
 
-/-- Players whose hero currently has positive life (`0 < lifeOf p`) (CR 1.10.2a, 4.5). -/
+/-- A player with positive life whose replacement hero, if any, still exists (CR 1.10.2a, 8.1.11b). -/
+def playerStillAlive (s : GameState) (p : PlayerId) : Bool :=
+  decide (0 < s.lifeOf p) && (!s.replacedHeroes.contains p || (s.heroTargetObject? p).isSome)
+
+/-- The players whose heroes have not been defeated. -/
 def livingPlayers (s : GameState) : List PlayerId :=
-  (allPlayers s.playerCount).filter fun p => decide (0 < s.lifeOf p)
+  (allPlayers s.playerCount).filter (playerStillAlive s)
 
 /-- Check for hero defeat (life ≤ 0): if no heroes survive, the game is a simultaneous draw; if
 exactly one hero survives, that player wins (CR 1.10.2a, 4.5). -/
@@ -263,18 +267,20 @@ theorem checkHeroDefeat_physIds (s : GameState) :
   · split <;> rfl
 
 /-- **I7** (1v1 win/draw uniqueness): in an ongoing 2-player game, `checkHeroDefeat` yields:
-- `none` when both heroes have positive life
+- `none` when both players survive
 - `some (.won [⟨0⟩])` when only player 0 survives
 - `some (.won [⟨1⟩])` when only player 1 survives
-- `some (.draw .simultaneousHeroDeath)` when both heroes are at 0 or less (CR 1.10.2a, 4.5). -/
+- `some (.draw .simultaneousHeroDeath)` when neither player survives (CR 1.10.2a, 4.5). -/
 theorem checkHeroDefeat_1v1 {s : GameState} (hp : s.playerCount = 2) (hr : s.result = none) :
-    (0 < s.lifeOf ⟨0⟩ ∧ 0 < s.lifeOf ⟨1⟩ → (checkHeroDefeat s).result = none) ∧
-    (0 < s.lifeOf ⟨0⟩ ∧ s.lifeOf ⟨1⟩ ≤ 0 → (checkHeroDefeat s).result = some (.won [⟨0⟩])) ∧
-    (s.lifeOf ⟨0⟩ ≤ 0 ∧ 0 < s.lifeOf ⟨1⟩ → (checkHeroDefeat s).result = some (.won [⟨1⟩])) ∧
-    (s.lifeOf ⟨0⟩ ≤ 0 ∧ s.lifeOf ⟨1⟩ ≤ 0 →
+    (playerStillAlive s ⟨0⟩ = true ∧ playerStillAlive s ⟨1⟩ = true → (checkHeroDefeat s).result = none) ∧
+    (playerStillAlive s ⟨0⟩ = true ∧ playerStillAlive s ⟨1⟩ = false →
+      (checkHeroDefeat s).result = some (.won [⟨0⟩])) ∧
+    (playerStillAlive s ⟨0⟩ = false ∧ playerStillAlive s ⟨1⟩ = true →
+      (checkHeroDefeat s).result = some (.won [⟨1⟩])) ∧
+    (playerStillAlive s ⟨0⟩ = false ∧ playerStillAlive s ⟨1⟩ = false →
       (checkHeroDefeat s).result = some (.draw .simultaneousHeroDeath)) := by
   have hlp : livingPlayers s =
-      ([⟨0⟩, ⟨1⟩] : List PlayerId).filter (fun p => decide (0 < s.lifeOf p)) := by
+      ([⟨0⟩, ⟨1⟩] : List PlayerId).filter (playerStillAlive s) := by
     unfold livingPlayers allPlayers
     rw [hp]
     rfl
@@ -284,21 +290,17 @@ theorem checkHeroDefeat_1v1 {s : GameState} (hp : s.playerCount = 2) (hr : s.res
     rw [hr, hlp]
     simp [h0, h1, hr]
   · rintro ⟨h0, h1⟩
-    have hn1 : ¬ (0 < s.lifeOf ⟨1⟩) := by omega
     unfold checkHeroDefeat
     rw [hr, hlp]
-    simp [h0, hn1]
+    simp [h0, h1]
   · rintro ⟨h0, h1⟩
-    have hn0 : ¬ (0 < s.lifeOf ⟨0⟩) := by omega
     unfold checkHeroDefeat
     rw [hr, hlp]
-    simp [hn0, h1]
+    simp [h0, h1]
   · rintro ⟨h0, h1⟩
-    have hn0 : ¬ (0 < s.lifeOf ⟨0⟩) := by omega
-    have hn1 : ¬ (0 < s.lifeOf ⟨1⟩) := by omega
     unfold checkHeroDefeat
     rw [hr, hlp]
-    simp [hn0, hn1]
+    simp [h0, h1]
 
 end Fab
 
