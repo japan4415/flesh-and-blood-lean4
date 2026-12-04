@@ -1137,9 +1137,22 @@ def EVO_007 : CardDef := { teklovossenHero EVO_007_meta with status := .full }
 /-- Teklovossen, the young hero. -/
 def EVO_008 : CardDef := { teklovossenHero EVO_008_meta with status := .full }
 
+/-- The Dash heroes see their deck top and can play eligible Items from it once per turn. -/
+def dashDeckHero (base : CardDef) : CardDef :=
+  let item : CardFilter := { supertypes := [.class_ .mechanologist], subtypes := [.item], maxCost := some 1 }
+  WTR.draftCard base [
+    .static_ none .self_ .lookAtOwnDeckTop,
+    .static_ none .self_ (.playDeckTopAsInstant item 1) ]
+
+/-- Dash I/O, the adult hero. -/
+def EVO_001 : CardDef := { dashDeckHero EVO_001_meta with status := .full }
+
+/-- Dash, Database, the young hero. -/
+def EVO_002 : CardDef := { dashDeckHero EVO_002_meta with status := .full }
+
 /-- Behavior overrides for the generated EVO metadata. -/
 def overrides : List CardDef := [
-  EVO_007, EVO_008, EVO_011,
+  EVO_001, EVO_002, EVO_007, EVO_008, EVO_011,
   EVO_026_B, EVO_027_B, EVO_028_B, EVO_029_B,
   EVO_030_R, EVO_031_R, EVO_032_R, EVO_033_R,
   EVO_245_R,

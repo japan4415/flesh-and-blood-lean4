@@ -109,7 +109,17 @@ structure ActivationPayment where
   createToken : Option CardId := none
 deriving DecidableEq, Repr
 
-/-- Per-layer metadata tracked while a card or ability layer sits on the stack (CR 5.1, 5.3). -/
+/-- A hero's permission to play the visible top card of their deck. -/
+structure DeckTopPlayGrant where
+  /-- The hero providing the static permission. -/
+  source : ObjId
+  /-- The printed ability whose once-per-turn use is recorded. -/
+  abilityIndex : Nat
+  /-- The additional resources required when this permission is used. -/
+  resourceSurcharge : Nat
+deriving DecidableEq, Repr
+
+/-- Information preserved while a card or ability is announced and resolves. -/
 structure LayerInfo where
   /-- Opponent chosen during resolution to control the entering Affliction (CR 8.2.11c). -/
   afflictionController : Option PlayerId := none
@@ -129,6 +139,10 @@ structure LayerInfo where
   playedAsInstant : Bool := false
   /-- Timing permission chosen during announcement, for effects that reward using it. -/
   instantTimingGrant : Option Nat := none
+  /-- The repeat limit and surcharge for an announcement from the deck. -/
+  deckTopPlayGrant : Option DeckTopPlayGrant := none
+  /-- The top card each player could know before the current layer started resolving. -/
+  deckTopsAtResolution : List (PlayerId × ObjId) := []
   /-- The card was face up just before it was announced from arsenal. -/
   faceUpFromArsenal : Bool := false
   /-- Whether the card was announced from a public banished zone (CR 5.1.1a). -/

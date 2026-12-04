@@ -338,7 +338,7 @@ def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
           [String.intercalate "\t" ["z", "inspection", toString cards.length, String.intercalate " " cards]]
         else []
       | _ => []
-    let known := observed.selectionChoices ++ (zones.flatMap fun (_, zone, visible) =>
+    let known := observed.deckTop.toList ++ observed.selectionChoices ++ (zones.flatMap fun (_, zone, visible) =>
       (visibleObjects s zone visible).filterMap fun entry => do
         let (id, obj) ← entry
         let card ← visibleCardId s id obj
@@ -349,8 +349,14 @@ def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
       let card := ((obj.bind fun id => known.lookup id).map (·.val)).getD "-"
       String.intercalate "\t" ["a", toString index, kind, id, card, info]
     let fill := if canFill s p then ["a\t" ++ toString (fillerIndex actions) ++ "\tfill\t-\t-\t"] else []
-    String.intercalate "\n" ([header] ++ combat.toList ++ dice ++
-      (zones.map fun (name, zone, visible) => zoneRow s known zone name visible) ++ inspection ++ moves ++ fill)
+    let rows := zones.map fun (name, zone, visible) =>
+      if zone == .player p .deck then
+        match observed.deckTop with
+        | some (id, card) =>
+          String.intercalate "\t" ["z", name, toString (s.zone zone).length, s!"{id.n}:{card.val}"]
+        | none => zoneRow s known zone name visible
+      else zoneRow s known zone name visible
+    String.intercalate "\n" ([header] ++ combat.toList ++ dice ++ rows ++ inspection ++ moves ++ fill)
 
 end FabDriver
 
