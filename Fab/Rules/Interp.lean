@@ -5472,6 +5472,28 @@ def equipmentFitsSlot (s : GameState) (player : PlayerId) (id : ObjId) (slot : Z
     ((id :: loadout).mapM s.cardDefOf?).any (weaponZoneCardsFit · (s.weaponZoneCapacity player))
   else !occupied.any (·.2 == slot)
 
+/-- A chosen weapon position or armor slot for a card in inventory. -/
+def inventoryEquipmentZoneKind : Option EquipSlot → ZoneKind
+  | none => .weapon
+  | some .head => .head
+  | some .chest => .chest
+  | some .arms => .arms
+  | some .legs => .legs
+
+/-- Registered cards and all matching empty zones in which the hero can equip each card. -/
+def inventoryEquipmentChoices (s : GameState) (player : PlayerId) : List (ObjId × Option EquipSlot) :=
+  (s.zone (.player player .inventory)).flatMap fun id =>
+    match s.cardDefOf? id with
+    | none => []
+    | some card =>
+      let slots := [none, some .head, some .chest, some .arms, some .legs].filter fun
+        | none => card.isWeapon || card.isEquipment
+        | some .head => card.isEquipment && (card.front.hasSubtype .head || card.front.keywords.contains .modular)
+        | some .chest => card.isEquipment && (card.front.hasSubtype .chest || card.front.keywords.contains .modular)
+        | some .arms => card.isEquipment && (card.front.hasSubtype .arms || card.front.keywords.contains .modular)
+        | some .legs => card.isEquipment && (card.front.hasSubtype .legs || card.front.keywords.contains .modular)
+      (slots.filter (fun slot => equipmentFitsSlot s player id (inventoryEquipmentZoneKind slot))).map (id, ·)
+
 /-- Choose an equipment the other hero has equipped, then check whether it fits the receiver's loadout. -/
 def takeEquippedEquipment (s : GameState) (ctrl : PlayerId) (src : ObjId) (player : PlayerRef)
     (selected : Option ObjId) : GameState × List Event × List Frame :=
@@ -6546,6 +6568,22 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | none => (s, [], [])
       | some (equipped, newId) =>
         (equipped, ruleMoveEvents s id newId (.player ctrl .inventory) zone, [])
+  | .equipmentOperation (.equipFromInventory remaining none) =>
+    let count := remaining.getD (s.declaredCardX src)
+    let choices := (inventoryEquipmentChoices s ctrl).map fun option =>
+      Effect.prim (.equipmentOperation (.equipFromInventory (some count) (some option)))
+    let decide := if count == 0 || choices.isEmpty then [] else [.chooseModal ctrl src false env (choices ++ [.nop])]
+    (s, [], decide)
+  | .equipmentOperation (.equipFromInventory remaining (some (id, slot))) =>
+    let count := remaining.getD (s.declaredCardX src)
+    if count == 0 || !(inventoryEquipmentChoices s ctrl).contains (id, slot) then (s, [], []) else
+    let zone := Zone.player ctrl (inventoryEquipmentZoneKind slot)
+    match moveRuleObj s id zone .top (s.equipmentEquipsFaceDown id) with
+    | none => (s, [], [])
+    | some (equipped, newId) =>
+      let next := if count ≤ 1 then [] else
+        [.run ctrl src false env [.prim (.equipmentOperation (.equipFromInventory (some (count - 1)) none))]]
+      (equipped, ruleMoveEvents s id newId (.player ctrl .inventory) zone, next)
   | .equipmentOperation .increaseEvoDefense =>
     let effects := (controlledEvoPermanents s ctrl).map fun id =>
       Effect.grant (.obj (.declared id)) (.addDefense (.const 1)) .thisTurn
@@ -9994,6 +10032,20 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
             have fields := moveObj_config_rollback hmove
             exact ⟨moveObj_wf hwf hmove, moveObj_ownerOk hwf hok hmove,
               moveObj_physIds hwf hmove, fields.1, fields.2⟩
+    | equipFromInventory remaining selected =>
+      cases selected with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some option =>
+        obtain ⟨id, slot⟩ := option
+        simp only [execPrim]
+        split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · cases hmove : moveRuleObj s id (.player ctrl (inventoryEquipmentZoneKind slot)) .top (s.equipmentEquipsFaceDown id) with
+          | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+          | some _ =>
+            have fields := moveObj_config_rollback hmove
+            exact ⟨moveObj_wf hwf hmove, moveObj_ownerOk hwf hok hmove,
+              moveObj_physIds hwf hmove, fields.1, fields.2⟩
     | putSourceUnderEvo host =>
       cases host with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -11648,6 +11700,19 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         · exact ⟨rfl, rfl, fun h => h⟩
         · rename_i zone _
           cases hmove : moveRuleObj s id zone .top (s.equipmentEquipsFaceDown id) with
+          | none => exact ⟨rfl, rfl, fun h => h⟩
+          | some _ =>
+            have fields := moveObj_ttr_core hmove
+            exact ⟨fields.1, fields.2.1, fun hr => fields.2.2 ▸ hr⟩
+    | equipFromInventory remaining selected =>
+      cases selected with
+      | none => exact ⟨rfl, rfl, fun h => h⟩
+      | some option =>
+        obtain ⟨id, slot⟩ := option
+        simp only [execPrim]
+        split
+        · exact ⟨rfl, rfl, fun h => h⟩
+        · cases hmove : moveRuleObj s id (.player ctrl (inventoryEquipmentZoneKind slot)) .top (s.equipmentEquipsFaceDown id) with
           | none => exact ⟨rfl, rfl, fun h => h⟩
           | some _ =>
             have fields := moveObj_ttr_core hmove
