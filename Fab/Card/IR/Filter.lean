@@ -554,6 +554,8 @@ inductive Condition where
   | announcedInCurrentReactionStep
   /-- The controller played a card with this supertype during this chain link. -/
   | playedSupertypeOnLink (supertype : Supertype)
+  /-- Another weapon currently controlled by the ability's controller gained Go Again this turn. -/
+  | anotherWeaponGainedGoAgain
   /-- The controller has hit with a weapon of this subtype on the open combat chain. -/
   | hitWithWeaponThisChain (subtype : Subtype)
   /-- At least one of the controller's Contracts was completed on this turn. -/

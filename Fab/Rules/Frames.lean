@@ -8870,6 +8870,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       weaponActivatedThisTurn := []
       stoleGoldThisTurn := []
       weaponSourcesAttackedThisTurn := []
+      weaponsGainedGoAgainThisTurn := []
       weaponAttackHitsThisTurn := []
       attackActionHitsThisTurn := []
       nonAttackActionsThisTurn := []

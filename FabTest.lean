@@ -673,6 +673,7 @@ import FabTest.ImperialLedger
 import FabTest.SurgentAethertide
 import FabTest.PenChooseBoth
 import FabTest.PulsewaveHarpoon
+import FabTest.QuicksilverDagger
 
 /-!
 # FabTest

@@ -612,6 +612,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .controlledAttacksGe minimum => decide (minimum ≤ s.attacksThisTurn.count ctrl)
   | .announcedInCurrentReactionStep => s.combat.any fun chain =>
       chain.step == .reaction && chain.activeLink?.any (·.reactionStepAnnouncements.contains ctrl)
+  | .anotherWeaponGainedGoAgain => s.anotherWeaponGainedGoAgain ctrl src
   | .playedSupertypeOnLink supertype =>
     (s.combat.bind CombatChain.activeLink?).any (·.playedCardSupertypes.contains (ctrl, supertype))
   | .prevChainLinkNamed name =>

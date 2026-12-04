@@ -274,6 +274,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   stoleGoldThisTurn : s1.stoleGoldThisTurn = s2.stoleGoldThisTurn
   /-- Same history of actual attacks by each weapon object. -/
   weaponSourcesAttackedThisTurn : s1.weaponSourcesAttackedThisTurn = s2.weaponSourcesAttackedThisTurn
+  /-- Public history of weapons gaining Go Again agrees. -/
+  weaponsGainedGoAgainThisTurn : s1.weaponsGainedGoAgainThisTurn = s2.weaponsGainedGoAgainThisTurn
   /-- Same attack action card participation during combat this turn. -/
   attackCardAttackersThisTurn : s1.attackCardAttackersThisTurn = s2.attackCardAttackersThisTurn
   /-- Same players defended with an attack action card this turn. -/
@@ -900,7 +902,8 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         GameState.faceUpGraveyardContents, GameState.obj?, h.objects,
         h.effectCostBanishedForCard, hpitchHistory, hotherColor, hmarked, h.intimidatedOpponentsThisTurn, harcane, h.arcaneDamageThisTurn, hdamaged,
         GameState.isSourceAttacking, GameState.isSourceDefending, hbanishEntries, h.countMatchingEquippedCards_eq,
-        h.arsenalSizes] <;> rfl
+        GameState.anotherWeaponGainedGoAgain, h.weaponsGainedGoAgainThisTurn,
+        h.activeEffects, h.arsenalSizes] <;> rfl
     unfold GameState.conditionalSelfStaticEffects
     rw [h.visibleZones .combatChain rfl, h.combat, h.effectCostBanishedForCard,
       show s1.conditionalSelfStaticApplies id obj = s2.conditionalSelfStaticApplies id obj from funext happlies]
@@ -2115,7 +2118,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       attacksThisTurn := rfl, attackNamesThisTurn := rfl, attackSupertypesThisTurn := rfl, attackKeywordsThisTurn := rfl,
       weaponAttacksThisTurn := rfl,
       cannonActivatedThisTurn := rfl, weaponActivatedThisTurn := rfl, stoleGoldThisTurn := rfl,
-      weaponSourcesAttackedThisTurn := rfl,
+      weaponSourcesAttackedThisTurn := rfl, weaponsGainedGoAgainThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, weaponHitSubtypesThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
@@ -2243,7 +2246,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       attacksThisTurn := rfl, attackNamesThisTurn := rfl, attackSupertypesThisTurn := rfl, attackKeywordsThisTurn := rfl,
       weaponAttacksThisTurn := rfl,
       cannonActivatedThisTurn := rfl, weaponActivatedThisTurn := rfl, stoleGoldThisTurn := rfl,
-      weaponSourcesAttackedThisTurn := rfl,
+      weaponSourcesAttackedThisTurn := rfl, weaponsGainedGoAgainThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, weaponHitSubtypesThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
