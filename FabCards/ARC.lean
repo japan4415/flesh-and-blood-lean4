@@ -514,7 +514,7 @@ def ARC_074_B : CardDef := { Meta.ARC_074_B_meta with status := .full }
 /-- Rule-defined token shared by Runeblade effects (CR 8.6.3). -/
 def runechantToken : CardDef :=
   let body := Effect.seqL
-    [ .prim (.destroy .self_), .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1)) ]
+    [ .prim (.destroy .self_), .prim (.arcaneDamageToMany (.runechant (.ownerOfSlot 0))) ]
   let ability := Ability.triggered .onPlayAttackOrWeapon false none none
     { targets := [{ kind := .opposingHero }], body }
   { Meta.ARC_112_meta with

@@ -5802,6 +5802,16 @@ def gainLifeStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (player : Playe
     let decision := Effect.chooseOneL (players.map firstChoice) (.seated (s.active.getD ctrl))
     (s, [], [.run ctrl src false [] [decision]])
 
+/-- Runechant damage searches by controller because multiple grants cover the same event. -/
+def appliesRunechantPreventionDenial (ctrl : PlayerId) (effect : ContinuousEffect) : Bool :=
+  effect.op == .nextRunechantDamageUnpreventable && effect.target == .player ctrl &&
+    !effect.waitsForNextTurn
+
+/-- Consume every outstanding grant for one positive Runechant damage event. -/
+def consumeRunechantPreventionDenials (s : GameState) (ctrl : PlayerId) (amount : Nat) : GameState :=
+  { s with activeEffects := if amount == 0 then s.activeEffects
+      else s.activeEffects.filter (!appliesRunechantPreventionDenial ctrl ·) }
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -5910,6 +5920,17 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let count := clampNonNeg (evalNumExpr s ctrl env amount (some src))
     let follow := if count == 0 then [] else [.run ctrl src false env [.prim (.amp player count)]]
     (s, [], follow)
+  | .arcaneDamageToMany (.runechant recipient) =>
+    let target := evalPlayerRef s ctrl recipient
+    let amount := modifiedDamageAmount s src .arcane 1
+    let preventable := !(s.activeEffects.any (appliesRunechantPreventionDenial ctrl))
+    let ready := consumeRunechantPreventionDenials s ctrl amount
+    match damagePreventionFrame? ready target .arcane amount none (some (ctrl, src)) (preventable := preventable) with
+    | some frame => (ready, [], [frame])
+    | none =>
+      let (damaged, events) := applyDamageWithPrevention ready target .arcane amount (some (ctrl, src))
+        (preventable := preventable)
+      (damaged, events, [])
   | .arcaneDamageToMany (.fromHero target amount) =>
     let recipient := evalPlayerRef s ctrl target
     let frames := if (s.heroTargetObject? recipient).isSome then
@@ -9652,6 +9673,18 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | arcaneDamageToMany instruction =>
     cases instruction with
     | fromHero | fromHeroToLiving | pair => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | runechant target =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+          List.Perm.refl _, rfl, rfl⟩
+      · let amount := modifiedDamageAmount s src .arcane 1
+        let ready := consumeRunechantPreventionDenials s ctrl amount
+        have hw : ready.WF := GameState.WF.congr hwf rfl rfl rfl rfl
+        have ho : ready.OwnerOk := GameState.OwnerOk.congr hok rfl rfl
+        exact applyDamageWithPrevention_inv hw ho (evalPlayerRef s ctrl target) .arcane amount
+          (some (ctrl, src)) (!(s.activeEffects.any (appliesRunechantPreventionDenial ctrl)))
     | opponents | chosenOpponent => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | declaredHeroAndAllies =>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
@@ -11332,6 +11365,13 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | amp _ _ | ampAmount _ _ => exact ⟨rfl, rfl, id⟩
   | arcaneDamageToMany instruction =>
     cases instruction with
+    | runechant target =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · exact applyDamageWithPrevention_ttr _ (evalPlayerRef s ctrl target) .arcane
+          (modifiedDamageAmount s src .arcane 1) (some (ctrl, src)) _
     | livingObjects _ _ _ =>
       unfold execPrim
       dsimp only
@@ -12872,6 +12912,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .nextCardAsInstantWithEntryCounter filter counter => some (.nextCardAsInstantWithEntryCounter filter counter)
       | .playMatchingCardsAsInstant filter => some (.playMatchingCardsAsInstant filter)
       | .suppressAttackHitsOnHero => some .suppressAttackHitsOnHero
+      | .nextRunechantDamageUnpreventable => some .nextRunechantDamageUnpreventable
       | .addDamageFromMatching amount kind attacksOnly => some (.addDamageFromMatching amount kind attacksOnly)
       | .addArcaneDamageFromMatching amount =>
         match clampNonNeg (evalNumExpr s ctrl env amount (some src)) with
@@ -13052,6 +13093,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .nextCardAsInstant _ _ _ _ | .player player, .nextCardAsInstantWithEntryCounter _ _
         | .player player, .playMatchingCardsAsInstant _
         | .player player, .nextNonAttackActionGoAgain | .player player, .suppressAttackHitsOnHero
+        | .player player, .nextRunechantDamageUnpreventable
         | .player player, .nextActionGoAgain | .player player, .cardTypePlayGoAgain _
         | .player player, .nextWagerPower _ _ _
         | .player player, .wagerTokenBonus _

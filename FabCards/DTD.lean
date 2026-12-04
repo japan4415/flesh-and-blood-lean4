@@ -870,6 +870,23 @@ def DTD_077 : CardDef := { radiantEquipment DTD_077_meta with status := .full }
 /-- Radiant Flow. -/
 def DTD_078 : CardDef := { radiantEquipment DTD_078_meta with status := .full }
 
+/-- Vynnset feeds one hand card to a Runechant and can protect its next damage from prevention. -/
+def vynnset (card : CardDef) : CardDef :=
+  let shadowAction : CardFilter := { types := [.action], supertypes := [.talent .shadow], excludeSubtypes := [.attack] }
+  let costly := Effect.seqL [
+    .prim (.loseLife .controller (.const 1)),
+    .grant (.player .controller) .nextRunechantDamageUnpreventable .thisTurn ]
+  WTR.draftCard card [
+    .triggered .onStartOfTurn false none none {
+      body := .banishChosen .controller .hand false .any (.prim (.createToken .controller ARC.ARC_112.id 1)) .nop },
+    .triggered (.onPlayCard shadowAction) false none none { body := .may costly .nop } ]
+
+/-- Vynnset, Iron Maiden. -/
+def DTD_133 : CardDef := { vynnset DTD_133_meta with status := .full }
+
+/-- Vynnset. -/
+def DTD_134 : CardDef := { vynnset DTD_134_meta with status := .full }
+
 /-- Flail of Agony costs one life to swing and creates a Runechant on a hit. -/
 def DTD_135 : CardDef :=
   { WTR.draftCard DTD_135_meta [
@@ -1093,7 +1110,7 @@ def overrides : List CardDef := [DTD_047, DTD_208_Y, DTD_229_Y, DTD_230_B, DTD_1
   DTD_001, DTD_002, DTD_005_Y, DTD_006_Y, DTD_007_Y, DTD_008_Y,
   DTD_009_Y, DTD_010_Y, DTD_011_Y, DTD_012_Y,
   DTD_003, DTD_004,
-  DTD_075, DTD_076, DTD_077, DTD_078, DTD_135, DTD_136,
+  DTD_075, DTD_076, DTD_077, DTD_078, DTD_133, DTD_134, DTD_135, DTD_136,
   DTD_053_Y, DTD_210, DTD_217,
   DTD_060_R, DTD_061_Y, DTD_062_B,
   DTD_228_B,
