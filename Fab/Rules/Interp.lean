@@ -7019,6 +7019,20 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let limit := clampNonNeg (evalNumExpr s ctrl env count (some src))
     let choice : PublicConcealChoice := { scope := .equippedCloaked .controller, limit }
     (s, [], [publicConcealFrame s ctrl src env choice []])
+  | .concealPublicCards (.payUpTo choice amount) =>
+    let frames := match amount with
+      | none =>
+        let payable := min choice.limit (potentialResourceEnergy s ctrl)
+        if payable == 0 then [] else
+          let options := (List.range payable).map fun index =>
+            Effect.prim (.concealPublicCards (.payUpTo choice (some (index + 1))))
+          [.chooseModal ctrl src false env (.nop :: options)]
+      | some amount =>
+        let whenPaid := Effect.prim (.concealPublicCards (.choose { choice with limit := amount, optional := false }))
+        [.payEffectResources {
+          payer := ctrl, controller := ctrl, source := src, fromArsenal := false
+          env, amount, otherwise := .nop, whenPaid }]
+    (s, [], frames)
   | .concealPublicCards (.choose choice selected) =>
     (s, [], [publicConcealFrame s ctrl src env choice selected])
   | .banishedCardEffect (.grant filter bonus chosen) =>
@@ -7140,7 +7154,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let rewards := choice.reward.toList.flatMap fun (filter, token) =>
       let count := eligible.countP fun id => (s.objectFace? id).any (cardFaceMatches filter)
       if count == 0 then [] else [.run ctrl src false env [.prim (.createToken .controller token count)]]
-    (concealCards s eligible, [], rewards)
+    let power := Int.ofNat eligible.length * choice.powerPerCard
+    let empower := if power == 0 then [] else
+      [.run ctrl src false env [.grant (.paidAttack src) (.addPower (.const power)) .thisChainLink]]
+    (concealCards s eligible, [], rewards ++ empower)
   | .banishedCardEffect (.moveIntimidatedToGraveyard pref) =>
     let player := evalPlayerRef s ctrl pref
     let zone := Zone.player player .banished
@@ -9588,7 +9605,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | concealCloakedEquipment _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | concealPublicCards instruction =>
     cases instruction with
-    | choose _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | choose _ _ | payUpTo _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | finish choice selected =>
       let ids := selectedPublicConceal s ctrl choice selected
       obtain ⟨hw, ho, hp, hc, hr⟩ := concealCards_inv ids hwf hok
@@ -10892,7 +10909,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | concealCloakedEquipment _ => exact ⟨rfl, rfl, id⟩
   | concealPublicCards instruction =>
     cases instruction with
-    | choose _ _ => exact ⟨rfl, rfl, id⟩
+    | choose _ _ | payUpTo _ _ => exact ⟨rfl, rfl, id⟩
     | finish choice selected =>
       obtain ⟨ht, htn, hr⟩ := concealCards_ttr (selectedPublicConceal s ctrl choice selected) s
       exact ⟨ht, htn, fun h => hr.symm.trans h⟩

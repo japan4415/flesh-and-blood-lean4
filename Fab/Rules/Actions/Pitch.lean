@@ -247,6 +247,16 @@ def canPitchCard (s : GameState) (p : PlayerId) (id : ObjId) (origin : ZoneKind 
   else
     false
 
+/-- All pitchable cards currently in player `p`'s hand (CR 1.14.3). -/
+def pitchableCards (s : GameState) (p : PlayerId) : List ObjId :=
+  (s.zone (.player p .hand)).filter (canPitchCard s p)
+
+/-- Resource-equivalent assets available from pitching are private to the payer (CR 1.14.3). -/
+def potentialResourceEnergy (s : GameState) (p : PlayerId) (reserved : Option ObjId := none) : Nat :=
+  ((pitchableCards s p).filter (fun id => reserved != some id)).foldl
+    (fun amount id => amount + pitchEnergy s p id)
+    (s.poolOf p).totalEnergy
+
 /-- Under `WF` and `OwnerOk`, pitching any card satisfying `canPitchCard` succeeds. -/
 theorem pitchOne_isSome {s : GameState} {p : PlayerId} {id : ObjId}
     (hwf : s.WF) (hok : s.OwnerOk) (hp_valid : p.n < s.playerCount)

@@ -762,10 +762,14 @@ structure PublicConcealChoice where
   optional : Bool := false
   /-- Create a token for each actually concealed card matching this additional filter. -/
   reward : Option (CardFilter × CardId) := none
+  /-- Power granted to the source attack for each card actually turned face down. -/
+  powerPerCard : Int := 0
 deriving DecidableEq, Repr
 
 /-- Stages of a public selection that turns the chosen cards face down. -/
 inductive PublicConcealment where
+  /-- Pay up to the selection limit, then turn that many eligible cards face down. -/
+  | payUpTo (choice : PublicConcealChoice) (amount : Option Nat := none)
   /-- Select eligible cards without modifying them. -/
   | choose (choice : PublicConcealChoice) (selected : List ObjId := [])
   /-- Turn the chosen cards face down and reward their previous properties. -/
