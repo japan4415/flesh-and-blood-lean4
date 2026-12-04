@@ -735,7 +735,9 @@ def matchesAttackOnChainOrQueue (s : GameState) (id : ObjId) (filter : CardFilte
     (filter == .any || match s.objectFace? source, live with
   | some face, some live =>
     let tags := live.supertypes ++ s.attackScopedSupertypes id ++ s.chainAttackSupertypes live.controller
-    let matching := cardFaceMatches { filter with keywords := [] } { face with
+    let matching := filter.exactBasePower.all (fun value => live.basePower == some value) &&
+      filter.maxBasePower.all (fun maximum => live.basePower.any (· ≤ maximum)) &&
+      cardFaceMatches { filter with keywords := [], exactBasePower := none, maxBasePower := none } { face with
       name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes, supertypes := tags
       cost := live.baseCost, power := live.power, defense := live.defense }
     let keywords := (live.keywords ++ ((link.map (·.grantedKeywords)).getD [])).filter
