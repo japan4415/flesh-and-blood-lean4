@@ -783,3 +783,4 @@ import FabTest.SwarmingGloomveil
 import FabTest.AmuletOfIgnition
 import FabTest.Scour
 import FabTest.CrownOfReflection
+import FabTest.LuminarisAngelsGlow

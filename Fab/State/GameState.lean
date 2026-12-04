@@ -343,6 +343,8 @@ structure CardPlayRecord where
   player : PlayerId
   /-- The card-layer or the matching attack on the combat chain. -/
   object : ObjId
+  /-- The functional names of the face or meld that was played. -/
+  names : List String := []
   /-- The functional types of the face or meld that was played. -/
   types : List CardType
   /-- The functional subtypes of the face or meld that was played. -/
@@ -354,6 +356,11 @@ structure CardPlayRecord where
   /-- The declared face and mode included an arcane damage effect when played. -/
   arcaneEffect : Bool := false
 deriving DecidableEq, Repr
+
+/-- Whether this play was an attack action card with the given word in its name. -/
+def CardPlayRecord.matchesAttackName (play : CardPlayRecord) (name : String) : Bool :=
+  play.types.contains .action && play.subtypes.contains .attack &&
+    (CardFace.containsNameWords { name := "", splitNames := play.names } name)
 
 /-- Public facts recorded when a Sharpen effect applies (CR 8.5.58a). -/
 structure Sharpening where
@@ -1966,6 +1973,43 @@ def firstTargetedAttackPowerEffects (s : GameState) (id : ObjId) : List Continuo
         else none
       | _ => none
 
+/-- Read whether this physical card still has a name matching the phrase in a static effect. -/
+def liveAttackNameMatches (s : GameState) (id : ObjId) (name : String) : Bool :=
+  (s.obj? id).any fun obj =>
+    obj.kind.isCard && !obj.faceDown && !s.losesOwnedNames obj.owner &&
+      (s.objectFace? id).any fun face =>
+        let live := evalCharacteristics s.activeEffects obj face id
+        (CardFace.containsNameWords { name := "", splitNames := live.allNames } name)
+
+/-- Provide Go Again to the first qualifying attacks while their controller has the required pitch. -/
+def firstAttackGoAgainEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
+  let played := s.cardPlaysThisTurn.find? (·.object == id)
+  let link := s.combat.bind fun chain => chain.links.find? (·.attack == some id)
+  if played.isNone && link.isNone then [] else
+  let hasPitch (player : PlayerId) (color : ColorStrip) :=
+    (s.zone (.player player .pitch)).any fun pitched =>
+      (s.objectFace? pitched).any (·.color == some color)
+  ((installedArenaZones s).flatMap s.zone).flatMap fun source =>
+    (installedStaticModifiers s source).filterMap fun (controller, timestamp, scope, modifier) =>
+      if scope != .self_ then none else
+      let applies : Bool := match modifier with
+        | .firstNamedAttackCardGoAgain name color =>
+          played.any (fun play => play.player == controller && play.matchesAttackName name) &&
+            (s.cardPlaysThisTurn.reverse.find? fun play =>
+              play.player == controller && play.matchesAttackName name).any (·.object == id) &&
+            s.liveAttackNameMatches id name && hasPitch controller color
+        | .firstAttackSubtypeGoAgain subtype color =>
+          link.any (fun attack => attack.attacker == controller &&
+            attack.attackLki.subtypes.contains subtype &&
+            attack.priorAttackSubtypes.any (fun previous => !(previous.any (·.contains subtype)))) &&
+            hasPitch controller color
+        | _ => false
+      if applies then
+        some {
+          id := 0, source, controller, timestamp, target := .obj id
+          op := .grantKeyword .goAgain, duration := .whileSourceInArena }
+      else none
+
 /-- Collect live static combat modifications from arena sources (CR 6.2.3, 6.3.2). -/
 def arenaCombatEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
   let arena := (activationArenaZones s).flatMap s.zone
@@ -1978,7 +2022,8 @@ def arenaCombatEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
   let effects := arena.flatMap (s.arenaCombatSourceEffects defending participating ·) ++
     arsenals.flatMap (s.arenaCombatSourceEffects defending participating · true) ++
     s.defendingAgainstPowerEffects id ++ s.controlledAttackDefenderEffects arena id ++
-    s.auraWeaponEffects id ++ firstPlayedAttackPowerEffects s id ++ firstTargetedAttackPowerEffects s id
+    s.auraWeaponEffects id ++ firstPlayedAttackPowerEffects s id ++ firstTargetedAttackPowerEffects s id ++
+    firstAttackGoAgainEffects s id
   if effects.isEmpty then [] else
   let nextId := s.activeEffects.foldl (fun n effect => max n (effect.id + 1)) 0
   effects.zipIdx.map fun (effect, i) => { effect with id := nextId + i }
