@@ -1037,6 +1037,16 @@ def ROS_071 : CardDef :=
     body := .grant (.player .controller) (.cardTypePlayGoAgain .instant) .thisTurn }]
     with status := .full }
 
+/-- Flash of Brilliance may discard a Lightning card while resolving its defending trigger. -/
+def ROS_072 : CardDef :=
+  let lightning : CardFilter := { supertypes := [.talent .lightning] }
+  let recover := Effect.prim (.permanentControl (.returnControlledToHand { subtypes := [.aura] }))
+  let discard := Effect.discardChosen .controller lightning lightning recover .nop
+  { WTR.draftCard ROS_072_meta [
+      .triggered .onDefend false none none {
+        body := .ifThen (.zoneCountGe .controller .hand lightning 1) (.may discard .nop) .nop }]
+    with status := .full }
+
 /-- Twinkle Toes becomes available after a card with the Instant type has been played. -/
 def ROS_073 : CardDef :=
   { WTR.draftCard ROS_073_meta [
@@ -1056,10 +1066,17 @@ def ROS_115 : CardDef :=
     .activated .action false {} [{ cost := .destroySelf }, { cost := .destroyPermanent { subtypes := [.aura] } 1 }]
       none true { body := .prim (.gainResource .controller (.const 1)) } ] with status := .full }
 
+/-- Splatter Skull claims one card hidden by Intimidate when it hits a hero. -/
+def ROS_243_R : CardDef :=
+  { WTR.draftCard ROS_243_R_meta [
+      .triggered .onHitHero false none none {
+        body := .prim (.banishedCardEffect (.moveIntimidatedToGraveyard .defendingHero)) }]
+    with status := .full }
+
 /-- Behavior overrides for the generated ROS metadata. -/
 def overrides : List CardDef := [
   ROS_115,
-  ROS_071, ROS_073, ROS_074_B,
+  ROS_071, ROS_072, ROS_073, ROS_074_B, ROS_243_R,
   ROS_077_Y,
   ROS_127_R, ROS_128_Y, ROS_129_B, ROS_152_R, ROS_153_Y, ROS_154_B,
   ROS_252_R,

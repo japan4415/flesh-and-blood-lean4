@@ -661,6 +661,7 @@ import FabTest.PhantasmDestruction
 import FabTest.RoilingFissure
 import FabTest.DeepRecesses
 import FabTest.FloatingDojo
+import FabTest.RosettaChoiceCards
 
 /-!
 # FabTest

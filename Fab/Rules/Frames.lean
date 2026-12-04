@@ -3133,6 +3133,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.banishChosenSoulCard .defendingHero mayDecline) =>
     .prim (.banishChosenSoulCard (.seated p) mayDecline)
   | .prim (.banishedCardEffect (.concealAll .defendingHero)) => .prim (.banishedCardEffect (.concealAll (.seated p)))
+  | .prim (.banishedCardEffect (.moveIntimidatedToGraveyard .defendingHero)) =>
+    .prim (.banishedCardEffect (.moveIntimidatedToGraveyard (.seated p)))
   | .prim (.concealPublicCards (.choose choice selected)) =>
     let scope := match choice.scope with
       | .banished .defendingHero => PublicConcealScope.banished (.seated p)
@@ -7951,7 +7953,8 @@ def beginEndPhase (s : GameState) (tp : PlayerId) (rest : List Frame)
     pitchThresholdEndPhaseTriggers phaseState ++ decayTriggers phaseState tp ++ lifeLoss
   let queued := queueCardTriggers phaseState scheduled
   let selected := s.delayedTriggers.partition fun trigger =>
-    trigger.watch == .phase .endPhase || trigger.watch == .playerEndPhase tp
+    trigger.watch == .phase .endPhase || trigger.watch == .playerEndPhase tp ||
+      trigger.watch == .intimidationReturn s.turn
   let delayed := selected.1.map fun trigger =>
     { id := trigger.id
       source := trigger.source
