@@ -1051,7 +1051,7 @@ def vengefulApparition (base : CardDef) (maximum : Nat) : CardDef :=
   let eligible : CardFilter := { subtypes := [.aura], maxCost := some maximum }
   let timing := Effect.grant (.player .controller) (.nextCardAsInstantWithEntryCounter eligible .plusOnePower) .thisTurn
   WTR.draftCard base [
-    .triggered .onLeaveArena false none none {
+    .triggered .onLeaveArena false none (some .sourceInstalledPermanent) {
       body := .ifThen (.controlledArenaObjectCountGe illusionistAura 1) .nop timing } ]
 
 /-- Vengeful Apparition, red. -/

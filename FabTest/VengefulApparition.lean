@@ -51,6 +51,24 @@ private def release (apparition : CardDef) (cost : Nat) (keepIllusionistAura ins
         | .nextCardAsInstantWithEntryCounter _ _ => true
         | _ => false)
 
+private def defendedAura : Option Bool := do
+  let strike : CardDef :=
+    { id := ⟨"Apparition defense fixture"⟩, front :=
+      { name := "Fixture Attack", types := [.action], subtypes := [.attack],
+        power := some 3, cost := some { actionPoints := 1 } } }
+  let base : GameState := {
+    config := .ccDuel, cards := ⟨[MST_155_R, strike]⟩, active := some payer
+    phase := .actionPhase, turn := 4, turnOrder := [payer, opponent], pending := [.priority payer 0] }
+  let s := ((base.setLife payer 20).setLife opponent 20).setPool payer { actionPoints := 1 }
+  let (s, strikeId) ← placeInHand s payer strike
+  let (s, defending) ← placeInHand s opponent MST_155_R
+  let attacked ← runActions s (action (.playCard strikeId) :: passBoth ++ passBoth)
+  let blocked ← runActions attacked [⟨.player opponent, .defendCard defending⟩, ⟨.player opponent, .defendDone⟩]
+  let closed := (finishCombatClose blocked []).1
+  return closed.pendingTriggers.isEmpty &&
+    (closed.faceUpGraveyardContents opponent).any fun id => (closed.cardDefOf? id).any (·.id == MST_155_R.id)
+
+#guard defendedAura == some true
 #guard MST_155_R.wfBool && MST_156_Y.wfBool && MST_157_B.wfBool
 #guard release MST_155_R 2 false true == some true
 #guard release MST_156_Y 1 false true == some true
