@@ -621,7 +621,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .reduceOpposingActionPhaseDraw amount => 0 < amount
   | .banishInsteadOfActionPhaseDraw | .createTokensInsteadOfActionPhaseDraw _ => true
   | .discountPlayAttackingInfectedHero _ amount | .discountNextAttackTargetingHeroName _ amount
-  | .discountNextCardPlayOrActivation _ amount =>
+  | .discountNextCardPlayOrActivation _ amount | .discountNextActivation amount =>
     decide (0 < amount)
   | .conditionalPower c _ | .conditionalKeyword c _ | .conditionalDefenderDefense c _ _ => c.wfBool numSlots
   | .loseAllAbilities | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations

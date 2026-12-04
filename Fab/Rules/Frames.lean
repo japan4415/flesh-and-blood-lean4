@@ -1297,6 +1297,17 @@ def cardPlayOrActivationDiscount (s : GameState) (p : PlayerId) (supertypes : Li
   if s.combat.isNone then 0 else
   s.activeEffects.foldl (fun total effect => total + effect.cardPlayOrActivationDiscount p supertypes) 0
 
+/-- Read a resource discount reserved for this player's next activation. -/
+def ContinuousEffect.nextActivationDiscount (effect : ContinuousEffect) (p : PlayerId) : Nat :=
+  match effect.target, effect.op with
+  | .player player, .discountNextActivation amount =>
+    if player == p && !effect.waitsForNextTurn then amount else 0
+  | _, _ => 0
+
+/-- Sum the resource discounts that apply to the next paid activation. -/
+def nextActivationDiscount (s : GameState) (p : PlayerId) : Nat :=
+  s.activeEffects.foldl (fun total effect => total + effect.nextActivationDiscount p) 0
+
 /-- Apply prepared attack activation discounts for a weapon or ally (CR 5.2.2b). -/
 def preparedAttackActivationResources (s : GameState) (p : PlayerId) (source : ObjId)
     (face : Option CardFace) (base : Int) : Nat :=
@@ -1324,7 +1335,7 @@ def nextWeaponAttackResourceCost (s : GameState) (p : PlayerId) (weapon : ObjId)
       | _ => total) 0).getD 0
   let discount := cardPlayOrActivationDiscount s p ((face.map (·.supertypes)).getD [])
   preparedAttackActivationResources s p weapon face
-    (Int.ofNat base + staticModifier + sourceModifier - Int.ofNat discount)
+    (Int.ofNat base + staticModifier + sourceModifier - Int.ofNat (discount + nextActivationDiscount s p))
 
 /-- Read payment surcharges from currently functional installed cards. -/
 def installedPaymentSurcharge (s : GameState) (p : PlayerId) : Nat :=
@@ -5563,7 +5574,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
   let usedNamedDiscounts := (namedHeroAttackDiscounts s p layerId).map Prod.fst
   let remainingEffects := remainingEffects.filter fun effect =>
     !usedNamedDiscounts.contains effect.id &&
-      (s.combat.isNone || effect.cardPlayOrActivationDiscount p actionTags == 0)
+      (s.combat.isNone || effect.cardPlayOrActivationDiscount p actionTags == 0) &&
+      (proxySource.isNone || effect.nextActivationDiscount p == 0)
   let remainingEffects := if isCard then remainingEffects.filterMap fun effect =>
     match effect.target with
     | .cardPlaysBy _ _ true | .nextDefendingHeroPlay _ =>
@@ -5708,6 +5720,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     playRollback := none
     activatedThisTurn := s.activatedThisTurn ++ activation.toList ++
       updatedInfo.deckTopPlayGrant.toList.map (fun grant => (grant.source, grant.abilityIndex))
+    paidAbilityActivationsThisTurn := if proxySource.isSome then insertUnique p s.paidAbilityActivationsThisTurn
+      else s.paidAbilityActivationsThisTurn
     paidWeaponAttackNamesThisTurn := (proxySource.toList.flatMap fun id =>
       ((attackActivationFace? s id).filter (·.hasType .weapon)).toList.flatMap fun weapon =>
         weapon.names.filterMap fun name => if name.isEmpty then none else some (p, name)) ++
@@ -6200,6 +6214,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
   | some .sourceAttacking => s.isSourceAttacking source
   | some .weaponAttackAboveDoubleBase => controlsWeaponAttackAboveDoubleBase s p
   | some .sourceDefending => s.isSourceDefending source
+  | some .noCardPlayOrActivationThisTurn => evalCondition s p source false .noCardPlayOrActivationThisTurn
   | some condition@(.playedCardTypeThisTurn _) => evalCondition s p source false condition
   | some .sourceInBanished => (s.zone (.player p .banished)).contains source
   | some .sourceInGraveyard => (s.zone (.player p .graveyard)).contains source
@@ -6622,7 +6637,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     else cost
   let discount := cardPlayOrActivationDiscount s p
     (((s.characteristics source).map (·.supertypes)).getD [])
-  let cost := { cost with resources := cost.resources - firstHeroActivationDiscount s p source - discount - announcedDiscount }
+  let cost := { cost with resources := cost.resources - firstHeroActivationDiscount s p source -
+    discount - announcedDiscount - nextActivationDiscount s p }
   let pool := s.poolOf p
   let reserved := if fromHand then some source else none
   let canPitch := if handDestination.isSome then canPitchForActivationHandCost s p cost handFilter
@@ -6947,9 +6963,11 @@ def recordPaidActivationUse (s committed : GameState) (p : PlayerId) (payment : 
     paid.activeEffects.eraseP (fun effect => effect.allowsWeaponAttack p payment.source)
   {
     paid with
-    activeEffects := if s.combat.isNone then effects else
-      effects.filter (fun effect =>
-        effect.cardPlayOrActivationDiscount p ((characteristics.map (·.supertypes)).getD []) == 0)
+    activeEffects := effects.filter fun effect =>
+      effect.nextActivationDiscount p == 0 &&
+        (s.combat.isNone ||
+          effect.cardPlayOrActivationDiscount p ((characteristics.map (·.supertypes)).getD []) == 0)
+    paidAbilityActivationsThisTurn := insertUnique p committed.paidAbilityActivationsThisTurn
     heroAbilityActivatedThisTurn := if (s.characteristics payment.source).any (·.types.contains .hero) then
       insertUnique p committed.heroAbilityActivatedThisTurn else committed.heroAbilityActivatedThisTurn
     extraBowActivationsUsed := newUses ++ committed.extraBowActivationsUsed
@@ -9693,6 +9711,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       crowdResponsesThisTurn := []
       dieResultsThisTurn := []
       activatedThisTurn := []
+      paidAbilityActivationsThisTurn := []
       heroAbilityActivatedThisTurn := []
       extraBowActivationsUsed := []
       weaponHitsThisTurn := []

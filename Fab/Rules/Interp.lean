@@ -504,6 +504,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     s.playedOtherColorThisTurn ctrl color src
   | .playedColorThisTurn color =>
     s.cardColorsPlayedThisTurn.any fun (player, playedColor, _) => player == ctrl && playedColor == color
+  | .noCardPlayOrActivationThisTurn =>
+    !(s.cardPlaysThisTurn.any (·.player == ctrl)) && !s.paidAbilityActivationsThisTurn.contains ctrl
   | .playedCardTypeThisTurn kind =>
     s.cardPlaysThisTurn.any (fun play => play.player == ctrl && play.types.contains kind)
   | .previousActionCardSupertype supertype =>
@@ -13128,6 +13130,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .discountPlayAttackingInfectedHero filter amount => some (.discountPlayAttackingInfectedHero filter amount)
       | .discountNextAttackTargetingHeroName name amount => some (.discountNextAttackTargetingHeroName name amount)
       | .discountNextCardPlayOrActivation supertype amount => some (.discountNextCardPlayOrActivation supertype amount)
+      | .discountNextActivation amount => some (.discountNextActivation amount)
       | .addToNextEphemeralCreation amount => some (.addToNextEphemeralCreation amount)
       | .extraNextSharpen subtype => some (.extraNextSharpen subtype)
       | .addTokenCreation token amount => some (.addTokenCreation token amount)
@@ -13332,7 +13335,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .nextMatchingActionGoAgain _ | .player player, .addPowerAgainstHeroTalent _ _
         | .player player, .addPowerAgainstMarkedHero _
         | .player player, .nextPlayedCardSupertype _
-        | .player player, .discountNextCardPlayOrActivation _ _ =>
+        | .player player, .discountNextCardPlayOrActivation _ _
+        | .player player, .discountNextActivation _ =>
           .player (evalPlayerRef s ctrl player)
         | .player player, .extraBowInstantActivation => .player (evalPlayerRef s ctrl player)
         | .obj (.slot 0), .extraBowActivations _ =>

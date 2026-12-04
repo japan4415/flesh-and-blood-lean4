@@ -791,6 +791,12 @@ def EVR_177_B : CardDef :=
       targets := [{ kind := .heroWithRepeatedCardPlay }]
       body := .prim (.discardChoice (.ownerOfSlot 0) .any (.const 2)) } ] with status := .full }
 
+/-- Amulet of Ignition reduces the next ability cost if used before any card play or activation. -/
+def EVR_179_Y : CardDef :=
+  { WTR.draftCard EVR_179_Y_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] (some .noCardPlayOrActivationThisTurn) false {
+      body := .grant (.player .controller) (.discountNextActivation 1) .thisTurn } ] with status := .full }
+
 /-- Amulet of Oblation grants a replacement for the next graveyard move of the target card. -/
 def EVR_181_B : CardDef :=
   { WTR.draftCard EVR_181_B_meta [
@@ -1050,7 +1056,7 @@ def EVR_105_R : CardDef :=
 
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
-  [EVR_105_R,
+  [EVR_105_R, EVR_179_Y,
   EVR_023_B, EVR_085, EVR_086,
   EVR_167_R, EVR_168_Y, EVR_169_B,
   EVR_142_B, EVR_143_B,

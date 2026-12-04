@@ -2675,6 +2675,8 @@ inductive ContinuousMod where
   | discountNextAttackTargetingHeroName (name : String) (amount : Nat)
   /-- Discount the next card of this supertype played or activated in this combat chain. -/
   | discountNextCardPlayOrActivation (supertype : Supertype) (amount : Nat)
+  /-- Reduce the resource cost of a player's next paid ability activation. -/
+  | discountNextActivation (amount : Nat)
   /-- A face-up arena object counts as a Runechant without changing name or other properties. -/
   | countsAsRunechant
   /-- A face-up arena object counts as Gold without gaining that name or type. -/
