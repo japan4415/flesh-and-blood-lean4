@@ -550,6 +550,8 @@ structure BoardSnapshot where
   attacksThisTurn : List PlayerId := []
   /-- Names of attacks this turn, latest first, including attacks on closed chains. -/
   attackNamesThisTurn : List String := []
+  /-- Live names recorded for each paid weapon attack activation, including negated layers. -/
+  paidWeaponAttackNamesThisTurn : List (PlayerId × String) := []
   /-- Exact attacks that have already won a wager in this turn. -/
   attacksWithWagerWinThisTurn : List ObjId := []
   /-- Controller and subtypes captured at each attack declaration in this turn. -/
@@ -784,6 +786,8 @@ structure GameState where
   attacksThisTurn : List PlayerId := []
   /-- Names of attacks this turn, latest first, including attacks on closed chains. -/
   attackNamesThisTurn : List String := []
+  /-- Live names recorded for each paid weapon attack activation, including negated layers. -/
+  paidWeaponAttackNamesThisTurn : List (PlayerId × String) := []
   /-- Exact attacks that have already won a wager in this turn. -/
   attacksWithWagerWinThisTurn : List ObjId := []
   /-- Controller and subtypes captured at each attack declaration in this turn. -/
@@ -1481,6 +1485,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     lifeLostThisTurn := s.lifeLostThisTurn
     attacksThisTurn := s.attacksThisTurn
     attackNamesThisTurn := s.attackNamesThisTurn
+    paidWeaponAttackNamesThisTurn := s.paidWeaponAttackNamesThisTurn
     attacksWithWagerWinThisTurn := s.attacksWithWagerWinThisTurn
     attackSubtypesThisTurn := s.attackSubtypesThisTurn
     attackSupertypesThisTurn := s.attackSupertypesThisTurn
@@ -1591,6 +1596,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     lifeLostThisTurn := snap.lifeLostThisTurn
     attacksThisTurn := snap.attacksThisTurn
     attackNamesThisTurn := snap.attackNamesThisTurn
+    paidWeaponAttackNamesThisTurn := snap.paidWeaponAttackNamesThisTurn
     attacksWithWagerWinThisTurn := snap.attacksWithWagerWinThisTurn
     attackSubtypesThisTurn := snap.attackSubtypesThisTurn
     attackSupertypesThisTurn := snap.attackSupertypesThisTurn
