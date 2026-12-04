@@ -4200,18 +4200,24 @@ def layerCanGainGoAgain (s : GameState) (id : ObjId) (p : PlayerId) : Bool :=
 def actionPhaseRestrictsPower (s : GameState) : Bool :=
   s.active.any (fun player => s.hasActionPhaseEffect player .cantGainAttackActionPower)
 
-/-- Whether this attack action card is restricted from gaining power. -/
+/-- Find a power-gain restriction bound to this exact attack instance. -/
+def exactPowerGainRestriction (s : GameState) (card : ObjId) : Option ContinuousEffect :=
+  s.activeEffects.find? fun effect => effect.target == .obj card && effect.op == .cantGainAttackActionPower
+
+/-- Whether this card is restricted from gaining power. -/
 def cardPowerGainForbidden (s : GameState) (card : ObjId) : Bool :=
-  actionPhaseRestrictsPower s && (s.characteristics card).any (·.powerGainForbidden)
+  (exactPowerGainRestriction s card).isSome ||
+    (actionPhaseRestrictsPower s && (s.characteristics card).any (·.powerGainForbidden))
 
 /-- Whether the attack can receive only non-positive power adjustments. -/
 def attackPowerGainForbidden (s : GameState) (link : ChainLink) : Bool :=
-  actionPhaseRestrictsPower s &&
-    match link.attack.bind s.characteristics with
-    | some chars => chars.powerGainForbidden
-    | none =>
-      link.attackLki.types.contains .action && link.attackLki.subtypes.contains .attack &&
-        s.hasActionPhaseEffect link.attacker .cantGainAttackActionPower
+  link.attack.any (fun id => (exactPowerGainRestriction s id).isSome) ||
+    (actionPhaseRestrictsPower s &&
+      match link.attack.bind s.characteristics with
+      | some chars => chars.powerGainForbidden
+      | none =>
+        link.attackLki.types.contains .action && link.attackLki.subtypes.contains .attack &&
+          s.hasActionPhaseEffect link.attacker .cantGainAttackActionPower)
 
 /-- Whether an attack action's own and Attack Reaction power gains are restricted. -/
 def attackOwnOrReactionPowerForbidden (s : GameState) (link : ChainLink) : Bool :=
@@ -4226,6 +4232,7 @@ def attackOwnOrReactionPowerForbidden (s : GameState) (link : ChainLink) : Bool 
 def LayerInfo.addAttackPower (info : LayerInfo) (amount : Int) (ownOrReaction : Bool) : LayerInfo :=
   { info with
     attackPowerBonus := info.attackPowerBonus + amount
+    attackPowerGains := info.attackPowerGains + amount.toNat
     attackOwnOrReactionPowerGains := info.attackOwnOrReactionPowerGains +
       (if ownOrReaction then amount.toNat else 0) }
 
@@ -4368,6 +4375,7 @@ def installSubstituteAttack (s : GameState) (chain : CombatChain) (link : ChainL
     attack := some current
     attackLki := captureLki s current link.attacker
     powerBonus := info.attackPowerBonus
+    powerGains := info.attackPowerGains
     ownOrReactionPowerGains := info.attackOwnOrReactionPowerGains
     powerForFewerDefenders := info.attackPowerForFewerDefenders
     defenseBonus := link.defenseBonus
@@ -6854,6 +6862,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let registered := chain.updateActiveLink fun current =>
         { current with pendingWagers := current.pendingWagers ++ [wager]
                        powerBonus := current.powerBonus + Int.ofNat bonus
+                       powerGains := current.powerGains + bonus
                        grantedKeywords := keywords.foldl (fun current keyword => insertUnique keyword current) current.grantedKeywords
                        ownOrReactionPowerGains := current.ownOrReactionPowerGains + own }
       ({ s with combat := some registered, activeEffects := remaining }, [.wagered ctrl attack], [])
@@ -11541,6 +11550,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         let restricted := link.attack == some src || attackReactionEffectSource s src
         { link with
           powerBonus := link.powerBonus + delta
+          powerGains := link.powerGains + delta.toNat
           ownOrReactionPowerGains := link.ownOrReactionPowerGains + (if restricted then delta.toNat else 0) }
       | .addDefense d => { link with defenseBonus := link.defenseBonus + evalNumExpr s ctrl env d (some src) }
       | .grantKeyword kw =>
@@ -11706,6 +11716,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       match mod with
       | .addPower d => some (.addPower (evalNumExpr s ctrl env d (some src)))
       | .cantGainOwnOrReactionPower => some .cantGainOwnOrReactionPower
+      | .cantGainPower => some .cantGainAttackActionPower
       | .forbidOpponentWeaponAttacks => some .forbidOpponentWeaponAttacks
       | .addPowerWithKeyword keyword amount =>
         match scope with

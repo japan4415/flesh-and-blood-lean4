@@ -2621,6 +2621,8 @@ inductive ContinuousMod where
   | extraBowActivations (count : Nat)
   /-- The affected player's attack action cards cannot gain power. -/
   | cantGainAttackActionPower
+  /-- One exact attack cannot gain power, including gains it already has. -/
+  | cantGainPower
   /-- Attack actions cannot gain power from themselves or from Attack Reaction cards. -/
   | cantGainOwnOrReactionPower
   /-- Opponents of the specified player cannot initiate a weapon attack. -/

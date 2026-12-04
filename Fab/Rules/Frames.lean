@@ -4750,6 +4750,9 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         let effect := attack.attackSource.map fun id =>
           Effect.prim (.removeWeaponCounter (.declared id) kind reward optional follow)
         ({ trigger with effect := effect.getD .nop }, once)
+      | .grant (.obj .currentAttack) .cantGainPower duration, some attack =>
+        let effect := attack.attack.map fun id => Effect.grant (.paidAttack id) .cantGainPower duration
+        ({ trigger with effect := effect.getD .nop }, once)
       | .prim (.removeAllCounters .triggerAttackSource kind), some attack =>
         let effect := (attack.attackSource.or attack.attack).map fun card =>
           Effect.prim (.removeAllCounters (.declared card) kind)
@@ -5216,6 +5219,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       effectCostBanished := ((s.layerMeta.get? layerId.n).map (·.effectCostBanished)).getD []
       effectCostBanishedIds := ((s.layerMeta.get? layerId.n).map (·.effectCostBanishedIds)).getD []
       attackPowerBonus := ((s.layerMeta.get? layerId.n).map (·.attackPowerBonus)).getD 0
+      attackPowerGains := ((s.layerMeta.get? layerId.n).map (·.attackPowerGains)).getD 0
       attackOwnOrReactionPowerGains := ((s.layerMeta.get? layerId.n).map (·.attackOwnOrReactionPowerGains)).getD 0
       attackKeywords := if isAttack &&
           (hasBoostGoAgain || ((grantedGoAgain || typeGoAgain) && layerCanGainGoAgain s layerId p)) then [.goAgain] else []

@@ -39,7 +39,8 @@ def weaponStaticPower (s : GameState) (source : ObjId) (chars : DerivedChars) (p
   if chars.powerLocked then power else
     (weaponStaticModifiers s source chars).foldl (fun total modifier =>
       match modifier with
-      | .addPower amount => total + evalNumExpr s chars.controller [] amount
+      | .addPower amount => total + permittedPowerDelta chars.powerGainForbidden
+          (evalNumExpr s chars.controller [] amount)
       | _ => total) power
 
 /-- Power added by thresholds the object already satisfies before this bonus. -/
@@ -58,9 +59,13 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
   | some o =>
     match o.kind with
     | .attackProxy source (some lki) =>
-      match s.characteristics source with
+      let restriction := exactPowerGainRestriction s id
+      let sourceState := match restriction with
+        | none => s
+        | some effect => { s with activeEffects := { effect with target := .obj source } :: s.activeEffects }
+      match sourceState.characteristics source with
       | some chars => some (chars.power.map (weaponStaticPower s source chars) |>.getD 0)
-      | none => lki.power.map (· + lki.powerCounterDelta)
+      | none => lki.power.map (· + permittedPowerDelta restriction.isSome lki.powerCounterDelta)
     | _ => do
       let chars ← s.characteristics id
       let power ← chars.power
@@ -594,13 +599,14 @@ def linkBasePower (s : GameState) (link : ChainLink) : Int :=
 
 /-- Compute a link's power with the specified power-dependent Go Again result (CR 6.3.2a). -/
 def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGoAgain : Bool) : Nat :=
+  let allForbidden := attackPowerGainForbidden s link
   let basePow : Int :=
     match link.attack.bind (objEffectivePower s) with
     | some p => p
-    | none => (link.attackLki.power.getD 0) + link.attackLki.powerCounterDelta
-  let allForbidden := attackPowerGainForbidden s link
+    | none => (link.attackLki.power.getD 0) + permittedPowerDelta allForbidden link.attackLki.powerCounterDelta
   let ownOrReactionForbidden := attackOwnOrReactionPowerForbidden s link
-  let suppressed := if ownOrReactionForbidden then Int.ofNat link.ownOrReactionPowerGains else 0
+  let suppressed := if allForbidden then Int.ofNat (max link.powerGains link.powerBonus.toNat)
+    else if ownOrReactionForbidden then Int.ofNat link.ownOrReactionPowerGains else 0
   let conditionalPower := link.powerForFewerDefenders.foldl (fun total (limit, bonus, ownOrReaction) =>
     let adjust := permittedPowerDelta (allForbidden || (ownOrReactionForbidden && ownOrReaction))
     if nonEquipmentDefenderCount s link < limit then total + adjust bonus else total) 0
@@ -719,7 +725,8 @@ def attacksAboveBasePower (s : GameState) : List ObjId :=
       let info := s.layerMeta.getD id.n { controller := (s.obj? id).map (·.controller) |>.getD ⟨0⟩ }
       let suppressed := if chars.any (·.ownOrReactionPowerForbidden) then
           Int.ofNat info.attackOwnOrReactionPowerGains else 0
-      let bonus := if chars.any (·.powerGainForbidden) then min 0 info.attackPowerBonus
+      let bonus := if chars.any (·.powerGainForbidden) then
+          info.attackPowerBonus - Int.ofNat (max info.attackPowerGains info.attackPowerBonus.toNat)
         else info.attackPowerBonus - suppressed
       power + bonus > base
   linked ++ pending
@@ -1982,6 +1989,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       fusedTalents := attackInfo.fusedTalents
       chargedColor := attackInfo.chargedColor
       powerBonus := attackInfo.attackPowerBonus
+      powerGains := attackInfo.attackPowerGains
       ownOrReactionPowerGains := attackInfo.attackOwnOrReactionPowerGains
       powerForFewerDefenders := attackInfo.attackPowerForFewerDefenders
       grantedKeywords := attackInfo.attackKeywords

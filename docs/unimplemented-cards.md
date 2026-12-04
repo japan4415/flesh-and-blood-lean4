@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **370 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **369 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -68,7 +68,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_066_Y` | OUT066 | Back Heel Kick | `todo` |
 | `OUT_067_B` | OUT067 | Back Heel Kick | `todo` |
 | `OUT_100_Y` | OUT100 | Amplifying Arrow | `todo` |
-| `OUT_102_B` | OUT102 | Buzzsaw Trap | `todo` |
 | `OUT_174` | OUT174 | Vambrace of Determination | `todo` |
 
 ## DTD
