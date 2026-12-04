@@ -89,7 +89,7 @@ theorem playCard_pushes_stack_top {s s1 sOut : GameState} {p : PlayerId} {passCo
         simp [GameState.zone, GameState.setZone, Pos.insert, Zone.normalize]
   · cases hm
 
-set_option maxHeartbeats 900000 in
+set_option maxHeartbeats 6000000 in
 private theorem finishBoostedPlay_pool (s : GameState) (p : PlayerId) (layerId : ObjId)
     (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame) :
     (finishBoostedPlay s p layerId fromArsenal modeIdx rest).1.poolOf p = s.poolOf p := by
@@ -101,6 +101,7 @@ private theorem finishBoostedPlay_pool (s : GameState) (p : PlayerId) (layerId :
   unfold GameState.poolOf
   rw [pools]
 
+set_option maxHeartbeats 6000000 in
 private theorem finishPaidPlay_pending (s : GameState) (p : PlayerId) (layerId : ObjId)
     (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame)
     (discarded : Option CardFace := none) (boostPaid : Option Bool := none)
@@ -111,6 +112,7 @@ private theorem finishPaidPlay_pending (s : GameState) (p : PlayerId) (layerId :
   unfold finishPaidPlay
   rfl
 
+set_option maxHeartbeats 6000000 in
 private theorem finishBoostedPlay_pending (s : GameState) (p : PlayerId) (layerId : ObjId)
     (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame) :
     let finished := (finishBoostedPlay s p layerId fromArsenal modeIdx rest).1
@@ -210,7 +212,7 @@ private theorem usurpPaymentFrame_after_setPool (s : GameState) (p : PlayerId) (
   simp only [usurpPaymentFrame?, usurpChoices, controlledRunechants,
     hcharacteristics, hzone, harena, hmeta, hrune]
 
-set_option maxHeartbeats 2600000 in
+set_option maxHeartbeats 18000000 in
 /-- **I9** (priority retention & no over-pitching): when `p`'s pool can already pay `cost`
 and card payment has no remaining choice or discard to pay,
 `playPayCost` spends the cost immediately without prompting `choosePitch`, clears `playRollback`,
@@ -304,8 +306,10 @@ theorem resolveStack_lifo {s : GameState} {topId : ObjId} {below : List ObjId}
       (info.triggerModalBeneficiary.getD info.controller, resolvingSource s topId)
     ∃ eff continuation,
       microStep s = some ({ s with
-        layerMeta := if meldedTargetsInvalid s topId info then
-          s.layerMeta.insert topId.n { info with meldRightResolved := true } else s.layerMeta
+        layerMeta := s.layerMeta.insert topId.n { info with
+          meldRightResolved := info.meldRightResolved || meldedTargetsInvalid s topId info
+          deckTopsAtResolution := s.turnOrder.filterMap fun player =>
+            (s.zone (.player player .deck)).head?.map (player, ·) }
         pending := .run controller source info.fromArsenal [] (eff :: continuation) ::
           .finishResolve topId :: rest }, []) := by
   unfold microStep
