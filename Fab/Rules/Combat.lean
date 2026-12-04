@@ -1348,7 +1348,9 @@ def canAttackWithWeapon (s : GameState) (p : PlayerId) (weaponId : ObjId) : Bool
       | some (.activated _ _ _ _ (some (.handCountEq count)) _ _) =>
         (s.zone (.player p .hand)).length == count
       | _ => true
-    c.isWeapon && (c.front.power.isSome || (weaponAttackSpec? c).isSome) && canPayCounters && canTap &&
+    let life := (weaponAttackCost c).life
+    let canPayLife := life == 0 || decide (Int.ofNat life ≤ s.lifeOf p)
+    c.isWeapon && (c.front.power.isSome || (weaponAttackSpec? c).isSome) && canPayCounters && canTap && canPayLife &&
       meetsAttackCondition &&
       (!weaponNeedsBanishedPlay c || s.playedFromBanishmentThisTurn.contains p) &&
       (uses < permitted || s.activeEffects.any (fun effect => effect.allowsWeaponAttack p weaponId))

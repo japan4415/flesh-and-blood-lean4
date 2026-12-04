@@ -228,6 +228,7 @@ theorem playPayCost_retains_priority {s : GameState} {p : PlayerId} {layerId : O
     (hselection : cardSelectionPayment? s p layerId fromArsenal modeIdx = none)
     (hpay : (s.poolOf p).canPay (attackRecipientPaymentCost s p layerId cost)) (hhand : cardPlayHandCost? s layerId = none)
     (hdiscard : cardPlayRandomDiscardCost s layerId = 0)
+    (hlife : (attackRecipientPaymentCost s p layerId cost).life = 0)
     (hbanish : (s.cardDefOf? layerId).bind randomBanishPlayCost? = none) :
     let payable := attackRecipientPaymentCost s p layerId cost
     ∃ s' es, microStep s = some (s', es) ∧
@@ -264,7 +265,8 @@ theorem playPayCost_retains_priority {s : GameState} {p : PlayerId} {layerId : O
   have husurpPaid : usurpPaymentFrame? (s.setPool p pool') p layerId = none := by
     rw [usurpPaymentFrame_after_setPool, husurp]
   have hselectionPaid := noCardSelection_after_setPool pool' hselection
-  simp only [hcard, hpermanent, hgrave, hhand, hdiscard, hbanish, husurpPaid, hselectionPaid, ↓reduceIte]
+  simp only [hcard, hpermanent, hgrave, hhand, hdiscard, hbanish, husurpPaid, hselectionPaid,
+    finishPaidPlayWithLife, hlife, beq_self_eq_true, ↓reduceIte]
   have hpriority (empty : Bool) :
       (if empty then [] else [Frame.flushTriggers]) ++ (.priority p 0 :: rest) =
         .priority p 0 :: rest ∨
