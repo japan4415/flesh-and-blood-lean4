@@ -1,8 +1,10 @@
 module
 
 import FabCards.EVR
+import FabCards.MON
 import FabTest.CruSimulationFixtures
 meta import FabCards.EVR
+meta import FabCards.MON
 meta import FabTest.CruSimulationFixtures
 
 namespace FabTest.EvrTalismanRecompense
@@ -47,6 +49,48 @@ private def otherYieldDoesNotDestroy : Option Bool := do
   return talisman.wfBool && potentialResourceEnergy s payer == 5 &&
     moved.locate item == some (.player payer .permanent) && (moved.poolOf payer).resources == 2 &&
     !(events.contains (.destroyed item))
+
+private def pickSource (id : ObjId) : Action := act (.pickReplacement (some id.n))
+
+private def selectsOneTalisman (cancel : Bool) : Option Bool := do
+  let (s, first) ← placeCard start payer .permanent talisman
+  let (s, second) ← placeCard s payer .permanent talisman
+  let (s, attack) ← placeInHand s payer paidAttack
+  let (s, payment) ← placeInHand s payer red
+  let waiting ← runActions s [act (.playCard attack), act (.pitchCard payment)]
+  let choices := legalActions waiting
+  let done ← runActions waiting [if cancel then act .cancelPlay else pickSource first]
+  return choices.contains (pickSource first) && choices.contains (pickSource second) &&
+    choices.contains (act .cancelPlay) &&
+    !(choices.contains (act (.pickReplacement none))) &&
+    !(choices.contains ⟨.player opponent, .pickReplacement (some first.n)⟩) &&
+    waiting.locate payment == some (.player payer .hand) &&
+    (done.locate first).isSome == cancel && (done.locate second).isSome &&
+    (done.locate payment).isSome == cancel &&
+    (done.zone .stack).isEmpty == cancel
+
+private def vestigeOrder (talismanFirst : Bool) : Option Bool := do
+  let vestige := MON.MON_060
+  let pitch := { red with front := { red.front with supertypes := [.talent .light] } }
+  let attack := { paidAttack with front := { paidAttack.front with
+    cost := some { resources := 2, actionPoints := 1 } } }
+  let s := { start with cards := ⟨[talisman, vestige, pitch, attack]⟩, cardsEnteredSoulThisTurn := [payer] }
+  let (s, trinket) ← placeCard s payer .permanent talisman
+  let (s, armor) ← placeCard s payer .chest vestige
+  let (s, swing) ← placeInHand s payer attack
+  let (s, payment) ← placeInHand s payer pitch
+  let waiting ← runActions s [act (.playCard swing), act (.pitchCard payment)]
+  let choices := legalActions waiting
+  let done ← runActions waiting [pickSource (if talismanFirst then trinket else armor)]
+  return potentialResourceEnergy s payer (some swing) == 4 &&
+    choices.contains (pickSource trinket) && choices.contains (pickSource armor) &&
+    (done.locate trinket).isNone == talismanFirst &&
+    (done.poolOf payer).resources == (if talismanFirst then 2 else 0)
+
+#guard selectsOneTalisman false == some true
+#guard selectsOneTalisman true == some true
+#guard vestigeOrder false == some true
+#guard vestigeOrder true == some true
 
 #guard paysRealCost == some true
 #guard otherYieldDoesNotDestroy == some true

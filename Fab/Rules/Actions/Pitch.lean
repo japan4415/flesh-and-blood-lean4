@@ -27,7 +27,7 @@ def GameState.activeFace? (s : GameState) (o : Object) : Option CardFace :=
       | .back => def_.back
 
 /-- Applicable resource replacements from the player's functional arena sources. -/
-def pitchResourceReplacements (s : GameState) (p : PlayerId) (id : ObjId) : List Nat :=
+def pitchResourceBonusSources (s : GameState) (p : PlayerId) (id : ObjId) : List (ObjId × Nat) :=
   if !s.cardsEnteredSoulThisTurn.contains p then [] else
   match s.characteristics id with
   | none => []
@@ -37,15 +37,15 @@ def pitchResourceReplacements (s : GameState) (p : PlayerId) (id : ObjId) : List
           (s.characteristics source).any (fun card => card.controller == p && !card.abilitiesLost) then
         ((s.objectFace? source).map (·.abilities)).getD [] |>.filterMap fun
           | .static_ (some .cardEnteredSoulThisTurn) .self_ (.replacePitchWithResources filter bonus) =>
-            if (.matchingAllCards filter : EffectTarget).matches pitched id then some bonus else none
+            if (.matchingAllCards filter : EffectTarget).matches pitched id then some (source, bonus) else none
           | _ => none
       else []
 
 /-- Resource and chi yield of one pitch, including replacements (CR 1.14.3, 2.8.2). -/
 def pitchYield (s : GameState) (p : PlayerId) (id : ObjId) (asset : PitchAsset) (value : Nat) : Nat × Nat :=
-  match pitchResourceReplacements s p id with
+  match pitchResourceBonusSources s p id with
   | [] => if asset == .chi then (0, value) else (value, 0)
-  | bonuses => (value + bonuses.sum, 0)
+  | bonuses => (value + (bonuses.map Prod.snd).sum, 0)
 
 /-- Sources whose self-destruction replaces an exact one-resource pitch. -/
 def oneResourcePitchSources (s : GameState) (p : PlayerId) : List ObjId :=
@@ -58,6 +58,36 @@ def oneResourcePitchSources (s : GameState) (p : PlayerId) : List ObjId :=
 /-- Select the source used by an exact one-resource pitch replacement. -/
 def oneResourcePitchSource? (s : GameState) (p : PlayerId) (resources : Nat) : Option ObjId :=
   if resources == 1 then (oneResourcePitchSources s p).head? else none
+
+/-- Whether a card generates exactly one resource before pitch replacements. -/
+def baseOneResourcePitch (s : GameState) (id : ObjId) : Bool :=
+  ((s.obj? id).bind s.activeFace?).any fun face => face.pitchAsset == .resource && face.pitch == some 1
+
+/-- Pitching a card worth one resource can invoke competing replacements. -/
+def orderedPitchResourceSources (s : GameState) (p : PlayerId) (id : ObjId) : List ObjId :=
+  if !baseOneResourcePitch s id then [] else
+    let talismans := oneResourcePitchSources s p
+    if talismans.isEmpty then [] else
+      let bonuses := (pitchResourceBonusSources s p id).filter (·.2 > 0)
+      (talismans ++ bonuses.map Prod.fst).eraseDups
+
+/-- The yield and any Talisman used by one completed pitch replacement. -/
+structure PitchResourceOutcome where
+  resources : Nat
+  chi : Nat
+  destroyedSource : Option ObjId
+
+/-- Resolve the replacements with the observed first choice, preserving the default for single choices. -/
+def resolvePitchResources (s : GameState) (p : PlayerId) (id : ObjId)
+    (asset : PitchAsset) (value : Nat) (first : Option ObjId) : PitchResourceOutcome :=
+  let (resources, chi) := pitchYield s p id asset value
+  let used := match first with
+    | none => oneResourcePitchSource? s p resources
+    | some source =>
+      if asset == .resource && value == 1 && (oneResourcePitchSources s p).contains source then some source
+      else none
+  let bonus := if first.isSome then ((pitchResourceBonusSources s p id).map Prod.snd).sum else 0
+  { resources := if used.isSome then 3 + bonus else resources, chi, destroyedSource := used }
 
 /-- Settle the source destruction meaningfully as part of the replaced event. -/
 def payPitchReplacement (s : GameState) (source : Option ObjId) : GameState × List Event :=
@@ -95,8 +125,8 @@ def pitchEnergy (s : GameState) (p : PlayerId) (id : ObjId) : Nat :=
   resources + chi
 
 /-- Pitch a card from the indicated zone and credit its actual asset yield (CR 1.14.3, 8.5.44). -/
-def pitchOne (s : GameState) (p : PlayerId) (id : ObjId) (origin : ZoneKind := .hand) :
-    Option (GameState × ObjId × List Event) :=
+def pitchOne (s : GameState) (p : PlayerId) (id : ObjId) (origin : ZoneKind := .hand)
+    (firstResourceReplacement : Option ObjId := none) : Option (GameState × ObjId × List Event) :=
   if id ∈ s.zone (.player p origin) then
     match s.obj? id with
     | none => none
@@ -110,22 +140,20 @@ def pitchOne (s : GameState) (p : PlayerId) (id : ObjId) (origin : ZoneKind := .
           match moveObj s id (.player p .pitch) .top false with
           | none => none
           | some (s1, id') =>
-            let nominal := pitchYield s p id face.pitchAsset v
-            let replacement := oneResourcePitchSource? s p nominal.1
-            let paid := payPitchReplacement s1 replacement
-            let resources := if replacement.isSome then 3 else nominal.1
-            let pool := ((paid.1.poolOf p).addResources resources).addChi nominal.2
+            let assets := resolvePitchResources s p id face.pitchAsset v firstResourceReplacement
+            let paid := payPitchReplacement s1 assets.destroyedSource
+            let pool := ((paid.1.poolOf p).addResources assets.resources).addChi assets.chi
             let pitchedFace := (s.revealedObjectFace? id).getD face
             let next := { paid.1.setPool p pool with
               pitchedCardFacesThisTurn := (p, pitchedFace) :: paid.1.pitchedCardFacesThisTurn }
             some (next, id', [.moved id id' (.player p origin) (.player p .pitch)] ++
-              paid.2 ++ [.pitched p id' resources nominal.2])
+              paid.2 ++ [.pitched p id' assets.resources assets.chi])
   else
     none
 
 /-- `pitchOne` preserves `WF`. -/
 theorem pitchOne_wf {s s' : GameState} {p : PlayerId} {id id' : ObjId} {es : List Event}
-    (hwf : s.WF) {origin : ZoneKind} (h : pitchOne s p id origin = some (s', id', es)) : s'.WF := by
+    (hwf : s.WF) {origin : ZoneKind} {first : Option ObjId} (h : pitchOne s p id origin first = some (s', id', es)) : s'.WF := by
   unfold pitchOne at h
   split at h
   · cases ho : s.obj? id with
@@ -146,7 +174,7 @@ theorem pitchOne_wf {s s' : GameState} {p : PlayerId} {id id' : ObjId} {es : Lis
             obtain ⟨s1, id1⟩ := res
             simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
             obtain ⟨rfl, rfl, rfl⟩ := h
-            let replacement := oneResourcePitchSource? s p (pitchYield s p id face.pitchAsset v).1
+            let replacement := (resolvePitchResources s p id face.pitchAsset v first).destroyedSource
             have moved := moveObj_wf hwf hm
             have paid : (payPitchReplacement s1 replacement).1.WF := by
               cases replacement with
@@ -171,7 +199,7 @@ theorem pitchOne_wf {s s' : GameState} {p : PlayerId} {id id' : ObjId} {es : Lis
 
 /-- `pitchOne` preserves the multiset of physical card identifiers (I1). -/
 theorem pitchOne_physIds {s s' : GameState} {p : PlayerId} {id id' : ObjId} {es : List Event}
-    (hwf : s.WF) {origin : ZoneKind} (h : pitchOne s p id origin = some (s', id', es)) : s'.physIds.Perm s.physIds := by
+    (hwf : s.WF) {origin : ZoneKind} {first : Option ObjId} (h : pitchOne s p id origin first = some (s', id', es)) : s'.physIds.Perm s.physIds := by
   unfold pitchOne at h
   split at h
   · cases ho : s.obj? id with
@@ -192,7 +220,7 @@ theorem pitchOne_physIds {s s' : GameState} {p : PlayerId} {id id' : ObjId} {es 
             obtain ⟨s1, id1⟩ := res
             simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
             obtain ⟨rfl, rfl, rfl⟩ := h
-            let replacement := oneResourcePitchSource? s p (pitchYield s p id face.pitchAsset v).1
+            let replacement := (resolvePitchResources s p id face.pitchAsset v first).destroyedSource
             have moved := moveObj_wf hwf hm
             have paid : (payPitchReplacement s1 replacement).1.physIds.Perm s1.physIds := by
               cases replacement with
@@ -217,7 +245,7 @@ theorem pitchOne_physIds {s s' : GameState} {p : PlayerId} {id id' : ObjId} {es 
 
 /-- `pitchOne` preserves `OwnerOk`. -/
 theorem pitchOne_ownerOk {s s' : GameState} {p : PlayerId} {id id' : ObjId} {es : List Event}
-    (hwf : s.WF) (hok : s.OwnerOk) {origin : ZoneKind} (h : pitchOne s p id origin = some (s', id', es)) : s'.OwnerOk := by
+    (hwf : s.WF) (hok : s.OwnerOk) {origin : ZoneKind} {first : Option ObjId} (h : pitchOne s p id origin first = some (s', id', es)) : s'.OwnerOk := by
   unfold pitchOne at h
   split at h
   · cases ho : s.obj? id with
@@ -238,7 +266,7 @@ theorem pitchOne_ownerOk {s s' : GameState} {p : PlayerId} {id id' : ObjId} {es 
             obtain ⟨s1, id1⟩ := res
             simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
             obtain ⟨rfl, rfl, rfl⟩ := h
-            let replacement := oneResourcePitchSource? s p (pitchYield s p id face.pitchAsset v).1
+            let replacement := (resolvePitchResources s p id face.pitchAsset v first).destroyedSource
             have paid := payPitchReplacement_inv s1 replacement (moveObj_wf hwf hm) (moveObj_ownerOk hwf hok hm)
             exact GameState.OwnerOk.congr paid.2.1 rfl rfl
   · cases h
@@ -248,10 +276,9 @@ every other player's asset pool unchanged, I8 one step (CR 1.14.3, 2.8). -/
 theorem pitchOne_adds_assets {s s' : GameState} {p : PlayerId} {id id' : ObjId}
     {o : Object} {face : CardFace} {v : Nat} {es : List Event}
     (ho : s.obj? id = some o) (hf : s.activeFace? o = some face) (hp : face.pitch = some v)
-    {origin : ZoneKind} (h : pitchOne s p id origin = some (s', id', es)) :
-    let assets := pitchYield s p id face.pitchAsset v
-    let resources := if (oneResourcePitchSource? s p assets.1).isSome then 3 else assets.1
-    (s'.poolOf p).totalEnergy = (s.poolOf p).totalEnergy + resources + assets.2 ∧
+    {origin : ZoneKind} {first : Option ObjId} (h : pitchOne s p id origin first = some (s', id', es)) :
+    let assets := resolvePitchResources s p id face.pitchAsset v first
+    (s'.poolOf p).totalEnergy = (s.poolOf p).totalEnergy + assets.resources + assets.chi ∧
     (∀ q, q ≠ p → s'.poolOf q = s.poolOf q) := by
   unfold pitchOne at h
   split at h
@@ -263,15 +290,14 @@ theorem pitchOne_adds_assets {s s' : GameState} {p : PlayerId} {id id' : ObjId}
       simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨_, _, hs⟩ := moveObj_spec hm
       obtain ⟨rfl, rfl, rfl⟩ := h
-      let assets := pitchYield s p id face.pitchAsset v
-      let replacement := oneResourcePitchSource? s p assets.1
-      let resources := if replacement.isSome then 3 else assets.1
+      let assets := resolvePitchResources s p id face.pitchAsset v first
+      let replacement := assets.destroyedSource
       let board := (payPitchReplacement s1 replacement).1
       have hpool1 : ∀ q, board.poolOf q = s.poolOf q := fun q => by
         simp only [GameState.poolOf, board, (payPitchReplacement_fields s1 replacement).1, hs.pools]
-      let pool := ((board.poolOf p).addResources resources).addChi assets.2
+      let pool := ((board.poolOf p).addResources assets.resources).addChi assets.chi
       constructor
-      · change ((board.setPool p pool).poolOf p).totalEnergy = (s.poolOf p).totalEnergy + resources + assets.2
+      · change ((board.setPool p pool).poolOf p).totalEnergy = (s.poolOf p).totalEnergy + assets.resources + assets.chi
         rw [GameState.poolOf_setPool_self]
         dsimp only [pool]
         rw [hpool1 p]
@@ -284,7 +310,7 @@ theorem pitchOne_adds_assets {s s' : GameState} {p : PlayerId} {id id' : ObjId}
 
 /-- `pitchOne` preserves `config` and `playRollback`. -/
 theorem pitchOne_config_rollback {s s' : GameState} {p : PlayerId} {id id' : ObjId}
-    {es : List Event} {origin : ZoneKind} (h : pitchOne s p id origin = some (s', id', es)) :
+    {es : List Event} {origin : ZoneKind} {first : Option ObjId} (h : pitchOne s p id origin first = some (s', id', es)) :
     s'.config = s.config ∧ s'.playRollback = s.playRollback := by
   unfold pitchOne at h
   split at h
@@ -306,7 +332,7 @@ theorem pitchOne_config_rollback {s s' : GameState} {p : PlayerId} {id id' : Obj
             obtain ⟨s1, id1⟩ := res
             simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
             obtain ⟨rfl, rfl, rfl⟩ := h
-            let replacement := oneResourcePitchSource? s p (pitchYield s p id face.pitchAsset v).1
+            let replacement := (resolvePitchResources s p id face.pitchAsset v first).destroyedSource
             have moved := moveObj_config_rollback hm
             have paid : (payPitchReplacement s1 replacement).1.config = s1.config ∧
                 (payPitchReplacement s1 replacement).1.playRollback = s1.playRollback := by
@@ -355,14 +381,15 @@ def potentialResourceEnergy (s : GameState) (p : PlayerId) (reserved : Option Ob
   let available := (pitchableCards s p).filter (fun id => reserved != some id)
   let yields := available.map (pitchCardYield s p)
   let raw := yields.foldl (fun total (resources, chi) => total + resources + chi) (s.poolOf p).totalEnergy
-  let replaced := min (oneResourcePitchSources s p).length (yields.countP (fun yield => yield.1 == 1))
+  let candidates := available.countP fun id => baseOneResourcePitch s id || (pitchCardYield s p id).1 == 1
+  let replaced := min (oneResourcePitchSources s p).length candidates
   raw + 2 * replaced
 
 /-- Under `WF` and `OwnerOk`, pitching any card satisfying `canPitchCard` succeeds. -/
-theorem pitchOne_isSome {s : GameState} {p : PlayerId} {id : ObjId}
+theorem pitchOne_isSome {s : GameState} {p : PlayerId} {id : ObjId} {first : Option ObjId}
     (hwf : s.WF) (hok : s.OwnerOk) (hp_valid : p.n < s.playerCount)
     (hc : canPitchCard s p id = true) :
-    (pitchOne s p id).isSome = true := by
+    (pitchOne s p id .hand first).isSome = true := by
   unfold canPitchCard at hc
   unfold pitchOne
   split at hc

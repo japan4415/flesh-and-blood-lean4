@@ -2516,13 +2516,16 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                   funext id
                   have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
                   have hface : s1.objectFace? = s2.objectFace? := funext (fun source => (h.cardDef_face source).2)
-                  simp only [pitchCardYield, pitchYield, pitchResourceReplacements, h.cardsEnteredSoulThisTurn,
+                  simp only [pitchCardYield, pitchYield, pitchResourceBonusSources, h.cardsEnteredSoulThisTurn,
                     h.arenaContents_eq, hobj, hface, h.characteristics_eq, GameState.activeFace?, h.cards] <;> rfl
                 have hsources : oneResourcePitchSources s1 p = oneResourcePitchSources s2 p := by
                   have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
                   have hface : s1.objectFace? = s2.objectFace? := funext (fun source => (h.cardDef_face source).2)
                   simp only [oneResourcePitchSources, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
-                simp only [henergy, hsources, GameState.poolOf, h.pools]
+                have hbase : baseOneResourcePitch s1 = baseOneResourcePitch s2 := by
+                  funext id
+                  simp only [baseOneResourcePitch, GameState.obj?, GameState.activeFace?, h.objects, h.cards] <;> rfl
+                simp only [henergy, hbase, hsources, GameState.poolOf, h.pools]
               have hanswer : canAnswerEffectPayment s1 payment true = canAnswerEffectPayment s2 payment true := by
                 unfold canAnswerEffectPayment
                 rw [heq]
@@ -2626,7 +2629,8 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
             have targets : trigger.chosenModeTargets s1 = trigger.chosenModeTargets s2 := by
               simp only [PendingTrigger.chosenModeTargets, funext (h.publicCardTargetChoices_eq trigger.controller)]
             simp only [modes, targets]
-          | chooseReplacement _ _ _ _ | chooseTriggerGraveyard _ _ _ _ _ _
+          | chooseReplacement _ _ _ _ | choosePitchResourceReplacement _ _ _ _
+          | chooseTriggerGraveyard _ _ _ _ _ _
           | chooseDamageOrder _ _ _ _ _ | chooseAfflictionController _ _ _ | chooseDieReroll _ _ _ _ _ => rfl
           | chanceFirstPlayer | revealLoadouts | chanceShuffle _ | chanceShufflePrefix _ _ | openingDraws | draw _ _
           | beginTurn | startPhaseWork _ | actionPhaseStart _ | playPayCost _ _ _ _ _

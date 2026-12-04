@@ -2,9 +2,11 @@ module
 
 import FabCards.FST
 import FabCards.ROS
+import FabCards.WTR
 import FabTest.CruSimulationFixtures
 meta import FabCards.FST
 meta import FabCards.ROS
+meta import FabCards.WTR
 meta import FabTest.CruSimulationFixtures
 
 namespace FabTest.FirstStrikeWeaponSimulations
@@ -122,5 +124,32 @@ private def flourishRedwood (earth : Bool) : Option Bool := do
 
 #guard flourishRedwood true == some true
 #guard flourishRedwood false == some true
+
+private def flourishAnothos : Option Bool := do
+  let hammer := WTR.WTR_040
+  let flourish := FST.TER_017_Y
+  let response := WTR.WTR_123_R
+  let firstPitch := WTR.WTR_189_Y
+  let secondPitch := WTR.WTR_190_B
+  let (s, weapon) ← placeCard (board [hammer, flourish, response, firstPitch, secondPitch] 3) payer .weapon hammer
+  let (s, _) ← placeCard s payer .pitch firstPitch
+  let (s, card) ← placeInHand s payer flourish
+  let (s, reaction) ← placeInHand s payer response
+  let (s, payment) ← placeInHand s payer secondPitch
+  let ready ← play s card
+  let defending ← runActions ready (act (.attackWeapon weapon) :: passBoth ++ passBoth)
+  let reacting ← runActions defending (⟨.player opponent, .defendDone⟩ :: passBoth)
+  let paying ← runActions reacting [act (.playCard reaction)]
+  let paid ← runActions paying [act (.pitchCard payment)]
+  let applied ← runActions paid passBoth
+  let before ← reacting.combat.bind CombatChain.activeLink?
+  let reflected ← paid.combat.bind CombatChain.activeLink?
+  let final ← applied.combat.bind CombatChain.activeLink?
+  let waiting (state : GameState) := state.activeEffects.any (·.op == .improveAttackPowerGain 3 true)
+  return linkAttackPower reacting before == 4 && objEffectivePower paid weapon == some 6 &&
+    linkAttackPower paid reflected == 6 && waiting paid && !waiting applied &&
+    linkAttackPower applied final == 13
+
+#guard flourishAnothos == some true
 
 end FabTest.FirstStrikeWeaponSimulations

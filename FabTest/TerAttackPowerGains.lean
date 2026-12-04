@@ -191,4 +191,33 @@ private def stackPowerGain (card : CardDef) (gain : Nat) (once removeAndReapply 
 #guard stackPowerGain FST.TER_019_Y 1 false false == some true
 #guard stackPowerGain FST.TER_019_Y 1 false true == some true
 
+private def stackWeaponPowerGain : Option Bool := do
+  let flourish := FST.TER_017_Y
+  let s : GameState := {
+    cards := ⟨[flourish, weapon]⟩, config := .ccDuel, active := some payer,
+    turn := 4, turnOrder := [payer, opponent], phase := .actionPhase, pending := [.priority payer 0] }
+  let s := ((s.setLife payer 30).setLife opponent 30).setPool payer { actionPoints := 1 }
+  let (s, preparation) ← placeInHand s payer flourish
+  let (s, sword) ← placeCard s payer .weapon weapon
+  let ready ← runActions s (play preparation :: passBoth)
+  let announced ← runActions ready [⟨.player payer, .attackWeapon sword⟩]
+  let [layer] := announced.zone .stack | none
+  let ordinary : ContinuousEffect := {
+    id := announced.nextTimestamp, source := sword, controller := payer, target := .obj sword
+    op := .addPower 1, duration := .thisTurn, timestamp := ⟨announced.nextTimestamp⟩ }
+  let reflected := recordCombatStatGain announced
+    { announced with activeEffects := announced.activeEffects ++ [ordinary] } []
+  let scoped := { ordinary with
+    id := ordinary.id + 1, target := .weaponAttacks sword, timestamp := ⟨ordinary.timestamp.n + 1⟩ }
+  let stronger := recordCombatStatGain reflected
+    { reflected with activeEffects := reflected.activeEffects ++ [scoped] } []
+  let settled ← runActions stronger passBoth
+  let link ← settled.combat.bind CombatChain.activeLink?
+  return objEffectivePower reflected layer == some 3 && objEffectivePower stronger layer == some 7 &&
+    reflected.activeEffects.any (·.op == .improveAttackPowerGain 3 true) &&
+    !stronger.activeEffects.any (·.op == .improveAttackPowerGain 3 true) &&
+    linkAttackPower settled link == 7 && objEffectivePower settled sword == some 3
+
+#guard stackWeaponPowerGain == some true
+
 end FabTest.TerAttackPowerGains

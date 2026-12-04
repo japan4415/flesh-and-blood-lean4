@@ -10632,6 +10632,42 @@ def placeSourceEquipmentDefense (s : GameState) (ctrl : PlayerId) (source : ObjI
       let defended := recordEquipmentDefense moved source id chain link origin defender
       ({ defended with pending := next }, events)
 
+/-- Resume the payment after the designated source has replaced this pitch's yield. -/
+def finishHandPitch (s : GameState) (p : PlayerId) (card : ObjId) (resume : PitchReplacementResume)
+    (rest : List Frame) (first : Option ObjId) : Option (GameState × List Event) := do
+  let (pitched, id, events) ← pitchOne s p card .hand first
+  let observed := queueRuleEventTriggers pitched events (before := some s)
+  let queued := queuePitchTriggers observed p id
+  match resume with
+  | .prevention => some ({ queued with pending := rest }, events)
+  | .play layer fromArsenal mode cost =>
+    let info := queued.layerMeta.getD layer.n { controller := p }
+    let paid := { info with pitchedForPlay := info.pitchedForPlay ++ (queued.objectFace? id).toList }
+    some ({ queued with
+      layerMeta := queued.layerMeta.insert layer.n paid
+      pending := .playPayCost p layer fromArsenal mode cost :: rest }, events)
+
+/-- Hold a pitch until the payer has ordered any competing resource replacements. -/
+def startHandPitch (s : GameState) (p : PlayerId) (card : ObjId) (resume : PitchReplacementResume)
+    (rest : List Frame) : Option (GameState × List Event) :=
+  let choices := orderedPitchResourceSources s p card
+  if 1 < choices.length then
+    some ({ s with pending := .choosePitchResourceReplacement p card choices resume :: rest }, [])
+  else finishHandPitch s p card resume rest none
+
+/-- Return to the same source selection if an already chosen pitch cannot be committed. -/
+def PitchReplacementResume.retry (resume : PitchReplacementResume) (p : PlayerId) : Frame :=
+  match resume with
+  | .play layer fromArsenal mode cost => .choosePitch p layer fromArsenal mode cost
+  | .prevention => .choosePreventionPitch p
+
+/-- Settle a previously announced pitch in its original payment. -/
+def settleHandPitch (s : GameState) (p : PlayerId) (card : ObjId) (resume : PitchReplacementResume)
+    (rest : List Frame) (first : ObjId) : GameState × List Event :=
+  match finishHandPitch s p card resume rest (some first) with
+  | some result => result
+  | none => ({ s with pending := resume.retry p :: rest }, [])
+
 /-- Apply a decision answer to the top frame of `s.pending` (CR 1.11, 4.1-4.4, 5.1). -/
 def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :=
   match s.pending, a.actor, a.kind with
@@ -11095,18 +11131,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
     if p = q then some (rollbackPlay s rest, []) else none
   | .choosePitch p layerId fromArsenal modeIdx cost :: rest, .player q, .pitchCard id =>
     if p = q ∧ canPitchPaymentCard s p layerId id = true then
-      match pitchOne s p id with
-      | none => none
-      | some (s1, pitched, es) =>
-        let observed := queueRuleEventTriggers s1 es (before := some s)
-        let queued := queuePitchTriggers observed p pitched
-        let info := queued.layerMeta.getD layerId.n { controller := p }
-        let paid := { info with pitchedForPlay := info.pitchedForPlay ++ (queued.objectFace? pitched).toList }
-        some ({ queued with
-          layerMeta := queued.layerMeta.insert layerId.n paid
-          pending := .playPayCost p layerId fromArsenal modeIdx cost :: rest }, es)
-    else
-      none
+      startHandPitch s p id (.play layerId fromArsenal modeIdx cost) rest
+    else none
   | .choosePitch p _ _ _ _ :: rest, .player q, .cancelPlay =>
     if p = q then
       some (rollbackPlay s rest, [])
@@ -11524,12 +11550,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         stackPendingTrigger s p trig none none (id :: selected).reverse rem rest
     else none
   | .choosePreventionPitch p :: rest, .player q, .pitchCard id =>
-    if p = q ∧ canPitchForEffect s p id rest = true then
-      match pitchOne s p id with
-      | none => none
-      | some (s1, pitched, es) =>
-        let observed := queueRuleEventTriggers s1 es (before := some s)
-        some ({ queuePitchTriggers observed p pitched with pending := rest }, es)
+    if p = q ∧ canPitchForEffect s p id rest = true then startHandPitch s p id .prevention rest
     else none
   | .chooseReplacement aff _ cands canDecl :: rest, .player q, .pickReplacement choice =>
     let validChoice : Bool :=
@@ -11542,6 +11563,12 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
                 pending := rest }, [])
     else
       none
+  | .choosePitchResourceReplacement p card choices resume :: rest, .player q, .pickReplacement (some choice) =>
+    if p = q ∧ ObjId.mk choice ∈ choices then
+      some (settleHandPitch s p card resume rest ⟨choice⟩)
+    else none
+  | .choosePitchResourceReplacement p _ _ resume :: rest, .player q, .cancelPlay =>
+    if p = q ∧ resume.canCancel = true then some (rollbackPlay s rest, []) else none
   | _, _, _ => none
 
 /-- Apply any legal `Action` (concession in 1v1, tournament action, or an answer to the top

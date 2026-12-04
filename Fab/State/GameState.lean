@@ -3334,9 +3334,14 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId)
     let classes := (s.ownedCardHeroClassGrants o).map fun (effect, supertypes) =>
       { effect with target := .obj id, op := .addSupertypes supertypes }
     let ownedEffects := if o.kind.isCard then s.installedOwnedCardEffects o.owner id else []
+    let attack := attackProxy.getD id
+    let attackOnStack := (s.zone .stack).contains attack
     let effects := (s.activeEffects.filterMap fun effect =>
       match effect.target, effect.op with
       | _, .grantOwnedCardHeroClass => none
+      | .weaponAttacks weapon, .addPower _ =>
+        if attackProxy.isSome && attackOnStack && weapon == id then some { effect with target := .obj id }
+        else some effect
       | .obj target, .copyFace _ =>
         if target == id && copied.isSome then none else some effect
       | .matchingOwnedCard owner filter, _ =>
@@ -3375,12 +3380,11 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId)
       effects ++ projected.zipIdx.map fun (effect, i) => { effect with id := nextId + i }
     let name (_ : Unit) := (evalCharacteristics effects o face id).name
     let materials := s.physicalMaterialEffects id o name
-    let attack := attackProxy.getD id
     let link := s.combat.bind fun chain => chain.links.find? (fun link => link.attack == some attack)
     let reductions := (link.map (·.continuousPowerReductions)).getD []
     let bonuses := (s.continuousPowerGainBonuses.lookup attack).getD []
     let bonus := if s.hasPublicFace id then Int.ofNat (s.printedPowerGainBonus id face) else 0
-    let announcedAttack := !o.faceDown && (s.zone .stack).contains attack &&
+    let announcedAttack := !o.faceDown && attackOnStack &&
       (attackProxy.isSome || (face.hasType .action && face.hasSubtype .attack) ||
         (s.config.smashPalace && face.hasType .event && face.playEffect.any (·.palaceAttackAllHeroes)))
     let observe := link.isSome || announcedAttack || face.hasType .weapon || !bonuses.isEmpty || bonus != 0

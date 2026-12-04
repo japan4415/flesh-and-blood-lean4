@@ -1311,6 +1311,61 @@ private theorem useDieReroll_preserves {s : GameState} (hwf : s.WF) (hok : s.Own
     (destroyManyObjs s [source]).2 (before := some s) (source := some (controller, source))
   exact removed.trans (queued.trans (pending_preserves queued.wf queued.ownerOk queued.rollbackOk _))
 
+private theorem finishHandPitch_preserves {s s' : GameState} {p : PlayerId} {card : ObjId}
+    {resume : PitchReplacementResume} {rest : List Frame} {first : Option ObjId} {events : List Event}
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
+    (h : finishHandPitch s p card resume rest first = some (s', events)) : StepPreserves s s' := by
+  unfold finishHandPitch at h
+  cases hpitch : pitchOne s p card .hand first with
+  | none => simp [hpitch] at h
+  | some value =>
+    obtain ⟨pitched, id, es⟩ := value
+    have hmeta := pitchOne_config_rollback hpitch
+    have hperm := pitchOne_physIds hwf hpitch
+    cases resume <;> simp only [hpitch, Option.bind, Option.some.injEq, Prod.mk.injEq] at h
+    all_goals
+      obtain ⟨rfl, -⟩ := h
+      exact ⟨GameState.WF.congr (pitchOne_wf hwf hpitch) rfl rfl rfl rfl,
+        GameState.OwnerOk.congr (pitchOne_ownerOk hwf hok hpitch) rfl rfl,
+        GameState.RollbackOk.preserve hrb hmeta.1 hmeta.2 hperm, hperm, hmeta.1⟩
+
+private theorem startHandPitch_preserves {s s' : GameState} {p : PlayerId} {card : ObjId}
+    {resume : PitchReplacementResume} {rest : List Frame} {events : List Event}
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
+    (h : startHandPitch s p card resume rest = some (s', events)) : StepPreserves s s' := by
+  unfold startHandPitch at h
+  split at h
+  · cases h
+    exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+  · exact finishHandPitch_preserves hwf hok hrb h
+
+private theorem startHandPitch_isSome (s : GameState) (p : PlayerId) (card : ObjId)
+    (resume : PitchReplacementResume) (rest : List Frame)
+    (hwf : s.WF) (hok : s.OwnerOk) (hcard : canPitchCard s p card = true) :
+    (startHandPitch s p card resume rest).isSome = true := by
+  have hmem := mem_hand_of_canPitchCard hcard
+  have hpitch : (pitchOne s p card).isSome = true :=
+    pitchOne_isSome hwf hok (player_lt_of_mem_zone hwf hmem) hcard
+  unfold startHandPitch
+  split
+  · rfl
+  · unfold finishHandPitch
+    cases h : pitchOne s p card with
+    | none => simp [h] at hpitch
+    | some result =>
+      obtain ⟨state, id, events⟩ := result
+      cases resume <;> simp [h]
+
+private theorem settleHandPitch_preserves (s : GameState) (p : PlayerId) (card : ObjId)
+    (resume : PitchReplacementResume) (rest : List Frame) (first : ObjId)
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) :
+    StepPreserves s (settleHandPitch s p card resume rest first).1 := by
+  unfold settleHandPitch
+  split
+  · rename_i result completed
+    exact finishHandPitch_preserves hwf hok hrb completed
+  · exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+
 set_option maxHeartbeats 2600000 in
 /-- Applying a legal frame answer preserves `WF`, `OwnerOk`, `RollbackOk`, `physIds`, and `config`. -/
 theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
@@ -1581,16 +1636,7 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
     · cases h
   · -- choosePitch pitchCard
     split at h
-    · split at h
-      · cases h
-      · rename_i s1 id1 es1 hpitch
-        simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-        have hmeta := pitchOne_config_rollback hpitch
-        have hperm := pitchOne_physIds hwf hpitch
-        exact ⟨GameState.WF.congr (pitchOne_wf hwf hpitch) rfl rfl rfl rfl,
-               GameState.OwnerOk.congr (pitchOne_ownerOk hwf hok hpitch) rfl rfl,
-               GameState.RollbackOk.preserve hrb hmeta.1 hmeta.2 hperm,
-               hperm, hmeta.1⟩
+    · exact startHandPitch_preserves hwf hok hrb h
     · cases h
   · -- choosePitch cancelPlay
     split at h
@@ -1829,15 +1875,7 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
     · cases h
   · -- choosePreventionPitch pitchCard
     split at h
-    · split at h
-      · cases h
-      · rename_i _ pitched events hpitch
-        simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-        have hm := pitchOne_config_rollback hpitch
-        have hp := pitchOne_physIds hwf hpitch
-        exact ⟨GameState.WF.congr (pitchOne_wf hwf hpitch) rfl rfl rfl rfl,
-          GameState.OwnerOk.congr (pitchOne_ownerOk hwf hok hpitch) rfl rfl,
-          GameState.RollbackOk.preserve hrb hm.1 hm.2 hp, hp, hm.1⟩
+    · exact startHandPitch_preserves hwf hok hrb h
     · cases h
   · -- chooseReplacement pickReplacement
     dsimp only at h
@@ -1846,6 +1884,18 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
       · cases h
+  · -- choosePitchResourceReplacement pickReplacement
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, -⟩ := h
+      exact settleHandPitch_preserves _ _ _ _ _ _ hwf hok hrb
+    · cases h
+  · -- choosePitchResourceReplacement cancelPlay
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, -⟩ := h
+      exact rollbackPlay_preserves hwf hok hrb _
+    · cases h
   · cases h
 
 /-- Applying any legal `Action` preserves `StepPreserves`. -/
@@ -3529,6 +3579,9 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
           rintro (⟨_, _, hcontra, _⟩ | hdecl)
           · cases hcontra
           · split at hdecl <;> simp at hdecl
+    | choosePitchResourceReplacement p _ sources resume =>
+      cases resume <;> cases actor <;> cases kind <;>
+        simp [Actor.isPlayer, PitchReplacementResume.canCancel] <;> grind
     | revealLoadouts | chanceShuffle _ | chanceShufflePrefix _ _ | openingDraws | draw _ _ | beginTurn
     | startPhaseWork _ | actionPhaseStart _ | playPayCost _ _ _ _ _ | payRandomDiscard _ _ _ _ _ | payRandomBanish _ _ _ _ _ _
     | resolveStack
@@ -3897,13 +3950,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         | pitchCard id =>
           obtain ⟨rfl, hcan⟩ := hlf
           simp only [hcan, and_self, ↓reduceIte]
-          have hcard := (Bool.and_eq_true_iff.mp hcan).1
-          have hmem : id ∈ s.zone (.player q .hand) := mem_hand_of_canPitchCard hcard
-          have hq : q.n < s.playerCount := player_lt_of_mem_zone hwf hmem
-          have hpitch := pitchOne_isSome hwf hok hq hcard
-          cases hp' : pitchOne s q id with
-          | none => rw [hp'] at hpitch; simp at hpitch
-          | some _ => rfl
+          exact startHandPitch_isSome s q id _ _ hwf hok (Bool.and_eq_true_iff.mp hcan).1
         | cancelPlay =>
           subst hlf
           simp
@@ -3920,10 +3967,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
       obtain ⟨rfl, hcan⟩ := hlf
       simp only [hcan, and_self, ↓reduceIte]
       simp only [canPitchForEffect, Bool.and_eq_true] at hcan
-      have hcard := hcan.1
-      have hm := mem_hand_of_canPitchCard hcard
-      have hpitch := pitchOne_isSome hwf hok (player_lt_of_mem_zone hwf hm) hcard
-      split <;> simp_all
+      exact startHandPitch_isSome _ _ _ _ _ hwf hok hcan.1
     | chooseOptionalPlayCost p _ _ _ _ _ =>
       cases actor <;> cases kind <;> try exact False.elim hlf
       all_goals
@@ -4268,6 +4312,16 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
           exact False.elim hlf
       | chance | clock | judge =>
         cases kind <;> exact False.elim hlf
+    | choosePitchResourceReplacement p _ _ resume =>
+      cases actor <;> cases kind <;> try exact False.elim hlf
+      · obtain ⟨rfl, hcancel⟩ := hlf
+        simp [hcancel]
+      · rename_i choice
+        cases choice with
+        | none => exact False.elim hlf
+        | some chosen =>
+          obtain ⟨rfl, hchosen⟩ := hlf
+          simp [hchosen]
     | revealLoadouts | openingDraws | draw _ _ | beginTurn | startPhaseWork _
     | actionPhaseStart _ | playPayCost _ _ _ _ _ | payRandomDiscard _ _ _ _ _ | payRandomBanish _ _ _ _ _ _
     | resolveStack | finishResolve _

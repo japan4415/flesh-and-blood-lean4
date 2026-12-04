@@ -1568,7 +1568,7 @@ theorem concealCards_ttr (ids : List ObjId) (s : GameState) :
 
 /-- Helper: `pitchOne` preserves `turn`, `tournament`, and `result`. -/
 theorem pitchOne_ttr {s s1 : GameState} {p : PlayerId} {id id1 : ObjId} {es : List Event}
-    {origin : ZoneKind} (h : pitchOne s p id origin = some (s1, id1, es)) :
+    {origin : ZoneKind} {first : Option ObjId} (h : pitchOne s p id origin first = some (s1, id1, es)) :
     s1.turn = s.turn ∧ s1.tournament = s.tournament ∧ s1.result = s.result := by
   unfold pitchOne at h
   split at h
@@ -1591,7 +1591,7 @@ theorem pitchOne_ttr {s s1 : GameState} {p : PlayerId} {id id1 : ObjId} {es : Li
             rw [hm] at h; dsimp only at h
             simp only [Option.some.injEq, Prod.mk.injEq] at h
             obtain ⟨rfl, -, -⟩ := h
-            let replacement := oneResourcePitchSource? s p (pitchYield s p id face.pitchAsset v).1
+            let replacement := (resolvePitchResources s p id face.pitchAsset v first).destroyedSource
             obtain ⟨ht, htn, hr⟩ := moveObj_ttr_core hm
             obtain ⟨_, paidTurn, paidTournament, paidResult⟩ := payPitchReplacement_fields sm replacement
             exact ⟨paidTurn.trans ht, paidTournament.trans htn, paidResult.trans hr⟩

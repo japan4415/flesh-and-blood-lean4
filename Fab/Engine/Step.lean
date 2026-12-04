@@ -650,6 +650,9 @@ def legalFrameActions (s : GameState) : List Action :=
   | .chooseReplacement aff _ cands canDecl :: _ =>
     (cands.map fun cid => ⟨.player aff, .pickReplacement (some cid)⟩) ++
       (if canDecl then [⟨.player aff, .pickReplacement none⟩] else [])
+  | .choosePitchResourceReplacement p _ sources resume :: _ =>
+    let choices := sources.map fun source => ⟨.player p, .pickReplacement (some source.n)⟩
+    choices ++ (if resume.canCancel then [⟨.player p, .cancelPlay⟩] else [])
   | _ => []
 
 /-- Constructively enumerate legal concessions in a 1v1 game (CR 4.5). -/

@@ -353,6 +353,10 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
   | .pickTriggerGraveyardCard id => ("graveTarget", some id, "")
   | .pickReplacement choice =>
     match s.pending, choice with
+    | .choosePitchResourceReplacement .. :: _, some id =>
+      let source : ObjId := ⟨id⟩
+      let name := ((s.objectFace? source).map (·.name)).getD "ピッチの置換効果"
+      ("replacement", some source, s!"{name}を先に適用")
     | .chooseDieReroll .. :: _, none => ("keepDice", none, "")
     | .chooseDieReroll .. :: _, some id =>
       let name := ((s.objectFace? ⟨id⟩).map (·.name)).getD ""

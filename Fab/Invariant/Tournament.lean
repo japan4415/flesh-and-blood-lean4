@@ -2523,6 +2523,41 @@ private theorem finishChosenDiscard_ttr (s : GameState) (p : PlayerId) (chosen :
     (before := some s) (source := selectionEffectSource? rest) = queued at fields ⊢
   exact ⟨fields.1.trans moved.1, fields.2.1.trans moved.2.1, fields.2.2.trans moved.2.2⟩
 
+private theorem finishHandPitch_ttr {s s' : GameState} {p : PlayerId} {card : ObjId}
+    {resume : PitchReplacementResume} {rest : List Frame} {first : Option ObjId} {events : List Event}
+    (h : finishHandPitch s p card resume rest first = some (s', events)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold finishHandPitch at h
+  cases hpitch : pitchOne s p card .hand first with
+  | none => simp [hpitch] at h
+  | some value =>
+    obtain ⟨pitched, id, es⟩ := value
+    have fields := pitchOne_ttr hpitch
+    cases resume <;> simp only [hpitch, Option.bind, Option.some.injEq, Prod.mk.injEq] at h
+    all_goals
+      obtain ⟨rfl, -⟩ := h
+      exact fields
+
+private theorem startHandPitch_ttr {s s' : GameState} {p : PlayerId} {card : ObjId}
+    {resume : PitchReplacementResume} {rest : List Frame} {events : List Event}
+    (h : startHandPitch s p card resume rest = some (s', events)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold startHandPitch at h
+  split at h
+  · cases h
+    exact ⟨rfl, rfl, rfl⟩
+  · exact finishHandPitch_ttr h
+
+private theorem settleHandPitch_ttr (s : GameState) (p : PlayerId) (card : ObjId)
+    (resume : PitchReplacementResume) (rest : List Frame) (first : ObjId) :
+    let settled := (settleHandPitch s p card resume rest first).1
+    settled.turn = s.turn ∧ settled.tournament = s.tournament ∧ settled.result = s.result := by
+  unfold settleHandPitch
+  split
+  · rename_i result completed
+    exact finishHandPitch_ttr completed
+  · exact ⟨rfl, rfl, rfl⟩
+
 set_option maxHeartbeats 8500000 in
 /-- Helper: `applyFrame` preserves `turn`, `tournament`, and `result`. -/
 theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : List Event}
@@ -2723,12 +2758,7 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
     · cases h
   · -- choosePitch pitchCard
     split at h
-    · split at h
-      · cases h
-      · rename_i _ _ _ hpitch
-        simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-        have hp' := pitchOne_ttr hpitch
-        exact ⟨hp'.1, hp'.2.1, hp'.2.2⟩
+    · exact startHandPitch_ttr h
     · cases h
   · -- choosePitch cancelPlay
     split at h
@@ -2940,12 +2970,7 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
     · cases h
   · -- choosePreventionPitch
     split at h
-    · split at h
-      · cases h
-      · rename_i _ _ _ hpitch
-        simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-        have ht := pitchOne_ttr hpitch
-        exact ⟨ht.1, ht.2.1, ht.2.2⟩
+    · exact startHandPitch_ttr h
     · cases h
   · -- chooseReplacement
     dsimp only at h
@@ -2953,6 +2978,19 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
     · split at h
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact ⟨rfl, rfl, rfl⟩
       · cases h
+  · -- choosePitchResourceReplacement pickReplacement
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, -⟩ := h
+      exact settleHandPitch_ttr _ _ _ _ _ _
+    · cases h
+  · -- choosePitchResourceReplacement cancelPlay
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, -⟩ := h
+      unfold rollbackPlay
+      cases s.playRollback <;> exact ⟨rfl, rfl, rfl⟩
+    · cases h
   · cases h
 
 /-- Helper: none of the tournament `ActionKind`s ever satisfies `LegalFrame`. -/

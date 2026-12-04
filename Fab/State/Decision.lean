@@ -836,6 +836,16 @@ inductive DefendingRecipientChoice where
   | equipment (source : ObjId) (fromArsenal : Bool) (env : List (VarId × Int)) (more : List Effect)
 deriving DecidableEq, Repr
 
+/-- Return from a pitch replacement to the payment that requested it. -/
+inductive PitchReplacementResume where
+  | play (layer : ObjId) (fromArsenal : Bool) (mode : Option Nat) (cost : AssetCost)
+  | prevention
+deriving DecidableEq, Repr
+
+def PitchReplacementResume.canCancel : PitchReplacementResume → Bool
+  | .play .. => true
+  | .prevention => false
+
 /-- Continuation stack frame: either a decision frame waiting for `step`, or a work frame
 advanced automatically by `microStep` (design.md §6.2). -/
 inductive Frame where
@@ -988,6 +998,9 @@ inductive Frame where
   at `stage` (CR 6.5.1). -/
   | chooseReplacement (affected : PlayerId) (stage : ReplacementStage) (candidates : List Nat)
       (canDecline : Bool)
+  /-- Choose the first resource replacement for one pitch (CR 6.5.1). -/
+  | choosePitchResourceReplacement (payer : PlayerId) (card : ObjId) (sources : List ObjId)
+      (resume : PitchReplacementResume)
   /-- The turn-player chooses the first affected player to apply replacements (CR 6.5.2). -/
   | chooseDamageOrder (turnPlayer controller : PlayerId) (source : ObjId)
       (damages : List (PlayerId × Nat)) (kind : DamageKind := .arcane)

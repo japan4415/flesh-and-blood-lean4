@@ -117,7 +117,7 @@ private def declaredArcanePackets : Option Bool := do
   let second ← addDamageLayer s (pair opponent payer 3) (some opponent) (some payer)
   let untargeted ← addDamageLayer s (.prim (.arcaneDamageToMany (.opponents 5))) none
   let condition := Effect.bindNumber ⟨0⟩ (.const 2)
-    (.seqL [.prim (.dealDamage .arcane (.seated payer) (.var ⟨0⟩)),
+    (.seqL [.prim (.dealDamage .arcane (.seated payer) (.varVal ⟨0⟩)),
       .prim (.dealDamage .generic (.seated payer) (.const 1))])
   let compound ← addDamageLayer s condition (some payer)
   return (legalActions paired).contains (action item) && !(legalActions separate).contains (action item) &&

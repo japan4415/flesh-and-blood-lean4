@@ -139,6 +139,9 @@ def LegalFrame (s : GameState) (a : Action) : Prop :=
     match choice with
     | some cid => cid ∈ cands
     | none => canDecl = true
+  | .choosePitchResourceReplacement p _ sources _ :: _, .player q, .pickReplacement (some choice) =>
+    q = p ∧ ObjId.mk choice ∈ sources
+  | .choosePitchResourceReplacement p _ _ resume :: _, .player q, .cancelPlay => q = p ∧ resume.canCancel = true
   | _, _, _ => False
 
 set_option maxHeartbeats 600000 in
