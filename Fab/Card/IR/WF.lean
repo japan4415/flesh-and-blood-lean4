@@ -152,7 +152,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     match selection with
     | .transfer previous next _ _ chosen =>
       previous.wfBool numSlots && next.wfBool numSlots && chosen.isNone
-    | .stealGold previous _ chosen => previous.wfBool numSlots && chosen.isNone
+    | .stealGold previous _ chosen _ => previous.wfBool numSlots && chosen.isNone
     | .giveGold recipient chosen => recipient.isNone && chosen.isNone
     | .demandGold victim damage remaining chosen =>
       victim.wfBool numSlots && damage > 0 && remaining.isNone && chosen.isNone

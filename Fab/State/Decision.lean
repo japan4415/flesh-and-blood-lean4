@@ -636,6 +636,8 @@ inductive OptionalPlayCost where
   | banishFromHand (filter : CardFilter)
   /-- Commit to putting one hand card on top of the deck as an additional cost. -/
   | putHandCardOnDeckTop
+  /-- Commit to an optional additional cost that destroys controlled permanents. -/
+  | destroyPermanents (filter : CardFilter) (count : Nat)
   /-- Add this number of resources to the announced asset cost. -/
   | resources (n : Nat)
   /-- Banish the top card of the deck after paying the assets. -/
