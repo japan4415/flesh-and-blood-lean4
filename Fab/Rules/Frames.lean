@@ -146,20 +146,25 @@ def loadoutArenaIds (s : GameState) : List ObjId :=
     s.zone (.player p .arms) ++ s.zone (.player p .legs) ++
     s.zone (.player p .weapon) ++ s.zone (.player p .permanent)
 
+/-- Preserve a selected loadout object's facing if another source gives it Cloaked. -/
+def revealLoadoutObject (db : CardDB) (keepFaceDown : Bool) (o : Object) : Object :=
+  if keepFaceDown then o else revealObject db o
+
 /-- Simultaneously reveal the loadout across all players (CR 4.1.4, 4.1.6). -/
 def revealAllLoadouts (s : GameState) : GameState :=
   let objs' := (loadoutArenaIds s).foldl (fun m id =>
     match m[id.n]? with
-    | some o => m.insert id.n (revealObject s.cards o)
+    | some o => m.insert id.n (revealLoadoutObject s.cards (s.equipmentEquipsFaceDown id) o)
     | none => m) s.objects
   { s with objects := objs' }
 
 /-- Helper lemma: updating existing entries in `objects` via `foldl` preserves key membership,
 `kind`, and `owner`. -/
-theorem foldl_reveal_preserves (db : CardDB) (ids : List ObjId) (m : Std.ExtTreeMap Nat Object) :
+theorem foldl_reveal_preserves (db : CardDB) (keepFaceDown : ObjId → Bool)
+    (ids : List ObjId) (m : Std.ExtTreeMap Nat Object) :
     let m' := ids.foldl (fun acc id =>
       match acc[id.n]? with
-      | some o => acc.insert id.n (revealObject db o)
+      | some o => acc.insert id.n (revealLoadoutObject db (keepFaceDown id) o)
       | none => acc) m
     (∀ (k : Nat), k ∈ m' ↔ k ∈ m) ∧
     (∀ (k : Nat), (m'[k]?).map Object.kind = (m[k]?).map Object.kind) ∧
@@ -173,7 +178,17 @@ theorem foldl_reveal_preserves (db : CardDB) (ids : List ObjId) (m : Std.ExtTree
     | some o =>
       dsimp only
       have hin : id.n ∈ m := Std.ExtTreeMap.mem_iff_isSome_getElem?.mpr (by rw [hg]; rfl)
-      have hstep := ih (m.insert id.n (revealObject db o))
+      have hstep := ih (m.insert id.n (revealLoadoutObject db (keepFaceDown id) o))
+      have kind : (revealLoadoutObject db (keepFaceDown id) o).kind = o.kind := by
+        unfold revealLoadoutObject
+        split
+        · rfl
+        · exact revealObject_kind db o
+      have owner : (revealLoadoutObject db (keepFaceDown id) o).owner = o.owner := by
+        unfold revealLoadoutObject
+        split
+        · rfl
+        · exact revealObject_owner db o
       refine ⟨?_, ?_, ?_⟩
       · intro k
         rw [hstep.1 k]
@@ -186,14 +201,14 @@ theorem foldl_reveal_preserves (db : CardDB) (ids : List ObjId) (m : Std.ExtTree
         by_cases hk : id.n = k
         · subst hk
           simp only [Std.ExtTreeMap.getElem?_insert, Nat.compare_eq_eq, ↓reduceIte, hg,
-            Option.map_some, revealObject_kind]
+            Option.map_some, kind]
         · simp only [Std.ExtTreeMap.getElem?_insert, Nat.compare_eq_eq, hk, ↓reduceIte]
       · intro k
         rw [hstep.2.2 k]
         by_cases hk : id.n = k
         · subst hk
           simp only [Std.ExtTreeMap.getElem?_insert, Nat.compare_eq_eq, ↓reduceIte, hg,
-            Option.map_some, revealObject_owner]
+            Option.map_some, owner]
         · simp only [Std.ExtTreeMap.getElem?_insert, Nat.compare_eq_eq, hk, ↓reduceIte]
 
 /-- `revealAllLoadouts` preserves `WF`. -/
@@ -201,13 +216,13 @@ theorem revealAllLoadouts_wf {s : GameState} (hwf : s.WF) :
     (revealAllLoadouts s).WF := by
   unfold revealAllLoadouts
   exact GameState.WF.congr_mem hwf rfl
-    (foldl_reveal_preserves s.cards (loadoutArenaIds s) s.objects).1 rfl rfl
+    (foldl_reveal_preserves s.cards s.equipmentEquipsFaceDown (loadoutArenaIds s) s.objects).1 rfl rfl
 
 /-- `revealAllLoadouts` preserves `OwnerOk`. -/
 theorem revealAllLoadouts_ownerOk {s : GameState} (hok : s.OwnerOk) :
     (revealAllLoadouts s).OwnerOk := by
   refine ⟨fun p k hk id hid o hobj => ?_⟩
-  have hown := (foldl_reveal_preserves s.cards (loadoutArenaIds s) s.objects).2.2 id.n
+  have hown := (foldl_reveal_preserves s.cards s.equipmentEquipsFaceDown (loadoutArenaIds s) s.objects).2.2 id.n
   change (revealAllLoadouts s).objects[id.n]? = some o at hobj
   have hzone : (revealAllLoadouts s).zone (.player p k) = s.zone (.player p k) := rfl
   rw [hzone] at hid
@@ -230,11 +245,11 @@ theorem revealAllLoadouts_physIds (s : GameState) :
   rw [hids]
   apply filterMap_congr_mem
   intro id _
-  have hk := (foldl_reveal_preserves s.cards (loadoutArenaIds s) s.objects).2.1 id.n
+  have hk := (foldl_reveal_preserves s.cards s.equipmentEquipsFaceDown (loadoutArenaIds s) s.objects).2.1 id.n
   simp only [GameState.obj?, revealAllLoadouts]
   cases h1 : ((loadoutArenaIds s).foldl (fun m id =>
       match m[id.n]? with
-      | some o => m.insert id.n (revealObject s.cards o)
+      | some o => m.insert id.n (revealLoadoutObject s.cards (s.equipmentEquipsFaceDown id) o)
       | none => m) s.objects)[id.n]? with
   | none =>
     rw [h1] at hk
@@ -5880,6 +5895,7 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
       (matchesAttackOnChainOrQueue s id .any && sourceMatches)
   | .attackAction => ((activationTargetZones s).flatMap s.zone).contains id && matchesFace .action (some .attack)
   | .actionCard => ((activationTargetZones s).flatMap s.zone).contains id && matchesFace .action none
+  | .ownEquippedFaceDown => spec.filter == .any && s.isEquippedFaceDownEquipment p id
   | .weapon holder =>
     ((activationArenaZones s).flatMap s.zone).contains id &&
       matchesFace .weapon none (some (evalPlayerRef s p holder))
@@ -5953,6 +5969,10 @@ def activationGraveyardResolution (s : GameState) (p : PlayerId)
 
 /-- Bind the attack or weapon referenced in a supported activated modifier. -/
 def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Option Effect
+  | .prim (.equipmentOperation (.face (.turnTargetFaceUpWithWardReward (.slot 0) token count))) =>
+    if spec.kind == .ownEquippedFaceDown then
+      some (.prim (.equipmentFace (.turnTargetFaceUpWithWardReward (.declared id) token count)))
+    else none
   | .prim (.flickDagger (.slot 0) target offLink outcome) =>
     if spec.kind == .dagger .controller offLink then some (.prim (.flickDagger (.declared id) target offLink outcome))
     else none

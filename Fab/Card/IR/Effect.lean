@@ -1255,6 +1255,8 @@ inductive EquipmentFaceEffect where
   | announceOptionalStartTrigger (ability : Nat)
   /-- Expose the equipment permanently while preserving its identity and counters. -/
   | turnSourceFaceUp
+  /-- Turn the target equipment face up, then create the indicated tokens if it has Ward. -/
+  | turnTargetFaceUpWithWardReward (target : ObjRef) (token : CardId) (count : Nat)
 deriving DecidableEq, Repr
 
 /-- Which exposed armor slots receive a token from an effect. -/

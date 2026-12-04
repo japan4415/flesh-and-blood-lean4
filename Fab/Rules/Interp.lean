@@ -3829,6 +3829,13 @@ def orphanedSubcards (s : GameState) : List ObjId :=
 def clearOrphanedSubcards (s : GameState) : GameState × List Event :=
   moveManyObjs s (orphanedSubcards s) (.player ⟨0⟩ .graveyard) .top false
 
+/-- Re-equipping an armor card changes its controller and applies Cloaked within the arena. -/
+def installEquipmentObject (player : PlayerId) (faceDown : Bool) (card : Object) : Object :=
+  { card with
+    controller := player
+    faceDown := card.faceDown || faceDown
+    concealments := card.concealments + if faceDown && !card.faceDown then 1 else 0 }
+
 /-- The armor equipped to a slot may be defending on the combat chain (CR 7.3). -/
 def equippedArmor? (s : GameState) (player : PlayerId) (slot : EquipSlot) : Option ObjId :=
   let zone := equipSlotZone player slot
@@ -3919,10 +3926,11 @@ def equipEvo (s : GameState) (player : PlayerId) (evo : ObjId) (slot : EquipSlot
       match moveObj s base subcards .top false with
       | none => none
       | some (transformed, newBase) =>
-        match moveObj transformed evo destination .top false with
+        match moveObj transformed evo destination .top (s.equipmentEquipsFaceDown evo) with
         | none => none
         | some (equipped, newEvo) =>
-          let installed := updateSingleObject equipped newEvo (fun card => { card with controller := player })
+          let installed := updateSingleObject equipped newEvo
+            (installEquipmentObject player (s.equipmentEquipsFaceDown evo))
           some (rehostSubcards installed (evoSubcardIds installed base newBase) newEvo, newEvo,
             [.moved base newBase baseOrigin subcards, .moved evo newEvo origin destination,
               .transformedCard base newEvo])
@@ -3950,7 +3958,7 @@ theorem equipEvo_inv {s s' : GameState} {p : PlayerId} {evo newEvo : ObjId} {slo
           try dsimp only at h
           simp only [Option.some.injEq, Prod.mk.injEq] at h
           obtain ⟨rfl, rfl, rfl⟩ := h
-          let control (card : Object) : Object := { card with controller := p }
+          let control := installEquipmentObject p (s.equipmentEquipsFaceDown evo)
           let installed := updateSingleObject equipped newEvo control
           have wfBase := moveObj_wf hwf hBase
           have wfEvo := moveObj_wf wfBase hEvo
@@ -3988,7 +3996,7 @@ theorem equipEvo_ttr {s s' : GameState} {p : PlayerId} {evo newEvo : ObjId} {slo
           try dsimp only at h
           simp only [Option.some.injEq, Prod.mk.injEq] at h
           obtain ⟨rfl, rfl, rfl⟩ := h
-          let control (card : Object) : Object := { card with controller := p }
+          let control := installEquipmentObject p (s.equipmentEquipsFaceDown evo)
           let installed := updateSingleObject equipped newEvo control
           have hControl : installed.turn = equipped.turn ∧ installed.tournament = equipped.tournament ∧
               installed.result = equipped.result := by
@@ -5270,16 +5278,37 @@ def revealThroughDeckSelection (s : GameState) (ctrl : PlayerId) (selected : Lis
   let cards := (s.zone (.player ctrl .deck)).takeWhile (fun id => !selected.contains id) ++ selected
   cards.filterMap fun id => (s.cardDefOf? id).map (fun card => .revealed ctrl id card.id)
 
+/-- Flip the exact declared equipment and award tokens only after checking its exposed Ward. -/
+def turnTargetEquipmentFaceUp (s : GameState) (ctrl : PlayerId) (src : ObjId) (target : ObjRef)
+    (token : CardId) (count : Nat) : GameState × List Event × List Frame :=
+  match evalObjRef src target with
+  | none => (s, [], [])
+  | some id =>
+    if !s.isEquippedFaceDownEquipment ctrl id then (s, [], []) else
+    match s.obj? id, s.cardDefOf? id with
+    | some object, some card =>
+      let exposed := updateSingleObject s id (fun gear => { gear with faceDown := false })
+      let ward := (exposed.characteristics id).any fun chars =>
+        !chars.abilitiesLost && chars.keywords.any fun
+          | .ward _ => true
+          | _ => false
+      let reward := if ward then [.run ctrl src false [] [.prim (.createToken .controller token count)]] else []
+      (exposed, [.madePublic object.owner id card.id], reward)
+    | _, _ => (s, [], [])
+
 /-- Reveal an accepted hidden ability or turn equipped gear face up. -/
 def equipmentFaceStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (action : EquipmentFaceEffect) :
     GameState × List Event × List Frame :=
-  match s.obj? src, s.cardDefOf? src with
+  if let .turnTargetFaceUpWithWardReward target token count := action then
+    turnTargetEquipmentFaceUp s ctrl src target token count
+  else match s.obj? src, s.cardDefOf? src with
   | some object, some card =>
     if !object.faceDown || !(s.equippedCardIds ctrl).contains src || object.controller != ctrl then
       (s, [], [])
     else
       let shown := [Event.madePublic object.owner src card.id]
       match action with
+      | .turnTargetFaceUpWithWardReward .. => (s, [], [])
       | .turnSourceFaceUp =>
         (updateSingleObject s src (fun obj => { obj with faceDown := false }), shown, [])
       | .announceOptionalStartTrigger index =>
@@ -5321,12 +5350,13 @@ def moveModularEquipment (s : GameState) (ctrl : PlayerId) (src : ObjId) (allowO
     match s.locate src with
     | none => (s, [], [])
     | some origin =>
-      match applyRuleMove s src origin zone .top false with
+      let faceDown := s.equipmentEquipsFaceDown src
+      match applyRuleMove s src origin zone .top faceDown with
       | none => (s, [], [])
       | some (moved, id, events) =>
         let previous := ((s.characteristics src).map (·.controller)).getD ctrl
         let changed := if previous == player then [] else [Event.changedControl id previous player]
-        (updateSingleObject moved id (fun object => { object with controller := player }), events ++ changed, [])
+        (updateSingleObject moved id (installEquipmentObject player faceDown), events ++ changed, [])
 
 /-- Read a hero's equipped slots, including objects that entered the chain while equipped. -/
 def equippedSlotEntries (s : GameState) (player : PlayerId) : List (ObjId × ZoneKind) :=
@@ -5358,7 +5388,7 @@ def reassignEquipmentOrigins (s : GameState) (id : ObjId) (destination : Zone) :
 def equipExistingEquipment (s : GameState) (id : ObjId) (previous player : PlayerId) (slot : ZoneKind) :
     GameState × List Event × List Frame :=
   let destination := Zone.player player slot
-  let control (card : Object) := { card with controller := player }
+  let control := installEquipmentObject player (s.equipmentEquipsFaceDown id)
   if s.locate id == some .combatChain then
     (updateSingleObject (reassignEquipmentOrigins s id destination) id control,
       [.changedControl id previous player, .equippedOnChain id player], [])
@@ -5366,7 +5396,7 @@ def equipExistingEquipment (s : GameState) (id : ObjId) (previous player : Playe
     match s.locate id with
     | none => (s, [], [])
     | some origin =>
-      let faceDown := (s.obj? id).any (·.faceDown)
+      let faceDown := s.equipmentEquipsFaceDown id || (s.obj? id).any (·.faceDown)
       match applyRuleMove s id origin destination .top faceDown with
       | none => (s, [], [])
       | some (moved, current, events) =>
@@ -5376,7 +5406,7 @@ private theorem equipExistingEquipment_inv (id : ObjId) (previous player : Playe
     {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) :
     let next := (equipExistingEquipment s id previous player slot).1
     next.WF ∧ next.OwnerOk ∧ next.physIds.Perm s.physIds ∧ next.config = s.config ∧ next.playRollback = s.playRollback := by
-  let control := fun card : Object => { card with controller := player }
+  let control := installEquipmentObject player (s.equipmentEquipsFaceDown id)
   unfold equipExistingEquipment
   dsimp only
   split
@@ -6422,7 +6452,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     match protoInventorySlot? s ctrl id with
     | none => (s, [], [])
     | some zone =>
-      match moveRuleObj s id zone .top false with
+      match moveRuleObj s id zone .top (s.equipmentEquipsFaceDown id) with
       | none => (s, [], [])
       | some (equipped, newId) =>
         (equipped, ruleMoveEvents s id newId (.player ctrl .inventory) zone, [])
@@ -9781,7 +9811,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         split
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         · rename_i zone _
-          cases hmove : moveRuleObj s id zone .top false with
+          cases hmove : moveRuleObj s id zone .top (s.equipmentEquipsFaceDown id) with
           | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
           | some _ =>
             have fields := moveObj_config_rollback hmove
@@ -9828,7 +9858,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
             · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
             · rename_i moved id events hm
               obtain ⟨hw, ho, hp, hc, hr⟩ := applyRuleMove_inv hwf hok hm
-              let change := fun object : Object => { object with controller := player }
+              let change := installEquipmentObject player (s.equipmentEquipsFaceDown src)
               have fields := updateSingleObject_meta moved id change
               have phys : (updateSingleObject moved id change).physIds.Perm s.physIds := by
                 rw [updateSingleObject_physIds moved id (f := change) (fun _ => rfl)]
@@ -9860,6 +9890,22 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
               updateSingleObject_ownerOk hok src (f := expose) (fun _ => rfl),
               by change (updateSingleObject s src expose).physIds.Perm s.physIds; rw [hp], hm.1, hm.2⟩
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | turnTargetFaceUpWithWardReward target token count =>
+        unfold execPrim equipmentFaceStep turnTargetEquipmentFaceUp
+        dsimp only
+        split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · rename_i id _
+          split
+          · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+          · split
+            · let expose := fun obj : Object => { obj with faceDown := false }
+              have hm := updateSingleObject_meta s id expose
+              have hp := updateSingleObject_physIds s id (f := expose) (fun _ => rfl)
+              exact ⟨updateSingleObject_wf hwf id expose,
+                updateSingleObject_ownerOk hok id (f := expose) (fun _ => rfl),
+                by change (updateSingleObject s id expose).physIds.Perm s.physIds; rw [hp], hm.1, hm.2⟩
+            · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | untapHero pref =>
     let player := evalPlayerRef s ctrl pref
     exact untapOne_inv hwf hok player (s.zone (.player player .hero)).head?
@@ -11419,7 +11465,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         split
         · exact ⟨rfl, rfl, fun h => h⟩
         · rename_i zone _
-          cases hmove : moveRuleObj s id zone .top false with
+          cases hmove : moveRuleObj s id zone .top (s.equipmentEquipsFaceDown id) with
           | none => exact ⟨rfl, rfl, fun h => h⟩
           | some _ =>
             have fields := moveObj_ttr_core hmove
@@ -11489,6 +11535,17 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           · unfold updateSingleObject
             split <;> exact ⟨rfl, rfl, id⟩
         · exact ⟨rfl, rfl, id⟩
+      | turnTargetFaceUpWithWardReward target token count =>
+        unfold execPrim equipmentFaceStep turnTargetEquipmentFaceUp
+        dsimp only
+        split
+        · exact ⟨rfl, rfl, id⟩
+        · split
+          · exact ⟨rfl, rfl, id⟩
+          · split
+            · unfold updateSingleObject
+              split <;> exact ⟨rfl, rfl, id⟩
+            · exact ⟨rfl, rfl, id⟩
   | untapHero pref =>
     let player := evalPlayerRef s ctrl pref
     exact untapOne_ttr s player (s.zone (.player player .hero)).head?

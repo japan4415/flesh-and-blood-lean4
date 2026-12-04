@@ -1628,6 +1628,12 @@ def equippedCardIds (s : GameState) (player : PlayerId) : List ObjId :=
     (s.zone zone).take (capacity - occupied)
   (installed ++ remote.map Prod.fst).eraseDups
 
+/-- The activating player's face-down equipment, including equipment in an off-hand slot. -/
+def isEquippedFaceDownEquipment (s : GameState) (player : PlayerId) (id : ObjId) : Bool :=
+  (s.equippedCardIds player).contains id &&
+    (s.obj? id).any (fun object => object.faceDown && object.controller == player) &&
+    (s.objectFace? id).any (·.hasType .equipment)
+
 /-- Count equipped cards by public properties before combat modifications. -/
 def countMatchingEquippedCards (s : GameState) (player : PlayerId) (filter : CardFilter) : Nat :=
   let equipped := (s.equippedCardIds player).countP fun id =>
@@ -2841,6 +2847,11 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
     chars.map fun live =>
       { live with keywords := live.keywords.filter (!s.attackKeywordDenied live.controller ·) }
   else chars
+
+/-- An equipment card with live Cloaked is equipped face down (CR 8.3.36). -/
+def equipmentEquipsFaceDown (s : GameState) (id : ObjId) : Bool :=
+  (s.characteristics id).any fun face =>
+    face.types.contains .equipment && !face.abilitiesLost && face.keywords.contains .cloaked
 
 /-- Read a card face with its live power for effects that compare the current value. -/
 def objectFaceWithLivePower? (s : GameState) (id : ObjId) : Option CardFace := do

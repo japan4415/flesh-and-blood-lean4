@@ -1123,9 +1123,18 @@ def MST_130 : CardDef :=
       .static_ none .self_ .auraAttacksWithPowerCountersGoAgain ]
     with status := .full }
 
+/-- Enigma, New Moon equips owned armor face down and can awaken its Ward. -/
+def MST_238 : CardDef :=
+  { WTR.draftCard MST_238_meta [
+      .static_ none (.allOwnedMatchingCards .controller { types := [.equipment] }) (.grantKeyword .cloaked),
+      .activated .instant false { chi := 3 } [] none false {
+        targets := [{ kind := .ownEquippedFaceDown }]
+        body := .prim (.equipmentFace (.turnTargetFaceUpWithWardReward (.slot 0) MON.MON_104.id 3)) } ]
+    with status := .full }
+
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
-  MST_025, MST_026, MST_027, MST_051_R, MST_130, MST_077_B, MST_079_B, MST_190, MST_155_R, MST_156_Y, MST_157_B,
+  MST_025, MST_026, MST_027, MST_051_R, MST_130, MST_238, MST_077_B, MST_079_B, MST_190, MST_155_R, MST_156_Y, MST_157_B,
   MST_048, MST_066, MST_075_B, MST_160, MST_163_B, MST_191_B,
   MST_104_B, MST_109_R, MST_110_Y, MST_111_B, MST_115_R, MST_116_Y, MST_117_B,
   MST_005, MST_028, MST_029, MST_049, MST_068,
