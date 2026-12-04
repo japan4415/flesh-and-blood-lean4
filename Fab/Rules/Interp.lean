@@ -5071,6 +5071,34 @@ def heroEffectOrder (s : GameState) (controller : PlayerId) (includeController :
   (rotateTurnOrderFrom s.turnOrder controller).filter fun player =>
     decide (0 < s.lifeOf player) && (includeController || player != controller)
 
+/-- Reveal unmodified hand positions one at a time and delay all discards until the reveals finish. -/
+def randomHandColorStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
+    (color : ColorStrip) (remaining : Option (List PlayerId)) (discards : List (PlayerId × ObjId))
+    (selected : Option ObjId) : List Event × List Frame :=
+  let run (effects : List Effect) := Frame.run ctrl src false env effects
+  let resume (players : List PlayerId) (matchesColor : List (PlayerId × ObjId)) (chosen : Option ObjId) :=
+    Effect.prim (.privateCardMove (.revealRandomHandsByColor color (some players) matchesColor chosen))
+  match remaining.getD (heroEffectOrder s ctrl) with
+  | [] =>
+    let discard := discards.map fun (owner, card) => Effect.prim (.discardInspectedCard owner card false)
+    ([], if discard.isEmpty then [] else [run discard])
+  | owner :: rest =>
+    let hand := s.zone (.player owner .hand)
+    match selected with
+    | none =>
+      let outcomes := hand.map fun card => resume (owner :: rest) discards (some card)
+      let next := match outcomes with
+        | [] => run [resume rest discards none]
+        | [only] => run [only]
+        | _ => Frame.chanceEffect ctrl src false env outcomes
+      ([], [next])
+    | some id =>
+      let card := if hand.contains id then s.cardDefOf? id else none
+      let revealed := card.toList.map fun definition => Event.revealed owner id definition.id
+      let hasColor := card.isSome && (s.characteristics id).any (·.color == some color)
+      let matchesColor := if hasColor then discards ++ [(owner, id)] else discards
+      (revealed, [run [resume rest matchesColor none]])
+
 /-- Eligible cards and their original zone for a compulsory group arsenal load. -/
 def groupArsenalLoadChoices (s : GameState) (player : PlayerId) (instruction : GroupArsenalLoad) :
     Zone × List ObjId :=
@@ -7609,6 +7637,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let next := if !s.hasArsenalSpace ctrl then [] else chosen.toList.map fun id =>
       Frame.run ctrl src false env [.prim (.moveCard (.declared id) .arsenal .top true)]
     (s, [], next)
+  | .privateCardMove (.revealRandomHandsByColor color remaining discards selected) =>
+    let outcome := randomHandColorStep s ctrl src env color remaining discards selected
+    (s, outcome.1, outcome.2)
   | .privateCardMove mode =>
     let arsenal := s.zone (.player ctrl .arsenal)
     let candidates := match mode with
@@ -7616,7 +7647,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | .cycleHandOrArsenal => s.zone (.player ctrl .hand) ++ arsenal
       | .cycleOtherHeroes _ | .offerHandCycle _ _ | .offerDrawForToken _ _ | .inspectForDefender _
       | .chooseBanishNameFromHand _ _ | .searchForChosenBanishNames _ _ _
-      | .banishForRandomArsenal _ _ | .arsenalRandomBanishment _ => []
+      | .banishForRandomArsenal _ _ | .arsenalRandomBanishment _ | .revealRandomHandsByColor .. => []
       | .cycleArsenal | .recoverArsenal => arsenal
     let recover := mode == .recoverArsenal
     let destination := if recover then ZoneKind.hand else .deck

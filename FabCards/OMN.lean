@@ -949,6 +949,13 @@ def OMN_237_R : CardDef :=
     body := .prim (.arsenalEffect (.loadHandFaceUp { subtypes := [.arrow] } (.powerAndDestroyArsenalOnHit 3))) })
     with status := .full }
 
+/-- Induce Panic reveals one random hand card per hero before resolving the color-matching discards. -/
+def OMN_246_Y : CardDef :=
+  let reveal (color : ColorStrip) := Effect.prim (.privateCardMove (.revealRandomHandsByColor color))
+  { WTR.draftCard OMN_246_Y_meta [
+    .triggered .onDefend false none none {
+      body := .chooseOne (.ofList [reveal .red, reveal .yellow, reveal .blue]) } ] with status := .full }
+
 /-- A paid Cannon activation lets this Harpoon take a red action card from the hero it hits. -/
 def OMN_241_B : CardDef :=
   let redAction : CardFilter := { types := [.action], color := some .red }
@@ -1193,7 +1200,7 @@ def omnCards : List CardDef :=
   OMN_036_B, OMN_037_B,
   OMN_098_R, OMN_151_R, OMN_231_R, OMN_232_B, OMN_233_B, OMN_234_B, OMN_235_R,
   OMN_091_R, OMN_092_R, OMN_093_R,
-  OMN_245_R,
+  OMN_245_R, OMN_246_Y,
   OMN_244_Y,
   OMN_051_R, OMN_053_Y, OMN_054_Y, OMN_055_Y, OMN_071_R, OMN_072_Y, OMN_073_B, OMN_074_R, OMN_075_Y, OMN_076_B,
   OMN_127_R, OMN_128_Y, OMN_129_B, OMN_130_Y, OMN_131_Y, OMN_132_Y,
