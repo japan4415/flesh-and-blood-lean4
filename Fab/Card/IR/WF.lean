@@ -32,7 +32,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr �
   | .const _ | .heroesWithLifeLossThisTurn | .arcaneDamageToOpposingHeroes
   | .defendingCardsOnChain _ _ | .allPitchCardsTimes _ | .drawsSince _ | .opposingHeroCount | .controlledGold => true
   | .defendingCardsOnTargetAttack _ _ | .attacksWithTargetWeapon _ => decide (0 < numSlots)
-  | .xValue | .xValuePlus _ => hasX
+  | .xValue | .xValuePlus _ | .xValueTimes _ => hasX
   | .sourceCounterCount _ | .sourceArcaneDamage | .banishedForPlayCount _ _ | .chargedForPlayCount _
   | .scrapCountTimes _ | .arcaneDamageTotalThisTurn => true
   | .varVal v => env.contains v
@@ -569,6 +569,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addArcaneDamageFromMatching amount => amount.wfBool numSlots env hasX
   | .grantKeyword _ | .suppressPhantasm | .suppressPhantasmOnFirstAttack _ | .suppressPhantasmOnFirstAttackSupertype _ | .goAgainUnlessDefendedByEqualPower
   | .firstAttackWithKeywordGoAgain _ _ | .grantKeywordAboveBasePower _ | .goAgainAtPower _ | .addPowerAtThreshold _ _ | .addPowerAboveBase _
+  | .grantKeywordAtPower _ _
   | .goAgainAboveBaseMultiple _
   | .addSupertype _ | .addPowerBelowChainCount _ _
   | .forbidResponsesUnlessDefendedByEqualPower | .prohibitOpposingAnnouncementsOnYourTurn => true
@@ -640,8 +641,9 @@ def EffectDef.wfBool (ed : EffectDef) (inheritedHasX : Bool := false) : Bool :=
   ed.onPayX.all (fun (_, body) => hasX && body.wfBool 0 [] true) &&
   ed.modes.all (fun m => m.wfBool hasX)
 
-/-- Static well-formedness check for `Ability`. -/
-def Ability.wfBool : Ability → Bool
+/-- Static well-formedness check for an ability that may read X from its played source. -/
+def Ability.wfBool (ability : Ability) (sourceHasX : Bool := false) : Bool :=
+  match ability with
   | .activated _ _ _ extraCosts cond _ effect =>
     let hasX := hasXCost extraCosts
     (match cond with | none => true | some c => c.wfBool effect.targets.length) &&
@@ -649,7 +651,7 @@ def Ability.wfBool : Ability → Bool
   | .triggered _ _ ordinal cond effect =>
     (match ordinal with | none => true | some k => decide (0 < k)) &&
     (match cond with | none => true | some c => c.wfBool effect.targets.length) &&
-    effect.wfBool false
+    effect.wfBool sourceHasX
   | .static_ cond scope mod =>
     (match cond with | none => true | some c => c.wfBool 0) &&
     scope.wfBool 0 [] &&
@@ -661,7 +663,7 @@ def Ability.wfBool : Ability → Bool
 /-- Static well-formedness check for a `CardFace`. -/
 def CardFace.wfBool (f : CardFace) : Bool :=
   !f.name.isEmpty &&
-  f.abilities.all Ability.wfBool &&
+  f.abilities.all (fun ability => ability.wfBool (f.xCostFactor > 0)) &&
   f.activationLimits.all (fun (index, count) =>
     count > 0 && (f.abilities[index]?).any (fun
       | .activated .. => true

@@ -474,6 +474,8 @@ inductive ExtraCost where
   | destroySubcard
   /-- Destroy a chosen set of controlled permanents (CR 5.1.5, 5.1.9). -/
   | destroyPermanent (filter : CardFilter) (count : Nat)
+  /-- Destroy exactly X chosen matching permanents controlled by the payer. -/
+  | destroyVariablePermanents (filter : CardFilter)
   /-- Turn a selected face-down card in the controller’s arsenal face up. -/
   | turnArsenalFaceUp
   /-- Turn the source equipment face up as part of this activation's payment. -/
@@ -2447,6 +2449,8 @@ inductive ContinuousMod where
   | goAgainUnlessDefendedByEqualPower
   /-- Grant a keyword while the attack's effective power exceeds its base power. -/
   | grantKeywordAboveBasePower (keyword : KeywordInst)
+  /-- Grant a keyword while the attack's live power reaches the threshold. -/
+  | grantKeywordAtPower (keyword : KeywordInst) (minimum : Nat)
   /-- Grant Go Again while this attack's live power reaches the threshold. -/
   | goAgainAtPower (minimum : Nat)
   /-- Give the matching attack Go Again only while its power exceeds a multiple of its base. -/

@@ -236,6 +236,8 @@ that preserve the public state, including displayed attack power. -/
 structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   /-- Same configuration. -/
   config : s1.config = s2.config
+  /-- The same live power thresholds grant attack keywords on public chain links. -/
+  keywordPowerThresholds : linkGrantsKeywordAtPower s1 = linkGrantsKeywordAtPower s2
   /-- Same card database. -/
   cards : s1.cards = s2.cards
   /-- Same object definitions (for all visible objects). -/
@@ -1169,7 +1171,8 @@ theorem HiddenEquiv.linkHasKeyword_eq_of_ne_goAgain {p : PlayerId} {s1 s2 : Game
   rw [hmods, hboost, hpitch, hlive, hchars, hfirst]
   simp only [linkGrantsKeywordAboveBase, linkAttackKeywordDenied, GameState.attackKeywordDenied,
     h.attackObjectKeywordDenials_eq,
-    h.activeEffects, hchars, hfirst, h.activeAttackPrintedAbilities_eq, h.attacksAboveBasePower] <;> rfl
+    h.activeEffects, hchars, hfirst, h.activeAttackPrintedAbilities_eq, h.attacksAboveBasePower,
+    h.keywordPowerThresholds] <;> rfl
 
 private theorem HiddenEquiv.linkCanAddNonBlockDefense_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (link : ChainLink) :
@@ -2163,12 +2166,13 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
     (hperm : l.Perm (s.zone (.player q .deck))) (hhidden : deckSearchVisible p s (.player q .deck) = false)
     (hpower : activeAttackPower? (s.reorder (.player q .deck) l) = activeAttackPower? s)
     (hresponses : combatResponseRestricted (s.reorder (.player q .deck) l) p = combatResponseRestricted s p)
+    (hthresholds : linkGrantsKeywordAtPower (s.reorder (.player q .deck) l) = linkGrantsKeywordAtPower s)
     (hboosted : attacksAboveBasePower (s.reorder (.player q .deck) l) = attacksAboveBasePower s) :
     view p (s.reorder (.player q .deck) l) = view p s ∧
     legalActionsFor p (s.reorder (.player q .deck) l) = legalActionsFor p s := by
   have hlen : l.length = (s.zone (.player q .deck)).length := hperm.length_eq
   have heq : HiddenEquiv p (s.reorder (.player q .deck) l) s :=
-    { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
+    { config := rfl, keywordPowerThresholds := hthresholds, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
       attacksThisTurn := rfl, attackNamesThisTurn := rfl, attackSupertypesThisTurn := rfl, attackKeywordsThisTurn := rfl,
@@ -2294,11 +2298,12 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
     (hlen : l.length = (s.zone (.player q .hand)).length)
     (hpower : activeAttackPower? (s.setZone (.player q .hand) l) = activeAttackPower? s)
     (hresponses : combatResponseRestricted (s.setZone (.player q .hand) l) p = combatResponseRestricted s p)
+    (hthresholds : linkGrantsKeywordAtPower (s.setZone (.player q .hand) l) = linkGrantsKeywordAtPower s)
     (hboosted : attacksAboveBasePower (s.setZone (.player q .hand) l) = attacksAboveBasePower s) :
     legalActionsFor p (s.setZone (.player q .hand) l) = legalActionsFor p s := by
   apply hiddenEquiv_legalActionsFor_eq
   exact
-    { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
+    { config := rfl, keywordPowerThresholds := hthresholds, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
       attacksThisTurn := rfl, attackNamesThisTurn := rfl, attackSupertypesThisTurn := rfl, attackKeywordsThisTurn := rfl,
