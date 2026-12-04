@@ -293,6 +293,8 @@ def ChainLink.removeDefender (link : ChainLink) (id : ObjId) (isAction : Bool) :
 `links` stores the most recent (active) chain link at the head (`links.head?`), followed by
 previous links in reverse chronological order so Combo checks `links[1]?` in O(1). -/
 structure CombatChain where
+  /-- Public cards that each hero banished from their own soul on this chain. -/
+  soulBanishments : List (PlayerId × ObjId) := []
   /-- Current step of the active chain link. -/
   step : CombatStep
   /-- Chain links on this combat chain, head being the active link. -/

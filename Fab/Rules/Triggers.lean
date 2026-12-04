@@ -155,6 +155,8 @@ inductive DelayedTriggerWatch where
   | combatClose
   /-- Trigger once when this exact active chain link becomes resolved (CR 7.6.2). -/
   | combatLinkResolves (link : LinkId)
+  /-- Trigger when a link attacking with this exact source resolves. -/
+  | sourceAttackLinkResolves
   /-- Repeats when the controller resolves Go Again in the registration turn. -/
   | goAgainThisTurn (turn : Nat) (livingTarget : TargetSpec)
   /-- The selected opponent's end phase and their attacks against the arena source's controller. -/

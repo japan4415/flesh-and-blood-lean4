@@ -387,6 +387,12 @@ def MPG_031_Y : CardDef :=
         body := .prim (.equipmentOperation (.takeEquippedEquipment .defendingHero)) } ]
     with status := .full }
 
+/-- Tremor increases every token batch this turn, including its own Gold. -/
+def SMP_032 : CardDef :=
+  { WTR.draftCard SMP_032_meta [] (some { body := .seqL [
+    .grant .allHeroes (.addTokenCreationMatching .any 1) .thisTurn,
+    .prim (.createToken .controller ⟨"DYN_243"⟩ 1) ] }) with status := .partial }
+
 /-- Bolfar fights unarmed and prepares one optional extra hero for the next Crush attack action. -/
 def SMP_001 : CardDef :=
   { WTR.draftCard SMP_001_meta [
@@ -594,7 +600,7 @@ def SMP_021 : CardDef :=
 
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
-  let overrides := [SMP_028,
+  let overrides := [SMP_028, SMP_032,
   SMP_001, SMP_003, SMP_004, SMP_005, SMP_006, SMP_007, SMP_008, SMP_009, SMP_010, SMP_011,
   SMP_012, SMP_013, SMP_014, SMP_015, SMP_016, SMP_017, SMP_018, SMP_019, SMP_020, SMP_021,
   SMP_022, SMP_023, SMP_024, SMP_025, SMP_026, SMP_027, SMP_029, SMP_030, SMP_031,

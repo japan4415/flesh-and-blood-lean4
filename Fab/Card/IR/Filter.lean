@@ -247,6 +247,8 @@ def CardFilter.nonEquipment : CardFilter :=
 
 /-- Target category for a play-time target slot (CR 5.1.2c). -/
 inductive TargetKind where
+  /-- A public card or object on the stack or in the arena that could deal damage. -/
+  | publicDamageSource
   /-- A hero. -/
   | hero
   /-- An opposing hero. -/
@@ -355,6 +357,10 @@ structure TargetSpec where
   resolveUntargetedEffects : Bool := false
   /-- This required slot must name a different object from earlier targets. -/
   distinctFromEarlier : Bool := false
+  /-- Require control by the hero declaring the target. -/
+  controlledByDeclarer : Bool := false
+  /-- The source object itself cannot satisfy this declaration. -/
+  excludeSource : Bool := false
 deriving DecidableEq, Repr
 
 /-- Object reference inside an effect body. -/
@@ -403,6 +409,8 @@ deriving DecidableEq, Repr
 
 /-- Integer-valued expression inside an effect body. -/
 inductive NumExpr where
+  /-- Cards this hero has banished from their own soul on the open chain. -/
+  | ownSoulBanishmentsThisChain
   /-- Constant integer value. -/
   | const (n : Int)
   /-- The number of heroes at the start of this game, including any later eliminated. -/
@@ -468,6 +476,8 @@ inductive NumExpr where
       (includeFrozen : Bool) (base : Int)
   /-- Count matching permanents (including tokens) controlled by the effect controller. -/
   | controlledPermanentCountPlus (filter : CardFilter) (base : Nat)
+  /-- Count different current names among tokens with this subtype in the arena. -/
+  | distinctArenaTokenNames (subtype : Subtype)
   /-- Subtract the number of face-up banished cards with this keyword from the base value. -/
   | subtractBanishedWithKeyword (base : Int) (keyword : KeywordInst)
   /-- Count matching cards across all graveyards and add a printed constant. -/
@@ -560,6 +570,8 @@ inductive Condition where
   | weaponAttackAboveDoubleBase
   /-- At resolution, the source's active attack exceeds twice its own live base power. -/
   | sourceAttackAboveDoubleBase
+  /-- The resolving player controls an attack on the chain with at least this much live power. -/
+  | controlsAttackAtPower (minimum : Nat)
   /-- The source is a defending object on the open combat chain (CR 7.0.5). -/
   | sourceDefending
   /-- The public effect source is currently tapped. -/

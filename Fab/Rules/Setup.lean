@@ -161,6 +161,8 @@ def GameState.initial (cfg : GameConfig) (db : CardDB) (decks : List DeckList) :
       let island := if usesTreasureIsland cfg then some { source := ⟨s1.nextId⟩ : TreasureIsland } else none
       some { s1 with
         pending := [.chanceFirstPlayer], phase := .setup, result := none
+        startingWeaponZones := decks.zipIdx.map fun (deck, seat) =>
+          (⟨seat⟩, ((db.find? deck.hero).map (·.front.weaponZoneCapacity)).getD 2)
         nextId := s1.nextId + (if usesTreasureIsland cfg then 1 else 0), treasureIsland := island
         playRollback := none }
   else

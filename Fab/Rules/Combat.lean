@@ -149,14 +149,15 @@ def objEffectiveDefense (s : GameState) (id : ObjId) : Option Int :=
     if !defending || chars.abilitiesLost || chars.fixedCombatValues ||
         !(s.obj? id).any (!·.faceDown) then return defense
     let abilities := ((s.objectFace? id).map (·.abilities)).getD []
+    let adjust := permittedPowerDelta chars.defenseGainForbidden
     return abilities.foldl (fun total ability => match ability with
       | .static_ (some .sourceDefending) .self_ (.addDefense (.equippedCount .controller filter)) =>
-        total + Int.ofNat (s.countMatchingEquippedCards chars.controller filter)
+        total + adjust (Int.ofNat (s.countMatchingEquippedCards chars.controller filter))
       | .static_ (some .sourceDefending) .self_ (.addDefense count@(.defendingCardsOnChain _ _)) =>
-        total + evalNumExpr s chars.controller [] count (some id)
+        total + adjust (evalNumExpr s chars.controller [] count (some id))
       | .static_ (some (.chainLinkAtLeast minimum)) .self_ (.addDefense (.const delta)) =>
         if s.combat.any (fun chain => chain.links.any (fun link =>
-            link.defending.contains id && decide (minimum ≤ link.linkId.n))) then total + delta else total
+            link.defending.contains id && decide (minimum ≤ link.linkId.n))) then total + adjust delta else total
       | _ => total) defense
 
 /-- Granted abilities remaining on this exact attack after ability-removal effects. -/
@@ -580,6 +581,10 @@ def linkConditionalPowerBonuses (s : GameState) (link : ChainLink) (powerGrantsG
           if qualifies keyword then total + adjust amount else total
         | .static_ none .self_ (.addPowerIfWagered amount) =>
           if link.wageredAttacks.contains source then total + adjust amount else total
+        | .static_ none .self_ (.addPowerPerControlledToken name) =>
+          let count := (s.controlledArenaFaces (liveAttackController s link) .token).countP fun (_, token) =>
+            token.allNames.contains name
+          total + adjust (Int.ofNat count)
         | .static_ (some (.zoneEmpty .defendingHero .hand)) .self_ (.addPower (.const amount)) =>
           if link.targetsHero && (s.zone (.player link.defender .hand)).isEmpty then total + adjust amount else total
         | .static_ (some (.defendingHeroControlsPermanent filter)) .self_ (.addPower (.const amount)) =>
@@ -930,6 +935,7 @@ def cardDefenseOnLink (s : GameState) (link : ChainLink) (id : ObjId) : Int :=
   match link.attack, s.objectFace? id, s.characteristics id with
   | some attack, some face, some live =>
     if live.fixedCombatValues then base else
+    let adjust := permittedPowerDelta live.defenseGainForbidden
     let granted := if (s.zone .combatChain).contains attack && !(s.obj? attack).any (·.faceDown) &&
         !(s.characteristics attack).any (·.abilitiesLost) then linkActiveGrantedAbilities s link else []
     let abilities := activeAttackPrintedAbilities s attack ++ granted
@@ -939,17 +945,17 @@ def cardDefenseOnLink (s : GameState) (link : ChainLink) (id : ObjId) : Int :=
     let weaponModifier := (sourceWeaponAttackModifiers s link).foldl (fun delta modifier =>
       match modifier with
       | .modifyMatchingDefendersDefense filter amount =>
-        if cardFaceMatches filter card then delta + amount else delta
+        if cardFaceMatches filter card then delta + adjust amount else delta
       | _ => delta) 0
     let modifier := abilities.foldl (fun delta ability =>
       match ability with
       | .static_ condition .self_ (.modifyMatchingDefendersDefense filter amount) =>
         if cardFaceMatches filter card && condition.all (evalCondition s link.attacker attack link.playedFromArsenal) then
-          delta + amount else delta
+          delta + adjust amount else delta
       | .static_ condition .self_ (.modifyMatchingDefendersDefenseAtPower minimum filter amount) =>
         if cardFaceMatches filter card && minimum ≤ linkAttackPower s link &&
             condition.all (evalCondition s link.attacker attack link.playedFromArsenal) then
-          delta + amount else delta
+          delta + adjust amount else delta
       | _ => delta) weaponModifier
     base + modifier
   | _, _, _ => base

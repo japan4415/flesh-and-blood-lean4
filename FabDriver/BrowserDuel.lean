@@ -94,6 +94,11 @@ private def lifeTokenPayment? : Effect → Option Int
     if amount == Int.ofNat count then some amount else none
   | _ => none
 
+private def choiceColorName : ColorStrip → String
+  | .red => "赤"
+  | .yellow => "黄"
+  | .blue => "青"
+
 private def actionPreview (s : GameState) : ActionKind → String × Option ObjId × String
   | .pickFirstPlayer p => ("first", none, toString p.n)
   | .loadoutEquip id => ("equip", some id, "")
@@ -174,6 +179,30 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
           | _ => false) then
           ("mode", some id, "追放してFrostbiteの生成を置き換える")
         else ("mode", none, toString (idx + 1))
+      | some (.prim (.nameCardForChain (some name))) =>
+        ("nameCard", none, name)
+      | some (.prim (.concealPublicCards (.choose _ cards))) =>
+        ("mode", cards.getLast?, "裏向きにする")
+      | some (.prim (.concealPublicCards (.finish choice cards))) =>
+        if choice.optional && idx == 0 then ("confirm", none, "")
+        else ("mode", cards.getLast?, "裏向きにする")
+      | some (.prim (.clash _ _ _ (some comparison) _)) =>
+        if comparison.selectedGold.isSome then ("mode", none, "Goldを破壊して再対決")
+        else ("mode", none, toString (idx + 1))
+      | some (.prim (.clash _ _ _ none (some effectId))) =>
+        let source := (s.activeEffects.find? (·.id == effectId)).map (·.source)
+        ("mode", source, "The Old Switcherooを適用")
+      | some (.seq (.cons (.prim (.crowdRespond _ .boo)) (.cons (.prim (.clash _ _ _ _ _)) .nil))) =>
+        ("mode", none, "Overturn the Resultsを適用")
+      | some (.seq (.cons (.prim (.putChosenDeckCardsOnBottom _ [card])) (.cons (.prim (.clash _ _ _ _ _)) .nil))) =>
+        let name := (s.objectFace? card).map (·.name)
+        ("mode", some card, name.getD "公開したカードをデッキの下へ")
+      | some (.prim (.lookAtDeckTop _ (.askColorGuess color _))) =>
+        ("mode", none, choiceColorName color)
+      | some (.prim (.lookAtDeckTop _ (.checkColorGuess color _ _ same))) =>
+        ("mode", none, choiceColorName color ++ if same then "だと思う" else "ではないと思う")
+      | some (.prim (.destroyCards _ (.namedAuraTokensForAttack _ selected))) =>
+        ("destroySelect", selected.getLast?, "")
       | some (.prim (.returnChosenDefendingCard id _ _)) =>
         ("returnDefender", some id, "")
       | some (.prim (.randomHandMove _ _ (.guessNamedCard _ (.declareName name)) _)) =>
