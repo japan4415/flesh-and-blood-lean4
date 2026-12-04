@@ -333,6 +333,8 @@ inductive Trigger where
   | onStartOfTurnFaceDownInArsenal
   /-- The owner may generate this trigger while the equipment is face down at their start phase. -/
   | onOptionalStartOfTurnFaceDownEquipped
+  /-- The owner may reveal face-down equipment when a qualifying attack hits their hero. -/
+  | onOptionalHitFaceDownEquipped (criterion : DefendCriterion)
   /-- The source changed from face-down to face-up while equipped. -/
   | onEquippedTurnedFaceUp
   /-- At the start of a turn taken by one of the controller's opponents (CR 4.2.2). -/
@@ -1354,7 +1356,7 @@ deriving DecidableEq, Repr
 /-- Separate showing a face to announce a hidden trigger from turning the equipment face up. -/
 inductive EquipmentFaceEffect where
   /-- Show the concealed source and create the selected triggered layer. -/
-  | announceOptionalStartTrigger (ability : Nat)
+  | announceOptionalEquippedTrigger (ability : Nat)
   /-- Expose the equipment permanently while preserving its identity and counters. -/
   | turnSourceFaceUp
   /-- Turn the target equipment face up, then create the indicated tokens if it has Ward. -/

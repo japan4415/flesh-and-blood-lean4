@@ -308,6 +308,7 @@ import FabTest.RosettaPaidCardHistory
 import FabTest.GraveyardConcealment
 import FabTest.CombinedEquipmentCosts
 import FabTest.PenCloakCounters
+import FabTest.PenConcealedHit
 import FabTest.HuntedBasePower
 import FabTest.HuntedCompendiumThresholds
 import FabTest.SuperSlamPowerThresholds

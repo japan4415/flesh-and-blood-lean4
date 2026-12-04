@@ -2761,8 +2761,27 @@ def cloakedStartOffers (s : GameState) (p : PlayerId) : List Frame :=
     abilities.zipIdx.filterMap fun
       | (.triggered .onOptionalStartOfTurnFaceDownEquipped false none none _, index) =>
         some (.chooseMay p source false []
-          (.prim (.equipmentOperation (.face (.announceOptionalStartTrigger index)))) .nop)
+          (.prim (.equipmentOperation (.face (.announceOptionalEquippedTrigger index)))) .nop)
       | _ => none
+
+/-- Offer each qualifying face-down equipment ability only to the hero who was hit. -/
+def cloakedHitOffers (s : GameState) (link : ChainLink) : List Frame :=
+  let defender := link.defender
+  if !link.hit || !link.targetsHero || s.result.isSome || decide (s.lifeOf defender ≤ 0) then [] else
+    (s.equippedCardIds defender).flatMap fun source =>
+      if !(s.obj? source).any (fun object => object.faceDown && object.controller == defender) then [] else
+      let abilities := ((s.objectFace? source).map (·.abilities)).getD []
+      abilities.zipIdx.filterMap fun
+        | (.triggered (.onOptionalHitFaceDownEquipped criterion) false none none _, index) =>
+          let qualifies := match criterion with
+            | .attackKeyword keyword => linkHasKeyword s link keyword
+            | .attackerUsedReaction => link.attackReactionUsed
+            | .attackAboveBasePower => linkPowerExceedsBase s link
+            | _ => false
+          if qualifies then some (.chooseMay defender source false []
+            (.prim (.equipmentOperation (.face (.announceOptionalEquippedTrigger index)))) .nop)
+          else none
+        | _ => none
 
 /-- Collect triggers when the player finishes paying an activated ability (CR 5.2.2). -/
 def paidActivationTriggers (s : GameState) (p : PlayerId) (activated : Option ObjId := none)
@@ -4918,8 +4937,9 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
       let queued := queueCardTriggers (queueContractCompletions observed (completed.filter (!suppressSource ·)))
         (active ++ activeDamage ++ wagerTriggers ++ treasure)
       let settled := processGameStateWithDeaths queued
-      let triggers := if settled.pendingTriggers.isEmpty then [] else [.flushTriggers]
-      { settled with pending := triggers ++ next }
+      let offers := if suppressedOnHero then [] else cloakedHitOffers settled damagedLink
+      let triggers := if settled.pendingTriggers.isEmpty && offers.isEmpty then [] else [.flushTriggers]
+      { settled with pending := offers ++ triggers ++ next }
 
 /-- The damage kind carried by a damage-prevention continuation. -/
 def preventionDamageKind (damage : ReplacementState) : DamageKind :=

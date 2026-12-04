@@ -5554,9 +5554,10 @@ def equipmentFaceStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (action : 
       | .turnTargetFaceUpWithWardReward .. => (s, [], [])
       | .turnSourceFaceUp =>
         (updateSingleObject s src (fun obj => { obj with faceDown := false }), shown, [])
-      | .announceOptionalStartTrigger index =>
+      | .announceOptionalEquippedTrigger index =>
         match (s.objectFace? src).bind (fun face => face.abilities[index]?) with
-        | some (.triggered .onOptionalStartOfTurnFaceDownEquipped false none none effect) =>
+        | some (.triggered .onOptionalStartOfTurnFaceDownEquipped false none none effect)
+        | some (.triggered (.onOptionalHitFaceDownEquipped _) false none none effect) =>
           let trigger : PendingTrigger := {
             id := s.nextTimestamp, source := src, sourceLki := captureLki s src ctrl,
             controller := ctrl, abilityIdx := index, effect := effect.body }
@@ -10697,7 +10698,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
                 fields.1.trans hc, fields.2.trans hr⟩
     | face action =>
       cases action with
-      | announceOptionalStartTrigger index =>
+      | announceOptionalEquippedTrigger index =>
         unfold execPrim equipmentFaceStep
         dsimp only
         split
@@ -12432,7 +12433,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
               split <;> exact ⟨turn, tournament, fun hr => result ▸ hr⟩
     | face action =>
       cases action with
-      | announceOptionalStartTrigger index =>
+      | announceOptionalEquippedTrigger index =>
         unfold execPrim equipmentFaceStep
         dsimp only
         split

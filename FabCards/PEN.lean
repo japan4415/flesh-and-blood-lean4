@@ -826,6 +826,23 @@ def trapWithTargetToken (card : CardDef) (token : CardId) (criterion : DefendCri
   WTR.draftCard card [.triggered (.onDefendAttack criterion) false none none defending]
     (some { targets := [{ kind := .hero }], body := .prim (.createToken (.ownerOfSlot 0) token 1) })
 
+/-- A concealed chest may reveal its hit trigger and give the shown affliction to every opponent. -/
+def concealedHitTrap (base : CardDef) (criterion : DefendCriterion) (token : CardId) : CardDef :=
+  WTR.draftCard base [.triggered (.onOptionalHitFaceDownEquipped criterion) false none none {
+    body := .seqL [.prim (.destroy .self_), .prim (.createTokenForEachHero token false)] }]
+
+/-- Concealed Nerve Gas afflicts every opponent after an attack with Go Again hits its hero. -/
+def PEN_079 : CardDef :=
+  { concealedHitTrap PEN_079_meta (.attackKeyword .goAgain) OUT.OUT_235.id with status := .full }
+
+/-- Concealed Pathogen watches whether the attacking hero used an attack reaction this link. -/
+def PEN_080 : CardDef :=
+  { concealedHitTrap PEN_080_meta .attackerUsedReaction OUT.OUT_234.id with status := .full }
+
+/-- Concealed Sedative watches whether a hit came from an attack above its base power. -/
+def PEN_081 : CardDef :=
+  { concealedHitTrap PEN_081_meta .attackAboveBasePower OUT.OUT_236.id with status := .full }
+
 /-- Courageous Crossing creates Courage and can strip a counter when it defends a boosted attack. -/
 def PEN_086_B : CardDef :=
   { trapWithTargetToken PEN_086_B_meta DTD.DTD_232.id .attackAboveBasePower {
@@ -1686,7 +1703,7 @@ def PEN_250_R : CardDef :=
 /-- Logical cards introduced with Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
-  PEN_015, PEN_017, PEN_021_B, PEN_060, PEN_078, PEN_084_R, PEN_086_B, PEN_141_R, PEN_182_Y, PEN_190_B, PEN_250_R, PEN_264_B,
+  PEN_015, PEN_017, PEN_021_B, PEN_060, PEN_078, PEN_079, PEN_080, PEN_081, PEN_084_R, PEN_086_B, PEN_141_R, PEN_182_Y, PEN_190_B, PEN_250_R, PEN_264_B,
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
   PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_035_R, PEN_043, PEN_050_B, PEN_062_R, PEN_063_B, PEN_064_R, PEN_065_R, PEN_067_B, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_166_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,

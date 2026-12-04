@@ -196,7 +196,7 @@ def view (p : PlayerId) (s : GameState) : PlayerView :=
     playedFromBanishmentThisTurn := s.playedFromBanishmentThisTurn
     tournament := s.tournament
     pending := s.pending.filterMap fun frame => do
-      if let .chooseMay owner _ _ _ (.prim (.equipmentOperation (.face (.announceOptionalStartTrigger _)))) _ := frame then
+      if let .chooseMay owner _ _ _ (.prim (.equipmentOperation (.face (.announceOptionalEquippedTrigger _)))) _ := frame then
         if owner != p then none else some frame
       else
       some (match frame with
