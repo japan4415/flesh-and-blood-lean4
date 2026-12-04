@@ -2676,7 +2676,7 @@ theorem swiss_accept_draw_ends_game {fuel : Nat} {s : GameState} {p q : PlayerId
   constructor
   · unfold step
     simp only [hleg, ↓reduceIte, applyAction]
-    cases fuel <;> simp [advance, arsenalOverflowChoice?, applyAcceptDraw, recordCombatStatGain, settleTemporaryBanishments]
+    cases fuel <;> simp [advance, arsenalOverflowChoice?, applyAcceptDraw, recordCombatStatGain, settleTemporaryBanishments, flushQueuedBeforePriority, queueCardTriggers]
   · rfl
 
 /-- `Actor.clock` time-expired signal is forbidden in Top Cut and Core-only games (TRP 4). -/
@@ -2720,7 +2720,7 @@ theorem judgeLoopDraw_ends_in_loop_draw {fuel : Nat} {s : GameState}
   constructor
   · unfold step
     simp only [hleg, ↓reduceIte, applyAction]
-    cases fuel <;> simp [advance, arsenalOverflowChoice?, applyJudgeLoopDraw, recordCombatStatGain, settleTemporaryBanishments]
+    cases fuel <;> simp [advance, arsenalOverflowChoice?, applyJudgeLoopDraw, recordCombatStatGain, settleTemporaryBanishments, flushQueuedBeforePriority, queueCardTriggers]
   · rfl
 
 /-- In a `coreOnly` game, `Actor.judge` cannot invoke `judgeLoopDraw` (TRP 4). -/

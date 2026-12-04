@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **360 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **359 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -30,7 +30,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_163_B` | EVR163 | Life of the Party | `todo` |
 | `EVR_179_Y` | EVR179 | Amulet of Ignition | `todo` |
 | `EVR_180_B` | EVR180 | Amulet of Intervention | `todo` |
-| `EVR_190_Y` | EVR190 | Talisman of Featherfoot | `todo` |
 | `EVR_191_Y` | EVR191 | Talisman of Recompense | `todo` |
 
 ## UPR

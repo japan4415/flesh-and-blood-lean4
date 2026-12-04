@@ -167,6 +167,8 @@ inductive Trigger where
   | onFirstReactionCardPlay
   /-- An opponent finished paying for an attack reaction card or ability (CR 7.4.2a). -/
   | onOpposingAttackReaction
+  /-- An attack controlled by this source's controller gained exactly one power in the Reaction Step. -/
+  | onControlledAttackGainsOnePowerInReaction
   /-- When this attacks (CR 7.2). -/
   | onAttack
   /-- Trigger when this object attacks or when it leaves the arena. -/

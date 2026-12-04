@@ -798,6 +798,14 @@ def EVR_181_B : CardDef :=
       targets := [{ kind := .attackAction }]
       body := .grant (.obj (.slot 0)) .putOnDeckBottomInsteadOfGraveyard .thisTurn } ] with status := .full }
 
+/-- Talisman of Featherfoot rewards an exact one-power gain during the Reaction Step. -/
+def EVR_190_Y : CardDef :=
+  { WTR.draftCard EVR_190_Y_meta [
+      .triggered .onControlledAttackGainsOnePowerInReaction false none none {
+        body := .seqL [
+          .prim (.destroy .self_),
+          .grant (.obj .currentAttack) (.grantKeyword .goAgain) .thisChainLink ] }] with status := .full }
+
 /-- Talisman of Cremation names a card when its controller pays to play from their banished zone. -/
 def EVR_189_B : CardDef :=
   { WTR.draftCard EVR_189_B_meta [.triggered .onPlayCardFromBanished false none none {
@@ -1009,7 +1017,7 @@ def overrides : List CardDef :=
   EVR_053, EVR_122_B, EVR_178_B,
   EVR_121, EVR_123_R,
   EVR_120,
-  EVR_177_B, EVR_181_B, EVR_189_B,
+  EVR_177_B, EVR_181_B, EVR_189_B, EVR_190_Y,
   EVR_160_B, EVR_192_B,
   EVR_019, EVR_020, EVR_037, EVR_106_R, EVR_141_B, EVR_186_B, EVR_188_B,
   EVR_056_R, EVR_140_B, EVR_176_Y, EVR_193_Y,
