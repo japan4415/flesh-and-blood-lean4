@@ -1170,9 +1170,33 @@ def MST_133_Y : CardDef :=
         body := .prim (.createToken .controller MON.MON_104.id 1) } ]
     with status := .full }
 
+/-- Choose the low-base-power pump, the separate hit trigger, or both with independent targets. -/
+def lowPowerOrHitReaction (card : CardDef) (power : Int) (hitFilter : CardFilter)
+    (trigger : Trigger) (reward : Effect) : CardDef :=
+  let low : TargetSpec := { kind := .attackOnChainOrQueue, filter := { CardFilter.attackAction with maxBasePower := some 1 } }
+  let eligible : TargetSpec := { kind := .attackOnChainOrQueue, filter := hitFilter }
+  let pump := Effect.grant (.obj (.slot 0)) (.addPower (.const power)) .thisChainLink
+  let onHit (slot : Nat) := Effect.grant (.obj (.slot slot)) (.grantTrigger trigger none reward) .thisChainLink
+  WTR.draftCard card [] (some { modes := [
+    { targets := [low], body := pump },
+    { targets := [eligible], body := onHit 0 },
+    { targets := [low, eligible], body := .seqL [pump, onHit 1] } ] })
+
+/-- Just a Nick can strengthen a small attack or give a Stealth attack a banishment trigger. -/
+def MST_105_R : CardDef :=
+  { lowPowerOrHitReaction MST_105_R_meta 5 { keywords := [.stealth] }
+      .onHitHero (.prim (.banishTopDeck .defendingHero 1 false))
+    with status := .full }
+
+/-- Maul can strengthen a small attack or give a Tiger the ability to create two more upon hitting. -/
+def MST_162_Y : CardDef :=
+  { lowPowerOrHitReaction MST_162_Y_meta 3 { nameIn := ["Crouching Tiger"] }
+      .onHit (DYN.createTiger 2 (.banished .thisTurn))
+    with status := .full }
+
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
-  MST_009_R, MST_017_R, MST_018_Y, MST_019_B, MST_025, MST_026, MST_027, MST_051_R, MST_052_B, MST_130, MST_133_Y, MST_238, MST_077_B, MST_079_B, MST_190, MST_155_R, MST_156_Y, MST_157_B,
+  MST_009_R, MST_017_R, MST_018_Y, MST_019_B, MST_025, MST_026, MST_027, MST_051_R, MST_052_B, MST_105_R, MST_130, MST_133_Y, MST_162_Y, MST_238, MST_077_B, MST_079_B, MST_190, MST_155_R, MST_156_Y, MST_157_B,
   MST_048, MST_066, MST_075_B, MST_160, MST_163_B, MST_191_B,
   MST_104_B, MST_109_R, MST_110_Y, MST_111_B, MST_115_R, MST_116_Y, MST_117_B,
   MST_005, MST_028, MST_029, MST_049, MST_068,

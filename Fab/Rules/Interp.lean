@@ -107,7 +107,8 @@ def destructionCandidates (s : GameState) (filter : CardFilter) : List ObjId :=
     | some object, some face, some chars =>
       !object.faceDown && !filter.isWeaponAttack &&
         filter.exactBasePower.all (fun power => chars.basePower == some power) &&
-        cardFaceMatches { filter with exactBasePower := none } { face with
+        filter.maxBasePower.all (fun maximum => chars.basePower.any (· ≤ maximum)) &&
+        cardFaceMatches { filter with exactBasePower := none, maxBasePower := none } { face with
         name := chars.name, splitNames := chars.names, color := chars.color, types := chars.types, subtypes := chars.subtypes
         supertypes := chars.supertypes, keywords := chars.keywords, cost := chars.cost
         power := chars.power, defense := chars.baseDefense }
@@ -387,7 +388,8 @@ def permanentDestructionChoices (s : GameState) (player : PlayerId) (filter : Ca
         filter.exactDefense.all (fun value => chars.defense == some value) &&
         filter.maxDefense.all (fun maximum => chars.defense.any (· ≤ maximum)) &&
         filter.exactBasePower.all (fun value => chars.basePower == some value) &&
-        cardFaceMatches { filter with exactDefense := none, maxDefense := none, exactBasePower := none } { face with
+        filter.maxBasePower.all (fun maximum => chars.basePower.any (· ≤ maximum)) &&
+        cardFaceMatches { filter with exactDefense := none, maxDefense := none, exactBasePower := none, maxBasePower := none } { face with
           name := chars.name, splitNames := chars.names, types := chars.types, subtypes := chars.subtypes,
           supertypes := chars.supertypes, keywords := chars.keywords, power := chars.power
           abilities := if (filter.goldObject || filter.runechantObject) && chars.abilitiesLost then []

@@ -768,3 +768,4 @@ import FabTest.VynnsetHeroes
 import FabTest.ShiftingWinds
 import FabTest.MistveilForcedDefenders
 import FabTest.RestlessCoalescence
+import FabTest.MistveilModalReactions
