@@ -1137,8 +1137,24 @@ def ROS_010_Y : CardDef :=
         .grant (.nextCardPlayed { types := [.action] }) (.grantKeyword .goAgain) .thisTurn ] })
     with status := .full }
 
+/-- Plan for the Worst inspects the target and schedules their next end-phase loss. -/
+def ROS_247_B : CardDef :=
+  let target := PlayerRef.ownerOfSlot 0
+  let traps : CardFilter := { subtypes := [.trap] }
+  let remove := Effect.seqL [.prim (.discardHand target), .prim (.destroyArsenal target)]
+  { WTR.draftCard ROS_247_B_meta [] (some {
+      targets := [{ kind := .hero }]
+      body := .seqL [
+        .may (.prim (.lookAtHand target true)) .nop,
+        .onPlayerEndPhase target remove,
+        .prim (.searchDeck .controller traps (some 3) .hand true none (shuffleAfter := false)),
+        .prim (.putHandOnTop .controller (.const 2)),
+        .prim (.shuffleZone .controller .deck) ] })
+    with status := .full }
+
 /-- Behavior overrides for the generated ROS metadata. -/
 def overrides : List CardDef := [
+  ROS_247_B,
   ROS_010_Y, ROS_011_Y, ROS_023_Y,
   ROS_075_R,
   ROS_015, ROS_021,

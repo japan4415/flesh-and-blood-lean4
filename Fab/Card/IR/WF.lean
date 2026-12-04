@@ -345,7 +345,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     | .pitchFromPrefix count _ _ => 0 < count
     | .finishPrefixPitch .. | .buryPrefix .. => false
     | _ => true
-  | .lookAtHand player => player.wfBool numSlots
+  | .lookAtHand player _ => player.wfBool numSlots
   | .inspectAndBottomHandCard player _ _ => player.wfBool numSlots
   | .putHandCardIntoSoul _ _ => true
   | .revealActionPairsForArcane target _ => hasX && target.wfBool numSlots
@@ -467,7 +467,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .onNextInstantCardThisLink body auraTarget =>
     body.wfBool (if auraTarget.isSome then 1 else 0) [] false
   | .onNextHeroArcaneDamageCreate _ | .onNextArcaneDamageCreate _ | .ampOnAuraDepartureThisTurn _ _ => true
-  | .onPlayerEndPhase p body => p.wfBool numSlots && body.wfBool 0 [] false
+  | .onPlayerEndPhase p body => p.wfBool numSlots && body.wfBool numSlots [] false
   | .decompose reward => reward.wfBool numSlots env hasX
   | .banishChosen p zone _ _ ifMatches otherwise _ excluded =>
     excluded.all (·.wfBool numSlots env) &&

@@ -1762,8 +1762,8 @@ inductive Prim where
   | lookDeckToTopAndBottom (p : PlayerRef) (count : Nat)
   /-- The effect's controller privately looks at the top card of the specified deck (CR 8.5.11). -/
   | lookAtDeckTop (owner : PlayerRef) (mode : DeckTopLook := .look)
-  /-- Privately inspect every card in the selected player's hand. -/
-  | lookAtHand (owner : PlayerRef)
+  /-- Privately inspect all cards in the selected player's hand and, when included, their arsenal. -/
+  | lookAtHand (owner : PlayerRef) (includeArsenal : Bool := false)
   /-- Optionally select one face-down arsenal or equipment card to look at privately. -/
   | lookAtPrivateEquipmentOrArsenal (owner : PlayerRef)
   /-- Look at this hero's hand and banish a card the hero may play through their next turn. -/
@@ -2879,6 +2879,15 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) (slot : Nat := 0) 
     let unmatched := no.bindHeroTarget hero slot
     if matched.isNone && unmatched.isNone then none
     else some (.discardTopOfHand player filter (matched.getD yes) (unmatched.getD no))
+  | .may yes no =>
+    let chosen := yes.bindHeroTarget hero slot
+    let declined := no.bindHeroTarget hero slot
+    if chosen.isNone && declined.isNone then none
+    else some (.may (chosen.getD yes) (declined.getD no))
+  | .onPlayerEndPhase (.ownerOfSlot index) body =>
+    if index == slot then
+      some (.onPlayerEndPhase (.seated hero) ((body.bindHeroTarget hero slot).getD body))
+    else none
   | .ifThen (.handCountLess first (.ownerOfSlot index)) yes no =>
     if index != slot then none else
     some (.ifThen (.handCountLess first (.seated hero))
@@ -2916,8 +2925,12 @@ where
     if index == slot then some (.lookAtDeckTop (.seated hero) mode) else none
   | .inspectAndBottomHandCard (.ownerOfSlot index) filter reward =>
     if index == slot then some (.inspectAndBottomHandCard (.seated hero) filter reward) else none
-  | .lookAtHand (.ownerOfSlot index) =>
-    if index == slot then some (.lookAtHand (.seated hero)) else none
+  | .lookAtHand (.ownerOfSlot index) includeArsenal =>
+    if index == slot then some (.lookAtHand (.seated hero) includeArsenal) else none
+  | .discardHand (.ownerOfSlot index) drawFewer =>
+    if index == slot then some (.discardHand (.seated hero) drawFewer) else none
+  | .destroyCards (.ownerOfSlot index) (.arsenal reward) =>
+    if index == slot then some (.destroyCards (.seated hero) (.arsenal reward)) else none
   | .randomHandMove (.ownerOfSlot index) count destination sampled =>
     if index == slot then some (.randomHandMove (.seated hero) count destination sampled) else none
   | .intimidate (.ownerOfSlot index) =>
