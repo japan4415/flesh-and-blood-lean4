@@ -153,28 +153,47 @@ private theorem noCardSelection_after_setPool {s : GameState} {p : PlayerId}
       cases hhand : s.handBanishAlternativeForPlay layerId with
       | true => simp [hfuse, hpower, hhand] at h
       | false =>
-        by_cases hvariable : (((s.cardDefOf? layerId).bind variableGraveyardBanishCost?).isSome &&
-            decide (0 < s.declaredCardX layerId)) = true
-        · simp [hfuse, hpower, hhand, hvariable] at h
-        · cases hbanish : (s.cardDefOf? layerId).bind selectedBanishPlayCost? with
-          | some payment =>
-            obtain ⟨fromSoul, minimum, maximum⟩ := payment
-            simp [hfuse, hpower, hhand, hvariable, hbanish] at h
+        have hzone : (s.setPool p pool).zone (.player p .hand) = s.zone (.player p .hand) := rfl
+        by_cases hwhole : (s.cardDefOf? layerId).any (fun card => card.front.playEffect.any fun effect =>
+            effect.extraCosts == [{ cost := .banishEntireHand }]) = true
+        · by_cases hempty : s.zone (.player p .hand) = []
+          · simp [hwhole, hzone, hempty]
+          · simp [hfuse, hpower, hhand, hwhole, hempty] at h
+        · cases hmatch : (s.cardDefOf? layerId).bind matchingHandBanishPlayCost? with
+          | some matched =>
+            obtain ⟨filter, returns⟩ := matched
+            have hmatching : matchingHandBanishChoices (s.setPool p pool) p filter =
+                matchingHandBanishChoices s p filter := by
+              have faces : (s.setPool p pool).objectFace? = s.objectFace? := funext (fun _ => rfl)
+              have chars : (s.setPool p pool).characteristics = s.characteristics :=
+                funext (characteristics_after_setPool s p pool)
+              simp only [matchingHandBanishChoices, GameState.objectFaceWithLivePower?, hzone, faces, chars]
+            by_cases hempty : matchingHandBanishChoices s p filter = []
+            · simp [hwhole, hmatching, hempty]
+            · simp [hfuse, hpower, hhand, hwhole, hmatch, hempty] at h
           | none =>
-            have hand : (s.setPool p pool).zone (.player p .hand) = s.zone (.player p .hand) := rfl
-            have faces : (s.setPool p pool).objectFace? = s.objectFace? := funext (fun _ => rfl)
-            have defs : (s.setPool p pool).cardDefOf? = s.cardDefOf? := funext (fun _ => rfl)
-            have zones : (s.setPool p pool).zone = s.zone := rfl
-            have objects : (s.setPool p pool).obj? = s.obj? := rfl
-            have chars : (s.setPool p pool).characteristics = s.characteristics :=
-              funext (characteristics_after_setPool s p pool)
-            have candidates (selection : BanishPlaySelection) :
-                banishPaymentCandidates (s.setPool p pool) p selection = banishPaymentCandidates s p selection := by
-              simp only [banishPaymentCandidates, variableGraveyardBanishChoices, matchesPublicCombatCard,
-                GameState.faceUpGraveyardContents, zones, objects, chars, faces, defs] <;> rfl
-            simp only [hfuse, hpower, hhand, ite_eq_right hvariable, hbanish, hand, faces,
-              banishPaymentFrame?, candidates] at h ⊢
-            exact h
+            by_cases hvariable : (((s.cardDefOf? layerId).bind variableGraveyardBanishCost?).isSome &&
+                decide (0 < s.declaredCardX layerId)) = true
+            · simp [hfuse, hpower, hhand, hwhole, hmatch, hvariable] at h
+            · cases hbanish : (s.cardDefOf? layerId).bind selectedBanishPlayCost? with
+              | some payment =>
+                obtain ⟨fromSoul, minimum, maximum⟩ := payment
+                simp [hfuse, hpower, hhand, hwhole, hmatch, hvariable, hbanish] at h
+              | none =>
+                have hand : (s.setPool p pool).zone (.player p .hand) = s.zone (.player p .hand) := rfl
+                have faces : (s.setPool p pool).objectFace? = s.objectFace? := funext (fun _ => rfl)
+                have defs : (s.setPool p pool).cardDefOf? = s.cardDefOf? := funext (fun _ => rfl)
+                have zones : (s.setPool p pool).zone = s.zone := rfl
+                have objects : (s.setPool p pool).obj? = s.obj? := rfl
+                have chars : (s.setPool p pool).characteristics = s.characteristics :=
+                  funext (characteristics_after_setPool s p pool)
+                have candidates (selection : BanishPlaySelection) :
+                    banishPaymentCandidates (s.setPool p pool) p selection = banishPaymentCandidates s p selection := by
+                  simp only [banishPaymentCandidates, variableGraveyardBanishChoices, matchesPublicCombatCard,
+                    GameState.faceUpGraveyardContents, zones, objects, chars, faces, defs] <;> rfl
+                simp only [hfuse, hpower, hhand, hwhole, hmatch, ite_eq_right hvariable, hbanish, hand, faces,
+                  banishPaymentFrame?, candidates] at h ⊢
+                exact h
 
 private theorem usurpPaymentFrame_after_setPool (s : GameState) (p : PlayerId) (pool : AssetPool)
     (layer : ObjId) : usurpPaymentFrame? (s.setPool p pool) p layer = usurpPaymentFrame? s p layer := by
