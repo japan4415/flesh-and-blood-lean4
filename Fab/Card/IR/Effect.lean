@@ -167,6 +167,8 @@ inductive Trigger where
   | onFirstReactionCardPlay
   /-- An opponent finished paying for an attack reaction card or ability (CR 7.4.2a). -/
   | onOpposingAttackReaction
+  /-- When this attacking object's link starts its Reaction Step (CR 7.4). -/
+  | onStartOfOwnReactionStep
   /-- An attack controlled by this source's controller gained exactly one power in the Reaction Step. -/
   | onControlledAttackGainsOnePowerInReaction
   /-- When this attacks (CR 7.2). -/
@@ -1143,6 +1145,10 @@ deriving DecidableEq, Repr
 inductive BanishedCardEffect where
   /-- Banish a declared opposing Aura until the source leaves the arena. -/
   | untilAuraLeaves (target : ObjRef) (maximumCost : Nat)
+  /-- Randomly banish one current defender from each link of the open chain. -/
+  | randomDefenderFromEachLink
+  /-- Randomly choose a defender on this link, or resolve that exact random choice. -/
+  | randomDefenderFromLink (link : LinkId) (selected : Option ObjId := none)
   /-- Turn face-up cards in the indicated hero's banished zone face down. -/
   | concealAll (player : PlayerRef)
   /-- Give a chosen face-up card in banishment power or Go Again until end of turn. -/
