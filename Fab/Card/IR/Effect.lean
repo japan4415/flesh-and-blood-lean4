@@ -2327,6 +2327,10 @@ deriving DecidableEq, Repr
 
 /-- Continuous modification applied by static abilities or `Effect.grant` (CR 6.2-6.3). -/
 inductive ContinuousMod where
+  /-- Set the number of weapon zones belonging to this hero. -/
+  | weaponZoneCapacity (count : Nat)
+  /-- While outside the combat chain, the controller's owned matching cards gain this much power. -/
+  | ownedCardPowerOutsideCombat (filter : CardFilter) (amount : Int)
   /-- Modify the play cost once for each Charge this turn. -/
   | modifyPlayCostPerCharge (amount : Int)
   /-- Pay one less resource per damage dealt by a Dagger on the current chain. -/

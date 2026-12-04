@@ -23,6 +23,20 @@ def tokenPair (base : CardDef) (first second : CardId) : CardDef :=
     .prim (.createToken .controller first 1),
     .prim (.createToken .controller second 1) ] })
 
+/-- Kayo reserves a single weapon slot and strengthens owned attack cards outside combat. -/
+def kayo (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ none .self_ (.weaponZoneCapacity 1),
+    .static_ none .self_ (.ownedCardPowerOutsideCombat .attackAction 1),
+    .triggered (.onDiscard WTR.power6Filter true) true none none {
+      body := .prim (.createToken .controller TCC.TCC_105.id 1) } ]
+
+/-- Kayo, Armed and Dangerous. -/
+def HVY_001 : CardDef := { kayo HVY_001_meta with status := .full }
+
+/-- Kayo, the young hero. -/
+def HVY_002 : CardDef := { kayo HVY_002_meta with status := .full }
+
 /-- Smashback Alehorn creates Agility and Might. -/
 def HVY_044_B : CardDef := { tokenPair HVY_044_B_meta HVY_240.id TCC.TCC_105.id with status := .full }
 
@@ -976,6 +990,7 @@ def HVY_095 : CardDef :=
 
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  HVY_001, HVY_002,
   HVY_060_B, HVY_212_Y, HVY_252_B, HVY_253_Y,
   HVY_058_R, HVY_104_R, HVY_213_R, HVY_214_Y, HVY_215_B,
   HVY_195,

@@ -1173,10 +1173,6 @@ def objectFace? (s : GameState) (id : ObjId) : Option CardFace := do
   return s.withOwnedHeroClasses id
     (s.withPublicFaceUpTalents id (s.withModularSubtype id (s.withOwnedBasePropertyLoss object face)))
 
-/-- Read the face during an explicit reveal, while its zone can still be private. -/
-def revealedObjectFace? (s : GameState) (id : ObjId) : Option CardFace :=
-  (s.objectFace? id).map CardFace.withFaceUpTalents
-
 /-- Whether one of this hero's living opponents has a card in their soul. -/
 def opposingSoulNonempty (s : GameState) (p : PlayerId) : Bool :=
   s.turnOrder.any fun other =>
@@ -1802,8 +1798,16 @@ def nonAttackActionGoAgainDenied (s : GameState) : Bool :=
       | (_, _, .self_, .denyNonAttackActionGoAgain) => true
       | _ => false
 
-/-- Live keyword grants that follow the owner of a card across zones and changes of controller. -/
-def installedOwnedKeywordEffects (s : GameState) (owner : PlayerId) : List ContinuousEffect :=
+/-- The current hero's weapon-zone capacity, including any functional ability setting it. -/
+def weaponZoneCapacity (s : GameState) (player : PlayerId) : Nat :=
+  ((s.zone (.player player .hero)).head?.bind fun id => do
+    let object ← s.obj? id
+    let face ← s.objectFace? id
+    if object.faceDown || (evalCharacteristics s.activeEffects object face id).abilitiesLost then none
+    else some face.weaponZoneCapacity).getD 2
+
+/-- Live modifications that follow a card's owner across zones and changes of controller. -/
+def installedOwnedCardEffects (s : GameState) (owner : PlayerId) (id : ObjId) : List ContinuousEffect :=
   ((activationArenaZones s).flatMap s.zone).flatMap fun source =>
     (s.installedStaticModifiers source).filterMap fun
       | (controller, timestamp, .allOwnedMatchingCards .controller filter, .grantKeyword keyword) =>
@@ -1811,6 +1815,11 @@ def installedOwnedKeywordEffects (s : GameState) (owner : PlayerId) : List Conti
           some {
             id := 0, source, controller, timestamp, target := .matchingAllCards filter,
             op := .grantKeyword keyword, duration := .whileSourceInArena }
+      | (controller, timestamp, .self_, .ownedCardPowerOutsideCombat filter amount) =>
+        if owner != controller || (s.zone .combatChain).contains id then none else
+          some {
+            id := 0, source, controller, timestamp, target := .matchingAllCards filter,
+            op := .addPower amount, duration := .whileSourceInArena }
       | _ => none
 
 /-- Collect live static combat modifications from arena sources (CR 6.2.3, 6.3.2). -/
@@ -2662,7 +2671,7 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Opti
     let face := { face with keywords := face.keywords ++ s.materialKeywords o }
     let classes := (s.ownedCardHeroClassGrants o).map fun (effect, supertypes) =>
       { effect with target := .obj id, op := .addSupertypes supertypes }
-    let ownedKeywords := if o.kind.isCard then s.installedOwnedKeywordEffects o.owner else []
+    let ownedEffects := if o.kind.isCard then s.installedOwnedCardEffects o.owner id else []
     let effects := (s.activeEffects.filterMap fun effect =>
       match effect.target, effect.op with
       | _, .grantOwnedCardHeroClass => none
@@ -2693,7 +2702,7 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Opti
         if effect.op == .cantGainAttackActionPower &&
           !(effect.duration == .thisActionPhase && s.phase == .actionPhase && s.active == some player)
         then none else some effect
-      | _, _ => some effect) ++ classes ++ ownedKeywords ++ s.arenaCombatEffects id
+      | _, _ => some effect) ++ classes ++ ownedEffects ++ s.arenaCombatEffects id
     let name (_ : Unit) := (evalCharacteristics effects o face id).name
     let materials := s.physicalMaterialEffects id o name
     let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects ++ materials) o face id
@@ -2738,6 +2747,15 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
     chars.map fun live =>
       { live with keywords := live.keywords.filter (!s.attackKeywordDenied live.controller ·) }
   else chars
+
+/-- Read a card face with its live power for effects that compare the current value. -/
+def objectFaceWithLivePower? (s : GameState) (id : ObjId) : Option CardFace := do
+  let face ← s.objectFace? id
+  return (s.characteristics id).map (fun chars => { face with power := chars.power }) |>.getD face
+
+/-- Read the current face during an explicit reveal, including public talents and live power. -/
+def revealedObjectFace? (s : GameState) (id : ObjId) : Option CardFace :=
+  (s.objectFaceWithLivePower? id).map CardFace.withFaceUpTalents
 
 /-- Whether a public functional source in the arena has an unconditional static modifier. -/
 def hasArenaStaticModifier (s : GameState) (predicate : ContinuousMod → Bool) : Bool :=

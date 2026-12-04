@@ -935,7 +935,7 @@ private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
     have queued := queueRuleEventTriggers_preserves recordedOk.wf recordedOk.ownerOk recordedOk.rollbackOk
       discarded.2 (before := some s)
     exact moved.trans (recordedOk.trans (queued.trans
-      (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId fromArsenal modeIdx rest (s.objectFace? id)
+      (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId fromArsenal modeIdx rest (s.objectFaceWithLivePower? id)
         (discardEvents := discarded.2))))
   | banish _ =>
     unfold paySelectedHandCardCost at h

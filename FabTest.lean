@@ -687,6 +687,7 @@ import FabTest.FragmentEquipment
 import FabTest.ZenithBlade
 import FabTest.RottenRemains
 import FabTest.PermanentInterment
+import FabTest.KayoBruteHeroes
 
 /-!
 # FabTest

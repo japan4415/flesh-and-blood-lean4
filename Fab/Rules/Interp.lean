@@ -3578,7 +3578,7 @@ def emptyWeaponZones (s : GameState) (p : PlayerId) : Nat :=
   let equipped := (s.zone (.player p .weapon) ++ attacking.filter chain.contains ++ offHands).eraseDups
   let occupied := equipped.foldl (fun count id =>
     count + if (s.objectFace? id).any (·.subtypes.contains .twoHanded) then 2 else 1) 0
-  2 - occupied
+  s.weaponZoneCapacity p - occupied
 
 /-- Creation restrictions still apply before a weapon token can enter equipped (CR 8.5.41d). -/
 def equippedWeaponTokenCount (s : GameState) (player : PlayerId) (token : CardId) (limit : Nat) : Nat :=
@@ -3954,7 +3954,7 @@ def GameState.hasTwoHandedEquipped (s : GameState) (p : PlayerId) : Bool :=
 /-- Whether this card can occupy a weapon zone with the player's installed loadout. -/
 def GameState.canEquipInWeaponZone (s : GameState) (p : PlayerId) (card : CardDef) : Bool :=
   ((s.zone (.player p .weapon)).mapM s.cardDefOf?).any fun equipped =>
-    weaponZoneCardsFit (card :: equipped)
+    weaponZoneCardsFit (card :: equipped) (s.weaponZoneCapacity p)
 
 /-- Find an empty armor or weapon zone for an equipment card in its owner's graveyard. -/
 def returningEquipmentZone? (s : GameState) (p : PlayerId) (source : ObjId) : Option Zone := do
@@ -5188,7 +5188,7 @@ def equipmentFitsSlot (s : GameState) (player : PlayerId) (id : ObjId) (slot : Z
   let occupied := equippedSlotEntries s player
   if slot == .weapon then
     let loadout := occupied.filterMap fun (card, slot) => if slot == .weapon then some card else none
-    ((id :: loadout).mapM s.cardDefOf?).any weaponZoneCardsFit
+    ((id :: loadout).mapM s.cardDefOf?).any (weaponZoneCardsFit · (s.weaponZoneCapacity player))
   else !occupied.any (·.2 == slot)
 
 /-- Choose an equipment the other hero has equipped, then check whether it fits the receiver's loadout. -/

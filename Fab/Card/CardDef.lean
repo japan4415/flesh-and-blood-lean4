@@ -328,13 +328,19 @@ def CardDef.isOffHand (c : CardDef) : Bool :=
 def CardDef.isQuiver (c : CardDef) : Bool :=
   c.isEquipment && c.front.hasSubtype .quiver
 
-/-- Check the hand requirements of cards sharing the two weapon zones (CR 8.2.1, 8.2.2, 8.2.15). -/
-def weaponZoneCardsFit (cards : List CardDef) : Bool :=
-  cards.length ≤ 2 &&
+/-- Read the printed weapon-zone capacity of a hero (CR 3.16). -/
+def CardFace.weaponZoneCapacity (face : CardFace) : Nat :=
+  (face.abilities.findSome? fun
+    | .static_ none .self_ (.weaponZoneCapacity count) => some count
+    | _ => none).getD 2
+
+/-- Check the hand requirements of cards sharing the hero's weapon zones (CR 8.2.1, 8.2.2, 8.2.15). -/
+def weaponZoneCardsFit (cards : List CardDef) (capacity : Nat := 2) : Bool :=
+  cards.length ≤ capacity &&
     cards.all (fun c => c.isOneHanded || c.isTwoHanded || c.isOffHand || c.isQuiver) &&
     cards.countP CardDef.isQuiver ≤ 1 &&
     (cards.find? CardDef.isTwoHanded).all (fun weapon =>
-      cards.length == 1 || (weapon.front.hasSubtype .bow && cards.countP CardDef.isQuiver == 1))
+      2 ≤ capacity && (cards.length == 1 || (weapon.front.hasSubtype .bow && cards.countP CardDef.isQuiver == 1)))
 
 /-- Equipment armor slot for this card (`head`, `chest`, `arms`, or `legs`), if any. -/
 def CardDef.equipSlot? (c : CardDef) : Option EquipSlot :=
