@@ -736,7 +736,7 @@ def PEN_167_meta : CardDef :=
         types := [.equipment]
         subtypes := [.arms]
         defense := some 0
-        keywords := [.arcaneBarrier 1, .highTide] }
+        keywords := [.arcaneBarrier 1, .highTide, .bladeBreak] }
     sets := [⟨"PEN"⟩]
     status := .todo }
 

@@ -12,7 +12,7 @@ Completes **I12** across the entire automatic execution layer of the verified co
   (`Fab/Rules/Continuous.lean`).
 - **I12b** (`Frame.run` IR interpreter termination): defines structural measure `effectSize` /
   `todoSize` over `Effect` & `EffectList`, proving strict measure decrease on every automatic
-  combinator step (`nop`, `seq`, `ifThen`, `grant`, `custom`, `bindRevealTopCount`) and immediate
+  combinator step (`nop`, `seq`, `ifThen`, prompt-free `grant`, `custom`, `bindRevealTopCount`) and immediate
   stop on interactive decision combinators (`may`, `chooseOne`, `rollDie6`).
 - **I12d** (`Frame.draw` & `Frame.optStep` exact termination): proves `Frame.draw p n` finishes
   in exactly `n + 1` `microStep`s (`draw_advance_terminates`) and `Frame.optStep p n` finishes
@@ -83,21 +83,22 @@ theorem todoSize_append (xs ys : List Effect) :
   unfold todoSize
   rw [List.map_append, List.sum_append]
 
-/-- Whether an `Effect` is a pure automatic IR step that never spawns external sub-frames or
-interactive prompts. -/
-def Effect.isPureAuto : Effect → Bool
-  | .nop | .seq _ | .ifThen _ _ _ | .grant _ _ _ | .installNextBoostBanishThisTurn _ | .onBoostThisTurn _ | .onWeaponAttackThisTurn _ _ _ | .onAttackMarkedHeroThisTurn _ _
+/-- Whether this instruction proceeds directly to its continuation in the current state. -/
+def Effect.isPureAuto (s : GameState) (ctrl : PlayerId) (src : ObjId)
+    (fa : Bool) (env : List (VarId × Int)) : Effect → Bool
+  | .grant scope mod dur => (chooseAttackPowerReplacement s ctrl src fa env scope mod dur).isNone
+  | .nop | .seq _ | .ifThen _ _ _ | .installNextBoostBanishThisTurn _ | .onBoostThisTurn _ | .onWeaponAttackThisTurn _ _ _ | .onAttackMarkedHeroThisTurn _ _
   | .onCombatClose _ | .destroyAttackSourceOnCombatClose _ | .onGoAgainThisTurn _ _ | .onAttackActionHitsThisChain _ | .onAttackHitThisTurn _ _ | .onNextActionCardThisTurn _ _ | .onNextInstantCardThisLink _ _ | .onNextBanishedCardThisTurn _ _
   | .onContractCompletedThisTurn _ _ | .onHeroDamageThisTurn _ _ | .onPlayerEndPhase _ _
   | .onNextTalentFusionThisTurn _ _ | .onNextHeroArcaneDamageCreate _ | .onNextArcaneDamageCreate _ | .ampOnAuraDepartureThisTurn _ _ | .custom _ _ => true
   | _ => false
 
 /-- **I12b** (`interpRunStep` strict decrease on pure automatic combinators):
-on any `.nop`, `.seq`, `.ifThen`, `.grant`, or `.custom` instruction, `interpRunStep` produces a
-single continuation `.run` frame whose `todoSize` is **strictly smaller** than the input `todo`. -/
+a prompt-free instruction produces a single continuation `.run` frame with strictly smaller
+`todoSize` than the input `todo`. -/
 theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (fa : Bool) (env : List (VarId × Int)) (e : Effect) (more : List Effect) (rest : List Frame)
-    (hpure : e.isPureAuto = true) :
+    (hpure : Effect.isPureAuto s ctrl src fa env e = true) :
     ∃ s' es todo',
       interpRunStep s ctrl src fa env (e :: more) rest = (s', es) ∧
       s'.pending = .run ctrl src fa env todo' :: rest ∧
@@ -120,9 +121,16 @@ theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : Ob
         by unfold interpRunStep; simp [hc], rfl, ?_⟩
       simp [todoSize, effectSize]
       omega
-  | grant _ mod dur =>
-    refine ⟨_, [], more, rfl, rfl, ?_⟩
-    simp [todoSize, effectSize]
+  | grant scope mod dur =>
+    cases decision : chooseAttackPowerReplacement s ctrl src fa env scope mod dur with
+    | none =>
+      refine ⟨_, [], more, rfl, ?_, ?_⟩
+      · change (chooseAttackPowerReplacement s ctrl src fa env scope mod dur).toList ++
+          (.run ctrl src fa env more :: rest) = .run ctrl src fa env more :: rest
+        simp [decision]
+      · simp [todoSize, effectSize]
+    | some _ =>
+      simp [Effect.isPureAuto, decision] at hpure
   | onCombatClose _ | destroyAttackSourceOnCombatClose _ | onGoAgainThisTurn _ _ | onAttackActionHitsThisChain _ | onAttackHitThisTurn _ _ | installNextBoostBanishThisTurn _ | onBoostThisTurn _ | onWeaponAttackThisTurn _ _ _ | onAttackMarkedHeroThisTurn _ _
   | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _
   | onContractCompletedThisTurn _ _ | onHeroDamageThisTurn _ _ | onPlayerEndPhase _ _

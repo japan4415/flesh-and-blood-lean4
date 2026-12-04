@@ -10455,7 +10455,7 @@ def finishQueuedDefenseTriggers (s : GameState) (rest : List Frame) : GameState 
     (stackPendingTrigger s trigger.controller trigger none none [] [] rest).map Prod.fst |>.getD manual
   | none => manual
 
-/-- Observe all the declared cards for one hero as one defend event (CR 7.3.2d-e). -/
+/-- Observe all the declared cards for one hero as one defend event (CR 7.3.2d, 7.3.2e). -/
 def queueDeclaredDefenseEvents (s : GameState) : GameState :=
   let active := s.combat.bind CombatChain.activeLink?
   let declared := (active.map fun link =>

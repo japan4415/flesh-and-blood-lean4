@@ -152,7 +152,9 @@ def PEN_155 : CardDef :=
 /-- Gloves of Azure Waves gain defense and Blade Break while two blue cards are pitched. -/
 def PEN_167 : CardDef :=
   let tide := Condition.zoneCountGe .controller .pitch { color := some .blue } 2
-  { WTR.draftCard PEN_167_meta [
+  let base := { PEN_167_meta with front := {
+    PEN_167_meta.front with keywords := PEN_167_meta.front.keywords.filter (· != .bladeBreak) } }
+  { WTR.draftCard base [
     .static_ (some tide) .self_ (.addDefense (.const 3)),
     .static_ (some tide) .self_ (.grantKeyword .bladeBreak) ] with status := .full }
 

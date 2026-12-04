@@ -2168,7 +2168,7 @@ inductive Prim where
   | recoverSelectedBanished (player : PlayerId) (card : ObjId) (reward : BanishedRecoveryReward)
   /-- Deal `n` damage of kind `kind` to player `p`'s hero (CR 7.5, 8.5.3). -/
   | dealDamage (kind : DamageKind) (p : PlayerRef) (n : NumExpr) (preventable : Bool := true)
-  /-- Deal arcane damage to more than one living recipient (CR 1.8.6d and 4.5.4a). -/
+/-- Deal arcane damage to more than one living recipient (CR 1.8.6d, 4.5.4a). -/
   | arcaneDamageToMany (damage : ArcaneDamageInstruction)
   /-- Turn this instance face up in its owner's arsenal. -/
   | revealSelfInArsenal
@@ -2223,7 +2223,7 @@ inductive Prim where
   | attackHitReward (reward : AttackHitReward)
   /-- Destroy object `o` (CR 8.5.5). -/
   | destroy (o : ObjRef)
-  /-- Carry out a transfer of control over a face-up arena object (CR 8.5.35, 8.5.53–54). -/
+/-- Carry out a transfer of control over a face-up arena object (CR 8.5.35, 8.5.53, 8.5.54). -/
   | permanentControl (instruction : PermanentControl)
   /-- Banish object `o`, optionally face-down (CR 8.5.1). -/
   | banish (o : ObjRef) (faceDown : Bool)

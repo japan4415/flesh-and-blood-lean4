@@ -256,7 +256,8 @@ def draconicLinkDiscount (card : CardDef) (body : Option EffectDef := none) : Ca
 
 /-- Blood Runs Deep flicks all currently controlled Daggers before destroying them. -/
 def HNT_057_R : CardDef :=
-  { WTR.draftCard HNT_057_R_meta [
+  let base := { HNT_057_R_meta with front := { HNT_057_R_meta.front with keywords := [.goAgain] } }
+  { WTR.draftCard base [
     .static_ none .self_ (.modifyPlayCostPerChainLink (.talent .draconic) (-1)),
     .triggered .onAttackHero false none none {
       body := .prim (.heroGroup (.controlledDaggersHitHero .defendingHero)) } ] with status := .full }
