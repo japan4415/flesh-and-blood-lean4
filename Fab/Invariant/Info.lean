@@ -1277,6 +1277,14 @@ private theorem HiddenEquiv.cardPlayObjectChoices_eq {viewer : PlayerId} {s1 s2 
       hgraveyard p, hopposingGraves, h.faceUpArsenal p] <;> rfl
   simp only [cardPlayObjectChoices, hsingle, hliving, h.livingTargetChoices_eq]
 
+private theorem HiddenEquiv.cardPlayCanTargetObjects_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (card : CardDef) :
+    cardPlayCanTargetObjects s1 p card = cardPlayCanTargetObjects s2 p card := by
+  have hmodes : cardModeHasObjectTargets s1 p card = cardModeHasObjectTargets s2 p card := by
+    funext index
+    simp only [cardModeHasObjectTargets, h.cardPlayObjectChoices_eq]
+  simp only [cardPlayCanTargetObjects, hmodes, h.cardPlayObjectChoices_eq]
+
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canPickCardMode`. -/
 theorem HiddenEquiv.canPickCardMode_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (player : PlayerId) (layerId : ObjId) (idx : Nat) :
@@ -1392,7 +1400,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     GameState.tookDamage, h.heroDamageThisTurn, h.combatDamageDealersThisTurn,
     canLinkTakeDefenseReaction, h.activeAttackForbidsHandDefense_eq, h.linkCanAddNonBlockDefense_eq,
     h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
-    hweapon, cardPlayCanTargetObjects, cardModeHasObjectTargets, h.cardPlayObjectChoices_eq, hdiscard,
+    hweapon, h.cardPlayCanTargetObjects_eq, hdiscard,
     hasHandDeckPlayCost, hh, hpermanent, harsenal,
     h.canReserveRandomBanishCost_eq, h.hasRequiredHandBanishPlayCost_eq, hcost,
     hlinkDefenders,
