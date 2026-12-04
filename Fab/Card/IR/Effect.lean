@@ -55,6 +55,8 @@ inductive DefendCriterion where
   | attackByHero
   /-- The attack has this class or talent when it is defended. -/
   | attackSupertype (supertype : Supertype)
+  /-- The attack is made with a weapon of the specified subtype. -/
+  | attackWeaponSubtype (subtype : Subtype)
   /-- The attack has this color at the moment it was defended. -/
   | attackColor (color : ColorStrip)
 deriving DecidableEq, Repr
@@ -2892,6 +2894,8 @@ inductive ContinuousMod where
   | cantGainOwnOrReactionPower
   /-- Opponents of the specified player cannot initiate a weapon attack. -/
   | forbidOpponentWeaponAttacks
+  /-- The affected weapon cannot be used to declare an attack on this effect's controller. -/
+  | forbidAttackingEffectController
   /-- The affected player cannot play cards from their banished zone. -/
   | cantPlayFromBanished
   /-- The affected player cannot play attack action cards with this much base power or less. -/

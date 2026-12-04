@@ -301,7 +301,7 @@ def legalFrameActions (s : GameState) : List Action :=
       [MeldMode.left, .right, .both].flatMap fun mode => [(id, false, mode), (id, true, mode)]
     let plays := (choices.filter fun (id, instant, mode) => canPlayCard s p id instant mode).map
       fun (id, instant, mode) => ⟨.player p, .playCard id instant mode⟩
-    let weapons := ((weaponAttackCandidateIds s p).filter (canAttackWithWeapon s p)).map
+    let weapons := ((weaponAttackCandidateIds s p).filter (canDeclareWeaponAttack s p)).map
       fun wid => ⟨.player p, .attackWeapon wid⟩
     let abilities := (availableActivations s p).map fun (source, index, target, secondTarget) =>
       (⟨.player p, .activateAbility source index target secondTarget⟩ : Action)

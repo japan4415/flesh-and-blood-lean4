@@ -13269,6 +13269,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .cantGainOwnOrReactionPower => some .cantGainOwnOrReactionPower
       | .cantGainPower => some .cantGainAttackActionPower
       | .forbidOpponentWeaponAttacks => some .forbidOpponentWeaponAttacks
+      | .forbidAttackingEffectController => some .forbidAttackingEffectController
       | .forbidDamagePrevention =>
         if scope == .targetedWeaponAttacks then
           some (.grantAttackAbility (.static_ none .self_ .forbidDamagePrevention))
@@ -13553,7 +13554,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .obj (.declared id), .grantKeyword _ | .obj (.declared id), .bottomDeckOnGraveyard =>
           if s.locate id == some .stack then .playTrackedCard id else .obj id
         | .obj (.declared id), .nextCardAsInstant _ _ _ _ => .playTrackedCard id
-        | .obj (.declared id), .grantAttackAbility _ | .obj (.declared id), .halveBaseDefenseRoundedUp => .obj id
+        | .obj (.declared id), .grantAttackAbility _ | .obj (.declared id), .halveBaseDefenseRoundedUp
+        | .obj (.declared id), .forbidAttackingEffectController => .obj id
         | .obj (.slot 0), _ => (weaponTarget.map EffectTarget.obj).getD (.objects [])
         | .sourceWeaponAttacks, _ => .weaponAttacks src
         | .targetedWeaponAttacks, _ => (weaponTarget.map EffectTarget.weaponAttacks).getD (.objects [])

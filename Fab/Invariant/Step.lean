@@ -134,10 +134,10 @@ theorem mem_inventory_of_loadoutCanAddDeck {s : GameState} {p : PlayerId} {id : 
   · cases h
 
 /-- Helper: `canAttackWithWeapon` implies `wid` is an available weapon attack source. -/
-theorem mem_weaponCandidates_of_canAttackWithWeapon {s : GameState} {p : PlayerId} {wid : ObjId}
-    (h : canAttackWithWeapon s p wid = true) :
+theorem mem_weaponCandidates_of_canDeclareWeaponAttack {s : GameState} {p : PlayerId} {wid : ObjId}
+    (h : canDeclareWeaponAttack s p wid = true) :
     wid ∈ weaponAttackCandidateIds s p := by
-  unfold canAttackWithWeapon at h
+  unfold canDeclareWeaponAttack canAttackWithWeapon at h
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h
   grind only
 
@@ -2767,7 +2767,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
             · cases hcontra
           · rintro ⟨rfl, hcan⟩
             right; right; left
-            exact ⟨wid, ⟨mem_weaponCandidates_of_canAttackWithWeapon hcan, hcan⟩, rfl, rfl⟩
+            exact ⟨wid, ⟨mem_weaponCandidates_of_canDeclareWeaponAttack hcan, hcan⟩, rfl, rfl⟩
         | activateAbility source index target secondTarget =>
           simp only [Actor.isPlayer, and_true, List.mem_cons, List.mem_append, List.mem_map,
             List.mem_filter, Action.mk.injEq, Actor.player.injEq, ActionKind.activateAbility.injEq, or_assoc]
