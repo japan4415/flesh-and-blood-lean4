@@ -3722,9 +3722,21 @@ def handArsenalFrames (s : GameState) (player : PlayerId) (source : ObjId)
         arsenalEntryBonus := powerBonus.map (fun amount => (source, .power amount)) }
     [.chooseShuffleCards player 1 matching [] drawAfter (some choice)]
 
+/-- Whether the printing satisfies a naming instruction restricted to the game's format. -/
+def canNameCardInFormat (config : GameConfig) (card : CardDef) : Bool :=
+  let bans := config.banList
+  !bans.banned.contains card.front.name && !bans.bannedUnique.contains card.uniqueKey &&
+    (config.format != .classicConstructed || !bans.livingLegendHeroes.contains card.front.name) &&
+    (!(card.front.hasType .hero) || card.isAdultHero == config.format.spec.requiresAdultHero) &&
+    (config.format != .silverAge || card.front.hasType .token || card.front.keywords.contains .ephemeral ||
+      config.silverAgeEligible.contains card.uniqueKey) &&
+    (if config.format == .draft || config.format == .sealed then
+      config.limitedSet.all card.sets.contains else true)
+
 /-- Deduplicate the full card names available to a naming effect (CR 8.5.21). -/
-def knownCardNames (s : GameState) : List String :=
+def knownCardNames (s : GameState) (formatLegal : Bool := false) : List String :=
   (s.cards.cards.flatMap fun card =>
+    if formatLegal && !canNameCardInFormat s.config card then [] else
     (card.front :: card.back.toList ++ card.splitRight.toList).filterMap fun face =>
       if face.hasType .macro || face.hasType .placeholder then none else some face.name)
     |>.filter (fun name => !name.isEmpty)
@@ -6036,8 +6048,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let player := evalPlayerRef s ctrl pref
     let (after, events) := banishManyObjs s ctrl false (namedBanishPrefix s player src)
     (after, events, [])
+  | .modifyCardsByName (.nameMatchingPlaysThisTurn filter) _ =>
+    let body := Effect.prim (.modifyCardsByName (.namePlayedCard none true))
+    (registerDelayedEffect s ctrl src (.matchingCardThisTurn s.turn filter) body, [], [])
   | .modifyCardsByName modifier none =>
-    let names := knownCardNames s
+    let formatLegal := match modifier with
+      | .namePlayedCard _ required => required
+      | _ => false
+    let names := knownCardNames s formatLegal
     let other := modifier == .strengthenAttacks
     let sourceName := (s.characteristics src).map (·.name)
     let choices := (names.filter (fun name => !other || sourceName != some name)).map fun name =>
@@ -6052,7 +6070,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         (.matchingAllCards { nameIn := [name] }, .addSupertype (.class_ .illusionist), .thisTurn)
       | .nameNextAttackAction => (.nextAttackCard .attackAction, .addNames [name], .thisTurn)
       | .nameSource => (.obj src, .addNames [name], .thisCombatChain)
-      | .namePlayedCard object =>
+      | .nameMatchingPlaysThisTurn _ => (.objects [], .addNames [name], .thisTurn)
+      | .namePlayedCard object _ =>
         ((object.map EffectTarget.playTrackedCard).getD (.objects []), .addNames [name], .permanent)
       | .concealInBanishment =>
         (.obj src, .chosenCardName name, .whileSourceInArena)
@@ -9454,11 +9473,9 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | banishThroughFirstOtherName pref =>
     exact banishManyObjs_inv ctrl false (namedBanishPrefix s (evalPlayerRef s ctrl pref) src) hwf hok
   | modifyCardsByName modifier name =>
-    cases name with
-    | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | some _ =>
-      cases modifier <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
-        GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+    cases modifier <;> cases name <;>
+      exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+        List.Perm.refl _, rfl, rfl⟩
   | gainNamesFromChain => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | restrictNamedCard name scope =>
     cases name with
@@ -11177,9 +11194,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     have h := banishManyObjs_ttr ctrl false (namedBanishPrefix s (evalPlayerRef s ctrl pref) src) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | modifyCardsByName modifier name =>
-    cases name with
-    | none => exact ⟨rfl, rfl, id⟩
-    | some _ => cases modifier <;> exact ⟨rfl, rfl, id⟩
+    cases modifier <;> cases name <;> exact ⟨rfl, rfl, id⟩
   | gainNamesFromChain => exact ⟨rfl, rfl, id⟩
   | restrictNamedCard name scope =>
     cases name with

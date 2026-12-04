@@ -5585,19 +5585,24 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
         turn == s.turn && updatedInfo.fromBanished &&
           card.any (fun definition => cardFaceMatches filter (announcedFace s layerId definition.front))
       | _ => false
-  let recurring := if face.any (·.types.contains .action) then waiting.filter fun trigger =>
+  let recurring := waiting.filter fun trigger =>
     match trigger.watch with
-    | .actionCardThroughNextTurn hero _ => hero == p
+    | .actionCardThroughNextTurn hero _ => hero == p && face.any (·.types.contains .action)
+    | .matchingCardThisTurn turn filter =>
+      turn == s.turn && trigger.controller == p && isCard &&
+        card.any (fun definition => cardFaceMatches filter (announcedFace s layerId definition.front))
     | _ => false
-    else []
   let delayed := (firing ++ recurring).map fun trigger =>
+    let effect := match trigger.watch with
+      | .matchingCardThisTurn .. => trigger.effect.bindPlayedAttack layerId
+      | _ => trigger.effect
     let auraTarget : Option (Option PlayerId × TargetSpec) := match trigger.watch with
       | .nextInstantCardThisLink _ _ (some filter) =>
         some (none, { kind := .anyAura, filter := filter })
       | _ => none
     ({ id := trigger.id, source := trigger.source
        sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
-       controller := trigger.controller, effect := trigger.effect, auraTarget := auraTarget : PendingTrigger }, false)
+       controller := trigger.controller, effect, auraTarget : PendingTrigger }, false)
   let newTriggers := playedCardTriggers s layerId p fromArsenal ++
     (variablePaymentTrigger s p layerId fromArsenal).toList ++ arenaAttackPlayTriggers s layerId p
   let attackReaction := card.any (fun definition => definition.front.hasType .attackReaction)
@@ -9471,7 +9476,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         | .boostThisTurn turn | .nextAttackActionHitThisTurn turn | .suppressNextAttackActionHitThisTurn turn
         | .attackHitThisTurn turn _
         | .heroDamagedByAttackThisTurn turn | .weaponAttackThisTurn turn | .attackMarkedHeroThisTurn turn _
-        | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _ | .nextInstantCardThisLink turn _ _
+        | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _ | .matchingCardThisTurn turn _
+        | .nextInstantCardThisLink turn _ _
         | .nextTalentFusionThisTurn turn _ | .nextHeroArcaneDamageThisTurn turn _
         | .nextArcaneDamageThisTurn turn | .goAgainThisTurn turn _ | .arenaAuraDepartureThisTurn turn _
         | .randomDiscardForRevealThisTurn turn _ | .nextBoostBanishThisTurn turn _

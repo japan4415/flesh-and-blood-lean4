@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **290 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **289 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -108,7 +108,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_017_R` | MST017 | Intimate Inducement | `todo` |
 | `MST_018_Y` | MST018 | Intimate Inducement | `todo` |
 | `MST_019_B` | MST019 | Intimate Inducement | `todo` |
-| `MST_052_B` | MST052 | Shifting Winds of the Mystic Beast | `todo` |
 | `MST_103_B` | MST103 | Bonds of Agony | `todo` |
 | `MST_105_R` | MST105 | Just a Nick | `todo` |
 | `MST_131_R` | MST131 | 10,000 Year Reunion | `todo` |
