@@ -1019,6 +1019,18 @@ def OUT_140 : CardDef :=
       body := .onAttackHitThisTurn watch (.prim (.cycleHandOnDeckBottom 1)) }]
     with status := .full }
 
+/-- Visit the Floating Dojo recovers each available card and lets its controller order the placements. -/
+def OUT_055_B : CardDef :=
+  let strike : CardFilter := { nameIn := ["Surging Strike"] }
+  let combo := WTR.comboFilter
+  let hasCard (filter : CardFilter) := Condition.zoneCountGe .controller .graveyard filter 1
+  let move (filter : CardFilter) := Effect.chooseOneL ([false, true].map fun bottom =>
+    .prim (.putGraveyardCardOnDeck .controller filter bottom false (reveal := true)))
+  let both := Effect.chooseOneL [.seqL [move strike, move combo], .seqL [move combo, move strike]]
+  { WTR.draftCard OUT_055_B_meta [] (some {
+      body := .ifThen (hasCard strike) (.ifThen (hasCard combo) both (move strike))
+        (.ifThen (hasCard combo) (move combo) .nop) }) with status := .full }
+
 /-- Give and Take offers one graveyard retrieval for each action card that defends it. -/
 def OUT_185_R : CardDef :=
   let action : CardFilter := { types := [.action] }
@@ -1110,7 +1122,7 @@ def overrides : List CardDef := [OUT_000_Y, OUT_051_B, OUT_143_B, OUT_183_R, OUT
   OUT_228_R, OUT_229_Y, OUT_230_B, OUT_231_R, OUT_232_Y, OUT_233_B,
   OUT_013_R,
   OUT_001, OUT_002, OUT_014_Y, OUT_139,
-  OUT_056_R, OUT_057_Y, OUT_058_B, OUT_074_R, OUT_075_Y, OUT_076_B,
+  OUT_055_B, OUT_056_R, OUT_057_Y, OUT_058_B, OUT_074_R, OUT_075_Y, OUT_076_B,
   OUT_018_R, OUT_019_Y, OUT_020_B, OUT_021_R, OUT_022_R, OUT_023_R, OUT_158,
   OUT_162_R, OUT_163_Y, OUT_164_B, OUT_168_R, OUT_169_Y, OUT_170_B,
   OUT_033_R, OUT_034_Y, OUT_035_B,
