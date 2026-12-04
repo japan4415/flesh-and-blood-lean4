@@ -975,13 +975,6 @@ theorem HiddenEquiv.hasRequiredAttackTarget_eq {p : PlayerId} {s1 s2 : GameState
     hasRequiredAttackTarget s1 player card modeIdx = hasRequiredAttackTarget s2 player card modeIdx := by
   simp only [hasRequiredAttackTarget, attackTargetEnabled, h.chargedThisTurn, h.combat, h.matchingActiveAttack_eq]
 
-/-- Helper: `HiddenEquiv p s1 s2` preserves `canPickCardMode`. -/
-theorem HiddenEquiv.canPickCardMode_eq {p : PlayerId} {s1 s2 : GameState}
-    (h : HiddenEquiv p s1 s2) (player : PlayerId) (layerId : ObjId) (idx : Nat) :
-    canPickCardMode s1 player layerId idx = canPickCardMode s2 player layerId idx := by
-  simp only [canPickCardMode, (h.cardDef_face layerId).1, h.hasRequiredAttackTarget_eq,
-    cardModeColorAllowed, GameState.playedOtherColorThisTurn, h.cardColorsPlayedThisTurn]
-
 private theorem HiddenEquiv.nameRestricted_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (id : ObjId) (mode : Option MeldMode := none)
     (forPlay : Bool := false) (fromHand : Bool := false) (forPitch : Bool := false)
@@ -1238,6 +1231,60 @@ private theorem HiddenEquiv.wateryGravePlayCandidates_eq {p : PlayerId} {s1 s2 :
     hface, h.characteristics_eq, h.colorsEnteredGraveyardThisTurn,
     h.faceUpGraveyardContents_eq, faceUpObjectHasKeyword]
 
+private theorem HiddenEquiv.cardPlayObjectChoices_eq {viewer : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv viewer s1 s2) (p : PlayerId) (card : CardDef) (mode : Option Nat) :
+    cardPlayObjectChoices s1 p card mode = cardPlayObjectChoices s2 p card mode := by
+  have hs : s1.zone .stack = s2.zone .stack := h.visibleZones _ rfl
+  have hliving : cardPlayLivingChoices s1 p card mode = cardPlayLivingChoices s2 p card mode := by
+    simp only [cardPlayLivingChoices, h.livingTargetChoices_eq]
+  have hmatching (filter : CardFilter) (identifier : ObjId) (announced includeTokens : Bool) :
+      matchesPublicCombatCard s1 filter identifier announced includeTokens =
+        matchesPublicCombatCard s2 filter identifier announced includeTokens := by
+    simp only [matchesPublicCombatCard, GameState.obj?, h.objects, (h.cardDef_face identifier).2,
+      h.characteristics_eq identifier, announcedFace, h.declaredCardX]
+  have hchoices : combatCardTargetCandidates s1 = combatCardTargetCandidates s2 := by
+    funext kind
+    cases kind <;> simp only [combatCardTargetCandidates, combatDefenderChoices, h.combat, hs,
+      h.visibleZones .combatChain rfl, hmatching, h.arenaContents_eq, h.characteristics_eq]
+  have hpermanentChoices (who : PlayerRef) (filter : CardFilter) :
+      permanentDestructionChoices s1 (evalPlayerRef s1 p who) filter =
+        permanentDestructionChoices s2 (evalPlayerRef s2 p who) filter := by
+    have href : evalPlayerRef s1 p who = evalPlayerRef s2 p who := by
+      cases who <;> simp only [evalPlayerRef, h.playerCount, h.active]
+    have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
+    have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+    simp only [permanentDestructionChoices, href, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+  have hgraveyard (owner : PlayerId) : s1.zone (.player owner .graveyard) = s2.zone (.player owner .graveyard) :=
+    h.visibleZones _ rfl
+  have hopposingGraves :
+      ((s1.turnOrder.filter fun owner => owner != p && s1.lifeOf owner > 0).flatMap
+        fun owner => s1.zone (.player owner .graveyard)) =
+      ((s2.turnOrder.filter fun owner => owner != p && s2.lifeOf owner > 0).flatMap
+        fun owner => s2.zone (.player owner .graveyard)) := by
+    have hlife : s1.lifeOf = s2.lifeOf := funext (fun _ => by simp only [GameState.lifeOf, h.heroLife])
+    have hzones : (fun owner => s1.zone (.player owner .graveyard)) =
+        (fun owner => s2.zone (.player owner .graveyard)) := funext hgraveyard
+    rw [h.turnOrder, hlife, hzones]
+  have hactiveCard (filter : CardFilter) :
+      matchingActiveAttackingCard? s1 filter = matchingActiveAttackingCard? s2 filter := by
+    simp only [matchingActiveAttackingCard?, h.combat, h.visibleZones .combatChain rfl, GameState.obj?,
+      h.objects, h.characteristics_eq, (show s1.objectFace? = s2.objectFace? from funext (fun id => (h.cardDef_face id).2))] <;> rfl
+  have hsingle (spec : TargetSpec) :
+      publicCardTargetChoices s1 p spec = publicCardTargetChoices s2 p spec := by
+    simp only [publicCardTargetChoices, hactiveCard, hchoices, hmatching, hs, hpermanentChoices,
+      h.destructionCandidates_eq, h.equipmentItemOrWeaponChoices_eq, h.characteristics_eq,
+      h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq,
+      hgraveyard p, hopposingGraves, h.faceUpArsenal p] <;> rfl
+  simp only [cardPlayObjectChoices, hsingle, hliving, h.livingTargetChoices_eq]
+
+/-- Helper: `HiddenEquiv p s1 s2` preserves `canPickCardMode`. -/
+theorem HiddenEquiv.canPickCardMode_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (player : PlayerId) (layerId : ObjId) (idx : Nat) :
+    canPickCardMode s1 player layerId idx = canPickCardMode s2 player layerId idx := by
+  simp only [canPickCardMode, (h.cardDef_face layerId).1, h.hasRequiredAttackTarget_eq,
+    cardModeColorAllowed, GameState.playedOtherColorThisTurn, h.cardColorsPlayedThisTurn,
+    cardModeHasObjectTargets, h.cardPlayObjectChoices_eq]
+
 /-- Play legality for the viewing player depends only on observable information. -/
 theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : HiddenEquiv p s1 s2)
     (id : ObjId) (asInstant : Bool := false) (mode : MeldMode := .left) :
@@ -1286,49 +1333,6 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
       cases who <;> simp only [evalPlayerRef, h.playerCount, h.active]
     unfold cardWeaponTargetChoices
     simp only [href, hs, h.arenaContents_eq, hobj, hface, h.characteristics_eq, h.controlsDagger_eq]
-  have hliving (card : CardDef) (choice : Option Nat) :
-      cardPlayLivingChoices s1 p card choice = cardPlayLivingChoices s2 p card choice := by
-    unfold cardPlayLivingChoices
-    simp only [h.livingTargetChoices_eq]
-  have hmatching (filter : CardFilter) (identifier : ObjId) (announced includeTokens : Bool) :
-      matchesPublicCombatCard s1 filter identifier announced includeTokens =
-        matchesPublicCombatCard s2 filter identifier announced includeTokens := by
-    simp only [matchesPublicCombatCard, GameState.obj?, h.objects, (h.cardDef_face identifier).2,
-      h.characteristics_eq identifier, announcedFace, h.declaredCardX]
-  have hchoices : combatCardTargetCandidates s1 = combatCardTargetCandidates s2 := by
-    funext kind
-    cases kind <;> simp only [combatCardTargetCandidates, combatDefenderChoices, h.combat, hs,
-      h.visibleZones .combatChain rfl, hmatching, h.arenaContents_eq, h.characteristics_eq]
-  have hpermanentChoices (who : PlayerRef) (filter : CardFilter) :
-      permanentDestructionChoices s1 (evalPlayerRef s1 p who) filter =
-        permanentDestructionChoices s2 (evalPlayerRef s2 p who) filter := by
-    have href : evalPlayerRef s1 p who = evalPlayerRef s2 p who := by
-      cases who <;> simp only [evalPlayerRef, h.playerCount, h.active]
-    have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
-    have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
-    simp only [permanentDestructionChoices, href, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
-  have hgraveyard (owner : PlayerId) : s1.zone (.player owner .graveyard) = s2.zone (.player owner .graveyard) :=
-    h.visibleZones _ rfl
-  have hopposingGraves :
-      ((s1.turnOrder.filter fun owner => owner != p && s1.lifeOf owner > 0).flatMap
-        fun owner => s1.zone (.player owner .graveyard)) =
-      ((s2.turnOrder.filter fun owner => owner != p && s2.lifeOf owner > 0).flatMap
-        fun owner => s2.zone (.player owner .graveyard)) := by
-    have hlife : s1.lifeOf = s2.lifeOf := funext (fun _ => by simp only [GameState.lifeOf, h.heroLife])
-    have hzones : (fun owner => s1.zone (.player owner .graveyard)) =
-        (fun owner => s2.zone (.player owner .graveyard)) := funext hgraveyard
-    rw [h.turnOrder, hlife, hzones]
-  have hactiveCard (filter : CardFilter) :
-      matchingActiveAttackingCard? s1 filter = matchingActiveAttackingCard? s2 filter := by
-    simp only [matchingActiveAttackingCard?, h.combat, h.visibleZones .combatChain rfl, GameState.obj?,
-      h.objects, h.characteristics_eq, (show s1.objectFace? = s2.objectFace? from funext (fun id => (h.cardDef_face id).2))] <;> rfl
-  have hobjectTarget (card : CardDef) (mode : Option Nat) :
-      cardPlayObjectChoices s1 p card mode = cardPlayObjectChoices s2 p card mode := by
-    simp only [cardPlayObjectChoices, hactiveCard, hchoices, hmatching, hliving, h.livingTargetChoices_eq,
-      hs, hpermanentChoices,
-      h.destructionCandidates_eq, h.equipmentItemOrWeaponChoices_eq, h.characteristics_eq,
-      h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq,
-      hgraveyard p, hopposingGraves, ha] <;> rfl
   have hdiscard (card : CardDef) :
       hasSingleDiscardPlayCost s1 p id card = hasSingleDiscardPlayCost s2 p id card := by
     have hface : s1.objectFace? = s2.objectFace? := funext fun candidate => (h.cardDef_face candidate).2
@@ -1388,7 +1392,8 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     GameState.tookDamage, h.heroDamageThisTurn, h.combatDamageDealersThisTurn,
     canLinkTakeDefenseReaction, h.activeAttackForbidsHandDefense_eq, h.linkCanAddNonBlockDefense_eq,
     h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
-    hweapon, hobjectTarget, hdiscard, hasHandDeckPlayCost, hh, hpermanent, harsenal,
+    hweapon, cardPlayCanTargetObjects, cardModeHasObjectTargets, h.cardPlayObjectChoices_eq, hdiscard,
+    hasHandDeckPlayCost, hh, hpermanent, harsenal,
     h.canReserveRandomBanishCost_eq, h.hasRequiredHandBanishPlayCost_eq, hcost,
     hlinkDefenders,
     hnonAttackLimit, isPlayerMarked, h.markedPlayers, hasSelectedBanishPlayCost, h.faceUpGraveyardContents_eq, h.visibleZones (.player p .soul) rfl,

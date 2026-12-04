@@ -208,6 +208,42 @@ def PEN_325_R : CardDef := { diseaseElixir PEN_325_R_meta "Inertia" with status 
 /-- Sapwood Elixir consumes Frailty. -/
 def PEN_326_R : CardDef := { diseaseElixir PEN_326_R_meta "Frailty" with status := .full }
 
+/-- Wax and Wane can strengthen either aura or both, with a search after both modes. -/
+def PEN_263_B : CardDef :=
+  let blue : TargetSpec := {
+    kind := .permanent .controller, filter := { subtypes := [.aura], color := some .blue } }
+  let ward : TargetSpec := {
+    kind := .permanent .controller, filter := { subtypes := [.aura], requiresWard := true } }
+  let counter (index : Nat) := Effect.prim (.addCounter (.slot index) .plusOnePower (.const 1))
+  let search := Effect.prim (.searchDeckToTop .controller { nameIn := ["Inner Chi"] })
+  { WTR.draftCard PEN_263_B_meta [] (some {
+      modes := [
+        { targets := [blue], body := counter 0 },
+        { targets := [ward], body := counter 0 },
+        { targets := [blue, ward], body := .seqL [counter 0, counter 1, search] }] }) with status := .full }
+
+/-- Destructive Tendencies removes all counters from the declared item and aura tokens. -/
+def PEN_328_B : CardDef :=
+  let item : TargetSpec := { kind := .anyPermanent, filter := { types := [.token], subtypes := [.item] } }
+  let aura : TargetSpec := { kind := .anyPermanent, filter := { types := [.token], subtypes := [.aura] } }
+  let clear (index : Nat) := Effect.prim (.removeAllCounters (.slot index))
+  { WTR.draftCard PEN_328_B_meta [] (some {
+      modes := [
+        { targets := [item], body := clear 0 },
+        { targets := [aura], body := clear 0 },
+        { targets := [item, aura], body := .seqL [clear 0, clear 1] }] }) with status := .full }
+
+/-- Pilfer the Tomb banishes the selected instant, yellow card, or both in order. -/
+def PEN_329_B : CardDef :=
+  let instant : TargetSpec := { kind := .cardInZone .opposingHero .graveyard, filter := { types := [.instant] } }
+  let yellow : TargetSpec := { kind := .cardInZone .opposingHero .graveyard, filter := { color := some .yellow } }
+  let banish (index : Nat) := Effect.prim (.banish (.slot index) false)
+  { WTR.draftCard PEN_329_B_meta [] (some {
+      modes := [
+        { targets := [instant], body := banish 0 },
+        { targets := [yellow], body := banish 0 },
+        { targets := [instant, yellow], body := .seqL [banish 0, banish 1] }] }) with status := .full }
+
 /-- Make Seismic Surge on entry and boost the next Guardian attack action at the next turn start. -/
 def ritesOfEarthlore (base : CardDef) (power : Int) : CardDef :=
   WTR.draftCard base [
@@ -1670,7 +1706,7 @@ def penCards : List CardDef :=
   PEN_019, PEN_036_B,
   PEN_044, PEN_045, PEN_046, PEN_047,
 
-  PEN_262_B,
+  PEN_262_B, PEN_263_B,
   PEN_092,
   PEN_022_Y,
     PEN_114_R, PEN_115_Y, PEN_116_B,
@@ -1680,7 +1716,7 @@ def penCards : List CardDef :=
   PEN_243_R, PEN_244_Y, PEN_245_B,
     PEN_026_R, PEN_027_Y, PEN_028_B, PEN_246_R, PEN_248_B,
     PEN_272_B, PEN_274_B,
-    PEN_322_B, PEN_323_B, PEN_324_R, PEN_325_R, PEN_326_R,
+    PEN_322_B, PEN_323_B, PEN_324_R, PEN_325_R, PEN_326_R, PEN_328_B, PEN_329_B,
     PEN_254_R, PEN_159_R, PEN_160_Y, PEN_161_B,
     PEN_331_R, PEN_332_Y, PEN_333_B,
     PEN_005, PEN_016, PEN_075_R, PEN_076_Y, PEN_077_B, PEN_093, PEN_110,

@@ -73,10 +73,10 @@ private def spring (attack : CardDef) : Option Bool := do
   let typed := trigger.targetChoices hits == [(none, none)]
   let selecting ← resolveSingleTrigger hits
   let .chooseModal who _ _ _ effects :: _ := selecting.pending | none
-  let selection ← effects.idxOf? (.prim (.removeAllCounters (.declared theirItem) .steam))
+  let selection ← effects.idxOf? (.prim (.removeAllCounters (.declared theirItem) (some .steam)))
   let resolved ← runActions selecting [⟨.player payer, .pickMode selection⟩]
   return typed && who == payer && effects.length == 2 &&
-    effects.contains (.prim (.removeAllCounters (.declared armor) .steam)) &&
+    effects.contains (.prim (.removeAllCounters (.declared armor) (some .steam))) &&
     steam resolved theirItem == 0 && steam resolved ourItem == 5 && steam resolved theirAura == 7
 
 #guard [EVO_150_R, EVO_151_Y, EVO_152_B].all fun source => spring source == some true

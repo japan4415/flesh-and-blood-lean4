@@ -789,7 +789,7 @@ def WTR_115 : CardDef :=
       , .triggered .onHit false (some 2) none
           { body := .prim (.addCounter .self_ .plusOnePower (.const 1)) }
       , .triggered .onStartOfEndPhase false none none
-          { body := .ifThen .sourceNotHitThisTurn (.prim (.removeAllCounters .self_ .plusOnePower)) .nop } ]
+          { body := .ifThen .sourceNotHitThisTurn (.prim (.removeAllCounters .self_ (some .plusOnePower))) .nop } ]
     with status := .full }
 
 /-- Braveforge Bracers. -/

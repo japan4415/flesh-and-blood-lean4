@@ -524,7 +524,7 @@ def MPW_041_B : CardDef := { displayOfArtistry MPW_041_B_meta 1 with status := .
 /-- Thwart removes the power counters from the card making the attack it defends. -/
 def MPW_145_Y : CardDef :=
   { WTR.draftCard MPW_145_Y_meta [.triggered .onDefend false none none {
-    body := .prim (.removeAllCounters .triggerAttackSource .plusOnePower) }] with status := .full }
+    body := .prim (.removeAllCounters .triggerAttackSource (some .plusOnePower)) }] with status := .full }
 
 /-- Below the Belt strengthens the next sword attack and threatens a Warrior's arsenal. -/
 def MPW_059_R : CardDef :=

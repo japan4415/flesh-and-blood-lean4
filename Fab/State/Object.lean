@@ -171,6 +171,22 @@ def Object.clearCounterVal (o : Object) : CounterKind → Object
   | .aim => { o with extraCounters := o.extraCounters.filter (·.1 != "aim") }
   | .named lbl => { o with extraCounters := o.extraCounters.filter (·.1 != lbl) }
 
+/-- Remove every counter, or only those of the specified kind. -/
+def Object.clearCounters (o : Object) : Option CounterKind → Object
+  | some kind => o.clearCounterVal kind
+  | none => { o with minusDefenseCounters := 0, plusPowerCounters := 0, extraCounters := [] }
+
+/-- The current counter kinds, including named counters not known to the engine. -/
+def Object.counterKinds (o : Object) : List CounterKind :=
+  let extraKind : String → CounterKind
+    | "plus-one-defense" => .plusOneDefense
+    | "minus-one-power" => .minusOnePower
+    | "energy" => .energy
+    | "steam" => .steam
+    | "aim" => .aim
+    | label => .named label
+  ([CounterKind.minusOneDefense, .plusOnePower] ++ o.extraCounters.map (extraKind ∘ Prod.fst)).eraseDups
+
 /-- Remove up to `n` counters of the specified kind. -/
 def Object.removeCounterVal (o : Object) (k : CounterKind) (n : Nat) : Object :=
   let remaining := o.counterCount k - n
@@ -203,6 +219,18 @@ theorem Object.removeCounterVal_kind (o : Object) (k : CounterKind) (n : Nat) :
 theorem Object.clearCounterVal_owner (o : Object) (k : CounterKind) :
     (o.clearCounterVal k).owner = o.owner := by
   cases k <;> rfl
+
+theorem Object.clearCounters_kind (o : Object) (k : Option CounterKind) :
+    (o.clearCounters k).kind = o.kind := by
+  cases k with
+  | none => rfl
+  | some kind => exact o.clearCounterVal_kind kind
+
+theorem Object.clearCounters_owner (o : Object) (k : Option CounterKind) :
+    (o.clearCounters k).owner = o.owner := by
+  cases k with
+  | none => rfl
+  | some kind => exact o.clearCounterVal_owner kind
 
 /-- Removing counters preserves ownership. -/
 theorem Object.removeCounterVal_owner (o : Object) (k : CounterKind) (n : Nat) :

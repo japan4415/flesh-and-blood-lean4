@@ -447,11 +447,6 @@ def cardModeColorAllowed (s : GameState) (p : PlayerId) (id : ObjId) (card : Car
   let condition := card.front.playEffect.bind (fun definition => definition.modes[idx]?.bind (·.otherPlayedColor))
   condition.all fun (color, required) => s.playedOtherColorThisTurn p color id == required
 
-/-- A printed play mode is available when its declaration condition and required attack target are legal. -/
-def canPickCardMode (s : GameState) (p : PlayerId) (layerId : ObjId) (idx : Nat) : Bool :=
-  (s.cardDefOf? layerId).all fun card =>
-    cardModeColorAllowed s p layerId card idx && hasRequiredAttackTarget s p card (some idx)
-
 /-- At least one printed mode must have its required attack target before the card can be played. -/
 def attackReactionCanTarget (s : GameState) (p : PlayerId) (card : CardDef) : Bool :=
   let modeCount := (card.front.playEffect.map (·.modes.length)).getD 0
@@ -703,18 +698,8 @@ def isPublicCardTarget : TargetKind → Bool
   | .permanent _ | .anyPermanent | .opposingPermanent | .anyAura | .aura .controller | .equipmentItemOrWeapon => true
   | _ => false
 
-/-- Options for a card's single targeted public object (CR 5.1.4a). -/
-def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
-    (modeIdx : Option Nat) : Option (List ObjId) := do
-  let targets := cardPlayTargets card modeIdx
-  if let some (first, second) := pairedLivingTargetSpecs targets then
-    let later := livingTargetChoices s p second
-    return (livingTargetChoices s p first).filter fun id =>
-      later.any (fun other => !second.distinctFromEarlier || other != id)
-  let spec ← match targets with
-    | [spec] => some spec
-    | [spec@{ kind := .anyEquipment, .. }, { kind := .hero, .. }] => some spec
-    | _ => none
+/-- Options for a single declared public object. -/
+def publicCardTargetChoices (s : GameState) (p : PlayerId) (spec : TargetSpec) : Option (List ObjId) :=
   if spec.minCount != 1 || spec.maxCount != some 1 then none
   else if spec.kind == .activeAttackingCard then
     some (matchingActiveAttackingCard? s spec.filter).toList
@@ -727,7 +712,7 @@ def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
     some ((others.flatMap fun owner => s.zone (.player owner .graveyard)).filter
       (matchesPublicCombatCard s spec.filter ·))
   else if spec.kind == .cardInZone .controller .arsenal then
-    some ((s.zone (.player p .arsenal)).filter (matchesPublicCombatCard s spec.filter ·))
+    some ((s.faceUpArsenalContents p).filter (matchesPublicCombatCard s spec.filter ·))
   else if spec.kind == .anyPermanent || spec.kind == .opposingPermanent then
     some ((destructionCandidates s spec.filter).filter fun id =>
       (s.characteristics id).any (fun chars =>
@@ -745,8 +730,50 @@ def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
   else if let some candidates := combatCardTargetCandidates s spec.kind then
     let includeTokens := spec.kind == .stackCard || spec.kind == .anyAura
     some ((candidates.filter fun id => matchesPublicCombatCard s spec.filter id includeTokens).eraseDups)
-  else
-    cardPlayLivingChoices s p card modeIdx
+  else none
+
+/-- Two required public objects declared in printed order. -/
+def pairedPublicTargetSpecs (targets : List TargetSpec) : Option (TargetSpec × TargetSpec) := do
+  let [first, second] := targets | none
+  if isPublicCardTarget first.kind && isPublicCardTarget second.kind &&
+      first.minCount == 1 && second.minCount == 1 && first.maxCount == some 1 && second.maxCount == some 1 then
+    some (first, second)
+  else none
+
+/-- Options for the next public object target in a play declaration. -/
+def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
+    (modeIdx : Option Nat) : Option (List ObjId) := do
+  let targets := cardPlayTargets card modeIdx
+  if let some (first, second) := pairedLivingTargetSpecs targets then
+    let later := livingTargetChoices s p second
+    return (livingTargetChoices s p first).filter fun id =>
+      later.any (fun other => !second.distinctFromEarlier || other != id)
+  if let some (first, second) := pairedPublicTargetSpecs targets then
+    let earlier ← publicCardTargetChoices s p first
+    let later ← publicCardTargetChoices s p second
+    return earlier.filter fun id => later.any (fun other => !second.distinctFromEarlier || other != id)
+  let spec ← match targets with
+    | [spec] => some spec
+    | [spec@{ kind := .anyEquipment, .. }, { kind := .hero, .. }] => some spec
+    | _ => none
+  (publicCardTargetChoices s p spec).orElse fun _ => cardPlayLivingChoices s p card modeIdx
+
+/-- A printed mode must allow a legal declaration of its public object targets. -/
+def cardModeHasObjectTargets (s : GameState) (p : PlayerId) (card : CardDef) (index : Nat) : Bool :=
+  (cardPlayObjectChoices s p card (some index)).all (!·.isEmpty)
+
+/-- A printed play mode is available when its declaration condition and required attack target are legal. -/
+def canPickCardMode (s : GameState) (p : PlayerId) (layerId : ObjId) (idx : Nat) : Bool :=
+  (s.cardDefOf? layerId).all fun card =>
+    cardModeColorAllowed s p layerId card idx && hasRequiredAttackTarget s p card (some idx) &&
+      cardModeHasObjectTargets s p card idx
+
+/-- A modal card requires at least one available set of object targets before announcement. -/
+def cardPlayCanTargetObjects (s : GameState) (p : PlayerId) (card : CardDef) : Bool :=
+  let modes := (card.front.playEffect.map (·.modes.length)).getD 0
+  if modes == 0 then (cardPlayObjectChoices s p card none).all (!·.isEmpty)
+  else (List.range modes).any (cardModeHasObjectTargets s p card)
+
 
 /-- A mandatory cost that discards one selected card as part of playing a card (CR 5.1.9). -/
 def singleDiscardPlayCost? (card : CardDef) : Option CardFilter :=
@@ -924,7 +951,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
           !attackReactionCanTarget s p c ||
           !arrowAllowed || (arsenalRequired && !fromArsenal) || restrictedPower || restrictedCost ||
           prohibitedDefenseReaction || restrictedResponse || restrictedActionCards || restrictedSupertype ||
-          (cardPlayObjectChoices s p c none).any List.isEmpty ||
+          !cardPlayCanTargetObjects s p c ||
           (cardWeaponTargetChoices s p c).any List.isEmpty ||
           (asInstant && !hasTimingPermission) then
         false
@@ -1743,45 +1770,59 @@ end
 def bindLivingCardTarget (target : Option ObjId) (hero : Option PlayerId) : Effect → Option Effect :=
   bindLivingCardTargets [(target, hero)]
 
+/-- Bind one declared target. A missing indexed target suppresses this instruction. -/
+def bindPublicCardRef (targets : List (Option ObjId)) (index : Nat) (instruction : ObjRef → Effect) : Effect :=
+  match targets[index]? with
+  | some (some id) => instruction (.declared id)
+  | some none => .nop
+  | none => instruction (.slot index)
+
 mutual
 
-/-- Bind the chosen public card, skipping effects that depend on an invalid target (CR 1.8.9, 5.3.4b). -/
-def bindCombatCardTarget (target : Option ObjId) (attack : Bool) : Effect → Effect
-  | .grant (.obj (.slot 0)) modifier duration =>
-    (target.map fun id => Effect.grant (if attack then .paidAttack id else .obj (.declared id))
-      modifier duration).getD .nop
-  | .prim (.moveCard (.slot 0) zone position faceDown) =>
-    (target.map fun id => Effect.prim (.moveCard (.declared id) zone position faceDown)).getD .nop
-  | .prim (.banish (.slot 0) faceDown) =>
-    (target.map fun id => Effect.prim (.banish (.declared id) faceDown)).getD .nop
-  | .prim (.banishCardToPlay (.slot 0) duration rebanish suppressed) =>
-    (target.map fun id => Effect.prim (.banishCardToPlay (.declared id) duration rebanish suppressed)).getD .nop
-  | .prim (.destroy (.slot 0)) =>
-    (target.map fun id => Effect.prim (.destroy (.declared id))).getD .nop
-  | .prim (.transform (.targetedToken filter card (.slot 0) power)) =>
-    (target.map fun id => Effect.prim (.transform (.targetedToken filter card (.declared id) power))).getD .nop
-  | .prim (.transform (.invocation filter (.slot 0))) =>
-    (target.map fun id => Effect.prim (.transform (.invocation filter (.declared id)))).getD .nop
-  | .prim (.transform (.awaken (.slot 0))) =>
-    (target.map fun id => Effect.prim (.transform (.awaken (.declared id)))).getD .nop
-  | .prim (.clearCountersWithReward (.slot 0) kind reward) =>
-    (target.map fun id => Effect.prim (.clearCountersWithReward (.declared id) kind reward)).getD .nop
-  | .prim (.removeWeaponCounter (.slot 0) kind reward optional follow) =>
-    (target.map fun id => Effect.prim (.removeWeaponCounter (.declared id) kind reward optional follow)).getD .nop
-  | .prim (.addCounter (.slot 0) counter amount) =>
-    (target.map fun id => Effect.prim (.addCounter (.declared id) counter amount)).getD .nop
-  | .seq body => .seq (bindCombatCardTargetList target attack body)
+/-- Bind the chosen public cards, skipping effects that depend on an invalid target (CR 1.8.9, 5.3.4b). -/
+def bindCombatCardTargets (targets : List (Option ObjId)) (attack : Bool) : Effect → Effect
+  | .grant (.obj (.slot index)) modifier duration =>
+    bindPublicCardRef targets index fun ref =>
+      let target := match ref with | .declared id => if attack then .paidAttack id else .obj ref | _ => .obj ref
+      .grant target modifier duration
+  | .prim (.moveCard (.slot index) zone position faceDown) =>
+    bindPublicCardRef targets index fun ref => .prim (.moveCard ref zone position faceDown)
+  | .prim (.banish (.slot index) faceDown) =>
+    bindPublicCardRef targets index fun ref => .prim (.banish ref faceDown)
+  | .prim (.banishCardToPlay (.slot index) duration rebanish suppressed) =>
+    bindPublicCardRef targets index fun ref => .prim (.banishCardToPlay ref duration rebanish suppressed)
+  | .prim (.destroy (.slot index)) =>
+    bindPublicCardRef targets index fun ref => .prim (.destroy ref)
+  | .prim (.transform (.targetedToken filter card (.slot index) power)) =>
+    bindPublicCardRef targets index fun ref => .prim (.transform (.targetedToken filter card ref power))
+  | .prim (.transform (.invocation filter (.slot index))) =>
+    bindPublicCardRef targets index fun ref => .prim (.transform (.invocation filter ref))
+  | .prim (.transform (.awaken (.slot index))) =>
+    bindPublicCardRef targets index fun ref => .prim (.transform (.awaken ref))
+  | .prim (.clearCountersWithReward (.slot index) kind reward) =>
+    bindPublicCardRef targets index fun ref => .prim (.clearCountersWithReward ref kind reward)
+  | .prim (.removeAllCounters (.slot index) kind) =>
+    bindPublicCardRef targets index fun ref => .prim (.removeAllCounters ref kind)
+  | .prim (.removeWeaponCounter (.slot index) kind reward optional follow) =>
+    bindPublicCardRef targets index fun ref => .prim (.removeWeaponCounter ref kind reward optional follow)
+  | .prim (.addCounter (.slot index) counter amount) =>
+    bindPublicCardRef targets index fun ref => .prim (.addCounter ref counter amount)
+  | .seq body => .seq (bindCombatCardTargetList targets attack body)
   | .ifThen condition result otherwise =>
-    .ifThen condition (bindCombatCardTarget target attack result) (bindCombatCardTarget target attack otherwise)
+    .ifThen condition (bindCombatCardTargets targets attack result) (bindCombatCardTargets targets attack otherwise)
   | other => other
 
-/-- Bind the chosen card to each modifier in the effect sequence. -/
-def bindCombatCardTargetList (target : Option ObjId) (attack : Bool) : EffectList → EffectList
+/-- Bind the chosen cards to each modifier in the effect sequence. -/
+def bindCombatCardTargetList (targets : List (Option ObjId)) (attack : Bool) : EffectList → EffectList
   | .nil => .nil
   | .cons effect rest =>
-    .cons (bindCombatCardTarget target attack effect) (bindCombatCardTargetList target attack rest)
+    .cons (bindCombatCardTargets targets attack effect) (bindCombatCardTargetList targets attack rest)
 
 end
+
+/-- Bind a play or trigger with a single public object target. -/
+def bindCombatCardTarget (target : Option ObjId) (attack : Bool) : Effect → Effect :=
+  bindCombatCardTargets [target] attack
 
 /-- Bind one separately declared living target using its live legality at resolution. -/
 def playLivingTargetBinding (s : GameState) (info : LayerInfo) (spec : TargetSpec) (index : Nat) :
@@ -1822,6 +1863,11 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
         let (target, hero) := playLivingTargetBinding s info spec (if info.meldRightResolved then 1 else 0)
         if target.isSome then (bindLivingCardTarget target hero effect).getD .nop else .nop
       | _ => .nop
+    else if let some (first, second) := pairedPublicTargetSpecs targets then
+      let validate (spec : TargetSpec) (target : Option ObjId) :=
+        target.filter ((publicCardTargetChoices s info.controller spec).getD []).contains
+      bindCombatCardTargets [validate first info.playObjectTarget, validate second info.secondPlayObjectTarget]
+        (first.kind == .attackOnChainOrQueue || second.kind == .attackOnChainOrQueue) effect
     else if let some target := info.playObjectTarget then
       let valid := (cardPlayObjectChoices s info.controller card info.modeIdx).any (·.contains target)
       let targetsAttack := targets.any (·.kind == .attackOnChainOrQueue)
@@ -5099,6 +5145,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       attackTarget := (s.layerMeta.get? layerId.n).bind (·.attackTarget)
       weaponTarget := (s.layerMeta.get? layerId.n).bind (·.weaponTarget)
       playObjectTarget := (s.layerMeta.get? layerId.n).bind (·.playObjectTarget)
+      secondPlayObjectTarget := (s.layerMeta.get? layerId.n).bind (·.secondPlayObjectTarget)
       playGraveyardTargets := ((s.layerMeta.get? layerId.n).map (·.playGraveyardTargets)).getD []
       playLivingTargets := ((s.layerMeta.get? layerId.n).map (·.playLivingTargets)).getD []
       runeGated := (s.layerMeta.get? layerId.n).any (·.runeGated)
@@ -7580,16 +7627,18 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let info := s.layerMeta.getD layerId.n { controller := p }
       let card := s.cardDefOf? layerId
       let targets := (card.map (cardPlayTargets · modeIdx)).getD []
-      let event := match targets with
-        | [{ kind := .attackOnChainOrQueue, .. }] => Event.targetedAttack layerId id
-        | [{ kind := .cardDefendingAttack _, .. }] => Event.targetedDefendingCard layerId id
-        | [{ kind := .combatCard, .. }] | [{ kind := .attackingOrDefendingCard, .. }] =>
-          Event.targetedCombatCard layerId id
-        | [{ kind := .cardInZone .controller .graveyard, .. }]
-        | [{ kind := .cardInZone .opposingHero .graveyard, .. }] => Event.targetedGraveyardCard layerId id
-        | [{ kind := .cardInZone .controller .arsenal, .. }] => Event.targetedArsenalCard layerId id
-        | { kind := .anyEquipment, .. } :: _ => Event.targetedEquipment layerId id
-        | { kind := .permanent _, .. } :: _ => Event.targetedPermanent layerId id
+      let publicPair := pairedPublicTargetSpecs targets
+      let spec := if publicPair.isSome && info.playObjectTarget.isSome then targets[1]? else targets.head?
+      let event := match spec.map (·.kind) with
+        | some .attackOnChainOrQueue => Event.targetedAttack layerId id
+        | some (.cardDefendingAttack _) => Event.targetedDefendingCard layerId id
+        | some .combatCard | some .attackingOrDefendingCard => Event.targetedCombatCard layerId id
+        | some (.cardInZone .controller .graveyard)
+        | some (.cardInZone .opposingHero .graveyard) => Event.targetedGraveyardCard layerId id
+        | some (.cardInZone .controller .arsenal) => Event.targetedArsenalCard layerId id
+        | some .anyEquipment => Event.targetedEquipment layerId id
+        | some (.permanent _) | some .anyPermanent | some .opposingPermanent
+        | some (.aura .controller) => Event.targetedPermanent layerId id
         | _ => Event.targetedLivingCard layerId id
       let discount := (card.bind (·.front.playEffect)).bind (·.resourceDiscountForObjectTarget)
       let payment := match discount with
@@ -7603,8 +7652,14 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         else if let some (_, second) := pair.filter (fun _ => info.playLivingTargets.isEmpty) then
           let later := (livingTargetChoices s p second).filter (fun other => !second.distinctFromEarlier || other != id)
           .choosePlayObject p layerId fromArsenal modeIdx payment later
+        else if let some (_, second) := publicPair.filter (fun _ => info.playObjectTarget.isNone) then
+          let later := (publicCardTargetChoices s p second).getD [] |>.filter
+            (fun other => !second.distinctFromEarlier || other != id)
+          .choosePlayObject p layerId fromArsenal modeIdx payment later
         else cardPaymentFrame s p layerId fromArsenal modeIdx payment
       let selected := if pair.isSome then { info with playLivingTargets := info.playLivingTargets ++ [id] }
+        else if publicPair.isSome && info.playObjectTarget.isSome then
+          { info with secondPlayObjectTarget := some id }
         else { info with playObjectTarget := some id }
       some ({ s with
         layerMeta := s.layerMeta.insert layerId.n selected
