@@ -1423,7 +1423,8 @@ private theorem HiddenEquiv.frozenCardChoices_eq {p : PlayerId} {s1 s2 : GameSta
   have harsenal : s1.frozenArsenalCards = s2.frozenArsenalCards := by
     funext player
     simp only [GameState.frozenArsenalCards, h.arsenalSlots, h.isFrozen_eq, h.arsenalCardFreezeSources_eq]
-  simp only [GameState.frozenCardChoices, h.playerCount, h.arenaContents_eq, h.isFrozen_eq,
+  have hfrozen : s1.isFrozen = s2.isFrozen := funext h.isFrozen_eq
+  simp only [GameState.frozenCardChoices, h.playerCount, h.arenaContents_eq, hfrozen,
     GameState.obj?, h.objects, harsenal]
 
 private theorem HiddenEquiv.drawRevealSearchProhibited_eq {p : PlayerId} {s1 s2 : GameState}
