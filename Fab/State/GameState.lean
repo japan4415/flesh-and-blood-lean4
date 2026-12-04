@@ -479,6 +479,10 @@ structure BoardSnapshot where
   tokensLeftArenaThisTurn : List (ObjId × String) := []
   /-- One entry for each clash a hero has won during this turn. -/
   clashesWonThisTurn : List PlayerId := []
+  /-- Heroes who would have failed to win a clash this turn, including a replaced result. -/
+  failedClashThisTurn : List PlayerId := []
+  /-- Heroes who created a Gold token from an effect they control this turn. -/
+  ownEffectGoldThisTurn : List PlayerId := []
   /-- Heroes who intimidated another hero in this turn (CR 8.5.10a). -/
   intimidatedOpponentsThisTurn : List PlayerId := []
   /-- Public faces as pitched, retained even if the pitched cards leave that zone. -/
@@ -721,6 +725,10 @@ structure GameState where
   tokensLeftArenaThisTurn : List (ObjId × String) := []
   /-- One entry for each clash a hero has won during this turn. -/
   clashesWonThisTurn : List PlayerId := []
+  /-- Heroes who would have failed to win a clash this turn, including a replaced result. -/
+  failedClashThisTurn : List PlayerId := []
+  /-- Heroes who created a Gold token from an effect they control this turn. -/
+  ownEffectGoldThisTurn : List PlayerId := []
   /-- Heroes who intimidated another hero in this turn (CR 8.5.10a). -/
   intimidatedOpponentsThisTurn : List PlayerId := []
   /-- Public faces as pitched, retained even if the pitched cards leave that zone. -/
@@ -1471,6 +1479,8 @@ def snapshot (s : GameState) : BoardSnapshot :=
     illusionistAttackDestroyedByPhantasmThisTurn := s.illusionistAttackDestroyedByPhantasmThisTurn
     tokensLeftArenaThisTurn := s.tokensLeftArenaThisTurn
     clashesWonThisTurn := s.clashesWonThisTurn
+    failedClashThisTurn := s.failedClashThisTurn
+    ownEffectGoldThisTurn := s.ownEffectGoldThisTurn
     intimidatedOpponentsThisTurn := s.intimidatedOpponentsThisTurn
     pitchedCardFacesThisTurn := s.pitchedCardFacesThisTurn
     beatenChestThisTurn := s.beatenChestThisTurn
@@ -1585,6 +1595,8 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     illusionistAttackDestroyedByPhantasmThisTurn := snap.illusionistAttackDestroyedByPhantasmThisTurn
     tokensLeftArenaThisTurn := snap.tokensLeftArenaThisTurn
     clashesWonThisTurn := snap.clashesWonThisTurn
+    failedClashThisTurn := snap.failedClashThisTurn
+    ownEffectGoldThisTurn := snap.ownEffectGoldThisTurn
     intimidatedOpponentsThisTurn := snap.intimidatedOpponentsThisTurn
     pitchedCardFacesThisTurn := snap.pitchedCardFacesThisTurn
     beatenChestThisTurn := snap.beatenChestThisTurn

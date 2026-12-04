@@ -383,6 +383,10 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   tokensLeftArenaThisTurn : s1.tokensLeftArenaThisTurn = s2.tokensLeftArenaThisTurn
   /-- Both states agree on public clash outcomes this turn. -/
   clashesWonThisTurn : s1.clashesWonThisTurn = s2.clashesWonThisTurn
+  /-- Both states agree on heroes whose clash-loss replacement has already been available. -/
+  failedClashThisTurn : s1.failedClashThisTurn = s2.failedClashThisTurn
+  /-- Both states agree on Gold creation from a hero's own effects. -/
+  ownEffectGoldThisTurn : s1.ownEffectGoldThisTurn = s2.ownEffectGoldThisTurn
   /-- Both states agree on the shared macro and its visible counters. -/
   treasureIsland : s1.treasureIsland = s2.treasureIsland
   /-- Same public history of non-attack action plays this turn. -/
@@ -2313,6 +2317,8 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       dieResultsThisTurn := rfl,
       objectsCreatedThisTurn := rfl, tokensControlledThisTurn := rfl, tokensLeftArenaThisTurn := rfl,
       clashesWonThisTurn := rfl,
+      failedClashThisTurn := rfl,
+      ownEffectGoldThisTurn := rfl,
       treasureIsland := rfl, playedFromBanishmentThisTurn := rfl,
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl, cardNamesPlayedThisTurn := rfl,
       nonAttackActionSupertypesThisTurn := rfl,
@@ -2447,6 +2453,8 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       dieResultsThisTurn := rfl,
       objectsCreatedThisTurn := rfl, tokensControlledThisTurn := rfl, tokensLeftArenaThisTurn := rfl,
       clashesWonThisTurn := rfl,
+      failedClashThisTurn := rfl,
+      ownEffectGoldThisTurn := rfl,
       treasureIsland := rfl, playedFromBanishmentThisTurn := rfl,
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl, cardNamesPlayedThisTurn := rfl,
       nonAttackActionSupertypesThisTurn := rfl,

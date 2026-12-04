@@ -179,8 +179,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .createTokenForChosenOpponent _ | .equipWeaponTokens _ _ => true
   | .chooseOpposingTokens tokens _ => !tokens.isEmpty
   | .chooseOpposingTokensStep _ _ _ _ | .selectCure _ _ | .finishCure _ _ _ => false
-  | .clash _ (.winBoth _ _) _ => false
-  | .clash opposing _ _ => opposing.wfBool numSlots
+  | .clash _ (.winBoth _ _) _ _ => false
+  | .clash opposing _ _ alreadyRevealed => !alreadyRevealed && opposing.wfBool numSlots
   | .draw p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .finishDraw _ => false
   | .untapHero p => p.wfBool numSlots
@@ -582,7 +582,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .nextWagerPower amount _ _ | .wagerTokenBonus amount => decide (0 < amount)
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _
   | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .playArsenalAsInstantOffTurn _ => true
-  | .weaponZoneCapacity _ | .ownedCardPowerOutsideCombat _ _ | .enterArenaInsteadOfSoul
+  | .weaponZoneCapacity _ | .ownedCardPowerOutsideCombat _ _ | .enterArenaInsteadOfSoul | .goldToRepeatFirstFailedClash
   | .forbidDefenseReactionsFrom _ | .nextPlayedCardSupertype _ | .playedCardEntryCounter _
   | .onlyDefendIfAttackerDrew => true
   | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .forbidDefendingSubtype _ | .forbidDefendingTypes _ | .forbidMatchingDefender _ | .forbidDefendersNamedInBanishment | .onlyDefendAttackBasePowerAtMost _

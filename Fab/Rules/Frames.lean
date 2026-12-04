@@ -4116,6 +4116,14 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       let ordinal := history.count player + 1
       (player :: history, triggers ++ installedCardTriggers s player (· == .onCranked ordinal))
     | _ => (history, triggers)) (s.crankEventsThisTurn, [])
+  let goldProgress := events.foldl (fun (history, triggers) event =>
+    match event with
+    | .tokenCreated creator recipient token =>
+      if s.phase != .setup && creator == recipient && source.any (fun effect => effect.1 == recipient) &&
+          !history.contains recipient && (s.cards.find? token).any (·.front.name == "Gold") then
+        (recipient :: history, triggers ++ installedCardTriggers s recipient (· == .onFirstGoldFromOwnEffect))
+      else (history, triggers)
+    | _ => (history, triggers)) (s.ownEffectGoldThisTurn, [])
   let prior := before.getD s
   let itemDestructions := itemDestructionControllers prior events s.itemsDestroyedThisTurn
   let adjustedCombat := combatWithDepartingAttackLki prior s events
@@ -4169,7 +4177,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
   let observed := { observed with delayedTriggers := flicks.1 }
   let delayedHits := if suppressed then [] else flicks.2
   let queued := queueCardTriggers (queueContractCompletions observed completions)
-    (deaths ++ copied ++ reveals ++ draws ++ crankProgress.2 ++ firstDamage ++ arcane.2 ++ delayedHits ++
+    (deaths ++ copied ++ reveals ++ draws ++ crankProgress.2 ++ goldProgress.2 ++ firstDamage ++ arcane.2 ++ delayedHits ++
       delayedAuraDepartureTriggers prior s events ++ (events.flatMap fun event =>
     let standard := match event with
     | .discarded p id => discardEventTriggers observed p id (events.contains (.discardedAtRandom p id))
@@ -4312,6 +4320,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     itemsDestroyedThisTurn := itemDestructions
     destroyedCardsThisTurn := observed.destroyedCardsThisTurn
     clashesWonThisTurn := observed.clashesWonThisTurn
+    ownEffectGoldThisTurn := goldProgress.1
     tokensLeftArenaThisTurn := observed.tokensLeftArenaThisTurn
     discardedSixPowerThisTurn := history
     destroyedDiseaseNamesThisTurn := names
@@ -5114,8 +5123,8 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         let effect := Effect.prim (.equipmentOperation (.destroyEvoMaterial
           (.gainLowCostItem (.seated attack.attacker) target) material))
         ({ trigger with effect, itemTarget := some attack.attacker }, once)
-      | .prim (.clash .attackingHero award mayBottom), some attack =>
-        ({ trigger with effect := .prim (.clash (.seated attack.attacker) award mayBottom) }, once)
+      | .prim (.clash .attackingHero award mayBottom alreadyRevealed), some attack =>
+        ({ trigger with effect := .prim (.clash (.seated attack.attacker) award mayBottom alreadyRevealed) }, once)
       | .prim (.addCounterToControlledPermanent filter kind amount stack optional .attackingHero every maximum), some attack =>
         ({ trigger with effect := .prim (.addCounterToControlledPermanent filter kind amount stack optional
             (.seated attack.attacker) every maximum) }, once)
@@ -9815,6 +9824,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       illusionistAttackDestroyedByPhantasmThisTurn := []
       tokensLeftArenaThisTurn := []
       clashesWonThisTurn := []
+      failedClashThisTurn := []
+      ownEffectGoldThisTurn := []
       intimidatedOpponentsThisTurn := []
       pitchedCardFacesThisTurn := []
       beatenChestThisTurn := []
