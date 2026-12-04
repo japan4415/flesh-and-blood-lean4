@@ -3275,6 +3275,10 @@ structure EffectDef where
   variableControlledTargets : Option CardFilter := none
   /-- Additional non-asset or optional costs declared at play time. -/
   extraCosts : List ExtraCostSpec := []
+  /-- Let the payer order the cards selected at random for this additional cost. -/
+  orderRandomBanishCost : Bool := false
+  /-- Once per payment, allow one of its banished cards to be played this turn if enough matched. -/
+  playOnePaidBanishment : Option (CardFilter × Nat) := none
   /-- May put a hand card on top of the deck instead of paying this card's base resource cost (CR 5.4.4b). -/
   handCardInsteadOfResources : Bool := false
   /-- May discard one matching card from hand instead of the base resource cost (CR 5.4.4b). -/

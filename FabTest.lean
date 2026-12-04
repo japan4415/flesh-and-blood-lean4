@@ -776,3 +776,4 @@ import FabTest.TenThousandYearReunion
 import FabTest.MurkyWater
 import FabTest.Supercell
 import FabTest.VisitGoldenAnvil
+import FabTest.ShadowrealmHorror
