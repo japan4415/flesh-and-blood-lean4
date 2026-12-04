@@ -4125,7 +4125,7 @@ def clashResolution (s : GameState) (ctrl opposing : PlayerId) (src : ObjId) (aw
       let otherHero := fun player => if player == ctrl then opposing else ctrl
       let continuation := winner.toList.flatMap fun player =>
         let (resolver, effects) : PlayerId × List Effect := match award with
-          | .winnerToken token => (ctrl, [.prim (.createToken (.seated player) token 1)])
+          | .winnerToken token => (player, [.prim (.createToken .controller token 1)])
           | .loserDiscards => (player, [.prim (.discardChoice (.seated (otherHero player)) .any (.const 1))])
           | .destroyLosersAura =>
             (player, [.destroyPermanentChoice .controller { subtypes := [.aura] } false .nop .nop
@@ -4153,7 +4153,7 @@ def clashResolution (s : GameState) (ctrl opposing : PlayerId) (src : ObjId) (aw
               else [.prim (.addCounter .self_ .minusOnePower (.const 1))])
           | .repeatAfterBottom _ => (ctrl, [])
           | .winBoth earlier rewards =>
-            (ctrl, if earlier == some player then rewards.map (fun token => .prim (.createToken (.seated player) token 1))
+            (player, if earlier == some player then rewards.map (fun token => .prim (.createToken .controller token 1))
               else [])
         if effects.isEmpty then [] else [Frame.run resolver src false [] effects]
       let winningCard := winner.bind fun player =>
