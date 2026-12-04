@@ -3074,6 +3074,8 @@ inductive ContinuousMod where
   | forbidDefendersNamedInBanishment
   /-- This card can defend only an attack with no more than this base power. -/
   | onlyDefendAttackBasePowerAtMost (maximum : Int)
+  /-- This card can defend only if the attacking player destroyed a matching permanent this turn. -/
+  | onlyDefendIfAttackerDestroyed (filter : CardFilter)
   /-- Controlled attack action cards at or below this power cannot be defended from hand. -/
   | forbidHandDefenseAtPowerAtMost (maximum : Nat)
   /-- Meta-static permission to include cards with any hero's Specialization. -/

@@ -1011,10 +1011,14 @@ def linkAllowsDefender (s : GameState) (link : ChainLink) (id : ObjId) : Bool :=
   let countLinks (_ : Unit) := ((s.combat.map (·.links)).getD []).countP fun current =>
     let source := current.attackSource.or current.attack
     ((source.bind s.characteristics).map (·.controller)).getD current.attackLki.controller == link.attacker
+  let attacker := (((link.attackSource.or link.attack).bind s.characteristics).map (·.controller)).getD link.attacker
   let defenderAllows :=
     if defender.any (·.abilitiesLost) then true else
     (s.objectFace? id).all fun face => face.abilities.all fun
       | .static_ none .self_ (.onlyDefendAttackBasePowerAtMost maximum) => decide (linkBasePower s link ≤ maximum)
+      | .static_ none .self_ (.onlyDefendIfAttackerDestroyed filter) =>
+        s.destroyedCardsByPlayerThisTurn.any fun (player, face) =>
+          player == attacker && cardFaceMatches filter face
       | _ => true
   defenderAllows && !sourceTypes.any (fun types => defender.any (fun chars => chars.types.any types.contains)) &&
   abilities.all fun

@@ -476,6 +476,20 @@ def HVY_054 : CardDef :=
 def higherLifeDefense (base : CardDef) : CardDef :=
   WTR.draftCard base [.static_ none .self_ (.defineDefense .opposingHigherLife)]
 
+/-- Equipment that can defend only after the attacker has destroyed the named token. -/
+def adversityEquipment (base : CardDef) (name : String) : CardDef :=
+  let choices : CardFilter := { types := [.token], nameIn := [name] }
+  WTR.draftCard base [.static_ none .self_ (.onlyDefendIfAttackerDestroyed choices)]
+
+/-- Confront Adversity requires a destroyed Vigor. -/
+def HVY_199 : CardDef := { adversityEquipment HVY_199_meta "Vigor" with status := .full }
+
+/-- Embrace Adversity requires a destroyed Might. -/
+def HVY_200 : CardDef := { adversityEquipment HVY_200_meta "Might" with status := .full }
+
+/-- Overcome Adversity requires a destroyed Agility. -/
+def HVY_201 : CardDef := { adversityEquipment HVY_201_meta "Agility" with status := .full }
+
 /-- Headliner Helm. -/
 def HVY_202 : CardDef := { higherLifeDefense HVY_202_meta with status := .full }
 
@@ -1193,7 +1207,7 @@ def overrides : List CardDef := [
   HVY_238_Y, HVY_092, HVY_093,
   HVY_011, HVY_056, HVY_100,
   HVY_020_R, HVY_022_B,
-  HVY_202, HVY_203, HVY_204, HVY_205, HVY_206,
+  HVY_199, HVY_200, HVY_201, HVY_202, HVY_203, HVY_204, HVY_205, HVY_206,
   HVY_008, HVY_054,
   HVY_210_R, HVY_211_Y,
   HVY_181_R,
