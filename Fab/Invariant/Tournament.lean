@@ -2183,7 +2183,8 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
   · -- defendPick defendDone
     split at h
     · dsimp only at h
-      simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact ⟨rfl, rfl, rfl⟩
+      split at h <;>
+        (simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact ⟨rfl, rfl, rfl⟩)
     · cases h
   · -- chooseAttackRecipient
     split at h

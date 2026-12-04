@@ -301,6 +301,19 @@ def TCC_028 : CardDef :=
       .static_ (some (.zoneCountGe .controller .pitch { nameIn := ["Chivalry"] } 1)) .self_ (.addPower (.const 1)) ]
     with status := .full }
 
+/-- Brevant waives Chivalry's copy limit and rewards each protection of another hero. -/
+def TCC_027 : CardDef :=
+  { WTR.draftCard TCC_027_meta [
+      .static_ none .self_ (.allowAdditionalDeckCopies "Chivalry"),
+      .triggered .onProtectAnotherHero false none none { body := .prim (.createToken .controller TCC_105.id 1) } ]
+    with status := .full }
+
+/-- Bastion of Duty can Protect another hero and has Temper. -/
+def TCC_029 : CardDef := { TCC_029_meta with status := .full }
+
+/-- Chivalry can defend another hero using Protect. -/
+def TCC_048_B : CardDef := { TCC_048_B_meta with status := .full }
+
 /-- Blood Scent can be spent after its controller attacked with a Crouching Tiger this turn. -/
 def TCC_080 : CardDef :=
   { WTR.draftCard TCC_080_meta [
@@ -364,7 +377,7 @@ def overrides : List CardDef := [
   TCC_012_R, TCC_023_B,
   TCC_019_R, TCC_022_Y, TCC_026_B,
   TCC_037_R, TCC_042_Y, TCC_038_R, TCC_043_Y,
-  TCC_030, TCC_031, TCC_032, TCC_033,
+  TCC_027, TCC_029, TCC_048_B, TCC_030, TCC_031, TCC_032, TCC_033,
   TCC_013_R, TCC_024_B, TCC_039_Y, TCC_044_B,
   TCC_057_R, TCC_060_R, TCC_063_Y, TCC_076_B,
   TCC_064_B, TCC_065_B, TCC_066_B, TCC_067_B, TCC_068_B, TCC_069_B,

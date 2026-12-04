@@ -7743,6 +7743,46 @@ def finishChosenDiscard (s : GameState) (p : PlayerId) (chosen : List ObjId)
         Frame.run plan.controller plan.source plan.fromArsenal plan.env [effect]
   ({ queueRuleEventTriggers discarded events with pending := continuation.toList ++ rest }, events)
 
+/-- Finish all declarations for one hero as one defend event (CR 7.3.2d-e). -/
+def finishDefendDeclarations (s : GameState) (rest : List Frame) : GameState :=
+  let active := s.combat.bind CombatChain.activeLink?
+  let declared := (active.map fun link =>
+    link.defending.filter (!link.earlierDefenders.contains ·)).getD []
+  let controlled := declared.filterMap fun id => (s.obj? id).map fun obj => (obj.controller, id)
+  let groups := (controlled.map Prod.fst).eraseDups.map fun player =>
+    (player, (controlled.filter fun entry => entry.1 == player).map Prod.snd)
+  let attackCardDefenders := groups.foldl (fun players (player, cards) =>
+    if cards.any (matchesDamageCard s · .attackAction) then insertUnique player players else players)
+    s.attackCardDefendersThisTurn
+  let recorded := { s with
+    attackCardDefendersThisTurn := attackCardDefenders
+    activeEffects := groups.foldl (fun effects (player, cards) =>
+      nextDefendGroupEffects s player cards effects) s.activeEffects }
+  let triggers := controlled.flatMap fun (player, id) =>
+    let protects := active.any (·.defender != player)
+    defendingCardTriggers recorded player id (together := declared) ++
+      (if protects then installedCardTriggers recorded player (· == .onProtectAnotherHero) else [])
+  let queued := queueCombatStateTriggers
+    (queueCardTriggers recorded (triggers ++ attackDefendedTriggers recorded declared))
+  let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
+  { queued with pending := flush ++ (.gameStateProcess :: .priority (s.active.getD ⟨0⟩) 0 :: rest) }
+
+/-- Visit the attacked player first, then each eligible protector in seating order. -/
+def defendingPlayerFrames (s : GameState) (link : ChainLink) : List Frame :=
+  let clockwise := (s.turnOrder.dropWhile (· != link.defender)).drop 1 ++
+    s.turnOrder.takeWhile (· != link.defender)
+  let available := s.cards.cards.any (fun card =>
+    card.front.keywords.contains .protect ||
+      card.back.any (·.keywords.contains .protect) || card.splitRight.any (·.keywords.contains .protect)) ||
+    s.activeEffects.any (·.op == .grantKeyword .protect)
+  let protectors := if available then clockwise.filter fun player =>
+    player != link.attacker && player != link.defender && playerStillAlive s player &&
+      (!(s.zone (.player player .hand)).isEmpty ||
+        (equipZoneIds s player ++ weaponSlotDefenders s player ++ heroEquipmentDefenders s player).any
+          (canProtectWith s link player))
+    else []
+  .defendPick link.defender :: protectors.map .defendPick
+
 /-- Apply a decision answer to the top frame of `s.pending` (CR 1.11, 4.1-4.4, 5.1). -/
 def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :=
   match s.pending, a.actor, a.kind with
@@ -7953,19 +7993,10 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
     | none => none
   | .defendPick defender :: rest, .player q, .defendDone =>
     if defender = q ∧ (defendingOptions s defender).2 = true then
-      let tp := s.active.getD ⟨0⟩
-      let declared := ((s.combat.bind CombatChain.activeLink?).map fun link =>
-        link.defending.filter (!link.earlierDefenders.contains ·)).getD []
-      let defenders := if declared.any (matchesDamageCard s · .attackAction) then
-          insertUnique defender s.attackCardDefendersThisTurn else s.attackCardDefendersThisTurn
-      let recorded := { s with
-        attackCardDefendersThisTurn := defenders
-        activeEffects := nextDefendGroupEffects s defender declared s.activeEffects }
-      let queued := queueCombatStateTriggers
-        (queueCardTriggers recorded (declared.flatMap (fun id =>
-          defendingCardTriggers recorded defender id (together := declared)) ++ attackDefendedTriggers recorded declared))
-      let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
-      some ({ queued with pending := flush ++ (.gameStateProcess :: .priority tp 0 :: rest) }, [])
+      let finished := match rest with
+        | .defendPick _ :: _ => { s with pending := rest }
+        | _ => finishDefendDeclarations s rest
+      some (finished, [])
     else
       none
   | .chooseAttackRecipient p layer candidates :: rest, .player q, action =>
@@ -9139,7 +9170,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
                   combat := some (cc'.updateActiveLink fun current =>
                     { current with handDefenseForbiddenAtDeclaration := forbidden })
                   pending := if link.targetsHero then
-                    .defendPick link.defender :: .combatStep .reaction atkId :: rest
+                    defendingPlayerFrames s link ++ (.combatStep .reaction atkId :: rest)
                     else .combatStep .reaction atkId :: rest }, [])
       | none =>
         some ({ s with combat := some cc', pending := .combatStep .reaction atkId :: rest }, [])

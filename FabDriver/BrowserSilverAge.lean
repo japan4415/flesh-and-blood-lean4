@@ -35,7 +35,7 @@ private def parseDeck (input : String) : Except String DeckList := do
       let name := ((db.find? cid).map (·.front.name)).getD cid.val
       throw s!"このヒーローでは使用できません（{name}）。"
   if !decide (LegendaryLimitOk db pool) then throw "Legendaryのカードは1枚までです。"
-  if !decide (CopyLimitOk db 2 pool) then
+  if !decide (CopyLimitOk db 2 pool (some heroDef)) then
     throw "同じ名前・ピッチのカードは2枚までです。"
   let deck : DeckList := ⟨heroId, pool⟩
   if !deckLegalForConfig config db deck then

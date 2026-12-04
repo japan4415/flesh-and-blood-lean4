@@ -1215,8 +1215,9 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
   · -- defendPick defendDone
     split at h
     · dsimp only at h
-      simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-      exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+      split at h <;>
+        (simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+         exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl)
     · cases h
   · -- chooseAttackRecipient
     split at h

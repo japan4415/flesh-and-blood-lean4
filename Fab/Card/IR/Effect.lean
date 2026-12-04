@@ -213,6 +213,8 @@ inductive Trigger where
   | onThisDealsOrReceivesDamage
   /-- When this defends (CR 7.3). -/
   | onDefend
+  /-- The controller used Protect to defend another hero. -/
+  | onProtectAnotherHero
   /-- This card is the sole card in the event adding it to the chain as a defender. -/
   | onDefendAlone
   /-- When the combat chain closes (CR 7.7). -/
@@ -2849,6 +2851,8 @@ inductive ContinuousMod where
   | forbidHandDefenseAtPowerAtMost (maximum : Nat)
   /-- Meta-static permission to include cards with any hero's Specialization. -/
   | allowAnyHeroSpecialization
+  /-- Waive the ordinary format copy limit for this named card. -/
+  | allowAdditionalDeckCopies (name : String)
   /-- Require up to one equipment defender for each of the attacker's Boosts on this chain. -/
   | requireEquipmentDefenseForBoosts
   /-- Require one equipment if the attacker controls a boosted card on the combat chain. -/

@@ -1857,7 +1857,7 @@ theorem HiddenEquiv.canDefendWith_eq {p : PlayerId} {s1 s2 : GameState}
   have hambush : hasAmbushFromArsenal s1 p id = hasAmbushFromArsenal s2 p id := by
     simp only [hasAmbushFromArsenal, hasAmbush, h.characteristics_eq id, h.tokensControlledThisTurn,
       (h.cardDef_face id).2, ha]
-  unfold canDefendWith
+  unfold canDefendWith canProtectWith
   simp only [GameState.hasObjectRestriction, h.activeEffects]
   rw [h.linkCanAddNonBlockDefense_eq link, h.linkAllowsDefender_eq link id]
   rw [hambush, hforbidden, h.characteristics_eq id, h.defendCandidateIds_eq, hh, ha,

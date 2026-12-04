@@ -992,10 +992,17 @@ def linkAllowsDefender (s : GameState) (link : ChainLink) (id : ObjId) : Bool :=
           chars.baseCost.any fun cost => decide (cost.resources < s.countMatchingEquippedCards link.attacker filter)
     | _ => true
 
+/-- Protect permits a hand card or public equipment to defend a different hero (CR 8.3.31). -/
+def canProtectWith (s : GameState) (link : ChainLink) (p : PlayerId) (id : ObjId) : Bool :=
+  p != link.attacker && (s.characteristics id).any (fun chars =>
+    chars.controller == p && chars.keywords.contains .protect &&
+      ((s.zone (.player p .hand)).contains id || chars.types.contains .equipment))
+
 /-- Whether player `p` may legally declare `id` as a defending card on `link` during Defend Step
 (CR 7.3.2), enforcing Dominate (CR 8.3.4) and Overpower (CR 8.3.26) hooks. -/
 def canDefendWith (s : GameState) (link : ChainLink) (p : PlayerId) (id : ObjId) : Bool :=
-  if p != link.defender || !link.targetsHero || s.hasObjectRestriction id .preventDefending then
+  if (p != link.defender && !canProtectWith s link p id) || !link.targetsHero ||
+      s.hasObjectRestriction id .preventDefending then
     false
   else if id ∈ defendCandidateIds s p then
     let fromHand := id ∈ s.zone (.player p .hand)
@@ -1130,8 +1137,7 @@ def defendingOptionsForLink (s : GameState) (link : ChainLink) (p : PlayerId) :
   let need : EquipmentDefenseNeed :=
     ⟨outstandingEquipmentDefense s link p, outstandingCounterEquipmentDefense s link p,
       outstandingExactEquipmentDefense s link p⟩
-  if need.total = 0 then (legal, true)
-  else
+  if p = link.defender ∧ need.total ≠ 0 then
     let equipment := (equipZoneIds s p ++ weaponSlotDefenders s p ++ heroEquipmentDefenders s p)
     let equipment := (equipment.filter (isControlledEquipment s p)).eraseDups
     let scored := legal.map fun id =>
@@ -1139,6 +1145,7 @@ def defendingOptionsForLink (s : GameState) (link : ChainLink) (p : PlayerId) :
       (id, need.total - remaining.total +
         equipmentDefenseCapacity s p (equipment.erase id) (previewDefender s link p id) remaining)
     bestDefenderChoices scored
+  else (legal, true)
 
 /-- Legal defender choices and permission to finish the active Defend Step. -/
 def defendingOptions (s : GameState) (p : PlayerId) : List ObjId × Bool :=
@@ -1154,15 +1161,15 @@ theorem canDefendWith_of_mem_defendingOptions {s : GameState} {p : PlayerId} {id
   · simp at h
   · rename_i link hlink
     refine ⟨link, hlink, ?_⟩
-    by_cases needed : (EquipmentDefenseNeed.mk (outstandingEquipmentDefense s link p)
-        (outstandingCounterEquipmentDefense s link p) (outstandingExactEquipmentDefense s link p)).total = 0
+    by_cases needed : p = link.defender ∧ (EquipmentDefenseNeed.mk (outstandingEquipmentDefense s link p)
+        (outstandingCounterEquipmentDefense s link p) (outstandingExactEquipmentDefense s link p)).total ≠ 0
     · simp only [defendingOptionsForLink, ite_eq_left needed] at h
-      exact (List.mem_filter.mp h).2
-    · simp only [defendingOptionsForLink, ite_eq_right needed] at h
       unfold bestDefenderChoices at h
       obtain ⟨choice, hchoice, rfl⟩ := List.mem_map.mp h
       obtain ⟨candidate, hcandidate, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hchoice).1
       exact (List.mem_filter.mp hcandidate).2
+    · simp only [defendingOptionsForLink, ite_eq_right needed] at h
+      exact (List.mem_filter.mp h).2
 
 theorem defendingOptions_has_choice {s : GameState} {p : PlayerId}
     (h : (defendingOptions s p).2 = false) : ∃ id, id ∈ (defendingOptions s p).1 := by
@@ -1170,11 +1177,11 @@ theorem defendingOptions_has_choice {s : GameState} {p : PlayerId}
   split at h
   · simp at h
   · rename_i link _
-    by_cases needed : (EquipmentDefenseNeed.mk (outstandingEquipmentDefense s link p)
-        (outstandingCounterEquipmentDefense s link p) (outstandingExactEquipmentDefense s link p)).total = 0
-    · simp [defendingOptionsForLink, needed] at h
-    · simp only [defendingOptionsForLink, ite_eq_right needed] at h ⊢
+    by_cases needed : p = link.defender ∧ (EquipmentDefenseNeed.mk (outstandingEquipmentDefense s link p)
+        (outstandingCounterEquipmentDefense s link p) (outstandingExactEquipmentDefense s link p)).total ≠ 0
+    · simp only [defendingOptionsForLink, ite_eq_left needed] at h ⊢
       exact bestDefenderChoices_has_choice h
+    · simp [defendingOptionsForLink, needed] at h
 
 /-- Read the index, use limit and cost of the weapon's attack ability (CR 5.2.2, 8.3.1). -/
 def weaponAttackSpec? (c : CardDef) : Option (Nat × Bool × AssetCost) :=
