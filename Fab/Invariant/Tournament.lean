@@ -488,7 +488,7 @@ theorem closeCombatChainStep_ttr (s : GameState) :
     (closeCombatChainStep s).1.tournament = s.tournament ∧
     (closeCombatChainStep s).1.result = s.result := by
   unfold closeCombatChainStep
-  exact closeChainList_turn_tournament_result s (combatCloseOrder s)
+  exact closeChainList_turn_tournament_result (snapshotClosingAttackPower s) (combatCloseOrder s)
 
 /-- Helper: `applyPhantasmClose` preserves `turn`, `tournament`, and `result`. -/
 theorem applyPhantasmClose_ttr (s : GameState) :
