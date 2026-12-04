@@ -1880,7 +1880,7 @@ inductive Prim where
   | searchDeck (p : PlayerRef) (f : CardFilter) (maxCount : Option Nat) (dst : ZoneRef)
       (reveal : Bool) (playableDuration : Option Duration) (shuffleAfter : Bool := true)
       (exactCost : Option NumExpr := none) (maxCost : Option NumExpr := none)
-      (topCount : Option NumExpr := none)
+      (topCount : Option NumExpr := none) (repetitions : Option NumExpr := none)
   /-- Reveal the top card and recover a matching-color Mechanologist item from banishment. -/
   | revealTopAndRecoverSameColorItem
   /-- Search for one matching card, optionally bounded by resource cost, and put it on top after shuffling. -/

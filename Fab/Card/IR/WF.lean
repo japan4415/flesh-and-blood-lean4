@@ -35,6 +35,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr �
   | .xValue | .xValuePlus _ | .xValueTimes _ => hasX
   | .sourceCounterCount _ | .sourceArcaneDamage | .banishedForPlayCount _ _ | .chargedForPlayCount _
   | .scrapCountTimes _ | .permanentsDestroyedForPlay | .arcaneDamageTotalThisTurn => true
+  | .destroyedPermanentGroupsForPlay groups _ => groups.all (fun (_, size) => 0 < size)
   | .varVal v => env.contains v
   | .handCount p | .controlledEquipment p | .equippedCount p _ => p.wfBool numSlots
   | .chainHits | .attackHitsOnChain | .weaponHitsOnChain _ | .weaponAttackHitsThisTurn
@@ -373,9 +374,10 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .chooseDefendingCardMove (.joinFrom origin) _ => origin == .hand || origin == .arsenal
   | .chooseDefendingCardMove (.banishBelowChainLinks _ resolved) _ => resolved.isNone
   | .chooseDefendingCardMove (.returnAtLinkResolution selected confirmed) _ => selected.isEmpty && !confirmed
-  | .searchDeck p _ _ _ _ _ _ price maximum topCount =>
+  | .searchDeck p _ _ _ _ _ _ price maximum topCount repetitions =>
     p.wfBool numSlots && price.all (·.wfBool numSlots env hasX) &&
-      maximum.all (·.wfBool numSlots env hasX) && topCount.all (·.wfBool numSlots env hasX)
+      maximum.all (·.wfBool numSlots env hasX) && topCount.all (·.wfBool numSlots env hasX) &&
+      repetitions.all (·.wfBool numSlots env hasX)
   | .putHandArsenal p _ _ _ | .putRequiredHandArsenal p _ _ _ | .returnArsenalToHand p => p.wfBool numSlots
   | .loadEmptyArsenals | .heaveToArsenal _ _ => true
   | .searchDeckToTop p _ bound _ _ => p.wfBool numSlots && bound.all (·.wfBool numSlots env hasX)

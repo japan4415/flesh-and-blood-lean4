@@ -243,8 +243,12 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
   | .banishedCount p =>
     let target := evalPlayerRef s ctrl p
     Int.ofNat (s.zone (.player target .banished)).length
-  | .permanentsDestroyedForPlay =>
-    ((source.bind (fun id => (s.layerMeta.get? id.n).map (·.permanentsDestroyedForPlay))).getD []).length
+  | .permanentsDestroyedForPlay | .destroyedPermanentGroupsForPlay _ _ =>
+    let paid := (source.bind fun id => (s.layerMeta.get? id.n).map (·.permanentsDestroyedForPlay)).getD []
+    match value with
+    | .destroyedPermanentGroupsForPlay groups base =>
+      groups.foldl (fun total (filter, size) => total + paid.countP (cardFaceMatches filter) / size) base
+    | _ => paid.length
   | .scrapCountTimes factor =>
     Int.ofNat (((source.map (s.cardsScrappedForPlay ·)).getD 0) * factor)
   | .banishedForPlayCount filter base =>
@@ -8543,37 +8547,43 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
                 if entry.linkId == link.linkId then entry.removeDefender id isAction else entry }
             ({ s1 with combat := cc' }, [.moved id id' .combatChain (.player o.owner .hand)], [])
       else (s, [], [])
-  | .searchDeck pref f maxCount dstRef reveal playable shuffleAfter exactCost maxCost topCount =>
-    let target := evalPlayerRef s ctrl pref
-    let price := exactCost.map (fun expr => clampNonNeg (evalNumExpr s ctrl env expr (some src)))
-    let filter := match maxCost with
-      | none => f
-      | some bound =>
-        let cap := clampNonNeg (evalNumExpr s ctrl env bound (some src))
-        { f with maxCost := some (min (f.maxCost.getD cap) cap) }
-    match zoneOfRef target dstRef with
-    | none => (s, [], [])
-    | some dstZ =>
-      let deck := s.zone (.player target .deck)
-      let viewed := topCount.map fun expr => deck.take (clampNonNeg (evalNumExpr s ctrl env expr (some src)))
-      let matching := (viewed.getD deck).filter fun id =>
-        match s.objectFace? id with
-        | some face => cardFaceMatches filter face && price.all (fun n => face.cost.any (·.resources == n))
-        | none => false
-      let limit := min (maxCount.getD matching.length) matching.length
-      let choice : DeckSearchChoice :=
-        { destination := dstZ
-          reveal := reveal
-          mayFail := filter != CardFilter.any || price.isSome || viewed.isSome
-          shuffleAfter := shuffleAfter
-          playableDuration := playable
-          viewedCards := viewed
-          searchesDeck := viewed.isNone
-          banishingPlayer := if dstRef == .banished then some ctrl else none }
-      let follow := if maxCount == some 0 || (viewed.getD deck).isEmpty then
-          if shuffleAfter then [.chanceShuffle (.player target .deck)] else []
-        else [.chooseShuffleCards target limit matching [] false (some choice)]
-      (s, [], follow)
+  | .searchDeck pref f maxCount dstRef reveal playable shuffleAfter exactCost maxCost topCount repetitions =>
+    let frames :=
+      if let some repetitions := repetitions then
+        let count := (evalNumExpr s ctrl env repetitions (some src)).toNat
+        let search := Effect.prim (.searchDeck pref f maxCount dstRef reveal playable shuffleAfter exactCost maxCost topCount)
+        if count == 0 then [] else [.run ctrl src false env (List.replicate count search)]
+      else
+        let target := evalPlayerRef s ctrl pref
+        let price := exactCost.map (fun expr => clampNonNeg (evalNumExpr s ctrl env expr (some src)))
+        let filter := match maxCost with
+          | none => f
+          | some bound =>
+            let cap := clampNonNeg (evalNumExpr s ctrl env bound (some src))
+            { f with maxCost := some (min (f.maxCost.getD cap) cap) }
+        match zoneOfRef target dstRef with
+        | none => []
+        | some dstZ =>
+          let deck := s.zone (.player target .deck)
+          let viewed := topCount.map fun expr => deck.take (clampNonNeg (evalNumExpr s ctrl env expr (some src)))
+          let matching := (viewed.getD deck).filter fun id =>
+            match s.objectFace? id with
+            | some face => cardFaceMatches filter face && price.all (fun n => face.cost.any (·.resources == n))
+            | none => false
+          let limit := min (maxCount.getD matching.length) matching.length
+          let choice : DeckSearchChoice :=
+            { destination := dstZ
+              reveal := reveal
+              mayFail := filter != CardFilter.any || price.isSome || viewed.isSome
+              shuffleAfter := shuffleAfter
+              playableDuration := playable
+              viewedCards := viewed
+              searchesDeck := viewed.isNone
+              banishingPlayer := if dstRef == .banished then some ctrl else none }
+          if maxCount == some 0 || (viewed.getD deck).isEmpty then
+            if shuffleAfter then [.chanceShuffle (.player target .deck)] else []
+          else [.chooseShuffleCards target limit matching [] false (some choice)]
+    (s, [], frames)
   | .revealTopAndRecoverSameColorItem =>
     let top := revealedDeckTop s ctrl
     let revealed := top.toList.map fun (id, definition) => Event.revealed ctrl id definition.id
@@ -10881,11 +10891,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
                    GameState.OwnerOk.congr (moveObj_ownerOk hwf hok hm) rfl rfl,
                    hp, hmeta.1, hmeta.2⟩
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | searchDeck pref f maxCount dstRef _ _ _ _ _ _ =>
-    unfold execPrim; dsimp only
-    cases zoneOfRef (evalPlayerRef s ctrl pref) dstRef with
-    | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | some _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | searchDeck => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | putHandArsenal _ _ _ _ | putRequiredHandArsenal _ _ _ _ | loadArrowWithBonus _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | searchDeckToTop _ _ _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
@@ -12476,11 +12482,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
             have h := moveObj_ttr_core hm
             exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
       · exact ⟨rfl, rfl, id⟩
-  | searchDeck pref f maxCount dstRef _ _ _ _ _ _ =>
-    unfold execPrim; dsimp only
-    cases zoneOfRef (evalPlayerRef s ctrl pref) dstRef with
-    | none => exact ⟨rfl, rfl, id⟩
-    | some _ => exact ⟨rfl, rfl, id⟩
+  | searchDeck => exact ⟨rfl, rfl, id⟩
   | putHandArsenal _ _ _ _ | putRequiredHandArsenal _ _ _ _ | loadArrowWithBonus _ =>
     exact ⟨rfl, rfl, id⟩
   | searchDeckToTop _ _ _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
