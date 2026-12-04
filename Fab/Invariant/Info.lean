@@ -877,9 +877,18 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     have hincoming : s1.firstTargetedAttackPowerEffects id = s2.firstTargetedAttackPowerEffects id := by
       simp only [GameState.firstTargetedAttackPowerEffects, h.firstAttacksTargetingThisTurn,
         h.installedArenaContents_eq, h.installedStaticModifiers_eq]
+    have hfirstGoAgain : s1.firstAttackGoAgainEffects id = s2.firstAttackGoAgainEffects id := by
+      have hpitch (player : PlayerId) :
+          s1.zone (.player player .pitch) = s2.zone (.player player .pitch) :=
+        h.visibleZones _ rfl
+      have hobj : s1.obj? = s2.obj? := funext (fun current => by simp [GameState.obj?, h.objects])
+      have hface : s1.objectFace? = s2.objectFace? := funext (fun current => (h.cardDef_face current).2)
+      simp only [GameState.firstAttackGoAgainEffects, GameState.liveAttackNameMatches,
+        GameState.losesOwnedNames, h.cardPlaysThisTurn, h.combat, h.installedArenaContents_eq,
+        h.installedStaticModifiers_eq, hpitch, hobj, hface, h.activeEffects] <;> rfl
     unfold GameState.arenaCombatEffects
     simp only [hgroup, h.arenaContents_eq, h.combat, h.visibleZones .combatChain rfl,
-      h.visibleZones .stack rfl, h.copiableObjectFace_eq, harsenal, hpower, h.activeEffects, haura, hfirst, hincoming]
+      h.visibleZones .stack rfl, h.copiableObjectFace_eq, harsenal, hpower, h.activeEffects, haura, hfirst, hincoming, hfirstGoAgain]
     simp only [hsource]
   have hphase : s1.hasActionPhaseEffect = s2.hasActionPhaseEffect := by
     funext player op

@@ -470,6 +470,8 @@ def linkHasKeywordBeforePowerComparison (s : GameState) (link : ChainLink) (kw :
     objectKeyword || inheritedKeyword || linkBoostConditionalKeyword s link kw || linkPitchConditionalKeyword s link kw ||
     (if kw = .goAgain then
       weaponAttackHasGoAgain s link || linkStateConditionalGoAgain s link ||
+        (link.attackSource.isSome && link.attack.any fun id =>
+          (s.zone .combatChain).contains id && !(s.firstAttackGoAgainEffects id).isEmpty) ||
         attackSourceGrantsGoAgain s link || firstKeywordAttackHasGoAgain s link ||
         (link.firstWateryGravePlay && grantFirstWateryGraveGoAgain s link.attacker) ||
         (link.conditionalGoAgainAtEntry && live.isNone)

@@ -5754,7 +5754,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       let printed := (chars.baseCost.map (·.resources)).getD 0
       let x := updatedInfo.variableResources.getD 0 * ((card.map (·.front.xCostFactor)).getD 0)
       {
-        player := p, object := layerId, types := chars.types, subtypes := chars.subtypes
+        player := p, object := layerId, names := chars.allNames, types := chars.types, subtypes := chars.subtypes
         supertypes := chars.supertypes, baseResourceCost := printed + x, arcaneEffect := dealsArcane })) ++
       s.cardPlaysThisTurn
     pending := flush ++ (.priority p 0 :: rest) }

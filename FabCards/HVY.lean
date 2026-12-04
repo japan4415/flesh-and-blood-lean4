@@ -1106,8 +1106,15 @@ def HVY_102_Y : CardDef :=
         .onHeroDamageThisTurn .firstOpposing (.prim (.createToken .controller HVY_240.id 1)) ] })
     with status := .full }
 
+/-- Luminaris grants Go Again independently to the first Herald played and first Angel attack. -/
+def HVY_254 : CardDef :=
+  { WTR.draftCard HVY_254_meta [
+    .static_ none .self_ (.firstNamedAttackCardGoAgain "Herald" .yellow),
+    .static_ none .self_ (.firstAttackSubtypeGoAgain .angel .yellow) ] with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  HVY_254,
   HVY_102_Y,
   HVY_012_Y, HVY_059_Y, HVY_105_Y, HVY_208_R, HVY_245, HVY_246_B, HVY_248_B, HVY_249_R, HVY_250_B, HVY_251_R,
   HVY_001, HVY_002, HVY_014_R, HVY_016_R,
