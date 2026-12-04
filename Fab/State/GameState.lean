@@ -3378,9 +3378,12 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId)
     let attack := attackProxy.getD id
     let link := s.combat.bind fun chain => chain.links.find? (fun link => link.attack == some attack)
     let reductions := (link.map (·.continuousPowerReductions)).getD []
-    let bonuses := (s.continuousPowerGainBonuses.lookup id).getD []
+    let bonuses := (s.continuousPowerGainBonuses.lookup attack).getD []
     let bonus := if s.hasPublicFace id then Int.ofNat (s.printedPowerGainBonus id face) else 0
-    let observe := link.isSome || !bonuses.isEmpty || bonus != 0
+    let announcedAttack := !o.faceDown && (s.zone .stack).contains attack &&
+      (attackProxy.isSome || (face.hasType .action && face.hasSubtype .attack) ||
+        (s.config.smashPalace && face.hasType .event && face.playEffect.any (·.palaceAttackAllHeroes)))
+    let observe := link.isSome || announcedAttack || face.hasType .weapon || !bonuses.isEmpty || bonus != 0
     let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects ++ materials)
       o face id observe reductions bonuses (some bonus)
     let chars := if o.kind.cardId?.isSome && !chars.types.contains .equipment &&
@@ -3389,7 +3392,8 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId)
     let chars := if !o.faceDown && !chars.abilitiesLost && face.hasFixedCombatValues then
       { chars with
         baseCost := face.cost, cost := face.cost, basePower := face.power, power := face.power
-        baseDefense := face.defense, defense := face.defense, powerLocked := true, fixedCombatValues := true }
+        baseDefense := face.defense, defense := face.defense, powerLocked := true, fixedCombatValues := true
+        continuousPowerGains := [], observedContinuousPowerBonuses := [] }
       else chars
     let chars := if s.isSourceAttacking id then
       let tags := s.chainAttackSupertypes chars.controller

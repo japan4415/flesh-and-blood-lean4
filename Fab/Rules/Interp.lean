@@ -5735,46 +5735,76 @@ def attackPowerReplacementResult (s : GameState) (target : ObjId) (link : ChainL
     let (amount, waiting) := reduceIncomingAttackPower increased link.pendingPowerGainReductions
     (effects, amount, waiting)
 
-/-- Apply the pending link reductions before or after a live increase's original replacement bonus. -/
-def continuousAttackPowerReplacementResult (link : ChainLink) (raw bonus : Int)
-    (reduceFirst : Bool) : Int × List Nat :=
+/-- Predict whether waiting turn replacements can change a positive attack gain. -/
+def activeAttackPowerReplacements (effects : List ContinuousEffect) : List ContinuousEffect :=
+  effects.filter fun effect =>
+    match effect.op with
+    | .improveAttackPowerGain .. => !effect.waitsForNextTurn
+    | _ => false
+
+/-- Compute the amount, waiting replacements and extra turn bonus for either order. -/
+def continuousAttackPowerReplacementResult (effects : List ContinuousEffect) (link : ChainLink)
+    (raw bonus : Int) (reduceFirst : Bool) : List ContinuousEffect × Int × List Nat × Int :=
   if reduceFirst then
     let (remaining, waiting) := reduceIncomingAttackPower raw link.pendingPowerGainReductions
-    (if remaining > 0 then remaining + bonus else remaining, waiting)
-  else reduceIncomingAttackPower (raw + bonus) link.pendingPowerGainReductions
+    let printed := if remaining > 0 then remaining + bonus else remaining
+    let (effects, amount) := improveAttackPowerEvent effects printed
+    (effects, amount, waiting, amount - printed)
+  else
+    let (effects, increased) := improveAttackPowerEvent effects (raw + bonus)
+    let (amount, waiting) := reduceIncomingAttackPower increased link.pendingPowerGainReductions
+    (effects, amount, waiting, increased - raw - bonus)
+
+/-- Persist a turn replacement on the corresponding gain until that gain stops applying. -/
+def storeContinuousAttackPowerBonus (s : GameState) (attack : ObjId)
+    (key : ContinuousPowerGainKey) (amount : Int) : GameState :=
+  if amount == 0 then s else
+    let stored := (s.continuousPowerGainBonuses.lookup attack).getD []
+    let total := (stored.lookup key).getD 0 + amount
+    let bonuses := (key, total) :: stored.filter (·.1 != key)
+    let other := s.continuousPowerGainBonuses.filter (·.1 != attack)
+    { s with continuousPowerGainBonuses := (attack, bonuses) :: other }
 
 /-- Settle a simultaneous or competing continuous increase before the next rules event. -/
 def continueContinuousAttackPowerReplacement (s : GameState) (attack : ObjId)
     (link : ChainLink) (gains : List (ContinuousPowerGainKey × Int × Int))
-    (firstChosen : Bool := false) (reduceFirst : Option Bool := none) : ChainLink × List Frame :=
+    (firstChosen : Bool := false) (reduceFirst : Option Bool := none) : GameState × ChainLink × List Frame :=
   let link := { link with deferredContinuousPowerGains := [] }
   match gains with
-  | [] => (link, [])
+  | [] => (s, link, [])
   | (key, raw, bonus) :: rest =>
-    if link.pendingPowerGainReductions.isEmpty then (link, []) else
+    let turnReplacements := activeAttackPowerReplacements s.activeEffects
+    if link.pendingPowerGainReductions.isEmpty && turnReplacements.isEmpty then (s, link, []) else
     let next (gains : List (ContinuousPowerGainKey × Int × Int)) (first : Bool) (reduce : Option Bool) :=
       Effect.prim (.heroGroup (.settleContinuousAttackPowerReplacement attack link.linkId gains first reduce))
     let offer (choices : List Effect) :=
       let deferred := gains.map fun (key, raw, bonus) => (key, (raw + bonus).toNat)
-      ({ link with deferredContinuousPowerGains := deferred },
+      (s, { link with deferredContinuousPowerGains := deferred },
         [Frame.chooseModal link.attacker attack false [] choices s.active])
     let tied := gains.takeWhile (fun gain => gain.1.2.1 == key.2.1)
-    if !firstChosen && tied.length > 1 then
+    let matters := !link.pendingPowerGainReductions.isEmpty || turnReplacements.any fun effect =>
+      match effect.op with
+      | .improveAttackPowerGain _ once => once
+      | _ => false
+    if !firstChosen && matters && tied.length > 1 then
       offer (tied.zipIdx.map fun (gain, index) =>
         next (gain :: (gains.take index ++ gains.drop (index + 1))) true none)
     else
-      let bonusFirst := continuousAttackPowerReplacementResult link raw bonus false
-      let reductionFirst := continuousAttackPowerReplacementResult link raw bonus true
-      if reduceFirst.isNone && bonusFirst != reductionFirst then
+      let bonusFirst := continuousAttackPowerReplacementResult s.activeEffects link raw bonus false
+      let reductionFirst := continuousAttackPowerReplacementResult s.activeEffects link raw bonus true
+      let outcome (result : List ContinuousEffect × Int × List Nat × Int) :=
+        (result.1.map (·.id), result.2)
+      if reduceFirst.isNone && outcome bonusFirst != outcome reductionFirst then
         offer [next gains true (some false), next gains true (some true)]
       else
-        let (amount, waiting) := if reduceFirst.getD false then reductionFirst else bonusFirst
+        let (effects, amount, waiting, extra) := if reduceFirst.getD false then reductionFirst else bonusFirst
         let applied := link.appliedContinuousPowerReductions
-        let reduction := (raw + bonus - amount).toNat
+        let reduction := (raw + bonus + extra - amount).toNat
         let applied := if reduction == 0 then applied else
           let total := (applied.lookup key).getD 0 + reduction
           (applied.filter (·.1 != key)) ++ [(key, total)]
         let updated := { link with pendingPowerGainReductions := waiting, appliedContinuousPowerReductions := applied }
+        let s := storeContinuousAttackPowerBonus { s with activeEffects := effects } attack key extra
         continueContinuousAttackPowerReplacement s attack updated rest
 termination_by gains.length
 
@@ -5784,9 +5814,13 @@ def resumeContinuousAttackPowerReplacement (s : GameState) (attack : ObjId) (exa
     (reduceFirst : Option Bool) : GameState × List Frame :=
   let decision := s.combat.bind fun chain =>
     chain.activeLink?.filter (fun link => link.linkId == exactLink && link.attack == some attack) |>.map fun link =>
-      let (updated, choices) := continueContinuousAttackPowerReplacement s attack link gains firstChosen reduceFirst
-      (chain.updateActiveLink (fun _ => updated), choices)
-  ({ s with combat := (decision.map Prod.fst).or s.combat }, (decision.map Prod.snd).getD [])
+      let (settled, updated, choices) := continueContinuousAttackPowerReplacement s attack link gains firstChosen reduceFirst
+      (settled, chain.updateActiveLink (fun _ => updated), choices)
+  ({ s with
+      activeEffects := (decision.map (·.1.activeEffects)).getD s.activeEffects
+      continuousPowerGainBonuses := (decision.map (·.1.continuousPowerGainBonuses)).getD s.continuousPowerGainBonuses
+      combat := (decision.map (·.2.1)).or s.combat },
+    (decision.map (·.2.2)).getD [])
 
 /-- Commit the ordered replacement for exactly the link that began the decision. -/
 def settleChosenAttackPower (s : GameState) (target : ObjId) (exactLink : LinkId) (raw : Int)

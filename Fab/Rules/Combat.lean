@@ -23,6 +23,28 @@ Implements the Combat Chain mechanics (CR 1.2.3, 1.4.3, 3.5, 7.0-7.7):
 
 namespace Fab
 
+/-- Identify the same power effect as its attack moves from the stack onto the chain. -/
+def chainAttackPowerGainKey (effects : List ContinuousEffect) (layer attack : ObjId)
+    (attackTime : Timestamp) (key : ContinuousPowerGainKey) : ContinuousPowerGainKey :=
+  let (source, time, identity) := key
+  if source != layer then key
+  else if identity % 2 == 1 then (attack, attackTime, identity)
+  else if effects.any (fun effect => effect.powerGainKey == key && effect.target == .playTrackedCard layer) then
+    (attack, time, identity)
+  else key
+
+/-- Keep each already applied power change with the attack when its layer resolves. -/
+def carryAttackPowerGainsToChain (s : GameState) (effects : List ContinuousEffect)
+    (layer attack : ObjId) : List (ObjId × List (ContinuousPowerGainKey × Int)) :=
+  let history := s.continuousPowerGainBonuses
+  if layer == attack then history else
+    match history.lookup layer, s.obj? attack with
+    | some bonuses, some obj =>
+      let remapped := bonuses.map fun (key, bonus) =>
+        (chainAttackPowerGainKey effects layer attack obj.timestamp key, bonus)
+      (attack, remapped) :: history.filter (·.1 != layer)
+    | _, _ => history
+
 /-- The bonus chosen for this gain remains attached to the effect while it applies. -/
 def linkContinuousPowerWithBonus (s : GameState) (link : ChainLink)
     (key : ContinuousPowerGainKey) (raw : Int) : Int :=
@@ -2333,6 +2355,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
     { s2 with firstAttacksTargetingThisTurn := history }.firstAttackTargetsIncluding hero layerId)
     s2.firstAttacksTargetingThisTurn
   let attackState : GameState := { s2 with
+    continuousPowerGainBonuses := carryAttackPowerGainsToChain s2 currentEffects layerId atkId
     firstAttacksTargetingThisTurn := firstAttacks.map fun (hero, attack) =>
       (hero, if attack == layerId then atkId else attack)
     activeEffects := currentEffects.map fun effect =>

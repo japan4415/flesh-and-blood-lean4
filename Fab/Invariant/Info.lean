@@ -362,6 +362,7 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   cardsEnteredBanishedThisTurn : s1.cardsEnteredBanishedThisTurn = s2.cardsEnteredBanishedThisTurn
   /-- Public supertypes banished by each hero during this turn. -/
   banishedCardSupertypesThisTurn : s1.banishedCardSupertypesThisTurn = s2.banishedCardSupertypesThisTurn
+  /-- The same one-use permissions to play from banishment have been spent. -/
   usedBanishedPlaySources : s1.usedBanishedPlaySources = s2.usedBanishedPlaySources
   /-- Public Soul entries this turn agree. -/
   cardsEnteredSoulThisTurn : s1.cardsEnteredSoulThisTurn = s2.cardsEnteredSoulThisTurn
@@ -2267,7 +2268,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have hreserved (cost : AssetCost) (filter : CardFilter) :
         canPitchForActivationHandCost s1 p cost filter = canPitchForActivationHandCost s2 p cost filter := by
       simp only [canPitchForActivationHandCost, hh, hmatched, hcanPitch]
-    simp only [hmixed, hh, hresolution, hflick, hexpanded, hcanPitch, hcondition, hcost, hpayment, hdiscount, hturn, hbottomArsenal, hsurcharge,
+    simp only [hmixed, hresolution, hflick, hexpanded, hcanPitch, hcondition, hcost, hpayment, hdiscount, hturn, hbottomArsenal, hsurcharge,
       h.controlledChainLinkCount_eq, controlledPermanentsMatching, h.destructionCandidates_eq, h.characteristics_eq,
       hdestruction, hgraveTarget, hreserved, hmatched, h.prohibitsAttacksAtPower_eq p,
       h.prohibitsActionCategory_eq p, h.hasPermittedAttackRecipient_eq, h.attackRecipientChoices_eq,

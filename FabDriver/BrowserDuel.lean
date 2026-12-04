@@ -369,9 +369,16 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
       let title := (s.heroTargetObject? ⟨seat⟩).bind s.objectFace? |>.map (·.name)
       let player := s!"プレイヤー {seat + 1}"
       ("replacement", none, s!"{player}{(title.map (fun name => "（" ++ name ++ "）")).getD ""}の置換を先に適用")
+    | .chooseReplacement _ .standard _ _ :: .arcaneDamage _ _ _ (.chooseShatter ..) _ :: _, some id =>
+      let equipment : ObjId := ⟨id⟩
+      let name := ((s.objectFace? equipment).map (·.name)).getD "装備"
+      ("replacement", some equipment, s!"{name}を破壊")
+    | .chooseReplacement _ .standard _ _ :: .arcaneDamage _ _ _ (.chooseShatter ..) _ :: _, none =>
+      ("replacement", none, "Shatterを見送る")
     | .chooseReplacement _ .standard _ _ :: .arcaneDamage _ effects _ (.standardGroup ..) _ :: _, some id =>
       let label := match (effects.find? (·.id == id)).map (·.action) with
         | some (.raiseSmallDamage minimum) => s!"ダメージを {minimum} にする"
+        | some (.shatterEquipment _) => "Shatterで防御中の装備を破壊"
         | some (.ampDamage amount) | some (.increaseCardArcaneDamage _ amount) => s!"ダメージを {amount} 増やす"
         | some (.modifyDamage delta) =>
           if delta < 0 then s!"ダメージを {(-delta).toNat} 減らす" else s!"ダメージを {delta} 増やす"

@@ -194,130 +194,183 @@ def livePowerChanges (s : GameState) (link : ChainLink) : List (ContinuousPowerG
   linkContinuousPowerChanges s link ++ linkConditionalPowerChanges s link conditionalGoAgain ++ selfWeapon ++
     linkCardCombatPowerChanges s link ++ (linkAttackPowerDetails s link conditionalGoAgain).2
 
+/-- Observe a weapon attack through its source while keeping history on the attack object. -/
+def continuousAttackCharacters (s : GameState) (attack : ObjId) : Option DerivedChars :=
+  match (s.obj? attack).map Object.kind with
+  | some (.attackProxy source (some _)) =>
+    attackProxySourceCharacteristics s attack source (attackPowerRestriction s attack).toList
+  | _ => s.characteristics attack
+
 /-- Observe stage-eight effects and the independent live modifiers evaluated by combat. -/
 def continuousPowerGainsOnLink (s : GameState) (link : ChainLink) : List (ContinuousPowerGainKey × Int) :=
-  let chars := link.attack.bind fun attack =>
-    match (s.obj? attack).map Object.kind with
-    | some (.attackProxy source (some _)) =>
-      attackProxySourceCharacteristics s attack source (attackPowerRestriction s attack).toList
-    | _ => s.characteristics attack
+  let chars := link.attack.bind (continuousAttackCharacters s)
   let stages := (chars.map (·.continuousPowerGains)).getD []
   stages ++ (livePowerChanges s link).filterMap fun (key, raw) =>
     let gain := linkContinuousPowerWithBonus s link key raw
     if gain ≤ 0 then none else some (key, gain)
 
-/-- Decide each newly applied continuous increase before using the changed attack power. -/
-def recordContinuousPowerReductions (before after : GameState) : Option CombatChain × List Frame :=
-  let update : Option (CombatChain × List Frame) := do
-    let chain ← after.combat
-    let link ← chain.activeLink?
-    let attack ← link.attack
-    if link.pendingPowerGainReductions.isEmpty || after.result.isSome then none else
-    let priorLink := (before.combat.bind CombatChain.activeLink?).filter fun prior =>
-      prior.linkId == link.linkId && prior.attack == link.attack
-    let previous := (priorLink.map (continuousPowerGainsOnLink before)).getD []
-    let current := continuousPowerGainsOnLink after link
-    let dependent := dependentPowerChanges after link
-    let stored := (after.continuousPowerGainBonuses.lookup attack).getD []
-    let priorBonuses := (before.continuousPowerGainBonuses.lookup attack).getD []
-    let decide (board : GameState) (link : ChainLink) (candidates : List (ContinuousPowerGainKey × Int)) :=
-      let incoming := candidates.filterMap fun (key, amount) =>
-        let prior := previous.lookup key
-        let delta := amount - prior.getD 0
-        let bonus := (stored.lookup key).getD 0 - (if prior.isSome then (priorBonuses.lookup key).getD 0 else 0)
-        if delta ≤ 0 then none else some (key, delta - bonus, bonus)
-      let ordered := incoming.mergeSort (fun left right => left.1.2.1.n ≤ right.1.2.1.n)
-      continueContinuousAttackPowerReplacement board attack link ordered
-    let independent := current.filter fun (key, _) => (dependent.lookup key).isNone
-    let (updated, choices) := decide after link independent
-    let ready := chain.updateActiveLink (fun _ => updated)
-    if !choices.isEmpty || updated.pendingPowerGainReductions.isEmpty then some (ready, choices) else
-      let board := { after with combat := some ready }
-      let dependent := (dependentPowerChanges board updated).map fun (key, raw) =>
-        (key, linkContinuousPowerWithBonus board updated key raw)
-      let (settled, choices) := decide board updated dependent
-      some (ready.updateActiveLink (fun _ => settled), choices)
-  let updatedCombat := (update.map Prod.fst).or after.combat
-  let ready := { after with combat := updatedCombat }
-  let combat := updatedCombat.map fun chain => { chain with links := chain.links.map fun link =>
-    if link.appliedContinuousPowerReductions.isEmpty then link else
-    let current := continuousPowerGainsOnLink ready link
-    let live := link.appliedContinuousPowerReductions.filter fun (key, _) => (current.lookup key).isSome
-    { link with appliedContinuousPowerReductions := live } }
-  (combat, (update.map Prod.snd).getD [])
+/-- A weapon's own changes are reflected by its attack without applying a gain to the attack. -/
+def reflectedWeaponPowerGains (s : GameState) (weapon : Option ObjId) : List ContinuousPowerGainKey :=
+  let keys : Option (List ContinuousPowerGainKey) := do
+    let source ← weapon
+    let chars ← s.characteristics source
+    if !chars.types.contains .weapon then none else
+    let printed := (weaponStaticModifierEntries s source chars).filterMap fun (key, modifier) =>
+      match modifier with
+      | ContinuousMod.addPower _ | ContinuousMod.addPowerAboveBase _ => some key
+      | _ => none
+    some (chars.continuousPowerGains.map Prod.fst ++ printed)
+  keys.getD []
 
 /-- Read the raw amount of each live positive gain before its replacement bonus. -/
 def rawContinuousPowerChanges (s : GameState) (id : ObjId) : List (ContinuousPowerGainKey × Int) :=
-  let stages := ((s.characteristics id).map fun chars =>
+  let stages := ((continuousAttackCharacters s id).map fun chars =>
     chars.continuousPowerGains.map fun (key, gain) =>
       (key, gain - (chars.observedContinuousPowerBonuses.lookup key).getD 0)).getD []
   let link := s.combat.bind fun chain => chain.links.find? (fun link => link.attack == some id)
   stages ++ link.toList.flatMap (livePowerChanges s) |>.filter (fun (_, amount) => amount > 0)
 
+/-- Whether a live attack can require a choice before its next increase takes effect. -/
+def hasContinuousAttackPowerReplacements (s : GameState) (link : ChainLink) : Bool :=
+  !link.pendingPowerGainReductions.isEmpty ||
+    !(activeAttackPowerReplacements s.activeEffects).isEmpty
+
+/-- Read an attack's earlier gain history under its current combat-chain identity. -/
+def priorStackPowerGains (before after : GameState) (origins : List (ObjId × ObjId)) (attack : ObjId)
+    (gains : ObjId → List (ContinuousPowerGainKey × Int)) : List (ContinuousPowerGainKey × Int) :=
+  let origin := (origins.lookup attack).getD attack
+  let previous := gains origin
+  if origin == attack then previous else
+    match after.obj? attack with
+    | none => previous
+    | some obj => previous.map fun (key, amount) =>
+      (chainAttackPowerGainKey before.activeEffects origin attack obj.timestamp key, amount)
+
+/-- Spend turn-wide attack replacements when the increase applies to an unresolved attack layer. -/
+def recordStackAttackPowerReplacements (before after : GameState) : GameState :=
+  if after.result.isSome || (activeAttackPowerReplacements after.activeEffects).isEmpty then after else
+  let incoming := (after.zone .stack).flatMap fun attack =>
+    if !isAttackLayer after attack || (after.obj? attack).any (·.faceDown) then [] else
+      let weapon := (after.obj? attack).bind fun object => match object.kind with
+        | .attackProxy source _ => some source
+        | _ => none
+      let reflected := reflectedWeaponPowerGains after weapon
+      let previous := rawContinuousPowerChanges before attack
+      let history := (before.continuousPowerGainBonuses.lookup attack).getD []
+      (rawContinuousPowerChanges after attack).filterMap fun (key, amount) =>
+        let prior := previous.lookup key
+        if reflected.contains key || amount ≤ prior.getD 0 || (prior.isNone && (history.lookup key).isSome) then none
+        else some (attack, key, prior.getD 0, (history.lookup key).getD 0)
+  let ordered := incoming.mergeSort fun (_, left, _, _) (_, right, _, _) =>
+    left.2.1.n < right.2.1.n || (left.2.1 == right.2.1 && left.2.2 ≤ right.2.2)
+  ordered.foldl (fun board (attack, key, priorRaw, priorBonus) =>
+    let raw := ((rawContinuousPowerChanges board attack).lookup key).getD priorRaw - priorRaw
+    let current := (board.continuousPowerGainBonuses.lookup attack).getD []
+    let bonus := (current.lookup key).getD 0 - priorBonus
+    if raw ≤ 0 then board else
+      let (effects, amount) := improveAttackPowerEvent board.activeEffects (raw + bonus)
+      storeContinuousAttackPowerBonus { board with activeEffects := effects } attack key (amount - raw - bonus)) after
+
 /-- Preserve each bonus while its gain applies and observe any new increase of the same effect. -/
-def recordContinuousPowerGainBonuses (before after : GameState) :
+def recordContinuousPowerGainBonuses (before after : GameState) (origins : List (ObjId × ObjId) := []) :
     List (ObjId × List (ContinuousPowerGainKey × Int)) :=
   after.zoneIds.filterMap fun id =>
     let stored := (after.continuousPowerGainBonuses.lookup id).getD []
     let link := after.combat.bind fun chain => chain.links.find? (fun link => link.attack == some id)
-    let relevant := !stored.isEmpty || link.isSome ||
+    let relevant := !stored.isEmpty || link.isSome || ((after.zone .stack).contains id && isAttackLayer after id) ||
       ((after.obj? id).any (!·.faceDown) &&
         (after.copiableObjectFace? id).any (fun face => face.printedPowerGainBonus != 0))
     if !relevant then none else
-      let prior := rawContinuousPowerChanges before id
+      let prior := priorStackPowerGains before after origins id (rawContinuousPowerChanges before)
       let current := rawContinuousPowerChanges after id
       let bonusFor (amount : Int) := after.printedPowerGainAdjustment id amount - amount
       let previous := stored.map fun (key, bonus) =>
         let next := current.lookup key
         let delta := (next.bind fun value => (prior.lookup key).map (value - ·)).getD 0
         (key, if next.isSome then bonus + bonusFor delta else 0)
+      let dependent := (link.filter (hasContinuousAttackPowerReplacements after)).toList.flatMap
+        (dependentPowerChanges after)
       let fresh := current.filterMap fun (key, amount) =>
-        if (stored.lookup key).isSome then none else some (key, bonusFor amount)
+        if (stored.lookup key).isSome || (dependent.lookup key).isSome then none
+        else some (key, bonusFor amount)
       let saved := previous ++ fresh
       if saved.isEmpty then none else some (id, saved)
 
-/-- Capture a turn replacement when a continuous attack gain first starts applying. -/
-def recordTurnAttackPowerGainBonuses (before after : GameState) :
-    List ContinuousEffect × List (ObjId × List (ContinuousPowerGainKey × Int)) :=
-  let updated : Option (List ContinuousEffect × List (ObjId × List (ContinuousPowerGainKey × Int))) := do
-    let link ← after.combat.bind CombatChain.activeLink?
+/-- Settle turn-wide boosts and link reductions together for each live increase. -/
+def recordContinuousAttackPowerReplacements (before after : GameState) (origins : List (ObjId × ObjId) := []) :
+    GameState × List Frame :=
+  let update : Option (GameState × List Frame) := do
+    let chain ← after.combat
+    let link ← chain.activeLink?
     let attack ← link.attack
-    if !(after.activeEffects.any fun effect =>
-      match effect.op with
-      | .improveAttackPowerGain .. => !effect.waitsForNextTurn
-      | _ => false) then none else
-    let priorLink := (before.combat.bind CombatChain.activeLink?).filter (·.linkId == link.linkId)
-    let previous := (priorLink.map (continuousPowerGainsOnLink before)).getD []
-    let original := (before.continuousPowerGainBonuses.lookup attack).getD []
-    let incoming := (continuousPowerGainsOnLink after link).filterMap fun (key, amount) =>
-      let prior := previous.lookup key
-      let increase := amount - prior.getD 0
-      if increase ≤ 0 || (prior.isNone && (original.lookup key).isSome) then none
-      else some (key, increase)
-    let started := incoming.mergeSort
-        (fun left right => left.1.2.1.n < right.1.2.1.n ||
-          (left.1.2.1 == right.1.2.1 && left.1.2.2 ≤ right.1.2.2))
-    if started.isEmpty then none else
-    let stored := (after.continuousPowerGainBonuses.lookup attack).getD []
-    let (effects, bonuses) := started.foldl (fun (effects, bonuses) (key, amount) =>
-      let (remaining, increased) := improveAttackPowerEvent effects amount
-      let bonus := (bonuses.lookup key).getD 0 + (increased - amount)
-      (remaining, (key, bonus) :: bonuses.filter (fun (prior, _) => prior != key)))
-      (after.activeEffects, stored)
-    let other := after.continuousPowerGainBonuses.filter (fun (id, _) => id != attack)
-    some (effects, (attack, bonuses) :: other)
-  updated.getD (after.activeEffects, after.continuousPowerGainBonuses)
+    if !hasContinuousAttackPowerReplacements after link ||
+        !link.deferredContinuousPowerGains.isEmpty || after.result.isSome then none else
+    let priorLink := (before.combat.bind CombatChain.activeLink?).filter fun prior =>
+      prior.linkId == link.linkId && prior.attack == link.attack
+    let previous := (priorLink.map (continuousPowerGainsOnLink before)).getD
+      (priorStackPowerGains before after origins attack fun id =>
+        if (origins.lookup attack).isNone then [] else
+          ((continuousAttackCharacters before id).map (·.continuousPowerGains)).getD [])
+    let current := continuousPowerGainsOnLink after link
+    let dependent := dependentPowerChanges after link
+    let priorBonuses := priorStackPowerGains before after origins attack fun id =>
+      (before.continuousPowerGainBonuses.lookup id).getD []
+    let decide (board : GameState) (link : ChainLink) (candidates : List (ContinuousPowerGainKey × Int)) :=
+      let reflected := reflectedWeaponPowerGains board link.attackSource
+      let stored := (board.continuousPowerGainBonuses.lookup attack).getD []
+      let incoming := candidates.filterMap fun (key, amount) =>
+        let prior := previous.lookup key
+        let delta := amount - prior.getD 0
+        let originalBonus := (priorBonuses.lookup key).getD 0
+        let bonus := (stored.lookup key).getD 0 - (if prior.isSome then originalBonus else 0)
+        let raw := delta - bonus
+        if reflected.contains key || raw ≤ 0 || (prior.isNone && (priorBonuses.lookup key).isSome) then
+          none
+        else some (key, raw, bonus)
+      let ordered := incoming.mergeSort (fun left right => left.1.2.1.n ≤ right.1.2.1.n)
+      continueContinuousAttackPowerReplacement board attack link ordered
+    let independent := current.filter fun (key, _) => (dependent.lookup key).isNone
+    let (resolved, updated, choices) := decide after link independent
+    let ready := chain.updateActiveLink (fun _ => updated)
+    let resolved := { resolved with combat := some ready }
+    if !choices.isEmpty then some (resolved, choices) else
+      let dependent := (dependentPowerChanges resolved updated).filter (fun (_, raw) => raw > 0)
+      let observed := (resolved.continuousPowerGainBonuses.lookup attack).getD []
+      let fresh := dependent.filterMap fun (key, raw) =>
+        if (observed.lookup key).isSome then none
+        else some (key, resolved.printedPowerGainAdjustment attack raw - raw)
+      let resolved := if fresh.isEmpty then resolved else
+        let other := resolved.continuousPowerGainBonuses.filter (·.1 != attack)
+        { resolved with continuousPowerGainBonuses := (attack, observed ++ fresh) :: other }
+      let dependent := dependent.map fun (key, raw) =>
+        (key, linkContinuousPowerWithBonus resolved updated key raw)
+      let (settled, updated, choices) := decide resolved updated dependent
+      some ({ settled with combat := some (ready.updateActiveLink (fun _ => updated)) }, choices)
+  let (ready, choices) := update.getD (after, [])
+  let combat := ready.combat.map fun chain => { chain with links := chain.links.map fun link =>
+    if link.appliedContinuousPowerReductions.isEmpty then link else
+    let current := continuousPowerGainsOnLink ready link
+    let live := link.appliedContinuousPowerReductions.filter fun (key, _) => (current.lookup key).isSome
+    { link with appliedContinuousPowerReductions := live } }
+  ({ after with
+    activeEffects := ready.activeEffects
+    continuousPowerGainBonuses := ready.continuousPowerGainBonuses
+    combat := combat }, choices)
 
 /-- Observe public combat-stat and Go Again gains across one completed rules event. -/
 def recordCombatStatGain (before after : GameState) (events : List Event) : GameState :=
   let rolledBack := before.playRollback.any fun snapshot => after.nextId == snapshot.nextId
+  let origins := events.filterMap fun
+    | .moved layer attack .stack .combatChain => some (attack, layer)
+    | _ => none
   let after := { after with continuousPowerGainBonuses :=
-    if rolledBack then after.continuousPowerGainBonuses else recordContinuousPowerGainBonuses before after }
-  let turnPower := if rolledBack then (after.activeEffects, after.continuousPowerGainBonuses)
-    else recordTurnAttackPowerGainBonuses before after
-  let after := { after with activeEffects := turnPower.1, continuousPowerGainBonuses := turnPower.2 }
-  let (combat, choices) := if rolledBack then (after.combat, []) else recordContinuousPowerReductions before after
-  let after := { after with combat, pending := choices ++ after.pending }
+    if rolledBack then after.continuousPowerGainBonuses else recordContinuousPowerGainBonuses before after origins }
+  let stackAdjusted := if rolledBack then after else recordStackAttackPowerReplacements before after
+  let (resolved, choices) := if rolledBack then (stackAdjusted, [])
+    else recordContinuousAttackPowerReplacements before stackAdjusted origins
+  let after := { after with
+    activeEffects := resolved.activeEffects, continuousPowerGainBonuses := resolved.continuousPowerGainBonuses
+    combat := resolved.combat, pending := choices ++ after.pending }
   let resets := after.result.isSome || before.turn != after.turn || rolledBack ||
     (before.pending.head?).any (fun | .endTurnCleanup _ | .endTurnFinish => true | _ => false)
   let arena := (activationArenaZones after).flatMap after.zone
