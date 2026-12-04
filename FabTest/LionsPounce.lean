@@ -18,7 +18,8 @@ private def passAll : List Action := seats.map (act · .pass)
 
 private def guardCard : CardDef := {
   id := ⟨"Lion's Pounce test Protector"⟩
-  front := { name := "Lion's Pounce test Protector", types := [.action], defense := some 2,
+  front := {
+    name := "Lion's Pounce test Protector", types := [.action], defense := some 2,
     keywords := [.protect] } }
 
 private def otherEvent : CardDef := {
@@ -34,7 +35,8 @@ private def setup (life : Int) : GameState :=
 
 private def flip (s : GameState) : Option GameState := do
   let staged ← addPalaceEvents s (s.nextId + 100) [MPG.SMP_028.id, otherEvent.id]
-  let (opened, _) ← (advance 128 { staged with pending := [.actionPhaseStart payer] } []).toOption
+  let turnPlayer ← s.active
+  let (opened, _) ← (advance 128 { staged with pending := [.actionPhaseStart turnPlayer] } []).toOption
   return opened
 
 private def protection : Option Bool := do
@@ -68,7 +70,23 @@ private def simultaneousDraw : Option Bool := do
   let hit ← runActions declared (passAll ++ passAll)
   return hit.result == some (.draw .simultaneousHeroDeath) && seats.all (fun p => hit.lifeOf p == 0)
 
+private def cycleAfterElimination : Option Bool := do
+  let s := { (setup 12).setLife payer 3 with active := some opponent }
+  let clockwise := [opponent, third, payer]
+  let choices := clockwise.map (act · .pass)
+  let opened ← flip s
+  let defending ← runActions opened (choices ++ choices)
+  let defended ← runActions defending (clockwise.map (act · .defendDone))
+  let damaged ← runActions defended choices
+  let survivors := [act opponent .pass, act third .pass]
+  let closed ← runActions damaged (survivors ++ survivors)
+  let eventIds := (closed.zone .eventDeck).filterMap (fun id => (closed.cardDefOf? id).map (·.id))
+  return damaged.turnOrder == [opponent, third] && damaged.lifeOf payer == 0 &&
+    damaged.lifeOf opponent == 9 && damaged.lifeOf third == 9 &&
+    closed.result.isNone && eventIds == [otherEvent.id, MPG.SMP_028.id]
+
 #guard protection == some true
 #guard simultaneousDraw == some true
+#guard cycleAfterElimination == some true
 
 end FabTest.LionsPounce

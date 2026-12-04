@@ -30,18 +30,18 @@ private def sharedShield (pirateFirst : Bool) : Option Bool := do
     front := { name := "Sawbones Test Nonpirate", types := [.action], subtypes := [.ally], life := some 3 } }
   let (s, medic) ← placeCard (setup [sawbones, nonPirate]) payer .permanent sawbones
   let (s, other) ← placeCard s payer .permanent nonPirate
-  let protected ← runActions s (⟨.player payer, .activateAbility medic 1⟩ :: passBoth)
+  let shielded ← runActions s (⟨.player payer, .activateAbility medic 1⟩ :: passBoth)
   let unpreventable := Effect.prim (.dealDamage .arcane (.seated payer) (.const 1) false)
-  let (hurt, _) ← execute protected unpreventable
+  let (hurt, _) ← execute shielded unpreventable
   let (unprotectedAlly, _) ← execute hurt (harm (some other))
   let (first, _) ← execute unprotectedAlly (harm (if pirateFirst then some medic else none))
   let (second, _) ← execute first (harm (if pirateFirst then none else some medic))
-  return sawbones.wfBool && (protected.obj? medic).any (·.tapped) &&
-    (unprotectedAlly.characteristics other).any (·.life == some 2) &&
+  return sawbones.wfBool && (shielded.obj? medic).any (·.tapped) &&
+    (livingPermanent? unprotectedAlly other).any (·.2 == 2) &&
     unprotectedAlly.activeReplacements.length == 1 && first.activeReplacements.isEmpty &&
-    first.lifeOf payer == 19 && (first.characteristics medic).any (·.life == some 2) &&
+    first.lifeOf payer == 19 && (livingPermanent? first medic).any (·.2 == 2) &&
     second.lifeOf payer == (if pirateFirst then 18 else 19) &&
-    (second.characteristics medic).any (·.life == some (if pirateFirst then 2 else 1))
+    (livingPermanent? second medic).any (·.2 == (if pirateFirst then 2 else 1))
 
 #guard sharedShield true == some true
 #guard sharedShield false == some true
@@ -51,7 +51,8 @@ private def counterOrder (sawbonesFirst : Bool) : Option Bool := do
   let endurance := CounterKind.named "endurance"
   let pirate : CardDef := {
     id := ⟨"Sawbones Test Armored Ally"⟩
-    front := { name := "Sawbones Test Armored Ally", types := [.action], subtypes := [.ally],
+    front := {
+      name := "Sawbones Test Armored Ally", types := [.action], subtypes := [.ally],
       life := some 3, supertypes := [.class_ .pirate],
       abilities := [.static_ none .self_ (.preventOwnDamageWithCounter endurance 1)] } }
   let (s, medic) ← placeCard (setup [sawbones, pirate]) payer .permanent sawbones
@@ -67,7 +68,7 @@ private def counterOrder (sawbonesFirst : Bool) : Option Bool := do
     | _ => false
   let settled ← runActions choosing [⟨.player payer, .pickReplacement (some effect.id)⟩]
   return chooser == payer && options.length == 2 &&
-    (settled.characteristics target).any (·.life == some 3) &&
+    (livingPermanent? settled target).any (·.2 == 3) &&
     (settled.obj? target).any (fun object => object.counterCount endurance == (if sawbonesFirst then 1 else 0)) &&
     settled.activeReplacements.isEmpty == sawbonesFirst
 

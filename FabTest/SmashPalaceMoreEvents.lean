@@ -18,7 +18,8 @@ private def fourth : PlayerId := ⟨3⟩
 
 private def attack : CardDef := {
   id := ⟨"Smash Palace Event Test Attack"⟩
-  front := { name := "Event Test Attack", types := [.action], subtypes := [.attack],
+  front := {
+    name := "Event Test Attack", types := [.action], subtypes := [.attack],
     cost := some { actionPoints := 1 }, power := some 5, defense := some 3 } }
 
 private def trick : CardDef := {

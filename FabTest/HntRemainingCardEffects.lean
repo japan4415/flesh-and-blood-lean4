@@ -24,7 +24,8 @@ private def setup (cards : List CardDef) (turnPlayer : PlayerId := payer) : Game
 
 private def fixture : CardDef := {
   id := ⟨"Hunted Test Card"⟩
-  front := { name := "Hunted Test Card", types := [.action], color := some .blue,
+  front := {
+    name := "Hunted Test Card", types := [.action], color := some .blue,
     pitch := some 3, defense := some 3 } }
 
 private def blade (talented : Bool) : CardDef := {
@@ -110,11 +111,13 @@ private def mentorReveals : Option Bool := do
   let mentor := HNT.ARK_007
   let attack : CardDef := {
     id := ⟨"Hunted Test Contract"⟩
-    front := { name := "Hunted Test Contract", types := [.action], subtypes := [.attack],
+    front := {
+      name := "Hunted Test Contract", types := [.action], subtypes := [.attack],
       power := some 3, keywords := [.contract] } }
   let royal : CardDef := {
     id := ⟨"Hunted Test Royal"⟩
-    front := { name := "Hunted Test Royal", types := [.hero], supertypes := [.talent .royal],
+    front := {
+      name := "Hunted Test Royal", types := [.hero], supertypes := [.talent .royal],
       life := some 20, intellect := some 4 } }
   let (s, arsenal) ← placeCard (setup [mentor, attack, royal]) payer .arsenal mentor
   let (s, _) ← placeCard s opponent .hero royal
@@ -143,8 +146,10 @@ private def mentorUpkeep (hasSilver : Bool) : Option Bool := do
   let silver : CardDef := {
     id := ⟨"Hunted Upkeep Silver"⟩
     front := { name := "Silver", types := [.token], subtypes := [.item] } }
-  let (s, arsenal) ← placeCard (setup [mentor, silver, fixture]) payer .arsenal mentor
+  let hold := { fixture with id := ⟨"Hunted Upkeep Hold"⟩ }
+  let (s, arsenal) ← placeCard (setup [mentor, silver, fixture, hold]) payer .arsenal mentor
   let (s, _) ← placeCard s payer .deck fixture
+  let (s, _) ← placeCard s payer .pitch hold
   let s := if hasSilver then createTokens s payer silver.id 1 else s
   let (queued, _) ← (advance 64 { s with pending := [.endPhaseStart payer] } []).toOption
   let [upkeep] := queued.pendingTriggers | none

@@ -48,7 +48,9 @@ private def breakwater : Option Bool := do
   let effect ← enhanced.combat.bind CombatChain.activeLink?
   let resolving ← runActions enhanced (passBoth ++ passBoth)
   let closing ← runActions resolving passBoth
-  let destroyed ← resolveSingleTrigger closing
+  let [trigger] := closing.pendingTriggers | none
+  let destroyed ← runActions closing [
+    act (.pickTriggerStart trigger.controller), act (.pickTrigger trigger.id) trigger.controller]
   return equipment.wfBool && enhanced.locate legs == none && linkHasKeyword enhanced effect .goAgain &&
     resolving.locate pirate == some .combatChain && (resolving.poolOf payer).actionPoints == 2 &&
     destroyed.locate pirate == none &&

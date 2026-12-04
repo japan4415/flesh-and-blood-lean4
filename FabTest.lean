@@ -875,3 +875,15 @@ import FabTest.IarNextDecisionLabels
 import FabTest.SmolderingSteel
 
 import FabTest.IarFinalCards
+
+import FabTest.ApexBuster
+import FabTest.BolfarAttackRecipients
+import FabTest.HntRemainingCardEffects
+import FabTest.LionsPounce
+import FabTest.MpgGuardianHeroSimulations
+import FabTest.SawbonesPrevention
+import FabTest.SeaEquipmentSimulations
+import FabTest.SmashPalaceEvents
+import FabTest.SmashPalaceHeroes
+import FabTest.SmashPalaceMoreEvents
+import FabTest.SmashPalaceNextEvents

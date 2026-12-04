@@ -391,7 +391,7 @@ def MPG_031_Y : CardDef :=
 def SMP_001 : CardDef :=
   { WTR.draftCard SMP_001_meta [
     .static_ none .self_ .forbidWeaponEquip,
-    .activated .action false { actionPoints := 1, resources := 3 } [{ cost := .tapSource }] none true {
+    .activated .action false { actionPoints := 1, resources := 3 } [] none true {
       body := .grant (.nextCardPlayed .attackAction) .mayAttackAdditionalHero .thisTurn } ] with status := .full }
 
 /-- Bravo turns an arsenal card face up and buffs that exact card if it has Crush. -/

@@ -8959,8 +8959,8 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     else []
   let drawCount := if search.any (·.drawForBottomedHeldCards) then
       events.countP fun
-        | .moved _ _ (.player owner from) (.player next .deck) =>
-          owner == p && next == p && (from == .hand || from == .arsenal)
+        | .moved _ _ (.player owner origin) (.player next .deck) =>
+          owner == p && next == p && (origin == .hand || origin == .arsenal)
         | _ => false
     else if drawSame then events.length else (search.map (·.drawOnSelection)).getD 0
   let drawRecipient := (search.bind (·.drawRecipient)).getD p

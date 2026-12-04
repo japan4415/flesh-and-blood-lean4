@@ -26,16 +26,18 @@ private def combat (chooseExtra : Bool) (grantCrush : Bool := false) : Option Bo
   let dent := MPG.MPG_020_B
   let strike : CardDef := {
     id := ⟨"Bolfar Test Crush"⟩
-    front := { name := "Bolfar Test Crush", types := [.action], subtypes := [.attack],
+    front := {
+      name := "Bolfar Test Crush", types := [.action], subtypes := [.attack],
       cost := some { actionPoints := 1 }, power := some 4, supertypes := [.class_ .guardian],
       keywords := if grantCrush then [.goAgain] else [.crush, .goAgain] } }
-  let ordinary := { strike with id := ⟨"Bolfar Test Ordinary"⟩,
+  let ordinary := { strike with
+    id := ⟨"Bolfar Test Ordinary"⟩
     front := { strike.front with name := "Bolfar Test Ordinary", keywords := [.goAgain] } }
   let (s, heroId) ← placeCard (setup [hero, strike, ordinary, dent]) payer .hero hero
   let (s, crush) ← placeInHand s payer strike
   let (s, normal) ← placeInHand s payer ordinary
   let (s, grant) ← placeInHand s payer dent
-  let armed ← runActions s (act (.activateAbility heroId 0) :: passAll)
+  let armed ← runActions s (act (.activateAbility heroId 1) :: passAll)
   let ordinaryTarget ← runActions armed [act (.playCard normal), act (.pickHeroTarget opponent)]
   let normalOptions := legalActions ordinaryTarget
   let prepared ← if grantCrush then runActions armed (act (.playCard grant) :: passAll) else some armed
@@ -45,7 +47,7 @@ private def combat (chooseExtra : Bool) (grantCrush : Bool := false) : Option Bo
   let ready ← runActions choose [choice]
   let attacking ← runActions ready passAll
   let link ← attacking.combat.bind CombatChain.activeLink?
-  return hero.wfBool && (armed.obj? heroId).any (·.tapped) &&
+  return hero.wfBool && (armed.obj? heroId).any (!·.tapped) &&
     (armed.poolOf payer).resources == 0 && (armed.poolOf payer).actionPoints == 2 &&
     !(normalOptions.contains (act (.pickHeroTarget third))) && options.contains (act .pass) &&
     options.contains (act (.pickHeroTarget third)) && !(options.contains (act (.pickHeroTarget opponent))) &&

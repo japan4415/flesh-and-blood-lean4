@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **108 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **74 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -55,59 +55,16 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `TER_019_Y` | TER019 | Thrive | `todo` |
 | `TER_024_B` | TER024 | Flourish | `todo` |
 
-## HNT
-
-| Lean カードID | 印刷番号 | カード名 | ステータス |
-|---|---|---|---|
-| `HNT_102_R` | HNT102 | Long Whisker Loyalty | `todo` |
-| `HNT_257_Y` | HNT257 | War Cry of Themis | `todo` |
-| `HNT_258_Y` | HNT258 | War Cry of Bellona | `todo` |
-| `ARK_007` | ARK007 | The Hand that Pulls the Strings | `todo` |
-
-## SEA
-
-| Lean カードID | 印刷番号 | カード名 | ステータス |
-|---|---|---|---|
-| `AGB_005` | AGB005 | Graven Justaucorpse | `todo` |
-| `AGB_007` | AGB007 | Breakwater Undertow | `todo` |
-| `SEA_264_Y` | SEA264 | Sawbones, Dock Hand | `todo` |
-
 ## MPG
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `BDD_001` | BDD001 | Bravo, Flattering Showman | `todo` |
-| `MPG_113` | MPG113 | Base of the Mountain | `todo` |
-| `SMP_001` | SMP001 | Bolfar, Bear Hands | `todo` |
-| `SMP_003` | SMP003 | Fightmaster Kox | `todo` |
-| `SMP_004` | SMP004 | Groundbreaker Crix | `todo` |
-| `SMP_005` | SMP005 | Reya, the Unyielding | `todo` |
-| `SMP_006` | SMP006 | Victor Goldmane, Match Fixer | `todo` |
-| `SMP_007` | SMP007 | Air of a Comeback | `todo` |
-| `SMP_008` | SMP008 | Benefactor of Bloodworth Goldmane | `todo` |
-| `SMP_009` | SMP009 | Big Hits, Big Applause | `todo` |
-| `SMP_010` | SMP010 | Code of Conduct: Kill or Be Killed | `todo` |
-| `SMP_011` | SMP011 | Hit the Jackpot | `todo` |
-| `SMP_012` | SMP012 | Random Events Unfold | `todo` |
-| `SMP_013` | SMP013 | Visit the 'Winner Takes All' | `todo` |
-| `SMP_014` | SMP014 | Bloodied Helm | `todo` |
-| `SMP_015` | SMP015 | Bloodied Strapping | `todo` |
-| `SMP_016` | SMP016 | Bloodied Gauntlet | `todo` |
-| `SMP_017` | SMP017 | Bloodied Boots | `todo` |
-| `SMP_018` | SMP018 | Bloodied Shield | `todo` |
-| `SMP_019` | SMP019 | Arena Medic | `todo` |
-| `SMP_020` | SMP020 | Crowd Roars Fight! | `todo` |
-| `SMP_021` | SMP021 | Crushing Impact | `todo` |
-| `SMP_022` | SMP022 | Didn't See That Coming | `todo` |
-| `SMP_023` | SMP023 | Dominate the Competition | `todo` |
-| `SMP_024` | SMP024 | Ez Sqeez Bookie Syndicate | `todo` |
-| `SMP_025` | SMP025 | Fight Night Prize Purse | `todo` |
-| `SMP_026` | SMP026 | Ire of the Crowd | `todo` |
-| `SMP_027` | SMP027 | Let Me Buy You a Drink | `todo` |
-| `SMP_028` | SMP028 | Lion's Pounce | `todo` |
-| `SMP_029` | SMP029 | Pick Yourself Up Off the Floor | `todo` |
-| `SMP_030` | SMP030 | Rally the Underdog | `todo` |
-| `SMP_031` | SMP031 | The Moat Exchange | `todo` |
+| `SMP_014` | SMP014 | Bloodied Helm | `drafted` |
+| `SMP_015` | SMP015 | Bloodied Strapping | `drafted` |
+| `SMP_016` | SMP016 | Bloodied Gauntlet | `drafted` |
+| `SMP_017` | SMP017 | Bloodied Boots | `drafted` |
+| `SMP_018` | SMP018 | Bloodied Shield | `drafted` |
+| `SMP_021` | SMP021 | Crushing Impact | `partial` |
 | `SMP_032` | SMP032 | Tremor of Anticipation | `todo` |
 | `MPG_026_R` | MPG026 | Blinding of the Old Ones | `todo` |
 | `MPG_029_Y` | MPG029 | Annexation of All Things Known | `todo` |
@@ -165,9 +122,3 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_169_R` | PEN169 | Cheating Scoundrel | `todo` |
 | `PEN_218_R` | PEN218 | Doubling Season | `todo` |
 | `PEN_298_Y` | PEN298 | Walk in My Shoes | `todo` |
-
-## IAR
-
-| Lean カードID | 印刷番号 | カード名 | ステータス |
-|---|---|---|---|
-| `IAR_039_Y` | IAR039 | Apex Buster | `todo` |
