@@ -195,6 +195,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     target.wfBool numSlots env && !token.val.isEmpty && decide (0 < count)
   | .equipmentOperation (.face (.announceOptionalStartTrigger _)) => false
   | .equipmentOperation (.moveModular _ destination) => destination.isNone
+  | .equipmentOperation (.preparePermanentDamageAbility _ _ _ chosen) => chosen.isNone
   | .equipmentOperation (.takeEquippedEquipment player selected) => player.wfBool numSlots && selected.isNone
   | .equipmentOperation (.chooseRequiredDefender player selected) =>
     player.wfBool numSlots && hasX && selected.isEmpty

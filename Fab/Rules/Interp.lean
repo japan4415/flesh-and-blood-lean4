@@ -6836,6 +6836,24 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         | none => (s, [], [])
         | some (equipped, id) => (equipped, ruleMoveEvents s source id (.player ctrl .graveyard) zone, [])
   | .equipmentOperation (.face change) => equipmentFaceStep s ctrl src change
+  | .equipmentOperation (.preparePermanentDamageAbility filter discount token chosen) =>
+    let candidates := permanentDestructionChoices s ctrl filter
+    let valid := chosen.filter candidates.contains
+    let effects := valid.toList.flatMap fun card =>
+      let buff : ContinuousEffect := {
+        id := s.nextTimestamp, source := src, controller := ctrl, target := .obj card
+        op := .discountActivationFromSource discount, duration := .thisTurn, timestamp := ⟨s.nextTimestamp⟩ }
+      let reward := Ability.triggered .onDealDamageToOpponent false none none {
+        body := .prim (.createToken .controller token 1) }
+      [buff, { buff with id := buff.id + 1, op := .grantAttackAbility reward, timestamp := ⟨buff.id + 1⟩ }]
+    let pick (card : ObjId) := Effect.prim (.equipmentOperation (.preparePermanentDamageAbility
+      filter discount token (some card)))
+    let choices := if chosen.isSome then [] else match candidates.map pick with
+      | [] => []
+      | [only] => [Frame.run ctrl src false env [only]]
+      | modes => [.chooseModal ctrl src false env modes]
+    ({ s with activeEffects := s.activeEffects ++ effects, nextTimestamp := s.nextTimestamp + effects.length },
+      [], choices)
   | .equipmentOperation (.moveModular allowOpponent destination) =>
     moveModularEquipment s ctrl src allowOpponent destination
   | .equipmentOperation (.takeEquippedEquipment player selected) =>
@@ -10454,7 +10472,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | increaseEvoDefense =>
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | drawWithMatchingSubcards _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | reduceNextPhysicalPrevention =>
+    | preparePermanentDamageAbility _ _ _ _ | reduceNextPhysicalPrevention =>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
         List.Perm.refl _, rfl, rfl⟩
     | restoreGraveyardWeapon counter =>
@@ -12199,7 +12217,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       dsimp only
       split <;> exact ⟨rfl, rfl, id⟩
     | increaseEvoDefense => exact ⟨rfl, rfl, id⟩
-    | drawWithMatchingSubcards _ _ | reduceNextPhysicalPrevention => exact ⟨rfl, rfl, id⟩
+    | drawWithMatchingSubcards _ _ | preparePermanentDamageAbility _ _ _ _ | reduceNextPhysicalPrevention => exact ⟨rfl, rfl, id⟩
     | restoreGraveyardWeapon counter =>
       unfold execPrim
       dsimp only

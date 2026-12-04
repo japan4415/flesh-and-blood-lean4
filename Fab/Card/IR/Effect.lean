@@ -1395,6 +1395,9 @@ inductive EquipmentOperation where
   | equipFromInventory (remaining : Option Nat := none) (selected : Option (ObjId × Option EquipSlot) := none)
   /-- Give each currently controlled Evo permanent +1 defense this turn. -/
   | increaseEvoDefense
+  /-- Give one matching controlled permanent an activation discount and a token reward for damaging an opponent. -/
+  | preparePermanentDamageAbility (filter : CardFilter) (discount : Nat) (token : CardId)
+      (chosen : Option ObjId := none)
   /-- Put the resolving physical source under a controlled Evo permanent. -/
   | putSourceUnderEvo (host : Option ObjId := none)
   /-- Select the additional Hyper Drivers that will transform into an Evo Breaker. -/

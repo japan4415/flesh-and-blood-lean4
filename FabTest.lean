@@ -820,3 +820,4 @@ import FabTest.MiragingMetamorph
 import FabTest.LionclawMaul
 import FabTest.GauntletOfSwordAndSorcery
 import FabTest.Aphrodias
+import FabTest.StarfieldCarapace
