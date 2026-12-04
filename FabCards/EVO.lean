@@ -1033,8 +1033,18 @@ def EVO_145_Y : CardDef :=
   { WTR.draftCard EVO_145_Y_meta [] (some { body := .prim (.banishedCardEffect (.resetItems)) })
     with status := .full }
 
+/-- Tome draws before offering its red pitches, then banishes the remaining hand if declined. -/
+def EVO_245_R : CardDef :=
+  let draw (count : Int) := Effect.prim (.draw .controller (.const count))
+  let red : CardFilter := { color := some .red }
+  { WTR.draftCard EVO_245_R_meta [] (some { body := .seqL [
+      .ifThen (.controllerHasTalent .royal) (draw 2) (draw 1),
+      .prim (.banishedCardEffect (.pitchOrBanishHand red 2)) ] })
+    with status := .full }
+
 /-- Behavior overrides for the generated EVO metadata. -/
 def overrides : List CardDef := [
+  EVO_245_R,
   EVO_143_B, EVO_145_Y,
   EVO_057_R, EVO_058_Y, EVO_059_B, EVO_100_B,
   EVO_003,

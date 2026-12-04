@@ -123,6 +123,13 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
         ("returnDefender", some id, "")
       | some (.prim (.randomHandMove _ _ (.guessNamedCard _ (.declareName name)) _)) =>
         ("nameCard", none, name)
+      | some (.prim (.banishedCardEffect (.pitchOrBanishHand _ _ (.select [])))) =>
+        ("mode", none, "Pitch two red cards")
+      | some (.prim (.banishedCardEffect (.pitchOrBanishHand _ _ .banish))) =>
+        ("mode", none, "Banish your hand")
+      | some (.prim (.banishedCardEffect (.pitchOrBanishHand _ _ (.select selected)))) =>
+        let name := selected.getLast?.bind s.objectFace? |>.map (·.name)
+        ("mode", none, name.getD (toString (idx + 1)))
       | _ => ("mode", none, toString (idx + 1))
     | _ => ("mode", none, toString (idx + 1))
   | .pickHeroTarget p => ("heroTarget", none, toString p.n)
