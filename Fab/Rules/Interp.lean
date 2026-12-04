@@ -8069,9 +8069,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
             [.chooseShuffleCards ctrl 1 eligible [] false (some choice)]
         | .pitchTop .. | .pitchFromPrefix .. | .finishPrefixPitch .. | .buryPrefix .. => []
       (s, [], next)
-  | .lookAtHand pref =>
-    let hand := s.zone (.player (evalPlayerRef s ctrl pref) .hand)
-    (s, [], acknowledgePrivateCards ctrl hand)
+  | .lookAtHand pref includeArsenal =>
+    let player := evalPlayerRef s ctrl pref
+    let hand := s.zone (.player player .hand)
+    let arsenal := if includeArsenal then s.zone (.player player .arsenal) else []
+    (s, [], acknowledgePrivateCards ctrl (hand ++ arsenal))
   | .lookAtPrivateEquipmentOrArsenal pref =>
     let owner := evalPlayerRef s ctrl pref
     let zones : List ZoneKind := [.arsenal, .head, .chest, .arms, .legs]
@@ -9969,7 +9971,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       exact moveManyObjs_inv (.player owner .graveyard) .top false
         (viewed.filter (s.zone (.player owner .deck)).contains).reverse hwf hok
     | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _ _
+  | lookAtHand _ _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _ _
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCard _ _ _ | putHandCardIntoSoul _ _
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
   | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
@@ -11328,7 +11330,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         (viewed.filter (s.zone (.player owner .deck)).contains).reverse s
       exact ⟨h.1, h.2.1, fun result => h.2.2 ▸ result⟩
     | _ => exact ⟨rfl, rfl, id⟩
-  | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _ _
+  | lookAtHand _ _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _ _
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCard _ _ _ | putHandCardIntoSoul _ _
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
   | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
