@@ -565,7 +565,9 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
     else if let some plan := choice.decomposing then
       selected.isEmpty || (selected.length == 3 && plan.canComplete selected [])
     else if let some reveal := choice.revealHandChoice then
-      (choice.mayFail && selected.isEmpty) || selected.length == reveal.count
+      match reveal.followUp with
+      | .attackRewards _ _ => selected.length ≤ reveal.count
+      | _ => (choice.mayFail && selected.isEmpty) || selected.length == reveal.count
     else if let some (_, count, _) := choice.maintenancePayment then
       selected.length == count || (choice.mayFail && selected.isEmpty)
     else if choice.requiresOneFromEachGroup then

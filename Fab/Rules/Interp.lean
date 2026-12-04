@@ -8643,12 +8643,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let minimumPower := match followUp with
       | .discardUnlessPowerAbove damage => some (Int.ofNat (damage + 1))
       | _ => none
-    let optional := optionalFilter.isSome || minimumPower.isSome
+    let attackFilter := match followUp with
+      | .attackRewards filter _ => some filter
+      | _ => none
+    let optional := optionalFilter.isSome || minimumPower.isSome || attackFilter.isSome
     let candidates := hand.filter fun id =>
       optionalFilter.all (fun filter => (s.objectFace? id).any (cardFaceMatches filter)) &&
+        attackFilter.all (fun filter => (s.characteristics id).any fun chars =>
+          (EffectTarget.matchingAllCards filter).matches chars id) &&
         minimumPower.all (fun minimum =>
           (s.characteristics id).any (fun card => card.power.any (fun power => minimum ≤ power)))
     let (count, followUp) := match followUp with
+      | .attackRewards _ _ => (candidates.length, followUp)
       | .defendActionAfterBoost =>
         let paidBoosts := s.boostsOnChain.count ctrl
         (paidBoosts, HandRevealFollowUp.defendRevealedAction paidBoosts)
@@ -8699,6 +8705,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         if cards.any (fun (_, card) => cardFaceMatches filter card.front.withFaceUpTalents) then
           [.run ctrl src false env [.prim (.createToken .controller token 1)]]
         else []
+      | .attackRewards filter power =>
+        let count := cards.countP fun (id, _) =>
+          (s.characteristics id).any fun chars => (EffectTarget.matchingAllCards filter).matches chars id
+        let effects := (if count ≥ 1 then [Effect.grant .self_ (.grantKeyword .goAgain) .thisChainLink] else []) ++
+          (if count ≥ 2 then [.grant .self_ (.addPower (.const power)) .thisChainLink] else []) ++
+          (if count ≥ 3 then [.prim (.draw .controller (.const 1))] else [])
+        if effects.isEmpty then [] else [.run ctrl src false env effects]
       | .discardUnlessPowerAbove _ =>
         if cards.isEmpty then
           [.run ctrl src false env [.prim (.discardChoice (.seated owner) .any (.const 1))]]

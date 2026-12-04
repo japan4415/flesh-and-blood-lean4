@@ -898,6 +898,8 @@ inductive HandRevealFollowUp where
   | discardMatchingAfterCannon (filter : CardFilter) (token : CardId)
   /-- Optionally reveal a matching card and create a token if it was revealed. -/
   | optionalTokenFromMatchingCard (filter : CardFilter) (token : CardId)
+  /-- Reveal any number of matching cards for Go Again, then power, then a card draw at successive thresholds. -/
+  | attackRewards (filter : CardFilter) (power : Int)
   /-- Discard a card unless a card with power above the captured hit damage is revealed. -/
   | discardUnlessPowerAbove (damage : Nat)
   /-- Reveal one card per paid Boost and use that count as the inclusive defense limit. -/

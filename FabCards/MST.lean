@@ -1037,8 +1037,17 @@ def MST_191_B : CardDef :=
       .triggered .onHitHero false none none { body := .discardChosen .controller .any .any discard .nop } ]
     with status := .full }
 
+/-- Tooth and Claw lets the attacker reveal any number of Crouching Tigers for successive rewards. -/
+def MST_051_R : CardDef :=
+  let tiger : CardFilter := { nameIn := ["Crouching Tiger"] }
+  { WTR.draftCard MST_051_R_meta [
+      .triggered .onAttack false none none {
+        body := .prim (.revealHandSubset .controller 0 false (.attackRewards tiger 1)) } ]
+    with status := .full }
+
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
+  MST_051_R,
   MST_048, MST_066, MST_075_B, MST_160, MST_163_B, MST_191_B,
   MST_104_B, MST_109_R, MST_110_Y, MST_111_B, MST_115_R, MST_116_Y, MST_117_B,
   MST_005, MST_028, MST_029, MST_049, MST_068,
