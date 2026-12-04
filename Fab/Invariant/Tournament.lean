@@ -1123,55 +1123,65 @@ private theorem continueCombatDamageSequence_ttr (s : GameState) (controller : P
   | nil => exact finishCombatDamageSequence_ttr s attack dealt rest
   | cons packet remaining ih =>
     obtain ⟨target, amount⟩ := packet
-    simp only [continueCombatDamageSequence]
-    split
-    · exact ih s _
-    · have living (id : ObjId) (target : AttackTarget) :
-          let batch : DamageBatch := {
-            controller, source := attack, kind := .physical, remaining := []
-            combatSequence := some { remaining, dealt, preventable } }
-          match livingDamagePreventionFrame? s controller attack id .physical amount preventable (batch := some batch) with
-          | some prevention => let next := ({ s with pending := prevention :: rest } : GameState)
-            next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none)
+    have living (id : ObjId) (target : AttackTarget) :
+        let batch : DamageBatch := {
+          controller, source := attack, kind := .physical, remaining := []
+          combatSequence := some { remaining, dealt, preventable } }
+        let resolved : GameState × List Event :=
+          match livingDamagePreventionFrame? s controller attack id .physical amount
+              preventable (batch := some batch) with
+          | some prevention => ({ s with pending := prevention :: rest }, [])
           | none =>
             let primitive := Prim.dealDamageToLiving .physical (.declared id) (.const (Int.ofNat amount)) preventable
-            let (damaged, events, _) := execPrim s controller attack [] primitive
-            let queued := queueRuleEventTriggers damaged events (before := some s)
-            let actual := (events.findSome? fun
-              | .damageDealtToLivingCard _ .physical value => some value
+            let damage := execPrim s controller attack [] primitive
+            let queued := queueRuleEventTriggers damage.1 damage.2.1 (before := some s)
+            let actual := (damage.2.1.findSome? fun
+              | Event.damageDealtToLivingCard _ .physical value => some value
               | _ => none).getD 0
-            let next := (continueCombatDamageSequence queued controller attack preventable
-              (dealt ++ [(target, actual)]) rest remaining).1
-            next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
-        let primitive := Prim.dealDamageToLiving .physical (.declared id) (.const (Int.ofNat amount)) preventable
-        dsimp only
-        split
-        · exact ⟨rfl, rfl, id⟩
-        · have moved := execPrim_ttr_core s controller attack [] primitive
-          generalize execPrim s controller attack [] primitive = outcome at moved ⊢
-          obtain ⟨damaged, events, -⟩ := outcome
-          obtain ⟨ht, htn, hr⟩ := moved
-          let queued := queueRuleEventTriggers damaged events (before := some s)
-          obtain ⟨hqt, hqtn, hqr⟩ := queueRuleEventTriggers_fields damaged events (before := some s)
-          let actual := (events.findSome? fun
-            | .damageDealtToLivingCard _ .physical value => some value
-            | _ => none).getD 0
-          obtain ⟨hct, hctn, hcr⟩ := ih queued (dealt ++ [(target, actual)])
-          exact ⟨hct.trans (hqt.trans ht), hctn.trans (hqtn.trans htn),
-            fun unchanged => hr (hqr ▸ hcr unchanged)⟩
-      cases target with
-      | hero hero =>
-        split
+            let later := continueCombatDamageSequence queued controller attack preventable
+              (dealt ++ [(target, actual)]) rest remaining
+            (later.1, damage.2.1 ++ later.2)
+        resolved.1.turn = s.turn ∧ resolved.1.tournament = s.tournament ∧
+          (resolved.1.result = none → s.result = none) := by
+      let primitive := Prim.dealDamageToLiving .physical (.declared id) (.const (Int.ofNat amount)) preventable
+      let damage := execPrim s controller attack [] primitive
+      dsimp only
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · obtain ⟨ht, htn, hr⟩ := execPrim_ttr_core s controller attack [] primitive
+        let queued := queueRuleEventTriggers damage.1 damage.2.1 (before := some s)
+        obtain ⟨hqt, hqtn, hqr⟩ := queueRuleEventTriggers_fields damage.1 damage.2.1 (before := some s)
+        let actual := (damage.2.1.findSome? fun
+          | Event.damageDealtToLivingCard _ .physical value => some value
+          | _ => none).getD 0
+        obtain ⟨hct, hctn, hcr⟩ := ih queued (dealt ++ [(target, actual)])
+        exact ⟨hct.trans (hqt.trans ht), hctn.trans (hqtn.trans htn),
+          fun unchanged => hr (hqr ▸ hcr unchanged)⟩
+    cases target with
+    | hero hero =>
+      simp only [continueCombatDamageSequence]
+      split
+      · exact ih s _
+      · split
         · exact ⟨rfl, rfl, id⟩
         · exact ih s _
-      | ally id => exact living id (.ally id)
-      | spectra id => exact living id (.spectra id)
+    | ally id =>
+      simp only [continueCombatDamageSequence]
+      split
+      · exact ih s _
+      · exact living id (.ally id)
+    | spectra id =>
+      simp only [continueCombatDamageSequence]
+      split
+      · exact ih s _
+      · exact living id (.spectra id)
 
 private theorem startCombatDamageSequence_ttr (s : GameState) (link : ChainLink)
     (attack : ObjId) (rest : List Frame) :
     let next := (startCombatDamageSequence s link attack rest).1
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
   unfold startCombatDamageSequence
+  dsimp only
   split
   · exact ⟨rfl, rfl, id⟩
   · exact continueCombatDamageSequence_ttr s _ attack _ _ rest _
@@ -1719,10 +1729,18 @@ private theorem finishOrChooseDefendingRecipients_ttr (s : GameState) (p : Playe
     let next := (finishOrChooseDefendingRecipients s p selected drawSame search rest).1
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
   unfold finishOrChooseDefendingRecipients
-  repeat' first
-    | exact confirmShuffleCards_ttr s _ _ _ _ _
-    | exact ⟨rfl, rfl, rfl⟩
-    | split
+  split
+  · rename_i link _
+    split
+    · exact confirmShuffleCards_ttr s _ _ _ _ _
+    · dsimp only
+      cases defendingRecipientCandidates s link with
+      | nil => exact confirmShuffleCards_ttr s _ _ _ _ _
+      | cons target remaining =>
+        cases remaining with
+        | nil => exact confirmShuffleCards_ttr s _ _ _ _ _
+        | cons next others => exact ⟨rfl, rfl, rfl⟩
+  · exact confirmShuffleCards_ttr s _ _ _ _ _
 
 private theorem runResolvedEffectStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (fa : Bool) (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) :
@@ -1731,7 +1749,8 @@ private theorem runResolvedEffectStep_ttr (s : GameState) (ctrl : PlayerId) (src
     ((runResolvedEffectStep s ctrl src fa env todo rest).1.result = none → s.result = none) := by
   unfold runResolvedEffectStep
   split
-  · split
+  · dsimp only
+    split
     · split <;> exact ⟨rfl, rfl, id⟩
     · split
       · obtain ⟨ht, htn, hr⟩ := placeSourceEquipmentDefense_ttr s ctrl src none _
@@ -1853,7 +1872,10 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     rename_i player _ _
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     let begun := { s.startActionPhaseEffects player with phase := .actionPhase }
-    let queued := queueCardTriggers begun (installedCardTriggers begun player (· == .onStartOfActionPhase))
+    let every := begun.turnOrder.flatMap fun controller =>
+      (installedCardTriggers begun controller (· == .onEachActionPhase)).map fun (trigger, once) =>
+        ({ trigger with effect := (trigger.effect.bindHeroTarget player).getD trigger.effect }, once)
+    let queued := queueCardTriggers begun (installedCardTriggers begun player (· == .onStartOfActionPhase) ++ every)
     let ready := queued.setPool player ((s.poolOf player).addActionPoints 1)
     have hflip : (revealPalaceEvent ready player).1.turn = s.turn ∧
         (revealPalaceEvent ready player).1.tournament = s.tournament ∧
@@ -2039,8 +2061,15 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
         if joinsDefense then
           match moveObj s1 layerId .combatChain .top false with
           | some (sMoved, id') =>
-            let cc' := sMoved.combat.map fun cc => cc.updateActiveLink fun l =>
-              l.addDefender id' (!info.fromArsenal && !info.fromBanished && !info.fromGraveyard) false
+            let cc' := sMoved.combat.map fun cc => cc.updateActiveLink fun link =>
+              let forHero := if link.additionalAttackRecipients.isEmpty then link
+                else link.focusAttackRecipient (.hero info.controller) info.controller
+              let defended := forHero.addDefender id' (!info.fromArsenal && !info.fromBanished && !info.fromGraveyard) false
+              if link.additionalAttackRecipients.isEmpty then defended
+              else { defended with
+                attackRecipient := link.attackRecipient
+                defender := link.defender
+                additionalAttackRecipients := link.additionalAttackRecipients }
             ({ sMoved with
                 combat := cc'
                 activeEffects := defenseReactionEffects
@@ -2164,7 +2193,7 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
       · obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
         exact closeWithInvalidAttack_ttr atkId rest hb
       · split at h
-        · have state := congrArg Prod.fst (Option.some.inj h)
+        · have state : _ = s' := congrArg Prod.fst (Option.some.inj h)
           rw [← state]
           obtain ⟨ht, htn, hr⟩ := startCombatDamageSequence_ttr s link atkId rest
           exact timeLimitBounded_of_eq hb ht htn hr
@@ -2175,10 +2204,17 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
           · cases ht : link.attackRecipient.bind AttackTarget.permanent? with
             | some target =>
               rw [ht] at h
-              split at h
-              · obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+              dsimp only at h
+              cases hliving : livingDamagePreventionFrame? s link.attacker atkId target .physical
+                  (modifiedDamageAmount s atkId .physical (linkDamageBeforePrevention s link))
+                  (linkDamagePreventable s link) (attack := some atkId) with
+              | some prevention =>
+                rw [hliving] at h
+                obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
                 exact timeLimitBounded_of_eq hb rfl rfl id
-              · let output := execPrim s link.attacker atkId [] (.dealDamageToLiving .physical (.declared target)
+              | none =>
+                rw [hliving] at h
+                let output := execPrim s link.attacker atkId [] (.dealDamageToLiving .physical (.declared target)
                   (.const (Int.ofNat (linkDamageBeforePrevention s link))) (linkDamagePreventable s link))
                 obtain ⟨turnEq, timeEq, resultEq⟩ := execPrim_ttr_core s link.attacker atkId []
                   (.dealDamageToLiving .physical (.declared target)
@@ -2528,6 +2564,22 @@ private theorem finishQueuedDefenseTriggers_turn_tournament_result (s : GameStat
       simp only [h, Option.map, Option.getD]
       exact stackPendingTrigger_turn_tournament_result h
 
+private theorem queueDeclaredDefenseEvents_fields (s : GameState) :
+    let queued := queueDeclaredDefenseEvents s
+    queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result := by
+  unfold queueDeclaredDefenseEvents queueCombatStateTriggers queueCardTriggers
+  exact ⟨rfl, rfl, rfl⟩
+
+private theorem finishDefendDeclarations_turn_tournament_result (s : GameState) (rest : List Frame) :
+    let finished := finishDefendDeclarations s rest
+    finished.turn = s.turn ∧ finished.tournament = s.tournament ∧ finished.result = s.result := by
+  let queued := queueDeclaredDefenseEvents s
+  have declared := queueDeclaredDefenseEvents_fields s
+  have finished := finishQueuedDefenseTriggers_turn_tournament_result queued
+    (.gameStateProcess :: .priority (s.active.getD ⟨0⟩) 0 :: rest)
+  exact ⟨finished.1.trans declared.1, finished.2.1.trans declared.2.1,
+    finished.2.2.trans declared.2.2⟩
+
 private theorem useDieReroll_turn_tournament_result
     {s s' : GameState} {batch : Die6Roll} {rolled : List Nat} {source : ObjId}
     {remaining : List (PlayerId × ObjId)} {rest : List Frame} {events : List Event}
@@ -2655,7 +2707,8 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
     · dsimp only at h
       split at h <;> (simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h)
       · exact ⟨rfl, rfl, rfl⟩
-      · exact finishQueuedDefenseTriggers_turn_tournament_result _ _
+      · exact queueDeclaredDefenseEvents_fields _
+      · exact finishDefendDeclarations_turn_tournament_result _ _
     · cases h
   · -- chooseAttackRecipient
     split at h
@@ -2679,10 +2732,18 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
             | spectra id =>
               cases hcard : selected.characteristics id <;> simp [hcard, queueCardTriggers]
             | _ => exact ⟨rfl, rfl, rfl⟩
-          dsimp only
-          split
-          · exact ⟨rfl, rfl, rfl⟩
-          · exact fields _ _
+          have chosen (selected : GameState) (next : List Frame) (info : LayerInfo)
+              (ht : selected.turn = s.turn) (htn : selected.tournament = s.tournament)
+              (hr : selected.result = s.result) :
+              let state := if info.triggerEffect.any searchesDeckForAttack then
+                { selected with pending := next } else queueAttackTargetTrigger selected target next
+              state.turn = s.turn ∧ state.tournament = s.tournament ∧ state.result = s.result := by
+            dsimp only
+            split
+            · exact ⟨ht, htn, hr⟩
+            · have queued := fields selected next
+              exact ⟨queued.1.trans ht, queued.2.1.trans htn, queued.2.2.trans hr⟩
+          exact chosen _ _ _ rfl rfl rfl
   · -- chooseCombatDamageOrder
     split at h
     · cases h
@@ -2695,14 +2756,14 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
     · obtain ⟨target, _, h⟩ := Option.bind_eq_some_iff.mp h
       split at h
       · split at h
-        · have he := congrArg Prod.fst (Option.some.inj h)
+        · have he : _ = s' := congrArg Prod.fst (Option.some.inj h)
           rw [← he]
           exact confirmShuffleCards_ttr s _ _ _ _ _
         · split at h <;>
-            (have he := congrArg Prod.fst (Option.some.inj h)
+            (have he : _ = s' := congrArg Prod.fst (Option.some.inj h)
              rw [← he]
              first | exact confirmShuffleCards_ttr s _ _ _ _ _ | exact ⟨rfl, rfl, rfl⟩)
-      · have he := congrArg Prod.fst (Option.some.inj h)
+      · have he : _ = s' := congrArg Prod.fst (Option.some.inj h)
         rw [← he]
         exact placeSourceEquipmentDefense_ttr s _ _ _ _
   · -- chooseMode pickMode
@@ -2907,7 +2968,8 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
                   · split at h
                     · cases h
                       exact ⟨rfl, rfl, rfl⟩
-                    · cases h
+                    · have selected : _ = s' := congrArg Prod.fst (Option.some.inj h)
+                      rw [← selected]
                       exact finishOrChooseDefendingRecipients_ttr s _ _ _ _ _
         · cases h
     · cases h

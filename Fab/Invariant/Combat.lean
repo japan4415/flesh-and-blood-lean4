@@ -31,10 +31,10 @@ theorem combatStep_chain_order :
     CombatStep.close.next? = none := by
   decide
 
-/-- **I11** (Go Again via LKI at Resolution Step) (CR 3.5.4b, 7.6.2): even when `link.attack = none`
-(for example, after *Endless Arrow* or *Hurricane Technique* left the combat chain), if
-`link.attackLki` had `Go Again`, it is allowed, and `goAgainGranted = false`, Resolution Step grants the attacker
-exact +1 AP during their action phase. -/
+/-- **I11** (Go Again via LKI at Resolution Step) (CR 3.5.4b, 7.6.2): when live attack
+characteristics are unavailable, Resolution Step grants the attacker exactly +1 AP during their
+action phase if the saved attack had Go Again, no active restriction removes its abilities or
+prevents it from gaining Go Again, and `goAgainGranted = false`. -/
 theorem resolutionStep_grants_goAgain_lki {s s' : GameState} {atkId : ObjId} {rest : List Frame}
     {cc : CombatChain} {link : ChainLink} {older : List ChainLink} {es : List Event}
     (hp : s.pending = .combatStep .resolution atkId :: rest)
@@ -42,6 +42,7 @@ theorem resolutionStep_grants_goAgain_lki {s s' : GameState} {atkId : ObjId} {re
     (hlinks : cc.links = link :: older)
     (hga : link.attackLki.keywords.contains .goAgain = true)
     (habsent : link.attack.bind s.characteristics = none)
+    (habilities : link.attack.any (attackAbilitiesLost s) = false)
     (hallowed : attackCannotGainGoAgain s link = false)
     (hnot : link.goAgainGranted = false)
     (hturn : s.active = some link.attacker)
@@ -52,7 +53,7 @@ theorem resolutionStep_grants_goAgain_lki {s s' : GameState} {atkId : ObjId} {re
     unfold linkHasKeyword linkHasKeywordBeforePowerComparison
     simp only [habsent, Option.map_none, Option.getD_none]
     rw [hga]
-    simp [hallowed]
+    simp [habilities, hallowed]
   unfold microStep at hm
   rw [hp] at hm
   dsimp only at hm
@@ -64,13 +65,14 @@ theorem resolutionStep_grants_goAgain_lki {s s' : GameState} {atkId : ObjId} {re
     AssetPool.addActionPoints]
 
 /-- Conditional static Go Again recorded at chain entry remains available once the live attack
-is absent, subject to the current restriction on gaining Go Again (CR 3.5.4b, 7.6.2). -/
+is absent, subject to current ability loss and restrictions on gaining Go Again (CR 3.5.4b, 7.6.2). -/
 theorem linkHasGoAgain_of_conditionalEntry {s : GameState} {link : ChainLink}
     (hentry : link.conditionalGoAgainAtEntry = true)
     (habsent : link.attack.bind s.characteristics = none)
+    (habilities : link.attack.any (attackAbilitiesLost s) = false)
     (hallowed : attackCannotGainGoAgain s link = false) :
     linkHasKeyword s link .goAgain = true := by
-  simp [linkHasKeyword, linkHasKeywordBeforePowerComparison, hentry, habsent, hallowed]
+  simp [linkHasKeyword, linkHasKeywordBeforePowerComparison, hentry, habsent, habilities, hallowed]
 
 /-- **I11** (Battleworn identical `ObjId` return and `-1{d}` counter) (CR 3.0.9, 7.7, 8.3.2):
 a Battleworn equipment card on `Zone.combatChain` (without Blade Break or Temper) returns to its
@@ -232,18 +234,26 @@ theorem overpower_blocks_second_action {s : GameState} {link : ChainLink}
 
 set_option maxHeartbeats 1800000 in
 private theorem ruleMoveParameters_queueBookkeeping (s : GameState) (combat : Option CombatChain)
-    (mirage : List ObjId) (thresholds : List (ObjId × Nat)) (pending : List Frame) (triggers : List PendingTrigger)
-    (used : List (ObjId × Nat)) (timestamp : Nat) (id : ObjId) (destination : Zone) :
+    (mirage : List ObjId) (thresholds : List (ObjId × Nat)) (phantasms : List (ObjId × ObjId))
+    (pending : List Frame) (triggers : List PendingTrigger) (used : List (ObjId × Nat))
+    (timestamp : Nat) (id : ObjId) (destination : Zone) :
     ruleMoveParameters
         { s with
-          combat := combat.map (fun chain => { chain with mirageDefenders := mirage, defendedThresholds := thresholds })
+          combat := combat.map (fun chain =>
+            { chain with
+              mirageDefenders := mirage
+              defendedThresholds := thresholds
+              phantasmDefenses := phantasms })
           pending := pending, pendingTriggers := triggers, triggeredThisTurn := used
           nextTimestamp := timestamp } id destination .top false =
       ruleMoveParameters { s with combat } id destination .top false := by
   let base := { s with combat }
   let queued : GameState := { base with
     combat := combat.map (fun (chain : CombatChain) =>
-      { chain with mirageDefenders := mirage, defendedThresholds := thresholds })
+      { chain with
+        mirageDefenders := mirage
+        defendedThresholds := thresholds
+        phantasmDefenses := phantasms })
     pending := pending, pendingTriggers := triggers, triggeredThisTurn := used
     nextTimestamp := timestamp }
   change ruleMoveParameters queued id destination .top false =
@@ -301,8 +311,13 @@ private theorem gameStateProcess_bookkeeping_fixedPoint (before t : GameState)
   let mirage := (t.combat.map (mirageDefenders deaths)).getD []
   let active := (t.combat.map (defendedThresholdTriggers deaths)).getD []
   let thresholds := active.map (fun candidate => (candidate.1.source, candidate.1.abilityIdx))
+  let phantasms := (t.combat.map (phantasmDefenses deaths)).getD []
   let ready : GameState := { t with
-    combat := t.combat.map (fun (chain : CombatChain) => { chain with mirageDefenders := mirage, defendedThresholds := thresholds })
+    combat := t.combat.map (fun (chain : CombatChain) =>
+      { chain with
+        mirageDefenders := mirage
+        defendedThresholds := thresholds
+        phantasmDefenses := phantasms })
     pendingTriggers := queued.pendingTriggers
     triggeredThisTurn := queued.triggeredThisTurn
     nextTimestamp := queued.nextTimestamp
@@ -311,7 +326,10 @@ private theorem gameStateProcess_bookkeeping_fixedPoint (before t : GameState)
   have hcd : (checkHeroDefeat ready).result = (checkHeroDefeat t).result := by
     have samePlayers (combat : Option CombatChain) :
         livingPlayers { ready with combat := combat.map (fun chain =>
-          { chain with mirageDefenders := mirage, defendedThresholds := thresholds }) } =
+          { chain with
+            mirageDefenders := mirage
+            defendedThresholds := thresholds
+            phantasmDefenses := phantasms }) } =
         livingPlayers { t with combat } := by
       cases combat <;> rfl
     have hlp : livingPlayers ready = livingPlayers t := samePlayers t.combat
@@ -337,7 +355,10 @@ private theorem gameStateProcess_bookkeeping_fixedPoint (before t : GameState)
     have hnonArena : nonArenaNonPhys ready = nonArenaNonPhys t := rfl
     have clearBookkeeping (combat : Option CombatChain) :
         gspPermanentsToClear { ready with combat := combat.map (fun chain =>
-          { chain with mirageDefenders := mirage, defendedThresholds := thresholds }) } =
+          { chain with
+            mirageDefenders := mirage
+            defendedThresholds := thresholds
+            phantasmDefenses := phantasms }) } =
         gspPermanentsToClear { t with combat } := by
       cases combat <;> rfl
     have hclear : gspPermanentsToClear ready = gspPermanentsToClear t := clearBookkeeping t.combat
@@ -383,7 +404,7 @@ private theorem gameStateProcess_bookkeeping_fixedPoint (before t : GameState)
                 (moveRuleObj t id (.player o.owner .graveyard) .top false).isNone := by
               have hargs : ruleMoveParameters ready id (.player o.owner .graveyard) .top false =
                   ruleMoveParameters t id (.player o.owner .graveyard) .top false :=
-                ruleMoveParameters_queueBookkeeping t t.combat mirage thresholds pending
+                ruleMoveParameters_queueBookkeeping t t.combat mirage thresholds phantasms pending
                   queued.pendingTriggers queued.triggeredThisTurn queued.nextTimestamp id
                   (.player o.owner .graveyard)
               have hloc' : ready.locate id = t.locate id := rfl
