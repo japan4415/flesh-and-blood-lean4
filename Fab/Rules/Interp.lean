@@ -6744,29 +6744,59 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let frames : List Frame := if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some choice)]
     (s, [], frames)
   | .randomHandMove pref count destination sampled =>
-    let recipient := if destination == .banishAndDraw && pref == .defendingHero then
-      ((s.combat.bind CombatChain.activeLink?).filter ChainLink.targetsHero).map ChainLink.defender
-      else some (evalPlayerRef s ctrl pref)
-    let frames := recipient.toList.flatMap fun player =>
-      let hand := Zone.player player .hand
-      let cards := s.zone hand
-      if count == 0 then []
-      else if !sampled && count < cards.length then
-        [.chanceShuffle hand, .run ctrl src false env
-          [.prim (.randomHandMove (.seated player) count destination true)]]
-      else
-        let chosen := cards.take count
-        match destination with
-        | .deckBottom =>
-          if chosen.isEmpty then [] else
-            let choice : DeckSearchChoice :=
-              { destination := .player player .deck, reveal := false, mayFail := false,
-                shuffleAfter := false, searchesDeck := false, bottomSelection := some (.moveToBottom chosen.length) }
-            [.chooseShuffleCards player chosen.length chosen [] false (some choice)]
-        | .banishAndDraw =>
-          let banish := chosen.map fun id => Effect.prim (.banish (.declared id) false)
-          [.run ctrl src false env (banish ++ [.prim (.draw (.seated player) (.const 1))])]
-    (s, [], frames)
+    match destination with
+    | .guessNamedCard token stage =>
+      let owner := evalPlayerRef s ctrl pref
+      let hand := s.zone (.player owner .hand)
+      let proceed (remaining : Nat) (next : NamedHandReveal) :=
+        Effect.prim (.randomHandMove (.seated owner) remaining (.guessNamedCard token next))
+      let run (effects : List Effect) := Frame.run ctrl src false env effects
+      match stage with
+      | .look =>
+        (s, [], acknowledgePrivateCards ctrl hand ++ [run [proceed count .chooseName]])
+      | .chooseName =>
+        let choices := (knownCardNames s).map fun name => proceed count (.declareName name)
+        (s, [], if choices.isEmpty then [] else [.chooseModal ctrl src false env choices])
+      | .declareName name =>
+        (s, [.namedCard ctrl name], [run [proceed count (.sample name)]])
+      | .sample name =>
+        let outcomes := if count == 0 then [] else hand.map fun id => proceed count (.reveal name id)
+        let frames := match outcomes with
+          | [] => []
+          | [only] => [run [only]]
+          | _ => [Frame.chanceEffect ctrl src false env outcomes]
+        (s, [], frames)
+      | .reveal name card =>
+        let revealed := if hand.contains card then s.cardDefOf? card else none
+        let events := revealed.toList.map fun defn => Event.revealed ctrl card defn.id
+        let matched := revealed.isSome && (s.revealedObjectFace? card).any (fun face =>
+          cardFaceMatches { nameIn := [name] } face)
+        let reward := if matched then [Effect.prim (.createToken .controller token 1)] else []
+        let follow := if count > 1 then [proceed (count - 1) (.sample name)] else []
+        (s, events, [run (reward ++ follow)])
+    | .deckBottom | .banishAndDraw =>
+      let recipient := if destination == .banishAndDraw && pref == .defendingHero then
+        ((s.combat.bind CombatChain.activeLink?).filter ChainLink.targetsHero).map ChainLink.defender
+        else some (evalPlayerRef s ctrl pref)
+      let frames := recipient.toList.flatMap fun player =>
+        let hand := Zone.player player .hand
+        let cards := s.zone hand
+        if count == 0 then []
+        else if !sampled && count < cards.length then
+          [.chanceShuffle hand, .run ctrl src false env
+            [.prim (.randomHandMove (.seated player) count destination true)]]
+        else
+          let chosen := cards.take count
+          if destination == .deckBottom then
+            if chosen.isEmpty then [] else
+              let choice : DeckSearchChoice :=
+                { destination := .player player .deck, reveal := false, mayFail := false,
+                  searchesDeck := false, bottomSelection := some (.moveToBottom chosen.length) }
+              [.chooseShuffleCards player chosen.length chosen [] false (some choice)]
+          else
+            let banish := chosen.map fun id => Effect.prim (.banish (.declared id) false)
+            [.run ctrl src false env (banish ++ [.prim (.draw (.seated player) (.const 1))])]
+      (s, [], frames)
   | .putSelectedCardOnDeckBottom pref (.permanent filter) =>
     let player := evalPlayerRef s ctrl pref
     let options := (permanentDestructionChoices s player filter).map fun id =>
@@ -9853,7 +9883,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | preventAllDamageOnce _ _ | loseLifeForActionPlays _ _ | tokenForAbilityActivations _ _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | randomHandMove _ _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | randomHandMove _ _ destination _ =>
+    cases destination with
+    | guessNamedCard _ stage => cases stage <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookDeckToArsenal _ _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | revealTopToHandIf pref filter _ =>
@@ -11193,7 +11226,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | discountCardPlaysOnLink _ _ _ =>
     simp only [execPrim]
     split <;> exact ⟨rfl, rfl, id⟩
-  | randomHandMove _ _ _ _ => exact ⟨rfl, rfl, id⟩
+  | randomHandMove _ _ destination _ =>
+    cases destination with
+    | guessNamedCard _ stage => cases stage <;> exact ⟨rfl, rfl, id⟩
+    | _ => exact ⟨rfl, rfl, id⟩
   | putChosenDeckCardOnTop _ _ | lookDeckToArsenal _ _ _ | putChosenDeckCardsOnBottom _ _ | reorderDeckPrefix _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | putHandPermanent _ _ _ _ | putPublicPermanents _ _ _ _ => exact ⟨rfl, rfl, id⟩
