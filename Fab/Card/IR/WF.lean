@@ -152,7 +152,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     selected.isEmpty && limit.wfBool numSlots env hasX
   | .permanentControl selection =>
     match selection with
-    | .gainLowCostItem _ _ => false
+    | .gainLowCostItem _ _ | .returnBorrowedPermanent _ _ _ => false
+    | .takeAuraTokenUntilEnd previous chosen => previous.wfBool numSlots && chosen.isNone
     | .transfer previous next _ _ chosen =>
       previous.wfBool numSlots && next.wfBool numSlots && chosen.isNone
     | .stealGold previous _ chosen _ => previous.wfBool numSlots && chosen.isNone

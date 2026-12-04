@@ -139,6 +139,8 @@ inductive DelayedTriggerWatch where
   | intimidationReturn (turn : Nat)
   /-- Trigger once at the beginning of this hero's next end phase. -/
   | playerEndPhase (player : PlayerId)
+  /-- Complete a control return after the turn's other end-phase procedures. -/
+  | finishTurnControl
   /-- Trigger only at this player's next start phase, even when scheduled during a start phase. -/
   | nextPlayerStartPhase (player : PlayerId) (afterTurn : Nat)
   /-- Trigger once during the next combat-chain Close Step (CR 6.6.3a, 7.7.3). -/
