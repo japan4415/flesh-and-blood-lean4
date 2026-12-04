@@ -1988,8 +1988,9 @@ private theorem finishBanishPlayPayment_ttr (s : GameState) (p : PlayerId)
     split
     · unfold rollbackPlay
       cases s.playRollback <;> exact ⟨rfl, rfl, rfl⟩
-    · let recorded := recordBanishPayment paid p payment.layer events
-        (!s.handBanishAlternativeForPlay payment.layer) payment.scrap
+    · let handOrder := if payment.source == .hand then some (s, selected.reverse) else none
+      let recorded := recordBanishPayment paid p payment.layer events
+        (!s.handBanishAlternativeForPlay payment.layer) payment.scrap handOrder
       let marked := markScrapPayments payment.scrap p events
       let queued := queueRuleEventTriggers recorded marked (before := some s)
       obtain ⟨ht, htn, hr⟩ := queueRuleEventTriggers_fields recorded marked (before := some s)
