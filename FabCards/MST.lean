@@ -1139,9 +1139,31 @@ def MST_052_B : CardDef :=
       .ifThen (.pitchedForCurrentPlay { subtypes := [.chi] }) (DYN.createTiger 2 .hand) .nop ] })
     with status := .full }
 
+/-- Siren's Call chooses a blue card from the defending hero's hand and draws after it defends. -/
+def MST_009_R : CardDef :=
+  { WTR.draftCard MST_009_R_meta [] (some {
+      body := .prim (.privateCardMove (.inspectForDefender (.hand { color := some .blue }))) })
+    with status := .full }
+
+/-- Intimate Inducement strengthens a declared attack and recruits one defender from the deck. -/
+def intimateInducement (card : CardDef) (count : Nat) : CardDef :=
+  let attack := { CardFilter.attackAction with anySupertypes := [.class_ .assassin, .talent .mystic] }
+  WTR.draftCard card [] (some {
+    targets := [{ kind := .attackOnChainOrQueue, filter := attack }]
+    body := .seqL [
+      .grant (.obj (.slot 0)) (.addPower (.const 1)) .thisChainLink,
+      .prim (.privateCardMove (.inspectForDefender (.deckTop count .blue))) ] })
+
+/-- Intimate Inducement, red. -/
+def MST_017_R : CardDef := { intimateInducement MST_017_R_meta 4 with status := .full }
+/-- Intimate Inducement, yellow. -/
+def MST_018_Y : CardDef := { intimateInducement MST_018_Y_meta 3 with status := .full }
+/-- Intimate Inducement, blue. -/
+def MST_019_B : CardDef := { intimateInducement MST_019_B_meta 2 with status := .full }
+
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
-  MST_025, MST_026, MST_027, MST_051_R, MST_052_B, MST_130, MST_238, MST_077_B, MST_079_B, MST_190, MST_155_R, MST_156_Y, MST_157_B,
+  MST_009_R, MST_017_R, MST_018_Y, MST_019_B, MST_025, MST_026, MST_027, MST_051_R, MST_052_B, MST_130, MST_238, MST_077_B, MST_079_B, MST_190, MST_155_R, MST_156_Y, MST_157_B,
   MST_048, MST_066, MST_075_B, MST_160, MST_163_B, MST_191_B,
   MST_104_B, MST_109_R, MST_110_Y, MST_111_B, MST_115_R, MST_116_Y, MST_117_B,
   MST_005, MST_028, MST_029, MST_049, MST_068,
