@@ -444,6 +444,13 @@ def HVY_181_R : CardDef :=
     body := .ifThen (.controlledPermanentCountGe { nameIn := ["Vigor"] } 1)
       (.prim (.gainLife .controller (.const 1))) .nop }] with status := .full }
 
+/-- Standing Order can bottom an arsenal card to improve both combat stats on attack or defense. -/
+def HVY_210_R : CardDef :=
+  let effect : EffectDef := { body := .prim (.arsenalEffect (.bottomForCombatStats 2 2)) }
+  { WTR.draftCard HVY_210_R_meta [
+      .triggered .onAttack false none none effect,
+      .triggered .onDefend false none none effect ] with status := .full }
+
 /-- Tenacity rewards the defending cards still present on the chain. -/
 def HVY_211_Y : CardDef :=
   { WTR.draftCard HVY_211_Y_meta [.triggered .onAttack false none none {
@@ -1027,7 +1034,7 @@ def overrides : List CardDef := [
   HVY_020_R, HVY_022_B,
   HVY_202, HVY_203, HVY_204, HVY_205, HVY_206,
   HVY_008, HVY_054,
-  HVY_211_Y,
+  HVY_210_R, HVY_211_Y,
   HVY_181_R,
   HVY_049, HVY_198,
   HVY_146_R, HVY_147_Y, HVY_148_B, HVY_166_R, HVY_167_Y, HVY_168_B,

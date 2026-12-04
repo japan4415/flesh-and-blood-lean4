@@ -7576,7 +7576,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       destination := .player ctrl .deck, reveal := false, mayFail := false,
       shuffleAfter := false, searchesDeck := false, moveFaceDown := true,
       bottomSelection := some (.moveToBottom 1), drawOnSelection := 1,
-      drawSource := some (ctrl, src), arsenalBottomDefense := some (src, amount) }
+      drawSource := some (ctrl, src),
+      arsenalBottomReward := some (src, .grant .self_ (.addDefense (.const amount)) .thisTurn) }
+    (s, [], if cards.isEmpty then [] else [.chooseShuffleCards ctrl 1 cards [] false (some selection)])
+  | .arsenalEffect (.bottomForCombatStats power defense) =>
+    let cards := s.zone (.player ctrl .arsenal)
+    let reward := Effect.seqL [
+      .grant .self_ (.addPower (.const power)) .thisCombatChain,
+      .grant .self_ (.addDefense (.const defense)) .thisCombatChain ]
+    let selection : DeckSearchChoice := {
+      destination := .player ctrl .deck, reveal := false, mayFail := true,
+      shuffleAfter := false, searchesDeck := false, moveFaceDown := true,
+      bottomSelection := some (.moveToBottom 1), arsenalBottomReward := some (src, reward) }
     (s, [], if cards.isEmpty then [] else [.chooseShuffleCards ctrl 1 cards [] false (some selection)])
   | .arsenalEffect .bottomOneCard =>
     let bottom (id : ObjId) := Effect.prim (.moveCard (.declared id) .deck .bottom true)

@@ -459,8 +459,8 @@ structure DeckSearchChoice where
   stageStartingGraveyard : Bool := false
   /-- Fixed number of cards to draw if the selected cards actually move. -/
   drawOnSelection : Nat := 0
-  /-- Defense reward bound to the source when a selected arsenal card is bottomed. -/
-  arsenalBottomDefense : Option (ObjId × Int) := none
+  /-- Reward bound to the source when a selected arsenal card is successfully bottomed. -/
+  arsenalBottomReward : Option (ObjId × Effect) := none
   /-- Source, recipient, and token to create only after a selected card moves to the destination. -/
   tokenOnSelection : Option (ObjId × PlayerId × CardId) := none
   /-- Controller and source of a draw triggered by this selection. -/

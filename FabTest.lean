@@ -709,3 +709,5 @@ Test driver for `lake test`. Tests are checked at build time (`#guard`, `example
 -/
 
 import FabTest.TranquilPassing
+
+import FabTest.StandingOrder

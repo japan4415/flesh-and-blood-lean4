@@ -6948,11 +6948,11 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let (drawController, drawSource) := (search.bind (·.drawSource)).getD (p, ⟨0⟩)
   let draw := if !events.isEmpty && drawCount != 0 then
     [effectDrawFrame drawController drawSource drawRecipient drawCount] else []
-  let arsenalDefense := if events.any (fun
+  let arsenalReward := if events.any (fun
       | .moved _ _ (.player previousOwner .arsenal) (.player nextOwner .deck) => p == previousOwner && p == nextOwner
       | _ => false) then
-    (search.bind (·.arsenalBottomDefense)).toList.map fun (source, amount) =>
-      Frame.run p source false [] [.grant .self_ (.addDefense (.const amount)) .thisTurn]
+    (search.bind (·.arsenalBottomReward)).toList.map fun (source, reward) =>
+      Frame.run p source false [] [reward]
     else []
   let token := search.toList.flatMap fun instruction =>
     let moved := events.any fun
@@ -7185,7 +7185,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     startingGraveyardCards
     attackCardDefendersThisTurn := actionDefenders
     chargedThisTurn := List.replicate charged.length p ++ entered.chargedThisTurn
-    pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ arsenalDefense ++ token ++ soulReward ++
+    pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ arsenalReward ++ token ++ soulReward ++
       afterBanish ++ decomposition ++ pairDamage ++ recoveryReward ++ crankEntry ++
       view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ pitch ++
       graveyardPitch ++ graveyardPower ++ delayedArsenal ++ nextHeldChoice ++ rest
