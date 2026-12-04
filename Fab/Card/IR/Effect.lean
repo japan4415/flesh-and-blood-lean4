@@ -500,6 +500,8 @@ inductive ExtraCost where
   | banishHandCardFaceDown
   /-- Banish one matching card from the payer's hand face up. -/
   | banishHandCard (filter : CardFilter)
+  /-- Banish any number of matching hand cards, optionally scheduling their return this end phase. -/
+  | banishMatchingHand (filter : CardFilter) (returnAtEndPhase : Bool := false)
   /-- Create a token as part of paying for an activated ability. -/
   | createToken (token : CardId)
   /-- Reveal a card from hand matching `f` (Demolition Crew, Flock of the Feather Walkers). -/
