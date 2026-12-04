@@ -68,9 +68,12 @@ private def defense : Option Bool := do
   let defending ← runActions s (other (.playCard card) :: passBoth.reverse ++ passBoth.reverse)
   let blocked ← runActions defending [act (.defendCard hero)]
   let link ← blocked.combat.bind CombatChain.activeLink?
+  let closed ← runActions blocked (act .defendDone :: (List.replicate 4 passBoth.reverse).flatten)
   return blocked.heroTargetObject? payer == some hero &&
     (blocked.zone .combatChain).contains hero && link.defending.contains hero &&
-    linkTotalDefense blocked link == 6 && blocked.countMatchingEquippedCards payer TCC.equippedEvo == 4
+    linkTotalDefense blocked link == 6 && blocked.countMatchingEquippedCards payer TCC.equippedEvo == 4 &&
+    (closed.zone (.player payer .hero)).contains hero && closed.heroTargetObject? payer == some hero &&
+    (closed.obj? hero).any (·.minusDefenseCounters == 1) && closed.lifeOf payer == 19
 
 private def activate : Option Bool := do
   let s ← transform true
