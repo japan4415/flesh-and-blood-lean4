@@ -9412,7 +9412,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let history := if first.isSome then attack :: s.attacksWithWagerWinThisTurn else s.attacksWithWagerWinThisTurn
       let events := Event.wagerWon winner attack :: first.toList.map (fun player => .attackWonFirstWager player attack)
       let chooser := match prize with
-        | .destroyOwnArsenal | .equipFromGraveyard => winner
+        | .tokens _ | .destroyOwnArsenal | .equipFromGraveyard => winner
         | _ => ctrl
       ({ s with attacksWithWagerWinThisTurn := history }, events,
         [.run chooser src false [] [wagerPrizeEffect s winner other prize]])
@@ -11757,7 +11757,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some name =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · exact banishManyObjs_inv ctrl false (namedOpposingGraveyardCards s ctrl name) hwf hok
@@ -11792,7 +11792,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | copyHeroUntilNextTurn _ =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
@@ -11817,11 +11817,11 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       cases chosen with
       | none =>
         unfold execPrim
-        dsimp only
+        try dsimp only
         split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some id =>
         unfold execPrim
-        dsimp only
+        try dsimp only
         split
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         · split
@@ -11832,7 +11832,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases effect with
     | discardOnNextOpposingDraw =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     | defeatHero player =>
@@ -11884,11 +11884,19 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | resolve id _ => exact destroyByPhantasm_inv hwf hok id
     | negate ref =>
       cases h : evalObjRef src ref with
-      | none => simp only [execPrim.eq_def, h]; exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-      | some id => simp only [execPrim.eq_def, h]; exact negatePhantasmLayers_inv hwf hok id
+      | none =>
+        unfold execPrim
+        try dsimp only
+        simp only [h]
+        exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some id =>
+        unfold execPrim
+        try dsimp only
+        simp only [h]
+        exact negatePhantasmLayers_inv hwf hok id
   | arenaAttack subtype =>
     unfold execPrim enqueueGeneratedArenaAttack
-    dsimp only
+    try dsimp only
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · split
@@ -11915,19 +11923,19 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | choosePermanentsToDestroy filter _ selected _ _ _ =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · exact destroyManyObjsByEffect_inv ctrl (selected.filter (destructionCandidates s filter).contains) hwf hok
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | chooseOpposingTokens _ _ | chooseOpposingTokensStep _ _ _ _ =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | banishNamedDeckTop pref _ chosen =>
     cases chosen with
     | none =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some name =>
       exact banishManyObjs_inv ctrl false (banishMatchingDeckTop s (evalPlayerRef s ctrl pref) name) hwf hok
@@ -11939,7 +11947,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         (banishedPlayFromDeckCards s ctrl filter .revealThroughMatch) hwf hok
     | pitchMatching filter =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · rename_i id card he
@@ -11952,7 +11960,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           · cases hPitch
     | pitchAndKeepSource color =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · split
@@ -11981,14 +11989,14 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | permitBanishedAction _ _ _ _ =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | payUsurp rune =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     have hp := destroyManyObjsByEffect_inv ctrl ((usurpChoices s ctrl src).filter (· == rune)) hwf hok
     unfold destroyManyObjsByEffect at hp
     generalize destroyManyObjs s (((usurpChoices s ctrl src).filter (· == rune)).filter
@@ -12003,7 +12011,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | galvanize _ =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | finishGalvanize _ chosen =>
     exact destroyManyObjsByEffect_inv ctrl ((galvanizeTargets s ctrl).filter (· == chosen)) hwf hok
@@ -12015,7 +12023,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
              GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | gainAP _ _ =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split <;>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
@@ -12027,7 +12035,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         next.WF ∧ next.OwnerOk ∧ next.physIds.Perm s.physIds ∧
           next.config = s.config ∧ next.playRollback = s.playRollback
       unfold gainLifeStep
-      dsimp only
+      try dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
@@ -12044,7 +12052,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | opposingLivingDamageSources _ | payLifeForTokens _ _ | forPhasePermanentCount _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | livingCard card amount =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       cases found : livingPermanent? s card with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some result =>
@@ -12068,7 +12076,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
            by rw [checkHeroDefeat_physIds]; exact List.Perm.refl _, hm.1, hm.2⟩
   | dealDamage kind pref n preventable =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · exact applyDamageWithPrevention_inv hwf hok (evalPlayerRef s ctrl pref) kind
@@ -12079,13 +12087,13 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | fromHero | fromHeroToLiving | fromActiveAttackAction | pair => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | afterDestroyingDeclaredAuras =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · exact destroyManyObjsByEffect_inv ctrl _ hwf hok
     | runechant target =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
           List.Perm.refl _, rfl, rfl⟩
@@ -12101,7 +12109,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         List.Perm.refl _, rfl, rfl⟩
     | livingObjects amount targets first =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact applyDamageBatch_inv _ (GameState.WF.congr hwf rfl rfl rfl rfl)
           (GameState.OwnerOk.congr hok rfl rfl)
@@ -12109,7 +12117,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           List.Perm.refl _, rfl, rfl⟩
   | dealDamageToLiving kind ref n preventable =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · split
@@ -12120,13 +12128,14 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         · exact commitLivingDamage_inv hwf hok _ _ _ _ _ _ _
   | equipEvo slot =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · rename_i equipped id events he
       exact equipEvo_inv hwf hok he
   | equipFromGraveyard target =>
-    simp only [execPrim.eq_def]
+    unfold execPrim
+    try dsimp only
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · rename_i source _
@@ -12149,7 +12158,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       cases selected with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some id =>
-        simp only [execPrim.eq_def]
+        unfold execPrim
+        try dsimp only
         split
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         · cases hmove : moveRuleObj s id (.player ctrl .permanent) .top false with
@@ -12165,7 +12175,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | requireDefender _ _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
           GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
@@ -12178,7 +12188,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         List.Perm.refl _, rfl, rfl⟩
     | restoreGraveyardWeapon counter =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · split
@@ -12202,7 +12212,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some picked =>
         unfold execPrim
-        dsimp only
+        try dsimp only
         split
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         · rename_i after events transformed
@@ -12212,7 +12222,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some material =>
         unfold execPrim
-        dsimp only
+        try dsimp only
         split
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         · split
@@ -12221,11 +12231,11 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | chooseEvoBreakerMaterials _ _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | equipEvoBreaker slot materials =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · split
@@ -12245,7 +12255,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         | physical _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         | token index =>
           unfold execPrim
-          dsimp only
+          try dsimp only
           split
           · let remove (object : Object) : Object := { object with tokenMaterials := object.tokenMaterials.eraseIdx index }
             have fields := updateSingleObject_meta s src remove
@@ -12258,7 +12268,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       cases selected with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some id =>
-        simp only [execPrim.eq_def]
+        unfold execPrim
+        try dsimp only
         split
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         · rename_i zone _
@@ -12273,7 +12284,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some option =>
         obtain ⟨id, slot⟩ := option
-        simp only [execPrim.eq_def]
+        unfold execPrim
+        try dsimp only
         split
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         · cases hmove : moveRuleObj s id (.player ctrl (inventoryEquipmentZoneKind slot)) .top (s.equipmentEquipsFaceDown id) with
@@ -12287,7 +12299,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some id =>
         unfold execPrim
-        dsimp only
+        try dsimp only
         split
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         · split
@@ -12303,7 +12315,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some id =>
         unfold execPrim takeEquippedEquipment
-        dsimp only
+        try dsimp only
         split
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         · split
@@ -12335,7 +12347,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       cases action with
       | announceOptionalEquippedTrigger index =>
         unfold execPrim equipmentFaceStep
-        dsimp only
+        try dsimp only
         split
         · split
           · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -12344,7 +12356,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | turnSourceFaceUp =>
         unfold execPrim equipmentFaceStep
-        dsimp only
+        try dsimp only
         split
         · split
           · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -12357,7 +12369,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | turnTargetFaceUpWithWardReward target token count =>
         unfold execPrim equipmentFaceStep turnTargetEquipmentFaceUp
-        dsimp only
+        try dsimp only
         split
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         · rename_i id _
@@ -12376,13 +12388,13 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact untapOne_inv hwf hok player (s.zone (.player player .hero)).head?
   | untapPermanents pref filter maximum optional =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | untapSelected player filter selected remaining =>
     exact untapOne_inv hwf hok player (if (untapChoices s player filter).contains selected then some selected else none)
   | createCard pref card count destination =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · let n := clampNonNeg (evalNumExpr s ctrl env count (some src))
       let adjusted := adjustEphemeralCreation s ctrl card n
@@ -12401,13 +12413,13 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases effect with
     | bindAsEntering filter chosen =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · cases chosen with
         | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         | some host =>
-          dsimp only
+          try dsimp only
           split
           · let attach := fun object : Object => { object with boundTo := some host }
             have fields := updateSingleObject_meta s src attach
@@ -12419,7 +12431,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | traverse fromBack _ _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · split
@@ -12438,7 +12450,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
           List.Perm.refl _, rfl, rfl⟩
     | animateEquipmentAsAlly counter classType resources =>
-      simp only [execPrim.eq_def]
+      unfold execPrim
+      try dsimp only
       split
       · let animate := animateEquipmentObject s.turn counter classType resources
         have fields := updateSingleObject_meta s src animate
@@ -12453,7 +12466,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     | copyPermanentAsToken filter selected cranked =>
       unfold execPrim copyPermanentTokenStep
-      dsimp only
+      try dsimp only
       cases selected with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some target =>
@@ -12473,12 +12486,12 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
                 [] none none (copiedFrom := some target)
     | chooseTokens _ _ _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split <;> first | exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩ |
         (split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩)
     | selectedToken filter result id remaining =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       cases chosen : performTokenTransformation s ctrl id filter result with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some outcome =>
@@ -12486,18 +12499,19 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         exact performTokenTransformation_inv hwf hok chosen
     | targetedToken filter result target _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       cases evalObjRef src target with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some material =>
-        dsimp only
+        try dsimp only
         cases chosen : performTokenTransformation s ctrl material filter result with
         | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         | some outcome =>
           obtain ⟨state, host, count, events⟩ := outcome
           exact performTokenTransformation_inv hwf hok chosen
     | awaken target =>
-      simp only [execPrim.eq_def]
+      unfold execPrim
+      try dsimp only
       cases (evalObjRef src target).filter (canAwakenFigment s ctrl) with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some id =>
@@ -12507,7 +12521,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
             change (updateSingleObject s id awakenFigment).physIds.Perm s.physIds
             rw [updateSingleObject_physIds s id (f := awakenFigment) (fun _ => rfl)], hm.1, hm.2⟩
     | construct requirements =>
-      simp only [execPrim.eq_def]
+      unfold execPrim
+      try dsimp only
       cases h : performConstructTransformation s ctrl src requirements with
       | none =>
         exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
@@ -12517,11 +12532,11 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         exact performConstructTransformation_inv hwf hok h
     | invocation filter target =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       cases evalObjRef src target with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some material =>
-        dsimp only
+        try dsimp only
         cases chosen : performInvocationTransformation s ctrl src material filter with
         | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         | some outcome =>
@@ -12531,7 +12546,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     let recipient := evalPlayerRef s ctrl pref
     let count := sourceTokenCreationCount s src recipient ctrl token requested
     unfold execPrim createTokenBatch
-    dsimp only
+    try dsimp only
     split
     · exact resolveTokenEntry_inv hwf hok src ctrl recipient token count 0 counters reward none
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -12542,7 +12557,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     let counters := entryCounter.toList.map (·, amount)
     let count := sourceTokenCreationCount s src recipient ctrl token requested
     unfold execPrim createTokenBatch
-    dsimp only
+    try dsimp only
     split
     · exact resolveTokenEntry_inv hwf hok src ctrl recipient token count 0 counters none goAgain
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -12570,13 +12585,13 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some id =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · exact banishManyObjs_inv ctrl false [id] hwf hok
   | lockEquipmentActivations target =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split <;> try exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     split <;> try exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     split
@@ -12587,7 +12602,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some id =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -12631,7 +12646,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some id =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · split
@@ -12653,7 +12668,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       List.Perm.refl _, rfl, rfl⟩
   | resolveDecay =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     cases livingPermanent? s src with
     | none =>
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -12667,7 +12682,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         preserved, unchanged.1, unchanged.2⟩
   | revealSelfInArsenal =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · let expose (o : Object) := { o with faceDown := false }
       have h := updateSingleObject_meta s src expose
@@ -12677,7 +12692,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | permanentControl instruction =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     cases preparePermanentControl s ctrl src env instruction with
     | proceed => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | changeStack _ receiving target =>
@@ -12688,12 +12703,12 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         (updateSingleObject_ownerOk hok target (f := transfer) (fun _ => rfl)).congr rfl rfl,
         List.Perm.of_eq unchanged, fields.1, fields.2⟩
     | change giving receiving target stealing success failure =>
-      dsimp only
+      try dsimp only
       cases hm : moveObj s target (permanentControlDestination s receiving target instruction) with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some outcome =>
         obtain ⟨moved, current⟩ := outcome
-        dsimp only
+        try dsimp only
         let transfer := fun object : Object => { object with controller := receiving }
         have fields := moveObj_config_rollback hm
         have unchanged := updateSingleObject_meta moved current transfer
@@ -12720,12 +12735,12 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases evalObjRef src oref with
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some oid =>
-      dsimp only
+      try dsimp only
       cases hb : banishOne s oid fd (some ctrl) with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some res =>
         obtain ⟨s1, id1, es1⟩ := res
-        dsimp only
+        try dsimp only
         have hmeta : s1.config = s.config ∧ s1.playRollback = s.playRollback := by
           unfold banishOne at hb
           split at hb
@@ -12746,13 +12761,13 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases evalObjRef src oref with
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some oid =>
-      dsimp only
+      try dsimp only
       split
       · rename_i srcZ o _ _
         cases zoneOfRef o.owner dstRef with
         | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         | some dstZ =>
-          dsimp only
+          try dsimp only
           split
           · rename_i s1 oid' events hm
             obtain ⟨w, o, phys, config, rollback⟩ := applyRuleMove_inv hwf hok hm
@@ -12761,17 +12776,23 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | markHero player =>
-    rw [execPrim.eq_def]
-    unfold markPlayer
+    unfold execPrim markPlayer
+    try dsimp only
     split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | transcendSelf =>
     cases h : transcendCard s src with
-    | none => rw [execPrim.eq_def, h]; exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | none =>
+      unfold execPrim
+      try dsimp only
+      rw [h]
+      exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some result =>
       obtain ⟨after, id, events⟩ := result
       have hi := transcendCard_inv hwf hok h
-      rw [execPrim.eq_def, h]
+      unfold execPrim
+      try dsimp only
+      rw [h]
       exact ⟨GameState.WF.congr hi.1 rfl rfl rfl rfl,
         GameState.OwnerOk.congr hi.2.1 rfl rfl, hi.2.2.1, hi.2.2.2⟩
   | putHandOnDeck _ _ =>
@@ -12780,7 +12801,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | loadEmptyArsenals => exact loadEmptyArsenals_inv (allPlayers s.playerCount) hwf hok
   | heaveToArsenal _ _ =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · cases hm : moveObj s src (.player ctrl .arsenal) .top false with
@@ -12790,7 +12811,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm, moveObj_physIds hwf hm, hmeta.1, hmeta.2⟩
   | cycleArsenal pref subtype _ _ =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     let player := evalPlayerRef s ctrl pref
     split
     · split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -12799,7 +12820,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some moved =>
         obtain ⟨cycled, bottom⟩ := moved
-        dsimp only
+        try dsimp only
         have hwfc := moveObj_wf hwf hc
         have hokc := moveObj_ownerOk hwf hok hc
         have hpc := moveObj_physIds hwf hc
@@ -12809,12 +12830,12 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         cases cycled.zone (.player player .deck) with
         | nil => exact ⟨hwfc, hokc, hpc, hmc.1, hmc.2⟩
         | cons top _ =>
-          dsimp only
+          try dsimp only
           cases hl : moveObj cycled top (.player player .arsenal) .top false with
           | none => exact ⟨hwfc, hokc, hpc, hmc.1, hmc.2⟩
           | some loadedCard =>
             obtain ⟨loaded, loadedId⟩ := loadedCard
-            dsimp only
+            try dsimp only
             have hwfl := moveObj_wf hwfc hl
             have hokl := moveObj_ownerOk hwfc hokc hl
             have hpl := (moveObj_physIds hwfc hl).trans hpc
@@ -12834,7 +12855,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         cases tail with
         | cons _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         | nil =>
-          dsimp only
+          try dsimp only
           cases hm : moveObj s aid (.player (evalPlayerRef s ctrl pref) .deck) .bottom false with
           | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
           | some _ =>
@@ -12895,7 +12916,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some id =>
         unfold execPrim
-        dsimp only
+        try dsimp only
         split
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         · cases accepted
@@ -12904,7 +12925,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | gather _ | addToDeclared _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | gatherFrom filter donor count =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · exact moveObjectCounters_inv donor src kind _ hwf hok
@@ -12970,7 +12991,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | returnTappedWithCounter counter card pay => exact returnBanishedTapped_inv hwf hok src counter card pay
     | borrowFromOpponent _ _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split <;> try split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | matchDeckTopInHand pref =>
       exact banishManyObjs_inv ctrl false ((s.zone (.player (evalPlayerRef s ctrl pref) .deck)).take 1) hwf hok
@@ -12985,13 +13006,18 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         | nil => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         | cons id rest =>
           cases hp : pitchOne s ctrl id with
-          | none => simpa only [execPrim.eq_def, hp] using
+          | none =>
+            unfold execPrim
+            try dsimp only
+            simpa only [hp] using
               (show s.WF ∧ s.OwnerOk ∧ s.physIds.Perm s.physIds ∧ s.config = s.config ∧
                   s.playRollback = s.playRollback from ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩)
           | some pitched =>
             obtain ⟨after, moved, events⟩ := pitched
             have fields := pitchOne_config_rollback hp
-            simpa only [execPrim.eq_def, hp] using
+            unfold execPrim
+            try dsimp only
+            simpa only [hp] using
               (show after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧ after.config = s.config ∧
                   after.playRollback = s.playRollback from
                 ⟨pitchOne_wf hwf hp, pitchOne_ownerOk hwf hok hp, pitchOne_physIds hwf hp, fields.1, fields.2⟩)
@@ -13046,7 +13072,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | recoverBanished _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | recoverSelectedBanished player oid reward =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -13060,7 +13086,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | tapCards instruction =>
     cases instruction with
     | heroSkipNextEndPhaseUntap player =>
-      simp only [execPrim.eq_def]
+      unfold execPrim
+      try dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · rename_i hero _
@@ -13079,11 +13106,11 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       cases selected with
       | none =>
         unfold execPrim
-        dsimp only
+        try dsimp only
         split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some id =>
         unfold execPrim
-        dsimp only
+        try dsimp only
         split
         · obtain ⟨hw, ho, hp, hc, hr⟩ := tapObject_inv hwf hok id
           exact ⟨hw, ho, by rw [hp], hc, hr⟩
@@ -13097,7 +13124,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | destroyRandomArenaItem => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | destroyItemsForDamage pref selected confirmed =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · exact destroyManyObjsByEffect_inv ctrl _ hwf hok
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -13133,7 +13160,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases rule with
     | destroyControlled counter filter selected =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · split
@@ -13150,10 +13177,11 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | intimidateHandFront target => exact intimidateHandFront_inv ctrl target hwf hok
   | chooseDefendingCardMove movement _ =>
     cases movement with
-    | returnToHand _ _ _ | joinFrom _ | banishActive | banishBelowChainLinks _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | returnToHand _ _ _ | joinFrom _ | banishActive | banishBelowChainLinks _ _
+    | banishFromHandThenJoin | joinBanishedCards _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | returnAtLinkResolution _ _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       repeat' first
         | exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
             List.Perm.refl _, rfl, rfl⟩
@@ -13163,17 +13191,17 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases (defendingReturnLinks s includePriorLinks exactLink).find? (·.defending.contains id) with
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some link =>
-      dsimp only
+      try dsimp only
       split
       · cases s.obj? id with
         | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         | some o =>
-          dsimp only
+          try dsimp only
           cases hm : moveObj s id (.player o.owner .hand) .top false with
           | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
           | some res =>
             obtain ⟨s1, id'⟩ := res
-            dsimp only
+            try dsimp only
             have hmeta := moveObj_config_rollback hm
             have hp := moveObj_physIds hwf hm
             exact ⟨GameState.WF.congr (moveObj_wf hwf hm) rfl rfl rfl rfl,
@@ -13193,7 +13221,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | revealAllForColorToken _ _ _ => exact turnCardsFaceUp_inv hwf hok _
     | loadSelectedForHero instruction player card _ _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · split
@@ -13203,12 +13231,12 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
             moveObj_physIds hwf hmove, moveObj_config_rollback hmove⟩
     | scheduleBanishmentLoad card _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     | loadFromBanishment card concealments bonus =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · split
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -13231,7 +13259,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some card =>
         unfold execPrim
-        dsimp only
+        try dsimp only
         split
         · split
           · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -13247,7 +13275,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | returnFaceUpBanishment _ _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · split
@@ -13262,7 +13290,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases mode with
     | pitchTop filter reward =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · split
@@ -13272,7 +13300,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
             pitchOne_physIds hwf hPitch, pitchOne_config_rollback hPitch⟩
     | finishPrefixPitch viewed chosen filter reward =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · split
@@ -13311,7 +13339,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | discountCardPlaysOnLink _ _ _ =>
-    simp only [execPrim.eq_def]
+    unfold execPrim
+    try dsimp only
     split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | createDistinctTokenCopies _ _ _ | cycleHandOnDeckBottom _ _ | taxOpposingPaymentsThisTurn _
@@ -13355,7 +13384,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       (grantInstantBanishPermission after.1 player src filter after.2).config = s.config ∧
       (grantInstantBanishPermission after.1 player src filter after.2).playRollback = s.playRollback
     unfold grantInstantBanishPermission
-    dsimp only
+    try dsimp only
     split <;> exact ⟨GameState.WF.congr hw rfl rfl rfl rfl,
       GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
   | revealTopPairToHand pref first second =>
@@ -13395,7 +13424,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       obtain ⟨hw', ho', hp', hc', hr'⟩ := removeNonPhysicalObjects_inv hw ho _
       exact ⟨hw', ho', hp'.trans hp, hc'.trans hc, hr'.trans hr⟩
     | sampleGraveyard remaining selected _ =>
-      simp only [execPrim.eq_def]
+      unfold execPrim
+      try dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · let candidates := graveyardSampleCandidates s ctrl selected
@@ -13412,13 +13442,13 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases cardsForReveal s (s.zone (.player (evalPlayerRef s ctrl pref) .deck)) with
     | nil => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | cons topId _ =>
-      dsimp only
+      try dsimp only
       split
       · cases hm : moveObj s topId (.player (evalPlayerRef s ctrl pref) .arsenal) .top (!withAim) with
         | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         | some res =>
           obtain ⟨s1, id'⟩ := res
-          dsimp only
+          try dsimp only
           have hmeta := moveObj_config_rollback hm
           have movedWF := moveObj_wf hwf hm
           have movedOwner := moveObj_ownerOk hwf hok hm
@@ -13461,12 +13491,12 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases s.zone (.player (evalPlayerRef s ctrl pref) .hand) with
     | nil => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | cons cid _ =>
-      dsimp only
+      try dsimp only
       cases hm : moveObj s cid (soulEntryDestination s cid (evalPlayerRef s ctrl pref)) .bottom false with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some res =>
         obtain ⟨s1, id'⟩ := res
-        dsimp only
+        try dsimp only
         have hmeta := moveObj_config_rollback hm
         have hp := moveObj_physIds hwf hm
         exact ⟨GameState.WF.congr (moveObj_wf hwf hm) rfl rfl rfl rfl,
@@ -13497,7 +13527,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some player =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · exact banishManyObjs_inv ctrl false _ hwf hok
@@ -13739,7 +13769,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | none => exact ⟨rfl, rfl, id⟩
     | some name =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨rfl, rfl, id⟩
       · obtain ⟨turn, tournament, result⟩ := banishManyObjs_ttr ctrl false (namedOpposingGraveyardCards s ctrl name) s
@@ -13763,11 +13793,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | recordDieResult _ => exact ⟨rfl, rfl, id⟩
   | gainAP _ _ =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
   | copyHeroUntilNextTurn _ =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · split <;> exact ⟨rfl, rfl, id⟩
     · exact ⟨rfl, rfl, id⟩
@@ -13797,11 +13827,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       cases chosen with
       | none =>
         unfold execPrim
-        dsimp only
+        try dsimp only
         split <;> exact ⟨rfl, rfl, fun h => h⟩
       | some id =>
         unfold execPrim
-        dsimp only
+        try dsimp only
         split
         · exact ⟨rfl, rfl, fun h => h⟩
         · split
@@ -13813,7 +13843,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases effect with
     | discardOnNextOpposingDraw =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split <;> exact ⟨rfl, rfl, id⟩
     | defeatHero player => exact checkHeroDefeat_ttr_core (s.setLife (evalPlayerRef s ctrl player) 0)
     | banishHandForPower minimum remaining losses selected =>
@@ -13846,16 +13876,22 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨ht, hc, fun h => hr.symm.trans h⟩
     | negate ref =>
       cases h : evalObjRef src ref with
-      | none => simp only [execPrim.eq_def, h]; exact ⟨rfl, rfl, id⟩
+      | none =>
+        unfold execPrim
+        try dsimp only
+        simp only [h]
+        exact ⟨rfl, rfl, id⟩
       | some attack =>
-        simp only [execPrim.eq_def, h, Option.map, Option.getD]
+        unfold execPrim
+        try dsimp only
+        simp only [h, Option.map, Option.getD]
         unfold negatePhantasmLayers
-        dsimp only
+        try dsimp only
         have fields := removeNonPhysicalObjects_ttr s (phantasmLayerIds s attack)
         exact ⟨fields.1, fields.2.1, fun h => fields.2.2.symm.trans h⟩
   | arenaAttack subtype =>
     unfold execPrim enqueueGeneratedArenaAttack
-    dsimp only
+    try dsimp only
     split
     · exact ⟨rfl, rfl, id⟩
     · split
@@ -13875,27 +13911,27 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases instruction with
     | gain =>
       unfold execPrim gainLifeStep
-      dsimp only
+      try dsimp only
       split
       · exact ⟨rfl, rfl, id⟩
       · split <;> exact ⟨rfl, rfl, id⟩
     | installLossReplacement | prohibitThisTurn | applyLossReplacement _ _ _ | applyOpposingLossAndTokens _ _ _ _ _ => exact ⟨rfl, rfl, id⟩
   | choosePermanentsToDestroy filter _ selected _ _ _ =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · obtain ⟨ht, hm, hr⟩ := destroyManyObjsByEffect_ttr ctrl (selected.filter (destructionCandidates s filter).contains) s
       exact ⟨ht, hm, fun h => hr.symm.trans h⟩
     · exact ⟨rfl, rfl, id⟩
   | chooseOpposingTokens _ _ | chooseOpposingTokensStep _ _ _ _ =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
   | banishNamedDeckTop pref _ chosen =>
     cases chosen with
     | none =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split <;> exact ⟨rfl, rfl, id⟩
     | some name =>
       have h := banishManyObjs_ttr ctrl false (banishMatchingDeckTop s (evalPlayerRef s ctrl pref) name) s
@@ -13909,7 +13945,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨moved.1, moved.2.1, fun hr => moved.2.2.symm.trans hr⟩
     | pitchMatching filter =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨rfl, rfl, id⟩
       · split
@@ -13921,7 +13957,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           · cases hPitch
     | pitchAndKeepSource color =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨rfl, rfl, id⟩
       · split
@@ -13950,7 +13986,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | permitBanishedAction _ _ _ _ =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · split <;> exact ⟨rfl, rfl, id⟩
     · exact ⟨rfl, rfl, id⟩
@@ -13963,7 +13999,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨rfl, rfl, id⟩
   | galvanize _ =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
   | finishGalvanize _ chosen =>
     have h := destroyManyObjsByEffect_ttr ctrl ((galvanizeTargets s ctrl).filter (· == chosen)) s
@@ -13978,7 +14014,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | opposingLivingDamageSources _ | payLifeForTokens _ _ | forPhasePermanentCount _ _ _ => exact ⟨rfl, rfl, id⟩
     | livingCard card amount =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       cases found : livingPermanent? s card with
       | none => exact ⟨rfl, rfl, id⟩
       | some result =>
@@ -13990,7 +14026,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact checkHeroDefeat_ttr_core _
   | dealDamage kind pref n preventable =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · exact ⟨rfl, rfl, id⟩
     · exact applyDamageWithPrevention_ttr s (evalPlayerRef s ctrl pref) kind
@@ -14001,21 +14037,21 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases instruction with
     | afterDestroyingDeclaredAuras =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨rfl, rfl, id⟩
       · obtain ⟨ht, htn, hr⟩ := destroyManyObjsByEffect_ttr ctrl _ s
         exact ⟨ht, htn, fun h => hr.symm.trans h⟩
     | runechant target =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨rfl, rfl, id⟩
       · exact applyDamageWithPrevention_ttr _ (evalPlayerRef s ctrl target) .arcane
           (modifiedDamageAmount s src .arcane 1) (some (ctrl, src)) _
     | livingObjects _ _ _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · obtain ⟨ht, hm, hr⟩ := applyDamageBatch_ttr _ _
         exact ⟨ht, hm, fun h => hr.symm.trans h⟩
@@ -14023,14 +14059,14 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | _ => exact ⟨rfl, rfl, id⟩
   | revealSelfInArsenal =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · unfold updateSingleObject
       split <;> exact ⟨rfl, rfl, id⟩
     · exact ⟨rfl, rfl, id⟩
   | dealDamageToLiving _ _ _ _ =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · exact ⟨rfl, rfl, id⟩
     · split
@@ -14042,14 +14078,15 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           exact ⟨ht, htn, fun empty => hr.symm.trans empty⟩
   | equipEvo slot =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · exact ⟨rfl, rfl, id⟩
     · rename_i equipped id events he
       have h := equipEvo_ttr he
       exact ⟨h.1, h.2.1, fun result => h.2.2 ▸ result⟩
   | equipFromGraveyard target =>
-    simp only [execPrim.eq_def]
+    unfold execPrim
+    try dsimp only
     split
     · exact ⟨rfl, rfl, id⟩
     · rename_i source _
@@ -14072,7 +14109,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       cases selected with
       | none => exact ⟨rfl, rfl, fun result => result⟩
       | some id =>
-        simp only [execPrim.eq_def]
+        unfold execPrim
+        try dsimp only
         split
         · exact ⟨rfl, rfl, fun result => result⟩
         · cases hmove : moveRuleObj s id (.player ctrl .permanent) .top false with
@@ -14084,14 +14122,14 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨rfl, rfl, id⟩
     | requireDefender _ _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split <;> exact ⟨rfl, rfl, id⟩
     | increaseEvoDefense => exact ⟨rfl, rfl, id⟩
     | drawWithMatchingSubcards _ _ | preparePermanentDamageAbility _ _ _ _ | reduceNextPhysicalPrevention
     | wardForDeclaredX _ => exact ⟨rfl, rfl, id⟩
     | restoreGraveyardWeapon counter =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨rfl, rfl, id⟩
       · split
@@ -14109,7 +14147,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | none => exact ⟨rfl, rfl, id⟩
       | some picked =>
         unfold execPrim
-        dsimp only
+        try dsimp only
         split
         · exact ⟨rfl, rfl, id⟩
         · rename_i after events transformed
@@ -14120,7 +14158,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | none => exact ⟨rfl, rfl, id⟩
       | some material =>
         unfold execPrim
-        dsimp only
+        try dsimp only
         split
         · exact ⟨rfl, rfl, id⟩
         · split
@@ -14130,11 +14168,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           · exact ⟨rfl, rfl, id⟩
     | chooseEvoBreakerMaterials _ _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split <;> exact ⟨rfl, rfl, id⟩
     | equipEvoBreaker slot materials =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨rfl, rfl, id⟩
       · split
@@ -14154,7 +14192,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | physical _ => exact ⟨rfl, rfl, id⟩
         | token index =>
           unfold execPrim
-          dsimp only
+          try dsimp only
           split
           · let remove (object : Object) : Object := { object with tokenMaterials := object.tokenMaterials.eraseIdx index }
             obtain ⟨ht, hm, hr⟩ := updateTransformationObject_ttr s src remove
@@ -14164,7 +14202,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       cases selected with
       | none => exact ⟨rfl, rfl, id⟩
       | some id =>
-        simp only [execPrim.eq_def]
+        unfold execPrim
+        try dsimp only
         split
         · exact ⟨rfl, rfl, fun h => h⟩
         · rename_i zone _
@@ -14178,7 +14217,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | none => exact ⟨rfl, rfl, fun h => h⟩
       | some option =>
         obtain ⟨id, slot⟩ := option
-        simp only [execPrim.eq_def]
+        unfold execPrim
+        try dsimp only
         split
         · exact ⟨rfl, rfl, fun h => h⟩
         · cases hmove : moveRuleObj s id (.player ctrl (inventoryEquipmentZoneKind slot)) .top (s.equipmentEquipsFaceDown id) with
@@ -14191,7 +14231,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | none => exact ⟨rfl, rfl, id⟩
       | some id =>
         unfold execPrim
-        dsimp only
+        try dsimp only
         split
         · exact ⟨rfl, rfl, fun h => h⟩
         · split
@@ -14210,7 +14250,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | none => exact ⟨rfl, rfl, id⟩
       | some id =>
         unfold execPrim takeEquippedEquipment
-        dsimp only
+        try dsimp only
         split
         · exact ⟨rfl, rfl, fun hr => hr⟩
         · split
@@ -14236,7 +14276,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       cases action with
       | announceOptionalEquippedTrigger index =>
         unfold execPrim equipmentFaceStep
-        dsimp only
+        try dsimp only
         split
         · split
           · exact ⟨rfl, rfl, id⟩
@@ -14244,7 +14284,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         · exact ⟨rfl, rfl, id⟩
       | turnSourceFaceUp =>
         unfold execPrim equipmentFaceStep
-        dsimp only
+        try dsimp only
         split
         · split
           · exact ⟨rfl, rfl, id⟩
@@ -14253,7 +14293,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         · exact ⟨rfl, rfl, id⟩
       | turnTargetFaceUpWithWardReward target token count =>
         unfold execPrim equipmentFaceStep turnTargetEquipmentFaceUp
-        dsimp only
+        try dsimp only
         split
         · exact ⟨rfl, rfl, id⟩
         · split
@@ -14267,13 +14307,13 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact untapOne_ttr s player (s.zone (.player player .hero)).head?
   | untapPermanents pref filter maximum optional =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
   | untapSelected player filter selected remaining =>
     exact untapOne_ttr s player (if (untapChoices s player filter).contains selected then some selected else none)
   | createCard pref card count destination =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · let n := clampNonNeg (evalNumExpr s ctrl env count (some src))
       let adjusted := adjustEphemeralCreation s ctrl card n
@@ -14287,20 +14327,20 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases effect with
     | bindAsEntering _ chosen =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨rfl, rfl, id⟩
       · cases chosen with
         | none => exact ⟨rfl, rfl, id⟩
         | some _ =>
-          dsimp only
+          try dsimp only
           split
           · unfold updateSingleObject
             split <;> exact ⟨rfl, rfl, id⟩
           · exact ⟨rfl, rfl, id⟩
     | traverse _ _ _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨rfl, rfl, id⟩
       · split
@@ -14309,7 +14349,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           split <;> exact ⟨rfl, rfl, id⟩
     | becomeLivingLegendHero _ chosen => cases chosen <;> exact ⟨rfl, rfl, id⟩
     | animateEquipmentAsAlly counter classType resources =>
-      simp only [execPrim.eq_def]
+      unfold execPrim
+      try dsimp only
       split
       · obtain ⟨turn, tournament, result⟩ := updateTransformationObject_ttr s src
           (animateEquipmentObject s.turn counter classType resources)
@@ -14318,7 +14359,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero | returnActivationBanishedPermanent _ => exact ⟨rfl, rfl, id⟩
     | copyPermanentAsToken filter selected cranked =>
       unfold execPrim copyPermanentTokenStep
-      dsimp only
+      try dsimp only
       cases selected with
       | none => exact ⟨rfl, rfl, id⟩
       | some target =>
@@ -14338,11 +14379,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
                 [] none none (copiedFrom := some target)
     | chooseTokens _ _ _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split <;> first | exact ⟨rfl, rfl, id⟩ | (split <;> exact ⟨rfl, rfl, id⟩)
     | selectedToken filter result id remaining =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       cases chosen : performTokenTransformation s ctrl id filter result with
       | none => exact ⟨rfl, rfl, fun h => h⟩
       | some outcome =>
@@ -14351,11 +14392,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         exact ⟨ht, htn, fun noneResult => hr ▸ noneResult⟩
     | targetedToken filter result target _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       cases evalObjRef src target with
       | none => exact ⟨rfl, rfl, id⟩
       | some material =>
-        dsimp only
+        try dsimp only
         cases chosen : performTokenTransformation s ctrl material filter result with
         | none => exact ⟨rfl, rfl, id⟩
         | some outcome =>
@@ -14363,14 +14404,16 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           obtain ⟨ht, htn, hr⟩ := performTokenTransformation_ttr chosen
           exact ⟨ht, htn, fun noneResult => hr ▸ noneResult⟩
     | awaken target =>
-      simp only [execPrim.eq_def]
+      unfold execPrim
+      try dsimp only
       cases (evalObjRef src target).filter (canAwakenFigment s ctrl) with
       | none => exact ⟨rfl, rfl, id⟩
       | some id =>
         obtain ⟨turn, tournament, result⟩ := updateTransformationObject_ttr s id awakenFigment
         exact ⟨turn, tournament, fun h => result ▸ h⟩
     | construct requirements =>
-      simp only [execPrim.eq_def]
+      unfold execPrim
+      try dsimp only
       cases h : performConstructTransformation s ctrl src requirements with
       | none => exact ⟨rfl, rfl, id⟩
       | some outcome =>
@@ -14379,11 +14422,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         exact ⟨ht, hc, fun result => hr.symm.trans result⟩
     | invocation filter target =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       cases evalObjRef src target with
       | none => exact ⟨rfl, rfl, id⟩
       | some material =>
-        dsimp only
+        try dsimp only
         cases chosen : performInvocationTransformation s ctrl src material filter with
         | none => exact ⟨rfl, rfl, id⟩
         | some outcome =>
@@ -14394,7 +14437,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let recipient := evalPlayerRef s ctrl pref
     let count := sourceTokenCreationCount s src recipient ctrl token requested
     unfold execPrim createTokenBatch
-    dsimp only
+    try dsimp only
     split
     · exact resolveTokenEntry_ttr s src ctrl recipient token count 0 counters reward none
     · exact ⟨rfl, rfl, id⟩
@@ -14405,7 +14448,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let counters := entryCounter.toList.map (·, amount)
     let count := sourceTokenCreationCount s src recipient ctrl token requested
     unfold execPrim createTokenBatch
-    dsimp only
+    try dsimp only
     split
     · exact resolveTokenEntry_ttr s src ctrl recipient token count 0 counters none goAgain
     · exact ⟨rfl, rfl, id⟩
@@ -14427,7 +14470,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | acquireBanishedItem _ => exact ⟨rfl, rfl, id⟩
   | lockEquipmentActivations target =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split <;> try exact ⟨rfl, rfl, id⟩
     split <;> try exact ⟨rfl, rfl, id⟩
     split <;> exact ⟨rfl, rfl, id⟩
@@ -14436,14 +14479,14 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | none => exact ⟨rfl, rfl, id⟩
     | some id =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split <;> exact ⟨rfl, rfl, fun empty => empty⟩
   | flickerAura _ _ selected =>
     cases selected with
     | none => exact ⟨rfl, rfl, id⟩
     | some id =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨rfl, rfl, fun empty => empty⟩
       · obtain ⟨ht, htn, hr⟩ := banishManyObjs_ttr ctrl false [id] s
@@ -14482,7 +14525,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | none => exact ⟨rfl, rfl, id⟩
     | some id =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨rfl, rfl, fun empty => empty⟩
       · split
@@ -14495,29 +14538,29 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | treasureIsland _ => exact ⟨rfl, rfl, id⟩
   | resolveDecay =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     cases livingPermanent? s src with
     | none =>
       exact ⟨rfl, rfl, id⟩
     | some living =>
       rcases living with ⟨_, life⟩
-      dsimp only
+      try dsimp only
       unfold updateSingleObject
       cases s.objects[src.n]? <;> exact ⟨rfl, rfl, id⟩
   | permanentControl instruction =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     cases preparePermanentControl s ctrl src env instruction with
     | proceed => exact ⟨rfl, rfl, id⟩
     | changeStack _ _ target =>
       cases found : s.objects[target.n]? <;> simp [updateSingleObject, found]
     | change giving receiving target stealing success failure =>
-      dsimp only
+      try dsimp only
       cases hm : moveObj s target (permanentControlDestination s receiving target instruction) with
       | none => exact ⟨rfl, rfl, id⟩
       | some outcome =>
         obtain ⟨moved, current⟩ := outcome
-        dsimp only
+        try dsimp only
         have fields := moveObj_ttr_core hm
         unfold updateSingleObject
         split <;> exact ⟨fields.1, fields.2.1, fun unchanged => fields.2.2 ▸ unchanged⟩
@@ -14537,7 +14580,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases evalObjRef src oref with
     | none => exact ⟨rfl, rfl, id⟩
     | some oid =>
-      dsimp only
+      try dsimp only
       cases hb : banishOne s oid fd (some ctrl) with
       | none => exact ⟨rfl, rfl, id⟩
       | some res =>
@@ -14559,13 +14602,13 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases evalObjRef src oref with
     | none => exact ⟨rfl, rfl, id⟩
     | some oid =>
-      dsimp only
+      try dsimp only
       split
       · rename_i srcZ o _ _
         cases zoneOfRef o.owner dstRef with
         | none => exact ⟨rfl, rfl, id⟩
         | some dstZ =>
-          dsimp only
+          try dsimp only
           split
           · rename_i s1 oid' events hm
             have h := applyRuleMove_ttr hm
@@ -14573,16 +14616,22 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           · exact ⟨rfl, rfl, id⟩
       · exact ⟨rfl, rfl, id⟩
   | markHero player =>
-    rw [execPrim.eq_def]
-    unfold markPlayer
+    unfold execPrim markPlayer
+    try dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
   | transcendSelf =>
     cases h : transcendCard s src with
-    | none => rw [execPrim.eq_def, h]; exact ⟨rfl, rfl, id⟩
+    | none =>
+      unfold execPrim
+      try dsimp only
+      rw [h]
+      exact ⟨rfl, rfl, id⟩
     | some result =>
       obtain ⟨after, id, events⟩ := result
       have ht := transcendCard_ttr h
-      rw [execPrim.eq_def, h]
+      unfold execPrim
+      try dsimp only
+      rw [h]
       exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
   | putHandOnDeck _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
@@ -14597,7 +14646,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨turn, tournament, fun h => result ▸ h⟩
   | heaveToArsenal _ _ =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · exact ⟨rfl, rfl, id⟩
     · cases hm : moveObj s src (.player ctrl .arsenal) .top false with
@@ -14607,7 +14656,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         exact ⟨turn, tournament, fun h => result ▸ h⟩
   | cycleArsenal pref subtype _ _ =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     let player := evalPlayerRef s ctrl pref
     split
     · split <;> exact ⟨rfl, rfl, id⟩
@@ -14616,19 +14665,19 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | none => exact ⟨rfl, rfl, id⟩
       | some moved =>
         obtain ⟨cycled, bottom⟩ := moved
-        dsimp only
+        try dsimp only
         have hmc := moveObj_ttr_core hc
         split
         · exact ⟨hmc.1, hmc.2.1, fun hr => hmc.2.2 ▸ hr⟩
         cases cycled.zone (.player player .deck) with
         | nil => exact ⟨hmc.1, hmc.2.1, fun hr => hmc.2.2 ▸ hr⟩
         | cons top _ =>
-          dsimp only
+          try dsimp only
           cases hl : moveObj cycled top (.player player .arsenal) .top false with
           | none => exact ⟨hmc.1, hmc.2.1, fun hr => hmc.2.2 ▸ hr⟩
           | some loadedCard =>
             obtain ⟨loaded, loadedId⟩ := loadedCard
-            dsimp only
+            try dsimp only
             have hml := moveObj_ttr_core hl
             split <;>
               exact ⟨hml.1.trans hmc.1, hml.2.1.trans hmc.2.1, fun hr => hmc.2.2 ▸ hml.2.2 ▸ hr⟩
@@ -14643,7 +14692,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         cases tail with
         | cons _ _ => exact ⟨rfl, rfl, id⟩
         | nil =>
-          dsimp only
+          try dsimp only
           cases hm : moveObj s aid (.player (evalPlayerRef s ctrl pref) .deck) .bottom false with
           | none => exact ⟨rfl, rfl, id⟩
           | some _ =>
@@ -14692,7 +14741,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | none => exact ⟨rfl, rfl, id⟩
       | some recipient =>
         unfold execPrim
-        dsimp only
+        try dsimp only
         split
         · exact ⟨rfl, rfl, id⟩
         · cases accepted
@@ -14701,7 +14750,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | gather _ | addToDeclared _ => exact ⟨rfl, rfl, id⟩
     | gatherFrom filter donor count =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨rfl, rfl, id⟩
       · exact preserved donor src _
@@ -14774,7 +14823,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | nil => exact ⟨rfl, rfl, id⟩
         | cons id rest =>
           unfold execPrim
-          dsimp only
+          try dsimp only
           cases hp : pitchOne s ctrl id with
           | none => exact ⟨rfl, rfl, fun h => h⟩
           | some pitched =>
@@ -14809,7 +14858,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
     | borrowFromOpponent _ _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split <;> try split <;> exact ⟨rfl, rfl, id⟩
     | concealAll pref =>
       obtain ⟨ht, htn, hr⟩ := concealCards_ttr (s.zone (.player (evalPlayerRef s ctrl pref) .banished)) s
@@ -14833,7 +14882,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | recoverBanished _ _ _ => exact ⟨rfl, rfl, id⟩
   | recoverSelectedBanished player oid reward =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · split
       · exact ⟨rfl, rfl, id⟩
@@ -14847,7 +14896,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | tapCards instruction =>
     cases instruction with
     | heroSkipNextEndPhaseUntap player =>
-      simp only [execPrim.eq_def]
+      unfold execPrim
+      try dsimp only
       split
       · exact ⟨rfl, rfl, id⟩
       · rename_i hero _
@@ -14872,11 +14922,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       cases selected with
       | none =>
         unfold execPrim
-        dsimp only
+        try dsimp only
         split <;> exact ⟨rfl, rfl, id⟩
       | some card =>
         unfold execPrim
-        dsimp only
+        try dsimp only
         split
         · unfold tapObject updateSingleObject
           cases s.objects[card.n]? <;> exact ⟨rfl, rfl, id⟩
@@ -14894,7 +14944,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | destroyRandomArenaItem => exact ⟨rfl, rfl, id⟩
   | destroyItemsForDamage pref selected confirmed =>
     unfold execPrim
-    dsimp only
+    try dsimp only
     split
     · obtain ⟨turn, tournament, result⟩ := destroyManyObjsByEffect_ttr ctrl _ s
       exact ⟨turn, tournament, fun empty => result.symm.trans empty⟩
@@ -14942,7 +14992,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases rule with
     | destroyControlled counter filter selected =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨rfl, rfl, id⟩
       · split
@@ -14960,22 +15010,23 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | intimidateHandFront target => exact intimidateHandFront_ttr s ctrl target
   | chooseDefendingCardMove movement _ =>
     cases movement with
-    | returnToHand _ _ _ | joinFrom _ | banishActive | banishBelowChainLinks _ _ => exact ⟨rfl, rfl, id⟩
+    | returnToHand _ _ _ | joinFrom _ | banishActive | banishBelowChainLinks _ _
+    | banishFromHandThenJoin | joinBanishedCards _ => exact ⟨rfl, rfl, id⟩
     | returnAtLinkResolution _ _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       repeat' first | exact ⟨rfl, rfl, id⟩ | split
   | returnChosenDefendingCard did includePriorLinks exactLink =>
     unfold execPrim; dsimp only
     cases (defendingReturnLinks s includePriorLinks exactLink).find? (·.defending.contains did) with
     | none => exact ⟨rfl, rfl, id⟩
     | some link =>
-      dsimp only
+      try dsimp only
       split
       · cases s.obj? did with
         | none => exact ⟨rfl, rfl, id⟩
         | some o =>
-          dsimp only
+          try dsimp only
           cases hm : moveObj s did (.player o.owner .hand) .top false with
           | none => exact ⟨rfl, rfl, id⟩
           | some _ =>
@@ -15007,7 +15058,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     have fields : granted.turn = after.1.turn ∧ granted.tournament = after.1.tournament ∧
         granted.result = after.1.result := by
       unfold granted grantInstantBanishPermission
-      dsimp only
+      try dsimp only
       split <;> exact ⟨rfl, rfl, rfl⟩
     have h := banishManyObjs_ttr ctrl false ids s
     exact ⟨fields.1.trans h.1, fields.2.1.trans h.2.1,
@@ -15022,7 +15073,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | paidFaceUpGoAgain _ => exact ⟨rfl, rfl, id⟩
     | loadSelectedForHero instruction player card _ _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨rfl, rfl, id⟩
       · split
@@ -15032,11 +15083,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           exact ⟨h.1, h.2.1, fun result => h.2.2 ▸ result⟩
     | scheduleBanishmentLoad _ _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split <;> exact ⟨rfl, rfl, id⟩
     | loadFromBanishment _ _ _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · split
         · exact ⟨rfl, rfl, id⟩
@@ -15058,7 +15109,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | none => exact ⟨rfl, rfl, id⟩
       | some card =>
         unfold execPrim
-        dsimp only
+        try dsimp only
         split
         · split
           · exact ⟨rfl, rfl, id⟩
@@ -15071,7 +15122,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         · exact ⟨rfl, rfl, id⟩
     | returnFaceUpBanishment _ _ =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨rfl, rfl, id⟩
       · split
@@ -15086,7 +15137,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases mode with
     | pitchTop filter reward =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨rfl, rfl, id⟩
       · split
@@ -15096,7 +15147,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           exact ⟨h.1, h.2.1, fun result => h.2.2 ▸ result⟩
     | finishPrefixPitch viewed chosen filter reward =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨rfl, rfl, id⟩
       · split
@@ -15135,7 +15186,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | freezeHero _ scope => cases scope <;> exact ⟨rfl, rfl, id⟩
   | freezeObject _ _ unfreeze => cases unfreeze <;> exact ⟨rfl, rfl, id⟩
   | discountCardPlaysOnLink _ _ _ =>
-    simp only [execPrim.eq_def]
+    unfold execPrim
+    try dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
   | randomHandMove _ _ destination _ =>
     cases destination with
@@ -15161,7 +15213,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨second.1.trans first.1, second.2.1.trans first.2.1,
         fun hr => (second.2.2.trans first.2.2).symm.trans hr⟩
     | sampleGraveyard remaining selected _ =>
-      simp only [execPrim.eq_def]
+      unfold execPrim
+      try dsimp only
       split
       · exact ⟨rfl, rfl, id⟩
       · let candidates := graveyardSampleCandidates s ctrl selected
@@ -15179,13 +15232,13 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases cardsForReveal s (s.zone (.player (evalPlayerRef s ctrl pref) .deck)) with
     | nil => exact ⟨rfl, rfl, id⟩
     | cons topId _ =>
-      dsimp only
+      try dsimp only
       split
       · cases hm : moveObj s topId (.player (evalPlayerRef s ctrl pref) .arsenal) .top (!withAim) with
         | none => exact ⟨rfl, rfl, id⟩
         | some res =>
           obtain ⟨s1, id'⟩ := res
-          dsimp only
+          try dsimp only
           have h := moveObj_ttr_core hm
           split
           · refine ⟨?_, ?_, ?_⟩ <;> unfold updateSingleObject <;> split
@@ -15213,7 +15266,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases s.zone (.player (evalPlayerRef s ctrl pref) .hand) with
     | nil => exact ⟨rfl, rfl, id⟩
     | cons cid _ =>
-      dsimp only
+      try dsimp only
       cases hm : moveObj s cid (soulEntryDestination s cid (evalPlayerRef s ctrl pref)) .bottom false with
       | none => exact ⟨rfl, rfl, id⟩
       | some _ =>
@@ -15249,7 +15302,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | none => exact ⟨rfl, rfl, id⟩
     | some player =>
       unfold execPrim
-      dsimp only
+      try dsimp only
       split
       · exact ⟨rfl, rfl, id⟩
       · obtain ⟨turn, tournament, result⟩ := banishManyObjs_ttr ctrl false _ s
