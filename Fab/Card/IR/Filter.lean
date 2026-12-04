@@ -824,6 +824,8 @@ inductive Condition where
   | playedFromBanishmentThisTurn
   /-- The source card occupied a defending position on this combat chain (CR 7.0.5). -/
   | defendedOnThisChain
+  /-- This object became a defending card at some point this turn. -/
+  | sourceDefendedThisTurn
   /-- The attack was played outside hand and arsenal or put directly on the chain (CR 7.1.1). -/
   | attackEnteredOutsideHandOrArsenal
   /-- Conjunction of two conditions. -/

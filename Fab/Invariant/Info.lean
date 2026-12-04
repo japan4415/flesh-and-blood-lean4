@@ -290,6 +290,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   attackCardAttackersThisTurn : s1.attackCardAttackersThisTurn = s2.attackCardAttackersThisTurn
   /-- Same players defended with an attack action card this turn. -/
   attackCardDefendersThisTurn : s1.attackCardDefendersThisTurn = s2.attackCardDefendersThisTurn
+  /-- The same public objects defended this turn. -/
+  defendedThisTurn : s1.defendedThisTurn = s2.defendedThisTurn
   /-- Same optional reveal requirement for each declared layer. -/
   optionalRevealForPlay : s1.optionalRevealForPlay = s2.optionalRevealForPlay
   /-- The public cards pitched to pay for each stack layer agree. -/
@@ -2142,6 +2144,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       cannonActivatedThisTurn := rfl, weaponActivatedThisTurn := rfl, stoleGoldThisTurn := rfl,
       weaponSourcesAttackedThisTurn := rfl, weaponsGainedGoAgainThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
+      defendedThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, weaponHitSubtypesThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
       lifeLostThisTurn := rfl, nonArcaneDamageThisTurn := rfl, combatDamageDealersThisTurn := rfl,
@@ -2271,6 +2274,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       cannonActivatedThisTurn := rfl, weaponActivatedThisTurn := rfl, stoleGoldThisTurn := rfl,
       weaponSourcesAttackedThisTurn := rfl, weaponsGainedGoAgainThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
+      defendedThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, weaponHitSubtypesThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
       lifeLostThisTurn := rfl, nonArcaneDamageThisTurn := rfl, combatDamageDealersThisTurn := rfl,

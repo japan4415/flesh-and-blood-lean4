@@ -1144,6 +1144,14 @@ def HNT_191_R : CardDef := { defendToMark HNT_191_R_meta (.attackKeyword .goAgai
 /-- Den of the Spider reacts to an attack with power above its base. -/
 def HNT_214_R : CardDef := { defendToMark HNT_214_R_meta .attackAboveBasePower with status := .full }
 
+/-- Quickdodge Flexors can join the current defense and are destroyed after defending that turn. -/
+def HNT_215 : CardDef :=
+  { WTR.draftCard HNT_215_meta [
+    .activated .defenseReaction false { resources := 1 } [] none false {
+      body := .seqL [.defendWithSourceEquipment .mandatory, .grant .self_ (.setBaseDefense 2) .thisChainLink] },
+    .triggered .onEachEndPhase false none (some .sourceDefendedThisTurn) {
+      body := .prim (.destroy .self_) } ] with status := .full }
+
 /-- Prevent one point from each of the next three damage events this turn. -/
 def threeSmallShields : Effect :=
   .prim (.preventNextDamage .controller (.const 3) .thisTurn (maximumPerEvent := some 1))
@@ -1413,7 +1421,7 @@ def overrides : List CardDef := [
   HNT_071_R,
   HNT_158_R, HNT_159_R, HNT_160_R, HNT_246_Y,
   HNT_192, HNT_193, HNT_194, HNT_195,
-  HNT_216, HNT_217, HNT_218, HNT_219, HNT_220,
+  HNT_215, HNT_216, HNT_217, HNT_218, HNT_219, HNT_220,
   HNT_223_Y,
   HNT_167, HNT_059_R, HNT_060_R, HNT_103_R, HNT_104_R,
   HNT_067_R, HNT_069_R, HNT_107_R, HNT_112_R,

@@ -27,6 +27,16 @@ inductive ActivationSpeed where
   | defenseReaction
 deriving DecidableEq, Repr
 
+/-- Whether a resolving effect adds its source equipment directly or offers a choice first. -/
+inductive SourceEquipmentDefense where
+  /-- Offer the controller a choice before adding the equipment. -/
+  | optional
+  /-- Carry out the previously accepted optional defense. -/
+  | accepted
+  /-- Add the equipment without an additional player choice. -/
+  | mandatory
+deriving DecidableEq, Repr
+
 /-- A condition on the attacking object at the moment a card becomes a defender (CR 7.0.5a). -/
 inductive DefendCriterion where
   /-- The attacker played or activated a reaction on the current link. -/
@@ -2208,8 +2218,8 @@ inductive Effect where
   | bindNumber (bindVar : VarId) (value : NumExpr) (cont : Effect)
   /-- Offer to pitch one matching face-up card from the controller's graveyard. -/
   | pitchGraveyardCard (filter : CardFilter) (selected : Option ObjId := none)
-  /-- Offer to add this equipment to the active link, then carry out the accepted defense. -/
-  | defendWithSourceEquipment (confirmed : Bool := false)
+  /-- Add this equipment to the active link, asking first if the defense is optional. -/
+  | defendWithSourceEquipment (choice : SourceEquipmentDefense := .optional)
   /-- Reveal the top deck card and run the continuation with its pitch. An empty deck skips the
   continuation unless the effect supplies a fallback value. -/
   | bindRevealTopPitch (p : PlayerRef) (bindVar : VarId) (cont : Effect)
