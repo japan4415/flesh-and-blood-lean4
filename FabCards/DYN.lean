@@ -1300,9 +1300,18 @@ def DYN_072_R : CardDef :=
         body := .prim (.addCounter (.slot 0) .plusOnePower (.const 1)) })
     with status := .full }
 
+/-- Regicide defeats the Royal hero it hits and its own controller when the chain closes. -/
+def DYN_121_B : CardDef :=
+  { WTR.draftCard DYN_121_B_meta [
+    .static_ none .self_ .forbidDefendersNamedInBanishment,
+    .triggered .onHitHero false none (some (.defendingHeroHasTalent .royal)) {
+      body := .prim (.heroGroup (.defeatHero .defendingHero)) },
+    .triggered .onChainClose false none (some .sourceAttacking) {
+      body := .prim (.heroGroup (.defeatHero .controller)) } ] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
-  DYN_172, DYN_173_Y, DYN_174_R, DYN_175_B, DYN_212_Y, DYN_242_R,
+  DYN_121_B, DYN_172, DYN_173_Y, DYN_174_R, DYN_175_B, DYN_212_Y, DYN_242_R,
   DYN_029_B,
   DYN_213,
   DYN_171,

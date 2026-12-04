@@ -1646,6 +1646,8 @@ inductive HeroGroupEffect where
   | gainLife (includeController : Bool)
   /-- Each hero chooses their permitted action category for their next turn. -/
   | chooseActionCategoryNextTurn
+  /-- The chosen hero loses the game. -/
+  | defeatHero (player : PlayerRef)
 deriving DecidableEq, Repr
 
 /-- Where the equipped weapon comes from and whether the choice costs resources. -/
@@ -2971,6 +2973,8 @@ inductive ContinuousMod where
   | forbidDefendingTypes (types : List CardType)
   /-- Cards matching this filter cannot be added as defenders of this attack. -/
   | forbidMatchingDefender (filter : CardFilter)
+  /-- Cards with a name in the defending hero's public banishment cannot defend this attack. -/
+  | forbidDefendersNamedInBanishment
   /-- This card can defend only an attack with no more than this base power. -/
   | onlyDefendAttackBasePowerAtMost (maximum : Int)
   /-- Controlled attack action cards at or below this power cannot be defended from hand. -/
