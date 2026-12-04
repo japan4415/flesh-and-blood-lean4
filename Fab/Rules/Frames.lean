@@ -616,12 +616,14 @@ def cardWeaponTargetChoices (s : GameState) (p : PlayerId) (card : CardDef) : Op
           | _, _ => false)
 
 /-- Public banished objects may be played by another hero if an effect grants that permission. -/
-def banishedPlayCandidates (s : GameState) : List ObjId :=
+def banishedPlayCandidates (s : GameState) (player : PlayerId) : List ObjId :=
   let publiclyAvailable := (allPlayers s.playerCount).flatMap s.faceUpBanishedContents
-  let privateOffers := s.activeEffects.filterMap fun effect =>
-    match effect.target, effect.op with
-    | .obj id, .allowFaceDownBanishedPlay _ => some id
-    | _, _ => none
+  let privateOffers := (s.zone (.player player .banished)).filter fun id =>
+    s.activeEffects.any fun effect =>
+      effect.controller == player && effect.target == .obj id &&
+        match effect.op with
+        | .allowFaceDownBanishedPlay _ => true
+        | _ => false
   (publiclyAvailable ++ privateOffers).eraseDups
 
 /-- Watery Grave cards exposed by a source that permits playing them from the graveyard. -/
@@ -679,7 +681,7 @@ def deckTopInstantPlay? (s : GameState) (p : PlayerId) : Option (ObjId × DeckTo
 
 /-- Card IDs that might supply plays during priority (CR 5.1.1a). -/
 def playCardCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
-  s.zone (.player p .hand) ++ s.zone (.player p .arsenal) ++ banishedPlayCandidates s ++
+  s.zone (.player p .hand) ++ s.zone (.player p .arsenal) ++ banishedPlayCandidates s p ++
     wateryGravePlayCandidates s p ++ ((deckTopInstantPlay? s p).map Prod.fst).toList
 
 /-- Whether an active permission waives the printed resource cost of this banished card. -/
@@ -737,7 +739,7 @@ def hasBanishedPlayPermission (s : GameState) (p : PlayerId) (id : ObjId)
         match effect.op with
         | .allowFaceDownBanishedPlay filter => (s.printedObjectFace? id).any (cardFaceMatches filter)
         | _ => false
-  faceDownGrant || ((banishedPlayCandidates s).contains id &&
+  faceDownGrant || ((banishedPlayCandidates s p).contains id &&
     (s.obj? id).any (fun obj => !obj.faceDown) &&
     (printed || granted || (!asInstant && heroAllowsBanishedPlay s p id) ||
       (includeWaiver && !asInstant && banishedPlayWaivesResources s p id)))
@@ -753,7 +755,7 @@ def canRuneGate (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
 
 /-- Check origin permission, or a specific grant to play the banished card at instant speed. -/
 def canPlayFromBanished (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool := false) : Bool :=
-  (banishedPlayCandidates s).contains id &&
+  (banishedPlayCandidates s p).contains id &&
     !(s.activeEffects.any fun effect =>
       effect.target == .player p && effect.op == .cantPlayFromBanished && !effect.waitsForNextTurn) &&
     (hasBanishedPlayPermission s p id asInstant || (!asInstant && canRuneGate s p id))

@@ -3303,8 +3303,11 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
             rcases hmem with (((hh | ha) | hb) | hg) | hd
             · exact fromZone q .hand hh
             · exact fromZone q .arsenal ha
-            · obtain ⟨owner, _, membership⟩ := List.mem_flatMap.mp hb
-              exact fromZone owner .banished (List.mem_filter.mp membership).1
+            · simp only [banishedPlayCandidates, List.mem_eraseDups, List.mem_append] at hb
+              rcases hb with publicCandidate | own
+              · obtain ⟨owner, _, membership⟩ := List.mem_flatMap.mp publicCandidate
+                exact fromZone owner .banished (List.mem_filter.mp membership).1
+              · exact fromZone q .banished (List.mem_filter.mp own).1
             · unfold wateryGravePlayCandidates at hg
               dsimp only at hg
               split at hg
