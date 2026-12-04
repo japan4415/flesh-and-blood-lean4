@@ -419,7 +419,7 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
         exact execPrim_ttr s ctrl src env p
       | some value =>
         obtain ⟨choice, events⟩ := value
-        simp only [interpRunStep, planned]
+        rw [interpRunStep, planned]
         exact ⟨rfl, rfl, id⟩
 
 /-- Helper: `TimeLimitBounded` is preserved whenever `turn` and `tournament` are unchanged and

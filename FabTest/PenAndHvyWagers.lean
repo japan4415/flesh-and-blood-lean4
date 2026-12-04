@@ -226,7 +226,8 @@ private def gauntletsContinuous : Option Bool := do
 
 private def gauntletsBeforeThreshold : Option Bool := do
   let gear := HVY.HVY_053
-  let threshold : CardDef := { id := ⟨"Replacement threshold test attack"⟩
+  let threshold : CardDef := {
+    id := ⟨"Replacement threshold test attack"⟩
     front := { attackCard.front with
       name := "Replacement threshold test attack"
       abilities := [.static_ none .self_ (.addPowerAtThreshold 4 1)] } }
@@ -249,7 +250,8 @@ private def gauntletsBeforeThreshold : Option Bool := do
 
 private def gauntletsWeapon : Option Bool := do
   let equipment := HVY.HVY_053
-  let weapon : CardDef := { id := ⟨"Power replacement test weapon"⟩
+  let weapon : CardDef := {
+    id := ⟨"Power replacement test weapon"⟩
     front := { name := "Power replacement test weapon", types := [.weapon], power := some 2 } }
   let (s, source) ← placeCard (board [equipment, weapon]) payer .weapon weapon
   let (s, gear) ← placeCard s opponent .arms equipment
@@ -263,9 +265,12 @@ private def gauntletsWeapon : Option Bool := do
   let before := { s with combat := some { step := .reaction, links := [link] } }
   let [(trigger, false)] := defendingCardTriggers before opponent gear | none
   let ready ← execute before gear trigger.effect
-  let improved ← execute ready source (.grant .self_ (.addPower (.const 2)) .thisTurn)
+  let reflected ← execute ready source (.grant .self_ (.addPower (.const 2)) .thisTurn)
+  let waiting ← reflected.combat.bind CombatChain.activeLink?
+  let improved ← execute reflected source (.grant .sourceWeaponAttacks (.addPower (.const 2)) .thisTurn)
   let exact ← improved.combat.bind CombatChain.activeLink?
-  return exact.pendingPowerGainReductions.isEmpty && linkAttackPower improved exact == 3 &&
+  return waiting.pendingPowerGainReductions == [1] && linkAttackPower reflected waiting == 4 &&
+    exact.pendingPowerGainReductions.isEmpty && linkAttackPower improved exact == 5 &&
     objEffectivePower improved source == some 4
 
 private def ripple : Option Bool := do
@@ -289,7 +294,8 @@ private def ripple : Option Bool := do
     controlledPermanentCount instantMade payer TCC.TCC_105.id == 1
 
 private def rippleShield (actionCard : Bool) (rippleFirst : Option Bool := none) : Option Bool := do
-  let instant : CardDef := { id := ⟨"Ripple shield test instant"⟩
+  let instant : CardDef := {
+    id := ⟨"Ripple shield test instant"⟩
     front := { name := "Ripple shield test instant", types := [.instant] } }
   let card := if actionCard then attackCard else instant
   let (s, source) ← placeCard (board [instant]) payer .permanent card
@@ -327,7 +333,8 @@ private def rippleOrdinary (rippleFirst : Bool) : Option Bool := do
   return controlledPermanentCount done opponent token == (if rippleFirst then 0 else 1)
 
 private def rippleCopy (rippleFirst : Bool) : Option Bool := do
-  let aura : CardDef := { id := ⟨"Ripple copy test aura"⟩
+  let aura : CardDef := {
+    id := ⟨"Ripple copy test aura"⟩
     front := { name := "Ripple copy test aura", types := [.action], subtypes := [.aura] } }
   let (s, source) ← placeCard (board [aura]) payer .permanent attackCard
   let (s, target) ← placeCard s payer .permanent aura

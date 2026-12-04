@@ -19,7 +19,8 @@ private def setup : GameState :=
 private def addDamageLayer (s : GameState) (effect : Effect) (primary : Option PlayerId)
     (secondary : Option PlayerId := none) (auras : List ObjId := []) : Option GameState := do
   let (placed, id) ← addObject s .stack {
-    kind := .layer ⟨0⟩ none 0 false, owner := opponent, controller := opponent, timestamp := ⟨s.nextTimestamp⟩ } .top
+    kind := .layer ⟨s.nextId⟩ none 0 false, owner := opponent, controller := opponent
+    timestamp := ⟨s.nextTimestamp⟩ } .top
   let info : LayerInfo := {
     controller := opponent, heroTarget := primary, secondHeroTarget := secondary,
     playControlledTargets := auras, triggerEffect := some effect }

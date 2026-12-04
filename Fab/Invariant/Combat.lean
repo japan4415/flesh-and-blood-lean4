@@ -42,6 +42,7 @@ theorem resolutionStep_grants_goAgain_lki {s s' : GameState} {atkId : ObjId} {re
     (hlinks : cc.links = link :: older)
     (hga : link.attackLki.keywords.contains .goAgain = true)
     (habsent : link.attack.bind s.characteristics = none)
+    (habilities : link.attack.any (attackAbilitiesLost s) = false)
     (hallowed : attackCannotGainGoAgain s link = false)
     (hnot : link.goAgainGranted = false)
     (hturn : s.active = some link.attacker)
@@ -52,7 +53,7 @@ theorem resolutionStep_grants_goAgain_lki {s s' : GameState} {atkId : ObjId} {re
     unfold linkHasKeyword linkHasKeywordBeforePowerComparison
     simp only [habsent, Option.map_none, Option.getD_none]
     rw [hga]
-    simp [hallowed]
+    simp [hallowed, habilities]
   unfold microStep at hm
   rw [hp] at hm
   dsimp only at hm
@@ -64,13 +65,14 @@ theorem resolutionStep_grants_goAgain_lki {s s' : GameState} {atkId : ObjId} {re
     AssetPool.addActionPoints]
 
 /-- Conditional static Go Again recorded at chain entry remains available once the live attack
-is absent, subject to the current restriction on gaining Go Again (CR 3.5.4b, 7.6.2). -/
+is absent, subject to current ability loss and restrictions on gaining Go Again (CR 3.5.4b, 7.6.2). -/
 theorem linkHasGoAgain_of_conditionalEntry {s : GameState} {link : ChainLink}
     (hentry : link.conditionalGoAgainAtEntry = true)
     (habsent : link.attack.bind s.characteristics = none)
+    (habilities : link.attack.any (attackAbilitiesLost s) = false)
     (hallowed : attackCannotGainGoAgain s link = false) :
     linkHasKeyword s link .goAgain = true := by
-  simp [linkHasKeyword, linkHasKeywordBeforePowerComparison, hentry, habsent, hallowed]
+  simp [linkHasKeyword, linkHasKeywordBeforePowerComparison, hentry, habsent, habilities, hallowed]
 
 /-- **I11** (Battleworn identical `ObjId` return and `-1{d}` counter) (CR 3.0.9, 7.7, 8.3.2):
 a Battleworn equipment card on `Zone.combatChain` (without Blade Break or Temper) returns to its

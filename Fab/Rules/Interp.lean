@@ -17945,7 +17945,7 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
       | some value =>
         obtain ⟨choice, events⟩ := value
         simp only [interpRunStep, planned]
-        exact ⟨rfl, rfl⟩
+        constructor <;> first | rfl | trivial
 
 /-- **I18** (mandatory prompt for optional choices): `Effect.may` always pushes a `chooseMay`
 decision frame for the player rather than deciding silently. -/
