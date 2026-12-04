@@ -2687,6 +2687,36 @@ def recordReplicatedChainFaces (s : GameState) (layers : Std.ExtTreeMap Nat Laye
     let sources := (s.matchingChainBaseFaces id filter).map fun (_, _, face) => face
     layers.insert id.n { prior with replicatedChainFaces := sources }
 
+mutual
+
+/-- Copy the parts of a resolution that can run without the donor's unannounced targets. -/
+def inheritedResolutionWithoutTargets (count : Nat) : Effect → Effect
+  | .seq effects => .seq (inheritedResolutionListWithoutTargets count effects)
+  | .ifThen condition yes no =>
+    if (List.range count).any fun index =>
+      ((Effect.ifThen condition .nop .nop).bindHeroTarget ⟨0⟩ index).isSome then .nop
+    else .ifThen condition (inheritedResolutionWithoutTargets count yes)
+      (inheritedResolutionWithoutTargets count no)
+  | .may yes no =>
+    match inheritedResolutionWithoutTargets count yes, inheritedResolutionWithoutTargets count no with
+    | .nop, .nop => .nop
+    | accept, decline => .may accept decline
+  | effect =>
+    if (List.range count).any fun index => (effect.bindHeroTarget ⟨0⟩ index).isSome then .nop
+    else
+      let publicTargets := List.replicate count (none : Option ObjId)
+      let livingTargets := List.replicate count ((none, none) : Option ObjId × Option PlayerId)
+      let bound := bindCombatCardTargets publicTargets [] effect
+      (bindLivingCardTargets livingTargets bound).getD bound
+
+/-- Filter one copied sequence without treating independent instructions as targets. -/
+def inheritedResolutionListWithoutTargets (count : Nat) : EffectList → EffectList
+  | .nil => .nil
+  | .cons effect rest => .cons (inheritedResolutionWithoutTargets count effect)
+      (inheritedResolutionListWithoutTargets count rest)
+
+end
+
 /-- Read the card-layer's resolution effect with its declared target bound. -/
 def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effect :=
   match s.cardDefOf? layerId with
@@ -2703,7 +2733,10 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
       else Effect.seqL (info.orderedPlayModes.map fun index => cardResolveEffect card (some index))
     let copied := info.replicatedChainFaces.filterMap fun face => do
       let resolve ← face.playEffect
-      if resolve.targets.isEmpty && resolve.modes.isEmpty && resolve.extraCosts.isEmpty then some resolve.body else none
+      -- Inherited costs, modes, and targets were absent from the completed declaration.
+      if !resolve.modes.isEmpty || (!resolve.targets.isEmpty && resolve.requiresValidObjectTarget) then none
+      else if resolve.targets.isEmpty then some resolve.body
+      else some (inheritedResolutionWithoutTargets resolve.targets.length resolve.body)
     let effect := if copied.isEmpty then effect else .seqL (effect :: copied)
     if let some play := card.front.playEffect.filter (·.countedModes.isSome) then resolveCountedModes s card play info
     else if melded && targets.isEmpty then effect

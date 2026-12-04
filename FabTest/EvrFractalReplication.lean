@@ -73,6 +73,50 @@ private def gainsAbilitiesWhenDefending : Option Bool := do
     face.abilities.any (fun | .triggered .onAttack _ _ _ _ => true | _ => false) &&
     defended.lifeOf opponent == 20
 
+private def resolvesCopiedTextWithoutRepayingTheDonor : Option Bool := do
+  let adapt := donor "Additional-cost donor" 4 3
+  let earth := donor "Available fusion card" 2 1
+  let adapt := { adapt with front := { adapt.front with playEffect := some {
+    extraCosts := [{ cost := .singleFusion .earth, optional := true }]
+    body := .seqL [
+      .prim (.gainLife .controller (.const 2)),
+      .ifThen .fusedForPlay (.prim (.gainLife .controller (.const 100))) .nop ] } } }
+  let earth := { earth with front := { earth.front with supertypes := [.talent .earth] } }
+  let s := { setup with cards := ⟨adapt :: earth :: setup.cards.cards⟩ }
+  let (s, play) ← placeInHand s payer fractal
+  let (s, held) ← placeInHand s payer earth
+  let (s, prior) ← chainCard s payer adapt
+  let link : ChainLink := {
+    linkId := ⟨1⟩, attacker := payer, defender := opponent, attack := some prior
+    attackLki := captureLki s prior payer }
+  let ready := { s with combat := some { step := .resolution, links := [link] } }
+  let played ← runActions ready [⟨.player payer, .playCard play⟩]
+  let done ← runActions played passBoth
+  return (played.zone .stack).length == 1 && (done.zone (.player payer .hand)).contains held &&
+    done.lifeOf payer == 22
+
+private def resolvesWithoutBorrowingATarget (requireTarget : Bool) : Option Bool := do
+  let adapt := donor "Targeted donor" 4 3
+  let adapt := { adapt with front := { adapt.front with playEffect := some {
+    requiresValidObjectTarget := requireTarget, targets := [{ kind := .hero }]
+    body := .seqL [
+      .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 20)),
+      .prim (.gainLife .controller (.const 2)) ] } } }
+  let s := { setup with cards := ⟨adapt :: setup.cards.cards⟩ }
+  let (s, play) ← placeInHand s payer fractal
+  let (s, prior) ← chainCard s payer adapt
+  let link : ChainLink := {
+    linkId := ⟨1⟩, attacker := payer, defender := opponent, attack := some prior
+    attackLki := captureLki s prior payer }
+  let ready := { s with combat := some { step := .resolution, links := [link] } }
+  let played ← runActions ready [⟨.player payer, .playCard play⟩]
+  let done ← runActions played passBoth
+  return (played.zone .stack).length == 1 && done.lifeOf opponent == 20 &&
+    done.lifeOf payer == (if requireTarget then 20 else 22)
+
+#guard resolvesWithoutBorrowingATarget false == some true
+#guard resolvesWithoutBorrowingATarget true == some true
+#guard resolvesCopiedTextWithoutRepayingTheDonor == some true
 #guard gainsAbilitiesWhenDefending == some true
 
 #guard abilitiesAndSeparateMaxima == some true
