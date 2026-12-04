@@ -1303,6 +1303,8 @@ inductive EquipmentOperation where
   | recoverCardAtDepth (filter : CardFilter) (preceding : Nat)
   /-- Resolve Singularity by transforming a hero, a weapon, and four equipped Evos. -/
   | formMechropotent (weapon : Option ObjId := none)
+  /-- The next prevention effect this turn has one less capacity against physical damage. -/
+  | reduceNextPhysicalPrevention
   /-- Remove all of the designated counters from up to one opposing object per matching equipped card. -/
   | clearCountersByEquippedCount (player : PlayerRef) (equipped targets : CardFilter) (kind : CounterKind)
   /-- Create Frostbite in exposed armor zones, under the control of their respective heroes. -/

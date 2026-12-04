@@ -130,6 +130,17 @@ def seeker (base : CardDef) : CardDef :=
       .prim (.preventNextDamage .controller (.const 1) .thisTurn),
       .prim (.opt .controller 1) ] }]
 
+/-- Vambrace weakens the next physical prevention and may pay for defense with Blade Break. -/
+def OUT_174 : CardDef :=
+  let card := WTR.draftCard OUT_174_meta [
+    .activated .attackReaction true { resources := 1 } [] none false {
+      body := .prim (.equipmentOperation .reduceNextPhysicalPrevention) },
+    .triggered .onDefend false none none {
+      body := .mayPayResources .controller 1 (.seqL [
+        .grant .self_ (.addDefense (.const 1)) .thisCombatChain,
+        .grant .self_ (.grantKeyword .bladeBreak) .thisCombatChain ]) } ]
+  { card with front := { card.front with keywords := card.front.keywords.filter (· != .bladeBreak) }, status := .full }
+
 /-- Seeker's Hood. -/
 def OUT_175 : CardDef := { seeker OUT_175_meta with status := .full }
 
@@ -1152,7 +1163,7 @@ def overrides : List CardDef := [OUT_000_Y, OUT_102_B, OUT_051_B, OUT_143_B, OUT
   OUT_042_R, OUT_043_Y, OUT_044_B, OUT_054_B, OUT_151_R, OUT_152_Y, OUT_153_B,
   OUT_141, OUT_142_B, OUT_144_B, OUT_154_R, OUT_155_Y, OUT_156_B,
   OUT_112_R, OUT_113_R, OUT_114_R, OUT_165_R, OUT_166_Y, OUT_167_B,
-  OUT_171_R, OUT_172_R, OUT_173_R, OUT_175, OUT_176, OUT_177, OUT_178,
+  OUT_171_R, OUT_172_R, OUT_173_R, OUT_174, OUT_175, OUT_176, OUT_177, OUT_178,
   OUT_180, OUT_181, OUT_189_R, OUT_190_Y, OUT_191_B,
   OUT_201_R, OUT_202_Y, OUT_203_B, OUT_204_R, OUT_205_Y, OUT_206_B,
   OUT_219_R, OUT_220_Y, OUT_221_B, OUT_234, OUT_235, OUT_236]

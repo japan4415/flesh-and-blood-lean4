@@ -746,3 +746,4 @@ import FabTest.TeklovossenHeroes
 import FabTest.DashDeckHeroes
 import FabTest.Singularity
 import FabTest.Protect
+import FabTest.VambraceOfDetermination
