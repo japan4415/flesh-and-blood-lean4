@@ -1152,8 +1152,16 @@ def propertyStaticValue (s : GameState) (controller : PlayerId) (source : ObjId)
     let count := ((paying.or onChain).getD []).countP (cardFaceMatches filter)
     if count == 0 then 0 else tiers[(min count tiers.length) - 1]?.getD 0
 
-/-- Substitute for the printed power and defense before applying continuous modifiers (CR 5.4.5). -/
+/-- Whether the active action phase currently restricts this player's actions (CR 4.3). -/
+def hasActionPhaseEffect (s : GameState) (p : PlayerId) (op : EffectOp) : Bool :=
+  s.phase == .actionPhase && s.active == some p &&
+    s.activeEffects.any (fun e => e.duration == .thisActionPhase && e.target == .player p && e.op == op)
+
+/-- Apply changes to printed properties before evaluating other continuous effects (CR 5.4.5). -/
 def propertyStaticFace (s : GameState) (object : Object) (face : CardFace) (id : ObjId) : CardFace :=
+  let face := if face.hasType .hero && (s.zone (.player object.owner .hero)).contains id &&
+      s.hasActionPhaseEffect object.owner .loseAllAbilities then { face with abilities := [], keywords := [] }
+    else face
   let (power, defense) := face.abilities.foldl (fun (power, defense) ability =>
     match ability with
     | .static_ none .self_ (.definePower value) => (some value, defense)
@@ -1851,11 +1859,6 @@ def afflictionModifiers (s : GameState) (player : PlayerId) : List ContinuousMod
         | .static_ none .self_ modifier => some modifier
         | _ => none
     | _, _ => []
-
-/-- Whether the active action phase currently restricts this player's actions (CR 4.3). -/
-def hasActionPhaseEffect (s : GameState) (p : PlayerId) (op : EffectOp) : Bool :=
-  s.phase == .actionPhase && s.active == some p &&
-    s.activeEffects.any (fun e => e.duration == .thisActionPhase && e.target == .player p && e.op == op)
 
 /-- Cards owned by the affected hero are unable to have Go Again during their action phase. -/
 def ownedCardGoAgainDenied (s : GameState) (id : ObjId) : Bool :=

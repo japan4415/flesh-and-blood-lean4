@@ -8,6 +8,7 @@ public import FabCards.ARC
 public import FabCards.MON
 public import FabCards.ELE
 public import FabCards.SEA
+public import FabCards.OMN
 
 @[expose] public section
 
@@ -1060,6 +1061,13 @@ def IAR_108 : CardDef := { WTR.draftCard IAR_108_meta [
     .triggered .onHitHero false none none { body := .prim (.createToken .controller ARC.ARC_112.id 1) } ]
   with status := .full }
 
+/-- Wind Slicer suppresses the hero card's abilities during that hero's next action phase. -/
+def IAR_246_B : CardDef :=
+  { OMN.shurikenAttack IAR_246_B_meta [
+      .triggered .onHitHero false none none {
+        body := .grant (.hero .defendingHero) .loseAllAbilities .nextActionPhase } ]
+    with status := .full }
+
 /-- Cogwerx Prong Bot can supply steam on a hit or be discarded to create a Golden Cog. -/
 def IAR_247_Y : CardDef :=
   let crankItems : CardFilter := { subtypes := [.item], keywords := [.crank] }
@@ -1120,13 +1128,22 @@ def IAR_192_Y : CardDef := { permanentInterment IAR_192_Y_meta with status := .f
 /-- Permanent Interment, blue. -/
 def IAR_193_B : CardDef := { permanentInterment IAR_193_B_meta with status := .full }
 
+/-- Astral Ambience creates a shield on Fragment and can tap a shield to gain Go Again. -/
+def IAR_250_Y : CardDef :=
+  let shield : CardFilter := { types := [.token], nameIn := ["Spectral Shield"] }
+  { WTR.draftCard IAR_250_Y_meta [
+      .triggered .onFragment false none none { body := .prim (.createToken .controller MON.MON_104.id 1) },
+      .activated .instant false {} [{ cost := .setPermanentTapped shield true }] none false {
+        body := .grant .self_ (.grantKeyword .goAgain) .thisTurn } ]
+    with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
   IAR_004,
   IAR_171_R, IAR_172_Y, IAR_173_B,
   IAR_056,
   IAR_258_Y,
-  IAR_108, IAR_247_Y,
+  IAR_108, IAR_246_B, IAR_247_Y, IAR_250_Y,
   IAR_009_Y, IAR_010_Y, IAR_035_B,
   IAR_243_R,
   IAR_123_R, IAR_124_Y, IAR_125_B,

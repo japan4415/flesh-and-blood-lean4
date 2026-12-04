@@ -688,6 +688,7 @@ import FabTest.ZenithBlade
 import FabTest.RottenRemains
 import FabTest.PermanentInterment
 import FabTest.KayoBruteHeroes
+import FabTest.IarAttackAbilities
 
 /-!
 # FabTest
