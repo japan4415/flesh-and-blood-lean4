@@ -2382,7 +2382,8 @@ def cloakedStartOffers (s : GameState) (p : PlayerId) : List Frame :=
 
 /-- Collect triggers when the player finishes paying an activated ability (CR 5.2.2). -/
 def paidActivationTriggers (s : GameState) (p : PlayerId) (activated : Option ObjId := none)
-    (sourceFace : Option CardFace := none) : List (PendingTrigger × Bool) :=
+    (sourceFace : Option CardFace := none)
+    (pitch : Option (Nat × List CardFace) := none) : List (PendingTrigger × Bool) :=
   let recurring := s.delayedTriggers.filterMap fun trigger =>
     match trigger.watch with
     | .activatedAbilityThroughNextTurn hero _ =>
@@ -2392,7 +2393,12 @@ def paidActivationTriggers (s : GameState) (p : PlayerId) (activated : Option Ob
                 effect := trigger.effect }, false)
     | _ => none
   let own := activated.toList.flatMap fun source =>
-    (installedCardTriggers s p (· == .onSelfActivateAbility)).filter (fun (trigger, _) => trigger.source == source)
+    let matchesPayment : Trigger → Bool
+      | .onSelfActivateAbility => true
+      | .onSelfActivateAbilityMatchingPitch index filter =>
+        pitch.any fun (paidIndex, cards) => paidIndex == index && cards.any (cardFaceMatches filter)
+      | _ => false
+    (installedCardTriggers s p matchesPayment).filter (fun (trigger, _) => trigger.source == source)
   let observations := installedCardTriggers s p fun
     | .onActivateAbility => true
     | .onActivateAbilityFrom filter => sourceFace.any (cardFaceMatches filter)
@@ -3765,29 +3771,34 @@ def equippedObjectTriggers (s : GameState) (player : PlayerId) (id : ObjId)
         condition.all (evalCondition s player id false)
   else []
 
-/-- Consume delayed token effects on the first actual positive arcane damage to a hero. -/
-def nextHeroArcaneDamageTriggers (s : GameState) (events : List Event)
+/-- Consume delayed token effects on actual positive arcane damage. -/
+def nextArcaneDamageTriggers (s : GameState) (events : List Event)
     (source : Option (PlayerId × ObjId)) : List DelayedTrigger × List (PendingTrigger × Bool) :=
   if s.result.isSome then (s.delayedTriggers, []) else
-  match source, events.findSome? (fun
+  let heroDamage := events.findSome? fun
     | .damageDealt hero .arcane (amount + 1) => some (hero, amount + 1)
-    | _ => none) with
-  | some (player, _), some (hero, amount) =>
-    let (ready, waiting) := s.delayedTriggers.partition fun trigger =>
-      trigger.controller == player && (match trigger.watch with
-        | .nextHeroArcaneDamageThisTurn turn _ => turn == s.turn
-        | _ => false)
-    let triggered := ready.filterMap fun trigger =>
-      match trigger.watch with
-      | .nextHeroArcaneDamageThisTurn _ token =>
-        some ({
-          id := trigger.id, source := trigger.source, controller := trigger.controller
-          sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
-          effect := .prim (.createToken (.seated hero) token amount) : PendingTrigger
-        }, false)
-      | _ => none
-    (waiting, triggered)
-  | _, _ => (s.delayedTriggers, [])
+    | _ => none
+  let dealtArcane := heroDamage.isSome || events.any fun
+    | .damageDealtToLivingCard _ .arcane amount => decide (0 < amount)
+    | _ => false
+  let triggeredEffect (trigger : DelayedTrigger) : Option Effect :=
+    if !source.any (fun (player, _) => trigger.controller == player) then none else
+    match trigger.watch with
+    | .nextHeroArcaneDamageThisTurn turn token =>
+      if turn != s.turn then none else
+        heroDamage.map fun (hero, amount) => .prim (.createToken (.seated hero) token amount)
+    | .nextArcaneDamageThisTurn turn =>
+      if turn == s.turn && dealtArcane then some trigger.effect else none
+    | _ => none
+  let (ready, waiting) := s.delayedTriggers.partition fun trigger => (triggeredEffect trigger).isSome
+  let triggered := ready.filterMap fun trigger =>
+    (triggeredEffect trigger).map fun effect =>
+      ({
+        id := trigger.id, source := trigger.source, controller := trigger.controller
+        sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
+        effect : PendingTrigger
+      }, false)
+  (waiting, triggered)
 
 /-- Make a triggered layer for the shared macro with the triggering player in control. -/
 def treasureIslandTrigger (s : GameState) (player : PlayerId) (instruction : TreasureIslandEffect) :
@@ -3878,7 +3889,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
         (trigger == .onArsenalFaceUp || (placed && trigger == .onPlacedFaceUpIntoArsenal)) &&
           cond.all (evalCondition s owner id false)
     else []
-  let arcane := nextHeroArcaneDamageTriggers observed events source
+  let arcane := nextArcaneDamageTriggers observed events source
   let flicks := if s.result.isSome then (arcane.1, []) else firstDelayedFlickedDaggerHits prior events arcane.1
   let observed := { observed with delayedTriggers := flicks.1 }
   let delayedHits := if suppressed then [] else flicks.2
@@ -6227,17 +6238,19 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let cost := { cost with resources }
     let linkDiscount := (effect.activationDiscountPerChainLink.map fun (tag, amount) =>
       s.controlledChainLinkCount p tag * amount).getD 0
+    let permanentDiscount := (effect.activationDiscountForPermanent.map fun (filter, amount) =>
+      if (controlledPermanentsMatching s p filter).isEmpty then 0 else amount).getD 0
     some (speed, limit.isSome, extraUse.map (fun grant => (grant.id, grant.abilityIndex)),
       cost, destroy, bottomSource, shuffleSource, banishArenaSource, removeCounters, arsenalCard,
       bottomCard, goAgain, body, declared, graveyard,
       taps, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
       discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp, counterPayment, scheduleDestruction,
-      effect.invalidActivationTargetEffect, linkDiscount, spendsAdditionalAttack))
+      effect.invalidActivationTargetEffect, linkDiscount + permanentDiscount, spendsAdditionalAttack))
   let (speed, tracksUsage, extraBowUse, cost, destroy, bottomSource, shuffleSource, banishArenaSource, removeCounters, arsenalCard,
     bottomCard, goAgain, body, declared, graveyard,
     taps, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
     discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp, counterPayment, scheduleDestruction,
-    invalidTargetEffect, linkDiscount, spendsAdditionalAttack) := terms
+    invalidTargetEffect, announcedDiscount, spendsAdditionalAttack) := terms
   let isAction := speed == .action
   let cost := { cost with resources := cost.resources + paymentResourceSurcharge s p }
   let cost := if isAction then
@@ -6245,7 +6258,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     else cost
   let discount := cardPlayOrActivationDiscount s p
     (((s.characteristics source).map (·.supertypes)).getD [])
-  let cost := { cost with resources := cost.resources - firstHeroActivationDiscount s p source - discount - linkDiscount }
+  let cost := { cost with resources := cost.resources - firstHeroActivationDiscount s p source - discount - announcedDiscount }
   let pool := s.poolOf p
   let reserved := if fromHand then some source else none
   let canPitch := if handDestination.isSome then canPitchForActivationHandCost s p cost handFilter
@@ -6584,7 +6597,8 @@ def finalizePaidActivation (s paidSource paid : GameState) (p : PlayerId) (layer
       finishPaidPlay paid p layerId false none rest
     else
       let sourceFace := s.objectFace? payment.source
-      let queued := queueCardTriggers paid (paidActivationTriggers paid p (some payment.source) sourceFace ++
+      let pitch := some (payment.index, info.pitchedForPlay)
+      let queued := queueCardTriggers paid (paidActivationTriggers paid p (some payment.source) sourceFace pitch ++
         opposingAttackReactionTriggers paid p payment.isAttackReaction)
       let resolvedEffect := match payment.turnArsenalFaceUp with
         | some (_, card) => info.triggerEffect.map (Effect.bindArsenalCostFace (paidSource.objectFace? card))
@@ -9082,7 +9096,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         | .attackHitThisTurn turn _
         | .heroDamagedByAttackThisTurn turn | .weaponAttackThisTurn turn | .attackMarkedHeroThisTurn turn _
         | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _ | .nextInstantCardThisLink turn _ _
-        | .nextTalentFusionThisTurn turn _ | .nextHeroArcaneDamageThisTurn turn _ | .arenaAuraDepartureThisTurn turn _
+        | .nextTalentFusionThisTurn turn _ | .nextHeroArcaneDamageThisTurn turn _
+        | .nextArcaneDamageThisTurn turn | .arenaAuraDepartureThisTurn turn _
         | .randomDiscardForRevealThisTurn turn _ | .nextBoostBanishThisTurn turn _
         | .contractCompletedThisTurn turn _ | .firstDiseaseDestructionThisTurn turn => turn != s.turn
         | .actionCardThroughNextTurn hero created | .activatedAbilityThroughNextTurn hero created =>

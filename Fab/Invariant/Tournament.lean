@@ -354,7 +354,7 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | onContractCompletedThisTurn _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ | onCombatClose _
     | onAttackActionHitsThisChain _ | onHeroDamagedByAttackThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _
     | onPlayerEndPhase _ _
-    | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | heave _ _ | defendWithSourceEquipment _ =>
+    | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onNextArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact ⟨rfl, rfl, id⟩
     | pitchGraveyardCard filter selected =>
       obtain ⟨turn, tournament, result⟩ := pitchGraveyardEffectStep_ttr s ctrl src filter selected

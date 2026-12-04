@@ -1798,7 +1798,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         canPitchForActivationHandCost s1 p cost filter = canPitchForActivationHandCost s2 p cost filter := by
       simp only [canPitchForActivationHandCost, hh, hmatched, hcanPitch]
     simp only [hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hdiscount, hturn, hbottomArsenal, hsurcharge,
-      h.controlledChainLinkCount_eq,
+      h.controlledChainLinkCount_eq, controlledPermanentsMatching, h.destructionCandidates_eq, h.characteristics_eq,
       hdestruction, hgraveTarget, hreserved, hmatched, h.prohibitsAttacksAtPower_eq p,
       h.prohibitsActionCategory_eq p,
       h.combatResponseRestricted, canActivateDefenseReaction, h.combat, hdiscardCount,

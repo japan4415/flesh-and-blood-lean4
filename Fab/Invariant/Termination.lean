@@ -30,7 +30,7 @@ mutual
 def effectSize : Effect → Nat
   | .nop => 1
   | .prim _ | .pitchGraveyardCard _ _ | .defendWithSourceEquipment _
-  | .installNextBoostBanishThisTurn _ | .onNextHeroArcaneDamageCreate _ | .ampOnAuraDepartureThisTurn _ _ => 1
+  | .installNextBoostBanishThisTurn _ | .onNextHeroArcaneDamageCreate _ | .onNextArcaneDamageCreate _ | .ampOnAuraDepartureThisTurn _ _ => 1
   | .seq es => 1 + effectListSize es
   | .ifThen _ t e => 1 + max (effectSize t) (effectSize e)
   | .may b d => 1 + effectSize b + effectSize d
@@ -88,7 +88,7 @@ def Effect.isPureAuto : Effect → Bool
   | .nop | .seq _ | .ifThen _ _ _ | .grant _ _ _ | .installNextBoostBanishThisTurn _ | .onBoostThisTurn _ | .onWeaponAttackThisTurn _ | .onAttackMarkedHeroThisTurn _ _
   | .onCombatClose _ | .onAttackActionHitsThisChain _ | .onAttackHitThisTurn _ _ | .onNextActionCardThisTurn _ _ | .onNextInstantCardThisLink _ _ | .onNextBanishedCardThisTurn _ _
   | .onContractCompletedThisTurn _ _ | .onHeroDamagedByAttackThisTurn _ | .onPlayerEndPhase _ _
-  | .onNextTalentFusionThisTurn _ _ | .onNextHeroArcaneDamageCreate _ | .ampOnAuraDepartureThisTurn _ _ | .custom _ _ => true
+  | .onNextTalentFusionThisTurn _ _ | .onNextHeroArcaneDamageCreate _ | .onNextArcaneDamageCreate _ | .ampOnAuraDepartureThisTurn _ _ | .custom _ _ => true
   | _ => false
 
 /-- **I12b** (`interpRunStep` strict decrease on pure automatic combinators):
@@ -125,7 +125,7 @@ theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : Ob
   | onCombatClose _ | onAttackActionHitsThisChain _ | onAttackHitThisTurn _ _ | installNextBoostBanishThisTurn _ | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _
   | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _
   | onContractCompletedThisTurn _ _ | onHeroDamagedByAttackThisTurn _ | onPlayerEndPhase _ _
-  | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | custom _ _ =>
+  | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onNextArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | custom _ _ =>
     refine ⟨_, [], more, rfl, rfl, ?_⟩
     simp [todoSize, effectSize] <;> omega
   | prim _ | pitchGraveyardCard _ _ | defendWithSourceEquipment _ | may _ _ | chooseOne _ _ | randomOne _ | rollDie6 _ _ _

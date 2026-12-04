@@ -40,7 +40,8 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr â
   | .chainHits | .attackHitsOnChain | .weaponHitsOnChain _ | .weaponAttackHitsThisTurn
   | .chainBoostCount | .turnBoostCount | .pitchedMatchingCountThisTurn _ | .departedTokenCountThisTurn _
   | .chainLinksWithSupertype _ | .otherMatchingChainCards _ | .controlledCardsNamed _ _ | .clashWinsThisTurn _ => true
-  | .allGraveyardsCountPlus _ _ | .controlledPermanentCountPlus _ _ => true
+  | .allGraveyardsCountPlus _ _ | .controlledPermanentCountPlus _ _
+  | .cardsPlayedWithSupertypeThisTurn _ => true
   | .subtractBanishedWithKeyword _ _ => true
   | .halfRoundDown v | .subtractBound _ v | .sourceArcaneDamageSince v => env.contains v
   | .sourceArcaneHeroHits previous => previous.all env.contains
@@ -459,7 +460,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect â†’
   | .onNextTalentFusionThisTurn _ body => body.wfBool 1 [] false
   | .onNextInstantCardThisLink body auraTarget =>
     body.wfBool (if auraTarget.isSome then 1 else 0) [] false
-  | .onNextHeroArcaneDamageCreate _ | .ampOnAuraDepartureThisTurn _ _ => true
+  | .onNextHeroArcaneDamageCreate _ | .onNextArcaneDamageCreate _ | .ampOnAuraDepartureThisTurn _ _ => true
   | .onPlayerEndPhase p body => p.wfBool numSlots && body.wfBool 0 [] false
   | .decompose reward => reward.wfBool numSlots env hasX
   | .banishChosen p zone _ _ ifMatches otherwise _ excluded =>

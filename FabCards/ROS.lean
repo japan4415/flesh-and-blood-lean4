@@ -1091,8 +1091,28 @@ def ROS_243_R : CardDef :=
         body := .prim (.banishedCardEffect (.moveIntimidatedToGraveyard .defendingHero)) }]
     with status := .full }
 
+/-- Staff of Verdant Shoots amps and rewards an Earth pitch made for its activation. -/
+def ROS_015 : CardDef :=
+  let earth : CardFilter := { supertypes := [.talent .earth] }
+  { WTR.draftCard ROS_015_meta [
+      .activated .action true { resources := 3 } [] none true {
+        body := .prim (.amp .controller 1) },
+      .triggered (.onSelfActivateAbilityMatchingPitch 0 earth) false none none {
+        body := .onNextArcaneDamageCreate ELE.ELE_109.id } ]
+    with status := .full }
+
+/-- Volzar locks in Amp when its ability resolves, using this turn's Lightning card plays. -/
+def ROS_021 : CardDef :=
+  let sigil : CardFilter := { subtypes := [.aura], nameContains := some "Sigil" }
+  { WTR.draftCard ROS_021_meta [
+      .activated .instant true { resources := 1 } [] none false {
+        activationDiscountForPermanent := some (sigil, 1)
+        body := .prim (.ampAmount .controller (.cardsPlayedWithSupertypeThisTurn (.talent .lightning))) } ]
+    with status := .full }
+
 /-- Behavior overrides for the generated ROS metadata. -/
 def overrides : List CardDef := [
+  ROS_015, ROS_021,
   ROS_115,
   ROS_071, ROS_072, ROS_073, ROS_074_B, ROS_243_R,
   ROS_077_Y,

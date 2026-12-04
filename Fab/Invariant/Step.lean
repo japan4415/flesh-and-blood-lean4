@@ -720,7 +720,9 @@ private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
     · subst s'
       exact hp.trans hi
     · subst s'
-      let candidates := paidActivationTriggers paid p (some payment.source) (s.objectFace? payment.source) ++
+      let info := paid.layerMeta.getD layerId.n { controller := p }
+      let pitch := some (payment.index, info.pitchedForPlay)
+      let candidates := paidActivationTriggers paid p (some payment.source) (s.objectFace? payment.source) pitch ++
         opposingAttackReactionTriggers paid p payment.isAttackReaction
       have queued := queueCardTriggers_preserves hp.wf hp.ownerOk hp.rollbackOk candidates
       exact hp.trans (queued.trans ⟨

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **348 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **346 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -189,8 +189,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 |---|---|---|---|
 | `ROS_010_Y` | ROS010 | Arc Lightning | `todo` |
 | `ROS_011_Y` | ROS011 | Vaporize | `todo` |
-| `ROS_015` | ROS015 | Staff of Verdant Shoots | `todo` |
-| `ROS_021` | ROS021 | Volzar, the Lightning Rod | `todo` |
 | `ROS_023_Y` | ROS023 | Null | `todo` |
 | `ROS_075_R` | ROS075 | Eclectic Magnetism | `todo` |
 | `ROS_219_B` | ROS219 | Truce | `todo` |

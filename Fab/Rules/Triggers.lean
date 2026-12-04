@@ -143,6 +143,8 @@ inductive DelayedTriggerWatch where
   | combatLinkResolves (link : LinkId)
   /-- The next positive arcane damage this effect’s controller deals to a hero this turn. -/
   | nextHeroArcaneDamageThisTurn (turn : Nat) (token : CardId)
+  /-- The next positive arcane damage this effect's controller deals this turn. -/
+  | nextArcaneDamageThisTurn (turn : Nat)
   /-- Observe departures of controlled matching auras during the registration turn. -/
   | arenaAuraDepartureThisTurn (turn : Nat) (filter : CardFilter)
   /-- Repeat for the first destruction of each different Disease name during this turn. -/
