@@ -1055,9 +1055,15 @@ def HVY_208_R : CardDef :=
       body := .prim (.permanentControl (.stealGold .defendingHero (damageIfUnchanged := 1))) } ]
     with status := .full }
 
+/-- Send Packing banishes an arsenal card face up and returns it when the attack misses. -/
+def HVY_012_Y : CardDef :=
+  { WTR.draftCard HVY_012_Y_meta [.triggered .onAttackHero false none none {
+      body := .prim (.arsenalEffect (.banishUntilLinkMisses .defendingHero)) }]
+    with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  HVY_059_Y, HVY_105_Y, HVY_208_R, HVY_250_B, HVY_251_R,
+  HVY_012_Y, HVY_059_Y, HVY_105_Y, HVY_208_R, HVY_250_B, HVY_251_R,
   HVY_001, HVY_002, HVY_014_R, HVY_016_R,
   HVY_060_B, HVY_212_Y, HVY_252_B, HVY_253_Y,
   HVY_058_R, HVY_104_R, HVY_213_R, HVY_214_Y, HVY_215_B,

@@ -3395,6 +3395,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.banishOneArsenal .defendingHero filter) => .prim (.banishOneArsenal (.seated p) filter)
   | .prim (.arsenalEffect (.banishWithDeckTop .defendingHero choice)) =>
     .prim (.arsenalEffect (.banishWithDeckTop (.seated p) choice))
+  | .prim (.arsenalEffect (.banishUntilLinkMisses .defendingHero selected)) =>
+    .prim (.arsenalEffect (.banishUntilLinkMisses (.seated p) selected))
   | .prim (.banishChosenSoulCard .defendingHero mayDecline) =>
     .prim (.banishChosenSoulCard (.seated p) mayDecline)
   | .prim (.banishedCardEffect (.concealAll .defendingHero)) => .prim (.banishedCardEffect (.concealAll (.seated p)))
@@ -9276,7 +9278,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
           let pending : PendingTrigger := {
             id := trigger.id, source := trigger.source, controller := trigger.controller
             sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
-            effect := trigger.effect }
+            effect := if trigger.onlyIfLinkMissed && link.hit then .nop else trigger.effect }
           (pending, false)
         let triggers := if cc.step == .resolution then [] else combatLinkResolutionTriggers s link
         let goAgain := if grantGA then goAgainResolutionTriggers s link.attacker else []

@@ -202,6 +202,8 @@ structure DelayedTrigger where
   sourceLki : Option LkiSnapshot := none
   /-- Event that causes this delayed trigger to fire. -/
   watch : DelayedTriggerWatch
+  /-- Whether a hit leaves no effect when the watched combat link resolves. -/
+  onlyIfLinkMissed : Bool := false
   /-- Effect executed when triggered. -/
   effect : Effect := .nop
 deriving DecidableEq, Repr
