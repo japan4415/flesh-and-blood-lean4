@@ -7063,12 +7063,15 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let recoveryReward := if !recovered then [] else
     (search.bind (·.keywordOnHandMove)).toList.map fun (source, keyword) =>
       Frame.run p source false [] [.grant .self_ (.grantKeyword keyword) .thisChainLink]
-  let afterBanish := (continuation.bind fun plan => banished.head?.map fun id =>
+  let afterBanish := (continuation.bind fun plan => do
+    if search.any (fun choice => choice.requiresOneFromEachGroup &&
+        banished.length != choice.exclusiveGroups.length) then none else
+    let id ← banished.head?
     let face := (entered.objectFace? id).map fun printed =>
       ((entered.characteristics id).map fun live =>
         { printed with name := live.name, splitNames := live.names }).getD printed
     let branch := if face.any (cardFaceMatches plan.classify) then plan.ifMatches else plan.otherwise
-    Frame.run plan.controller plan.source plan.fromArsenal plan.env [branch.bindChosenBanishFace face]).toList
+    some (.run plan.controller plan.source plan.fromArsenal plan.env [branch.bindChosenBanishFace face])).toList
   let crankEntry := (chosenCrankPermanent? s search selected).toList.map fun (player, card, kind) =>
     Frame.run player card false [] [.prim (.putCrankPermanent card player kind)]
   let decomposition := (search.bind (·.decomposing)).toList.flatMap fun plan =>

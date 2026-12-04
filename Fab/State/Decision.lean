@@ -503,8 +503,10 @@ structure DeckSearchChoice where
   reorderTop : Bool := false
   /-- The looked-at deck's owner and groups of cards that share all their names (CR 9.2.2c). -/
   sameNameDeck : Option (PlayerId × List (List ObjId)) := none
-  /-- Each group shares a card name, and at most one card per group may be selected. -/
-  distinctNameGroups : List (List ObjId) := []
+  /-- At most one object per group may be selected. -/
+  exclusiveGroups : List (List ObjId) := []
+  /-- Completing the selection requires one object from each group. -/
+  requiresOneFromEachGroup : Bool := false
   /-- Finish an optional additional play cost by revealing, preserving the cards' locations. -/
   fusion : Option FusionSelection := none
   /-- Finish an additional play cost by revealing cards with sufficient combined power. -/
@@ -560,6 +562,8 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
       (choice.mayFail && selected.isEmpty) || selected.length == reveal.count
     else if let some (_, count, _) := choice.maintenancePayment then
       selected.length == count || (choice.mayFail && selected.isEmpty)
+    else if choice.requiresOneFromEachGroup then
+      (choice.mayFail && selected.isEmpty) || selected.length == choice.exclusiveGroups.length
     else if let some count := choice.topSelection then
       selected.length == count
     else match choice.bottomSelection with
@@ -572,9 +576,9 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
 def shuffleSelectionRemaining (search : Option DeckSearchChoice) (selected candidates : List ObjId)
     (id : ObjId) : List ObjId :=
   if search.any (fun choice => choice.counterDistribution.any (·.mayRepeat)) then candidates else
-  let sameName := (search.map (·.distinctNameGroups)).getD []
+  let groups := (search.map (·.exclusiveGroups)).getD []
   let remaining := candidates.filter fun candidate =>
-    candidate != id && !sameName.any (fun group => group.contains id && group.contains candidate)
+    candidate != id && !groups.any (fun group => group.contains id && group.contains candidate)
   if let some (capacity, slots) := search.bind (·.weaponEquipCapacity) then
     let used := ((id :: selected).map (fun weapon => (slots.lookup weapon).getD 0)).sum
     remaining.filter fun candidate => (slots.lookup candidate).any (fun hands => decide (used + hands ≤ capacity))

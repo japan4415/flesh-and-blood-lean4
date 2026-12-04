@@ -6044,6 +6044,20 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let follow := found.toList.map fun card =>
       Frame.run ctrl src false env [.prim (.moveCard (.declared card) .hand .top false)]
     (checkHeroDefeat paid, events, follow)
+  | .banishedCardEffect (.repeatFromEachGraveyard filter power) =>
+    let groups := (heroEffectOrder s ctrl).map fun player =>
+      (s.zone (.player player .graveyard)).filter (matchesPublicCombatCard s filter ·)
+    let reward := Effect.seqL [
+      .grant (.paidAttack src) (.addPower (.const power)) .thisChainLink,
+      .prim (.banishedCardEffect (.repeatFromEachGraveyard filter power)) ]
+    let choose : DeckSearchChoice := {
+      destination := .player ctrl .banished, reveal := false, mayFail := true
+      shuffleAfter := false, searchesDeck := false
+      exclusiveGroups := groups, requiresOneFromEachGroup := true
+      banishContinuation := some ⟨ctrl, src, false, env, .any, reward, .nop⟩ }
+    let frames := if groups.isEmpty || groups.any List.isEmpty then [] else
+      [.chooseShuffleCards ctrl groups.length groups.flatten [] false (some choose)]
+    (s, [], frames)
   | .flickDagger dagger target offLink outcome =>
     let (next, events, frames) := flickDagger s ctrl (evalObjRef src dagger)
       (daggerFlickRecipient s ctrl target) offLink outcome
@@ -8380,7 +8394,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           named.filterMap fun (id, n) => if n == name then some id else none
         some {
           destination := deck, reveal := false, mayFail := true, shuffleAfter := true
-          moveFaceDown := true, searchesDeck := false, distinctNameGroups := groups }
+          moveFaceDown := true, searchesDeck := false, exclusiveGroups := groups }
         else none
       let follow := if limit == 0 then [.chanceShuffle deck]
         else [.chooseShuffleCards target limit matching [] drawSame choice]
@@ -9552,7 +9566,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       exact banishManyObjs_inv ctrl false ((s.zone (.player (evalPlayerRef s ctrl pref) .deck)).take 1) hwf hok
     | revealAttackForPowerLoss _ =>
       exact banishManyObjs_inv ctrl false (banishedPlayFromDeckCards s ctrl .attackAction .revealThroughMatch) hwf hok
-    | searchDeckForSameName _ _ | moveIntimidatedToGraveyard _ =>
+    | searchDeckForSameName _ _ | moveIntimidatedToGraveyard _ | repeatFromEachGraveyard _ _ =>
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | grant _ _ _ | allowZonePlay _ _ | allowCostCardsNextActionPhase _ => exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
@@ -10856,7 +10870,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       have preserved := banishManyObjs_ttr ctrl false
         (banishedPlayFromDeckCards s ctrl .attackAction .revealThroughMatch) s
       exact ⟨preserved.1, preserved.2.1, fun hr => preserved.2.2.symm.trans hr⟩
-    | searchDeckForSameName _ _ | moveIntimidatedToGraveyard _ => exact ⟨rfl, rfl, id⟩
+    | searchDeckForSameName _ _ | moveIntimidatedToGraveyard _ | repeatFromEachGraveyard _ _ =>
+      exact ⟨rfl, rfl, id⟩
     | grant _ _ _ | allowZonePlay _ _ | allowCostCardsNextActionPhase _ => exact ⟨rfl, rfl, id⟩
     | matchDeckTopInHand pref =>
       have h := banishManyObjs_ttr ctrl false ((s.zone (.player (evalPlayerRef s ctrl pref) .deck)).take 1) s

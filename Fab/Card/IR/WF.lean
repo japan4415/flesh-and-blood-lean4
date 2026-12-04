@@ -288,7 +288,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .substituteAttack attack paid => attack.wfBool numSlots env && paid.isNone
   | .flickDagger dagger target _ _ => dagger.wfBool numSlots env && target.wfBool numSlots
   | .permitBanishedAction target _ _ _ | .banishCardToPlay target _ _ _ => target.wfBool numSlots env
-  | .banishedCardEffect (.untilPowerOrDefeat _) => true
+  | .banishedCardEffect (.untilPowerOrDefeat _) | .banishedCardEffect (.repeatFromEachGraveyard _ _) => true
   | .createTokenAmount p _ n _ => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .chooseTokenRepeatedly tokens count => !tokens.isEmpty && count.wfBool numSlots env hasX
   | .createTokenForDefendingCards _ => true

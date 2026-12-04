@@ -685,6 +685,7 @@ import FabTest.QuickdodgeFlexors
 import FabTest.TarantulaToxin
 import FabTest.FragmentEquipment
 import FabTest.ZenithBlade
+import FabTest.RottenRemains
 
 /-!
 # FabTest

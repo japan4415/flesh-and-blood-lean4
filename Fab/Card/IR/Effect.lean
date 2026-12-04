@@ -1141,6 +1141,8 @@ inductive BanishedCardEffect where
   | revealAttackForPowerLoss (missing : Int)
   /-- Banish cards and lose life until the power threshold is met or the hero is defeated. -/
   | untilPowerOrDefeat (minimum : Int)
+  /-- Optionally banish one matching card from each hero's graveyard, reward the source attack, and repeat. -/
+  | repeatFromEachGraveyard (filter : CardFilter) (power : Int)
   /-- Put a face-down card banished by Intimidate this turn into its owner's graveyard. -/
   | moveIntimidatedToGraveyard (player : PlayerRef)
 deriving DecidableEq, Repr
