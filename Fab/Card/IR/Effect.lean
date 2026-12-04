@@ -249,6 +249,8 @@ inductive Trigger where
   | onControllerTranscends
   /-- This card was banished from a hand or deck and arrived face up (CR 6.6.5, 8.5.1). -/
   | onBanishedFromHandOrDeck
+  /-- A face-up card with the name chosen by this installed source is banished. -/
+  | onChosenNameBanished
   /-- A card with at least this power entered the controller's banished zone (CR 3.0.7a). -/
   | onCardEnteredBanishedAtPower (minimum : Nat)
   /-- A face-up card matching the filter moved from the controller's deck to their banished zone. -/
@@ -890,6 +892,8 @@ inductive NamedCardModifier where
   | nameSource
   /-- Give the exact card observed by the play trigger an additional name. -/
   | namePlayedCard (object : Option ObjId := none)
+  /-- Turn banished cards with the chosen name face down and remember the name while installed. -/
+  | concealInBanishment
 deriving DecidableEq, Repr
 
 /-- Follow-up selected after the controller counts matching revealed cards. -/

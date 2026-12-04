@@ -2432,6 +2432,21 @@ def banishedCardTriggers (s : GameState) (events : List Event) (event : Event) :
     (trigger == .onBanish || (fromHandOrDeck && trigger == .onBanishedFromHandOrDeck)) &&
       condition.all (evalCondition s owner id false)
 
+/-- Bind each installed source's choice to the exact card that publicly entered banishment. -/
+def chosenNameBanishTriggers (s : GameState) (event : Event) : List (PendingTrigger × Bool) :=
+  match event with
+  | .banished _ id false _ =>
+    let names := (s.characteristics id).map (·.allNames) |>.getD []
+    if names.isEmpty then [] else
+      let triggers := (allPlayers s.playerCount).flatMap fun player =>
+        installedCardTriggers s player (· == .onChosenNameBanished) (includeAttackingAuras := true)
+      triggers.filterMap fun (trigger, once) =>
+        if (chosenChainCardName s trigger.source).any names.contains then
+          let conceal := Effect.prim (.concealPublicCards (.finish { scope := .anyBanished } [id]))
+          some ({ trigger with effect := conceal }, once)
+        else none
+  | _ => []
+
 /-- Installed abilities triggered by a face-up card moving from deck to banishment. -/
 def deckBanishTriggers (s : GameState) : Event → List (PendingTrigger × Bool)
   | .moved _ id (.player owner .deck) (.player destination .banished) =>
@@ -2931,7 +2946,7 @@ def queueArenaDepartures (before after : GameState) (events : List Event) : Game
     leavingArenaTriggers before event ++ destructionEventTriggers before event ++
       controlledDestructionTriggers before after events event ++
       graveyardEntryTriggers after event ++ graveyardAuraDepartureTriggers before event ++
-      wateryGraveTriggers before after event ++ emptiedCounterTriggers after event ++
+      wateryGraveTriggers before after event ++ emptiedCounterTriggers after event ++ chosenNameBanishTriggers after event ++
       banishedEntryPowerTriggers before after event) ++ creationTriggers)
   { after with
     itemsDestroyedThisTurn := itemDestructionControllers before events after.itemsDestroyedThisTurn
@@ -3851,7 +3866,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       controlledDestructionTriggers prior s events event)).getD [] ++
       standard ++ graveyardEntryTriggers s event ++ graveyardAuraDepartureTriggers prior event ++
       wateryGraveTriggers prior s event ++
-      banishedCardTriggers s events event ++ deckBanishTriggers s event ++
+      banishedCardTriggers s events event ++ deckBanishTriggers s event ++ chosenNameBanishTriggers s event ++
       banishedEntryPowerTriggers prior observed event ++
       (source.map (fun (_, origin) => sourceBanishTriggers prior observed origin event)).getD [] ++
       (if fromActionOrActivation then faceUpDeckMoveTriggers s event else [])))
@@ -5265,7 +5280,7 @@ def paySingleBoost (s : GameState) (p : PlayerId) (layerId : ObjId) : BoostOutco
     all ++ forAttack
     else []
   let banishment := events.flatMap fun event =>
-    banishedCardTriggers boosted events event ++ deckBanishTriggers boosted event
+    banishedCardTriggers boosted events event ++ deckBanishTriggers boosted event ++ chosenNameBanishTriggers boosted event
   let queued := queueCardTriggers { boosted with delayedTriggers := waiting }
     (delayed ++ installedBanish ++ installed ++ banishedTriggers ++ banishment)
   { state := queued, paid, faces := boostBanished, events }

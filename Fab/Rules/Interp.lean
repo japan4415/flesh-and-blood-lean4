@@ -5722,11 +5722,20 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | .nameSource => (.obj src, .addNames [name], .thisCombatChain)
       | .namePlayedCard object =>
         ((object.map EffectTarget.playTrackedCard).getD (.objects []), .addNames [name], .permanent)
+      | .concealInBanishment =>
+        (.obj src, .chosenCardName name, .whileSourceInArena)
     let granted : ContinuousEffect := {
       id := s.nextTimestamp, source := src, controller := ctrl,
       target, op, duration, timestamp := ⟨s.nextTimestamp⟩ }
+    let conceal := if modifier == .concealInBanishment then
+        let cards := ((allPlayers s.playerCount).flatMap s.faceUpBanishedContents).filter fun id =>
+          (s.characteristics id).any (·.allNames.contains name)
+        let instruction : PublicConcealChoice := { scope := .anyBanished, limit := cards.length }
+        if cards.isEmpty then [] else [.run ctrl src false env [
+          .prim (.concealPublicCards (.finish instruction cards))]]
+      else []
     ({ s with activeEffects := s.activeEffects ++ [granted], nextTimestamp := s.nextTimestamp + 1 },
-      [.namedCard ctrl name], [])
+      [.namedCard ctrl name], conceal)
   | .gainNamesFromChain =>
     let choices := (s.zone .combatChain).filterMap fun target => do
       let object ← s.obj? target
