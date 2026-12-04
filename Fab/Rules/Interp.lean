@@ -2073,6 +2073,12 @@ def arenaEquipment (s : GameState) : List ObjId :=
   ((activationArenaZones s).flatMap s.zone).eraseDups.filter fun id =>
     (s.obj? id).any (!·.faceDown) && (s.characteristics id).any (·.types.contains .equipment)
 
+/-- The equipment this hero controls, including its equipment already defending on the chain. -/
+def requiredDefenseEquipmentChoices (s : GameState) (player : PlayerId) : List ObjId :=
+  (arenaEquipment s ++ s.zone .combatChain).eraseDups.filter fun id =>
+    (s.obj? id).any (!·.faceDown) && (s.characteristics id).any fun chars =>
+      chars.controller == player && chars.types.contains .equipment
+
 /-- Mandatory equipment choices for putting on defense counters and checking the new value. -/
 def weakenEquipmentChoices (s : GameState) (player : PlayerId) (count : Nat)
     (filter : CardFilter := .any) (equippedOnly : Bool := false) : List Effect :=
@@ -6173,6 +6179,26 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     moveModularEquipment s ctrl src allowOpponent destination
   | .equipmentOperation (.takeEquippedEquipment player selected) =>
     takeEquippedEquipment s ctrl src player selected
+  | .equipmentOperation (.chooseRequiredDefender player selected) =>
+    let defender := evalPlayerRef s ctrl player
+    let eligible := requiredDefenseEquipmentChoices s defender
+    let remaining := eligible.filter (!selected.contains ·)
+    let needed := s.declaredCardX src - selected.length
+    let nominate := remaining.map fun id =>
+      Effect.prim (.equipmentOperation (.chooseRequiredDefender (.seated defender) (selected ++ [id])))
+    let finalists := if needed == 0 then selected else selected ++ remaining
+    let require := finalists.map fun id => Effect.prim (.equipmentOperation (.requireDefender defender id))
+    let next := if 0 < needed && needed < remaining.length then
+        [Frame.chooseModal ctrl src false env nominate (some defender)]
+      else match require with
+        | [] => []
+        | [only] => [.run ctrl src false env [only]]
+        | _ => [.chooseModal ctrl src false env require]
+    (s, [], next)
+  | .equipmentOperation (.requireDefender defender id) =>
+    let valid := (requiredDefenseEquipmentChoices s defender).contains id
+    let changed := if valid then addEquipmentRestriction s ctrl src id (.requireDefenseAgainstController defender) none else s
+    (changed, [], [])
   | .equipmentOperation (.clearCountersByEquippedCount player equipped targets kind) =>
     let owner := evalPlayerRef s ctrl player
     let candidates := (equipmentItemOrWeaponChoices s).filter fun id =>
@@ -9205,7 +9231,15 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
             moveObj_physIds hwf hmove, fields.1, fields.2⟩
   | equipmentOperation operation =>
     cases operation with
-    | clearCountersByEquippedCount _ _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | chooseRequiredDefender _ _ | clearCountersByEquippedCount _ _ _ _ =>
+      exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | requireDefender _ _ =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+          GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | createFrostbiteAt placement selected =>
       exact fillExposedFrostbiteZones_inv ctrl _ hwf hok
     | takeEquippedEquipment player selected =>
@@ -10626,7 +10660,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           exact ⟨fields.1, fields.2.1, fun hr => fields.2.2 ▸ hr⟩
   | equipmentOperation operation =>
     cases operation with
-    | clearCountersByEquippedCount _ _ _ _ => exact ⟨rfl, rfl, id⟩
+    | chooseRequiredDefender _ _ | clearCountersByEquippedCount _ _ _ _ => exact ⟨rfl, rfl, id⟩
+    | requireDefender _ _ =>
+      unfold execPrim
+      dsimp only
+      split <;> exact ⟨rfl, rfl, id⟩
     | createFrostbiteAt placement selected =>
       let choices := exposedFrostbiteChoices s ctrl placement
       have fields := fillExposedFrostbiteZones_ttr ctrl s (selectedExposedFrostbiteZones choices placement selected)

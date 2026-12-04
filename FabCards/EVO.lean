@@ -1021,6 +1021,13 @@ def EVO_100_B : CardDef :=
     (some { extraCosts := [{ cost := .banishVariableFromGraveyard item }], body := .nop })
     with status := .full }
 
+/-- Meganetic Lockwave marks one of the target hero's nominated equipment as a required defender. -/
+def EVO_143_B : CardDef :=
+  { WTR.draftCard EVO_143_B_meta [] (some {
+      targets := [{ kind := .hero }],
+      body := .prim (.equipmentOperation (.chooseRequiredDefender (.ownerOfSlot 0))) })
+    with status := .full }
+
 /-- System Reset banishes the chosen items and returns the physical cards in a separate order. -/
 def EVO_145_Y : CardDef :=
   { WTR.draftCard EVO_145_Y_meta [] (some { body := .prim (.banishedCardEffect (.resetItems)) })
@@ -1028,7 +1035,7 @@ def EVO_145_Y : CardDef :=
 
 /-- Behavior overrides for the generated EVO metadata. -/
 def overrides : List CardDef := [
-  EVO_145_Y,
+  EVO_143_B, EVO_145_Y,
   EVO_057_R, EVO_058_Y, EVO_059_B, EVO_100_B,
   EVO_003,
   EVO_235,

@@ -1042,20 +1042,32 @@ def outstandingCounterEquipmentDefense (s : GameState) (link : ChainLink) (p : P
     (s.zone .combatChain).contains id && !link.defendingFromHand.contains id &&
       isControlledEquipment s p id && hasDefenseCounter s id)
 
-/-- Ordinary equipment and equipment with -1 Defense counters can both be required. -/
+/-- Equipment named by requirements on this hero's defense against this attacker. -/
+def outstandingExactEquipmentDefense (s : GameState) (link : ChainLink) (p : PlayerId) : List ObjId :=
+  s.activeEffects.filterMap fun effect => do
+    let .obj id := effect.target | none
+    let .requireDefenseAgainstController defender := effect.op | none
+    let satisfied := link.defending.contains id && (s.zone .combatChain).contains id
+    if defender == p && effect.controller == link.attacker && !effect.waitsForNextTurn && !satisfied then some id
+    else none
+
+/-- Equipment requirements that may be satisfied by one declaration at the same time. -/
 structure EquipmentDefenseNeed where
   /-- Any eligible equipment can satisfy this many requirements. -/
   ordinary : Nat
   /-- This many defenders need at least one -1 Defense counter. -/
   withCounter : Nat
+  /-- Each entry requires that exact equipment, with repetitions for separate effects. -/
+  exactEquipment : List ObjId
 
 /-- Total individual requirements left to satisfy. -/
 def EquipmentDefenseNeed.total (need : EquipmentDefenseNeed) : Nat :=
-  need.ordinary + need.withCounter
+  need.ordinary + need.withCounter + need.exactEquipment.length
 
-/-- A qualifying card can satisfy both requirements with one defense declaration. -/
-def EquipmentDefenseNeed.consume (need : EquipmentDefenseNeed) (hasCounter : Bool) : EquipmentDefenseNeed :=
-  ⟨need.ordinary - 1, need.withCounter - (if hasCounter then 1 else 0)⟩
+/-- A qualifying card can satisfy several requirements with one defense declaration. -/
+def EquipmentDefenseNeed.consume (need : EquipmentDefenseNeed) (id : ObjId) (hasCounter : Bool) :
+    EquipmentDefenseNeed :=
+  ⟨need.ordinary - 1, need.withCounter - (if hasCounter then 1 else 0), need.exactEquipment.filter (· != id)⟩
 
 /-- Track the hypothetical declaration for the restrictions that inspect the link's defenders. -/
 def previewDefender (s : GameState) (link : ChainLink) (p : PlayerId) (id : ObjId) : ChainLink :=
@@ -1069,7 +1081,7 @@ def equipmentDefenseCapacity (s : GameState) (p : PlayerId) :
   | id :: rest, link, need =>
     if need.total = 0 then 0
     else
-      let reduced := need.consume (hasDefenseCounter s id)
+      let reduced := need.consume id (hasDefenseCounter s id)
       if reduced.total < need.total && canDefendWith s link p id then
         let picked := need.total - reduced.total +
           equipmentDefenseCapacity s p rest (previewDefender s link p id) reduced
@@ -1099,12 +1111,13 @@ def defendingOptionsForLink (s : GameState) (link : ChainLink) (p : PlayerId) :
     List ObjId × Bool :=
   let legal := (defendCandidateIds s p).filter (canDefendWith s link p)
   let need : EquipmentDefenseNeed :=
-    ⟨outstandingEquipmentDefense s link p, outstandingCounterEquipmentDefense s link p⟩
+    ⟨outstandingEquipmentDefense s link p, outstandingCounterEquipmentDefense s link p,
+      outstandingExactEquipmentDefense s link p⟩
   if need.total = 0 then (legal, true)
   else
     let equipment := ((equipZoneIds s p ++ weaponSlotDefenders s p).filter (isControlledEquipment s p)).eraseDups
     let scored := legal.map fun id =>
-      let remaining := if equipment.contains id then need.consume (hasDefenseCounter s id) else need
+      let remaining := if equipment.contains id then need.consume id (hasDefenseCounter s id) else need
       (id, need.total - remaining.total +
         equipmentDefenseCapacity s p (equipment.erase id) (previewDefender s link p id) remaining)
     bestDefenderChoices scored
@@ -1124,7 +1137,7 @@ theorem canDefendWith_of_mem_defendingOptions {s : GameState} {p : PlayerId} {id
   · rename_i link hlink
     refine ⟨link, hlink, ?_⟩
     by_cases needed : (EquipmentDefenseNeed.mk (outstandingEquipmentDefense s link p)
-        (outstandingCounterEquipmentDefense s link p)).total = 0
+        (outstandingCounterEquipmentDefense s link p) (outstandingExactEquipmentDefense s link p)).total = 0
     · simp only [defendingOptionsForLink, ite_eq_left needed] at h
       exact (List.mem_filter.mp h).2
     · simp only [defendingOptionsForLink, ite_eq_right needed] at h
@@ -1140,7 +1153,7 @@ theorem defendingOptions_has_choice {s : GameState} {p : PlayerId}
   · simp at h
   · rename_i link _
     by_cases needed : (EquipmentDefenseNeed.mk (outstandingEquipmentDefense s link p)
-        (outstandingCounterEquipmentDefense s link p)).total = 0
+        (outstandingCounterEquipmentDefense s link p) (outstandingExactEquipmentDefense s link p)).total = 0
     · simp [defendingOptionsForLink, needed] at h
     · simp only [defendingOptionsForLink, ite_eq_right needed] at h ⊢
       exact bestDefenderChoices_has_choice h
