@@ -1152,6 +1152,16 @@ def IAR_250_Y : CardDef :=
         body := .grant .self_ (.grantKeyword .goAgain) .thisTurn } ]
     with status := .full }
 
+/-- Fresh from the Forge sharpens each dagger and makes the next dagger hit offer a mark payment. -/
+def IAR_255_R : CardDef :=
+  let dagger : CardFilter := { types := [.weapon], subtypes := [.dagger] }
+  let hit : DelayedAttackHit := { filter := dagger, hitsHero := true, includeFlickedDaggers := true }
+  let mark := Effect.prim (.removeWeaponCounter .triggerAttackSource .plusOnePower none true
+    (some (.defendingHero, .markHero)))
+  { WTR.draftCard IAR_255_R_meta [] (some { body := .seqL [
+      .prim (.sharpenControlled dagger), .onAttackHitThisTurn hit mark ] })
+    with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
   IAR_008_Y, IAR_036_B,
@@ -1159,7 +1169,7 @@ def overrides : List CardDef := [
   IAR_171_R, IAR_172_Y, IAR_173_B,
   IAR_056,
   IAR_258_Y,
-  IAR_108, IAR_246_B, IAR_247_Y, IAR_250_Y,
+  IAR_108, IAR_246_B, IAR_247_Y, IAR_250_Y, IAR_255_R,
   IAR_009_Y, IAR_010_Y, IAR_035_B,
   IAR_243_R,
   IAR_123_R, IAR_124_Y, IAR_125_B,

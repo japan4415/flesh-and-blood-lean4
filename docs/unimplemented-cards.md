@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **377 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **376 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -475,7 +475,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `IAR_228_R` | IAR228 | Violent Gusto | `todo` |
 | `IAR_244_R` | IAR244 | Crushing Headache | `todo` |
 | `IAR_249_R` | IAR249 | Sigil of the Muse | `todo` |
-| `IAR_255_R` | IAR255 | Fresh from the Forge | `todo` |
 | `IAR_256_Y` | IAR256 | Head Banging Chorus | `todo` |
 | `IAR_257_Y` | IAR257 | Channel Stormgarden | `todo` |
 | `IAR_259_Y` | IAR259 | Chains of Consecration | `todo` |

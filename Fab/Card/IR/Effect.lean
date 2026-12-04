@@ -1406,6 +1406,8 @@ inductive WeaponCounterReward where
   | discardCard
   /-- The affected hero loses life without taking damage. -/
   | loseLife (amount : Nat)
+  /-- The affected hero becomes marked. -/
+  | markHero
 deriving DecidableEq, Repr
 
 /-- Optional upper bound on the resource cost of a card put on deck from a graveyard. -/

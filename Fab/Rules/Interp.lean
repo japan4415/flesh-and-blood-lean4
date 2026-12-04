@@ -6872,6 +6872,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         | .destroyAura => .destroyPermanentChoice .controller { subtypes := [.aura] } false .nop .nop (some player)
         | .discardCard => .prim (.discardChoice player .any (.const 1))
         | .loseLife amount => .prim (.loseLife player (.const (Int.ofNat amount)))
+        | .markHero => .prim (.markHero player)
       let effects := if optional then
           [Effect.may (.prim (.removeWeaponCounter (.declared id) kind tokenAndDraw false onPayment)) .nop]
         else Effect.prim (.removeCounter (.declared id) kind (.const 1)) :: remaining ++ paid
