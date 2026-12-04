@@ -5814,6 +5814,39 @@ def gainLifeStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (player : Playe
     let decision := Effect.chooseOneL (players.map firstChoice) (.seated (s.active.getD ctrl))
     (s, [], [.run ctrl src false [] [decision]])
 
+/-- Counter donors may be either public cards on the stack or controlled arena objects. -/
+def counterGatherChoices (s : GameState) (ctrl : PlayerId) (src : ObjId) (kind : CounterKind)
+    (filter : CardFilter) : List (ObjId × Nat) :=
+  (((activationArenaZones s).flatMap s.zone) ++ s.zone .stack).eraseDups.filterMap fun id => do
+    if id == src || !(matchesPublicCombatCard s filter id (includeTokens := true)) then none else
+    let live ← s.characteristics id
+    let object ← s.obj? id
+    let count := object.counterCount kind
+    if live.controller == ctrl && count > 0 then some (id, count) else none
+
+/-- Move the indicated counters and report the ones that left the donor. -/
+def moveObjectCounters (s : GameState) (donor recipient : ObjId) (kind : CounterKind) (count : Nat) :
+    GameState × List Event × List Frame :=
+  let spent := updateSingleObject s donor (·.removeCounterVal kind count)
+  (updateSingleObject spent recipient (·.addCounterVal kind count), counterRemovalEvents s donor kind count, [])
+
+theorem moveObjectCounters_inv (donor recipient : ObjId) (kind : CounterKind) (count : Nat)
+    {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) :
+    let next := (moveObjectCounters s donor recipient kind count).1
+    next.WF ∧ next.OwnerOk ∧ next.physIds.Perm s.physIds ∧
+      next.config = s.config ∧ next.playRollback = s.playRollback := by
+  let remove := fun object : Object => object.removeCounterVal kind count
+  let add := fun object : Object => object.addCounterVal kind count
+  let spent := updateSingleObject s donor remove
+  have h1 := updateSingleObject_meta s donor remove
+  have h2 := updateSingleObject_meta spent recipient add
+  have phys := updateSingleObject_physIds s donor (Object.removeCounterVal_kind · kind count)
+  have phys' := updateSingleObject_physIds spent recipient (Object.addCounterVal_kind · kind count)
+  exact ⟨updateSingleObject_wf (updateSingleObject_wf hwf donor remove) recipient add,
+    updateSingleObject_ownerOk (updateSingleObject_ownerOk hok donor (Object.removeCounterVal_owner · kind count))
+      recipient (Object.addCounterVal_owner · kind count), List.Perm.of_eq (phys'.trans phys),
+    h2.1.trans h1.1, h2.2.trans h1.2⟩
+
 /-- Runechant damage searches by controller because multiple grants cover the same event. -/
 def appliesRunechantPreventionDenial (ctrl : PlayerId) (effect : ContinuousEffect) : Bool :=
   effect.op == .nextRunechantDamageUnpreventable && effect.target == .player ctrl &&
@@ -7437,11 +7470,23 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         (s.obj? src).any (fun object => 0 < object.counterCount kind)
       if !allowed then (s, [], [])
       else if accepted then
-        let spent := updateSingleObject s src (·.removeCounterVal kind 1)
-        (updateSingleObject spent id (·.addCounterVal kind 1), counterRemovalEvents s src kind 1, [])
+        moveObjectCounters s src id kind 1
       else
         let move := Effect.prim (.moveCounterToEnteringPermanent kind target true)
         (s, [], [.chooseModal ctrl src false env [move, .nop]])
+  | .transferCounters kind (.gather filter) =>
+    let limits := counterGatherChoices s ctrl src kind filter
+    let maximum := (limits.map Prod.snd).sum
+    let choice : DeckSearchChoice := {
+      destination := .player ctrl .permanent, reveal := false, mayFail := true, shuffleAfter := false
+      searchesDeck := false, counterDistribution := some { source := src, kind, transfer := some (filter, limits) } }
+    (s, [], if limits.isEmpty || !(s.locate src).any Zone.isArena then []
+      else [.chooseShuffleCards ctrl maximum (limits.map Prod.fst) [] false (some choice)])
+  | .transferCounters kind (.gatherFrom filter donor requested) =>
+    let capacity := ((counterGatherChoices s ctrl src kind filter).lookup donor).getD 0
+    let actual := min requested capacity
+    if actual == 0 || !(s.locate src).any Zone.isArena then (s, [], [])
+    else moveObjectCounters s donor src kind actual
   | .removeCounter oref k n =>
     match evalObjRef src oref with
     | none => (s, [], [])
@@ -10404,28 +10449,26 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
              updateSingleObject_ownerOk hok oid (fun o => Object.addCounterVal_owner o k _),
              by rw [updateSingleObject_physIds s oid (fun o => Object.addCounterVal_kind o k _)],
              hm.1, hm.2⟩
-  | moveCounterToEnteringPermanent kind target accepted =>
-    cases target with
-    | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | some id =>
+  | transferCounters kind operation =>
+    cases operation with
+    | fromSource target accepted =>
+      cases target with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some id =>
+        unfold execPrim
+        dsimp only
+        split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · cases accepted
+          · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+          · exact moveObjectCounters_inv src id kind 1 hwf hok
+    | gather _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | gatherFrom filter donor count =>
       unfold execPrim
       dsimp only
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-      · cases accepted
-        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-        · let remove := fun object : Object => object.removeCounterVal kind 1
-          let add := fun object : Object => object.addCounterVal kind 1
-          let spent := updateSingleObject s src remove
-          have hwf' := updateSingleObject_wf hwf src remove
-          have hok' := updateSingleObject_ownerOk hok src (Object.removeCounterVal_owner · kind 1)
-          have hp := updateSingleObject_physIds s src (Object.removeCounterVal_kind · kind 1)
-          have hp' := updateSingleObject_physIds spent id (Object.addCounterVal_kind · kind 1)
-          have hm := updateSingleObject_meta s src remove
-          have hm' := updateSingleObject_meta spent id add
-          exact ⟨updateSingleObject_wf hwf' id add,
-            updateSingleObject_ownerOk hok' id (Object.addCounterVal_owner · kind 1),
-            List.Perm.of_eq (hp'.trans hp), hm'.1.trans hm.1, hm'.2.trans hm.2⟩
+      · exact moveObjectCounters_inv donor src kind _ hwf hok
   | removeCounter oref k n =>
     unfold execPrim; dsimp only
     cases evalObjRef src oref with
@@ -11966,26 +12009,34 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | some oid =>
       dsimp only; unfold updateSingleObject
       cases s.objects[oid.n]? <;> exact ⟨rfl, rfl, id⟩
-  | moveCounterToEnteringPermanent kind target accepted =>
-    cases target with
-    | none => exact ⟨rfl, rfl, fun h => h⟩
-    | some id =>
+  | transferCounters kind operation =>
+    have preserved (donor recipient : ObjId) (count : Nat) :
+        let next := (moveObjectCounters s donor recipient kind count).1
+        next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
+      unfold moveObjectCounters
+      have first := updateTransformationObject_ttr s donor (·.removeCounterVal kind count)
+      have second := updateTransformationObject_ttr (updateSingleObject s donor (·.removeCounterVal kind count))
+        recipient (·.addCounterVal kind count)
+      exact ⟨second.1.trans first.1, second.2.1.trans first.2.1, fun h => (second.2.2.trans first.2.2).symm.trans h⟩
+    cases operation with
+    | fromSource target accepted =>
+      cases target with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some recipient =>
+        unfold execPrim
+        dsimp only
+        split
+        · exact ⟨rfl, rfl, id⟩
+        · cases accepted
+          · exact ⟨rfl, rfl, id⟩
+          · exact preserved src recipient 1
+    | gather _ => exact ⟨rfl, rfl, id⟩
+    | gatherFrom filter donor count =>
       unfold execPrim
       dsimp only
       split
-      · exact ⟨rfl, rfl, fun h => h⟩
-      · cases accepted
-        · exact ⟨rfl, rfl, fun h => h⟩
-        · have preserved (state : GameState) (objectId : ObjId) (f : Object → Object) :
-              (updateSingleObject state objectId f).turn = state.turn ∧
-              (updateSingleObject state objectId f).tournament = state.tournament ∧
-              (updateSingleObject state objectId f).result = state.result := by
-              unfold updateSingleObject
-              cases state.objects[objectId.n]? <;> exact ⟨rfl, rfl, rfl⟩
-          obtain ⟨ht, hm, hr⟩ := preserved s src (·.removeCounterVal kind 1)
-          obtain ⟨ht', hm', hr'⟩ :=
-            preserved (updateSingleObject s src (·.removeCounterVal kind 1)) id (·.addCounterVal kind 1)
-          exact ⟨ht'.trans ht, hm'.trans hm, fun h => (hr'.trans hr).symm.trans h⟩
+      · exact ⟨rfl, rfl, id⟩
+      · exact preserved donor src _
   | removeCounter oref _ _ | removeAllCounters oref _ =>
     unfold execPrim; dsimp only
     cases evalObjRef src oref with

@@ -410,7 +410,9 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishHandThenDraw p _ _ => p.wfBool numSlots
   | .putHandPermanent p _ _ cap => p.wfBool numSlots && cap.all (·.wfBool numSlots env hasX)
   | .putPublicPermanents p _ _ _ => p.wfBool numSlots
-  | .moveCounterToEnteringPermanent _ target accepted => target.isNone && !accepted
+  | .transferCounters _ (.fromSource target accepted) => target.isNone && !accepted
+  | .transferCounters _ (.gather _) => true
+  | .transferCounters _ (.gatherFrom _ _ _) => false
   | .installBanishedEventCard card => card.isNone
   | .shuffleZone p _ _ => p.wfBool numSlots
   | .shuffleZoneIntoDeck p _ _ _ _ _ => p.wfBool numSlots
