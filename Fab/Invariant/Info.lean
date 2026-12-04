@@ -500,6 +500,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   handSizes : ∀ owner, (s1.zone (.player owner .hand)).length = (s2.zone (.player owner .hand)).length
   /-- Same contents on every zone that is NOT secret to `p`. -/
   visibleZones : ∀ z : Zone, z.isSecretTo p = false → s1.zone z = s2.zone z
+  /-- Opaque references to arsenal positions, kept when a card's face is concealed. -/
+  arsenalSlots : ∀ owner, s1.zone (.player owner .arsenal) = s2.zone (.player owner .arsenal)
   /-- The number of cards in each arsenal is public, even when their faces are hidden. -/
   arsenalSizes : ∀ owner, (s1.zone (.player owner .arsenal)).length = (s2.zone (.player owner .arsenal)).length
   /-- Same public cards in each arsenal, even though the zone may contain private cards. -/
@@ -1427,11 +1429,9 @@ private theorem HiddenEquiv.arsenalCardFreezeSources_eq {p : PlayerId} {s1 s2 : 
 
 private theorem HiddenEquiv.frozenCardChoices_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.frozenCardChoices = s2.frozenCardChoices := by
-  have hzone (owner : PlayerId) : s1.zone (.player owner .arsenal) = s2.zone (.player owner .arsenal) :=
-    h.visibleZones _ rfl
   have harsenal : s1.frozenArsenalCards = s2.frozenArsenalCards := by
     funext player
-    simp only [GameState.frozenArsenalCards, hzone, h.isFrozen_eq, h.arsenalCardFreezeSources_eq]
+    simp only [GameState.frozenArsenalCards, h.arsenalSlots, h.isFrozen_eq, h.arsenalCardFreezeSources_eq]
   simp only [GameState.frozenCardChoices, h.playerCount, h.arenaContents_eq, h.isFrozen_eq,
     GameState.obj?, h.objects, harsenal]
 
@@ -1587,6 +1587,14 @@ private theorem HiddenEquiv.availableAttackRecipients_eq {p : PlayerId} {s1 s2 :
   cases source <;> simp only [availableAttackRecipients, Option.map_none, Option.map_some,
     Option.getD_none, Option.getD_some, hrestriction, h.turnOrder,
     h.attackTargetArenaContents_eq, hspectra, hvalid]
+
+/-- Mandatory attack recipients depend on the same public recipients and their public abilities. -/
+private theorem HiddenEquiv.attackRecipientChoices_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (player : PlayerId) (source : Option ObjId := none) :
+    attackRecipientChoices s1 player source = attackRecipientChoices s2 player source := by
+  have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
+  have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
+  simp only [attackRecipientChoices, h.availableAttackRecipients_eq, hfaces, hchars]
 
 private theorem HiddenEquiv.hasPermittedAttackRecipient_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (player : PlayerId) (source : ObjId) :
@@ -1810,7 +1818,7 @@ private theorem HiddenEquiv.controlledPermanentCount_eq {p : PlayerId} {s1 s2 : 
   have hobj (id : ObjId) : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
   simp only [controlledPermanentCount, h.playerCount, hzone, hobj, h.characteristics_eq]
 
-set_option maxHeartbeats 2400000 in
+set_option maxHeartbeats 4800000 in
 private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : availableActivations s1 p = availableActivations s2 p := by
   have hz := h.arenaZones_eq
@@ -1841,9 +1849,22 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     h.visibleZones _ (by simp [Zone.isSecretTo])
   have hbanishedTarget (owner : PlayerId) (filter : CardFilter) (id : ObjId) :
       matchesBanishedAction s1 owner filter id = matchesBanishedAction s2 owner filter id := by
-    have hz := h.visibleZones (.player owner .banished) (by simp [Zone.isSecretTo])
-    simp only [matchesBanishedAction, hz, GameState.obj?, h.objects,
+    have visibleMembership (s : GameState) (visible : (s.obj? id).any (!·.faceDown) = true) :
+        (s.faceUpBanishedContents owner).contains id = (s.zone (.player owner .banished)).contains id :=
+      Bool.eq_iff_iff.mpr (by
+        simp only [List.contains_iff_mem, GameState.faceUpBanishedContents, List.mem_filter, visible, and_true])
+    simp only [matchesBanishedAction, GameState.obj?, h.objects,
       (h.cardDef_face id).2, h.characteristics_eq id]
+    cases object : s2.objects[id.n]? with
+    | none => simp
+    | some card =>
+      by_cases concealed : card.faceDown = true
+      · simp [concealed]
+      · have exposed1 : (s1.obj? id).any (!·.faceDown) = true := by
+          simp [GameState.obj?, h.objects, object, concealed]
+        have exposed2 : (s2.obj? id).any (!·.faceDown) = true := by
+          simp [GameState.obj?, object, concealed]
+        rw [← visibleMembership s1 exposed1, h.faceUpBanished owner, visibleMembership s2 exposed2]
   have hbanishmentView : s1.faceUpBanishedContents = s2.faceUpBanishedContents := funext h.faceUpBanished
   have hbanishGrant (source : ObjId) : activationBanishTargetGrant s1 p source = activationBanishTargetGrant s2 p source := by
     funext effect
@@ -2131,7 +2152,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     simp only [hmixed, hh, hresolution, hflick, hexpanded, hcanPitch, hcondition, hcost, hpayment, hdiscount, hturn, hbottomArsenal, hsurcharge,
       h.controlledChainLinkCount_eq, controlledPermanentsMatching, h.destructionCandidates_eq, h.characteristics_eq,
       hdestruction, hgraveTarget, hreserved, hmatched, h.prohibitsAttacksAtPower_eq p,
-      h.prohibitsActionCategory_eq p, h.hasPermittedAttackRecipient_eq,
+      h.prohibitsActionCategory_eq p, h.hasPermittedAttackRecipient_eq, h.attackRecipientChoices_eq,
       h.combatResponseRestricted, h.opposingInstantsProhibited_eq, canActivateDefenseReaction, h.combat, hdiscardCount,
       h.visibleZones (.player p .soul) rfl,
       hhero, htaps, htappedChoices, hcounterChoices, hattackOwner, hcures, htokens, hcrank, h.cards, hsubcards, hprepared,
@@ -2588,6 +2609,10 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
         have hne : z ≠ .player q .deck := by
           intro he; subst he; simp [Zone.isSecretTo] at hns
         exact GameState.zone_setZone_ne s hne l,
+      arsenalSlots := fun owner => by
+        unfold GameState.reorder
+        exact GameState.zone_setZone_ne s (show Zone.player owner .arsenal ≠ .player q .deck from by
+          intro he; cases he) l,
       arsenalSizes := fun owner => by
         unfold GameState.reorder
         rw [GameState.zone_setZone_ne s (show Zone.player owner .arsenal ≠ .player q .deck from by
@@ -2729,6 +2754,9 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
         have hnez : z ≠ .player q .hand := by
           intro he; subst he; simp [Zone.isSecretTo, hne] at hns
         exact GameState.zone_setZone_ne s hnez l,
+      arsenalSlots := fun owner =>
+        GameState.zone_setZone_ne s (show Zone.player owner .arsenal ≠ .player q .hand from by
+          intro he; cases he) l,
       arsenalSizes := fun owner => by
         rw [GameState.zone_setZone_ne s (show Zone.player owner .arsenal ≠ .player q .hand from by
           intro he; cases he) l],
