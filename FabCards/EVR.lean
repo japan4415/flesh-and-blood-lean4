@@ -798,6 +798,27 @@ def EVR_181_B : CardDef :=
       targets := [{ kind := .attackAction }]
       body := .grant (.obj (.slot 0)) .putOnDeckBottomInsteadOfGraveyard .thisTurn } ] with status := .full }
 
+/-- Life of the Party receives every mode if its Crazy Brew alternative cost was paid. -/
+def lifeOfTheParty (base : CardDef) : CardDef :=
+  let brew : CardFilter := { nameIn := ["Crazy Brew"] }
+  let modes := EffectList.ofList [
+    .grant .self_ (.grantTrigger .onHit none (.prim (.gainLife .controller (.const 2)))) .thisChainLink,
+    .grant .self_ (.addPower (.const 2)) .thisChainLink,
+    .grant .self_ (.grantKeyword .goAgain) .thisChainLink ]
+  WTR.draftCard base [
+    .triggered .onPlay false none none {
+      body := .ifThen .resourceAlternativePaid (.seq modes) (.randomOne modes) }
+  ] (some { discardInsteadOfResources := some brew, permanentsInsteadOfResources := [(brew, 1)] })
+
+/-- Red Life of the Party. -/
+def EVR_161_R : CardDef := { lifeOfTheParty EVR_161_R_meta with status := .full }
+
+/-- Yellow Life of the Party. -/
+def EVR_162_Y : CardDef := { lifeOfTheParty EVR_162_Y_meta with status := .full }
+
+/-- Blue Life of the Party. -/
+def EVR_163_B : CardDef := { lifeOfTheParty EVR_163_B_meta with status := .full }
+
 /-- Talisman of Featherfoot rewards an exact one-power gain during the Reaction Step. -/
 def EVR_190_Y : CardDef :=
   { WTR.draftCard EVR_190_Y_meta [
@@ -1017,7 +1038,7 @@ def overrides : List CardDef :=
   EVR_053, EVR_122_B, EVR_178_B,
   EVR_121, EVR_123_R,
   EVR_120,
-  EVR_177_B, EVR_181_B, EVR_189_B, EVR_190_Y,
+  EVR_161_R, EVR_162_Y, EVR_163_B, EVR_177_B, EVR_181_B, EVR_189_B, EVR_190_Y,
   EVR_160_B, EVR_192_B,
   EVR_019, EVR_020, EVR_037, EVR_106_R, EVR_141_B, EVR_186_B, EVR_188_B,
   EVR_056_R, EVR_140_B, EVR_176_Y, EVR_193_Y,

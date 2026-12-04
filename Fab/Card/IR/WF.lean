@@ -425,6 +425,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .nop => true
   | .prim p => p.wfBool numSlots env hasX
   | .seq es => es.wfBool numSlots env hasX
+  | .randomOne es => es != .nil && es.wfBool numSlots env hasX
   | .ifThen c t e =>
     c.wfBool numSlots && t.wfBool numSlots env hasX && e.wfBool numSlots env hasX
   | .may body ifDone =>

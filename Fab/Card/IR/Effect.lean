@@ -2247,6 +2247,8 @@ inductive Effect where
   | may (body : Effect) (ifDone : Effect)
   /-- Modal choice: choose 1 branch from `modes` (Enlightened Strike, Pummel, Razor Reflex). -/
   | chooseOne (modes : EffectList) (chooser : PlayerRef := .controller)
+  /-- Perform exactly one of these effects, selected uniformly without rolling a die. -/
+  | randomOne (modes : EffectList)
   /-- Roll a 6-sided die, bind the result (1-6) to `bindVar`, run matching `branches`, then `cont`. -/
   | rollDie6 (bindVar : VarId) (branches : DieBranchList) (cont : Effect)
   /-- Reveal the top `n` cards of `p`'s deck, bind the count matching `f` to `bindVar`, then run `cont` (Blessing of Deliverance). -/
@@ -2783,6 +2785,7 @@ def Effect.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool := true) : Effe
   | .prim (.scalePlayedAttackBasePower none numerator denominator) =>
     .prim (.scalePlayedAttackBasePower (some attack) numerator denominator)
   | .seq effects => .seq (effects.bindPlayedAttack attack bindCurrent)
+  | .randomOne effects => .randomOne (effects.bindPlayedAttack attack bindCurrent)
   | .ifThen cond yes no =>
     .ifThen cond (yes.bindPlayedAttack attack bindCurrent) (no.bindPlayedAttack attack bindCurrent)
   | .decompose reward => .decompose (reward.bindPlayedAttack attack bindCurrent)
@@ -2978,7 +2981,7 @@ def Effect.hasArcaneDamage : Effect → Bool
   | .prim (.revealActionPairsForArcane _ _)
   | .prim (.dealDamageToLiving .arcane _ _ _) => true
   | .prim (.banishGraveyardActionsForArcane amount _) => decide (0 < amount)
-  | .seq effects | .chooseOne effects _ => effects.hasArcaneDamage
+  | .seq effects | .chooseOne effects _ | .randomOne effects => effects.hasArcaneDamage
   | .ifThen _ first second | .may first second
   | .discardTopOfHand _ _ first second | .discardChosen _ _ _ first second
   | .banishChosen _ _ _ _ first second _ _ =>

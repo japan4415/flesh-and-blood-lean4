@@ -620,6 +620,8 @@ inductive Condition where
   | playedFromArsenal
   /-- Optional additional cost was paid (Staunch Response, Regurgitating Slog, Lord of Wind). -/
   | additionalCostPaid
+  /-- The card used a configured alternative to paying its base resource cost. -/
+  | resourceAlternativePaid
   /-- This play actually paid at least one Scrap cost. -/
   | scrappedForPlay
   /-- This layer revealed a card of the specified talent for Fusion (CR 8.3.17d). -/

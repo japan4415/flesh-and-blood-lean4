@@ -715,3 +715,5 @@ import FabTest.StandingOrder
 import FabTest.Featherfoot
 
 import FabTest.SkeletalPuppetry
+
+import FabTest.LifeOfTheParty

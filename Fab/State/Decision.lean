@@ -650,7 +650,7 @@ inductive OptionalPlayCost where
   | banishHandInsteadOfResources (adjustedCost : AssetCost)
   /-- Offer one alternative destruction payment, retaining the later available alternatives. -/
   | permanentsInsteadOfResources (adjustedCost : AssetCost) (filter : CardFilter) (count : Nat)
-      (remaining : List (CardFilter × Nat))
+      (remaining : List (CardFilter × Nat)) (discardAlternative : Option CardFilter := none)
   /-- Waive the card's base resource cost by declaring Rune Gate (CR 8.3.27). -/
   | runeGate (adjustedCost : AssetCost)
   /-- Use a banished-zone play permission that waives base resources. -/
