@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **418 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **416 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -378,7 +378,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `PEN_015` | PEN015 | Shield Beater | `todo` |
 | `PEN_032` | PEN032 | Dyed Silk Sleeves | `todo` |
 | `PEN_058` | PEN058 | mBrio Base Vizier | `todo` |
 | `PEN_078` | PEN078 | Farflight Longbow | `todo` |
@@ -405,7 +404,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_041_Y` | PEN041 | Become the Cup | `todo` |
 | `PEN_042_B` | PEN042 | Become the Cup | `todo` |
 | `PEN_083_R` | PEN083 | Tiger Trap | `todo` |
-| `PEN_084_R` | PEN084 | Rune Snare | `todo` |
 | `PEN_085_R` | PEN085 | Rainbow Goo Trap | `todo` |
 | `PEN_086_B` | PEN086 | Courageous Crossing | `todo` |
 | `PEN_111_Y` | PEN111 | Glyph Destruction Nodes | `todo` |

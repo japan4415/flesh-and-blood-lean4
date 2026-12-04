@@ -930,10 +930,13 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
   have hchainSupertypes : s1.chainAttackSupertypes = s2.chainAttackSupertypes := by
     funext controller
     simp only [GameState.chainAttackSupertypes, h.combat, h.activeEffects]
+  have hownedKeywordEffects : s1.installedOwnedKeywordEffects = s2.installedOwnedKeywordEffects := by
+    funext owner
+    simp only [GameState.installedOwnedKeywordEffects, h.arenaContents_eq, h.installedStaticModifiers_eq]
   unfold GameState.characteristics GameState.characteristicsBeforeAttackKeywordDenial
   rw [hmaterial, hphysicalMaterials, ho, h.declaredCardDef_eq id, hcopied, h.ownedCardHeroClassGrants_eq, h.activeEffects,
     hstatic, hconditional, hphase, h.propertyStaticFace_eq, h.withPublicFaceUpTalents_eq,
-    h.withOwnedBasePropertyLoss_eq, h.withModularSubtype_eq, h.visibleZones .stack rfl,
+    h.withOwnedBasePropertyLoss_eq, h.withModularSubtype_eq, h.visibleZones .stack rfl, hownedKeywordEffects,
     h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hlost, hdenied, hchainSupertypes,
     h.attackObjectKeywordDenials_eq id, h.ownedCardGoAgainDenied_eq id, hgoAgain, h.config, h.losesOwnedNames_eq]
 
