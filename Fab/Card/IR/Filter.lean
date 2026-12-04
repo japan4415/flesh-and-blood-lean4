@@ -706,6 +706,8 @@ inductive Condition where
   | dealtDamageToDefendingHeroThisTurn
   /-- The controller has attacked with a weapon this turn. -/
   | attackedWithWeaponThisTurn
+  /-- The controller's live weapon attack is attacking a hero on the active link. -/
+  | attackingHeroWithWeapon
   /-- Count at least this many weapon attacks made by the controller, optionally by subtype. -/
   | weaponAttacksThisTurn (minimum : Nat) (subtype : Option Subtype := none)
   /-- The source has declared exactly this many weapon attacks this turn. -/

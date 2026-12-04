@@ -7181,6 +7181,21 @@ def allowedShuffleMovers (s : GameState) (player : PlayerId) (search : Option De
               (!card.types.contains .action || !linkHasKeyword s link .overpower || link.defendedActionCount == 0))
     | none => []
 
+/-- A forced reveal can determine the selected card's movement without another player choice. -/
+def finishRevealSelection (s : GameState) (selected : List ObjId) (search : Option DeckSearchChoice) :
+    Option DeckSearchChoice :=
+  search.map fun choice =>
+    match choice.revealHandChoice, selected with
+    | some request, [id] =>
+      if request.followUp != .defendActionOrDiscard then choice
+      else if (s.characteristics id).any (·.types.contains .action) then
+        { choice with
+          revealHandChoice := none, reveal := true, destination := .combatChain
+          defendingSource := some .hand, defendingPlayer := some request.owner }
+      else
+        { choice with revealHandChoice := none, reveal := true, discardSelection := some (request.owner, false) }
+    | _, _ => choice
+
 /-- Resolve a confirmed search or shuffle selection, then schedule shuffle and draw (CR 8.5.19, 8.5.20b). -/
 def confirmShuffleCards (s : GameState) (p : PlayerId) (selected : List ObjId)
     (drawSame : Bool) (search : Option DeckSearchChoice) (rest : List Frame) : GameState × List Event :=
@@ -7986,7 +8001,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
                         | .livingArena => ({ info with playLivingTargets := targets }, Event.targetedLivingCard layer)
                       some ({ s with
                         layerMeta := s.layerMeta.insert layer.n recorded, pending := next :: rest }, targets.map event)
-                    | none => some (confirmShuffleCards s p selected drawSame search rest)
+                    | none => some (confirmShuffleCards s p selected drawSame (finishRevealSelection s selected search) rest)
         else none
     else none
   | .chooseOpt p cardId others topCount bottomCount :: rest, .player q, .optPick putOnTop selection =>

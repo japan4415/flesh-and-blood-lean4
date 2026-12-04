@@ -680,6 +680,7 @@ import FabTest.RansackAndRaze
 import FabTest.FaiStartingPhoenix
 import FabTest.DragonscalerFlightPath
 import FabTest.CindraDaggerRecovery
+import FabTest.Provoke
 
 /-!
 # FabTest
