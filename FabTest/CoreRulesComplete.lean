@@ -66,12 +66,13 @@ meta def baseState : GameState :=
 
 -- 1. Live prevention shield intercepts both `dealDamage` and `combatStep .damage`
 meta def preventionTest : Bool :=
-  let (s1, _, _) := execPrim baseState p1 ⟨0⟩ [] (.preventNextDamage .controller (.const 3) .thisTurn)
+  let shieldSource : ObjId := ⟨0⟩
+  let (s1, _, _) := execPrim baseState p1 shieldSource [] (.preventNextDamage .controller (.const 3) .thisTurn)
   let (s2, es2, _) := execPrim s1 p0 ⟨0⟩ [] (.dealDamage .arcane .opposingHero (.const 5))
   -- 5 arcane - 3 shield = 2 damage -> p1 at 18 life, shield consumed!
   let (s3, es3, _) := execPrim s2 p0 ⟨0⟩ [] (.dealDamage .arcane .opposingHero (.const 2))
   s2.lifeOf p1 == 18 &&
-  es2 == [.damageDealt p1 .arcane 2] &&
+  es2 == [.arcaneDamagePrevented shieldSource 3, .damageDealt p1 .arcane 2] &&
   s2.activeReplacements.isEmpty &&
   s3.lifeOf p1 == 16 &&
   es3 == [.damageDealt p1 .arcane 2]
