@@ -524,6 +524,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .forbidDefendingSubtype _ | .forbidDefendingTypes _ | .forbidMatchingDefender _ | .onlyDefendAttackBasePowerAtMost _
   | .nonBlockDefenseLimit _
   | .requireEquipmentDefenseForBoosts | .requireEquipmentDefenseAfterBoost
+  | .requireCounterEquipmentDefenseByEquipped _
   | .forbidHandDefenseAtPowerAtMost _
   | .allowAnyHeroSpecialization
   | .onlyActionDefenders _ | .capDefenderBasePowerByChainLinks | .minimumDefenderCostByChainLinks

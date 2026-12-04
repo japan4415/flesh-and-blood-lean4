@@ -1014,22 +1014,56 @@ def outstandingEquipmentDefense (s : GameState) (link : ChainLink) (p : PlayerId
   required - link.defending.countP (fun id =>
     (s.zone .combatChain).contains id && !link.defendingFromHand.contains id && isControlledEquipment s p id)
 
+/-- Whether this object has a -1 Defense counter. -/
+def hasDefenseCounter (s : GameState) (id : ObjId) : Bool :=
+  (s.obj? id).any (fun obj => 0 < obj.counterCount .minusOneDefense)
+
+/-- Equipment with -1 Defense counters still required by the live attack. -/
+def outstandingCounterEquipmentDefense (s : GameState) (link : ChainLink) (p : PlayerId) : Nat :=
+  let abilities := (link.attack.map (activeAttackPrintedAbilities s)).getD [] ++ link.grantedAbilities
+  let required := abilities.foldl (fun required ability => match ability with
+    | .static_ none .self_ (.requireCounterEquipmentDefenseByEquipped filter) =>
+      max required (s.countMatchingEquippedCards link.attacker filter)
+    | _ => required) 0
+  required - link.defending.countP (fun id =>
+    (s.zone .combatChain).contains id && !link.defendingFromHand.contains id &&
+      isControlledEquipment s p id && hasDefenseCounter s id)
+
+/-- Ordinary equipment and equipment with -1 Defense counters can both be required. -/
+structure EquipmentDefenseNeed where
+  /-- Any eligible equipment can satisfy this many requirements. -/
+  ordinary : Nat
+  /-- This many defenders need at least one -1 Defense counter. -/
+  withCounter : Nat
+
+/-- Total individual requirements left to satisfy. -/
+def EquipmentDefenseNeed.total (need : EquipmentDefenseNeed) : Nat :=
+  need.ordinary + need.withCounter
+
+/-- A qualifying card can satisfy both requirements with one defense declaration. -/
+def EquipmentDefenseNeed.consume (need : EquipmentDefenseNeed) (hasCounter : Bool) : EquipmentDefenseNeed :=
+  ⟨need.ordinary - 1, need.withCounter - (if hasCounter then 1 else 0)⟩
+
 /-- Track the hypothetical declaration for the restrictions that inspect the link's defenders. -/
 def previewDefender (s : GameState) (link : ChainLink) (p : PlayerId) (id : ObjId) : ChainLink :=
   link.addDefender id (id ∈ s.zone (.player p .hand)) ((s.objectFace? id).any (·.hasType .action))
 
-/-- Count the most equipment that can still defend together without violating restrictions.
-Equipment is drawn from arena slots, and the search stops once the requirement is met. -/
+/-- Find the greatest number of individual requirements the remaining equipment can satisfy
+together without violating defense restrictions. -/
 def equipmentDefenseCapacity (s : GameState) (p : PlayerId) :
-    List ObjId → ChainLink → Nat → Nat
-  | [], _, _ | _, _, 0 => 0
-  | id :: rest, link, needed + 1 =>
-    if canDefendWith s link p id then
-      let picked := 1 + equipmentDefenseCapacity s p rest (previewDefender s link p id) needed
-      if picked = needed + 1 then picked
-      else max picked (equipmentDefenseCapacity s p rest link (needed + 1))
+    List ObjId → ChainLink → EquipmentDefenseNeed → Nat
+  | [], _, _ => 0
+  | id :: rest, link, need =>
+    if need.total = 0 then 0
     else
-      equipmentDefenseCapacity s p rest link (needed + 1)
+      let reduced := need.consume (hasDefenseCounter s id)
+      if reduced.total < need.total && canDefendWith s link p id then
+        let picked := need.total - reduced.total +
+          equipmentDefenseCapacity s p rest (previewDefender s link p id) reduced
+        if picked = need.total then picked
+        else max picked (equipmentDefenseCapacity s p rest link need)
+      else
+        equipmentDefenseCapacity s p rest link need
 
 /-- Keep declarations tied for the most equipment defenders still attainable. -/
 def bestDefenderChoices (scored : List (ObjId × Nat)) : List ObjId × Bool :=
@@ -1051,14 +1085,15 @@ defender may finish declaring defenders. An ordinary block is legal if it preser
 def defendingOptionsForLink (s : GameState) (link : ChainLink) (p : PlayerId) :
     List ObjId × Bool :=
   let legal := (defendCandidateIds s p).filter (canDefendWith s link p)
-  let needed := outstandingEquipmentDefense s link p
-  if needed = 0 then (legal, true)
+  let need : EquipmentDefenseNeed :=
+    ⟨outstandingEquipmentDefense s link p, outstandingCounterEquipmentDefense s link p⟩
+  if need.total = 0 then (legal, true)
   else
     let equipment := ((equipZoneIds s p ++ weaponSlotDefenders s p).filter (isControlledEquipment s p)).eraseDups
     let scored := legal.map fun id =>
-      let contributed := if equipment.contains id then 1 else 0
-      (id, contributed + equipmentDefenseCapacity s p (equipment.erase id)
-        (previewDefender s link p id) (needed - contributed))
+      let remaining := if equipment.contains id then need.consume (hasDefenseCounter s id) else need
+      (id, need.total - remaining.total +
+        equipmentDefenseCapacity s p (equipment.erase id) (previewDefender s link p id) remaining)
     bestDefenderChoices scored
 
 /-- Legal defender choices and permission to finish the active Defend Step. -/
@@ -1075,7 +1110,8 @@ theorem canDefendWith_of_mem_defendingOptions {s : GameState} {p : PlayerId} {id
   · simp at h
   · rename_i link hlink
     refine ⟨link, hlink, ?_⟩
-    by_cases needed : outstandingEquipmentDefense s link p = 0
+    by_cases needed : (EquipmentDefenseNeed.mk (outstandingEquipmentDefense s link p)
+        (outstandingCounterEquipmentDefense s link p)).total = 0
     · simp only [defendingOptionsForLink, ite_eq_left needed] at h
       exact (List.mem_filter.mp h).2
     · simp only [defendingOptionsForLink, ite_eq_right needed] at h
@@ -1090,7 +1126,8 @@ theorem defendingOptions_has_choice {s : GameState} {p : PlayerId}
   split at h
   · simp at h
   · rename_i link _
-    by_cases needed : outstandingEquipmentDefense s link p = 0
+    by_cases needed : (EquipmentDefenseNeed.mk (outstandingEquipmentDefense s link p)
+        (outstandingCounterEquipmentDefense s link p)).total = 0
     · simp [defendingOptionsForLink, needed] at h
     · simp only [defendingOptionsForLink, ite_eq_right needed] at h ⊢
       exact bestDefenderChoices_has_choice h

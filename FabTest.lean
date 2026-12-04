@@ -693,6 +693,7 @@ import FabTest.ConsumingBlasmophet
 import FabTest.CastBones
 import FabTest.FreshFromForge
 import FabTest.EvoCounterProtocols
+import FabTest.MeganeticProtocol
 
 /-!
 # FabTest

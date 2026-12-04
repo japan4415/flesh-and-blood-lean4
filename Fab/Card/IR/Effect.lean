@@ -2713,6 +2713,8 @@ inductive ContinuousMod where
   | requireEquipmentDefenseForBoosts
   /-- Require one equipment if the attacker controls a boosted card on the combat chain. -/
   | requireEquipmentDefenseAfterBoost
+  /-- Require equipment with -1 Defense counters up to the attacker's matching equipped count. -/
+  | requireCounterEquipmentDefenseByEquipped (filter : CardFilter)
   /-- Only attack or only non-attack action cards can defend this link. -/
   | onlyActionDefenders (attackCards : Bool)
   /-- An attack action card cannot defend with base power above the attacker's link count. -/
