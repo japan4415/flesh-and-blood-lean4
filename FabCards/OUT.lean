@@ -811,6 +811,11 @@ def OUT_226_Y : CardDef := { scoutThePeriphery OUT_226_Y_meta 2 with status := .
 /-- Scout the Periphery, blue. -/
 def OUT_227_B : CardDef := { scoutThePeriphery OUT_227_B_meta 1 with status := .full }
 
+/-- Amplifying Arrow replaces each positive power increase with one more power. -/
+def OUT_100_Y : CardDef :=
+  { WTR.draftCard OUT_100_Y_meta [.static_ none .self_ (.addToEachPowerGain 1)]
+    with status := .partial }
+
 /-- An aimed Barbed Undertow prohibits the chosen pitch color until the attacker's next turn. -/
 def OUT_101_R : CardDef :=
   let aimed := Condition.not_ (.sourceCounterLt .aim 1)
@@ -898,6 +903,16 @@ def beLikeWater (base : CardDef) : CardDef :=
     Effect.grant .self_ (.addNames [name]) .thisCombatChain
   WTR.draftCard base [.triggered .onHit false none none {
     body := .mayPayResources .controller 1 (.chooseOneL choices) }]
+
+/-- Back Heel Kick amplifies each gain when Twin Twisters precedes it. -/
+def backHeelKick (base : CardDef) : CardDef :=
+  { WTR.draftCard base [
+    .static_ (some (.prevChainLinkNamed "Twin Twisters")) .self_ (.addToEachPowerGain 1) ]
+    with status := .partial }
+
+def OUT_065_R : CardDef := { backHeelKick OUT_065_R_meta with status := .partial }
+def OUT_066_Y : CardDef := { backHeelKick OUT_066_Y_meta with status := .partial }
+def OUT_067_B : CardDef := { backHeelKick OUT_067_B_meta with status := .partial }
 
 /-- Be Like Water, red. -/
 def OUT_068_R : CardDef := { beLikeWater OUT_068_R_meta with status := .full }
@@ -1132,10 +1147,10 @@ def overrides : List CardDef := [OUT_000_Y, OUT_102_B, OUT_051_B, OUT_143_B, OUT
   OUT_053_Y,
   OUT_011,
   OUT_195_R, OUT_196_Y, OUT_197_B,
-  OUT_062_R, OUT_063_Y, OUT_064_B,
+  OUT_062_R, OUT_063_Y, OUT_064_B, OUT_065_R, OUT_066_Y, OUT_067_B,
   OUT_049, OUT_068_R, OUT_069_Y, OUT_070_B,
   OUT_052_R, OUT_050_Y,
-  OUT_005, OUT_007, OUT_009, OUT_101_R, OUT_106_Y,
+  OUT_005, OUT_007, OUT_009, OUT_100_Y, OUT_101_R, OUT_106_Y,
   OUT_091, OUT_092, OUT_103_B, OUT_104_B, OUT_107_Y, OUT_108_Y,
   OUT_184_R, OUT_188_R, OUT_192_R, OUT_193_Y, OUT_194_B, OUT_225_R, OUT_226_Y, OUT_227_B,
   OUT_093, OUT_094, OUT_095, OUT_096, OUT_097, OUT_098, OUT_099,

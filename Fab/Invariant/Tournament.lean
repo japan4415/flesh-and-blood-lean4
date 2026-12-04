@@ -1356,6 +1356,11 @@ private theorem advanceArcaneDamage_ttr (s : GameState) (p : PlayerId)
     ((advanceArcaneDamage s p effects damage stage rest attack).1.result = none → s.result = none) := by
   have hfinish := finishArcaneDamage_ttr s p effects damage rest attack
   cases stage with
+  | offerShatter _ =>
+    unfold advanceArcaneDamage
+    dsimp only
+    split <;> exact ⟨rfl, rfl, id⟩
+  | chooseShatter _ _ => exact ⟨rfl, rfl, id⟩
   | offer =>
     unfold advanceArcaneDamage
     dsimp only

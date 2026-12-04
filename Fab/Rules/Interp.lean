@@ -729,6 +729,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .activationUseOrdinal number =>
     (s.pending.findSome? (fun | .finishResolve id => some id | _ => none)).any fun id =>
       (s.layerMeta.get? id.n).any (fun info => info.activationUseOrdinal == some number)
+  | .controllerThreatenedWithLethalDamage => false
   | .weaponAttackAboveDoubleBase | .sourceAttackAboveDoubleBase | .controlsAttackAtPower _ => false
   | .sourceDefending => s.isSourceDefending src
   | .sourceTapped => (s.obj? src).any (·.tapped)
@@ -1542,21 +1543,6 @@ theorem concealCards_ttr (ids : List ObjId) (s : GameState) :
     unfold updateSingleObject at h ⊢
     cases lookup : s.objects[id.n]? <;> simp only [lookup] at h ⊢ <;> exact h
 
-/-- Helper: `moveObj` preserves `turn`, `tournament`, and `result`. -/
-theorem moveObj_ttr_core {s s' : GameState} {id id' : ObjId} {dst : Zone} {pos : Pos}
-    {fd : Bool} (h : moveObj s id dst pos fd = some (s', id')) :
-    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
-  unfold moveObj at h
-  split at h
-  · dsimp only at h
-    split at h
-    · cases h
-    · split at h <;>
-      · simp only [Option.some.injEq, Prod.mk.injEq] at h
-        obtain ⟨rfl, rfl⟩ := h
-        exact ⟨rfl, rfl, rfl⟩
-  · cases h
-
 /-- Helper: `pitchOne` preserves `turn`, `tournament`, and `result`. -/
 theorem pitchOne_ttr {s s1 : GameState} {p : PlayerId} {id id1 : ObjId} {es : List Event}
     {origin : ZoneKind} (h : pitchOne s p id origin = some (s1, id1, es)) :
@@ -1582,8 +1568,10 @@ theorem pitchOne_ttr {s s1 : GameState} {p : PlayerId} {id id1 : ObjId} {es : Li
             rw [hm] at h; dsimp only at h
             simp only [Option.some.injEq, Prod.mk.injEq] at h
             obtain ⟨rfl, -, -⟩ := h
-            have hm' := moveObj_ttr_core hm
-            exact ⟨hm'.1, hm'.2.1, hm'.2.2⟩
+            let replacement := oneResourcePitchSource? s p (pitchYield s p id face.pitchAsset v).1
+            obtain ⟨ht, htn, hr⟩ := moveObj_ttr_core hm
+            obtain ⟨_, paidTurn, paidTournament, paidResult⟩ := payPitchReplacement_fields sm replacement
+            exact ⟨paidTurn.trans ht, paidTournament.trans htn, paidResult.trans hr⟩
   · cases h
 
 /-- Helper: `checkHeroDefeat` preserves `config` and `playRollback`. -/
@@ -2162,42 +2150,6 @@ def playerDestructionHistory (before after : GameState) (events : List Event)
     events.filterMap fun event => (destroyedArenaCard? before event).map (fun (_, face) => (player, face))) ++
     after.destroyedCardsByPlayerThisTurn
 
-/-- Check whether the physical card belongs to Smash Palace's shared event deck. -/
-def isPalaceEvent (s : GameState) (id : ObjId) : Bool :=
-  s.config.smashPalace && (s.cardDefOf? id).any (·.front.hasType .event)
-
-/-- Destroyed shared events return face down to the bottom of the event deck. -/
-def destroyedCardPlacement (s : GameState) (id : ObjId) (owner : PlayerId) : Zone × Pos × Bool :=
-  if isPalaceEvent s id then (.eventDeck, .bottom, true) else (.player owner .graveyard, .top, false)
-
-/-- Destroy one object and report the event if the destruction occurred (CR 8.5.4). -/
-def destroyObject (s : GameState) (id : ObjId) : GameState × List Event :=
-  match s.locate id, s.obj? id with
-  | some srcZ, some o =>
-    if !o.kind.isCard then (removeNonPhysObj s id, [.destroyed id])
-    else
-      let placement := destroyedCardPlacement s id o.owner
-      let destination := placement.1
-      match moveRuleObj s id destination placement.2.1 placement.2.2 with
-      | some (moved, newId) =>
-        let arrived := moved.locate newId == some destination
-        let revealed := match srcZ with
-          | .player _ .banished =>
-            if o.faceDown && arrived && !placement.2.2 then replacementPublicEvent s id srcZ else []
-          | _ => []
-        let events := revealed ++ ruleMoveEvents s id newId srcZ destination
-        (moved, events ++ (if arrived then [.destroyed id] else []))
-      | none => (s, [])
-  | _, _ => (s, [])
-
-/-- Destroy a list of objects and retain their movement and destruction events. -/
-def destroyManyObjs (s : GameState) : List ObjId → GameState × List Event
-  | [] => (s, [])
-  | id :: rest =>
-    let (s1, es1) := destroyObject s id
-    let (s2, es2) := destroyManyObjs s1 rest
-    (s2, es1 ++ es2)
-
 /-- The represented object that Phantasm must destroy for this attack. -/
 def phantasmDestructionSource (s : GameState) (attack : ObjId) : ObjId :=
   match (s.obj? attack).map Object.kind with
@@ -2266,78 +2218,6 @@ def equipmentItemOrWeaponChoices (s : GameState) : List ObjId :=
     (s.obj? id).any (fun object => !object.faceDown && object.kind.cardId?.isSome) &&
       (s.characteristics id).any fun c =>
         c.types.contains .equipment || c.types.contains .weapon || c.subtypes.contains .item
-
-/-- `destroyManyObjs` preserves `WF`, `OwnerOk`, `physIds` (I1), `config`, and `playRollback`. -/
-theorem destroyManyObjs_inv :
-    ∀ (ids : List ObjId) {s : GameState}, s.WF → s.OwnerOk →
-      (destroyManyObjs s ids).1.WF ∧
-      (destroyManyObjs s ids).1.OwnerOk ∧
-      (destroyManyObjs s ids).1.physIds.Perm s.physIds ∧
-      (destroyManyObjs s ids).1.config = s.config ∧
-      (destroyManyObjs s ids).1.playRollback = s.playRollback
-  | [], _, hwf, hok => ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | id :: rest, s, hwf, hok => by
-    unfold destroyManyObjs
-    have h1 : let p1 := destroyObject s id
-        p1.1.WF ∧ p1.1.OwnerOk ∧ p1.1.physIds.Perm s.physIds ∧
-        p1.1.config = s.config ∧ p1.1.playRollback = s.playRollback := by
-      unfold destroyObject
-      cases s.locate id with
-      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-      | some srcZ =>
-        cases s.obj? id with
-        | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-        | some o =>
-          dsimp only
-          split
-          · have hm := removeNonPhysObj_meta s id
-            exact ⟨removeNonPhysObj_wf hwf id, removeNonPhysObj_ownerOk hok id,
-                   removeNonPhysObj_physIds hwf id, hm.1, hm.2⟩
-          · let placement := destroyedCardPlacement s id o.owner
-            cases hm : moveRuleObj s id placement.1 placement.2.1 placement.2.2 with
-            | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-            | some _ =>
-              have hmeta := moveObj_config_rollback hm
-              exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm,
-                     moveObj_physIds hwf hm, hmeta.1, hmeta.2⟩
-    obtain ⟨hwf1, hok1, hp1, hc1, hr1⟩ := h1
-    obtain ⟨hwf2, hok2, hp2, hc2, hr2⟩ := destroyManyObjs_inv rest hwf1 hok1
-    exact ⟨hwf2, hok2, hp2.trans hp1, hc2.trans hc1, hr2.trans hr1⟩
-
-/-- `destroyManyObjs` preserves `turn`, `tournament`, and `result`. -/
-theorem destroyManyObjs_ttr :
-    ∀ (ids : List ObjId) (s : GameState),
-      (destroyManyObjs s ids).1.turn = s.turn ∧
-      (destroyManyObjs s ids).1.tournament = s.tournament ∧
-      (destroyManyObjs s ids).1.result = s.result
-  | [], _ => ⟨rfl, rfl, rfl⟩
-  | id :: rest, s => by
-    unfold destroyManyObjs
-    let p1 := destroyObject s id
-    have h1 : p1.1.turn = s.turn ∧ p1.1.tournament = s.tournament ∧ p1.1.result = s.result := by
-      dsimp only [p1]
-      unfold destroyObject
-      cases s.locate id with
-      | none => exact ⟨rfl, rfl, rfl⟩
-      | some _ =>
-        cases s.obj? id with
-        | none => exact ⟨rfl, rfl, rfl⟩
-        | some o =>
-          dsimp only
-          split
-          · unfold removeNonPhysObj
-            cases s.locate id with
-            | none => exact ⟨rfl, rfl, rfl⟩
-            | some _ =>
-              cases s.obj? id with
-              | none => exact ⟨rfl, rfl, rfl⟩
-              | some _ => dsimp only; split <;> exact ⟨rfl, rfl, rfl⟩
-          · let placement := destroyedCardPlacement s id o.owner
-            cases hm : moveRuleObj s id placement.1 placement.2.1 placement.2.2 with
-            | none => exact ⟨rfl, rfl, rfl⟩
-            | some _ => exact moveObj_ttr_core hm
-    have h2 := destroyManyObjs_ttr rest p1.1
-    exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.trans h1.2.2⟩
 
 /-- Destruction by Phantasm preserves the same board invariants as an ordinary destruction. -/
 theorem destroyByPhantasm_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (id : ObjId) :
@@ -3566,6 +3446,24 @@ def damagePreventionEffects (s : GameState) (p : PlayerId) (kind : DamageKind)
   let resist := resistEffects s p source nextAfterQuell
   replacements ++ barriers ++ spellvoid ++ quell ++ resist
 
+/-- Find the exact weapon underlying a physical damage event or attack proxy. -/
+def physicalDamageWeapon? (s : GameState) (origin : Option (PlayerId × ObjId)) : Option ObjId := do
+  let (_, source) ← origin
+  match (s.obj? source).map Object.kind with
+  | some (.attackProxy weapon _) =>
+    if (s.characteristics weapon).any (·.types.contains .weapon) then some weapon else none
+  | _ => if (s.characteristics source).any (·.types.contains .weapon) then some source else none
+
+/-- Replacement choices controlled by the sources of the weapon's current shatter effects. -/
+def weaponDamageReplacements (s : GameState) (origin : Option (PlayerId × ObjId)) : List (Nat × PlayerId) :=
+  match physicalDamageWeapon? s origin with
+  | none => []
+  | some weapon =>
+    (s.activeEffects.filterMap fun effect =>
+      if effect.target == .weaponAttacks weapon && effect.op == .weaponDamageMayShatter && !effect.waitsForNextTurn then
+        some (effect.id, effect.controller)
+      else none)
+
 /-- Open a prevention choice when Arcane Barrier is available or fixed prevention competes
 with another eligible effect (CR 6.4.10, 6.5.1). -/
 def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (amount : Nat)
@@ -3602,7 +3500,10 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
     let barriers := effects.any fun effect => match effect.action with
       | .arcaneBarrierPrevent _ | .variableArcaneBarrierPrevent => true
       | _ => false
-    if batch.isSome || barriers || needsChoice || (preventionDependsOnOrder && candidates.length > 1) then
+    let replacements := if kind == .physical then weaponDamageReplacements s origin else []
+    if !replacements.isEmpty then
+      some (.arcaneDamage p effects damage (.offerShatter replacements) attack)
+    else if batch.isSome || barriers || needsChoice || (preventionDependsOnOrder && candidates.length > 1) then
       some (.arcaneDamage p effects damage .offer attack)
     else none
 
@@ -5447,7 +5348,8 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
   | none => (info, s.activeEffects)
   | some (face, isProxy) =>
     let isWeapon := isProxy && face.hasType .weapon
-    let powerDelta := permittedPowerDelta (cardPowerGainForbidden s layerId)
+    let powerDelta (amount : Int) :=
+      s.printedPowerGainAdjustment layerId (permittedPowerDelta (cardPowerGainForbidden s layerId) amount)
     s.activeEffects.foldr (fun effect (layer, rest) =>
       let affected := match effect.target, effect.op with
         | .nextAttackBy player, _ => player
@@ -9645,7 +9547,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           if (anyAttack || player == controller) && !effect.waitsForNextTurn then
             let applies := effect.isOwnOrReaction attack
             let forbidden := attackPowerGainForbidden s link || (applies && attackOwnOrReactionPowerForbidden s link)
-            let added := if forbidden then 0 else amount
+            let added := (s.printedPowerGainAdjustment attack (permittedPowerDelta forbidden amount)).toNat
             (bonus + added, own + if applies then added else 0, keyword.toList ++ keywords, effects)
           else (bonus, own, keywords, effect :: effects)
         | _, _ => (bonus, own, keywords, effect :: effects)) (0, 0, [], [])
@@ -15537,8 +15439,8 @@ def modifyPendingAction (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let bindsAttack := dur == .thisChainLink || (dur == .thisTurn && !scope.isSelf)
     match isAttack, bindsAttack, dur, mod with
     | true, true, _, .addPower d =>
-      let delta := permittedPowerDelta (cardPowerGainForbidden s target)
-        (evalNumExpr s ctrl env d (some src))
+      let delta := s.printedPowerGainAdjustment target (permittedPowerDelta (cardPowerGainForbidden s target)
+        (evalNumExpr s ctrl env d (some src)))
       some (target, info.addAttackPower delta (src == target || attackReactionEffectSource s src))
     | true, true, _, .grantKeyword kw =>
       if kw == .goAgain && !layerCanGainGoAgain s target info.controller then some (target, info)
@@ -15682,7 +15584,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | _ => false
       if !targetSlotOk then link else match mod with
       | .addPower d =>
-        let delta := permittedPowerDelta (attackPowerGainForbidden s link) (evalNumExpr s ctrl env d (some src))
+        let allowed := permittedPowerDelta (attackPowerGainForbidden s link) (evalNumExpr s ctrl env d (some src))
+        let delta := (link.attack.map (s.printedPowerGainAdjustment · allowed)).getD allowed
         let restricted := link.attack == some src || attackReactionEffectSource s src
         { link with
           powerBonus := link.powerBonus + delta
@@ -15890,6 +15793,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .forbidAttackingEffectController => some .forbidAttackingEffectController
       | .mustBeAttackTarget => some (.grantAttackAbility (.static_ none .self_ .mustBeAttackTarget))
       | .replaceNextOpposingGoldDraw => some .replaceNextOpposingGoldDraw
+      | .weaponDamageMayShatter =>
+        if scope == .targetedWeaponAttacks then some .weaponDamageMayShatter else none
       | .forbidDamagePrevention =>
         if scope == .targetedWeaponAttacks then
           some (.grantAttackAbility (.static_ none .self_ .forbidDamagePrevention))
@@ -16157,6 +16062,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
             if (s.characteristics source).any (fun live => live.types.contains .weapon || live.subtypes.contains .ally)
             then .obj source else .objects []
           | _ => .objects []
+        | .obj (.declared id), .allowSecondWeaponAttack => .obj id
         | .paidAttack id, .allowSecondWeaponAttack =>
           match (s.obj? id).map Object.kind with
           | some (ObjectKind.attackProxy weapon _) => .obj weapon
@@ -16241,6 +16147,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .obj (.slot 0), _ => (weaponTarget.map EffectTarget.obj).getD (.objects [])
         | .sourceWeaponAttacks, _ => .weaponAttacks src
         | .targetedWeaponAttacks, _ => (weaponTarget.map EffectTarget.weaponAttacks).getD (.objects [])
+        | .attacksWithWeapon weapon, _ =>
+          ((evalObjRef src weapon).map EffectTarget.weaponAttacks).getD (.objects [])
         | .nextTargetedWeaponAttack, .subCostRes _ | .nextTargetedWeaponAttack, .addCostRes _
         | .nextTargetedWeaponAttack, .grantKeyword _ =>
           (weaponTarget.map EffectTarget.nextWeaponAttack).getD (.objects [])

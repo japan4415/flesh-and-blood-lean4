@@ -191,6 +191,12 @@ structure LayerInfo where
   firstWateryGravePlay : Bool := false
   /-- Chosen modal index when the card has play-time `ModeSpec`s (CR 5.1.2a). -/
   modeIdx : Option Nat := none
+  /-- Number of additional objects declared for the card's selected modes. -/
+  countedModeCount : Option Nat := none
+  /-- Modes in declaration order, with repetitions if allowed. -/
+  countedModeIndices : List Nat := []
+  /-- Corresponding declared target for each mode, in the same order. -/
+  countedModeTargets : List ObjId := []
   /-- The right side of this melded layer has resolved and the layer is waiting to resolve again. -/
   meldRightResolved : Bool := false
   /-- Hero declared as a target before paying for a card-layer (CR 5.1.4a). -/
@@ -315,6 +321,8 @@ structure LayerInfo where
   attackGoAgainForbidden : Bool := false
   /-- Triggered abilities granted to an attack before it enters the combat chain. -/
   attackAbilities : List Ability := []
+  /-- Base faces of chain cards captured by the play or defend event. -/
+  replicatedChainFaces : List CardFace := []
   /-- Conditional power modifiers and whether they come from a restricted source. -/
   attackPowerAbilities : List (Ability × Bool) := []
   /-- Optional explicit effect body for triggered/activated ability layers (CR 6.6). -/
@@ -1352,8 +1360,25 @@ def controlledEquipmentWithName (s : GameState) (controller : PlayerId) (words :
     let named := if face.name == live.name then face else { face with name := live.name, splitNames := [] }
     named.containsNameWords words
 
-/-- Evaluate an intrinsic property definition using public board state (CR 5.4.5). -/
-def propertyStaticValue (s : GameState) (controller : PlayerId) (source : ObjId) : PropertyValue → Int
+/-- Face-up chain cards matching their live public characteristics before recursive values. -/
+def matchingChainBaseFaces (s : GameState) (source : ObjId) (filter : CardFilter) :
+    List (ObjId × Object × CardFace) :=
+  (s.zone .combatChain).filterMap fun id => do
+    let object ← s.obj? id
+    if id == source || object.faceDown || !object.kind.isCard then none else
+    let base ← s.copiableObjectFace? id
+    let card := evalCharacteristics s.activeEffects object base id
+    let current := { base with
+      types := card.types
+      subtypes := card.subtypes
+      supertypes := card.supertypes
+      name := card.name
+      color := card.color
+      keywords := card.keywords }
+    if cardFaceMatches filter current then some (id, object, base) else none
+
+/-- Evaluate an intrinsic property definition independent of the recursive maximum. -/
+def ordinaryPropertyStaticValue (s : GameState) (controller : PlayerId) (source : ObjId) : PropertyValue → Int
   | .boostCountPlus base => Int.ofNat (base + s.boostsOnChain.count controller)
   | .distinctPitchCostsTimes factor =>
     let costs := (s.zone (.player controller .pitch)).filterMap fun id =>
@@ -1371,6 +1396,7 @@ def propertyStaticValue (s : GameState) (controller : PlayerId) (source : ObjId)
     Int.ofNat (s.controlledEquipmentWithName controller words)
   | .highestControlledWeaponBasePower =>
     ((s.controlledArenaFaces controller .weapon).filterMap (·.2.basePower)).max?.getD 0
+  | .maximumMatchingChainBaseStat _ _ => 0
   | .ifBanishedSixPowerThisTurn present absent =>
     if s.banishedSixPowerThisTurn.contains controller then present else absent
   | .ifControlsNamedArenaObject names present absent =>
@@ -1394,6 +1420,23 @@ def propertyStaticValue (s : GameState) (controller : PlayerId) (source : ObjId)
     let count := ((paying.or onChain).getD []).countP (cardFaceMatches filter)
     if count == 0 then 0 else tiers[(min count tiers.length) - 1]?.getD 0
 
+/-- Evaluate an intrinsic property definition using public board state (CR 5.4.5). -/
+def propertyStaticValue (s : GameState) (controller : PlayerId) (source : ObjId) : PropertyValue → Int
+  | .maximumMatchingChainBaseStat filter property =>
+    ((s.matchingChainBaseFaces source filter).filterMap fun (id, object, face) =>
+      let printed := if property == .power then face.power else face.defense
+      let intrinsic := face.abilities.findSome? fun ability => match ability, property with
+        | .static_ none .self_ (.definePower (.maximumMatchingChainBaseStat _ _)), _
+        | .static_ none .self_ (.defineDefense (.maximumMatchingChainBaseStat _ _)), _ => none
+        | .static_ none .self_ (.definePower expression), .power
+        | .static_ none .self_ (.defineDefense expression), .defense => some expression
+        | _, _ => none
+      let base := (intrinsic.map (s.ordinaryPropertyStaticValue object.controller id)).or printed
+      let set := if property == .power then { face with power := base } else { face with defense := base }
+      let live := evalCharacteristics s.activeEffects object set id
+      if property == .power then live.basePower else live.baseDefense).max?.getD 0
+  | value => s.ordinaryPropertyStaticValue controller source value
+
 /-- Whether the active action phase currently restricts this player's actions (CR 4.3). -/
 def hasActionPhaseEffect (s : GameState) (p : PlayerId) (op : EffectOp) : Bool :=
   s.phase == .actionPhase && s.active == some p &&
@@ -1415,11 +1458,18 @@ def propertyStaticFace (s : GameState) (object : Object) (face : CardFace) (id :
       power := (power.map (s.propertyStaticValue controller id)).or face.power
       defense := (defense.map (s.propertyStaticValue controller id)).or face.defense }
 
+/-- Read the base abilities gained by this exact stack or combat-chain object. -/
+def gainedChainAbilities (s : GameState) (id : ObjId) (face : CardFace) : CardFace :=
+  let gains := ((s.layerMeta.get? id.n).map (·.replicatedChainFaces)).getD []
+  { face with
+    abilities := face.abilities ++ gains.flatMap (·.abilities)
+    keywords := face.keywords ++ gains.flatMap (·.keywords) }
+
 /-- Look up the current rules-visible face, including intrinsic power and defense. -/
 def objectFace? (s : GameState) (id : ObjId) : Option CardFace := do
   let object ← s.obj? id
   let face ← s.copiableObjectFace? id
-  let face := s.propertyStaticFace object ((object.animatedAllyFace? s.turn).getD face) id
+  let face := s.gainedChainAbilities id (s.propertyStaticFace object ((object.animatedAllyFace? s.turn).getD face) id)
   return s.withDeclaredPlayColors id <| s.withOwnedHeroClasses id
     (s.withPublicFaceUpTalents id (s.withModularSubtype id (s.withOwnedBasePropertyLoss object face)))
 
@@ -3185,6 +3235,26 @@ def defendingDefenseRestrictions (s : GameState) (defender : ObjId) : List Conti
       id := 0, source := attack, target := .obj defender, controller := link.attacker
       op := .cantGainDefense, timestamp := object.timestamp }
 
+/-- Find the attack that precedes this card's attack, or the current attack for a card outside the chain. -/
+def precedingPowerGainLink? (s : GameState) (id : ObjId) : Option ChainLink := do
+  let chain ← s.combat
+  if chain.links.any (·.attack == some id) then chain.prevLinkOf? id else chain.activeLink?
+
+/-- Read a preceding attack's live name, with captured names if the attack has left the chain. -/
+def precedingPowerGainAttackNamed (s : GameState) (id : ObjId) (name : String) : Bool :=
+  (s.precedingPowerGainLink? id).any fun link =>
+    let source := link.attackSource.or link.attack
+    if source.any (s.zone .combatChain).contains then source.any (fun attack => s.liveAttackNameMatches attack name)
+    else (if link.attackLki.names.isEmpty then [link.attackLki.name] else link.attackLki.names).contains name
+
+/-- Printed effects of a face-up card that replace its individual power gains. -/
+def printedPowerGainBonus (s : GameState) (id : ObjId) (face : CardFace) : Nat :=
+  face.abilities.foldl (fun total ability => match ability with
+    | .static_ none .self_ (.addToEachPowerGain amount) => total + amount
+    | .static_ (some (.prevChainLinkNamed name)) .self_ (.addToEachPowerGain amount) =>
+      if s.precedingPowerGainAttackNamed id name then total + amount else total
+    | _ => total) 0
+
 /-- Derive an object's characteristics before applying restrictions on its current attack. -/
 def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId)
     (proxyEffects : List ContinuousEffect := []) : Option DerivedChars :=
@@ -3197,6 +3267,7 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId)
     let face := (o.animatedAllyFace? s.turn).getD (copied.getD face)
     let face := s.withPublicFaceUpTalents id
       (s.withModularSubtype id (s.withOwnedBasePropertyLoss o (s.propertyStaticFace o face id)))
+    let face := s.gainedChainAbilities id face
     let face := { face with keywords := face.keywords ++ s.materialKeywords o }
     let classes := (s.ownedCardHeroClassGrants o).map fun (effect, supertypes) =>
       { effect with target := .obj id, op := .addSupertypes supertypes }
@@ -3242,7 +3313,8 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId)
       effects ++ projected.zipIdx.map fun (effect, i) => { effect with id := nextId + i }
     let name (_ : Unit) := (evalCharacteristics effects o face id).name
     let materials := s.physicalMaterialEffects id o name
-    let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects ++ materials) o face id
+    let bonus := if s.hasPublicFace id then s.printedPowerGainBonus id face else 0
+    let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects ++ materials) o face id bonus
     let chars := if o.kind.cardId?.isSome && !chars.types.contains .equipment &&
         s.suppressesOwnedNonEquipmentAbilities o.owner then { chars with abilitiesLost := true, keywords := [] }
       else chars
@@ -3296,6 +3368,11 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
     chars.map fun live =>
       { live with keywords := live.keywords.filter (!s.attackKeywordDenied live.controller ·) }
   else chars
+
+/-- Apply a card's printed adjustment after one eligible power-gain effect. -/
+def printedPowerGainAdjustment (s : GameState) (target : ObjId) (delta : Int) : Int :=
+  if delta ≤ 0 then delta else
+    ((s.characteristics target).map (·.adjustPowerGain delta)).getD delta
 
 /-- Check current attacks, excluding earlier attacks whose cards have left the chain. -/
 def controlsAttackWithSupertype (s : GameState) (player : PlayerId) (supertype : Supertype) : Bool :=

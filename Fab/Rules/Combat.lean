@@ -35,10 +35,10 @@ def weaponStaticModifiers (s : GameState) (source : ObjId) (chars : DerivedChars
       | _ => none
 
 /-- Sum bonuses which apply only after other power modifiers put the source above base. -/
-def aboveBasePowerBonus (modifiers : List ContinuousMod) : Int :=
+def aboveBasePowerBonus (modifiers : List ContinuousMod) (adjust : Int → Int := id) : Int :=
   modifiers.foldl (fun total modifier =>
     match modifier with
-    | .addPowerAboveBase amount => total + amount
+    | .addPowerAboveBase amount => total + adjust amount
     | _ => total) 0
 
 /-- Apply the active weapon's self-scoped static power to its live characteristics (CR 1.4.3a). -/
@@ -56,11 +56,11 @@ def weaponStaticPower (s : GameState) (source : ObjId) (chars : DerivedChars) (p
     else ordinary
 
 /-- Power added by thresholds the object already satisfies before this bonus. -/
-def thresholdPowerBonus (abilities : List Ability) (power : Int) : Int :=
+def thresholdPowerBonus (abilities : List Ability) (power : Int) (adjust : Int → Int := id) : Int :=
   abilities.foldl (fun total ability =>
     match ability with
     | .static_ none .self_ (.addPowerAtThreshold minimum amount) =>
-      if Int.ofNat minimum ≤ power then total + amount else total
+      if Int.ofNat minimum ≤ power then total + adjust amount else total
     | _ => total) 0
 
 /-- Derive a proxy's physical source properties with base changes to the proxy alone. -/
@@ -91,13 +91,14 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
         return power
       let link := s.combat.bind fun chain => chain.links.find? (·.attack == some id)
       if link.isNone then
-        let bonus := thresholdPowerBonus (((s.objectFace? id).map (·.abilities)).getD []) power
-        return power + permittedPowerDelta (chars.powerGainForbidden || chars.ownOrReactionPowerForbidden) bonus
+        let adjust := chars.adjustPowerGain ∘ permittedPowerDelta (chars.powerGainForbidden || chars.ownOrReactionPowerForbidden)
+        let bonus := thresholdPowerBonus (((s.objectFace? id).map (·.abilities)).getD []) power adjust
+        return power + bonus
       else
       match link, s.objectFace? id with
       | some attack, some face =>
         let defenders := nonEquipmentDefenderCount s attack
-        let adjust := permittedPowerDelta (chars.powerGainForbidden || chars.ownOrReactionPowerForbidden)
+        let adjust := chars.adjustPowerGain ∘ permittedPowerDelta (chars.powerGainForbidden || chars.ownOrReactionPowerForbidden)
         let bonus := face.abilities.foldl (fun total ability =>
           match ability with
           | .static_ none scope (.addPowerPerNonEquipmentDefender delta) =>
@@ -180,9 +181,14 @@ def linkWeaponAttackModifiers (s : GameState) (link : ChainLink) : List EffectOp
       | _ => some effect.op
     | _ => none
 
+/-- Apply one live power modifier to an attack after deciding its gain restrictions. -/
+def linkPowerAdjustment (s : GameState) (link : ChainLink) (forbidden : Bool) (delta : Int) : Int :=
+  let allowed := permittedPowerDelta forbidden delta
+  (link.attack.map (s.printedPowerGainAdjustment · allowed)).getD allowed
+
 /-- Live power modifiers from heroes or their installed permanents (CR 6.2.3). -/
 def heroAttackPower (s : GameState) (link : ChainLink) : Int :=
-  let adjust := permittedPowerDelta (attackPowerGainForbidden s link)
+  let adjust := linkPowerAdjustment s link (attackPowerGainForbidden s link)
   let attacker := ((link.attackSource.or link.attack).bind s.characteristics).map (·.controller) |>.getD link.attacker
   let sources := (allPlayers s.playerCount).flatMap fun player =>
     s.zone (.player player .hero) ++ s.zone (.player player .permanent)
@@ -223,7 +229,7 @@ def attackOriginPower (s : GameState) (link : ChainLink) : Int :=
         | _ => none
       if !modifiers.isEmpty && (s.obj? id).any (fun obj => !obj.faceDown) &&
           (s.characteristics id).any (fun chars => chars.controller == link.attacker && !chars.abilitiesLost) then
-        let adjust := permittedPowerDelta (allForbidden ||
+        let adjust := linkPowerAdjustment s link (allForbidden ||
           (ownOrReactionForbidden && (link.attack == some id || attackReactionEffectSource s id)))
         modifiers.foldl (fun power (condition, amount) =>
           if condition.all (evalCondition s link.attacker id false) then
@@ -319,7 +325,7 @@ def piercingPower (s : GameState) (link : ChainLink) : Int :=
       | _ => none
     (keywords ++ link.grantedKeywords ++ granted ++ liveAttackGrantedKeywords s link).foldl (fun total keyword =>
       match keyword with
-      | .piercing amount => total + Int.ofNat amount
+      | .piercing amount => total + linkPowerAdjustment s link false amount
       | _ => total) 0
   else 0
 
@@ -571,11 +577,11 @@ def linkConditionalPowerBonuses (s : GameState) (link : ChainLink) (powerGrantsG
         match effect.target, effect.op with
         | .liveAttacks filter only, .addPowerWithKeyword keyword amount =>
           if liveAttackEffectApplies s link effect filter only && qualifies keyword then
-            total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && effect.isOwnOrReaction source)) amount
+            total + linkPowerAdjustment s link (allForbidden || (ownOrReactionForbidden && effect.isOwnOrReaction source)) amount
           else total
         | _, _ => total) 0
       (abilities ++ linkActiveGrantedPowerAbilities s link).foldl (fun total (ability, ownOrReaction) =>
-        let adjust := permittedPowerDelta (allForbidden || (ownOrReactionForbidden && ownOrReaction))
+        let adjust := linkPowerAdjustment s link (allForbidden || (ownOrReactionForbidden && ownOrReaction))
         match ability with
         | .static_ none .self_ (.addPowerWithKeyword keyword amount) =>
           if qualifies keyword then total + adjust amount else total
@@ -633,7 +639,7 @@ def linkPowerBelowChainCount (s : GameState) (link : ChainLink) : Int :=
       abilities.foldl (fun sum (supertype, amount) =>
         if s.linkHasSupertype link supertype &&
             base.any (fun power => power < Int.ofNat (s.controlledChainLinkCount attack.controller supertype)) then
-          sum + permittedPowerDelta (attackPowerGainForbidden s link ||
+          sum + linkPowerAdjustment s link (attackPowerGainForbidden s link ||
             (link.attack == some source && attackOwnOrReactionPowerForbidden s link)) amount
         else sum) total) 0
 
@@ -648,7 +654,7 @@ def linkGrantedInfectedPower (s : GameState) (link : ChainLink) : Int :=
     abilities.foldl (fun total (ability, ownOrReaction) =>
       match ability with
       | .static_ (some .activeDefenderInfected) .self_ (.addPower (.const amount)) =>
-        total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && ownOrReaction)) amount
+        total + linkPowerAdjustment s link (allForbidden || (ownOrReactionForbidden && ownOrReaction)) amount
       | _ => total) 0
 
 /-- Continuous power modifiers evaluated while this attack is on the chain. -/
@@ -661,7 +667,7 @@ def linkContinuousPower (s : GameState) (link : ChainLink) : Int :=
       | .attacksTargetingHero player, .addPower amount =>
         if !effect.waitsForNextTurn && link.attackedHeroes.contains player &&
             link.attack.any (s.zone .combatChain).contains then
-          total + permittedPowerDelta allForbidden amount
+          total + linkPowerAdjustment s link allForbidden amount
         else total
       | .attacksByPlayerTargetingHero attacker target, .addPower amount =>
         if !effect.waitsForNextTurn && !link.isPalaceEventAttack && link.attackedHeroes.contains target &&
@@ -671,34 +677,34 @@ def linkContinuousPower (s : GameState) (link : ChainLink) : Int :=
       | .opposingAttacks player, .addPower amount =>
         if !effect.waitsForNextTurn && liveAttackController s link != player &&
             link.attack.any (s.zone .combatChain).contains then
-          total + permittedPowerDelta allForbidden amount
+          total + linkPowerAdjustment s link allForbidden amount
         else total
       | .chainAttacks, .addPower amount =>
         if effect.duration == .thisCombatChain && link.attack.any (s.zone .combatChain).contains then
           let ownOrReaction := link.attack.any effect.isOwnOrReaction
-          total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && ownOrReaction)) amount
+          total + linkPowerAdjustment s link (allForbidden || (ownOrReactionForbidden && ownOrReaction)) amount
         else total
       | .attackSubtypeOrdinal ordinal subtypes, .addPower amount =>
         if attackSubtypeOrdinalApplies s link effect ordinal subtypes then
-          total + permittedPowerDelta allForbidden amount
+          total + linkPowerAdjustment s link allForbidden amount
         else total
       | .liveAttacks filter only, .addPower amount =>
         if liveAttackEffectApplies s link effect filter only then
-          total + permittedPowerDelta allForbidden amount
+          total + linkPowerAdjustment s link allForbidden amount
         else total
       | .playTrackedCard id, .addPowerAgainstHeroTalent talent amount =>
         if link.targetsHero && link.attack == some id && s.heroHasTalent link.defender talent then
-          total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && effect.isOwnOrReaction id)) amount
+          total + linkPowerAdjustment s link (allForbidden || (ownOrReactionForbidden && effect.isOwnOrReaction id)) amount
         else total
       | .player player, .addPowerAgainstHeroTalent talent amount =>
         if link.targetsHero && player == link.attacker && !effect.waitsForNextTurn && s.heroHasTalent link.defender talent then
           let ownOrReaction := link.attack.any effect.isOwnOrReaction
-          total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && ownOrReaction)) amount
+          total + linkPowerAdjustment s link (allForbidden || (ownOrReactionForbidden && ownOrReaction)) amount
         else total
       | .player player, .addPowerAgainstMarkedHero amount =>
         if link.targetsHero && player == link.attacker && !effect.waitsForNextTurn && isPlayerMarked s link.defender then
           let ownOrReaction := link.attack.any effect.isOwnOrReaction
-          total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && ownOrReaction)) amount
+          total + linkPowerAdjustment s link (allForbidden || (ownOrReactionForbidden && ownOrReaction)) amount
         else total
       | _, _ => total) (linkPowerBelowChainCount s link)
 
@@ -724,17 +730,17 @@ def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGo
   let suppressed := if allForbidden then Int.ofNat (max link.powerGains link.powerBonus.toNat)
     else if ownOrReactionForbidden then Int.ofNat link.ownOrReactionPowerGains else 0
   let conditionalPower := link.powerForFewerDefenders.foldl (fun total (limit, bonus, ownOrReaction) =>
-    let adjust := permittedPowerDelta (allForbidden || (ownOrReactionForbidden && ownOrReaction))
+    let adjust := linkPowerAdjustment s link (allForbidden || (ownOrReactionForbidden && ownOrReaction))
     if nonEquipmentDefenderCount s link < limit then total + adjust bonus else total) 0
   let weaponPower := (linkWeaponAttackModifiers s link).foldl (fun total op =>
     match op with
-    | .addPower bonus => total + permittedPowerDelta allForbidden bonus
+    | .addPower bonus => total + linkPowerAdjustment s link allForbidden bonus
     | _ => total) 0
   let printedWeaponPower := if (link.attackSource.bind s.characteristics).any (·.powerLocked) then 0
     else (sourceWeaponAttackModifiers s link).foldl (fun total modifier =>
       match modifier with
       | .addPower amount =>
-        total + permittedPowerDelta (allForbidden || ownOrReactionForbidden)
+        total + linkPowerAdjustment s link (allForbidden || ownOrReactionForbidden)
           (evalNumExpr s link.attacker [] amount)
       | _ => total) 0
   let installedPower := if ((link.attackSource.or link.attack).bind s.characteristics).any (·.powerLocked) then 0
@@ -742,7 +748,7 @@ def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGo
       match modifier with
       | .addPower amount =>
         let own := link.attack == some source || attackReactionEffectSource s source
-        total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && own))
+        total + linkPowerAdjustment s link (allForbidden || (ownOrReactionForbidden && own))
           (evalNumExpr s link.attacker [] amount (some source))
       | _ => total) 0
   let mentorPower := if ((link.attackSource.or link.attack).bind s.characteristics).any (·.powerLocked) then 0
@@ -751,7 +757,7 @@ def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGo
     heroAttackPower s link + attackOriginPower s link + installedPower + piercingPower s link +
     linkConditionalPowerBonuses s link powerGrantsGoAgain + linkGrantedInfectedPower s link +
     linkContinuousPower s link
-  let applyBonus := permittedPowerDelta (allForbidden || ownOrReactionForbidden)
+  let applyBonus := linkPowerAdjustment s link (allForbidden || ownOrReactionForbidden)
   let power := link.attack.map fun id =>
     if (s.characteristics id).any (·.powerLocked) then ordinary else
       let abilities := activeAttackPrintedAbilities s id ++ linkActiveGrantedAbilities s link
@@ -760,10 +766,9 @@ def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGo
         | _ => none
       let sourceModifiers := (link.attackSource.bind fun source =>
         (s.characteristics source).map (weaponStaticModifiers s source)).getD []
-      let aboveBase := aboveBasePowerBonus (attackModifiers ++ sourceModifiers)
-      let current := if aboveBase != 0 && ordinary > linkBasePower s link then
-        ordinary + applyBonus aboveBase else ordinary
-      current + applyBonus (thresholdPowerBonus abilities current)
+      let aboveBase := aboveBasePowerBonus (attackModifiers ++ sourceModifiers) applyBonus
+      let current := if aboveBase != 0 && ordinary > linkBasePower s link then ordinary + aboveBase else ordinary
+      current + thresholdPowerBonus abilities current applyBonus
   clampNonNeg (power.getD ordinary)
 
 /-- Whether a card still defending this attack has at least the specified power. -/
@@ -1814,6 +1819,8 @@ def closeCombatChainStep (s : GameState) : GameState × List Event :=
   ({ s2 with
     combat := none
     boostsOnChain := []
+    layerMeta := (combatCloseOrder s).foldl (fun layers id =>
+      if (layers.get? id.n).any (!·.replicatedChainFaces.isEmpty) then layers.erase id.n else layers) s2.layerMeta
     delayedTriggers := s2.delayedTriggers.filter fun trigger => match trigger.watch with
       | .attackActionHitsThisChain | .combatLinkResolves _ => false
       | _ => true }, es)
@@ -2131,7 +2138,8 @@ def consumeHeroTargetedAttackPower (s : GameState) (attacker : PlayerId) (defend
     (attack : ObjId) (info : LayerInfo) : LayerInfo × List ContinuousEffect :=
   let heroes := defenders.flatMap fun defender => s.zone (.player defender .hero)
   let supertypes := heroes.flatMap fun hero => ((s.characteristics hero).map (·.supertypes)).getD []
-  let powerDelta := permittedPowerDelta (cardPowerGainForbidden s attack)
+  let powerDelta (amount : Int) :=
+    s.printedPowerGainAdjustment attack (permittedPowerDelta (cardPowerGainForbidden s attack) amount)
   s.activeEffects.foldr (fun effect (layer, remaining) =>
     match effect.target, effect.op with
     | .nextAttackTargetingHeroClass class_, .addPower amount =>
@@ -2289,7 +2297,10 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
     attackCardAttackersThisTurn := if srcWeapon?.isNone && lki.types.contains .action &&
         lki.subtypes.contains .attack then
       insertUnique attacker s2.attackCardAttackersThisTurn else s2.attackCardAttackersThisTurn
-    layerMeta := s2.layerMeta.erase layerId.n }
+    layerMeta :=
+      let layers := s2.layerMeta.erase layerId.n
+      if esAtk.isEmpty || attackInfo.replicatedChainFaces.isEmpty then layers
+      else layers.insert atkId.n { controller := attacker, replicatedChainFaces := attackInfo.replicatedChainFaces } }
   let conditionalGoAgain := (s3.objectFace? atkId).any (fun face => face.abilities.any fun
       | .static_ (some .playedFromArsenal) .self_ (.grantKeyword .goAgain) =>
         newLink.playedFromArsenal

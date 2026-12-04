@@ -71,7 +71,7 @@ def Condition.wfBool (numSlots : Nat) : Condition → Bool
 def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .self_ | .triggerAttackSource | .playedCard | .sourceWeaponAttacks | .nextSourceWeaponAttack
   | .boundPermanent => true
-  | .obj ref | .nextAttackWithWeapon ref | .nextAttackFromPermanent ref => ref.wfBool numSlots env
+  | .obj ref | .nextAttackWithWeapon ref | .nextAttackFromPermanent ref | .attacksWithWeapon ref => ref.wfBool numSlots env
   | .paidAttack _ => false
   | .targetedWeaponAttacks | .nextTargetedWeaponAttack => decide (0 < numSlots)
   | .nextCardPlayed _ | .nextAttackCardFromArsenal _ => true
@@ -645,7 +645,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .suppressDefendingHeroOwnedAbilities | .forbidControllerOwnedAnnouncements => true
   | .graveyardOrBanishedAllyAttackOnEntry _ => true
   | .grantAllyAttack _ _ | .grantTappedAllyAttack _ _ _ | .materialKeyword _ | .materialKeywordUnlessNamed _ _ | .materialPower _ => true
-  | .replacePitchWithResources _ _ => true
+  | .replacePitchWithResources _ _ | .replaceOneResourcePitch => true
+  | .addToEachPowerGain amount => amount > 0
   | .addPower d => d.wfBool numSlots env hasX
   | .addDefense d | .addDefenseOnNextDefend d => d.wfBool numSlots env hasX
   | .setBaseDefense _ | .halveBaseDefenseRoundedUp => true
@@ -746,7 +747,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addPowerPerEquipmentDefender _ | .addPowerPerDefenderWithPower _ _
   | .addPowerPerControlledPermanent _ _ | .addPowerIfOnlyAttackerEquippedMatching _ _ => true
   | .aurasAsWeapons _ _ _ _ | .wardAurasAsWeapons _ | .auraAttacksWithPowerCountersGoAgain => true
-  | .doubleDamageToHero | .forbidDamagePrevention | .suppressHitTriggers
+  | .doubleDamageToHero | .forbidDamagePrevention | .weaponDamageMayShatter | .suppressHitTriggers
   | .suppressAttackHitsOnHero | .suppressAttackActionHitTriggers | .suppressOpponentsAttackHitTriggers
   | .countsAsRunechant | .countsAsGold | .modifyPlayCostPerRunechant _ => true
   | .nextActivationMayTargetAnyBanished _ | .playOneMatchingFromBanished _ | .playableFromBanished | .playWateryGraveAfterColor _ | .firstWateryGravePlayGoAgain
@@ -788,6 +789,10 @@ def EffectDef.wfBool (ed : EffectDef) (inheritedHasX : Bool := false) (env : Lis
     ed.modes.isEmpty && ed.targets.isEmpty && ed.extraCosts.isEmpty && ed.variablePlayTargets.isNone)) &&
   (ed.variablePlayTargets.isNone || hasX) &&
   (!ed.concealBanishedTargetsForSoulX || (hasX && ed.targets.isEmpty)) &&
+  ed.countedModes.all (fun spec =>
+    spec.repeatLimit > 0 && ed.extraCosts.isEmpty && ed.variablePlayTargets.isNone &&
+      ed.targets.isEmpty && !ed.modes.isEmpty && ed.modes.all (fun mode =>
+        mode.targets.length == 1 && ed.modes.head?.any (fun first => mode.targets == first.targets))) &&
   ed.targets.all (TargetSpec.wfBool numSlots) &&
   ed.body.wfBool numSlots env hasX &&
   ed.invalidActivationTargetEffect.all (·.wfBool 0 [] hasX) &&

@@ -230,6 +230,8 @@ inductive PlayTargetZone where
   | additionalMixedCost (modal : Bool)
   /-- Face-up banished cards chosen when declaring an activation with an X-soul cost. -/
   | activationBanishments
+  /-- Non-asset cost paid for the selected modes. -/
+  | countedModePayment
 deriving DecidableEq, Repr
 
 /-- A play waiting for a public object selection before asset payment. -/
@@ -688,6 +690,10 @@ def shuffleSelectionMovers (search : Option DeckSearchChoice) (selected : List O
 
 /-- The continuation of the prevention stage of an arcane damage event (CR 6.5.1, 8.3.8). -/
 inductive ArcaneDamageStep where
+  /-- Offer the applicable weapon-damage replacement before damage prevention. -/
+  | offerShatter (replacements : List (Nat × PlayerId))
+  /-- Read the specific equipment chosen by the effect's controller, or their decline. -/
+  | chooseShatter (candidates : List ObjId) (remaining : List (Nat × PlayerId))
   /-- Determine which prevention effects can still apply. -/
   | offer
   /-- Read the affected player's answer to the prevention prompt. -/

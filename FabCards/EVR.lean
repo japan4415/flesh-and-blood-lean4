@@ -321,6 +321,14 @@ def EVR_135_Y : CardDef := { timekeepersWhim EVR_135_Y_meta 4 with status := .fu
 /-- Timekeeper's Whim, blue. -/
 def EVR_136_B : CardDef := { timekeepersWhim EVR_136_B_meta 3 with status := .full }
 
+/-- Fractal Replication gains base abilities from the Illusionist attacks present on the chain. -/
+def EVR_138_R : CardDef :=
+  let illusionist : CardFilter := { supertypes := [.class_ .illusionist], types := [.action], subtypes := [.attack] }
+  { WTR.draftCard EVR_138_R_meta [
+    .static_ none .self_ (.definePower (.maximumMatchingChainBaseStat illusionist .power)),
+    .static_ none .self_ (.defineDefense (.maximumMatchingChainBaseStat illusionist .defense)) ]
+    (some { replicateChainAbilities := some illusionist }) with status := .partial }
+
 /-- Miraging Metamorph creates a token copy of a controlled Aura when destroyed. -/
 def EVR_139_R : CardDef :=
   { WTR.draftCard EVR_139_R_meta [
@@ -742,6 +750,29 @@ def EVR_188_B : CardDef :=
       body := .ifThen .fewerCardsInArsenalThanAnOpponent
         (.seqL [.prim (.destroy .self_), .prim .putTopIntoArsenal]) .nop } ] with status := .full }
 
+/-- Blood on Her Hands declares up to two of each mode, paid for with one Copper per mode. -/
+def EVR_055_Y : CardDef :=
+  let target := [{ kind := TargetKind.anyWeapon, filter := { subtypes := [.oneHanded] } }]
+  let copper : CardFilter := { nameIn := ["Copper"] }
+  let attack := ModScope.attacksWithWeapon (.slot 0)
+  let play : EffectDef := {
+    countedModes := some { payment := .destroyPermanents copper, repeatLimit := 2 }
+    modes := [
+      { label := some "Power", targets := target, body := .grant attack (.addPower (.const 1)) .thisTurn },
+      { label := some "Go Again", targets := target, body := .grant attack (.grantKeyword .goAgain) .thisTurn },
+      { label := some "Attack twice", targets := target, body := .grant (.obj (.slot 0)) .allowSecondWeaponAttack .thisTurn } ] }
+  let front := { EVR_055_Y_meta.front with
+    keywords := .goAgain :: EVR_055_Y_meta.front.keywords
+    playEffect := some play }
+  { EVR_055_Y_meta with front, status := .partial }
+
+/-- Shatter gives the targeted two-handed weapon an optional equipment destruction replacement. -/
+def EVR_054_Y : CardDef :=
+  { WTR.draftCard EVR_054_Y_meta [] (some {
+    targets := [{ kind := .anyWeapon, filter := { subtypes := [.twoHanded] } }]
+    body := .grant .targetedWeaponAttacks .weaponDamageMayShatter .thisTurn })
+    with status := .partial }
+
 /-- Oath of Steel puts a counter on each attacking weapon and clears the counters at end phase. -/
 def EVR_056_R : CardDef :=
   let counter := Effect.prim (.addCounter .triggerAttackSource .plusOnePower (.const 1))
@@ -838,6 +869,12 @@ def EVR_179_Y : CardDef :=
     .activated .instant false {} [{ cost := .destroySelf }] (some .noCardPlayOrActivationThisTurn) false {
       body := .grant (.player .controller) (.discountNextActivation 1) .thisTurn } ] with status := .full }
 
+/-- Destroy the amulet in response to a public lethal threat and prevent the next point of damage. -/
+def EVR_180_B : CardDef :=
+  { WTR.draftCard EVR_180_B_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] (some .controllerThreatenedWithLethalDamage) false {
+      body := .prim (.preventNextDamage .controller (.const 1) .thisTurn) } ] with status := .partial }
+
 /-- Amulet of Oblation grants a replacement for the next graveyard move of the target card. -/
 def EVR_181_B : CardDef :=
   { WTR.draftCard EVR_181_B_meta [
@@ -873,6 +910,11 @@ def EVR_190_Y : CardDef :=
         body := .seqL [
           .prim (.destroy .self_),
           .grant (.obj .currentAttack) (.grantKeyword .goAgain) .thisChainLink ] }] with status := .full }
+
+/-- A one-resource pitch destroys the Talisman and produces three resources. -/
+def EVR_191_Y : CardDef :=
+  { WTR.draftCard EVR_191_Y_meta [
+    .static_ none .self_ .replaceOneResourcePitch ] with status := .partial }
 
 /-- Talisman of Cremation names a card when its controller pays to play from their banished zone. -/
 def EVR_189_B : CardDef :=
@@ -1117,10 +1159,10 @@ def overrides : List CardDef :=
   EVR_053, EVR_122_B, EVR_178_B,
   EVR_121, EVR_123_R,
   EVR_120,
-  EVR_161_R, EVR_162_Y, EVR_163_B, EVR_177_B, EVR_181_B, EVR_189_B, EVR_190_Y,
+  EVR_161_R, EVR_162_Y, EVR_163_B, EVR_177_B, EVR_180_B, EVR_181_B, EVR_189_B, EVR_190_Y, EVR_191_Y,
   EVR_160_B, EVR_192_B,
   EVR_019, EVR_020, EVR_037, EVR_106_R, EVR_141_B, EVR_186_B, EVR_188_B,
-  EVR_056_R, EVR_140_B, EVR_176_Y, EVR_193_Y,
+  EVR_055_Y, EVR_054_Y, EVR_056_R, EVR_140_B, EVR_176_Y, EVR_193_Y,
   EVR_038_Y, EVR_040_B, EVR_047_R, EVR_048_Y, EVR_049_B, EVR_185_B, EVR_187_B,
   EVR_002_R, EVR_039_Y, EVR_041_R, EVR_042_Y, EVR_043_B, EVR_144_R, EVR_145_Y, EVR_146_B,
   EVR_001, EVR_005_R, EVR_006_Y, EVR_007_B, EVR_022_B,
@@ -1134,7 +1176,7 @@ def overrides : List CardDef :=
   EVR_066_R,EVR_067_Y,EVR_068_B,EVR_164_R,EVR_165_Y,EVR_166_B,EVR_170_R,EVR_171_Y,EVR_172_B,
   EVR_076_R, EVR_077_Y, EVR_078_B, EVR_079_R, EVR_080_Y, EVR_081_B,
   EVR_103, EVR_107_R, EVR_108_Y, EVR_109_B, EVR_131_R, EVR_132_Y, EVR_133_B,
-  EVR_134_R, EVR_135_Y, EVR_136_B, EVR_139_R, EVR_182_B, EVR_183_B,
+  EVR_134_R, EVR_135_Y, EVR_136_B, EVR_138_R, EVR_139_R, EVR_182_B, EVR_183_B,
   EVR_082_R, EVR_083_Y, EVR_084_B,
   EVR_147_R, EVR_148_Y, EVR_149_B,
   EVR_125_R, EVR_126_Y, EVR_127_B,

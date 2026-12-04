@@ -381,6 +381,11 @@ inductive ObjRef where
   | lastDiscarded
 deriving DecidableEq, Repr
 
+inductive ChainBaseStat where
+  | power
+  | defense
+deriving DecidableEq, Repr
+
 /-- A value that substitutes for a printed property in every zone (CR 5.4.5). -/
 inductive PropertyValue where
   /-- A printed constant plus Boost costs paid by the card's controller on this combat chain. -/
@@ -393,6 +398,8 @@ inductive PropertyValue where
   | controlledEquipmentWithName (words : String)
   /-- The greatest base power among the controller's weapons, or zero if none has power. -/
   | highestControlledWeaponBasePower
+  /-- Highest base power or defense among the other matching cards on the combat chain. -/
+  | maximumMatchingChainBaseStat (filter : CardFilter) (property : ChainBaseStat)
   /-- Choose the base property according to a six-power card entering the controller's banished zone. -/
   | ifBanishedSixPowerThisTurn (present absent : Int)
   /-- Choose the base property according to control of a matching arena object (CR 5.4.5). -/
@@ -566,6 +573,8 @@ inductive Condition where
   | sourceAttacking
   /-- This resolving layer was the indicated paid activation of its source this turn. -/
   | activationUseOrdinal (number : Nat)
+  /-- A publicly targeted, unresolved effect or the active attack threatens the controller's current life. -/
+  | controllerThreatenedWithLethalDamage
   /-- Activation requires a controlled weapon attack with power greater than twice its base. -/
   | weaponAttackAboveDoubleBase
   /-- At resolution, the source's active attack exceeds twice its own live base power. -/

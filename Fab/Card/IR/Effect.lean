@@ -685,6 +685,8 @@ inductive ModScope where
   | boundPermanent
   /-- Every attack from the weapon declared in the card's target slot. -/
   | targetedWeaponAttacks
+  /-- Attacks made with the declared weapon. -/
+  | attacksWithWeapon (weapon : ObjRef)
   /-- The next card matching `f` played by controller during the duration. -/
   | nextCardPlayed (f : CardFilter)
   /-- Defending cards controlled by a particular hero. -/
@@ -2998,6 +3000,10 @@ inductive ContinuousMod where
   | modifyPlayCostPerCounter (filter : CardFilter) (kind : CounterKind) (amount : Int)
   /-- Pitching a matching card gives its pitch value plus this amount in resources. -/
   | replacePitchWithResources (filter : CardFilter) (additional : Nat)
+  /-- Destroy this source and replace a pitch gaining one resource with a gain of three. -/
+  | replaceOneResourcePitch
+  /-- Increase each positive power gain of the source by this amount. -/
+  | addToEachPowerGain (amount : Nat)
   /-- This sub-card gives its top-card the indicated keyword while it remains underneath (CR 8.4.5). -/
   | materialKeyword (keyword : KeywordInst)
   /-- Give the top-card a keyword unless it has the stated name. -/
@@ -3377,6 +3383,8 @@ inductive ContinuousMod where
   | doubleDamageToHero
   /-- Prevent effects from reducing damage that this attack would deal (CR 6.4.10h). -/
   | forbidDamagePrevention
+  /-- Offer to destroy a defending equipment card in place of a weapon's positive physical damage. -/
+  | weaponDamageMayShatter
   /-- Hit effects cannot create triggered layers on this chain link. -/
   | suppressHitTriggers
   /-- Combat hits on the affected hero do not create triggered layers. -/
@@ -3912,6 +3920,18 @@ inductive VariablePlayTargets where
   | auraTokens
 deriving DecidableEq, Repr
 
+/-- Additional cost paid once for every declared mode. -/
+inductive CountedModePayment where
+  | destroyPermanents (filter : CardFilter)
+  | banishSoul
+deriving DecidableEq, Repr
+
+/-- Constraints on a play that selects one mode per card committed to its additional cost. -/
+structure CountedModePlay where
+  payment : CountedModePayment
+  repeatLimit : Nat
+deriving DecidableEq, Repr
+
 /-- The instructions, declarations, and alternate payments of a printed ability. -/
 structure EffectDef where
   /-- This activated ability may be used by a hero who does not control its source. -/
@@ -3928,6 +3948,8 @@ structure EffectDef where
   attackTargetRequiresCharge : Bool := false
   /-- Clear this card layer if its declared public object is no longer a legal target. -/
   requiresValidObjectTarget : Bool := false
+  /-- Gain the base abilities of matching cards on the chain when this card is played or defends. -/
+  replicateChainAbilities : Option CardFilter := none
   /-- Independent activation instructions that still resolve if the chosen target becomes invalid. -/
   invalidActivationTargetEffect : Option Effect := none
   /-- Reduce the resource cost if the selected public object matches this filter. -/
@@ -3944,6 +3966,8 @@ structure EffectDef where
   variablePlayTargets : Option VariablePlayTargets := none
   /-- An activation with an X-soul cost declares X distinct face-up banished cards to conceal. -/
   concealBanishedTargetsForSoulX : Bool := false
+  /-- Declare a count, then modes and their targets before paying their additional cost. -/
+  countedModes : Option CountedModePlay := none
   /-- Additional non-asset or optional costs declared at play time. -/
   extraCosts : List ExtraCostSpec := []
   /-- Extra distinct attack targets allowed after paying the declared optional resource cost. -/

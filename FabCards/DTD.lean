@@ -1114,6 +1114,20 @@ def DTD_215_Y : CardDef :=
     body := .prim (.revealHandSubset .defendingHero 0 false .copyRevealedAttack) }
   { unity with front := { unity.front with abilities := unity.front.abilities ++ [copy] }, status := .full }
 
+/-- Lumina Lance banishes a soul card for each distinct mode and separately targeted Light attack. -/
+def DTD_080_Y : CardDef :=
+  let target := [{ kind := TargetKind.attackOnChainOrQueue, filter := { supertypes := [.talent .light] } }]
+  let attack := ModScope.obj (.slot 0)
+  let hit (body : Effect) := Effect.grant attack (.grantTrigger .onHit none body) .thisChainLink
+  let play : EffectDef := {
+    countedModes := some { payment := .banishSoul, repeatLimit := 1 }
+    modes := [
+      { label := some "Power", targets := target, body := .grant attack (.addPower (.const 2)) .thisChainLink },
+      { label := some "Draw on hit", targets := target, body := hit (.prim (.draw .controller (.const 1))) },
+      { label := some "Go Again on hit", targets := target,
+        body := hit (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) } ] }
+  { DTD_080_Y_meta with front := { DTD_080_Y_meta.front with playEffect := some play }, status := .partial }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [DTD_215_Y, DTD_201_R, DTD_047, DTD_208_Y, DTD_229_Y, DTD_230_B, DTD_170_B,
   DTD_051_R, DTD_052_R, DTD_079_Y, DTD_110_B, DTD_111_B, DTD_202_B, DTD_203_Y, DTD_205, DTD_196_B, DTD_197_B, DTD_198_Y, DTD_216, DTD_231_B,
@@ -1122,7 +1136,7 @@ def overrides : List CardDef := [DTD_215_Y, DTD_201_R, DTD_047, DTD_208_Y, DTD_2
   DTD_001, DTD_002, DTD_005_Y, DTD_006_Y, DTD_007_Y, DTD_008_Y,
   DTD_009_Y, DTD_010_Y, DTD_011_Y, DTD_012_Y,
   DTD_003, DTD_004,
-  DTD_075, DTD_076, DTD_077, DTD_078, DTD_133, DTD_134, DTD_135, DTD_136,
+  DTD_075, DTD_076, DTD_077, DTD_078, DTD_080_Y, DTD_133, DTD_134, DTD_135, DTD_136,
   DTD_053_Y, DTD_210, DTD_217,
   DTD_060_R, DTD_061_Y, DTD_062_B,
   DTD_228_B,

@@ -126,6 +126,8 @@ structure DerivedChars where
   defenseGainForbidden : Bool := false
   /-- Whether the attack's own effects and Attack Reaction cards cannot increase its power. -/
   ownOrReactionPowerForbidden : Bool := false
+  /-- Unconditional or already-checked printed replacement for each positive power gain. -/
+  powerGainBonus : Nat := 0
   /-- Whether printed/granted abilities were stripped by a Stage 6 effect (CR 6.3.2f). -/
   abilitiesLost : Bool := false
 deriving DecidableEq, Repr
@@ -166,6 +168,8 @@ inductive EffectOp where
   | denyArcanePreventionFromController
   /-- Deny prevention of physical damage until this combat chain closes. -/
   | denyPhysicalPreventionThisCombatChain
+  /-- Eligible physical damage from the weapon may be replaced with equipment destruction. -/
+  | weaponDamageMayShatter
   /-- Stage 1: copy all copyable characteristics of `face` (CR 6.3.2a). -/
   | copyFace (face : CardFace)
   /-- Stage 2: change controller to `p` (CR 6.3.2b). -/
@@ -493,7 +497,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .replaceNextLifeGainWithLoss | .replaceNextGoldAbilityDraw | .putOnDeckBottomInsteadOfTop | .doubleGoFishTriggers | .replaceNextClashReveals
   | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _ | .addToFirstDamageOfNextCard _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .grantInstantDiscardShield _ | .destroyFrozenArsenalOnArcaneDamage
-  | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .denyPhysicalPreventionThisCombatChain | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero | .suppressOpponentsAttackHitTriggers
+  | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .denyPhysicalPreventionThisCombatChain | .weaponDamageMayShatter | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero | .suppressOpponentsAttackHitTriggers
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .cantUntap | .skipHeroEndPhaseUntap | .suppressPhantasm => .stage6Ability
   | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .stage8ModNumeric
   | .setBasePower _ | .scaleBasePower _ _ | .halveBasePowerRoundedUp | .halveBaseDefenseRoundedUp
@@ -526,7 +530,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
   | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _
   | .addToFirstDamageOfNextCard _ _ | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .grantInstantDiscardShield _ | .destroyFrozenArsenalOnArcaneDamage
-  | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .denyPhysicalPreventionThisCombatChain | .addDamageFromMatching _ _ _
+  | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .denyPhysicalPreventionThisCombatChain | .weaponDamageMayShatter | .addDamageFromMatching _ _ _
   | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero | .suppressOpponentsAttackHitTriggers
   | .playedCardEntryCounter _ | .grantTappedAllyAttack _ _ _ | .mayAttackAdditionalHero
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .add
@@ -536,6 +540,10 @@ def EffectOp.subStage : EffectOp → SubStage
 /-- Helper: append an element to a list only if not already present. -/
 def insertUnique {α : Type} [BEq α] (x : α) (xs : List α) : List α :=
   if xs.contains x then xs else xs ++ [x]
+
+/-- Rewrite one positive power modifier after checking its own gain restrictions. -/
+def DerivedChars.adjustPowerGain (c : DerivedChars) (delta : Int) : Int :=
+  if 0 < delta && !c.abilitiesLost then delta + Int.ofNat c.powerGainBonus else delta
 
 /-- Apply one `EffectOp` to a `DerivedChars` value (CR 6.3.2). -/
 def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
@@ -587,7 +595,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .cantPlayColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _ | .addToFirstDamageOfNextCard _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .grantInstantDiscardShield _ | .destroyFrozenArsenalOnArcaneDamage
-  | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .denyPhysicalPreventionThisCombatChain | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero | .suppressOpponentsAttackHitTriggers
+  | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .denyPhysicalPreventionThisCombatChain | .weaponDamageMayShatter | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero | .suppressOpponentsAttackHitTriggers
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .cantUntap | .skipHeroEndPhaseUntap | .nextWagerPower _ _ _ | .wagerTokenBonus _ => c
   | .loseKeyword kw => { c with keywords := c.keywords.filter (· != kw) }
   | .suppressPhantasm => { c with keywords := c.keywords.filter (· != .phantasm) }
@@ -619,15 +627,15 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
     if c.powerLocked then c
     else { c with power := c.power.map fun power =>
       let result := power * Int.ofNat factor
-      if c.powerGainForbidden then min power result else result }
+      if c.powerGainForbidden then min power result else power + c.adjustPowerGain (result - power) }
   | .divPower divisor =>
     if c.powerLocked || divisor == 0 then c
     else { c with power := c.power.map fun power =>
       let result := power / Int.ofNat divisor
-      if c.powerGainForbidden then min power result else result }
+      if c.powerGainForbidden then min power result else power + c.adjustPowerGain (result - power) }
   | .addPower d =>
     if c.powerLocked then c
-    else { c with power := c.power.map (· + (if c.powerGainForbidden then min 0 d else d)) }
+    else { c with power := c.power.map (· + (if c.powerGainForbidden then min 0 d else c.adjustPowerGain d)) }
   | .combatParticipantPower _ _ _ | .addPowerIfFewerDefenders _ _ | .returnBanishedWhenSourceLeaves => c
   | .subPower d =>
     if c.powerLocked then c
@@ -1049,8 +1057,8 @@ def applyCounters (o : Object) (c : DerivedChars) : DerivedChars :=
 /-- Full 8-stage continuous-effect evaluator returning `(derivedChars, totalSteps)`
 (CR 6.3.2, 6.3.3). -/
 def evalCharacteristicsWithSteps (effs : List ContinuousEffect) (o : Object) (face : CardFace)
-    (oid : ObjId) : DerivedChars × Nat :=
-  let base := DerivedChars.ofBase o face
+    (oid : ObjId) (powerGainBonus : Nat := 0) : DerivedChars × Nat :=
+  let base := { DerivedChars.ofBase o face with powerGainBonus }
   let (afterStages, totalSteps) :=
     EffectStage.all.foldl (fun (acc, steps) st =>
       let (c', n) := applyStage oid effs st acc
@@ -1059,8 +1067,8 @@ def evalCharacteristicsWithSteps (effs : List ContinuousEffect) (o : Object) (fa
 
 /-- Full 8-stage continuous-effect evaluator returning `DerivedChars` (CR 6.3.2, 6.3.3). -/
 def evalCharacteristics (effs : List ContinuousEffect) (o : Object) (face : CardFace)
-    (oid : ObjId) : DerivedChars :=
-  (evalCharacteristicsWithSteps effs o face oid).1
+    (oid : ObjId) (powerGainBonus : Nat := 0) : DerivedChars :=
+  (evalCharacteristicsWithSteps effs o face oid powerGainBonus).1
 
 /-- Helper: partition sum across disjoint predicates equals total length. -/
 theorem filter_partition_sum {α : Type} (l : List α) {β : Type} [DecidableEq β]
