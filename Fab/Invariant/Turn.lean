@@ -35,6 +35,35 @@ theorem turnPlayerAt_alternates_1v1 (a b : PlayerId) (t : Nat) :
   · rw [h0]; rfl
   · rw [h1]; rfl
 
+private theorem revealPalaceEvent_pools_phase (s : GameState) (player : PlayerId) :
+    (revealPalaceEvent s player).1.pools = s.pools ∧
+      (revealPalaceEvent s player).1.phase = s.phase := by
+  unfold revealPalaceEvent
+  split
+  · exact ⟨rfl, rfl⟩
+  · split
+    · exact ⟨rfl, rfl⟩
+    · rename_i top _
+      cases moved : moveObj s top .stack .top false with
+      | none => exact ⟨rfl, rfl⟩
+      | some result =>
+        obtain ⟨board, layer⟩ := result
+        have preserved : board.pools = s.pools ∧ board.phase = s.phase := by
+          unfold moveObj at moved
+          split at moved
+          · dsimp only at moved
+            split at moved
+            · cases moved
+            · split at moved <;>
+                · simp only [Option.some.injEq, Prod.mk.injEq] at moved
+                  obtain ⟨rfl, rfl⟩ := moved
+                  exact ⟨rfl, rfl⟩
+          · cases moved
+        let ready := updateSingleObject board layer (fun object => { object with controller := player })
+        change ready.pools = s.pools ∧ ready.phase = s.phase
+        unfold ready updateSingleObject
+        split <;> exact preserved
+
 /-- **I8** (Action Phase AP grant): `actionPhaseStart tp` grants `tp` exactly +1 Action Point and
 leaves all other players' pools unchanged (CR 4.3.2). -/
 theorem actionPhaseStart_adds_ap {s s' : GameState} {tp : PlayerId} {rest : List Frame}
@@ -49,9 +78,14 @@ theorem actionPhaseStart_adds_ap {s s' : GameState} {tp : PlayerId} {rest : List
   simp only [Option.some.injEq, Prod.mk.injEq] at hm
   have hpool (p : PlayerId) : s'.poolOf p = (s.setPool tp ((s.poolOf tp).addActionPoints 1)).poolOf p := by
     rw [← hm.1]
-    simp only [GameState.poolOf, GameState.setPool, queueCardTriggers, GameState.startActionPhaseEffects]
+    change (revealPalaceEvent _ tp).1.poolOf p = _
+    unfold GameState.poolOf
+    rw [(revealPalaceEvent_pools_phase _ tp).1]
+    simp only [GameState.setPool, queueCardTriggers, GameState.startActionPhaseEffects]
   have hphase : s'.phase = .actionPhase := by
     rw [← hm.1]
+    change (revealPalaceEvent _ tp).1.phase = .actionPhase
+    rw [(revealPalaceEvent_pools_phase _ tp).2]
     rfl
   refine ⟨?_, ?_, hphase⟩
   · rw [hpool, GameState.poolOf_setPool_self]

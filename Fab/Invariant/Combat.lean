@@ -264,7 +264,46 @@ private theorem ruleMoveParameters_queueBookkeeping (s : GameState) (combat : Op
     cases combat <;> rfl
   have hcore : queued.characteristicsBeforeAttackKeywordDenial id =
       base.characteristicsBeforeAttackKeywordDenial id := by
-    cases combat <;> rfl
+    cases combat <;>
+      (have declared : queued.declaredCardDefOf? = base.declaredCardDefOf? := rfl
+       have copied : queued.copiedObjectFace? = base.copiedObjectFace? := rfl
+       have talents : queued.withPublicFaceUpTalents = base.withPublicFaceUpTalents := rfl
+       have modular : queued.withModularSubtype = base.withModularSubtype := rfl
+       have baseProperties : queued.withOwnedBasePropertyLoss = base.withOwnedBasePropertyLoss := rfl
+       have staticFace : queued.propertyStaticFace = base.propertyStaticFace := rfl
+       have keywords : queued.materialKeywords = base.materialKeywords := rfl
+       have classes : queued.ownedCardHeroClassGrants = base.ownedCardHeroClassGrants := rfl
+       have owned : queued.installedOwnedCardEffects = base.installedOwnedCardEffects := rfl
+       have damageSource : queued.isAttackDamageSource = base.isAttackDamageSource := rfl
+       have attacking : queued.isSourceAttacking = base.isSourceAttacking := rfl
+       have defending : queued.isSourceDefending = base.isSourceDefending := rfl
+       have arenaEffects : queued.arenaCombatEffects = base.arenaCombatEffects := rfl
+       have boundPower : queued.boundPermanentPowerEffects = base.boundPermanentPowerEffects := rfl
+       have basePower : queued.otherAttackBasePowerEffects = base.otherAttackBasePowerEffects := rfl
+       have materials : queued.physicalMaterialEffects = base.physicalMaterialEffects := rfl
+       have conditional : queued.conditionalSelfStaticEffects = base.conditionalSelfStaticEffects := rfl
+       have supertypes : queued.chainAttackSupertypes = base.chainAttackSupertypes := rfl
+       have names : queued.losesOwnedNames = base.losesOwnedNames := rfl
+       have equipment : queued.installedEquipmentDefenseKeywords = base.installedEquipmentDefenseKeywords := rfl
+       have endPhase : queued.ownedEndPhaseKeywordLosses = base.ownedEndPhaseKeywordLosses := rfl
+       have goAgain : queued.ownedCardGoAgainDenied = base.ownedCardGoAgainDenied := rfl
+       have actionPhase : queued.hasActionPhaseEffect = base.hasActionPhaseEffect := rfl
+       have defenseRestrictions : queued.defendingDefenseRestrictions = base.defendingDefenseRestrictions := rfl
+       have suppressed : queued.suppressesOwnedNonEquipmentAbilities = base.suppressesOwnedNonEquipmentAbilities := rfl
+       have noActionGoAgain : queued.nonAttackActionGoAgainDenied = base.nonAttackActionGoAgainDenied := rfl
+       have arena : activationArenaZones queued = activationArenaZones base := rfl
+       have zones : queued.zone = base.zone := rfl
+       have effects : queued.activeEffects = base.activeEffects := rfl
+       have turn : queued.turn = base.turn := rfl
+       have phase : queued.phase = base.phase := rfl
+       have active : queued.active = base.active := rfl
+       have config : queued.config = base.config := rfl
+       have activeLink : queued.combat.bind CombatChain.activeLink? = base.combat.bind CombatChain.activeLink? := rfl
+       unfold GameState.characteristicsBeforeAttackKeywordDenial
+       simp only [hobj, declared, copied, talents, modular, baseProperties, staticFace, keywords, classes,
+         owned, damageSource, attacking, defending, arenaEffects, boundPower, basePower, materials,
+         conditional, supertypes, names, equipment, endPhase, goAgain, actionPhase,
+         defenseRestrictions, suppressed, noActionGoAgain, arena, zones, effects, turn, phase, active, config, activeLink])
   have hactive : queued.combat.any (fun chain => chain.links.any (·.attack == some id)) =
       base.combat.any (fun chain => chain.links.any (·.attack == some id)) := by
     cases combat <;> rfl
