@@ -343,6 +343,17 @@ button.duel-card:disabled { cursor: default; opacity: .64; }
 #duel-controls [data-zone="inspection"] .duel-cards > li { flex: 0 0 4rem; }
 .duel-action-row { display: flex; flex-wrap: wrap; gap: .35rem; }
 .duel-general { align-items: start; }
+.duel-name-choices, .duel-name-choices label { display: grid; gap: .35rem; }
+.duel-name-search {
+  width: min(100%, 24rem);
+  min-height: 2.75rem;
+  padding: .32rem .62rem;
+  border: 1px solid #50606d;
+  border-radius: .38rem;
+  background: #23333f;
+  color: inherit;
+  font: inherit;
+}
 .duel-match-menu { margin-inline-start: auto; }
 .duel-match-menu summary { display: flex; gap: .35rem; align-items: center; }
 .duel-match-menu summary::after { content: "+"; }

@@ -970,9 +970,25 @@ def EVR_143_B : CardDef :=
   { WTR.draftCard EVR_143_B_meta [
     .static_ none .self_ (.firstAttackActionOfSupertypePower (.class_ .illusionist) 2) ] with status := .full }
 
+/-- Look at the chosen opponent's hand, name a card, and sample with replacement. -/
+def pickACard (base : CardDef) (reveals : Nat) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .opposingHero }]
+    body := .prim (.randomHandMove (.ownerOfSlot 0) reveals (.guessNamedCard EVR_195.id)) })
+
+/-- Pick a Card, Any Card, red. -/
+def EVR_167_R : CardDef := { pickACard EVR_167_R_meta 4 with status := .full }
+
+/-- Pick a Card, Any Card, yellow. -/
+def EVR_168_Y : CardDef := { pickACard EVR_168_Y_meta 3 with status := .full }
+
+/-- Pick a Card, Any Card, blue. -/
+def EVR_169_B : CardDef := { pickACard EVR_169_B_meta 2 with status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
+  EVR_167_R, EVR_168_Y, EVR_169_B,
   EVR_142_B, EVR_143_B,
   EVR_033_R, EVR_034_Y, EVR_035_B,
   EVR_173_R, EVR_174_Y, EVR_175_B,

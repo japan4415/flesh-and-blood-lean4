@@ -12,7 +12,7 @@ const actionLabels = {
   first: "先攻", equip: "装備する", deck: "デッキに入れる", ready: "デッキを確定",
   fill: "30枚まで自動で入れる", pass: "パス", play: "プレイ", instant: "インスタントでプレイ",
   attack: "攻撃", ability: "能力", defend: "防御", defendDone: "防御を確定", pitch: "ピッチ",
-  cancel: "プレイを取り消す", mode: "モード", heroTarget: "ヒーローを対象にする",
+  cancel: "プレイを取り消す", mode: "モード", nameCard: "カード名を宣言", heroTarget: "ヒーローを対象にする",
   copyHeroTarget: "コピー先",
   weaponTarget: "武器を対象にする", objectTarget: "対象にする",
   yes: "実行する", no: "見送る", resources: "追加リソース",
@@ -145,6 +145,10 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
     if (standalone && move.action === "fill") label = "40枚まで自動で入れる";
     if (move.action === "confirm" && current.board.zones.inspection) label = "確認しました";
     let detail = move.detail === "-" ? "" : move.detail;
+    if (move.action === "nameCard") {
+      label = detail;
+      detail = "";
+    }
     if (move.action === "triggerLivingTarget" && detail) label = "2体を対象にする";
     if (move.action === "arcaneBarrierAmount") {
       label = `${detail}リソースを支払う`;
@@ -169,6 +173,35 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
     return result;
   }
 
+  function cardNameChoices(moves) {
+    const group = node("div", "", "duel-name-choices");
+    const label = node("label", "宣言するカード名", "duel-action-title");
+    const search = node("input", "", "duel-name-search");
+    search.type = "search";
+    search.placeholder = "カード名で検索";
+    search.autocomplete = "off";
+    label.append(search);
+
+    const hint = node("p", "", "duel-action-hint");
+    hint.setAttribute("role", "status");
+    const choices = node("div", "", "duel-action-row");
+    const names = [...moves].sort((a, b) => a.detail.localeCompare(b.detail));
+    const limit = 20;
+    function filterChoices() {
+      const query = search.value.trim().toLocaleLowerCase();
+      const matching = names.filter((move) => move.detail.toLocaleLowerCase().includes(query));
+      hint.textContent = matching.length === 0 ? "一致するカードがありません。"
+        : matching.length > limit ? `候補 ${matching.length} 件。検索で絞り込めます。` : "";
+      hint.hidden = !hint.textContent;
+      choices.replaceChildren(...matching.slice(0, limit).map((move) => actionButton(move)));
+      for (const choice of choices.children) choice.disabled = paused || pending;
+    }
+    search.addEventListener("input", filterChoices);
+    filterChoices();
+    group.append(label, hint, choices);
+    return group;
+  }
+
   function renderControls() {
     const board = current.board;
     if (confirming !== undefined) {
@@ -187,7 +220,8 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
         return value.cards.map(({ id }) => id);
       }));
       present.delete("-");
-      const general = board.actions.filter((move) => !present.has(move.object));
+      const names = board.actions.filter(({ action }) => action === "nameCard");
+      const general = board.actions.filter((move) => move.action !== "nameCard" && !present.has(move.object));
       const options = selectedCard ? board.actions.filter((move) => move.object === selectedCard.id) : [];
       const groups = [];
       const inspection = zone("inspection", new Set());
@@ -208,9 +242,10 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
         if (visible) actions.append(button("カード詳細", "inspect", () => openInspector(card)));
         selection.append(title, actions);
         groups.push(selection);
-      } else if (board.phase !== "setup" && general.length < board.actions.length) {
+      } else if (board.phase !== "setup" && general.length + names.length < board.actions.length) {
         groups.push(node("p", "金色の枠が付いたカードを選んで操作します。", "duel-action-hint"));
       }
+      if (names.length) groups.push(cardNameChoices(names));
       const isMatchOption = (move) => move.action === "concede" || move.action === "offerDraw";
       if (general.length) {
         const actions = node("div", "", "duel-action-row duel-general");
@@ -491,7 +526,9 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
       setDisabled();
       updateStatus();
       if (opened) status.focus();
-      else if (advanceFocus && data) status.focus({ preventScroll: true });
+      else if (advanceFocus && data) {
+        (controls.querySelector(".duel-name-search") ?? status).focus({ preventScroll: true });
+      }
     },
     setCatalog(data) {
       catalog = data;

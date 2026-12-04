@@ -1361,12 +1361,28 @@ inductive HeroFreezeScope where
   | selectedEquipmentItemsAndAllies (selected : List ObjId)
 deriving DecidableEq, Repr
 
-/-- Follow-up after sampling random cards from a hero's hand. -/
+/-- Stages of looking, naming, and revealing from a privately viewed hand. -/
+inductive NamedHandReveal where
+  /-- Privately show the selected opponent's current hand. -/
+  | look
+  /-- Offer every known card name to the effect controller. -/
+  | chooseName
+  /-- Announce the chosen name before the first sample. -/
+  | declareName (name : String)
+  /-- Choose one random card from the opponent's current hand. -/
+  | sample (name : String)
+  /-- Reveal the sample and check the declared name. -/
+  | reveal (name : String) (card : ObjId)
+deriving DecidableEq, Repr
+
+/-- Instructions for sampling random cards from a hero's hand. -/
 inductive RandomHandDestination where
   /-- Let the owner put the sampled cards on the bottom of their own deck in any order. -/
   | deckBottom
   /-- Banish the sampled cards face-up, then have the hero draw a card. -/
   | banishAndDraw
+  /-- Look, name a card, and repeatedly reveal from the same hand to earn a token on a match. -/
+  | guessNamedCard (token : CardId) (stage : NamedHandReveal := .look)
 deriving DecidableEq, Repr
 
 /-- Public objects to shuffle into the decks of their owners. -/
@@ -1908,7 +1924,7 @@ inductive Prim where
   | eachHeroMovesHeldCard (destination : HeldCardMove) (fromArsenal : Bool)
   /-- Commit the private choices of an effect affecting all heroes' hands or arsenals. -/
   | moveChosenHeldCards (cards : List ObjId) (destination : HeldCardMove)
-  /-- Sample cards from a hero's hand, then move them as instructed. -/
+  /-- Sample cards from a hero's hand as instructed. -/
   | randomHandMove (player : PlayerRef) (count : Nat) (destination : RandomHandDestination)
       (sampled : Bool := false)
   /-- Create one copy of each differently named controlled token with the given subtype. -/
@@ -2865,6 +2881,8 @@ where
     if index == slot then some (.inspectAndBottomHandCard (.seated hero) filter reward) else none
   | .lookAtHand (.ownerOfSlot index) =>
     if index == slot then some (.lookAtHand (.seated hero)) else none
+  | .randomHandMove (.ownerOfSlot index) count destination sampled =>
+    if index == slot then some (.randomHandMove (.seated hero) count destination sampled) else none
   | .intimidate (.ownerOfSlot index) =>
     if index == slot then some (.intimidate (.seated hero)) else none
   | .markHero (.ownerOfSlot index) =>

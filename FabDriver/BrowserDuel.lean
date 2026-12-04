@@ -121,6 +121,8 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
         ("arcaneFirst", some id, "")
       | some (.prim (.returnChosenDefendingCard id _ _)) =>
         ("returnDefender", some id, "")
+      | some (.prim (.randomHandMove _ _ (.guessNamedCard _ (.declareName name)) _)) =>
+        ("nameCard", none, name)
       | _ => ("mode", none, toString (idx + 1))
     | _ => ("mode", none, toString (idx + 1))
   | .pickHeroTarget p => ("heroTarget", none, toString p.n)

@@ -694,6 +694,7 @@ import FabTest.CastBones
 import FabTest.FreshFromForge
 import FabTest.EvoCounterProtocols
 import FabTest.MeganeticProtocol
+import FabTest.PickACard
 
 /-!
 # FabTest
