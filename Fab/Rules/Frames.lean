@@ -3521,6 +3521,19 @@ def DelayedTrigger.matchesFlickedDaggerHit (trigger : DelayedTrigger) (s : GameS
       matchesPublicCombatCard s watch.filter dagger false true
   | _ => false
 
+/-- Bind the actual permanent responsible for a weapon attack trigger. -/
+def Effect.bindTriggerAttackSource (effect : Effect) (weapon : ObjId) : Effect :=
+  match effect with
+  | .prim (.addCounter .triggerAttackSource kind amount) => .prim (.addCounter (.declared weapon) kind amount)
+  | .grant .triggerAttackSource modifier duration => .grant (.obj (.declared weapon)) modifier duration
+  | .grant (.nextAttackWithWeapon .triggerAttackSource) modifier duration =>
+    .grant (.nextAttackWithWeapon (.declared weapon)) modifier duration
+  | .prim (.removeWeaponCounter .triggerAttackSource kind token optional reward) =>
+    .prim (.removeWeaponCounter (.declared weapon) kind token optional reward)
+  | .may body otherwise => .may (body.bindTriggerAttackSource weapon) (otherwise.bindTriggerAttackSource weapon)
+  | .destroyThen target body => .destroyThen target (body.bindTriggerAttackSource weapon)
+  | other => other
+
 /-- Consume each one-use delayed effect on its first matching dagger hit, including in a batch. -/
 def firstDelayedFlickedDaggerHits (s : GameState) (events : List Event) (waiting : List DelayedTrigger) :
     List DelayedTrigger × List (PendingTrigger × Bool) :=
@@ -3535,7 +3548,7 @@ def firstDelayedFlickedDaggerHits (s : GameState) (events : List Event) (waiting
         let pending : PendingTrigger := {
           id := trigger.id, source := trigger.source, controller := trigger.controller
           sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
-          effect := trigger.effect.bindDefendingHero target }
+          effect := (trigger.effect.bindTriggerAttackSource dagger).bindDefendingHero target }
         (pending, false)
       (later, hits ++ queued)
     | _ => (scheduled, hits)) (waiting, [])
@@ -3578,7 +3591,7 @@ def flickedDaggerHitTriggers (before after : GameState) (controller target : Pla
         source := trigger.source
         controller := trigger.controller
         sourceLki := trigger.sourceLki.getD (captureLki before trigger.source trigger.controller)
-        effect := trigger.effect.bindDefendingHero target : PendingTrigger }, false)
+        effect := (trigger.effect.bindTriggerAttackSource dagger).bindDefendingHero target : PendingTrigger }, false)
     else none
   own ++ consecutive ++ mentorArsenalTriggers after controller false (· == .onWeaponAttackHit) ++
     observed ++ arena ++ delayed
@@ -3610,19 +3623,6 @@ def compoundRevealTriggers (s : GameState) (events : List Event) : List (Pending
     let triggers := s.turnOrder.flatMap fun controller => installedCardTriggers s controller (· == .onHeroReveals)
     players.flatMap fun player =>
       triggers.map fun (trigger, once) => ({ trigger with modalBeneficiary := some player }, once)
-
-/-- Bind the actual permanent responsible for a weapon attack trigger. -/
-def Effect.bindTriggerAttackSource (effect : Effect) (weapon : ObjId) : Effect :=
-  match effect with
-  | .prim (.addCounter .triggerAttackSource kind amount) => .prim (.addCounter (.declared weapon) kind amount)
-  | .grant .triggerAttackSource modifier duration => .grant (.obj (.declared weapon)) modifier duration
-  | .grant (.nextAttackWithWeapon .triggerAttackSource) modifier duration =>
-    .grant (.nextAttackWithWeapon (.declared weapon)) modifier duration
-  | .prim (.removeWeaponCounter .triggerAttackSource kind token optional reward) =>
-    .prim (.removeWeaponCounter (.declared weapon) kind token optional reward)
-  | .may body otherwise => .may (body.bindTriggerAttackSource weapon) (otherwise.bindTriggerAttackSource weapon)
-  | .destroyThen target body => .destroyThen target (body.bindTriggerAttackSource weapon)
-  | other => other
 
 /-- Observe successful weapon attack declarations, after costs and stack resolution. -/
 def declaredWeaponAttackTriggers (s : GameState) : List (PendingTrigger × Bool) := Id.run do

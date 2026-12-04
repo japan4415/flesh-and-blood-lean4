@@ -691,6 +691,7 @@ import FabTest.KayoBruteHeroes
 import FabTest.IarAttackAbilities
 import FabTest.ConsumingBlasmophet
 import FabTest.CastBones
+import FabTest.FreshFromForge
 
 /-!
 # FabTest
