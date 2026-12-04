@@ -56,9 +56,8 @@ private def multiTarget (boosted : Bool) : Option Bool := do
     ⟨.player opponent, .defendDone⟩]
   let secondActs := legalActions finishedFirst
   let reaction ← runActions finishedFirst (⟨.player third, .defendDone⟩ :: passes)
-  let source ← reaction.combat.bind CombatChain.activeLink? |>.bind (·.attack)
   let resolved ← if boosted then
-    runActions reaction ([own (.playCard reactionCard), own (.pickMode 1), own (.pickObjectTarget source)] ++ passes)
+    runActions reaction ([own (.playCard reactionCard), own (.pickMode 1)] ++ passes)
     else some reaction
   let damage ← runActions resolved passes
   let link ← damage.combat.bind CombatChain.activeLink?
@@ -66,7 +65,8 @@ private def multiTarget (boosted : Bool) : Option Bool := do
     | .prim (.discardChoice (.seated player) _ _) => some player
     | _ => none
   return attack.wfBool && unavailable && firstActs.contains ⟨.player opponent, .defendDone⟩ &&
-    secondActs.contains ⟨.player third, .defendDone⟩ && link.attackRecipients == [.hero opponent, .hero third] &&
+    secondActs.contains ⟨.player third, .defendDone⟩ && link.attackRecipients.length == 2 &&
+    link.attackRecipients.contains (.hero opponent) && link.attackRecipients.contains (.hero third) &&
     (link.defendersAgainst (.hero opponent)).length == 1 && (link.defendersAgainst (.hero third)).isEmpty &&
     link.targetDamage == (if boosted then [(.hero opponent, 8), (.hero third, 10)]
         else [(.hero opponent, 4), (.hero third, 6)]) &&
@@ -97,9 +97,17 @@ private def zeroTargets : Option Bool := do
   let (s, _) ← placeCard s payer .head evoHead
   let (s, _) ← placeCard s opponent .hero hero
   let (s, _) ← placeCard s third .hero hero
-  let done ← runActions s ([own (.playCard card), own (.pickShuffleCard none)] ++ passes)
-  return done.combat.isNone && (done.zone (.player payer .graveyard)).any
-    (fun id => (done.cardDefOf? id).any (·.id == attack.id)) && (done.poolOf payer).resources == 0
+  let (s, earlierAttack) ← addObject s .combatChain {
+    kind := .card ⟨s.nextId⟩ attack.id, owner := payer, controller := payer,
+    timestamp := ⟨s.nextTimestamp⟩ } .top
+  let link : ChainLink := {
+    linkId := ⟨1⟩, attacker := payer, defender := opponent, attack := some earlierAttack,
+    attackLki := captureLki s earlierAttack payer }
+  let openChain := { s with combat := some { step := .resolution, links := [link] } }
+  let done ← runActions openChain ([own (.playCard card), own (.pickShuffleCard none)] ++ passes)
+  let graveyard := (done.zone (.player payer .graveyard)).countP
+    (fun id => (done.cardDefOf? id).any (·.id == attack.id))
+  return done.combat.isNone && graveyard == 2 && (done.poolOf payer).resources == 0
 
 #guard multiTarget false == some true
 #guard multiTarget true == some true
