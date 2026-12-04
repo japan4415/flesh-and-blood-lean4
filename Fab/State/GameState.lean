@@ -2262,6 +2262,9 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
   | .anotherWeaponGainedGoAgain =>
     ((activationArenaZones s).flatMap s.zone).contains id && s.anotherWeaponGainedGoAgain base.controller id
   | .additionalCostPaid => s.additionalCostPaidForCard id
+  | .xValueAtLeast minimum =>
+    (s.zone .stack).contains id &&
+      ((s.layerMeta.get? id.n).bind (·.variableResources)).any (fun amount => minimum ≤ amount)
   | .equippedCountGe filter minimum =>
     !base.types.contains .weapon &&
     ((s.zone .stack).contains id || (s.zone .combatChain).contains id) &&
@@ -2435,6 +2438,8 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (condition, EffectOp.addDefense amount)
     | .static_ (some .additionalCostPaid) .self_ (.grantKeyword keyword) =>
       some (Condition.additionalCostPaid, EffectOp.grantKeyword keyword)
+    | .static_ (some condition@(.xValueAtLeast _)) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .additionalCostPaid) .self_ (.addPower (.const amount)) =>
       some (Condition.additionalCostPaid, EffectOp.addPower amount)
     | .static_ (some .defendingWeaponAttack) .self_ (.addDefense (.const amount)) =>

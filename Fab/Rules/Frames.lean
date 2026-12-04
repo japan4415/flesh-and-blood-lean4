@@ -1620,15 +1620,17 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
   let info := s.layerMeta.getD layerId.n { controller := p }
   let discount := info.banishedResourceDiscount
   let printedLimit := card.bind fun c =>
-    if c.front.xCostFactor > 0 && info.variableResources.isNone then
-      let assets := if info.waivesBaseResources then 0
-        else printedXLimit s p c discount info.fromBanished (some layerId)
-      let graveyard := (variableGraveyardBanishCost? c).map fun filter =>
-        (variableGraveyardBanishChoices s p filter).length
+    if info.variableResources.isSome then none
+    else
       let permanents := (variablePermanentDestructionCost? c).map fun filter =>
         (permanentDestructionChoices s p filter).length
-      some (min assets (min (graveyard.getD assets) (permanents.getD assets)))
-    else none
+      if c.front.xCostFactor == 0 then permanents
+      else
+        let assets := if info.waivesBaseResources then 0
+          else printedXLimit s p c discount info.fromBanished (some layerId)
+        let graveyard := (variableGraveyardBanishCost? c).map fun filter =>
+          (variableGraveyardBanishChoices s p filter).length
+        some (min assets (min (graveyard.getD assets) (permanents.getD assets)))
   let boostOffers := if !offerBoost then 0 else
     let granted := ((attackLayerFace? s layerId).filter (!·.2)).map (fun (attack, _) =>
       s.activeEffects.countP fun effect =>
@@ -8212,7 +8214,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let info := s.layerMeta.getD layerId.n { controller := p }
       let total := match amount, s.cardDefOf? layerId with
         | some x, some card =>
-          { modifiedCardPlayCost s p card (x * max 1 card.front.xCostFactor)
+          let factor := if optional then max 1 card.front.xCostFactor else card.front.xCostFactor
+          { modifiedCardPlayCost s p card (x * factor)
               info.banishedResourceDiscount (replaceBaseResources := info.waivesBaseResources)
               (fromBanished := info.fromBanished) (declaredX := x) (source := some layerId) with
             actionPoints := cost.actionPoints }

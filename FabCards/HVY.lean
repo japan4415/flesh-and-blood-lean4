@@ -1011,8 +1011,35 @@ def HVY_095 : CardDef :=
         body := .grant .sourceWeaponAttacks (.grantKeyword .goAgain) .thisTurn } ]
     with status := .full }
 
+/-- Raise an Army declares X Gold to destroy and creates one Cintari Sellsword for each. -/
+def HVY_105_Y : CardDef :=
+  let gold : CardFilter := { nameIn := ["Gold"] }
+  { WTR.draftCard HVY_105_Y_meta [] (some {
+      extraCosts := [{ cost := .destroyVariablePermanents gold }]
+      body := .prim (.createTokenAmount .controller HVY_134.id .xValue) })
+    with status := .full }
+
+/-- Reel In looks at X plus one cards, reveals up to four chosen Traps, then shuffles and Reloads. -/
+def HVY_250_B : CardDef :=
+  { WTR.draftCard HVY_250_B_meta [] (some {
+      body := .seqL [
+        .prim (.searchDeck .controller { subtypes := [.trap] } (some 4) .hand true none
+          (topCount := some (.xValuePlus 1))),
+        .prim (.reload .controller) ] })
+    with status := .full }
+
+/-- Sonata Galaxia discounts XX by the controlled Runechants and places a qualifying Aura. -/
+def HVY_251_R : CardDef :=
+  { WTR.draftCard HVY_251_R_meta [
+      .static_ none .self_ (.modifyPlayCostPerRunechant (-1)),
+      .static_ (some (.xValueAtLeast 2)) .self_ (.grantKeyword .goAgain) ] (some {
+        body := .prim (.searchDeck .controller { supertypes := [.class_ .runeblade], subtypes := [.aura] }
+          (some 1) .arena true none (maxCost := some .xValue)) })
+    with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  HVY_105_Y, HVY_250_B, HVY_251_R,
   HVY_001, HVY_002, HVY_014_R, HVY_016_R,
   HVY_060_B, HVY_212_Y, HVY_252_B, HVY_253_Y,
   HVY_058_R, HVY_104_R, HVY_213_R, HVY_214_Y, HVY_215_B,

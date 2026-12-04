@@ -306,6 +306,9 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   /-- The public cards pitched to pay for each stack layer agree. -/
   paidPlayPitches : ∀ id : Nat,
     (s1.layerMeta.get? id).map (·.pitchedForPlay) = (s2.layerMeta.get? id).map (·.pitchedForPlay)
+  /-- Public values of X declared for stack layers agree. -/
+  declaredPlayX : ∀ id : Nat,
+    (s1.layerMeta.get? id).bind (·.variableResources) = (s2.layerMeta.get? id).bind (·.variableResources)
   /-- Same combined-power requirement for each declared layer. -/
   optionalPowerRevealForPlay : s1.optionalPowerRevealForPlay = s2.optionalPowerRevealForPlay
   /-- The choice to reserve a hand card on top of the deck agrees. -/
@@ -924,7 +927,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         GameState.createdCardThisTurn, h.cards,
         h.lessGoldThanOpponent_eq,
         hcontrolled, hnamed, h.controlledChainLinkCount_eq, h.publicBanishedSupertypeCount_eq,
-        h.additionalCostPaidForCard, hinfected, h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat,
+        h.additionalCostPaidForCard, h.declaredPlayX, hinfected, h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat,
         h.nonAttackActionsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.itemsDestroyedThisTurn,
         h.attackRecipientsThisTurn, h.discardedCardForPlay, h.chargedThisTurn, h.transcendedThisTurn,
         h.supertypesPlayedThisTurn,
@@ -2188,7 +2191,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
     legalActionsFor p (s.reorder (.player q .deck) l) = legalActionsFor p s := by
   have hlen : l.length = (s.zone (.player q .deck)).length := hperm.length_eq
   have heq : HiddenEquiv p (s.reorder (.player q .deck) l) s :=
-    { config := rfl, keywordPowerThresholds := hthresholds, visibleDeckTop := htop,
+    { config := rfl, keywordPowerThresholds := hthresholds, visibleDeckTop := htop, declaredPlayX := by intro; rfl,
       cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
@@ -2321,7 +2324,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
     legalActionsFor p (s.setZone (.player q .hand) l) = legalActionsFor p s := by
   apply hiddenEquiv_legalActionsFor_eq
   exact
-    { config := rfl, keywordPowerThresholds := hthresholds, visibleDeckTop := htop,
+    { config := rfl, keywordPowerThresholds := hthresholds, visibleDeckTop := htop, declaredPlayX := by intro; rfl,
       cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
