@@ -157,7 +157,7 @@ private def goodCleanFight : Option Bool := do
   let s := updateSingleObject s stolen fun obj => { obj with controller := payer }
   let attacking ← play s SUP_021_R
   let defending ← runActions attacking passBoth
-  let reacting ← runActions defending [other .defendDone, act .pass]
+  let reacting ← runActions defending ([other .defendDone] ++ passBoth ++ [act .pass])
   let reactionAction := other (.playCard reaction)
   let attempted ← runActions reacting [reactionAction]
   return (reacting.characteristics hero).any (·.abilitiesLost) &&
