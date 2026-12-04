@@ -698,6 +698,13 @@ def OMN_248 : CardDef :=
         body := .grant (.nextCardPlayed { subtypes := [.aura] }) (.playedCardEntryCounter holoCounter) .thisTurn }]
     with status := .full }
 
+/-- Aphrodias can fire after an Aura enters with a holo counter under its controller. -/
+def OMN_003 : CardDef :=
+  { WTR.draftCard OMN_003_meta [
+    .activated .instant false { resources := 1 } [{ cost := .tapSource }] (some .holoAuraEnteredThisTurn) false {
+      targets := [{ kind := .hero }]
+      body := .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 2)) } ] with status := .full }
+
 /-- Blink the exact Lightning aura and put a holo counter on its returned instance. -/
 def holoFlicker : Effect :=
   .prim (.flickerAura { subtypes := [.aura], supertypes := [.talent .lightning] } holoCounter)
@@ -1240,7 +1247,7 @@ def omnCards : List CardDef :=
   OMN_050, OMN_086, OMN_051_R, OMN_053_Y, OMN_054_Y, OMN_055_Y, OMN_071_R, OMN_072_Y, OMN_073_B, OMN_074_R, OMN_075_Y, OMN_076_B,
   OMN_127_R, OMN_128_Y, OMN_129_B, OMN_130_Y, OMN_131_Y, OMN_132_Y,
   OMN_236_B, OMN_239_Y, OMN_240_Y,
-  OMN_005_B, OMN_006_R, OMN_012_R, OMN_013_Y, OMN_014_B, OMN_027_R, OMN_028_Y, OMN_029_B, OMN_030_R, OMN_031_Y, OMN_032_B,
+  OMN_003, OMN_005_B, OMN_006_R, OMN_012_R, OMN_013_Y, OMN_014_B, OMN_027_R, OMN_028_Y, OMN_029_B, OMN_030_R, OMN_031_Y, OMN_032_B,
   OMN_142, OMN_143, OMN_144, OMN_169_R, OMN_170_Y, OMN_171_B, OMN_184_R, OMN_185_Y, OMN_186_B,
   OMN_041_R, OMN_042_Y, OMN_043_B,
   OMN_083_R, OMN_084_Y, OMN_085_B, OMN_087_R,

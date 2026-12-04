@@ -223,7 +223,7 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
           else s.banishedSixPowerThisTurn
         | _ => s.banishedSixPowerThisTurn
       let s1 := (s.setZone src ((s.zone src).erase id)).setZone dst (pos.insert id' (s.zone dst))
-      some ({ s1 with
+      let moved : GameState := { s1 with
                 objects := (s.objects.erase id.n).insert id'.n o',
                 nextId := s.nextId + 1,
                 nextTimestamp := s.nextTimestamp + 1,
@@ -240,7 +240,8 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
                 alliesEnteredGraveyardThisTurn := alliesThisTurn
                 colorsEnteredGraveyardThisTurn := graveyardColors
                 instantsEnteredGraveyardThisTurn := instantsThisTurn
-                cardEnteredGraveyardThisTurn := graveyardThisTurn }, id')
+                cardEnteredGraveyardThisTurn := graveyardThisTurn }
+      some (moved.recordHoloAuraEntry dst id' (!src.isArena), id')
     else
       let s1 := (s.setZone src ((s.zone src).erase id)).setZone dst (pos.insert id (s.zone dst))
       some ({ s1 with
@@ -386,6 +387,7 @@ def SameMeta (s s' : GameState) : Prop :=
       alliesEnteredGraveyardThisTurn := s.alliesEnteredGraveyardThisTurn
       colorsEnteredGraveyardThisTurn := s.colorsEnteredGraveyardThisTurn
       instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn
+      holoAuraEnteredThisTurn := s.holoAuraEnteredThisTurn
       cardEnteredGraveyardThisTurn := s.cardEnteredGraveyardThisTurn } = s
 
 namespace SameMeta
@@ -410,6 +412,7 @@ theorem trans {s s' s'' : GameState} (h1 : SameMeta s s') (h2 : SameMeta s' s'')
          alliesEnteredGraveyardThisTurn := s.alliesEnteredGraveyardThisTurn
          colorsEnteredGraveyardThisTurn := s.colorsEnteredGraveyardThisTurn
          instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn
+         holoAuraEnteredThisTurn := s.holoAuraEnteredThisTurn
          cardEnteredGraveyardThisTurn := s.cardEnteredGraveyardThisTurn } :
       GameState)) h2
   simp only at this
@@ -657,7 +660,7 @@ theorem moveObj_spec_dst {s s' : GameState} {id id' : ObjId} {dst : Zone} {pos :
         rfl
       split at h
       · rename_i hcr
-        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        simp only [GameState.recordHoloAuraEntry, Option.some.injEq, Prod.mk.injEq] at h
         obtain ⟨rfl, rfl⟩ := h
         refine ⟨src, Zone.normalize o.owner dst, ?_, o, hobj, rfl⟩
         refine ⟨hsrc, hid, hvalid, hne, rfl, rfl, Or.inr rfl, ⟨by simp, Or.inr (by simp)⟩,

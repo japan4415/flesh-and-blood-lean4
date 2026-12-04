@@ -804,6 +804,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     dealt < effectSourceCounterCount s src counter
   | .anyWeaponAttackedThisTurn => !s.weaponAttackersThisTurn.isEmpty
   | .anyAttackFragmentedThisTurn => !s.attacksFragmentedThisTurn.isEmpty
+  | .holoAuraEnteredThisTurn => s.holoAuraEnteredThisTurn.contains ctrl
   | .playedInstantCardOnLink defending => s.playedInstantCardOnLink src ctrl defending
   | .defendingWeaponAttack =>
     match s.combat.bind CombatChain.activeLink? with
@@ -7181,7 +7182,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         let counted := match extraCounter with
           | some kind => updateSingleObject moved id (·.addCounterVal kind 1)
           | none => moved
-        let (paid, events) := settleCardCrank counted recipient id (pay.getD false)
+        let observed := counted.recordHoloAuraEntry destination id (!origin.isArena)
+        let (paid, events) := settleCardCrank observed recipient id (pay.getD false)
         (paid, ruleMoveEvents s card id origin destination ++ events, [])
       | _, _ => (s, [], [])
   | .exposeArsenalDefenseReaction selected =>
@@ -10842,7 +10844,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
                 by rw [updateSingleObject_physIds moved id (Object.addCounterVal_kind · kind 1)],
                 hmeta.1, hmeta.2⟩
           obtain ⟨cw, co, cp, cc, cr⟩ := countPreserves
-          obtain ⟨w, o, p, c, r⟩ := settleCardCrank_inv cw co recipient id (pay.getD false)
+          let observed := counted.recordHoloAuraEntry (.player recipient .permanent) id (!origin.isArena)
+          have hw : observed.WF := GameState.WF.congr cw rfl rfl rfl rfl
+          have ho : observed.OwnerOk := GameState.OwnerOk.congr co rfl rfl
+          obtain ⟨w, o, p, c, r⟩ := settleCardCrank_inv hw ho recipient id (pay.getD false)
           exact ⟨w, o, p.trans (cp.trans (moveObj_physIds hwf hm)), c.trans (cc.trans moveMeta.1),
             r.trans (cr.trans moveMeta.2)⟩
   | chooseArsenalToTurnFaceUp _ _ selected _ _ _ | exposeArsenalDefenseReaction selected =>
@@ -12536,7 +12541,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
               cases moved.objects[id.n]? <;> exact ⟨rfl, rfl, rfl⟩
           obtain ⟨mt, mn, mr⟩ := moveObj_ttr_core hm
           obtain ⟨ct, cn, cr⟩ := countedFields
-          obtain ⟨pt, pn, pr⟩ := settleCardCrank_ttr counted recipient id (pay.getD false)
+          let observed := counted.recordHoloAuraEntry (.player recipient .permanent) id (!origin.isArena)
+          obtain ⟨pt, pn, pr⟩ := settleCardCrank_ttr observed recipient id (pay.getD false)
           exact ⟨pt.trans (ct.trans mt), pn.trans (cn.trans mn), fun none => (pr.trans (cr.trans mr)).symm.trans none⟩
   | chooseArsenalToTurnFaceUp _ _ selected _ _ _ | exposeArsenalDefenseReaction selected =>
     cases selected with
