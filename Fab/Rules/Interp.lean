@@ -4112,7 +4112,7 @@ def evoBreakerDrivers (s : GameState) (controller : PlayerId) (source : ObjId) :
   (controlledPermanentsMatching s controller driver ++ pending).eraseDups.filter (· != source)
 
 /-- The available physical and token sub-cards under the specified top-card. -/
-def evoBreakerSubcards (s : GameState) (source : ObjId) : List EvoBreakerMaterial :=
+def evoSubcards (s : GameState) (source : ObjId) : List EvoMaterial :=
   let physical := (physicalSubcards s).filter fun id => (s.obj? id).any fun card =>
     card.kind.isCard && card.subCardOf == some source
   let tokens := (s.obj? source).map (·.tokenMaterials.length) |>.getD 0
@@ -4126,13 +4126,15 @@ def matchingSubcardCount (s : GameState) (host : ObjId) (filter : CardFilter) : 
   let tokens := ((s.obj? host).map (·.tokenMaterials)).getD []
   physical + tokens.countP (fun id => (s.cards.find? id).any (cardFaceMatches filter ∘ CardDef.front))
 
-/-- The effect that follows successfully destroying an Evo Breaker's sub-card. -/
-def evoBreakerReward : EvoBreakerReward → Effect
+/-- The effect that follows successfully destroying an Evo's sub-card. -/
+def evoMaterialReward : EvoMaterialReward → Effect
   | .shuffleAttacks => .prim (.shufflePublicCards (.selectedFrom .banished 2) .attackAction)
   | .resources => .prim (.gainResource .controller (.const 2))
   | .attackPower attack =>
     (attack.map fun id => Effect.grant (.paidAttack id) (.addPower (.const 2)) .thisChainLink).getD .nop
   | .quicken => .prim (.createToken .controller ⟨"WTR_225"⟩ 1)
+  | .gainLowCostItem previous (.declared target) => .prim (.permanentControl (.gainLowCostItem previous target))
+  | .gainLowCostItem _ _ => .nop
 
 /-- The current hero, a controlled equipped weapon, and four controlled equipped Evos. -/
 def singularityMaterials? (s : GameState) (player : PlayerId) (weapon : ObjId) : Option (List ObjId) := do
@@ -5016,6 +5018,12 @@ def matchesPublicCombatCard (s : GameState) (filter : CardFilter) (id : ObjId)
       cardFaceMatches filter (if announced then announcedFace s id effective else effective)
     | _, _ => false
 
+/-- The public low-cost items controlled by this player in the arena or on the stack (CR 1.8.5a). -/
+def controlledLowCostItems (s : GameState) (player : PlayerId) : List ObjId :=
+  ((installedArenaZones s).flatMap s.zone ++ s.zone .stack).filter fun id =>
+    (s.characteristics id).any (·.controller == player) &&
+      matchesPublicCombatCard s .lowCostItem id (includeTokens := true)
+
 /-- Find the owner's matching public cards that remain on the combat chain (CR 3.5). -/
 def ownedCombatCardsMatching (s : GameState) (owner : PlayerId) (filter : CardFilter) : List ObjId :=
   (s.zone .combatChain).filter fun id =>
@@ -5539,6 +5547,8 @@ inductive PermanentControlPlan where
   | proceed (frames : List Frame)
   /-- Transfer a permanent and use the follow-up corresponding to the result. -/
   | change (giving receiving : PlayerId) (id : ObjId) (stealing : Bool) (success failure : List Frame)
+  /-- Change control of a card that has yet to resolve, without moving it off the stack. -/
+  | changeStack (giving receiving : PlayerId) (id : ObjId)
 
 /-- Construct the choice or move from public control information at resolution. -/
 def preparePermanentControl (s : GameState) (ctrl : PlayerId) (src : ObjId)
@@ -5553,6 +5563,12 @@ def preparePermanentControl (s : GameState) (ctrl : PlayerId) (src : ObjId)
     if candidates.contains chosen then PermanentControlPlan.change giving receiving chosen stealing success failure
     else .proceed failure
   match instruction with
+  | .gainLowCostItem previous id =>
+    let giving := evalPlayerRef s ctrl previous
+    if giving == ctrl || !(livingPlayers s).contains ctrl || !(controlledLowCostItems s giving).contains id then
+      .proceed []
+    else if (s.zone .stack).contains id then .changeStack giving ctrl id
+    else .change giving ctrl id false [] []
   | .returnControlledToHand filter =>
     let options := (permanentDestructionChoices s ctrl filter).eraseDups.map fun id =>
       Effect.prim (.moveCard (.declared id) .hand .top false)
@@ -6445,18 +6461,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         let cardTransformations := selected.filterMap fun material =>
           if (s.obj? material).any (·.kind.isCard) then some (Event.transformedCard material id) else none
         (attached, baseEvents ++ events ++ cardTransformations, [.run ctrl id false env [prevention]])
-  | .equipmentOperation (.useEvoBreakerMaterial reward none) =>
-    let materials := (evoBreakerSubcards s src).map fun material =>
-      Effect.prim (.equipmentOperation (.useEvoBreakerMaterial reward (some material)))
+  | .equipmentOperation (.destroyEvoMaterial reward none) =>
+    let materials := (evoSubcards s src).map fun material =>
+      Effect.prim (.equipmentOperation (.destroyEvoMaterial reward (some material)))
     (s, [], if materials.isEmpty then [] else [.chooseModal ctrl src false env (.nop :: materials)])
-  | .equipmentOperation (.useEvoBreakerMaterial reward (some (.physical id))) =>
-    let valid := (evoBreakerSubcards s src).contains (.physical id)
-    (s, [], if valid then [.run ctrl src false env [.destroyThen (.declared id) (evoBreakerReward reward)]] else [])
-  | .equipmentOperation (.useEvoBreakerMaterial reward (some (.token index))) =>
-    if (evoBreakerSubcards s src).contains (.token index) then
+  | .equipmentOperation (.destroyEvoMaterial reward (some (.physical id))) =>
+    let valid := (evoSubcards s src).contains (.physical id)
+    (s, [], if valid then [.run ctrl src false env [.destroyThen (.declared id) (evoMaterialReward reward)]] else [])
+  | .equipmentOperation (.destroyEvoMaterial reward (some (.token index))) =>
+    if (evoSubcards s src).contains (.token index) then
       let changed := updateSingleObject s src fun object =>
         { object with tokenMaterials := object.tokenMaterials.eraseIdx index }
-      (changed, [], [.run ctrl src false env [evoBreakerReward reward]])
+      (changed, [], [.run ctrl src false env [evoMaterialReward reward]])
     else (s, [], [])
   | .equipmentOperation (.attachBoostBanishedCard none) => (s, [], [])
   | .equipmentOperation (.attachBoostBanishedCard (some id)) =>
@@ -6975,6 +6991,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .permanentControl instruction =>
     match preparePermanentControl s ctrl src env instruction with
     | .proceed frames => (s, [], frames)
+    | .changeStack giving receiving id =>
+      let transferred := updateSingleObject s id fun object => { object with controller := receiving }
+      let layer := transferred.layerMeta.getD id.n { controller := giving }
+      let layers := transferred.layerMeta.insert id.n { layer with controller := receiving }
+      ({ transferred with layerMeta := layers }, [.changedControl id giving receiving], [])
     | .change giving receiving id stealing success failure =>
       match moveObj s id (.player receiving .permanent) with
       | none => (s, [], failure)
@@ -9676,7 +9697,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
             obtain ⟨hw₁, ho₁, hp₁, hc₁, hr₁⟩ := equipEvo_inv hwf hok hequip
             obtain ⟨hw₂, ho₂, hp₂, hc₂, hr₂⟩ := attachTransformationMaterials_inv host materials hw₁ ho₁ hattach
             exact ⟨hw₂, ho₂, hp₂.trans hp₁, hc₂.trans hc₁, hr₂.trans hr₁⟩
-    | useEvoBreakerMaterial reward selected =>
+    | destroyEvoMaterial reward selected =>
       cases selected with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some material =>
@@ -10001,6 +10022,13 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     dsimp only
     cases preparePermanentControl s ctrl src env instruction with
     | proceed => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | changeStack _ receiving target =>
+      let transfer := fun object : Object => { object with controller := receiving }
+      have fields := updateSingleObject_meta s target transfer
+      have unchanged := updateSingleObject_physIds s target (f := transfer) (fun _ => rfl)
+      exact ⟨(updateSingleObject_wf hwf target transfer).congr rfl rfl rfl rfl,
+        (updateSingleObject_ownerOk hok target (f := transfer) (fun _ => rfl)).congr rfl rfl,
+        List.Perm.of_eq unchanged, fields.1, fields.2⟩
     | change giving receiving target stealing success failure =>
       dsimp only
       cases hm : moveObj s target (.player receiving .permanent) with
@@ -11309,7 +11337,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
             obtain ⟨ht₁, hm₁, hr₁⟩ := equipEvo_ttr hequip
             obtain ⟨ht₂, hm₂, hr₂⟩ := attachTransformationMaterials_ttr host materials hattach
             exact ⟨ht₂.trans ht₁, hm₂.trans hm₁, fun hr => (hr₂.trans hr₁) ▸ hr⟩
-    | useEvoBreakerMaterial reward selected =>
+    | destroyEvoMaterial reward selected =>
       cases selected with
       | none => exact ⟨rfl, rfl, id⟩
       | some material =>
@@ -11579,6 +11607,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     dsimp only
     cases preparePermanentControl s ctrl src env instruction with
     | proceed => exact ⟨rfl, rfl, id⟩
+    | changeStack _ _ target =>
+      cases found : s.objects[target.n]? <;> simp [updateSingleObject, found]
     | change giving receiving target stealing success failure =>
       dsimp only
       cases hm : moveObj s target (.player receiving .permanent) with

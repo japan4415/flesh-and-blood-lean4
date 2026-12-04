@@ -1935,6 +1935,9 @@ def bindCombatCardTargets (targets : List (Option ObjId)) (attackSlots : List Bo
     bindPublicCardRef targets index fun ref => .prim (.transform (.invocation filter ref))
   | .prim (.transform (.awaken (.slot index))) =>
     bindPublicCardRef targets index fun ref => .prim (.transform (.awaken ref))
+  | .prim (.equipmentOperation (.destroyEvoMaterial (.gainLowCostItem previous (.slot index)) material)) =>
+    bindPublicCardRef targets index fun ref =>
+      .prim (.equipmentOperation (.destroyEvoMaterial (.gainLowCostItem previous ref) material))
   | .prim (.clearCountersWithReward (.slot index) kind reward) =>
     bindPublicCardRef targets index fun ref => .prim (.clearCountersWithReward ref kind reward)
   | .prim (.removeAllCounters (.slot index) kind) =>
@@ -2251,6 +2254,7 @@ def PendingTrigger.targetChoices (t : PendingTrigger) (s : GameState) :
       else [none]
     daggers.flatMap fun dagger => heroes.map (fun hero => (hero, some dagger))
   else if t.permanentFreezeTarget then (freezablePermanents s).map fun id => (none, some id)
+  else if let some player := t.itemTarget then (controlledLowCostItems s player).map fun id => (none, some id)
   else if let some filter := t.permanentTarget then (triggerPermanentChoices s filter).map fun id => (none, some id)
   else match t.auraTarget, t.equipmentTarget, t.livingTarget with
   | some (p, spec), _, _ =>
@@ -2403,10 +2407,15 @@ def permanentCounterTrigger? (effect : EffectDef) : Option CardFilter := do
   | .prim (.removeCounter (.slot 0) _ _) => some spec.filter
   | _ => none
 
+/-- Recognize a defense trigger targeting a low-cost item controlled by the attacking hero. -/
+def attackingHeroItemTrigger (effect : EffectDef) : Bool :=
+  effect.targets == [{ kind := .permanent .attackingHero, filter := .lowCostItem }] &&
+    effect.body == .prim (.equipmentOperation (.destroyEvoMaterial (.gainLowCostItem .attackingHero (.slot 0))))
+
 /-- Whether the engine supports the required declarations for a triggered effect (CR 6.6.6a). -/
 def supportsTriggerTargets (effect : EffectDef) (damageRecipient : Option PlayerId := none) : Bool :=
   effect.targets.isEmpty || (livingTriggerSpec? effect).isSome || (attackTriggerSpec? effect).isSome ||
-    anyEquipmentTrigger effect || (daggerTriggerTarget? effect).isSome ||
+    anyEquipmentTrigger effect || attackingHeroItemTrigger effect || (daggerTriggerTarget? effect).isSome ||
     (defendingTriggerFilter? effect).isSome || permanentFreezeTrigger effect || (permanentCounterTrigger? effect).isSome ||
     (effect.targets == [{ kind := .hero }] &&
       (effect.body.needsHeroObjectDeclaration || (effect.body.bindHeroTarget ⟨0⟩).isSome)) ||
@@ -3355,6 +3364,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.markHero .defendingHero) => .prim (.markHero (.seated p))
   | .prim (.createToken .defendingHero token count counters) =>
     .prim (.createToken (.seated p) token count counters)
+  | .prim (.discardChoice .defendingHero filter (.zoneCountPlus .defendingHero zone matching offset)) =>
+    .prim (.discardChoice (.seated p) filter (.zoneCountPlus (.seated p) zone matching offset))
   | .prim (.discardChoice .defendingHero filter count) => .prim (.discardChoice (.seated p) filter count)
   | .prim (.removeWeaponCounter weapon kind token optional (some (.defendingHero, reward))) =>
     .prim (.removeWeaponCounter weapon kind token optional (some (.seated p, reward)))
@@ -4925,6 +4936,11 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
       | _ => false
     let triggers := matchingCardTriggers s source defender fromArsenal abilities fun trigger condition =>
       matchesDefense trigger && condition.all (evalCondition s defender source fromArsenal)
+    let triggers := triggers.filter fun (trigger, _) =>
+      match trigger.effect with
+      | .prim (.equipmentOperation (.destroyEvoMaterial (.gainLowCostItem .attackingHero _) _)) =>
+        link.any (!·.attackLki.subtypes.contains .ally)
+      | _ => true
     fragment ++ triggers.map fun (trigger, once) =>
       match trigger.effect, link with
       | .unlessPayResources .attackingHero cost effect, some attack =>
@@ -4964,6 +4980,10 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
       | .prim (.permanentControl (.stealGold .attackingHero fallback chosen damage)), some attack =>
         ({ trigger with effect := .prim (.permanentControl
             (.stealGold (.seated attack.attacker) fallback chosen damage)) }, once)
+      | .prim (.equipmentOperation (.destroyEvoMaterial (.gainLowCostItem .attackingHero target) material)), some attack =>
+        let effect := Effect.prim (.equipmentOperation (.destroyEvoMaterial
+          (.gainLowCostItem (.seated attack.attacker) target) material))
+        ({ trigger with effect, itemTarget := some attack.attacker }, once)
       | .prim (.clash .attackingHero award mayBottom), some attack =>
         ({ trigger with effect := .prim (.clash (.seated attack.attacker) award mayBottom) }, once)
       | .prim (.addCounterToControlledPermanent filter kind amount stack optional .attackingHero every maximum), some attack =>
@@ -7553,7 +7573,7 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
     else trig.attackTarget
   let declared := if trig.optionalAttackTarget.isSome then
     some ((selectedAttack.map fun (_, target) => bindCombatCardTarget (some target) true trig.effect).getD .nop)
-  else if trig.defendingTarget.isSome || trig.permanentTarget.isSome then
+  else if trig.defendingTarget.isSome || trig.permanentTarget.isSome || trig.itemTarget.isSome then
     some (bindCombatCardTarget equipment false trig.effect)
   else if trig.livingTarget.isSome then some .nop
   else if trig.effect.needsHeroObjectDeclaration then
@@ -7577,6 +7597,7 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
       triggerOpposingHero := if trig.requiresOpposingHero then hero else none
       triggerAura := trig.auraTarget.bind fun (player, spec) => equipment.map (player, spec.filter, ·)
       triggerPermanent := trig.permanentTarget.bind fun filter => equipment.map (filter, ·)
+      triggerItem := trig.itemTarget.bind fun player => equipment.map (player, ·)
       triggerEquipment := trig.equipmentTarget.bind fun (player, counter) =>
         equipment.map (fun target => (player, target, counter))
       triggerDagger := trig.daggerTarget.bind fun offLink => equipment.map (·, offLink)
@@ -7590,7 +7611,8 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
     | none => if let some (_, targets) := livingTargets then targets.map (.targetedLivingCard lid)
       else if trig.optionalAttackTarget.isSome then []
       else if trig.defendingTarget.isSome then (equipment.map (.targetedDefendingCard lid)).toList
-      else if trig.permanentFreezeTarget || trig.permanentTarget.isSome then (equipment.map (.targetedPermanent lid)).toList
+      else if trig.permanentFreezeTarget || trig.permanentTarget.isSome || trig.itemTarget.isSome then
+        (equipment.map (.targetedPermanent lid)).toList
       else if trig.auraTarget.isSome then (equipment.map (.targetedAura lid)).toList
       else if trig.daggerTarget.isSome then equipment.toList.map fun id =>
         if (s.characteristics id).any (·.types.contains .weapon) then .targetedWeapon lid id
@@ -9042,6 +9064,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
               (info.isDefenseReactionActivation && !canActivateDefenseReaction s info.controller) ||
               !(info.triggerAura.all fun (player, filter, target) => (triggerAuraChoices s player filter).contains target) ||
               !(info.triggerPermanent.all fun (filter, target) => (triggerPermanentChoices s filter).contains target) ||
+              !(info.triggerItem.all fun (player, target) => (controlledLowCostItems s player).contains target) ||
               !(info.triggerEquipment.all fun (player, target, counter) =>
                 matchesTriggerEquipment s player target counter) ||
               !(info.triggerDagger.all fun (target, offLink) =>
