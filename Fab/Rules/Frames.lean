@@ -5428,7 +5428,9 @@ def attackAbilitiesFromPitch (abilities : List Ability) (pitched : List CardFace
 def paidWeaponAttackAbilities (s : GameState) (attack : ObjId) : List Ability :=
   match (s.obj? attack).map Object.kind with
   | some (ObjectKind.attackProxy weapon _) =>
-    attackAbilitiesFromPitch (((s.objectFace? weapon).map (·.abilities)).getD []) (s.pitchedForCard attack)
+    let pitched := attackAbilitiesFromPitch (((s.objectFace? weapon).map (·.abilities)).getD []) (s.pitchedForCard attack)
+    let bonus := ((weaponAttackCardDef? s weapon).bind weaponAttackEffectDef?).map (·.weaponAttackPowerIfWagered)
+    pitched ++ (bonus.filter (· != 0)).toList.map (fun amount => .static_ none .self_ (.addPowerIfWagered amount))
   | _ => []
 
 /-- Read the announced card's chosen resolution effect and any immediate on-play ability. -/
@@ -8417,10 +8419,14 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
   | .priority p _ :: rest, .player q, .attackWeapon wid =>
     if p = q ∧ canDeclareWeaponAttack s p wid = true then
       let snap := s.snapshot
-      let base := match weaponAttackCardDef? s wid with | some c => weaponAttackCost c | none => { actionPoints := 1 }
-      let cost := { base with
-        resources := nextWeaponAttackResourceCost s p wid
-          (base.resources + paymentResourceSurcharge s p + nextActionSurcharge s p + nextAttackSurcharge s p) }
+      let weaponCard := weaponAttackCardDef? s wid
+      let base := (weaponCard.map weaponAttackCost).getD { actionPoints := 1 }
+      let surcharge := paymentResourceSurcharge s p + nextActionSurcharge s p + nextAttackSurcharge s p
+      let costFor (baseResources : Nat) := { base with
+        resources := nextWeaponAttackResourceCost s p wid (baseResources + surcharge) }
+      let cost := costFor base.resources
+      let alternatives := (((weaponCard.bind weaponAttackEffectDef?).map (·.permanentsInsteadOfResources)).getD []).filter
+        fun (filter, count) => decide (0 < count ∧ count ≤ (permanentDestructionChoices s p filter).length)
       let lki := weaponProxyLki s wid p
       let proxyObj : Object :=
         { kind := .attackProxy wid (some lki)
@@ -8430,7 +8436,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       match addObject s .stack proxyObj .top with
       | none => none
       | some (s1, proxyId) =>
-        let payment := (weaponAttackCardDef? s wid).bind fun card => do
+        let payment := weaponCard.bind fun card => do
           let count := weaponAttackCounterCost? card
           let addCounters := weaponAttackAddCounterCost? card
           let tap := weaponAttackTapCost? card
@@ -8450,7 +8456,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         some ({ s1 with
                   layerMeta := layers
                   playRollback := some snap
-                  pending := attackRecipientFrames s1 p proxyId (.playPayCost p proxyId false none cost) rest' },
+                  pending := attackRecipientFrames s1 p proxyId
+                    (permanentResourcePaymentFrame p proxyId false none cost (costFor 0) none alternatives) rest' },
               [])
     else
       none
@@ -9131,9 +9138,9 @@ def paySelectedPlayPermanents (s : GameState) (p : PlayerId) (layerId : ObjId)
   if let some (filter, kind, count) := (s.layerMeta.get? layerId.n).bind (·.counterResourceAlternative) then
     paySelectedPlayCounters s p layerId fromArsenal modeIdx selected rest filter kind count
   else
-  let card ← s.cardDefOf? layerId
   let alternative := (s.layerMeta.get? layerId.n).bind (·.permanentResourceAlternative)
-  let (filter, count) ← alternative.or (declaredPermanentPlayCost? s p card layerId selected)
+  let (filter, count) ← alternative.orElse fun _ =>
+    (s.cardDefOf? layerId).bind fun card => declaredPermanentPlayCost? s p card layerId selected
   let (destroyed, events) ← destroySelectedCostPermanents s p filter count selected
     (allowReplaced := alternative.isSome)
   let prior := destroyed.layerMeta.getD layerId.n { controller := p }
