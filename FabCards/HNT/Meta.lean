@@ -855,7 +855,8 @@ def HNT_057_R_meta : CardDef :=
         pitch := some 1
         cost := some { actionPoints := 1, resources := 2 }
         power := some 2
-        defense := some 3 }
+        defense := some 3
+        keywords := [.goAgain] }
     sets := [⟨"HNT"⟩]
     status := .todo }
 

@@ -1654,6 +1654,8 @@ inductive HeroGroupEffect where
   | chooseActionCategoryNextTurn
   /-- The chosen hero loses the game. -/
   | defeatHero (player : PlayerRef)
+  /-- Each controlled Dagger deals damage to this hero; destroy them after all damage. -/
+  | controlledDaggersHitHero (recipient : PlayerRef)
 deriving DecidableEq, Repr
 
 /-- Where the equipped weapon comes from and whether the choice costs resources. -/
