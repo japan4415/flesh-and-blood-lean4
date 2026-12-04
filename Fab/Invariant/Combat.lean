@@ -285,7 +285,7 @@ private theorem moveObj_isNone_congr {a b : GameState} (id : ObjId) (dst : Zone)
 set_option maxHeartbeats 1600000 in
 private theorem gameStateProcess_bookkeeping_fixedPoint (before t : GameState)
     (events : List Event) (rest : List Frame) (hfp : gspStep t = none) :
-    let deaths := queueCardTriggers t (allyDeathTriggers before t events ++ events.flatMap (graveyardEntryTriggers t))
+    let deaths := queueCardTriggers t (allyDeathTriggers before t events ++ events.flatMap (graveyardEntryTriggers t none))
     let queued := queueCombatStateTriggers deaths
     let flush := if before.pendingTriggers.length < queued.pendingTriggers.length then [Frame.flushTriggers] else []
     let pending := if t.result.isSome then [] else flush ++ rest
@@ -417,7 +417,8 @@ theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es 
     unfold cleared clearOrphanedSubcards
     exact moveManyObjs_wf (.player ⟨0⟩ .graveyard) .top false (orphanedSubcards s) hwf
   let settled := gspRun cleared.1
-  let deaths := queueCardTriggers settled (allyDeathTriggers s settled cleared.2 ++ cleared.2.flatMap (graveyardEntryTriggers settled))
+  let deaths := queueCardTriggers settled (allyDeathTriggers s settled cleared.2 ++
+    cleared.2.flatMap (graveyardEntryTriggers settled none))
   let queued := queueCombatStateTriggers deaths
   have hprocessed : processed = { settled with
     combat := queued.combat

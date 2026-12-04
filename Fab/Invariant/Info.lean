@@ -1556,17 +1556,19 @@ private theorem HiddenEquiv.hasPermittedAttackRecipient_eq {p : PlayerId} {s1 s2
   have hspectra : attackableWithSpectra s1 = attackableWithSpectra s2 := by
     funext id
     simp only [attackableWithSpectra, hchain, h.playerCount, hperm, hobj, hchars]
-  have hgrant : attackMayTargetAnyOpposingHero s1 player = attackMayTargetAnyOpposingHero s2 player := by
-    funext id ally
+  have hgrant (id : ObjId) (ally : Bool) :
+      attackMayTargetAnyOpposingHero s1 player id ally = attackMayTargetAnyOpposingHero s2 player id ally := by
     simp only [attackMayTargetAnyOpposingHero, harena, h.equippedCardIds_eq, hobj, hfaces, hchars,
       matchesPublicCombatCard] <;> rfl
-  have hvalid : validAttackRecipient s1 player = validAttackRecipient s2 player := by
-    funext target usedSource
+  have hvalid (target : AttackTarget) (usedSource : Option ObjId) :
+      validAttackRecipient s1 player target usedSource = validAttackRecipient s2 player target usedSource := by
     cases target <;> simp only [validAttackRecipient, canAttackTargetUpf, h.config, h.turnOrder,
       GameState.lifeOf, h.heroLife, hgrant, AttackTarget.defendingHero, hchars,
       h.livingPermanent_eq, hspectra] <;> rfl
-  simp only [hasPermittedAttackRecipient, availableAttackRecipients, attackSourceTargetRestrictions,
-    h.activeEffects, h.turnOrder, hperm, hchain, hspectra, hvalid]
+  have hrestriction (id : ObjId) : attackSourceTargetRestrictions s1 id = attackSourceTargetRestrictions s2 id := by
+    simp only [attackSourceTargetRestrictions, h.activeEffects]
+  simp only [hasPermittedAttackRecipient, availableAttackRecipients, Option.map_some, Option.getD_some,
+    hrestriction, h.turnOrder, hperm, hchain, hspectra, hvalid]
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canAttackWithWeapon s p wid`. -/
 theorem HiddenEquiv.canAttackWithWeapon_eq {p : PlayerId} {s1 s2 : GameState}
