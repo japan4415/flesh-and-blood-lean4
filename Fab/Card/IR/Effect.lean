@@ -2647,6 +2647,8 @@ inductive ContinuousMod where
   | nextCardAsInstant (filter : CardFilter) (arcaneBonus : Nat := 0) (drawOnUse : Bool := false)
   /-- The next matching card may be played at instant speed with an entry counter for using that timing. -/
   | nextCardAsInstantWithEntryCounter (filter : CardFilter) (counter : CounterKind)
+  /-- Permit every matching action card to be played at instant speed while this effect is active. -/
+  | playMatchingCardsAsInstant (filter : CardFilter)
   /-- The hero may play matching arsenal cards as instants during an opponent's turn. -/
   | playArsenalAsInstantOffTurn (filter : CardFilter)
   /-- Grant Go Again to the next non-attack action the affected player plays. -/

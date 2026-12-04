@@ -263,6 +263,8 @@ inductive EffectOp where
       (drawOnUse : Bool := false)
   /-- Permission for one instant-speed play with an entry counter. -/
   | nextCardAsInstantWithEntryCounter (filter : CardFilter) (counter : CounterKind)
+  /-- Permit every matching action card to be played at instant speed while this effect is active. -/
+  | playMatchingCardsAsInstant (filter : CardFilter)
   /-- A one-card grant of Go Again for a non-attack action. -/
   | nextNonAttackActionGoAgain
   /-- Combat hits on the affected hero do not create triggered layers. -/
@@ -408,7 +410,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .replaceNextLifeGainWithLoss
   | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
-  | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero
+  | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .skipHeroEndPhaseUntap | .suppressPhantasm => .stage6Ability
   | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .stage8ModNumeric
   | .setBasePower _ | .scaleBasePower _ _ | .halveBasePowerRoundedUp | .halveBaseDefenseRoundedUp
@@ -441,7 +443,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _
   | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
   | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _
-  | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero
+  | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero
   | .playedCardEntryCounter _ | .grantTappedAllyAttack _ _ _
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .add
   | .loseKeyword _ | .suppressPhantasm | .loseAllAbilities | .subPower _ | .subDefense _ | .subCostRes _
@@ -495,7 +497,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
-  | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero
+  | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .skipHeroEndPhaseUntap | .nextWagerPower _ _ _ | .wagerTokenBonus _ => c
   | .loseKeyword kw => { c with keywords := c.keywords.filter (· != kw) }
   | .suppressPhantasm => { c with keywords := c.keywords.filter (· != .phantasm) }

@@ -558,7 +558,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .modifyPlayCostPerMatchingPermanent _ _ | .modifyPlayCostPerEquipped _ _
   | .modifyPlayCostPerActiveDefender _ => true
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addAuraTokenCreation _
-  | .nextCardAsInstant _ _ _ | .nextCardAsInstantWithEntryCounter _ _
+  | .nextCardAsInstant _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _
   | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
   | .nextWagerPower amount _ _ | .wagerTokenBonus amount => decide (0 < amount)
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _
