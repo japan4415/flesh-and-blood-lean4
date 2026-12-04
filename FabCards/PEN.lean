@@ -1658,6 +1658,31 @@ def PEN_156_Y : CardDef :=
         body := .prim .allyAttack },
       .static_ none .self_ (.grantSpellvoid (.whileUntapped 2)) ] with status := .full }
 
+/-- Bubba-Lubba can attack or spend an Ally's power counter to destroy an Aura token. -/
+def PEN_157_Y : CardDef :=
+  let base := { PEN_157_Y_meta with
+    front := { PEN_157_Y_meta.front with entryCounters := [(.plusOnePower, 1)] } }
+  let ally : CardFilter := { subtypes := [.ally] }
+  let auraToken : CardFilter := { types := [.token], subtypes := [.aura] }
+  { WTR.draftCard base [
+      .activated .action false { actionPoints := 1, resources := 1 } [{ cost := .tapSource }] none false {
+        body := .prim .allyAttack },
+      .activated .action false { actionPoints := 1 } [{ cost := .removeCountersFrom ally .plusOnePower 1 }]
+        none true { body := .prim (.destroyCards .controller (.onePermanent auraToken)) } ]
+    with status := .full }
+
+/-- Pound of Flesh makes everyone banish a hand card and lose life if it has less than six power. -/
+def PEN_189_B : CardDef :=
+  { WTR.draftCard PEN_189_B_meta [] (some { body := .prim (.heroGroup (.banishHandForPower 6)) })
+    with status := .full }
+
+/-- Myrkhellir Helm gets extra defense from Gold and doubles one Gold token draw. -/
+def PEN_315 : CardDef :=
+  { WTR.draftCard PEN_315_meta [
+    .static_ (some (.controlledGoldGe 1)) .self_ (.addDefense (.const 1)),
+    .activated .action false { actionPoints := 1, resources := 2 } [{ cost := .destroySelf }] none true {
+      body := .grant (.player .controller) .replaceNextGoldAbilityDraw .thisTurn } ] with status := .full }
+
 /-- Rend Flesh lets every sword hit on a hero spend a power counter for life loss this turn. -/
 def PEN_050_B : CardDef :=
   let sword : CardFilter := { types := [.weapon], subtypes := [.sword] }
@@ -1746,6 +1771,42 @@ def PEN_250_R : CardDef :=
     (.ifThen (qualifies 3) (.seqL [goAgain, draconic]) (.ifThen (qualifies 2) goAgain .nop))
   { WTR.draftCard PEN_250_R_meta [.triggered .onAttack false none none { body }] with status := .full }
 
+/-- Dynastic Diadem protects controlled Fealty from opposing destruction effects. -/
+def PEN_252 : CardDef :=
+  let fealty : CardFilter := { types := [.token], nameIn := ["Fealty"] }
+  { WTR.draftCard PEN_252_meta [
+    .static_ none .self_ (.protectControlledFromOpposingDestruction fealty),
+    .static_ (some (.controlledPermanentCountGe fealty 3)) .self_ (.addDefense (.const 1)) ]
+    with status := .full }
+
+/-- Havoc Wrap discounts every hero's card plays while it remains tapped. -/
+def PEN_275 : CardDef :=
+  { WTR.draftCard PEN_275_meta [
+    .activated .action false { actionPoints := 1 } [{ cost := .tapSource }] none true { body := .nop },
+    .static_ (some .sourceTapped) (.allMatchingCards .any) (.modifyCost (-1)),
+    .static_ none .self_ .skipEndPhaseUntapWhileTapped,
+    .triggered .onStartOfTurn false none (some .sourceTapped) { body := .prim (.destroy .self_) } ]
+    with status := .full }
+
+/-- Discarding Herald of Victoria reduces the power of opposing attack cards on the chain. -/
+def PEN_177_Y : CardDef :=
+  { WTR.draftCard PEN_177_Y_meta [
+    .activated .instant false {} [{ cost := .discardSelf }] none false {
+      body := .grant (.player .controller) (.modifyCombatParticipantPower .attackAction (-1)) .thisTurn } ]
+    with status := .full }
+
+/-- Maintain Haboob by destroying one controlled Ash for each storm counter. -/
+def PEN_249_R : CardDef :=
+  let storm : CounterKind := .named "storm"
+  let upkeep : Effect := .seqL [
+    .prim (.addCounter .self_ storm (.const 1)),
+    .prim (.payCounterMaintenance (.destroyControlled storm { subtypes := [.ash] })) ]
+  { WTR.draftCard PEN_249_R_meta [
+    .triggered .onStartOfTurn false none none { body := upkeep },
+    .triggered .onOpponentStartOfTurn false none none { body := upkeep },
+    .static_ none .self_ (.modifyCombatParticipantPower .attackAction (-1) (opponentsOnly := false)) ]
+    with status := .full }
+
 /-- Pay two Silver to equip Graven Gaslight from its current graveyard instance. -/
 def PEN_136 : CardDef :=
   let silver : CardFilter := { nameIn := ["Silver"] }
@@ -1756,10 +1817,11 @@ def PEN_136 : CardDef :=
 /-- Logical cards introduced with Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+    PEN_177_Y, PEN_249_R, PEN_252, PEN_275,
   PEN_020_R, PEN_034_R, PEN_040_R, PEN_041_Y, PEN_042_B, PEN_083_R, PEN_085_R,
   PEN_015, PEN_017, PEN_021_B, PEN_060, PEN_078, PEN_079, PEN_080, PEN_081, PEN_084_R, PEN_086_B, PEN_141_R, PEN_182_Y, PEN_190_B, PEN_250_R, PEN_264_B,
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
-  PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_035_R, PEN_043, PEN_050_B, PEN_062_R, PEN_063_B, PEN_064_R, PEN_065_R, PEN_067_B, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_166_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
+  PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_035_R, PEN_043, PEN_050_B, PEN_062_R, PEN_063_B, PEN_064_R, PEN_065_R, PEN_067_B, PEN_109, PEN_155, PEN_156_Y, PEN_157_Y, PEN_158_Y, PEN_189_B, PEN_315, PEN_166_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_287, PEN_288, PEN_316, PEN_317,
   PEN_226_B, PEN_227, PEN_229_B, PEN_230_B, PEN_299,

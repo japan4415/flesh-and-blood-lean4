@@ -760,7 +760,7 @@ def MON_010_B : CardDef := { heraldOfTriumph MON_010_B_meta with status := .full
 
 /-- Parable of Humility lowers the power of opposing attack actions while they attack or defend. -/
 def MON_011_Y : CardDef := { WTR.draftCard MON_011_Y_meta [
-  .static_ none .self_ (.modifyOpposingCombatPower .attackAction (-1)) ] with status := .full }
+  .static_ none .self_ (.modifyCombatParticipantPower .attackAction (-1)) ] with status := .full }
 
 /-- Herald of Rebirth moves itself and offers a Phantasm card from its controller's graveyard. -/
 def heraldOfRebirth (base : CardDef) : CardDef :=

@@ -176,6 +176,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .heroGroup (.defeatHero player) | .heroGroup (.controlledDaggersHitHero player) => player.wfBool numSlots
   | .heroGroup (.secretNumberDeckSearch maximum none []) => decide (0 < maximum)
   | .heroGroup (.secretNumberDeckSearch _ _ _) => false
+  | .heroGroup (.banishHandForPower _ remaining losses selected) =>
+    remaining.isNone && losses.isEmpty && selected.isNone
   | .heroGroup _ | .eachHeroCreatesToken _
   | .bottomGraveyardCardForEachOtherHero _ => true
   | .banishAllDefendingCards _ link _ => link.isNone
@@ -190,7 +192,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .chooseOpposingTokensStep _ _ _ _ | .selectCure _ _ | .finishCure _ _ _ => false
   | .clash _ (.winBoth _ _) _ _ => false
   | .clash opposing _ _ alreadyRevealed => !alreadyRevealed && opposing.wfBool numSlots
-  | .draw p n => p.wfBool numSlots && n.wfBool numSlots env hasX
+  | .draw p n _ => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .finishDraw _ => false
   | .untapHero p => p.wfBool numSlots
   | .equipmentOperation (.face .turnSourceFaceUp) => true
@@ -381,6 +383,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .loadArrowWithBonus _ => true
   | .destroy o => o.wfBool numSlots env
   | .discardHand p _ | .deckTopToGraveyard p _ _ => p.wfBool numSlots
+  | .payCounterMaintenance (.destroyControlled _ _ selected) => selected.isEmpty
   | .payCounterMaintenance _ => true
   | .addCounterToControlledPermanent _ _ _ _ _ player _ _ => player.wfBool numSlots
   | .galvanize _ | .revealTopAndRecoverSameColorItem => true
@@ -602,7 +605,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addDefenseWhileDefending _ | .addDefensePerControlledTokenWhileDefending _ => true
   | .addIntellect _ => true
   | .setBaseIntellect value => value.wfBool numSlots env hasX
-  | .modifyCost _ | .modifyCostPerOpposingHero _ | .discountFirstNamedWeaponAttack _ _ | .addPowerPerOpposingHero _ | .attackAnyOpposingHero
+  | .skipEndPhaseUntapWhileTapped | .modifyCost _ | .modifyCostPerOpposingHero _ | .discountFirstNamedWeaponAttack _ _ | .addPowerPerOpposingHero _ | .attackAnyOpposingHero
   | .attackAnyOpposingHeroOrAlly
   | .playMatchingFromBanished _ | .lookAtOwnDeckTop | .playDeckTopAsInstant _ _ | .countsAsEquippedEvos _
   | .addPaymentCost _ | .addOpposingPaymentCost _
@@ -654,14 +657,15 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
       (match cond with | none => true | some c => c.wfBool slots) &&
       body.wfBool slots env hasX
   | .modifyMatchingDefendersDefense _ _ | .modifyMatchingDefendersDefenseAtPower _ _ _
-  | .modifyMatchingDefendersPower _ _ | .modifyOpposingCombatPower _ _ | .setOtherAttackBasePower _
+  | .modifyMatchingDefendersPower _ _ | .modifyCombatParticipantPower _ _ _
+  | .protectControlledFromOpposingDestruction _ | .setOtherAttackBasePower _
   | .grantSpellvoid _ | .modifyControlledAttackDefenders _ _ _ | .wardByCounter _ | .wardByPitchCount _ _ | .wardWithCounter _ _ _ | .wardByTurn _ _
   | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _
   | .loseOwnedBaseProperty _ | .loseOwnedNames
   | .freezeOpposingArsenals
   | .halveBasePowerRoundedUp | .denyAttackKeyword _ | .putOnDeckBottomInsteadOfGraveyard | .removeSelfInsteadOfGraveyard => true
   | .reduceOpposingActionPhaseDraw amount => 0 < amount
-  | .banishInsteadOfActionPhaseDraw | .createTokensInsteadOfActionPhaseDraw _ => true
+  | .banishInsteadOfActionPhaseDraw | .createTokensInsteadOfActionPhaseDraw _ | .replaceNextGoldAbilityDraw => true
   | .discountPlayAttackingInfectedHero _ amount | .discountNextAttackTargetingHeroName _ amount
   | .discountNextCardPlayOrActivation _ amount | .discountNextActivation amount =>
     decide (0 < amount)
