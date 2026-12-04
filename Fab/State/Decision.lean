@@ -489,6 +489,8 @@ structure DeckSearchChoice where
   sourceShield : Option (ObjId × PlayerId × Nat × Bool) := none
   /-- Complete a public reveal after the specified number of hand cards is chosen. -/
   revealHandChoice : Option HandRevealSelection := none
+  /-- Cards satisfying each requirement of a reveal, where one card can cover multiple groups. -/
+  requiredRevealGroups : List (List ObjId) := []
   /-- Damage source instruction and recipient for the chosen Dagger order. -/
   flickDaggerOrder : Option (ObjId × PlayerId) := none
   /-- Source and current controller of the Aura token to borrow. -/
@@ -595,6 +597,8 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
     else if let some reveal := choice.revealHandChoice then
       match reveal.followUp with
       | .attackRewards _ _ => selected.length ≤ reveal.count
+      | .talentCoverageAttackBonus .. =>
+        (choice.mayFail && selected.isEmpty) || choice.requiredRevealGroups.all (fun group => selected.any group.contains)
       | _ => (choice.mayFail && selected.isEmpty) || selected.length == reveal.count
     else if let some (_, count, _) := choice.maintenancePayment then
       selected.length == count || (choice.mayFail && selected.isEmpty)
@@ -625,6 +629,9 @@ def shuffleSelectionRemaining (search : Option DeckSearchChoice) (selected candi
     remaining.filter fun candidate => (slots.lookup candidate).any (fun hands => decide (used + hands ≤ capacity))
   else if let some plan := search.bind (·.decomposing) then
     plan.continuations (id :: selected) remaining
+  else if let some choice := search.filter (fun option => !option.requiredRevealGroups.isEmpty) then
+    let uncovered := choice.requiredRevealGroups.filter (fun group => !(id :: selected).any group.contains)
+    remaining.filter fun candidate => uncovered.any (·.contains candidate)
   else match search.bind (·.fusion) with
   | some fusion => fusion.continuations (id :: selected) remaining
   | none =>

@@ -1089,9 +1089,17 @@ def EVR_105_R : CardDef :=
         body := .grant (.player .defendingHero) .denyArcanePreventionFromController .thisTurn } ]
     with status := .full }
 
+/-- Bravo can reveal all three elemental talents to prepare the next high-cost attack. -/
+def EVR_017 : CardDef :=
+  let attack := { CardFilter.attackAction with minCost := some 3 }
+  let reward := HandRevealFollowUp.talentCoverageAttackBonus [.earth, .ice, .lightning] attack 2 [.dominate, .goAgain]
+  { WTR.draftCard EVR_017_meta [
+      .triggered .onStartOfTurn false none none {
+        body := .prim (.revealHandSubset .controller 3 false reward) } ] with status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
-  [EVR_105_R, EVR_124_B, EVR_137, EVR_158_B, EVR_159_R, EVR_179_Y,
+  [EVR_017, EVR_105_R, EVR_124_B, EVR_137, EVR_158_B, EVR_159_R, EVR_179_Y,
   EVR_023_B, EVR_085, EVR_086,
   EVR_167_R, EVR_168_Y, EVR_169_B,
   EVR_142_B, EVR_143_B,
