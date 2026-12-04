@@ -103,6 +103,8 @@ structure ActivationPayment where
   discardHandCost : Option (CardFilter × Nat) := none
   /-- Distinct cards to banish from the payer's soul as an activation cost. -/
   banishSoulCost : Option Nat := none
+  /-- Distinct cards from the payer's hand and arsenal to put on the bottom of their deck. -/
+  bottomHeldCardCost : Option Nat := none
   /-- Counters put on the source to pay for its activation. -/
   addCounters : Option (CounterKind × Nat) := none
   /-- Token created before the ability can resolve or receive responses. -/

@@ -679,6 +679,32 @@ private theorem payActivationHand_preserves {s s' : GameState} {p : PlayerId}
       exact paymentOk.trans (queueRuleEventTriggers_preserves hw ho paymentOk.rollbackOk paid.2
         (before := some s))
 
+private theorem payActivationHeldCards_preserves {s s' : GameState} {p : PlayerId}
+    {layerId : ObjId} {payment : ActivationPayment} {events : List Event}
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
+    (h : payActivationHeldCards s p layerId payment = some (s', events)) :
+    StepPreserves s s' := by
+  unfold payActivationHeldCards at h
+  cases hc : payment.bottomHeldCardCost with
+  | none => exact payActivationHand_preserves hwf hok hrb (by simpa only [hc] using h)
+  | some count =>
+    simp only [hc] at h
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · have heq := congrArg Prod.fst (Option.some.inj h)
+        dsimp only at heq
+        subst s'
+        let selected := selectedActivationCostCards s p layerId
+        let deck : Zone := .player p .deck
+        let paid := moveManyObjs s selected deck .bottom true
+        obtain ⟨hw, ho, hp, hcfg, hr⟩ := moveManyObjs_inv deck .bottom true selected hwf hok
+        have paymentOk : StepPreserves s paid.1 :=
+          ⟨hw, ho, GameState.RollbackOk.preserve hrb hcfg hr hp, hp, hcfg⟩
+        exact paymentOk.trans (queueRuleEventTriggers_preserves hw ho paymentOk.rollbackOk paid.2
+          (before := some s))
+
 private theorem payActivationCards_preserves {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {payment : ActivationPayment} {events : List Event}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
@@ -686,7 +712,7 @@ private theorem payActivationCards_preserves {s s' : GameState} {p : PlayerId}
     StepPreserves s s' := by
   unfold payActivationCards at h
   cases hc : payment.banishSoulCost with
-  | none => exact payActivationHand_preserves hwf hok hrb (by simpa only [hc] using h)
+  | none => exact payActivationHeldCards_preserves hwf hok hrb (by simpa only [hc] using h)
   | some count =>
     simp only [hc] at h
     split at h
