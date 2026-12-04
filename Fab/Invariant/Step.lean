@@ -711,7 +711,7 @@ private theorem payActivationCards_preserves {s s' : GameState} {p : PlayerId}
     (h : payActivationCards s p layerId payment = some (s', events)) :
     StepPreserves s s' := by
   unfold payActivationCards at h
-  cases hc : payment.banishSoulCost with
+  cases hc : activationBanishGroups s p payment with
   | none => exact payActivationHeldCards_preserves hwf hok hrb (by simpa only [hc] using h)
   | some count =>
     simp only [hc] at h

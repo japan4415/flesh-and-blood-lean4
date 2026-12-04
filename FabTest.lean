@@ -787,3 +787,4 @@ import FabTest.LuminarisAngelsGlow
 import FabTest.CashOut
 import FabTest.KnickKnack
 import FabTest.Numbskull
+import FabTest.KassaiGoldenSand

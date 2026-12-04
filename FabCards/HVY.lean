@@ -1106,6 +1106,33 @@ def HVY_102_Y : CardDef :=
         .onHeroDamageThisTurn .firstOpposing (.prim (.createToken .controller HVY_240.id 1)) ] })
     with status := .full }
 
+/-- Kassai discounts swords after a draw and creates a Gold on the next weapon hit. -/
+def kassaiOfTheGoldenSand (base : CardDef) : CardDef :=
+  let swords := ModScope.allAttacks { CardFilter.weaponAttack with subtypes := [.sword] }
+  WTR.draftCard base [
+    .static_ (some .drewCardThisTurn) swords (.modifyCost (-1)),
+    .activated .action true { actionPoints := 1 } [
+      { cost := .banishGraveyardColors [(.red, 2), (.yellow, 2)] } ] none true {
+      body := .onAttackHitThisTurn {
+        filter := { CardFilter.weaponAttack with types := [.weapon] }, hitsHero := true,
+        includeFlickedDaggers := true }
+        (.prim (.createToken .controller DYN.DYN_243.id 1)) } ]
+
+/-- Kassai of the Golden Sand. -/
+def HVY_090 : CardDef := { kassaiOfTheGoldenSand HVY_090_meta with status := .full }
+
+/-- Kassai. -/
+def HVY_091 : CardDef := { kassaiOfTheGoldenSand HVY_091_meta with status := .full }
+
+/-- Hood of Red Sand grants a draw-on-hit ability to the targeted sword attack. -/
+def HVY_099 : CardDef :=
+  { WTR.draftCard HVY_099_meta [
+    .activated .attackReaction false { resources := 1 } [
+      { cost := .banishGraveyardColors [(.red, 1), (.yellow, 1)] }, { cost := .destroySelf } ] none false {
+      targets := [{ kind := .weaponAttack, filter := { subtypes := [.sword] } }]
+      body := .grant (.obj (.slot 0)) (.grantTrigger .onHit none (.prim (.draw .controller (.const 1)))) .thisChainLink } ]
+    with status := .full }
+
 /-- Luminaris grants Go Again independently to the first Herald played and first Angel attack. -/
 def HVY_254 : CardDef :=
   { WTR.draftCard HVY_254_meta [
@@ -1114,7 +1141,7 @@ def HVY_254 : CardDef :=
 
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  HVY_254,
+  HVY_254, HVY_090, HVY_091, HVY_099,
   HVY_102_Y,
   HVY_012_Y, HVY_059_Y, HVY_105_Y, HVY_208_R, HVY_245, HVY_246_B, HVY_248_B, HVY_249_R, HVY_250_B, HVY_251_R,
   HVY_001, HVY_002, HVY_014_R, HVY_016_R,

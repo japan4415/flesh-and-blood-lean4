@@ -548,6 +548,8 @@ inductive ExtraCost where
   | banishVariableFromGraveyard (filter : CardFilter)
   /-- Banish `n` chosen cards from the payer's Soul. -/
   | banishCardsFromSoul (n : Nat)
+  /-- Banish the specified number of cards of each stated color from the payer's graveyard. -/
+  | banishGraveyardColors (colors : List (ColorStrip × Nat))
   /-- Banish a positive number of cards chosen from the payer's soul. -/
   | banishChosenCardsFromSoul
   /-- Remove `n` counters of kind `k` from the source object (Fyendal's Spring Tunic). -/

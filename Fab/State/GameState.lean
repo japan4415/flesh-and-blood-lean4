@@ -103,6 +103,8 @@ structure ActivationPayment where
   discardHandCost : Option (CardFilter × Nat) := none
   /-- Distinct cards to banish from the payer's soul as an activation cost. -/
   banishSoulCost : Option Nat := none
+  /-- Required groups to banish from the payer's graveyard as an activation cost. -/
+  banishGraveyardColorCost : Option (List (ColorStrip × Nat)) := none
   /-- Distinct cards from the payer's hand and arsenal to put on the bottom of their deck. -/
   bottomHeldCardCost : Option Nat := none
   /-- Counters put on the source to pay for its activation. -/

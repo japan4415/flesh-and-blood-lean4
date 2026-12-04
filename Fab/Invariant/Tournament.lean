@@ -931,7 +931,7 @@ private theorem payActivationCards_ttr {s s' : GameState} {p : PlayerId}
     (h : payActivationCards s p layerId payment = some (s', events)) :
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
   unfold payActivationCards at h
-  cases hc : payment.banishSoulCost with
+  cases hc : activationBanishGroups s p payment with
   | none => exact payActivationHeldCards_ttr (by simpa only [hc] using h)
   | some count =>
     simp only [hc] at h
