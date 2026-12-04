@@ -624,6 +624,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .entersWithTurnBoostCounters _ | .entersWithPitchCounter _ _ | .entersWithPlayPitchCounters _ _ _
   | .entersWithBanishedPlayCounter _ => true
   | .addToNextArcaneCard amount _ _ => amount.wfBool numSlots env hasX
+  | .addToFirstDamageOfNextCard _ amount => decide (0 < amount)
   | .nextArcaneCardDestroysFrozenArsenal | .denyArcaneDamageIncreases => true
   | .addDamageFromMatching amount _ _ => decide (0 < amount)
   | .addArcaneDamageFromMatching amount => amount.wfBool numSlots env hasX

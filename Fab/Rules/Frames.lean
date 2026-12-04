@@ -5589,6 +5589,18 @@ def settleNextArcaneCardEffects (effects : List ContinuousEffect) (p : PlayerId)
       else some effect
     | _, _ => some effect
 
+/-- Bind each first-damage bonus to the exact card whose play was paid. -/
+def firstDamageBonusesForPlay (effects : List ContinuousEffect) (p : PlayerId) (source : ObjId)
+    (face : CardFace) : List ReplacementEffect :=
+  effects.filterMap fun effect => do
+    let .addToFirstDamageOfNextCard filter amount := effect.op | none
+    if effect.target == .player p && effect.controller == p &&
+        !effect.waitsForNextTurn && cardFaceMatches filter face then
+      some {
+        id := effect.id, source := effect.source, controller := p, stage := .standard
+        action := .modifyDamage (Int.ofNat amount), onlyDamageSource := some source }
+    else none
+
 /-- Whether this Go Again effect is consumed by the paid non-attack action. -/
 def ContinuousEffect.appliesNextNonAttackGoAgain (effect : ContinuousEffect) (p : PlayerId)
     (face : CardFace) : Bool :=
@@ -5866,6 +5878,12 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       else some effect
     | _ => some effect
     else remainingEffects
+  let firstDamageBonuses :=
+    if isCard then card.toList.flatMap fun played =>
+      firstDamageBonusesForPlay remainingEffects p layerId (announcedFace s layerId played.front)
+    else []
+  let remainingEffects := remainingEffects.filter fun effect =>
+    !(firstDamageBonuses.any (·.id == effect.id))
   let dealsArcane := card.any (cardAnnouncedArcaneDamage · modeIdx)
   let remainingEffects := if isCard then
       (card.map fun played => settleNextArcaneCardEffects remainingEffects p layerId
@@ -5999,6 +6017,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
   { s with
     combat := combatAfterPayment s p attackReaction reaction instant isCard
     activeEffects := effects ++ permissions
+    activeReplacements := s.activeReplacements ++ firstDamageBonuses
     pendingTriggers := queued.pendingTriggers
     delayedTriggers := waiting
     nextTimestamp := queued.nextTimestamp + permissions.length

@@ -2361,11 +2361,22 @@ def deniesCombatPhysicalPrevention (s : GameState) (kind : DamageKind) : Bool :=
   kind == .physical && s.combat.isSome && s.activeEffects.any fun effect =>
     effect.op == .denyPhysicalPreventionThisCombatChain && effect.duration == .thisCombatChain
 
+/-- An attack or an ability deals damage through the public card that is its source (CR 1.2.4). -/
+def damageSourceCardId (s : GameState) (id : ObjId) : ObjId :=
+  match (s.obj? id).map Object.kind with
+  | some (.attackProxy source _) | some (.layer source _ _ _) => source
+  | _ => id
+
 /-- Apply source-side replacements to an event whose target is a living arena card. -/
 def ampDamageToLiving (s : GameState) (controller : PlayerId) (source : ObjId)
     (targetController : PlayerId) (kind : DamageKind) (amount : Nat) : ReplacementState :=
   let origin := some (controller, source)
-  let effects := withMatchingDamageReplacements s kind origin (ampReplacements s controller ++ sourceArcaneDamageReplacements s)
+  let card := damageSourceCardId s source
+  let oneShot := s.activeReplacements.filter fun replacement =>
+    replacement.onlyDamageSource == some card && replacement.stage == .standard &&
+      replacement.onlyMatchingDamageSource.all (matchesDamageCard s source)
+  let effects := withMatchingDamageReplacements s kind origin
+    (ampReplacements s controller ++ sourceArcaneDamageReplacements s ++ oneShot)
   let proposed : ReplacementState := {
     event := .damage targetController kind amount, damageSource := origin
     damagePreventable := !deniesCombatPhysicalPrevention s kind }
@@ -2409,12 +2420,6 @@ def recordNonArcaneDamage (s : GameState) (kind : DamageKind) (amount : Nat)
     (controller : Option PlayerId) : List (PlayerId × Nat) :=
   if kind == .arcane || amount == 0 then s.nonArcaneDamageThisTurn
   else controller.toList.map (·, amount) ++ s.nonArcaneDamageThisTurn
-
-/-- An attack or an ability deals damage through the public card that is its source (CR 1.2.4). -/
-def damageSourceCardId (s : GameState) (id : ObjId) : ObjId :=
-  match (s.obj? id).map Object.kind with
-  | some (.attackProxy source _) | some (.layer source _ _ _) => source
-  | _ => id
 
 /-- Record damage only when the actual source is a public hero or ally (CR 8.5.3a). -/
 def livingDamageSource? (s : GameState) (source : ObjId) : Option ObjId := do
@@ -13766,6 +13771,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         match clampNonNeg (evalNumExpr s ctrl env amount (some src)) with
         | 0 => none
         | bonus + 1 => some (.addToNextArcaneCard (bonus + 1) filter consumeWithoutArcane)
+      | .addToFirstDamageOfNextCard filter amount => some (.addToFirstDamageOfNextCard filter amount)
       | .nextArcaneCardDestroysFrozenArsenal => some .nextArcaneCardDestroysFrozenArsenal
       | .denyArcaneDamageIncreases => some .denyArcaneDamageIncreases
       | .nextCardAsInstant filter bonus drawOnUse => some (.nextCardAsInstant filter bonus none drawOnUse)
@@ -13951,6 +13957,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           (evalObjRef src ref).map EffectTarget.playTrackedCard |>.getD (.objects [])
         | .player player, .addToNextEphemeralCreation _ | .player player, .extraNextSharpen _
         | .player player, .nextArcaneCardDestroysFrozenArsenal
+        | .player player, .addToFirstDamageOfNextCard _ _
         | .player player, .addTokenCreationMatching _ _
         | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _ _ _
         | .player player, .nextCardAsInstant _ _ _ _ | .player player, .nextCardAsInstantWithEntryCounter _ _
