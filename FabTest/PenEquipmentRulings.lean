@@ -195,16 +195,17 @@ private def aegis : Option Bool := do
 
 private def scales (exposed accept : Bool) : Option Bool := do
   let (s, gear) ← placeCard (board [PEN.PEN_253, ELE.ELE_111]) payer .chest PEN.PEN_253
+  let creator := opponent
   let effect := if exposed then
     Effect.prim (.equipmentOperation (.createFrostbiteAt (.eachOf (.seated payer)) none))
     else .prim (.createToken (.seated payer) ELE.ELE_111.id 2)
-  let choosing ← perform s effect
+  let choosing ← perform s effect creator
   let resolved ← runActions choosing [act (.pickMode (if accept then 1 else 0))]
   let tokens := (activationArenaZones resolved).flatMap resolved.zone |>.filter (fun id =>
     (resolved.cardDefOf? id).any (·.id == ELE.ELE_111.id))
   return (resolved.locate gear).isNone == accept &&
     tokens.length == (if accept then 0 else if exposed then 3 else 2) &&
-    tokens.all (fun id => (resolved.obj? id).any (fun card => card.owner == (if exposed then opponent else payer) && card.controller == payer))
+    tokens.all (fun id => (resolved.obj? id).any (fun card => card.owner == creator && card.controller == payer))
 
 private def lineCrossers : Option Bool := do
   let (s, gear) ← placeCard (board [PEN.PEN_300]) payer .arms PEN.PEN_300
