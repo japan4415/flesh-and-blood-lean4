@@ -1020,6 +1020,8 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | .pitchedMatchingThisTurn filter => s.pitchedMatchingThisTurn p filter
         | .activeLinkDefender filter =>
           (s.combat.bind CombatChain.activeLink?).any fun link => linkDefendedByMatching s link filter
+        | .activeHeroAttack =>
+          (s.combat.bind CombatChain.activeLink?).any (fun link => !link.attackLki.subtypes.contains .ally)
         | .wageredOnActiveLink =>
           (s.combat.bind CombatChain.activeLink?).any fun link => link.pendingWagers.any (·.controller == p)
         | .unmarked => !isPlayerMarked s p

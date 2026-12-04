@@ -1096,8 +1096,11 @@ def HVY_246_B : CardDef :=
 /-- Shift the Tide grants Go Again to a strengthened Warrior attack and watches the next opposing hero damage. -/
 def HVY_102_Y : CardDef :=
   let warrior : CardFilter := { supertypes := [.class_ .warrior] }
-  { WTR.draftCard HVY_102_Y_meta [] (some {
+  let base := { HVY_102_Y_meta with
+    front := { HVY_102_Y_meta.front with playRequirement := some .activeHeroAttack } }
+  { WTR.draftCard base [] (some {
       targets := [{ kind := .attackAboveBasePower, filter := warrior }]
+      requiresValidObjectTarget := true
       body := .seqL [
         .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink,
         .onHeroDamageThisTurn .firstOpposing (.prim (.createToken .controller HVY_240.id 1)) ] })
