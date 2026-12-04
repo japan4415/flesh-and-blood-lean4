@@ -1152,7 +1152,8 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
 
 /-- Whether a face-up arena permanent can be attacked through Spectra (CR 8.3.14a). -/
 def attackableWithSpectra (s : GameState) (id : ObjId) : Bool :=
-  (s.locate id).any (fun | .player _ .permanent | .combatChain => true | _ => false) &&
+  ((s.zone .combatChain).contains id ||
+      (allPlayers s.playerCount).any (fun player => (s.zone (.player player .permanent)).contains id)) &&
     (s.obj? id).any (fun obj => !obj.faceDown) &&
     (s.characteristics id).any (fun card => card.keywords.contains .spectra)
 
@@ -1209,12 +1210,25 @@ def linkAttackExists (s : GameState) (link : ChainLink) : Bool :=
   let stillLinked := (s.zone .combatChain).contains
   link.attack.any stillLinked && link.attackSource.all stillLinked
 
-/-- Public candidates for the attack's target declaration (CR 1.4.5a). -/
-def attackRecipientChoices (s : GameState) (p : PlayerId) (source : Option ObjId := none) : List AttackTarget :=
+/-- Restrictions associated with the physical source when declaring an attack (CR 1.4.5a). -/
+def attackSourceTargetRestrictions (s : GameState) (source : ObjId) : List PlayerId :=
+  s.activeEffects.filterMap fun effect =>
+    if effect.op == .forbidAttackingEffectController && effect.target == .obj source &&
+        !effect.waitsForNextTurn then some effect.controller else none
+
+/-- Public candidates for declaring a new attack, excluding prohibited hero targets. -/
+def availableAttackRecipients (s : GameState) (p : PlayerId) (source : Option ObjId) : List AttackTarget :=
   let heroes := s.turnOrder.map AttackTarget.hero
   let arena := (s.turnOrder.flatMap fun player => s.zone (.player player .permanent)) ++ s.zone .combatChain
   let objects := arena.map fun id => if attackableWithSpectra s id then .spectra id else .ally id
-  let candidates := (heroes ++ objects).eraseDups.filter (fun target => validAttackRecipient s p target source)
+  let prohibited := (source.map (attackSourceTargetRestrictions s)).getD []
+  (heroes ++ objects).eraseDups.filter fun target =>
+    validAttackRecipient s p target source &&
+      (match target with | .hero hero => !prohibited.contains hero | _ => true)
+
+/-- Public candidates for the attack's target declaration, respecting mandatory targets (CR 1.4.5a). -/
+def attackRecipientChoices (s : GameState) (p : PlayerId) (source : Option ObjId := none) : List AttackTarget :=
+  let candidates := availableAttackRecipients s p source
   let required := candidates.filter fun candidate =>
     match candidate with
     | .hero _ => false
@@ -1225,6 +1239,15 @@ def attackRecipientChoices (s : GameState) (p : PlayerId) (source : Option ObjId
             | .static_ none .self_ .mustBeAttackTarget => true
             | _ => false
   if required.isEmpty then candidates else required
+
+/-- A restricted source may still attack an eligible ally, Spectra permanent or other hero. -/
+def hasPermittedAttackRecipient (s : GameState) (p : PlayerId) (source : ObjId) : Bool :=
+  (attackSourceTargetRestrictions s source).isEmpty ||
+    !(availableAttackRecipients s p (some source)).isEmpty
+
+/-- A weapon attack needs a legal recipient in addition to the normal activation conditions. -/
+def canDeclareWeaponAttack (s : GameState) (p : PlayerId) (source : ObjId) : Bool :=
+  canAttackWithWeapon s p source && hasPermittedAttackRecipient s p source
 
 /-- Add target selection before payment only when the attacker has a genuine choice. -/
 def attackRecipientFrames (s : GameState) (p : PlayerId) (layer : ObjId) (next : Frame)
@@ -5102,6 +5125,8 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         | .attackerAuraActivityGe minimum => minimum ≤ s.auraActivityCount attack.attacker
         | .attackKeyword keyword => linkHasKeyword s attack keyword
         | .attackSupertype supertype => s.linkHasSupertype attack supertype
+        | .attackWeaponSubtype subtype => attack.attackSource.isSome &&
+          attack.attackLki.types.contains .weapon && attack.attackLki.subtypes.contains subtype
         | .attackColor color => attack.attack.any fun id => (s.characteristics id).any (·.color == some color)
         | .attackAboveBasePower => linkPowerExceedsBase s attack
         | .attackBelowBasePower => Int.ofNat (linkAttackPower s attack) < linkBasePower s attack
@@ -5143,6 +5168,9 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         ({ trigger with effect := effect.getD .nop }, once)
       | .grant (.obj .currentAttack) .cantGainPower duration, some attack =>
         let effect := attack.attack.map fun id => Effect.grant (.paidAttack id) .cantGainPower duration
+        ({ trigger with effect := effect.getD .nop }, once)
+      | .grant .triggerAttackSource modifier duration, some attack =>
+        let effect := attack.attackSource.map fun weapon => Effect.grant (.obj (.declared weapon)) modifier duration
         ({ trigger with effect := effect.getD .nop }, once)
       | .prim (.removeAllCounters .triggerAttackSource kind), some attack =>
         let effect := (attack.attackSource.or attack.attack).map fun card =>
@@ -6717,7 +6745,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
           (arenaAttack.isSome || chars.types.contains .weapon)) ||
         effect.body == .prim .weaponAttack ||
         (arenaAttack.any (fun subtype => !origin.isArena || speed != .action || !chars.subtypes.contains subtype ||
-          s.prohibitsAttacksAtPower p chars.basePower)) ||
+          s.prohibitsAttacksAtPower p chars.basePower || !hasPermittedAttackRecipient s p source)) ||
         (scheduleDestruction && arenaAttack.isNone) then none else
     let effect := { effect with targets := effect.targets.map fun spec =>
       match spec.kind with
@@ -8379,7 +8407,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
     else
       none
   | .priority p _ :: rest, .player q, .attackWeapon wid =>
-    if p = q ∧ canAttackWithWeapon s p wid = true then
+    if p = q ∧ canDeclareWeaponAttack s p wid = true then
       let snap := s.snapshot
       let base := match weaponAttackCardDef? s wid with | some c => weaponAttackCost c | none => { actionPoints := 1 }
       let cost := { base with

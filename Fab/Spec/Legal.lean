@@ -35,7 +35,7 @@ def LegalFrame (s : GameState) (a : Action) : Prop :=
   | .priority p _ :: _, .player q, .playCard id asInstant mode =>
     q = p ∧ canPlayCard s p id asInstant mode = true
   | .priority p _ :: _, .player q, .attackWeapon wid =>
-    q = p ∧ canAttackWithWeapon s p wid = true
+    q = p ∧ canDeclareWeaponAttack s p wid = true
   | .priority p _ :: _, .player q, .activateAbility source index target secondTarget =>
     q = p ∧ (source, index, target, secondTarget) ∈ availableActivations s p
   | .defendPick defender :: _, .player q, .defendCard id =>

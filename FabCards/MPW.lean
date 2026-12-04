@@ -665,8 +665,15 @@ def MPW_038_B : CardDef :=
       .ifThen (.targetAttackHasGoAgain (.slot 0)) (.grant target .additionalWeaponAttack .thisTurn) .nop ] })
     with status := .full }
 
+/-- A Moment's Peace bars the sword it defended from attacking the defender again this turn. -/
+def MPW_075_B : CardDef :=
+  { WTR.draftCard MPW_075_B_meta [
+      .triggered (.onDefendAttack (.attackWeaponSubtype .sword)) false none none {
+        body := .grant .triggerAttackSource .forbidAttackingEffectController .thisTurn } ] none with
+    status := .full }
+
 /-- Implemented Mastery Pack Warrior card rules. -/
-def overrides : List CardDef := [DDD_011_Y, MPW_034_R, MPW_037_Y, MPW_038_B, DDD_005, MPW_005, MPW_068_R,
+def overrides : List CardDef := [MPW_075_B, DDD_011_Y, MPW_034_R, MPW_037_Y, MPW_038_B, DDD_005, MPW_005, MPW_068_R,
   MPW_013, MPW_046_B, MPW_047_B, MPW_144_R,
   MPW_009, MPW_063_Y,
   MPW_036_B,
