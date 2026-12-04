@@ -804,3 +804,4 @@ import FabTest.MpwMomentsPeace
 import FabTest.MpwOffBeat
 import FabTest.MpwAllIn
 import FabTest.MpwGoldenGrail
+import FabTest.MpwHeartOfBladehold

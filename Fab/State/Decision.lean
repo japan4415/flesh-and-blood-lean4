@@ -696,6 +696,8 @@ inductive OptionalPlayCost where
   | runeGate (adjustedCost : AssetCost)
   /-- Use a banished-zone play permission that waives base resources. -/
   | waiveBanishedResources (adjustedCost : AssetCost)
+  /-- Waive a weapon activation's base resources, or continue with its printed payment choices. -/
+  | waiveWeaponBaseResources (adjustedCost : AssetCost) (otherChoices : List (CardFilter × Nat))
 deriving DecidableEq, Repr
 
 /-- Check an X declaration. An optional cost can be declined without choosing a value. -/

@@ -361,6 +361,8 @@ inductive EffectOp where
   | addIntellect (delta : Int)
   /-- Stage 6 (add): permit the weapon's second attack of the turn. -/
   | allowSecondWeaponAttack
+  /-- Offer to waive the base resources of the specified weapon attack ordinal this turn. -/
+  | waiveWeaponAttackBaseResources (ordinal : Nat) (subtype : Subtype)
   /-- Stage 6 (restrict): prevent Disease tokens from being created for the affected player. -/
   | cantCreateDiseaseTokens
   /-- The affected player cannot create tokens of this subtype. -/
@@ -404,7 +406,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .restrictCardName _ _ | .chosenCardName _ => .stage6Ability
   | .discountPlayAttackingInfectedHero _ _ | .discountNextAttackTargetingHeroName _ _
   | .discountNextCardPlayOrActivation _ _ | .discountNextActivation _ => .stage8ModNumeric
-  | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack => .stage6Ability
+  | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack | .waiveWeaponAttackBaseResources _ _ => .stage6Ability
   | .copyFace _ => .stage1Copy
   | .setController _ => .stage2Controller
   | .setName _ | .addNames _ | .setColor _ | .loseOwnedBaseProperty .color | .loseOwnedNames => .stage3NameColorText
@@ -437,7 +439,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .restrictCardName _ _ | .loseOwnedNames => .restrict
   | .discountPlayAttackingInfectedHero _ _ | .discountNextAttackTargetingHeroName _ _
   | .discountNextCardPlayOrActivation _ _ | .discountNextActivation _ => .sub
-  | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack | .chosenCardName _ => .add
+  | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack | .waiveWeaponAttackBaseResources _ _ | .chosenCardName _ => .add
   | .extraBowInstantActivation | .extraBowActivations _ => .add
   | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .cantGainAttackActionPower
   | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _ | .replaceNextLifeGainWithLoss
@@ -501,7 +503,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .nextPlayedCardSupertype _ | .playedCardEntryCounter _ | .grantTappedAllyAttack _ _ _ => c
   | .grantKeyword (.arcaneBarrier n) => { c with keywords := .arcaneBarrier n :: c.keywords }
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
-  | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .allowBanishedPlay _ | .allowOneBanishedPlay | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
+  | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .waiveWeaponAttackBaseResources _ _ | .allowBanishedPlay _ | .allowOneBanishedPlay | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _ | .replaceNextLifeGainWithLoss
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .requireDefenseAgainstController _ | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays
