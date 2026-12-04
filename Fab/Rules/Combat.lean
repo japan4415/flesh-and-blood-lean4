@@ -679,7 +679,8 @@ def linkPowerConditionalGoAgain (s : GameState) (link : ChainLink) (power : Unit
   let minimum := link.attack.bind fun id =>
     (activeAttackPrintedAbilities s id ++ link.grantedAbilities).foldl (fun lowest ability =>
       match ability with
-      | .static_ none .self_ (.goAgainAtPower limit) => some (min limit (lowest.getD limit))
+      | .static_ none .self_ (.goAgainAtPower limit)
+      | .static_ none .self_ (.grantKeywordAtPower .goAgain limit) => some (min limit (lowest.getD limit))
       | _ => lowest) none
   let multipliers := (installedFilteredAttackModifiers s link).filterMap fun (_, modifier) =>
     match modifier with
@@ -737,13 +738,23 @@ def attacksAboveBasePower (s : GameState) : List ObjId :=
       power + bonus > base
   linked ++ pending
 
+/-- Grant a keyword when the live attack meets its printed minimum power (CR 6.3.3). -/
+def linkGrantsKeywordAtPower (s : GameState) (link : ChainLink) (keyword : KeywordInst) : Bool :=
+  !linkAttackKeywordDenied s link keyword && !(keyword == .phantasm && firstAttackPhantasmSuppressed s link) &&
+    link.attack.any fun id =>
+      (activeAttackPrintedAbilities s id ++ link.grantedAbilities).any fun
+        | .static_ none .self_ (.grantKeywordAtPower granted minimum) =>
+          granted == keyword && decide (minimum ≤ linkAttackPower s link)
+        | _ => false
+
 /-- Check a keyword of the live attack or of its last known information (CR 3.5.4b, 6.3.2). -/
 def linkHasKeyword (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
   linkHasKeywordBeforePowerComparison s link kw ||
     (if kw == .goAgain then
       linkPowerConditionalGoAgain s link (fun _ => linkAttackPowerWithGoAgain s link false)
     else
-      linkGrantsKeywordAboveBase s link kw && link.attack.any (attacksAboveBasePower s).contains)
+      linkGrantsKeywordAtPower s link kw ||
+        (linkGrantsKeywordAboveBase s link kw && link.attack.any (attacksAboveBasePower s).contains))
 
 /-- An attack on an open link can restrict responses by that link's original defending hero. -/
 def combatResponseRestricted (s : GameState) (player : PlayerId) : Bool :=

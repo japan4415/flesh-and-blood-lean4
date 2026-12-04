@@ -841,12 +841,19 @@ def hasHandDeckPlayCost (s : GameState) (p : PlayerId) (id : ObjId) (card : Card
   | some (.index _) => (s.zone (.player p .hand)).any (· != id)
   | _ => true
 
+/-- A mandatory destruction payment whose size depends on the chosen X. -/
+def variablePermanentDestructionCost? (card : CardDef) : Option CardFilter :=
+  match card.front.playEffect with
+  | some { extraCosts := [{ cost := .destroyVariablePermanents filter, optional := false, cond := none }], .. } =>
+    some filter
+  | _ => none
+
 /-- A supported mandatory payment that destroys a number of matching controlled permanents. -/
-def singlePermanentPlayCost? (card : CardDef) : Option (CardFilter × Nat) :=
+def singlePermanentPlayCost? (card : CardDef) (declaredX : Nat := 0) : Option (CardFilter × Nat) :=
   match card.front.playEffect with
   | some { extraCosts := [{ cost := .destroyPermanent filter count, optional := false, cond := none }], .. } =>
     some (filter, count)
-  | _ => none
+  | _ => (variablePermanentDestructionCost? card).map (·, declaredX)
 
 /-- Each declared permanent must be available before a player starts paying. -/
 def hasPermanentPlayCost (s : GameState) (p : PlayerId) (card : CardDef) : Bool :=
@@ -1565,7 +1572,9 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
         else printedXLimit s p c discount info.fromBanished (some layerId)
       let graveyard := (variableGraveyardBanishCost? c).map fun filter =>
         (variableGraveyardBanishChoices s p filter).length
-      some (min assets (graveyard.getD assets))
+      let permanents := (variablePermanentDestructionCost? c).map fun filter =>
+        (permanentDestructionChoices s p filter).length
+      some (min assets (min (graveyard.getD assets) (permanents.getD assets)))
     else none
   let boostOffers := if !offerBoost then 0 else
     let granted := ((attackLayerFace? s layerId).filter (!·.2)).map (fun (attack, _) =>
@@ -1648,6 +1657,11 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
   | some { extraCosts := [{ cost := .destroyPermanent filter (count + 1), optional := false, cond := none }], .. } =>
     let candidates := permanentDestructionChoices s p filter
     .choosePermanentCost p layerId fromArsenal modeIdx cost (count + 1) candidates []
+  | some { extraCosts := [{ cost := .destroyVariablePermanents filter, optional := false, cond := none }], .. } =>
+    let count := info.variableResources.getD 0
+    if count == 0 then .playPayCost p layerId fromArsenal modeIdx cost
+    else .choosePermanentCost p layerId fromArsenal modeIdx cost count
+      (permanentDestructionChoices s p filter) []
   | _ => .playPayCost p layerId fromArsenal modeIdx cost
 
 /-- A required hero followed by a bounded selection of living targets they control. -/
@@ -8410,7 +8424,7 @@ def paySelectedPlayPermanents (s : GameState) (p : PlayerId) (layerId : ObjId)
     Option (GameState × List Event) := do
   let card ← s.cardDefOf? layerId
   let alternative := (s.layerMeta.get? layerId.n).bind (·.permanentResourceAlternative)
-  let (filter, count) ← alternative.or (singlePermanentPlayCost? card)
+  let (filter, count) ← alternative.or (singlePermanentPlayCost? card (s.declaredCardX layerId))
   let (destroyed, events) ← destroySelectedCostPermanents s p filter count selected
     (allowReplaced := alternative.isSome)
   let prior := destroyed.layerMeta.getD layerId.n { controller := p }

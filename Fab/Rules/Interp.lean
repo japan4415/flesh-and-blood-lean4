@@ -147,10 +147,14 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     (value : NumExpr) (source : Option ObjId := none) : Int :=
   match value with
   | .const n => n
-  | .xValue | .xValuePlus _ =>
-    let declared := (source.bind fun id => (s.layerMeta.get? id.n).bind (·.variableResources)).getD 0
-    let offset := match value with | .xValuePlus offset => offset | _ => 0
-    Int.ofNat (declared + offset)
+  | .xValue | .xValuePlus _ | .xValueTimes _ =>
+    let declared := (source.bind fun id =>
+      ((s.layerMeta.get? id.n).bind (·.variableResources)).orElse fun _ =>
+        ((s.combat.bind fun chain => chain.links.find? (·.attack == some id)).map (·.declaredX))).getD 0
+    Int.ofNat (match value with
+      | .xValuePlus offset => declared + offset
+      | .xValueTimes factor => declared * factor
+      | _ => declared)
   | .sourceCounterCount kind =>
     Int.ofNat ((source.map (fun id => effectSourceCounterCount s id kind)).getD 0)
   | .varVal v => lookupVar env v

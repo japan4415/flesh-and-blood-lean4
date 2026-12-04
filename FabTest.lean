@@ -738,3 +738,4 @@ import FabTest.SystemReset
 import FabTest.MeganeticLockwave
 import FabTest.TomeOfImperialFlame
 import FabTest.Fabricate
+import FabTest.Moonshot

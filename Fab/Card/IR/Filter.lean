@@ -377,6 +377,8 @@ inductive NumExpr where
   | xValue
   /-- The chosen value of X increased by a printed constant. -/
   | xValuePlus (offset : Nat)
+  /-- The chosen value of X multiplied by a printed constant. -/
+  | xValueTimes (factor : Nat)
   /-- Number of counters of kind `k` on the effect source, using its last known state if it left. -/
   | sourceCounterCount (k : CounterKind)
   /-- Integer value bound to lexical variable `v` (e.g., die roll or reveal count). -/

@@ -1028,6 +1028,16 @@ def EVO_143_B : CardDef :=
       body := .prim (.equipmentOperation (.chooseRequiredDefender (.ownerOfSlot 0))) })
     with status := .full }
 
+/-- Moonshot pays XX and destroys X Hyper Drivers, then gains power and conditional overpower. -/
+def EVO_140_Y : CardDef :=
+  let driver : CardFilter := { nameIn := ["Hyper Driver"] }
+  let rules := WTR.draftCard EVO_140_Y_meta [
+    .triggered .onAttack false none none {
+      body := .grant .self_ (.addPower (.xValueTimes 3)) .thisChainLink },
+    .static_ none .self_ (.grantKeywordAtPower .overpower 10) ]
+    (some { extraCosts := [{ cost := .destroyVariablePermanents driver }] })
+  { rules with front := { rules.front with playRequirement := some (.boostedAtLeast 1) }, status := .full }
+
 /-- System Reset banishes the chosen items and returns the physical cards in a separate order. -/
 def EVO_145_Y : CardDef :=
   { WTR.draftCard EVO_145_Y_meta [] (some { body := .prim (.banishedCardEffect (.resetItems)) })
@@ -1057,7 +1067,7 @@ def EVO_146_R : CardDef :=
 /-- Behavior overrides for the generated EVO metadata. -/
 def overrides : List CardDef := [
   EVO_245_R,
-  EVO_143_B, EVO_145_Y, EVO_146_R,
+  EVO_140_Y, EVO_143_B, EVO_145_Y, EVO_146_R,
   EVO_057_R, EVO_058_Y, EVO_059_B, EVO_100_B,
   EVO_003,
   EVO_235,
