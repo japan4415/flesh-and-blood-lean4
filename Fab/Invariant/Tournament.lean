@@ -1369,6 +1369,8 @@ private theorem advanceArcaneDamage_ttr (s : GameState) (p : PlayerId)
     dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
   | chooseShatter _ _ => exact ⟨rfl, rfl, id⟩
+  | startStandard | readStandardStarter | standardGroup .. =>
+    exact ⟨rfl, rfl, id⟩
   | offer =>
     unfold advanceArcaneDamage
     dsimp only

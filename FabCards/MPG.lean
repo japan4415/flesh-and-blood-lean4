@@ -606,11 +606,10 @@ def SMP_020 : CardDef :=
       .grant (.nextAttack .any) (.addPower (.const 1)) .thisTurn,
       .grant (.nextAttack .any) .attackAnyOpposingHero .thisTurn ] }) with status := .full }
 
-/-- Crushing Impact replaces the next damage event of one to three with four.
-Controller-chosen ordering against competing standard modifiers remains pending. -/
+/-- Crushing Impact replaces the next damage event of one to three with four. -/
 def SMP_021 : CardDef :=
   { WTR.draftCard SMP_021_meta [] (some {
-      body := .prim (.heroGroup (.raiseNextDamageTo 4)) }) with status := .«partial» }
+      body := .prim (.heroGroup (.raiseNextDamageTo 4)) }) with status := .full }
 
 /-- Captain of the Guard improves the defense of cards with higher power than their attacks. -/
 def MPG_127_B : CardDef :=

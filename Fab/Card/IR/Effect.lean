@@ -1359,7 +1359,7 @@ inductive AttackHitReward where
   /-- Deal the actual hit damage to an optional different ally of the hit controller. -/
   | damageAnotherAlly (hit : Option (PlayerId × Option ObjId × Nat) := none)
   /-- Deal the actual hit damage simultaneously to all Allies controlled by the hit hero. -/
-  | damageAllAllies (hit : Option (PlayerId × Nat) := none)
+  | damageAllAllies (hit : Option (PlayerId × Nat) := none) (first : Option ObjId := none)
   /-- Destroy the Ally hit by this attack (bound when the triggered layer is created). -/
   | destroyHitAlly
   /-- Destroy equipment with a -1 defense counter controlled by this hero. -/

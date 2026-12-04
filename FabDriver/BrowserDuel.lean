@@ -161,7 +161,8 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
         ("mode", some id, name ++ "をデッキの下に置く")
       | some (.prim (.choosePermanentsToDestroy _ _ selected)) =>
         if idx == 0 then ("confirm", none, "") else ("destroySelect", selected.getLast?, "")
-      | some (.prim (.arcaneDamageToMany (.livingObjects _ _ (some id)))) =>
+      | some (.prim (.arcaneDamageToMany (.livingObjects _ _ (some id))))
+      | some (.prim (.attackHitReward (.damageAllAllies _ (some id)))) =>
         ("arcaneFirst", some id, "")
       | some (.prim (.transform (.becomeLivingLegendHero _ (some hero)))) =>
         ("nameCard", none, ((s.cards.find? hero).map (·.front.name)).getD (toString (idx + 1)))
@@ -330,6 +331,20 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
     | .chooseDieReroll .. :: _, some id =>
       let name := ((s.objectFace? ⟨id⟩).map (·.name)).getD ""
       ("reroll", none, name)
+    | .chooseReplacement _ .standard _ _ :: .arcaneDamage _ _ _ .readStandardStarter _ :: _, some seat =>
+      let title := (s.heroTargetObject? ⟨seat⟩).bind s.objectFace? |>.map (·.name)
+      let player := s!"プレイヤー {seat + 1}"
+      ("replacement", none, s!"{player}{(title.map (fun name => "（" ++ name ++ "）")).getD ""}の置換を先に適用")
+    | .chooseReplacement _ .standard _ _ :: .arcaneDamage _ effects _ (.standardGroup ..) _ :: _, some id =>
+      let label := match (effects.find? (·.id == id)).map (·.action) with
+        | some (.raiseSmallDamage minimum) => s!"ダメージを {minimum} にする"
+        | some (.ampDamage amount) | some (.increaseCardArcaneDamage _ amount) => s!"ダメージを {amount} 増やす"
+        | some (.modifyDamage delta) =>
+          if delta < 0 then s!"ダメージを {(-delta).toNat} 減らす" else s!"ダメージを {delta} 増やす"
+        | _ => "ダメージへの置換を適用"
+      ("replacement", none, label)
+    | .chooseReplacement _ .standard _ _ :: _, none =>
+      ("replacement", none, "残りの任意効果を見送る")
     | .chooseReplacement .. :: .arcaneDamage _ _ _ (.chooseBarrierAmount _) _ :: _, some amount =>
       ("arcaneBarrierAmount", none, toString amount)
     | .chooseReplacement .. :: .arcaneDamage _ effects damage .readChoice _ :: _, some id =>

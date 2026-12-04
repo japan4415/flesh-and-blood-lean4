@@ -712,6 +712,13 @@ inductive ArcaneDamageStep where
   | offerShatter (replacements : List (Nat × PlayerId))
   /-- Read the specific equipment chosen by the effect's controller, or their decline. -/
   | chooseShatter (candidates : List ObjId) (remaining : List (Nat × PlayerId))
+  /-- Select the first controller for the standard part of this damage event. -/
+  | startStandard
+  /-- Read the turn player's choice of the starting controller. -/
+  | readStandardStarter
+  /-- Apply standard choices in clockwise order, keeping unused optional replacements available. -/
+  | standardGroup (first : PlayerId) (remaining : List PlayerId) (choosing : Bool := false)
+      (declined : List Nat := [])
   /-- Determine which prevention effects can still apply. -/
   | offer
   /-- Read the affected player's answer to the prevention prompt. -/

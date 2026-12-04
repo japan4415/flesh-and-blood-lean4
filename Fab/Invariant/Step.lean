@@ -2220,6 +2220,8 @@ private theorem advanceArcaneDamage_preserves {s : GameState} {p : PlayerId}
     dsimp only
     split <;> exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   | chooseShatter _ _ => exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+  | startStandard | readStandardStarter | standardGroup .. =>
+    exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   | offer =>
     unfold advanceArcaneDamage
     dsimp only

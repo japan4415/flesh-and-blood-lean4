@@ -188,6 +188,59 @@ private def crushingLiving : Option Bool := do
   return (hit.obj? target).any (·.life == some 3) &&
     events.contains (.damageDealtToLivingCard target .physical 4) && hit.activeReplacements.isEmpty
 
+private def execute (s : GameState) (source : ObjId) (effect : Effect) : Option GameState :=
+  let pending := .run payer source false [] [effect] :: s.pending
+  ((advance 128 { s with pending } []).toOption).map Prod.fst
+
+private def choosesStandardDamageOrder (crushingFirst sameController : Bool) : Option Bool := do
+  let ready ← resolveEvent (board) [MPG.SMP_021]
+  let crushing ← ready.activeReplacements.head?
+  let plus : ReplacementEffect := {
+    id := ready.nextTimestamp, source := ⟨100⟩, controller := if sameController then payer else opponent,
+    stage := .standard, action := .modifyDamage 1 }
+  let prepared := { ready with activeReplacements := ready.activeReplacements ++ [plus] }
+  let deal := Effect.prim (.dealDamage .physical (.seated opponent) (.const 3))
+  let offering ← execute prepared ⟨999⟩ deal
+  let id := if sameController then (if crushingFirst then crushing.id else plus.id)
+    else if crushingFirst then payer.n else opponent.n
+  let choice := act payer (.pickReplacement (some id))
+  let selected ← runActions offering [choice]
+  let remaining := selected.activeReplacements.any (·.id == crushing.id)
+  let second ← execute selected ⟨999⟩ (.prim (.dealDamage .physical (.seated opponent) (.const 1)))
+  return (legalActions offering).contains choice && selected.lifeOf opponent == (if crushingFirst then 25 else 26) &&
+    remaining == !crushingFirst && second.lifeOf opponent == (if crushingFirst then 24 else 22)
+
+private def choosesLivingStandardDamageOrder (crushingFirst : Bool) : Option Bool := do
+  let ally : CardDef := { id := ⟨"Smash Palace modifier target"⟩
+    front := { name := "Smash Palace modifier target", types := [.action], subtypes := [.ally], life := some 7 } }
+  let (s, target) ← placeCard (board (extra := [ally])) opponent .permanent ally
+  let (s, source) ← placeCard s payer .permanent attackCard
+  let ready ← resolveEvent s [MPG.SMP_021]
+  let plus : ContinuousEffect := {
+    id := ready.nextTimestamp, source := ⟨700⟩, controller := opponent,
+    timestamp := ⟨ready.nextTimestamp⟩, target := .matchingAllCards CardFilter.attackAction,
+    op := .addDamageFromMatching 1 none false }
+  let prepared := { ready with activeEffects := ready.activeEffects ++ [plus],
+    nextTimestamp := ready.nextTimestamp + 1 }
+  let deal := Effect.prim (.dealDamageToLiving .physical (.declared target) (.const 3) true)
+  let offering ← execute prepared source deal
+  let first := if crushingFirst then payer else opponent
+  let done ← runActions offering [act payer (.pickReplacement (some first.n))]
+  return (done.obj? target).any (·.life == some (if crushingFirst then 2 else 3))
+
+private def choosesFirstLivingTarget (firstSlot : Nat) : Option Bool := do
+  let ally : CardDef := { id := ⟨"Smash Palace batch target"⟩
+    front := { name := "Smash Palace batch target", types := [.action], subtypes := [.ally], life := some 7 } }
+  let (s, first) ← placeCard (board (extra := [ally])) opponent .permanent ally
+  let (s, second) ← placeCard s opponent .permanent ally
+  let ready ← resolveEvent s [MPG.SMP_021]
+  let attackHappened := Effect.prim (.attackHitReward (.damageAllAllies (some (opponent, 2))))
+  let offering ← execute ready ⟨999⟩ attackHappened
+  let done ← runActions offering [act payer (.pickMode firstSlot)]
+  let lives := [first, second].map fun id => (done.obj? id).bind (·.life)
+  return lives == (if firstSlot == 0 then [some 5, some 3] else [some 3, some 5]) &&
+    done.activeReplacements.isEmpty
+
 #guard events.all CardDef.wfBool
 #guard shuffleNext == some true
 #guard healingWithHand == some true
@@ -205,5 +258,9 @@ private def crushingLiving : Option Bool := do
 #guard reachesAcross == some true
 #guard crushing == some true
 #guard crushingLiving == some true
+#guard [false, true].all fun first =>
+  [false, true].all (fun same => choosesStandardDamageOrder first same == some true) &&
+    choosesLivingStandardDamageOrder first == some true
+#guard [0, 1].all fun first => choosesFirstLivingTarget first == some true
 
 end FabTest.SmashPalaceNextEvents

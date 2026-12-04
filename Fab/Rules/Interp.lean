@@ -2357,9 +2357,10 @@ def deniesSourceDamagePrevention (s : GameState) (origin : Option (PlayerId × O
     !(s.ordinalAttackActionBonuses card).isEmpty &&
       !(s.characteristics card).any (·.abilitiesLost)
 
-/-- Apply source-side replacements to an event whose target is a living arena card. -/
-def ampDamageToLiving (s : GameState) (controller : PlayerId) (source : ObjId)
-    (targetController : PlayerId) (kind : DamageKind) (amount : Nat) : ReplacementState :=
+/-- The source-side replacements and raw damage for a living arena card. -/
+def livingStandardDamageProposal (s : GameState) (controller : PlayerId) (source : ObjId)
+    (targetController : PlayerId) (kind : DamageKind) (amount : Nat) :
+    List ReplacementEffect × ReplacementState :=
   let origin := some (controller, source)
   let card := damageSourceCardId s source
   let oneShot := s.activeReplacements.filter fun replacement =>
@@ -2371,7 +2372,20 @@ def ampDamageToLiving (s : GameState) (controller : PlayerId) (source : ObjId)
   let proposed : ReplacementState := {
     event := .damage targetController kind amount, damageSource := origin
     damagePreventable := !deniesCombatPhysicalPrevention s kind && !deniesSourceDamagePrevention s origin }
-  applyReplacementStage .standard [] effects (proposed.armPreventionReductions s.activeReplacements)
+  (effects, proposed.armPreventionReductions s.activeReplacements)
+
+/-- Apply source-side damage replacements automatically when there is no ordering choice. -/
+def ampDamageToLiving (s : GameState) (controller : PlayerId) (source : ObjId)
+    (targetController : PlayerId) (kind : DamageKind) (amount : Nat) : ReplacementState :=
+  let (effects, proposed) := livingStandardDamageProposal s controller source targetController kind amount
+  applyReplacementStage .standard [] effects proposed
+
+/-- A damage minimum competes with another modifier while both can replace this event. -/
+def standardDamageOrderRequired (effects : List ReplacementEffect) (damage : ReplacementState) : Bool :=
+  let available := effects.filter (·.eligible .standard damage)
+  available.length > 1 && available.any fun effect => match effect.action with
+    | .raiseSmallDamage _ => true
+    | _ => false
 
 /-- Choose which target receives a shared one-shot damage replacement first. -/
 def damageBatchHasSharedReplacement (s : GameState) (controller : PlayerId) (source : ObjId)
@@ -3078,15 +3092,10 @@ def allySourcePreventionEffects (s : GameState) (source : ObjId) : List Replacem
     | .preventAllFromAlly ally => ally == sourceCard
     | _ => false
 
-/-- Prepare the same replacement event for automatic or explicitly ordered living-card prevention. -/
-def prepareLivingDamageEvent (s : GameState) (ctrl : PlayerId) (src target : ObjId)
-    (controller : PlayerId) (kind : DamageKind) (amount : Nat) (preventable : Bool) :
-    List ReplacementEffect × ReplacementState :=
-  let amplified := ampDamageToLiving s ctrl src controller kind amount
-  let damage := { amplified with
-    livingTarget := some target
-    damagePreventable := preventable && amplified.damagePreventable }
-  if !damage.damagePreventable then ([], damage) else
+/-- Recheck prevention supplies for a living card after its damage amount is set. -/
+def livingPreventionEffects (s : GameState) (src target : ObjId) (controller : PlayerId)
+    (damage : ReplacementState) (standard : List ReplacementEffect := []) : List ReplacementEffect :=
+  if !damage.damagePreventable then [] else
   let recipientShields := s.activeReplacements.filter fun effect =>
     effect.controller == controller &&
       effect.additionalLivingRecipients.any (matchesDamageCard s target) &&
@@ -3094,11 +3103,22 @@ def prepareLivingDamageEvent (s : GameState) (ctrl : PlayerId) (src target : Obj
       effect.onlyMatchingDamageSource.all (matchesDamageCard s src)
   let sources := allySourcePreventionEffects s src ++ recipientShields
   let counter := livingCounterPrevention s target (remainingDamage damage.event)
-  let nextId := sources.foldl (fun id effect => max id (effect.id + 1)) s.nextTimestamp
+  let nextId := (standard ++ sources).foldl (fun id effect => max id (effect.id + 1)) s.nextTimestamp
   let shields := counter.toList.map fun (kind, maximum) =>
     { id := nextId, source := target, controller, stage := .prevention,
       action := .counterPrevent kind maximum, counterPayment := some 1 : ReplacementEffect }
-  (sources ++ shields, damage)
+  sources ++ shields
+
+/-- Prepare the same replacement event for automatic or explicitly ordered living-card prevention. -/
+def prepareLivingDamageEvent (s : GameState) (ctrl : PlayerId) (src target : ObjId)
+    (controller : PlayerId) (kind : DamageKind) (amount : Nat) (preventable : Bool) :
+    List ReplacementEffect × ReplacementState :=
+  let (standard, proposed) := livingStandardDamageProposal s ctrl src controller kind amount
+  let amplified := applyReplacementStage .standard [] standard proposed
+  let damage := { amplified with
+    livingTarget := some target
+    damagePreventable := preventable && amplified.damagePreventable }
+  (livingPreventionEffects s src target controller damage standard, damage)
 
 /-- Carry living-card prevention through the existing affected-player ordering decision. -/
 def livingDamagePreventionFrame? (s : GameState) (ctrl : PlayerId) (src target : ObjId)
@@ -3106,10 +3126,18 @@ def livingDamagePreventionFrame? (s : GameState) (ctrl : PlayerId) (src target :
     (attack : Option ObjId := none) (batch : Option DamageBatch := none) : Option Frame := do
   if amount == 0 then none else
   let (controller, _) ← livingPermanent? s target
-  let (effects, damage) := prepareLivingDamageEvent s ctrl src target controller kind amount preventable
-  let eligible := effects.countP (·.eligible .prevention damage)
-  if batch.isNone && eligible < 2 then none else
-    some (.arcaneDamage controller effects { damage with batch } .offer attack)
+  let (standard, proposed) := livingStandardDamageProposal s ctrl src controller kind amount
+  if standardDamageOrderRequired standard proposed then
+    let proposed := { proposed with
+      batch := batch
+      livingTarget := some target
+      damagePreventable := preventable && proposed.damagePreventable }
+    some (.arcaneDamage controller standard proposed .startStandard attack)
+  else
+    let (effects, damage) := prepareLivingDamageEvent s ctrl src target controller kind amount preventable
+    let eligible := effects.countP (·.eligible .prevention damage)
+    if batch.isNone && eligible < 2 then none else
+      some (.arcaneDamage controller effects { damage with batch } .offer attack)
 
 /-- The counter payment is one counter, even when it covers multiple points of living-card damage. -/
 def livingShieldUsed (damage : ReplacementState) : Option CounterKind :=
@@ -3496,39 +3524,42 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
       { event := .damage p kind amount, damageSource := origin
         damagePreventable := inherentlyPreventable && !deniesArcanePrevention s p kind origin
         inherentlyPreventable, preventionRecipients := [p], positiveDamageProposed := true, batch, daggerFlick }
-    let damage := applyReplacementStage .standard [] effects
-      (applyReplacementStage .selfOrIdentity [] effects (proposed.armPreventionReductions effects))
-    let candidates := effects.filter fun effect =>
-      let offeredEnergy := max (preventionResourceCost effect) (s.poolOf p).totalEnergy
-      effect.eligible .prevention { damage with availResources := offeredEnergy }
-    let canRequireOrder := candidates.any fun effect =>
-      match effect.action with
-      | .fixedPrevent _ _ | .fixedPreventAll | .preventAllFromAlly _ | .firstDamagePrevent _ | .exactPrevent _ | .boundedPrevent _
-      | .wardPrevent _ | .counterPrevent _ _
-      | .shieldPrevent _ (some _) => true
-      | _ => effect.rewardToken.isSome
-    let needsChoice := candidates.any fun effect =>
-      match effect.action with
-      | .banishPrevent _ | .spellvoidPrevent _ | .spellvoidByEquipmentNamePrevent _
-      | .quellPrevent _ | .resistPrevent _
-      | .permanentPrevent _ | .controlledCounterPrevent .. | .soulCardPrevent ..
-      | .mandatorySoulCardPrevent .. => true
-      | _ => false
-    let expiresOnLethal := effects.any fun effect => match effect.action with
-      | .lethalDamageHeldCardShield _ life _ =>
-        let hurt := remainingDamage damage.event
-        effect.controller == p && decide (0 < life ∧ life ≤ Int.ofNat hurt)
-      | _ => false
-    let preventionDependsOnOrder := canRequireOrder || !damage.preventionReductions.isEmpty
-    let barriers := effects.any fun effect => match effect.action with
-      | .arcaneBarrierPrevent _ | .variableArcaneBarrierPrevent => true
-      | _ => false
-    let replacements := if kind == .physical then weaponDamageReplacements s origin else []
-    if !replacements.isEmpty then
-      some (.arcaneDamage p effects damage (.offerShatter replacements) attack)
-    else if batch.isSome || barriers || needsChoice || expiresOnLethal || (preventionDependsOnOrder && candidates.length > 1) then
-      some (.arcaneDamage p effects damage .offer attack)
-    else none
+    let afterIdentity := applyReplacementStage .selfOrIdentity [] effects (proposed.armPreventionReductions effects)
+    if standardDamageOrderRequired effects afterIdentity then
+      some (.arcaneDamage p effects afterIdentity .startStandard attack)
+    else
+      let damage := applyReplacementStage .standard [] effects afterIdentity
+      let candidates := effects.filter fun effect =>
+        let offeredEnergy := max (preventionResourceCost effect) (s.poolOf p).totalEnergy
+        effect.eligible .prevention { damage with availResources := offeredEnergy }
+      let canRequireOrder := candidates.any fun effect =>
+        match effect.action with
+        | .fixedPrevent _ _ | .fixedPreventAll | .preventAllFromAlly _ | .firstDamagePrevent _ | .exactPrevent _ | .boundedPrevent _
+        | .wardPrevent _ | .counterPrevent _ _
+        | .shieldPrevent _ (some _) => true
+        | _ => effect.rewardToken.isSome
+      let needsChoice := candidates.any fun effect =>
+        match effect.action with
+        | .banishPrevent _ | .spellvoidPrevent _ | .spellvoidByEquipmentNamePrevent _
+        | .quellPrevent _ | .resistPrevent _
+        | .permanentPrevent _ | .controlledCounterPrevent .. | .soulCardPrevent ..
+        | .mandatorySoulCardPrevent .. => true
+        | _ => false
+      let expiresOnLethal := effects.any fun effect => match effect.action with
+        | .lethalDamageHeldCardShield _ life _ =>
+          let hurt := remainingDamage damage.event
+          effect.controller == p && decide (0 < life ∧ life ≤ Int.ofNat hurt)
+        | _ => false
+      let preventionDependsOnOrder := canRequireOrder || !damage.preventionReductions.isEmpty
+      let barriers := effects.any fun effect => match effect.action with
+        | .arcaneBarrierPrevent _ | .variableArcaneBarrierPrevent => true
+        | _ => false
+      let replacements := if kind == .physical then weaponDamageReplacements s origin else []
+      if !replacements.isEmpty then
+        some (.arcaneDamage p effects damage (.offerShatter replacements) attack)
+      else if batch.isSome || barriers || needsChoice || expiresOnLethal || (preventionDependsOnOrder && candidates.length > 1) then
+        some (.arcaneDamage p effects damage .offer attack)
+      else none
 
 /-- Prepare prevention for the next target without changing any hero's life. -/
 def nextDamageBatchFrame (s : GameState) (batch : DamageBatch) : List Frame :=
@@ -8947,12 +8978,23 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         if previous == some id || (livingPermanent? s id).isNone then none
         else some (Effect.prim (.dealDamageToLiving .generic (.declared id) (.const (Int.ofNat amount))))
     (s, [], if damage.isEmpty then [] else [.chooseModal ctrl src false env (damage ++ [.nop])])
-  | .attackHitReward (.damageAllAllies hit) =>
+  | .attackHitReward (.damageAllAllies hit first) =>
     match hit with
     | none => (s, [], [])
     | some (victim, amount) =>
-      let (damaged, events) := applyDamageBatch s (allyHitDamageBatch s ctrl src victim amount)
-      (damaged, events, [])
+      let batch := allyHitDamageBatch s ctrl src victim amount
+      if damageBatchHasSharedReplacement s ctrl src batch.kind amount then
+        let ordered := (first.bind fun target => batch.livingRemaining.find? (·.1 == target)).toList
+        let remaining := ordered ++ batch.livingRemaining.filter (fun entry => !ordered.contains entry)
+        let options := remaining.map fun (target, _) =>
+          Effect.prim (.attackHitReward (.damageAllAllies hit (some target)))
+        let frames := if first.isNone && options.length > 1 then
+          [.chooseModal ctrl src false env options s.active]
+          else nextDamageBatchFrame s { batch with livingRemaining := remaining }
+        (s, [], frames)
+      else
+        let (damaged, events) := applyDamageBatch s batch
+        (damaged, events, [])
   | .attackHitReward (.destroyEquipmentWithDefenseCounter player all) =>
     let owner := evalPlayerRef s ctrl player
     let candidates := (arenaEquipment s).filter fun id =>
@@ -12027,12 +12069,16 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact finishDrawEffect_inv ctrl src request hwf hok
   | attackHitReward reward =>
     cases reward with
-    | damageAllAllies hit =>
+    | damageAllAllies hit first =>
       cases hit with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some details =>
         rcases details with ⟨victim, amount⟩
-        exact applyDamageBatch_inv (allyHitDamageBatch s ctrl src victim amount) hwf hok
+        unfold execPrim
+        dsimp only
+        split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · exact applyDamageBatch_inv (allyHitDamageBatch s ctrl src victim amount) hwf hok
     | destroyEquipmentWithDefenseCounter _ all =>
       cases all with
       | false => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -14034,13 +14080,17 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | attackHitReward reward =>
     cases reward with
-    | damageAllAllies hit =>
+    | damageAllAllies hit first =>
       cases hit with
       | none => exact ⟨rfl, rfl, id⟩
       | some details =>
         rcases details with ⟨victim, amount⟩
-        obtain ⟨ht, hm, hr⟩ := applyDamageBatch_ttr (allyHitDamageBatch s ctrl src victim amount) s
-        exact ⟨ht, hm, fun empty => hr.symm.trans empty⟩
+        unfold execPrim
+        dsimp only
+        split
+        · exact ⟨rfl, rfl, id⟩
+        · obtain ⟨ht, hm, hr⟩ := applyDamageBatch_ttr (allyHitDamageBatch s ctrl src victim amount) s
+          exact ⟨ht, hm, fun empty => hr.symm.trans empty⟩
     | destroyEquipmentWithDefenseCounter _ all =>
       cases all with
       | false => exact ⟨rfl, rfl, id⟩
