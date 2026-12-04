@@ -548,6 +548,44 @@ private theorem queueRuleEventTriggers_fields (s : GameState) (events : List Eve
   unfold queueRuleEventTriggers
   exact ⟨rfl, rfl, rfl⟩
 
+private theorem returnLinkedBanished_fields (s : GameState) (effect : ContinuousEffect) :
+    let returned := (returnLinkedBanished s effect).1
+    returned.turn = s.turn ∧ returned.tournament = s.tournament ∧ returned.result = s.result := by
+  unfold returnLinkedBanished
+  split
+  · rename_i id _
+    split
+    · rename_i owner _
+      dsimp only
+      split
+      · rename_i moved newId hm
+        have hmove := moveObj_turn_tournament_result hm
+        have hqueue := queueRuleEventTriggers_fields moved
+          (ruleMoveEvents s id newId (.player owner .banished) (.player owner .permanent)) (before := some s)
+        exact ⟨hqueue.1.trans hmove.1, hqueue.2.1.trans hmove.2.1, hqueue.2.2.trans hmove.2.2⟩
+      · exact ⟨rfl, rfl, rfl⟩
+    · exact ⟨rfl, rfl, rfl⟩
+  · exact ⟨rfl, rfl, rfl⟩
+
+private theorem returnLinkedBanishments_fields : ∀ (effects : List ContinuousEffect) (s : GameState),
+    let returned := (returnLinkedBanishments s effects).1
+    returned.turn = s.turn ∧ returned.tournament = s.tournament ∧ returned.result = s.result
+  | [], _ => ⟨rfl, rfl, rfl⟩
+  | effect :: rest, s =>
+    let first := returnLinkedBanished_fields s effect
+    let later := returnLinkedBanishments_fields rest (returnLinkedBanished s effect).1
+    ⟨later.1.trans first.1, later.2.1.trans first.2.1, later.2.2.trans first.2.2⟩
+
+private theorem settleTemporaryBanishments_timeLimit {deadline : Nat} {s : GameState}
+    (hb : TimeLimitBounded deadline s) : TimeLimitBounded deadline (settleTemporaryBanishments s).1 := by
+  unfold settleTemporaryBanishments
+  split
+  · exact hb
+  · let pending := s.activeEffects.partition fun effect =>
+      effect.op == .returnBanishedWhenSourceLeaves && !(s.locate effect.source).any Zone.isArena
+    have fields := returnLinkedBanishments_fields pending.1 { s with activeEffects := pending.2 }
+    exact timeLimitBounded_of_eq hb fields.1 fields.2.1 (fun h => fields.2.2 ▸ h)
+
 private theorem queueArenaDepartures_fields (before after : GameState) (events : List Event) :
     let queued := queueArenaDepartures before after events
     queued.turn = after.turn ∧ queued.tournament = after.tournament ∧ queued.result = after.result := by
@@ -1815,7 +1853,9 @@ theorem advance_preserves_timeLimit {deadline : Nat} :
             obtain ⟨s1, es1⟩ := res
             rw [hm] at h
             have hb1 : TimeLimitBounded deadline s1 := microStep_preserves_timeLimit hb hm
-            exact advance_preserves_timeLimit n (s := recordCombatStatGain s s1 es1) hb1 h
+            exact advance_preserves_timeLimit n
+              (s := recordCombatStatGain s (settleTemporaryBanishments s1).1 (es1 ++ (settleTemporaryBanishments s1).2))
+              (settleTemporaryBanishments_timeLimit hb1) h
         · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact hb
       · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact hb
 
@@ -2514,7 +2554,9 @@ theorem step_preserves_timeLimit {deadline fuel : Nat} {s s' : GameState} {a : A
         · -- applyFrame
           have hf := applyFrame_turn_tournament_result ha
           exact timeLimitBounded_of_eq hb hf.1 hf.2.1 (fun hr => hf.2.2 ▸ hr)
-      exact advance_preserves_timeLimit fuel (s := recordCombatStatGain s s1 es1) hb1 h
+      exact advance_preserves_timeLimit fuel
+        (s := recordCombatStatGain s (settleTemporaryBanishments s1).1 (es1 ++ (settleTemporaryBanishments s1).2))
+        (settleTemporaryBanishments_timeLimit hb1) h
   · cases h
 
 /-- Multi-step reachability relation starting from an arbitrary state `s0`. -/
@@ -2537,7 +2579,9 @@ theorem timeExpired_sets_bound {fuel : Nat} {s s1 : GameState} {es : List Event}
     have hb0 : TimeLimitBounded (s.turn + 1) (applyTimeExpired s) := by
       intro _
       exact ⟨1, rfl, Nat.le_refl _⟩
-    exact advance_preserves_timeLimit fuel (s := recordCombatStatGain s (applyTimeExpired s) []) hb0 h
+    let settled := settleTemporaryBanishments (applyTimeExpired s)
+    exact advance_preserves_timeLimit fuel (s := recordCombatStatGain s settled.1 settled.2)
+      (settleTemporaryBanishments_timeLimit hb0) h
   · cases h
 
 /-- **I14** (at most 2 turns after time limit — current turn + 1 additional turn):
@@ -2636,7 +2680,7 @@ theorem swiss_accept_draw_ends_game {fuel : Nat} {s : GameState} {p q : PlayerId
   constructor
   · unfold step
     simp only [hleg, ↓reduceIte, applyAction]
-    cases fuel <;> simp [advance, arsenalOverflowChoice?, applyAcceptDraw, recordCombatStatGain]
+    cases fuel <;> simp [advance, arsenalOverflowChoice?, applyAcceptDraw, recordCombatStatGain, settleTemporaryBanishments]
   · rfl
 
 /-- `Actor.clock` time-expired signal is forbidden in Top Cut and Core-only games (TRP 4). -/
@@ -2680,7 +2724,7 @@ theorem judgeLoopDraw_ends_in_loop_draw {fuel : Nat} {s : GameState}
   constructor
   · unfold step
     simp only [hleg, ↓reduceIte, applyAction]
-    cases fuel <;> simp [advance, arsenalOverflowChoice?, applyJudgeLoopDraw, recordCombatStatGain]
+    cases fuel <;> simp [advance, arsenalOverflowChoice?, applyJudgeLoopDraw, recordCombatStatGain, settleTemporaryBanishments]
   · rfl
 
 /-- In a `coreOnly` game, `Actor.judge` cannot invoke `judgeLoopDraw` (TRP 4). -/

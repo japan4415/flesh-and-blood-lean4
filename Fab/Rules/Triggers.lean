@@ -110,6 +110,8 @@ def PendingTrigger.declaredEffect (t : PendingTrigger) (hero : Option PlayerId)
   | .destroyThen (.slot 0) reward, some id, _ => .destroyThen (.declared id) reward
   | .prim (.freezeObject (.slot 0) true), some id, _ =>
     .prim (.freezeObject (.declared id) true)
+  | .prim (.banishedCardEffect (.untilAuraLeaves (.slot 0) maximumCost)), target, _ =>
+    (target.map (fun id => Effect.prim (.banishedCardEffect (.untilAuraLeaves (.declared id) maximumCost)))).getD .nop
   | .decompose (.prim (.moveCard (.slot 0) .deck .bottom false)), target, _ =>
     .decompose ((target.map fun id => Effect.prim (.moveCard (.declared id) .deck .bottom false)).getD .nop)
   | .may (.prim (.moveCard (.slot 0) .hand .top false)) .nop, some id, _ =>

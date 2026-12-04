@@ -113,6 +113,11 @@ def destructionCandidates (s : GameState) (filter : CardFilter) : List ObjId :=
         power := chars.power, defense := chars.baseDefense }
     | _, _, _ => false
 
+/-- A public Aura whose controller opposes the effect controller and whose cost is within the limit. -/
+def temporaryBanishAuraChoices (s : GameState) (controller : PlayerId) (maximumCost : Nat) : List ObjId :=
+  (destructionCandidates s { subtypes := [.aura], maxCost := some maximumCost, tokensIgnoreMaxCost := true }).filter
+    fun id => (s.characteristics id).any (fun chars => chars.controller != controller)
+
 /-- Public permanents matching the filter that the given player currently controls. -/
 def controlledPermanentsMatching (s : GameState) (ctrl : PlayerId) (filter : CardFilter) :
     List ObjId :=
@@ -7085,6 +7090,20 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s, [], frames)
   | .concealPublicCards (.choose choice selected) =>
     (s, [], [publicConcealFrame s ctrl src env choice selected])
+  | .banishedCardEffect (.untilAuraLeaves target maximumCost) =>
+    let targets := (evalObjRef src target).toList.filter fun id =>
+      (s.locate src).any Zone.isArena && (temporaryBanishAuraChoices s ctrl maximumCost).contains id
+    let (moved, events) := banishManyObjs s ctrl false targets
+    let effect := events.findSome? fun
+      | .banished _ id _ _ =>
+        if (moved.obj? id).any (·.kind.isCard) then some ({
+          id := moved.nextTimestamp, source := src, controller := ctrl, target := .obj id,
+          op := .returnBanishedWhenSourceLeaves, duration := .permanent, timestamp := ⟨moved.nextTimestamp⟩
+        } : ContinuousEffect) else none
+      | _ => none
+    ({ moved with
+      activeEffects := effect.toList ++ moved.activeEffects
+      nextTimestamp := moved.nextTimestamp + effect.toList.length }, events, [])
   | .banishedCardEffect (.grant filter bonus chosen) =>
     let candidates := matchingBanishedCards s ctrl filter
     let changes : List ContinuousEffect := match chosen with
@@ -9656,6 +9675,11 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       exact banishManyObjs_inv ctrl false ((s.zone (.player (evalPlayerRef s ctrl pref) .deck)).take 1) hwf hok
     | revealAttackForPowerLoss _ =>
       exact banishManyObjs_inv ctrl false (banishedPlayFromDeckCards s ctrl .attackAction .revealThroughMatch) hwf hok
+    | untilAuraLeaves target maximumCost =>
+      obtain ⟨hw, ho, hp, hc, hr⟩ := banishManyObjs_inv ctrl false
+        ((evalObjRef src target).toList.filter fun id =>
+          (s.locate src).any Zone.isArena && (temporaryBanishAuraChoices s ctrl maximumCost).contains id) hwf hok
+      exact ⟨GameState.WF.congr hw rfl rfl rfl rfl, GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
     | searchDeckForSameName _ _ | moveIntimidatedToGraveyard _ | repeatFromEachGraveyard _ _ =>
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | grant _ _ _ | allowZonePlay _ _ | allowCostCardsNextActionPhase _ => exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
@@ -10960,6 +10984,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banishedCardEffect instruction =>
     cases instruction with
+    | untilAuraLeaves target maximumCost =>
+      have h := banishManyObjs_ttr ctrl false
+        ((evalObjRef src target).toList.filter fun id =>
+          (s.locate src).any Zone.isArena && (temporaryBanishAuraChoices s ctrl maximumCost).contains id) s
+      exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
     | revealAttackForPowerLoss _ =>
       have preserved := banishManyObjs_ttr ctrl false
         (banishedPlayFromDeckCards s ctrl .attackAction .revealThroughMatch) s

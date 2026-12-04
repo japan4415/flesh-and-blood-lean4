@@ -269,6 +269,42 @@ private theorem queueRuleEventTriggers_preserves {s : GameState} (hwf : s.WF) (h
   unfold queueRuleEventTriggers
   exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
 
+private theorem returnLinkedBanished_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) (effect : ContinuousEffect) :
+    StepPreserves s (returnLinkedBanished s effect).1 := by
+  unfold returnLinkedBanished
+  split
+  · split
+    · dsimp only
+      split
+      · rename_i moved newId hm
+        have preserved := moveObj_preserves hwf hok hrb hm
+        exact preserved.trans (queueRuleEventTriggers_preserves preserved.wf preserved.ownerOk
+          preserved.rollbackOk _ (before := some s))
+      · exact StepPreserves.refl hwf hok hrb
+    · exact StepPreserves.refl hwf hok hrb
+  · exact StepPreserves.refl hwf hok hrb
+
+private theorem returnLinkedBanishments_preserves : ∀ (effects : List ContinuousEffect) {s : GameState},
+    s.WF → s.OwnerOk → s.RollbackOk → StepPreserves s (returnLinkedBanishments s effects).1
+  | [], _, hwf, hok, hrb => StepPreserves.refl hwf hok hrb
+  | effect :: rest, _, hwf, hok, hrb =>
+    let preserved := returnLinkedBanished_preserves hwf hok hrb effect
+    preserved.trans (returnLinkedBanishments_preserves rest preserved.wf preserved.ownerOk preserved.rollbackOk)
+
+/-- Automatic returns preserve ownership, physical card identity, and rollback invariants. -/
+theorem settleTemporaryBanishments_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) : StepPreserves s (settleTemporaryBanishments s).1 := by
+  unfold settleTemporaryBanishments
+  split
+  · exact StepPreserves.refl hwf hok hrb
+  · let pending := s.activeEffects.partition fun effect =>
+      effect.op == .returnBanishedWhenSourceLeaves && !(s.locate effect.source).any Zone.isArena
+    have kept : StepPreserves s { s with activeEffects := pending.2 } :=
+      sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+    have returned := returnLinkedBanishments_preserves pending.1 kept.wf kept.ownerOk kept.rollbackOk
+    exact kept.trans (returned.withPending _)
+
 private theorem queueCardTriggers_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) (candidates : List (PendingTrigger × Bool)) :
     StepPreserves s (queueCardTriggers s candidates) :=
@@ -2408,9 +2444,11 @@ theorem advance_preserves :
         · split at h
           · rename_i s1 es1 hm
             have h1 := microStep_preserves hwf hok hrb hm
-            have h2 : StepPreserves s1 (recordCombatStatGain s s1 es1) :=
-              sameBoard_preserves h1.wf h1.ownerOk h1.rollbackOk rfl rfl rfl rfl rfl
-            exact h1.trans (h2.trans (advance_preserves n h2.wf h2.ownerOk h2.rollbackOk h))
+            let settled := settleTemporaryBanishments s1
+            have h2 := settleTemporaryBanishments_preserves h1.wf h1.ownerOk h1.rollbackOk
+            have h3 : StepPreserves settled.1 (recordCombatStatGain s settled.1 (es1 ++ settled.2)) :=
+              sameBoard_preserves h2.wf h2.ownerOk h2.rollbackOk rfl rfl rfl rfl rfl
+            exact h1.trans (h2.trans (h3.trans (advance_preserves n h3.wf h3.ownerOk h3.rollbackOk h)))
           · cases h
         · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
           exact StepPreserves.refl hwf hok hrb
@@ -2427,9 +2465,11 @@ theorem step_preserves {fuel : Nat} {s s' : GameState} {a : Action} {es : List E
     split at h
     · rename_i s1 es1 ha
       have h1 := applyAction_preserves hwf hok hrb hl ha
-      have h2 : StepPreserves s1 (recordCombatStatGain s s1 es1) :=
-        sameBoard_preserves h1.wf h1.ownerOk h1.rollbackOk rfl rfl rfl rfl rfl
-      exact h1.trans (h2.trans (advance_preserves fuel h2.wf h2.ownerOk h2.rollbackOk h))
+      let settled := settleTemporaryBanishments s1
+      have h2 := settleTemporaryBanishments_preserves h1.wf h1.ownerOk h1.rollbackOk
+      have h3 : StepPreserves settled.1 (recordCombatStatGain s settled.1 (es1 ++ settled.2)) :=
+        sameBoard_preserves h2.wf h2.ownerOk h2.rollbackOk rfl rfl rfl rfl rfl
+      exact h1.trans (h2.trans (h3.trans (advance_preserves fuel h3.wf h3.ownerOk h3.rollbackOk h)))
     · cases h
   · cases h
 
@@ -3780,7 +3820,7 @@ theorem advance_not_internal :
           | some res =>
             obtain ⟨s', es'⟩ := res
             rw [hm'] at h
-            exact advance_not_internal n (recordCombatStatGain s s' es') (es ++ es') e h
+            exact advance_not_internal n _ _ e h
         · cases h
       · cases h
 
@@ -3797,7 +3837,7 @@ theorem step_sound {fuel : Nat} {s : GameState} {a : Action} {e : RuleError}
   | some res =>
     obtain ⟨s1, es1⟩ := res
     rw [ha'] at h
-    exact advance_not_internal fuel (recordCombatStatGain s s1 es1) es1 e h
+    exact advance_not_internal fuel _ _ e h
 
 /-- **I4**: under `WF` and `OwnerOk`, `step` never returns `RuleError.internal`. -/
 theorem step_not_internal {fuel : Nat} {s : GameState} {a : Action} {msg : String}
