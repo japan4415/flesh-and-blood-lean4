@@ -1020,6 +1020,8 @@ inductive ArsenalEffect where
   | bottomOneCard
   /-- Put one face-up arsenal card on the bottom, then draw and grant defense if it moved. -/
   | bottomFaceUpForDefense (amount : Int)
+  /-- Optionally bottom one arsenal card to improve the source's power and defense. -/
+  | bottomForCombatStats (power defense : Int)
   /-- Banish a hero's deck top and optionally an arsenal card in the same instruction. -/
   | banishWithDeckTop (owner : PlayerRef) (choice : Option (Option ObjId) := none)
   /-- Optionally banish a hand card to load at the start of the controller's next turn. -/
