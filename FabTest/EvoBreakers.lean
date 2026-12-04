@@ -53,7 +53,7 @@ private def equip (card base : CardDef) (slot : EquipSlot) (count : Nat) : Optio
 
 private def shield : Option Bool := do
   let (equipped, host) ← equip EVO.EVO_031_R TCC.TCC_004 .chest 2
-  let children := evoBreakerSubcards equipped host
+  let children := evoSubcards equipped host
   let shielded := (applyDamageWithPrevention equipped payer .physical 3).1
   let harmed := (applyDamageWithPrevention shielded payer .physical 3).1
   return equipped.locate host == some (.player payer .chest) &&
@@ -73,7 +73,7 @@ private def reward (card base : CardDef) (slot : EquipSlot) (accept : Bool) : Op
   let done ← choose choosing fun effect =>
     if !accept then effect == .nop else
       match effect with
-      | .prim (.equipmentOperation (.useEvoBreakerMaterial _ (some (.token 0)))) => true
+      | .prim (.equipmentOperation (.destroyEvoMaterial _ (some (.token 0)))) => true
       | _ => false
   let inArena := (done.zone (.player payer .permanent)).any fun id =>
     (done.cardDefOf? id).any (·.id == WTR.WTR_225.id)
@@ -94,7 +94,7 @@ private def recycle : Option Bool := do
   let choosing ← boost s
   let material ← (activationSubcardChoices choosing host).head?
   let chooseCards ← choose choosing fun
-    | .prim (.equipmentOperation (.useEvoBreakerMaterial _ (some (.physical id)))) => id == material
+    | .prim (.equipmentOperation (.destroyEvoMaterial _ (some (.physical id)))) => id == material
     | _ => false
   let target (id : ObjId) := act (.pickShuffleCard (some id))
   let half ← runActions chooseCards [target first]

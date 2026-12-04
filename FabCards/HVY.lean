@@ -1071,9 +1071,24 @@ def HVY_245 : CardDef :=
       body := .prim (.equipmentOperation (.restoreGraveyardWeapon .plusOnePower)) } ]
     with status := .full }
 
+/-- Evo Magneto can destroy a sub-card to take the low-cost item it targeted on defense. -/
+def HVY_248_B : CardDef :=
+  { WTR.draftCard HVY_248_B_meta [
+    .triggered .onDefend false none none {
+      targets := [{ kind := .permanent .attackingHero, filter := .lowCostItem }]
+      body := .prim (.equipmentOperation (.destroyEvoMaterial (.gainLowCostItem .attackingHero (.slot 0)))) } ]
+    (some { body := .prim (.equipEvo .arms) }) with status := .full }
+
+/-- An aimed Judge, Jury, Executioner leaves the hero it hit with at most one card in hand. -/
+def HVY_249_R : CardDef :=
+  { WTR.draftCard HVY_249_R_meta [
+      .triggered .onHitHero false none (some (.not_ (.sourceCounterLt .aim 1))) {
+        body := .prim (.discardChoice .defendingHero .any (.zoneCountPlus .defendingHero .hand .any (-1))) } ]
+    with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  HVY_012_Y, HVY_059_Y, HVY_105_Y, HVY_208_R, HVY_245, HVY_250_B, HVY_251_R,
+  HVY_012_Y, HVY_059_Y, HVY_105_Y, HVY_208_R, HVY_245, HVY_248_B, HVY_249_R, HVY_250_B, HVY_251_R,
   HVY_001, HVY_002, HVY_014_R, HVY_016_R,
   HVY_060_B, HVY_212_Y, HVY_252_B, HVY_253_Y,
   HVY_058_R, HVY_104_R, HVY_213_R, HVY_214_Y, HVY_215_B,

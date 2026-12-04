@@ -1256,7 +1256,7 @@ inductive ExposedArmorPlacement where
 deriving DecidableEq, Repr
 
 /-- The benefit obtained by destroying a card under an Evo Breaker after Boost. -/
-inductive EvoBreakerReward where
+inductive EvoMaterialReward where
   /-- Shuffle two attack action cards from banishment into the deck. -/
   | shuffleAttacks
   /-- Gain two resources. -/
@@ -1265,10 +1265,12 @@ inductive EvoBreakerReward where
   | attackPower (attack : Option ObjId := none)
   /-- Create a Quicken token. -/
   | quicken
+  /-- Gain control of the low-cost item targeted when the trigger was declared. -/
+  | gainLowCostItem (previous : PlayerRef) (target : ObjRef)
 deriving DecidableEq, Repr
 
 /-- An attached physical card or a token material stored on its top-card. -/
-inductive EvoBreakerMaterial where
+inductive EvoMaterial where
   /-- An independently tracked physical sub-card. -/
   | physical (id : ObjId)
   /-- A token sub-card, identified by its position under this Evo. -/
@@ -1297,8 +1299,8 @@ inductive EquipmentOperation where
   | chooseEvoBreakerMaterials (slot : EquipSlot) (selected : List ObjId := [])
   /-- Transform the Base and chosen Hyper Drivers into the source Evo Breaker. -/
   | equipEvoBreaker (slot : EquipSlot) (selected : List ObjId)
-  /-- Optionally destroy a material under this Evo Breaker to receive its Boost reward. -/
-  | useEvoBreakerMaterial (reward : EvoBreakerReward) (material : Option EvoBreakerMaterial := none)
+  /-- Optionally destroy a material under this Evo to receive the indicated reward. -/
+  | destroyEvoMaterial (reward : EvoMaterialReward) (material : Option EvoMaterial := none)
   /-- Put the exact card banished for a Boost cost under the source permanent. -/
   | attachBoostBanishedCard (card : Option ObjId := none)
   /-- Draw a card if the source has at least this many matching sub-cards as the trigger resolves. -/
@@ -1380,6 +1382,8 @@ deriving DecidableEq, Repr
 
 /-- Choose how to transfer or return arena objects. -/
 inductive PermanentControl where
+  /-- Gain control of an exact low-cost item in the arena or on the stack. -/
+  | gainLowCostItem (previous : PlayerRef) (target : ObjId)
   /-- The effect controller chooses a matching permanent. -/
   | transfer (previous next : PlayerRef) (filter : CardFilter)
       (drawIfUnchanged : Bool) (chosen : Option ObjId)
@@ -2899,8 +2903,8 @@ def Effect.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool := true) : Effe
   | .grant .playedCard mod duration => .grant (.paidAttack attack) mod duration
   | .prim (.modifyCardsByName (.namePlayedCard none) chosen) =>
     .prim (.modifyCardsByName (.namePlayedCard (some attack)) chosen)
-  | .prim (.equipmentOperation (.useEvoBreakerMaterial (.attackPower none) material)) =>
-    .prim (.equipmentOperation (.useEvoBreakerMaterial (.attackPower (some attack)) material))
+  | .prim (.equipmentOperation (.destroyEvoMaterial (.attackPower none) material)) =>
+    .prim (.equipmentOperation (.destroyEvoMaterial (.attackPower (some attack)) material))
   | .mayPayResources player amount paid => .mayPayResources player amount (paid.bindPlayedAttack attack bindCurrent)
   | .may yes no => .may (yes.bindPlayedAttack attack bindCurrent) (no.bindPlayedAttack attack bindCurrent)
   | .prim (.scalePlayedAttackBasePower none numerator denominator) =>

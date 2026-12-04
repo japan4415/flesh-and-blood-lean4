@@ -229,6 +229,10 @@ def CardFilter.weaponAttack : CardFilter :=
 /-- Filter matching a Gold object even when it is not a Gold token. -/
 def CardFilter.gold : CardFilter := { goldObject := true }
 
+/-- Filter matching items with cost 0 or 1, including item tokens without a cost property. -/
+def CardFilter.lowCostItem : CardFilter :=
+  { subtypes := [.item], maxCost := some 1, tokensIgnoreMaxCost := true }
+
 /-- Filter matching any non-equipment card. -/
 def CardFilter.nonEquipment : CardFilter :=
   { excludeTypes := [.equipment] }

@@ -150,6 +150,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     selected.isEmpty && limit.wfBool numSlots env hasX
   | .permanentControl selection =>
     match selection with
+    | .gainLowCostItem _ _ => false
     | .transfer previous next _ _ chosen =>
       previous.wfBool numSlots && next.wfBool numSlots && chosen.isNone
     | .stealGold previous _ chosen _ => previous.wfBool numSlots && chosen.isNone
@@ -191,8 +192,10 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .equipmentOperation .increaseEvoDefense => true
   | .equipmentOperation (.chooseEvoBreakerMaterials _ selected) => selected.isEmpty
   | .equipmentOperation (.equipEvoBreaker _ _) => false
-  | .equipmentOperation (.useEvoBreakerMaterial (.attackPower attack) material) => attack.isNone && material.isNone
-  | .equipmentOperation (.useEvoBreakerMaterial _ material) => material.isNone
+  | .equipmentOperation (.destroyEvoMaterial (.attackPower attack) material) => attack.isNone && material.isNone
+  | .equipmentOperation (.destroyEvoMaterial (.gainLowCostItem player target) material) =>
+    player.wfBool numSlots && target.wfBool numSlots env && material.isNone
+  | .equipmentOperation (.destroyEvoMaterial _ material) => material.isNone
   | .equipmentOperation (.attachBoostBanishedCard card) => card.isNone
   | .equipmentOperation (.drawWithMatchingSubcards _ _) => true
   | .equipmentOperation (.recoverCardAtDepth _ _) => true

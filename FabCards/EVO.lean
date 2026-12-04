@@ -1066,10 +1066,10 @@ def EVO_146_R : CardDef :=
 
 /-- A Breaker transforms its Base and optional Hyper Drivers and can spend sub-cards after Boost. -/
 def evoBreaker (base : CardDef) (slot : EquipSlot) (trigger : Trigger)
-    (reward : EvoBreakerReward) : CardDef :=
+    (reward : EvoMaterialReward) : CardDef :=
   WTR.draftCard base [
       .triggered trigger false none none {
-        body := .prim (.equipmentOperation (.useEvoBreakerMaterial reward)) } ]
+        body := .prim (.equipmentOperation (.destroyEvoMaterial reward)) } ]
     (some { body := .prim (.equipmentOperation (.chooseEvoBreakerMaterials slot)) })
 
 /-- Evo Circuit Breaker recycles two banished attack actions after Boost. -/

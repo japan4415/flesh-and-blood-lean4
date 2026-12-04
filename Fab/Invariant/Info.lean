@@ -1129,6 +1129,14 @@ private theorem HiddenEquiv.triggerTargetChoices_eq {p : PlayerId} {s1 s2 : Game
     simp only [triggerPermanentChoices, destructionCandidates, h.installedArenaContents_eq,
       matchesPublicCombatCard, h.visibleZones .combatChain rfl, h.combat, hobj, hface, h.characteristics_eq,
       Bool.false_eq_true, ite_false]
+  have hitem : controlledLowCostItems s1 = controlledLowCostItems s2 := by
+    funext player
+    have hpublic (id : ObjId) :
+        matchesPublicCombatCard s1 .lowCostItem id (includeTokens := true) =
+          matchesPublicCombatCard s2 .lowCostItem id (includeTokens := true) := by
+      simp only [matchesPublicCombatCard, GameState.obj?, h.objects, (h.cardDef_face id).2,
+        h.characteristics_eq] <;> rfl
+    simp only [controlledLowCostItems, h.installedArenaContents_eq, h.visibleZones .stack rfl, h.characteristics_eq, hpublic]
   unfold PendingTrigger.targetChoices
   split
   · simp only [h.visibleZones .stack rfl, h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq] <;> rfl
@@ -1139,9 +1147,11 @@ private theorem HiddenEquiv.triggerTargetChoices_eq {p : PlayerId} {s1 s2 : Game
       · split
         · rw [hfreeze]
         · split
-          · rw [hpermanent]
-          · simp only [haura, htemporary, h.arenaContents_eq, htarget, h.livingTargetChoices_eq,
-              h.turnOrder, h.heroTargetObject_eq]
+          · rw [hitem]
+          · split
+            · rw [hpermanent]
+            · simp only [haura, htemporary, h.arenaContents_eq, htarget, h.livingTargetChoices_eq,
+                h.turnOrder, h.heroTargetObject_eq]
 
 private theorem HiddenEquiv.triggerTargetDeclarations_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (t : PendingTrigger) :
