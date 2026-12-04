@@ -1169,6 +1169,11 @@ def UPR_153_R : CardDef :=
     front := { UPR_153_R_meta.front with playRequirement := some .illusionistAttackDestroyedByPhantasmThisTurn }
     status := .full }
 
+/-- The second attack action played with two or less base power has +1 and unpreventable damage. -/
+def UPR_158 : CardDef :=
+  { WTR.draftCard UPR_158_meta [
+    .static_ none .self_ (.unpreventableAttackActionByBasePower 2 2 1) ] with status := .full }
+
 /-- Double Strike can be replayed on its open chain without its own resolution trigger. -/
 def UPR_160_R : CardDef :=
   { WTR.draftCard UPR_160_R_meta [.triggered .onChainLinkResolves false none (some .sourceAttacking) {
@@ -1176,7 +1181,7 @@ def UPR_160_R : CardDef :=
 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
-  [UPR_050_R, UPR_152, UPR_153_R, UPR_160_R, UPR_005_R,
+  [UPR_050_R, UPR_152, UPR_153_R, UPR_158, UPR_160_R, UPR_005_R,
   UPR_004, UPR_013_R, UPR_087_R, UPR_125, UPR_126_B, UPR_139_B, UPR_189_Y, UPR_190_Y,
   UPR_161_R,
   UPR_048_R, UPR_090_R, UPR_091_R, UPR_159,

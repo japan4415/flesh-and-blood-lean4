@@ -3024,6 +3024,8 @@ inductive ContinuousMod where
   | firstWateryGravePlayGoAgain
   /-- The first matching attack action card played each turn has a live power bonus. -/
   | firstAttackActionOfSupertypePower (supertype : Supertype) (amount : Int)
+  /-- Grant power and unpreventable damage to the specified low-base-power attack action played this turn. -/
+  | unpreventableAttackActionByBasePower (ordinal : Nat) (maximum amount : Int)
   /-- Modify the first attack that targeted this card's controller this turn. -/
   | firstAttackTargetingControllerPower (amount : Int)
   /-- The card's resource cost to play, power, and defense cannot be modified in any zone. -/

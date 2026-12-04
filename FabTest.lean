@@ -832,3 +832,5 @@ import FabTest.Zyggy
 import FabTest.IarBridgeOfDamnation
 import FabTest.IarMalice
 import FabTest.IarDanseMacabre
+
+import FabTest.UprTigerStripeShuko

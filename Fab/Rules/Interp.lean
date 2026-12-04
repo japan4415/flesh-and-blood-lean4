@@ -2367,6 +2367,13 @@ def damageSourceCardId (s : GameState) (id : ObjId) : ObjId :=
   | some (.attackProxy source _) | some (.layer source _ _ _) => source
   | _ => id
 
+/-- Check an installed attack ability that prevents reducing damage from its exact paid card. -/
+def deniesSourceDamagePrevention (s : GameState) (origin : Option (PlayerId × ObjId)) : Bool :=
+  origin.any fun (_, source) =>
+    let card := damageSourceCardId s source
+    !(s.ordinalAttackActionBonuses card).isEmpty &&
+      !(s.characteristics card).any (·.abilitiesLost)
+
 /-- Apply source-side replacements to an event whose target is a living arena card. -/
 def ampDamageToLiving (s : GameState) (controller : PlayerId) (source : ObjId)
     (targetController : PlayerId) (kind : DamageKind) (amount : Nat) : ReplacementState :=
@@ -2379,7 +2386,7 @@ def ampDamageToLiving (s : GameState) (controller : PlayerId) (source : ObjId)
     (ampReplacements s controller ++ sourceArcaneDamageReplacements s ++ oneShot)
   let proposed : ReplacementState := {
     event := .damage targetController kind amount, damageSource := origin
-    damagePreventable := !deniesCombatPhysicalPrevention s kind }
+    damagePreventable := !deniesCombatPhysicalPrevention s kind && !deniesSourceDamagePrevention s origin }
   applyReplacementStage .standard [] effects (proposed.armPreventionReductions s.activeReplacements)
 
 /-- The first applicable counter shield printed on the damaged living object. -/
@@ -2943,7 +2950,8 @@ def applyDamageWithPrevention (s : GameState) (target : PlayerId) (kind : Damage
     let proposed : ReplacementState :=
       { event := .damage target kind amt, availResources := (s.poolOf target).resources
         damageSource := origin
-        damagePreventable := preventable && !deniesCombatPhysicalPrevention s kind && !deniesArcanePrevention s target kind origin
+        damagePreventable := preventable && !deniesCombatPhysicalPrevention s kind &&
+          !deniesArcanePrevention s target kind origin && !deniesSourceDamagePrevention s origin
         positiveDamageProposed := true, daggerFlick }
     settleDamage s target kind (applyReplacementPipeline [] replacements (proposed.armPreventionReductions replacements))
 
@@ -3202,7 +3210,8 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
     let effects := replacements ++ barriers ++ spellvoid ++ quell ++ resist
     let proposed : ReplacementState :=
       { event := .damage p kind amount, damageSource := origin
-        damagePreventable := preventable && !deniesCombatPhysicalPrevention s kind && !deniesArcanePrevention s p kind origin
+        damagePreventable := preventable && !deniesCombatPhysicalPrevention s kind &&
+          !deniesArcanePrevention s p kind origin && !deniesSourceDamagePrevention s origin
         positiveDamageProposed := true, batch, daggerFlick }
     let damage := applyReplacementStage .standard [] effects
       (applyReplacementStage .selfOrIdentity [] effects (proposed.armPreventionReductions effects))

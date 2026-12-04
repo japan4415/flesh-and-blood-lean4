@@ -371,6 +371,8 @@ structure CardPlayRecord where
   supertypes : List Supertype
   /-- The card's cost property, including declared X but before payment modifiers (CR 2.2.4). -/
   baseResourceCost : Nat := 0
+  /-- Base power after applicable property settings and before power bonuses. -/
+  basePower : Option Int := none
   /-- The declared face and mode included an arcane damage effect when played. -/
   arcaneEffect : Bool := false
 deriving DecidableEq, Repr
@@ -1942,9 +1944,25 @@ def installedStaticModifiers (s : GameState) (id : ObjId) :
     modifiers.map fun (scope, modifier) => (chars.controller, obj.timestamp, scope, modifier)
   | _, _ => []
 
-/-- Live power granted to the first paid attack action of a supertype (CR 6.2.3). -/
+/-- Installed abilities that grant the ordinal paid attack action power and unpreventable damage. -/
+def ordinalAttackActionBonuses (s : GameState) (id : ObjId) : List (ObjId × PlayerId × Timestamp × Int) :=
+  ((installedArenaZones s).flatMap s.zone).flatMap fun source =>
+    (installedStaticModifiers s source).filterMap fun
+      | (controller, timestamp, .self_, .unpreventableAttackActionByBasePower ordinal maximum amount) =>
+        let matching := s.cardPlaysThisTurn.reverse.filter fun play =>
+          play.player == controller && play.types.contains .action && play.subtypes.contains .attack &&
+            play.basePower.any (· ≤ maximum)
+        if ordinal > 0 && (matching[ordinal - 1]?).any (·.object == id) then
+          some (source, controller, timestamp, amount)
+        else none
+      | _ => none
+
+/-- Live power granted to a particular paid attack action this turn (CR 6.2.3). -/
 def firstPlayedAttackPowerEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
-  match s.cardPlaysThisTurn.find? (·.object == id) with
+  let ordinal := (s.ordinalAttackActionBonuses id).map fun (source, controller, timestamp, amount) =>
+    { id := 0, source, controller, timestamp, target := .obj id
+      op := .addPower amount, duration := .whileSourceInArena }
+  ordinal ++ match s.cardPlaysThisTurn.find? (·.object == id) with
   | none => []
   | some play =>
     if !play.types.contains .action || !play.subtypes.contains .attack then []

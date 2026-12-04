@@ -300,7 +300,8 @@ def piercingPower (s : GameState) (link : ChainLink) : Int :=
 
 /-- Whether the attack's damage can be reduced by prevention (CR 6.4.10h). -/
 def linkDamagePreventable (s : GameState) (link : ChainLink) : Bool :=
-  if link.preventionForbidden then false else
+  if link.preventionForbidden ||
+      deniesSourceDamagePrevention s (link.attack.map (link.attacker, ·)) then false else
     let source := link.attackSource.or link.attack
     let live := source.bind s.obj?
     let face := source.bind s.objectFace?

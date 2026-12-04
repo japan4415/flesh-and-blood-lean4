@@ -883,7 +883,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
       have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
       simp only [GameState.auraWeaponEffects, h.auraWeaponGrant_eq, hobj]
     have hfirst : s1.firstPlayedAttackPowerEffects id = s2.firstPlayedAttackPowerEffects id := by
-      simp only [GameState.firstPlayedAttackPowerEffects, h.cardPlaysThisTurn,
+      simp only [GameState.firstPlayedAttackPowerEffects, GameState.ordinalAttackActionBonuses, h.cardPlaysThisTurn,
         h.installedArenaContents_eq, h.installedStaticModifiers_eq]
     have hincoming : s1.firstTargetedAttackPowerEffects id = s2.firstTargetedAttackPowerEffects id := by
       simp only [GameState.firstTargetedAttackPowerEffects, h.firstAttacksTargetingThisTurn,
