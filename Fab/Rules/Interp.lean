@@ -2119,7 +2119,7 @@ def destroyedArenaCard? (before : GameState) (event : Event) : Option (PlayerId 
   if object.faceDown || !(before.locate destroyed).any Zone.isArena then none else
   some (live.controller, { face with
     name := live.name, splitNames := live.names, supertypes := live.supertypes, types := live.types, subtypes := live.subtypes
-    keywords := live.keywords, color := live.color, power := live.power, defense := live.defense, cost := live.baseCost })
+    keywords := live.keywords, color := live.color, extraColors := live.extraColors, power := live.power, defense := live.defense, cost := live.baseCost })
 
 /-- Credit the responsible player for actual destruction, using the last public face. -/
 def playerDestructionHistory (before after : GameState) (events : List Event)

@@ -3140,17 +3140,6 @@ def destructionEventTriggers (before : GameState) (event : Event) : List (Pendin
             ({ pending with effect }, once)
       | _, _ => []
 
-/-- Read the destroyed object's public characteristics immediately before destruction. -/
-def destroyedArenaCard? (before : GameState) (event : Event) : Option (PlayerId × CardFace) := do
-  let .destroyed destroyed := event | none
-  let object ← before.obj? destroyed
-  let live ← before.characteristics destroyed
-  let face ← before.objectFace? destroyed
-  if object.faceDown || !(before.locate destroyed).any Zone.isArena then none else
-  some (live.controller, { face with
-    name := live.name, splitNames := live.names, supertypes := live.supertypes, types := live.types, subtypes := live.subtypes
-    keywords := live.keywords, color := live.color, extraColors := live.extraColors, power := live.power, defense := live.defense, cost := live.baseCost })
-
 /-- Keep destruction history even when no ability was functioning when a card was destroyed. -/
 def destructionHistory (before after : GameState) (events : List Event) : List (PlayerId × CardFace) :=
   events.filterMap (destroyedArenaCard? before) ++ after.destroyedCardsThisTurn
