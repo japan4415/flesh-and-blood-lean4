@@ -117,6 +117,7 @@ structure PlayerView where
   combatDamageDealersThisTurn : List PlayerId
   /-- Public damage sources and hero recipients this turn. -/
   heroDamageThisTurn : List (Option PlayerId × PlayerId)
+  /-- Public records of heroes and allies that dealt positive damage to heroes. -/
   livingSourcesDamagingHeroesThisTurn : List (ObjId × PlayerId)
   /-- Heroes whose public life total decreased during the current turn. -/
   lifeLostThisTurn : List PlayerId
@@ -371,6 +372,7 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   cardEnteredGraveyardThisTurn : s1.cardEnteredGraveyardThisTurn = s2.cardEnteredGraveyardThisTurn
   /-- Same public history of Aura plays and creation this turn. -/
   auraActivityThisTurn : s1.auraActivityThisTurn = s2.auraActivityThisTurn
+  /-- Players who had an Aura with a holo counter enter the arena under their control. -/
   holoAuraEnteredThisTurn : s1.holoAuraEnteredThisTurn = s2.holoAuraEnteredThisTurn
   /-- Public aura creation history. -/
   auraCreationsThisTurn : s1.auraCreationsThisTurn = s2.auraCreationsThisTurn
@@ -417,6 +419,7 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   combatDamageDealersThisTurn : s1.combatDamageDealersThisTurn = s2.combatDamageDealersThisTurn
   /-- The same heroes have been dealt damage by the same controllers so far this turn. -/
   heroDamageThisTurn : s1.heroDamageThisTurn = s2.heroDamageThisTurn
+  /-- Public records of heroes and allies that dealt positive damage to heroes. -/
   livingSourcesDamagingHeroesThisTurn : s1.livingSourcesDamagingHeroesThisTurn = s2.livingSourcesDamagingHeroesThisTurn
   /-- Players who dealt or received physical damage this turn agree. -/
   physicalDamageParticipantsThisTurn : s1.physicalDamageParticipantsThisTurn = s2.physicalDamageParticipantsThisTurn
@@ -1598,7 +1601,7 @@ private theorem HiddenEquiv.controlsAttackWithSupertype_eq {p : PlayerId} {s1 s2
   have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
   simp only [GameState.controlsAttackWithSupertype, GameState.linkHasSupertype, GameState.liveChainLinkChars,
     GameState.attackScopedSupertypes, GameState.chainAttackSupertypes, h.combat, hobj, hface,
-    h.activeEffects, h.visibleZones .combatChain rfl, h.characteristics_eq]
+    h.activeEffects, h.visibleZones .combatChain rfl, funext h.characteristics_eq]
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canAttackWithWeapon s p wid`. -/
 theorem HiddenEquiv.canAttackWithWeapon_eq {p : PlayerId} {s1 s2 : GameState}
