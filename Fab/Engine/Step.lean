@@ -105,6 +105,26 @@ def flushQueuedBeforePriority (before after : GameState) : List Frame :=
   if before.pendingTriggers.length < after.pendingTriggers.length then flushAtNextPriority after.pending
   else after.pending
 
+/-- Observe the first positive damage received by an opponent after each watcher was registered. -/
+def consumeFirstOpposingHeroDamage (s : GameState) (events : List Event) :
+    List DelayedTrigger × List (PendingTrigger × Bool) :=
+  let affected := events.filterMap fun
+    | .damageDealt hero _ amount => if amount > 0 then some hero else none
+    | _ => none
+  let watched := fun (trigger : DelayedTrigger) =>
+    if trigger.watch != .heroDamageThisTurn .firstOpposing s.turn then none
+    else affected.find? (· != trigger.controller)
+  let ready := s.delayedTriggers.filterMap fun trigger => do
+    let hero ← watched trigger
+    let pending : PendingTrigger := {
+      id := trigger.id
+      source := trigger.source
+      controller := trigger.controller
+      sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
+      effect := trigger.effect.bindDefendingHero hero }
+    some (pending, false)
+  (s.delayedTriggers.filter (fun trigger => (watched trigger).isNone), ready)
+
 /-- Observe public combat-stat and Go Again gains across one completed rules event. -/
 def recordCombatStatGain (before after : GameState) (events : List Event) : GameState :=
   let rolledBack := before.playRollback.any fun snapshot => after.nextId == snapshot.nextId
@@ -157,7 +177,10 @@ def recordCombatStatGain (before after : GameState) (events : List Event) : Game
           (fun seen supertype => insertUnique (player, supertype) seen) history
         else history
       | _ => history) after.banishedCardSupertypesThisTurn
-  let queued := queueCardTriggers after (if resets then [] else reactionPowerGainTriggers before after)
+  let (delayed, damageTriggers) := if resets then (after.delayedTriggers, [])
+    else consumeFirstOpposingHeroDamage after events
+  let powerTriggers := if resets then [] else reactionPowerGainTriggers before after
+  let queued := queueCardTriggers { after with delayedTriggers := delayed } (powerTriggers ++ damageTriggers)
   { after with
     combatStatGainedThisTurn := gains, weaponsGainedGoAgainThisTurn := weaponGains
     defendedThisTurn := defenders
@@ -165,6 +188,7 @@ def recordCombatStatGain (before after : GameState) (events : List Event) : Game
     banishedCardSupertypesThisTurn := banishedSupertypes
     pending := flushQueuedBeforePriority after queued
     pendingTriggers := queued.pendingTriggers
+    delayedTriggers := delayed
     triggeredThisTurn := queued.triggeredThisTurn
     nextTimestamp := queued.nextTimestamp }
 

@@ -778,3 +778,4 @@ import FabTest.Supercell
 import FabTest.VisitGoldenAnvil
 import FabTest.ShadowrealmHorror
 import FabTest.MistcloakGully
+import FabTest.ShiftTheTideOfBattle
