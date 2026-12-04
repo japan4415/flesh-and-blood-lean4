@@ -186,16 +186,21 @@ private def jackPirate (quick : Bool) : Option Bool := do
     returned.locate target == some (.player opponent .permanent) && returned.phase == .endPhase
 
 private def perchedJack (free : Bool) : Option Bool := do
-  let parrot := SEA.Meta.SEA_124_meta
+  let base := SEA.Meta.SEA_124_meta
+  let parrot := { base with front := { base.front with abilities :=
+    [.triggered .onEquipped false none none { body := .prim (.gainLife .controller (.const 1)) }] } }
+  let other := SEA.Meta.SEA_003_meta
   let sword := WTR.WTR_115
-  let (s, id) ← placeCard (setup [parrot, sword]) opponent .weapon parrot
+  let (s, id) ← placeCard (setup [parrot, sword, other]) opponent .weapon parrot
+  let (s, _) ← placeCard s payer .weapon sword
   let tapped := updateSingleObject s id (fun object => { object with tapped := true })
-  let s ← if free then some tapped else (placeCard tapped payer .weapon sword).map Prod.fst
+  let s ← if free then some tapped else (placeCard tapped payer .weapon other).map Prod.fst
   let take := Effect.prim (.permanentControl (.stealUntilActionPhaseEnd (.seated opponent)
     { subtypes := [.ally] } true))
   let (taken, _) ← run s payer id [take]
   let (retired, _) ← (advance 64 { taken with pending := [.endPhaseStart payer] } []).toOption
   return taken.locate id == some (.player (if free then payer else opponent) .weapon) &&
+    taken.pendingTriggers.length == (if free then 1 else 0) &&
     (taken.obj? id).any (fun obj => obj.owner == opponent && !obj.tapped) &&
     retired.locate id == some (.player opponent .weapon)
 

@@ -847,3 +847,7 @@ import FabTest.IarDanseMacabre
 import FabTest.IarNecromancerRemainder
 
 import FabTest.UprTigerStripeShuko
+
+import FabTest.TopsyTurvy
+import FabTest.HelmOfSafeHaven
+import FabTest.TemporalWobble

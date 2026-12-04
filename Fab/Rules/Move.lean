@@ -302,6 +302,16 @@ def soulEntryDestination (s : GameState) (id : ObjId) (p : PlayerId) : Zone :=
     .player p .permanent
   else soul
 
+/-- Whether a replacement redirects top-of-deck placements this turn. -/
+def deckTopMovesToBottom (s : GameState) : Bool :=
+  s.activeEffects.any fun effect => effect.op == .putOnDeckBottomInsteadOfTop && !effect.waitsForNextTurn
+
+/-- Resolve deck insertion while preserving instructions for another zone or exact position. -/
+def deckInsertionPosition (s : GameState) (zone : Zone) (position : Pos) : Pos :=
+  match zone, position with
+  | .player _ .deck, .top => if deckTopMovesToBottom s then .bottom else .top
+  | _, _ => position
+
 /-- Resolve the destination, insertion position and facing of a proposed rule movement
 (CR 3.0.8a, 6.4). -/
 def ruleMoveParameters (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos) (fd : Bool) :
@@ -321,6 +331,7 @@ def ruleMoveParameters (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos) (fd
       | .player p .soul =>
         let actual := soulEntryDestination s id p
         if actual == proposed then (proposed, pos, fd) else (actual, .top, false)
+      | .player _ .deck => (proposed, deckInsertionPosition s proposed pos, fd)
       | _ => (proposed, pos, fd)
   else (proposed, pos, fd)
 

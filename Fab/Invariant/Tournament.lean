@@ -1462,6 +1462,17 @@ private theorem runResolvedEffectStep_ttr (s : GameState) (ctrl : PlayerId) (src
         · rename_i hplace
           obtain ⟨ht, htn, hr⟩ := placeEquipmentDefender_fields hplace
           exact ⟨ht, htn, fun ongoing => hr.symm.trans ongoing⟩
+  · split
+    · exact ⟨rfl, rfl, id⟩
+    · split
+      · exact ⟨rfl, rfl, id⟩
+      · split
+        · exact ⟨rfl, rfl, id⟩
+        · split
+          · exact ⟨rfl, rfl, id⟩
+          · rename_i hplace
+            obtain ⟨ht, htn, hr⟩ := placeEquipmentDefender_fields hplace
+            exact ⟨ht, htn, fun ongoing => hr.symm.trans ongoing⟩
   · exact interpRunStep_ttr s ctrl src fa env todo rest
 
 set_option maxHeartbeats 1000000 in
@@ -1972,15 +1983,15 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
   · -- endPhaseStart
     rename_i tp rest _
     split at h
-    swap
+    split at h
+    · let debt := applyBloodDebt { s with phase := .endPhase } tp
+      let ending := beginEndPhase debt.1 tp rest debt.2
+      have hstate : s' = ending := congrArg Prod.fst (Option.some.inj h).symm
+      subst hstate
+      obtain ⟨hturn, htournament, hresult⟩ := beginEndPhaseWithBloodDebt_ttr s tp rest
+      exact timeLimitBounded_of_eq (s' := ending) hb hturn htournament hresult
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
       exact timeLimitBounded_of_eq hb rfl rfl id
-    let debt := applyBloodDebt { s with phase := .endPhase } tp
-    let ending := beginEndPhase debt.1 tp rest debt.2
-    have hstate : s' = ending := congrArg Prod.fst (Option.some.inj h).symm
-    subst hstate
-    obtain ⟨hturn, htournament, hresult⟩ := beginEndPhaseWithBloodDebt_ttr s tp rest
-    exact timeLimitBounded_of_eq (s' := ending) hb hturn htournament hresult
   · -- endPhaseArsenal
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact timeLimitBounded_of_eq hb rfl rfl id
@@ -2055,7 +2066,7 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
     exact ⟨rfl, rfl, rfl⟩
   | putOnDeck position arsenalCost =>
     unfold paySelectedHandCardCost at h
-    cases hm : moveObj s id (.player p .deck) position false with
+    cases hm : moveObj s id (.player p .deck) (deckInsertionPosition s (.player p .deck) position) false with
     | none => simp [hm] at h
     | some outcome =>
       rcases outcome with ⟨moved, newId⟩

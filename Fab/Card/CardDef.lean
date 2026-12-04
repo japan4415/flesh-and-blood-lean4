@@ -360,7 +360,9 @@ def weaponZoneCardsFit (cards : List CardDef) (capacity : Nat := 2) : Bool :=
     cards.all (fun c => c.isOneHanded || c.isTwoHanded || c.isOffHand || c.isQuiver || c.isPerchedOffHand) &&
     cards.countP CardDef.isQuiver ≤ 1 &&
     (cards.find? CardDef.isTwoHanded).all (fun weapon =>
-      2 ≤ capacity && (cards.length == 1 || (weapon.front.hasSubtype .bow && cards.countP CardDef.isQuiver == 1)))
+      2 ≤ capacity && (cards.length == 1 ||
+        (weapon.front.hasSubtype .bow && cards.countP CardDef.isQuiver == 1) ||
+        (cards.length == 2 && cards.any CardDef.isPerchedOffHand)))
 
 /-- Equipment armor slot for this card (`head`, `chest`, `arms`, or `legs`), if any. -/
 def CardDef.equipSlot? (c : CardDef) : Option EquipSlot :=

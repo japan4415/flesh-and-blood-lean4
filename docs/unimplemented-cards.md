@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **163 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **160 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -202,11 +202,8 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_191` | PEN191 | Vestige of Flagellation | `todo` |
 | `PEN_239` | PEN239 | Stormweaver's Aegis | `todo` |
 | `PEN_253` | PEN253 | Smoldering Scales | `todo` |
-| `PEN_276` | PEN276 | Topsy Turvy | `todo` |
 | `PEN_300` | PEN300 | Line Crossers | `todo` |
-| `PEN_314` | PEN314 | Helm of Safe Haven | `todo` |
 | `PEN_111_Y` | PEN111 | Glyph Destruction Nodes | `todo` |
-| `PEN_112_R` | PEN112 | Temporal Wobble | `todo` |
 | `PEN_121_Y` | PEN121 | Embody Greatness | `todo` |
 | `PEN_127_R` | PEN127 | Lunar Mirage | `todo` |
 | `PEN_143_R` | PEN143 | Mist Hunter | `todo` |
