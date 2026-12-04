@@ -285,10 +285,14 @@ def linkDamagePreventable (s : GameState) (link : ChainLink) : Bool :=
       | some obj => !obj.faceDown && !(source.bind s.characteristics).any (·.abilitiesLost)
       | none => true
     let lastKnown := (link.attackLki.cardId.bind s.cards.find?).map (·.front)
-    !(available && (face.or lastKnown).any (fun card => card.abilities.any fun
+    let forbids : Ability → Bool
       | .static_ condition .self_ .forbidDamagePrevention =>
         condition.all (evalCondition s link.attacker (source.getD ⟨0⟩) link.playedFromArsenal)
-      | _ => false))
+      | _ => false
+    let granted := (linkWeaponAttackModifiers s link).any fun
+      | .grantAttackAbility ability => forbids ability
+      | _ => false
+    !(available && (granted || (face.or lastKnown).any fun card => card.abilities.any forbids))
 
 /-- Find the weapon's live abilities for this exact attack, with its own pitched cards (CR 1.4.3a). -/
 def sourceWeaponAttackModifiers (s : GameState) (link : ChainLink) : List ContinuousMod :=
