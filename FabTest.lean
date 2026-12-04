@@ -739,3 +739,4 @@ import FabTest.MeganeticLockwave
 import FabTest.TomeOfImperialFlame
 import FabTest.Fabricate
 import FabTest.Moonshot
+import FabTest.EvoBreakers

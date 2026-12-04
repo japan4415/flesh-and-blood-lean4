@@ -1243,6 +1243,26 @@ inductive ExposedArmorPlacement where
   | eachOf (player : PlayerRef)
 deriving DecidableEq, Repr
 
+/-- The benefit obtained by destroying a card under an Evo Breaker after Boost. -/
+inductive EvoBreakerReward where
+  /-- Shuffle two attack action cards from banishment into the deck. -/
+  | shuffleAttacks
+  /-- Gain two resources. -/
+  | resources
+  /-- Give the attack action that boosted +2 power. -/
+  | attackPower (attack : Option ObjId := none)
+  /-- Create a Quicken token. -/
+  | quicken
+deriving DecidableEq, Repr
+
+/-- An attached physical card or a token material stored on its top-card. -/
+inductive EvoBreakerMaterial where
+  /-- An independently tracked physical sub-card. -/
+  | physical (id : ObjId)
+  /-- A token sub-card, identified by its position under this Evo. -/
+  | token (index : Nat)
+deriving DecidableEq, Repr
+
 /-- Instructions affecting a card or slot in the armor zones. -/
 inductive EquipmentOperation where
   /-- Reveal a face or turn the source face up. -/
@@ -1261,6 +1281,12 @@ inductive EquipmentOperation where
   | increaseEvoDefense
   /-- Put the resolving physical source under a controlled Evo permanent. -/
   | putSourceUnderEvo (host : Option ObjId := none)
+  /-- Select the additional Hyper Drivers that will transform into an Evo Breaker. -/
+  | chooseEvoBreakerMaterials (slot : EquipSlot) (selected : List ObjId := [])
+  /-- Transform the Base and chosen Hyper Drivers into the source Evo Breaker. -/
+  | equipEvoBreaker (slot : EquipSlot) (selected : List ObjId)
+  /-- Optionally destroy a material under this Evo Breaker to receive its Boost reward. -/
+  | useEvoBreakerMaterial (reward : EvoBreakerReward) (material : Option EvoBreakerMaterial := none)
   /-- Remove all of the designated counters from up to one opposing object per matching equipped card. -/
   | clearCountersByEquippedCount (player : PlayerRef) (equipped targets : CardFilter) (kind : CounterKind)
   /-- Create Frostbite in exposed armor zones, under the control of their respective heroes. -/
@@ -1449,8 +1475,8 @@ deriving DecidableEq, Repr
 
 /-- Public objects to shuffle into the decks of their owners. -/
 inductive ShufflePublicScope where
-  /-- Choose exactly one face-up card from the specified public zone. -/
-  | oneFrom (source : ZoneRef)
+  /-- Choose the given number of matching public cards, or as many as possible if fewer exist. -/
+  | selectedFrom (source : ZoneRef) (maximum : Nat := 1)
   /-- Move every matching permanent controlled by the effect controller. -/
   | allControlledPermanents
   /-- Sample without replacement, then return the matching cards and optionally gain life for them. -/
@@ -2144,7 +2170,7 @@ abbrev returnDefendingCardToHand (filter : CardFilter) (includePriorLinks : Bool
 
 /-- Shuffle exactly one matching face-up card from a public zone, if able. -/
 abbrev shuffleOnePublicCard (source : ZoneRef) (filter : CardFilter) : Prim :=
-  .shufflePublicCards (.oneFrom source) filter
+  .shufflePublicCards (.selectedFrom source) filter
 
 /-- Shuffle exactly one matching face-up banished card into the controller's deck, if able. -/
 abbrev shuffleOneBanishedCard (filter : CardFilter) : Prim :=
@@ -2840,6 +2866,8 @@ def Effect.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool := true) : Effe
   | .grant .playedCard mod duration => .grant (.paidAttack attack) mod duration
   | .prim (.modifyCardsByName (.namePlayedCard none) chosen) =>
     .prim (.modifyCardsByName (.namePlayedCard (some attack)) chosen)
+  | .prim (.equipmentOperation (.useEvoBreakerMaterial (.attackPower none) material)) =>
+    .prim (.equipmentOperation (.useEvoBreakerMaterial (.attackPower (some attack)) material))
   | .mayPayResources player amount paid => .mayPayResources player amount (paid.bindPlayedAttack attack bindCurrent)
   | .may yes no => .may (yes.bindPlayedAttack attack bindCurrent) (no.bindPlayedAttack attack bindCurrent)
   | .prim (.scalePlayedAttackBasePower none numerator denominator) =>

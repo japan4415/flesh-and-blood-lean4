@@ -1064,8 +1064,33 @@ def EVO_146_R : CardDef :=
       { label := some (firstLabel ++ " / " ++ secondLabel), body := .seqL [first, second] : ModeSpec }
   { WTR.draftCard EVO_146_R_meta [] (some { modes := pairs }) with status := .full }
 
+/-- A Breaker transforms its Base and optional Hyper Drivers and can spend sub-cards after Boost. -/
+def evoBreaker (base : CardDef) (slot : EquipSlot) (trigger : Trigger)
+    (reward : EvoBreakerReward) : CardDef :=
+  WTR.draftCard base [
+      .triggered trigger false none none {
+        body := .prim (.equipmentOperation (.useEvoBreakerMaterial reward)) } ]
+    (some { body := .prim (.equipmentOperation (.chooseEvoBreakerMaterials slot)) })
+
+/-- Evo Circuit Breaker recycles two banished attack actions after Boost. -/
+def EVO_030_R : CardDef :=
+  { evoBreaker EVO_030_R_meta .head .onBoost .shuffleAttacks with status := .full }
+
+/-- Evo Atom Breaker may trade a material for two resources after Boost. -/
+def EVO_031_R : CardDef :=
+  { evoBreaker EVO_031_R_meta .chest .onBoost .resources with status := .full }
+
+/-- Evo Face Breaker strengthens the attack action used to Boost. -/
+def EVO_032_R : CardDef :=
+  { evoBreaker EVO_032_R_meta .arms .onBoostAttack .attackPower with status := .full }
+
+/-- Evo Mach Breaker may trade a material for a Quicken token after Boost. -/
+def EVO_033_R : CardDef :=
+  { evoBreaker EVO_033_R_meta .legs .onBoost .quicken with status := .full }
+
 /-- Behavior overrides for the generated EVO metadata. -/
 def overrides : List CardDef := [
+  EVO_030_R, EVO_031_R, EVO_032_R, EVO_033_R,
   EVO_245_R,
   EVO_140_Y, EVO_143_B, EVO_145_Y, EVO_146_R,
   EVO_057_R, EVO_058_Y, EVO_059_B, EVO_100_B,

@@ -4086,6 +4086,38 @@ def attachTransformationMaterial (s : GameState) (material host : ObjId) :
           [.moved material subcard origin destination])
   | _, _ => none
 
+/-- Attach all selected materials atomically, carrying each material's sub-cards with it. -/
+def attachTransformationMaterials (host : ObjId) : List ObjId → GameState → Option (GameState × List Event)
+  | [], s => some (s, [])
+  | id :: remaining, s => do
+    let (attached, first) ← attachTransformationMaterial s id host
+    let (finished, rest) ← attachTransformationMaterials host remaining attached
+    some (finished, first ++ rest)
+
+/-- The Hyper Drivers controlled in the arena or on the stack (CR 1.3.1). -/
+def evoBreakerDrivers (s : GameState) (controller : PlayerId) (source : ObjId) : List ObjId :=
+  let driver : CardFilter := { nameIn := ["Hyper Driver"] }
+  let pending := (s.zone .stack).filter fun id =>
+    (s.characteristics id).any (·.controller == controller) &&
+      (s.obj? id).any (fun object => !object.faceDown && object.kind.cardId?.isSome) &&
+      (s.characteristics id).any (fun chars => chars.name == "Hyper Driver" || chars.names.contains "Hyper Driver")
+  (controlledPermanentsMatching s controller driver ++ pending).eraseDups.filter (· != source)
+
+/-- The available physical and token sub-cards under the specified top-card. -/
+def evoBreakerSubcards (s : GameState) (source : ObjId) : List EvoBreakerMaterial :=
+  let physical := (physicalSubcards s).filter fun id => (s.obj? id).any fun card =>
+    card.kind.isCard && card.subCardOf == some source
+  let tokens := (s.obj? source).map (·.tokenMaterials.length) |>.getD 0
+  physical.map .physical ++ (List.range tokens).map .token
+
+/-- The effect that follows successfully destroying an Evo Breaker's sub-card. -/
+def evoBreakerReward : EvoBreakerReward → Effect
+  | .shuffleAttacks => .prim (.shufflePublicCards (.selectedFrom .banished 2) .attackAction)
+  | .resources => .prim (.gainResource .controller (.const 2))
+  | .attackPower attack =>
+    (attack.map fun id => Effect.grant (.paidAttack id) (.addPower (.const 2)) .thisChainLink).getD .nop
+  | .quicken => .prim (.createToken .controller ⟨"WTR_225"⟩ 1)
+
 /-- Transform the selected material into a token, retaining it underneath the new permanent. -/
 def performTokenTransformation (s : GameState) (player : PlayerId) (id : ObjId)
     (filter : CardFilter) (result : CardId) : Option (GameState × ObjId × Nat × List Event) :=
@@ -4169,6 +4201,24 @@ private theorem attachTransformationMaterial_inv {s s' : GameState} {material ho
             hroots.2.2.2.1.trans (movedMeta.1.trans hmeta.1),
             hroots.2.2.2.2.trans (movedMeta.2.trans hmeta.2)⟩
   · cases h
+
+private theorem attachTransformationMaterials_inv (host : ObjId) (materials : List ObjId)
+    {s s' : GameState} {events : List Event} (hwf : s.WF) (hok : s.OwnerOk)
+    (h : attachTransformationMaterials host materials s = some (s', events)) :
+    s'.WF ∧ s'.OwnerOk ∧ s'.physIds.Perm s.physIds ∧
+      s'.config = s.config ∧ s'.playRollback = s.playRollback := by
+  induction materials generalizing s s' events with
+  | nil =>
+    cases h
+    exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | cons material materials ih =>
+    simp only [attachTransformationMaterials] at h
+    obtain ⟨⟨attached, first⟩, hfirst, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨⟨finished, rest⟩, hrest, h⟩ := Option.bind_eq_some_iff.mp h
+    cases h
+    obtain ⟨hw₁, ho₁, hp₁, hc₁, hr₁⟩ := attachTransformationMaterial_inv hwf hok hfirst
+    obtain ⟨hw₂, ho₂, hp₂, hc₂, hr₂⟩ := ih hw₁ ho₁ hrest
+    exact ⟨hw₂, ho₂, hp₂.trans hp₁, hc₂.trans hc₁, hr₂.trans hr₁⟩
 
 private theorem performTokenTransformation_inv {s s' : GameState} {player : PlayerId} {id newId : ObjId}
     {filter : CardFilter} {result : CardId} {count : Nat} {events : List Event}
@@ -6259,6 +6309,36 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     match attachTransformationMaterial s src id with
     | none => (s, [], [])
     | some (attached, events) => (attached, events, [])
+  | .equipmentOperation (.chooseEvoBreakerMaterials slot selected) =>
+    if (eligibleEvoBase? s ctrl slot).isNone then (s, [], []) else
+    let candidates := (evoBreakerDrivers s ctrl src).filter (!selected.contains ·)
+    let equip := Effect.prim (.equipmentOperation (.equipEvoBreaker slot selected))
+    let choose := candidates.map fun id => Effect.prim
+      (.equipmentOperation (.chooseEvoBreakerMaterials slot (selected ++ [id])))
+    (s, [], [.chooseModal ctrl src false env (equip :: choose ++ [.nop])])
+  | .equipmentOperation (.equipEvoBreaker slot selected) =>
+    if !decide selected.Nodup || !selected.all (evoBreakerDrivers s ctrl src).contains then (s, [], []) else
+    match equipEvo s ctrl src slot with
+    | none => (s, [], [])
+    | some (equipped, id, baseEvents) =>
+      match attachTransformationMaterials id selected equipped with
+      | none => (s, [], [])
+      | some (attached, events) =>
+        let prevention := Effect.prim (.preventDamageOnce .controller (.const (2 * Int.ofNat selected.length)))
+        (attached, baseEvents ++ events, [.run ctrl id false env [prevention]])
+  | .equipmentOperation (.useEvoBreakerMaterial reward none) =>
+    let materials := (evoBreakerSubcards s src).map fun material =>
+      Effect.prim (.equipmentOperation (.useEvoBreakerMaterial reward (some material)))
+    (s, [], if materials.isEmpty then [] else [.chooseModal ctrl src false env (.nop :: materials)])
+  | .equipmentOperation (.useEvoBreakerMaterial reward (some (.physical id))) =>
+    let valid := (evoBreakerSubcards s src).contains (.physical id)
+    (s, [], if valid then [.run ctrl src false env [.destroyThen (.declared id) (evoBreakerReward reward)]] else [])
+  | .equipmentOperation (.useEvoBreakerMaterial reward (some (.token index))) =>
+    if (evoBreakerSubcards s src).contains (.token index) then
+      let changed := updateSingleObject s src fun object =>
+        { object with tokenMaterials := object.tokenMaterials.eraseIdx index }
+      (changed, [], [.run ctrl src false env [evoBreakerReward reward]])
+    else (s, [], [])
   | .equipmentOperation (.clearCountersByEquippedCount player equipped targets kind) =>
     let owner := evalPlayerRef s ctrl player
     let candidates := (equipmentItemOrWeaponChoices s).filter fun id =>
@@ -8717,13 +8797,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let follow := if limit == 0 then [.chanceShuffle deck]
         else [.chooseShuffleCards target limit matching [] drawSame choice]
       (s, [], follow)
-  | .shufflePublicCards (.oneFrom source) filter =>
+  | .shufflePublicCards (.selectedFrom source maximum) filter =>
     let eligible := ((zoneOfRef ctrl source).map s.zone).getD [] |>.filter fun id =>
       (s.obj? id).any (!·.faceDown) && (s.objectFace? id).any (cardFaceMatches filter)
+    let limit := min maximum eligible.length
     let choice : DeckSearchChoice :=
       { destination := .player ctrl .deck, reveal := false, mayFail := false,
-        searchesDeck := false, moveFaceDown := true }
-    (s, [], if eligible.isEmpty then [] else [.chooseShuffleCards ctrl 1 eligible [] false (some choice)])
+        searchesDeck := false, moveFaceDown := true, exactSelectionCount := some limit }
+    (s, [], if limit == 0 then [] else [.chooseShuffleCards ctrl limit eligible [] false (some choice)])
   | .shufflePublicCards .allControlledPermanents filter =>
     let candidates := controlledPermanentsMatching s ctrl filter
     let (moved, events) := moveManyObjs s candidates (.player ctrl .deck) .top true
@@ -9327,6 +9408,41 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | increaseEvoDefense =>
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | chooseEvoBreakerMaterials _ _ =>
+      unfold execPrim
+      dsimp only
+      split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | equipEvoBreaker slot materials =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · rename_i equipped host baseEvents hequip
+          split
+          · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+          · rename_i attached events hattach
+            obtain ⟨hw₁, ho₁, hp₁, hc₁, hr₁⟩ := equipEvo_inv hwf hok hequip
+            obtain ⟨hw₂, ho₂, hp₂, hc₂, hr₂⟩ := attachTransformationMaterials_inv host materials hw₁ ho₁ hattach
+            exact ⟨hw₂, ho₂, hp₂.trans hp₁, hc₂.trans hc₁, hr₂.trans hr₁⟩
+    | useEvoBreakerMaterial reward selected =>
+      cases selected with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some material =>
+        cases material with
+        | physical _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        | token index =>
+          unfold execPrim
+          dsimp only
+          split
+          · let remove (object : Object) : Object := { object with tokenMaterials := object.tokenMaterials.eraseIdx index }
+            have fields := updateSingleObject_meta s src remove
+            have phys := updateSingleObject_physIds s src (f := remove) (fun _ => rfl)
+            exact ⟨updateSingleObject_wf hwf src remove,
+              updateSingleObject_ownerOk hok src (f := remove) (fun _ => rfl),
+              List.Perm.of_eq phys, fields.1, fields.2⟩
+          · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | equipProto selected =>
       cases selected with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -10272,7 +10388,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | shuffleZone _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | shufflePublicCards scope filter =>
     cases scope with
-    | oneFrom _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | selectedFrom _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | allControlledPermanents =>
       obtain ⟨hw, ho, hp, hc, hr⟩ :=
         moveManyObjs_inv (.player ctrl .deck) .top true (controlledPermanentsMatching s ctrl filter) hwf hok
@@ -10476,6 +10592,23 @@ private theorem attachTransformationMaterial_ttr {s s' : GameState} {material ho
           have ⟨ht₂, hm₂, hr₂⟩ := rehostSubcards_ttr moved (evoSubcardIds moved material subcard) host
           exact ⟨ht₂.trans (ht₁.trans ht), hm₂.trans (hm₁.trans hm), hr₂.trans (hr₁.trans hr)⟩
   · cases h
+
+private theorem attachTransformationMaterials_ttr (host : ObjId) (materials : List ObjId)
+    {s s' : GameState} {events : List Event}
+    (h : attachTransformationMaterials host materials s = some (s', events)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  induction materials generalizing s s' events with
+  | nil =>
+    cases h
+    exact ⟨rfl, rfl, rfl⟩
+  | cons material materials ih =>
+    simp only [attachTransformationMaterials] at h
+    obtain ⟨⟨attached, first⟩, hfirst, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨⟨finished, rest⟩, hrest, h⟩ := Option.bind_eq_some_iff.mp h
+    cases h
+    obtain ⟨ht₁, hm₁, hr₁⟩ := attachTransformationMaterial_ttr hfirst
+    obtain ⟨ht₂, hm₂, hr₂⟩ := ih hrest
+    exact ⟨ht₂.trans ht₁, hm₂.trans hm₁, hr₂.trans hr₁⟩
 
 private theorem performTokenTransformation_ttr {s s' : GameState} {player : PlayerId} {id newId : ObjId}
     {filter : CardFilter} {result : CardId} {count : Nat} {events : List Event}
@@ -10798,6 +10931,38 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       dsimp only
       split <;> exact ⟨rfl, rfl, id⟩
     | increaseEvoDefense => exact ⟨rfl, rfl, id⟩
+    | chooseEvoBreakerMaterials _ _ =>
+      unfold execPrim
+      dsimp only
+      split <;> exact ⟨rfl, rfl, id⟩
+    | equipEvoBreaker slot materials =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · split
+        · exact ⟨rfl, rfl, id⟩
+        · rename_i equipped host baseEvents hequip
+          split
+          · exact ⟨rfl, rfl, id⟩
+          · rename_i attached events hattach
+            obtain ⟨ht₁, hm₁, hr₁⟩ := equipEvo_ttr hequip
+            obtain ⟨ht₂, hm₂, hr₂⟩ := attachTransformationMaterials_ttr host materials hattach
+            exact ⟨ht₂.trans ht₁, hm₂.trans hm₁, fun hr => (hr₂.trans hr₁) ▸ hr⟩
+    | useEvoBreakerMaterial reward selected =>
+      cases selected with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some material =>
+        cases material with
+        | physical _ => exact ⟨rfl, rfl, id⟩
+        | token index =>
+          unfold execPrim
+          dsimp only
+          split
+          · let remove (object : Object) : Object := { object with tokenMaterials := object.tokenMaterials.eraseIdx index }
+            obtain ⟨ht, hm, hr⟩ := updateTransformationObject_ttr s src remove
+            exact ⟨ht, hm, fun result => hr ▸ result⟩
+          · exact ⟨rfl, rfl, id⟩
     | equipProto selected =>
       cases selected with
       | none => exact ⟨rfl, rfl, id⟩
@@ -11631,7 +11796,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | shuffleZone _ _ _ => exact ⟨rfl, rfl, id⟩
   | shufflePublicCards scope filter =>
     cases scope with
-    | oneFrom _ => exact ⟨rfl, rfl, id⟩
+    | selectedFrom _ _ => exact ⟨rfl, rfl, id⟩
     | allControlledPermanents =>
       let moved := moveManyObjs s (controlledPermanentsMatching s ctrl filter) (.player ctrl .deck) .top true
       have first := moveManyObjs_ttr (.player ctrl .deck) .top true (controlledPermanentsMatching s ctrl filter) s

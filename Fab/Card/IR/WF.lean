@@ -189,6 +189,10 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .equipmentOperation (.equipProto selected) | .equipmentOperation (.putSourceUnderEvo selected) =>
     selected.isNone
   | .equipmentOperation .increaseEvoDefense => true
+  | .equipmentOperation (.chooseEvoBreakerMaterials _ selected) => selected.isEmpty
+  | .equipmentOperation (.equipEvoBreaker _ _) => false
+  | .equipmentOperation (.useEvoBreakerMaterial (.attackPower attack) material) => attack.isNone && material.isNone
+  | .equipmentOperation (.useEvoBreakerMaterial _ material) => material.isNone
   | .equipmentOperation (.clearCountersByEquippedCount player _ _ _) => player.wfBool numSlots
   | .equipmentOperation (.createFrostbiteAt placement selected) =>
     selected.isNone && (match placement with | .eachOf player => player.wfBool numSlots | _ => true)
@@ -392,7 +396,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .installBanishedEventCard card => card.isNone
   | .shuffleZone p _ _ => p.wfBool numSlots
   | .shuffleZoneIntoDeck p _ _ _ _ _ => p.wfBool numSlots
-  | .shufflePublicCards (.oneFrom source) _ => source == .banished || source == .graveyard
+  | .shufflePublicCards (.selectedFrom source maximum) _ =>
+    maximum != 0 && (source == .banished || source == .graveyard)
   | .shufflePublicCards .allControlledPermanents _ | .shufflePublicCards (.sampleGraveyard ..) _ => true
   | .revealTopToArsenalIf p _ _ => p.wfBool numSlots
   | .addCounter o _ n | .removeCounter o _ n => o.wfBool numSlots env && n.wfBool numSlots env hasX
