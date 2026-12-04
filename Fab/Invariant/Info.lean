@@ -1558,7 +1558,7 @@ private theorem HiddenEquiv.constructMaterialGroups_eq {p : PlayerId} {s1 s2 : G
   have hobj : s1.obj? = s2.obj? := funext fun id => by simp only [GameState.obj?, h.objects]
   have hface : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
   simp only [constructMaterialGroups, transformationChoices, permanentDestructionChoices,
-    h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+    h.arenaContents_eq, hobj, hface, h.characteristics_eq, h.combat]
 
 private theorem HiddenEquiv.cardPlayCanTargetObjects_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (card : CardDef) :
@@ -1625,7 +1625,7 @@ private theorem HiddenEquiv.attackRecipientChoices_eq {p : PlayerId} {s1 s2 : Ga
     attackRecipientChoices s1 player source = attackRecipientChoices s2 player source := by
   have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
   have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
-  simp only [attackRecipientChoices, h.availableAttackRecipients_eq, hfaces, hchars]
+  simp only [attackRecipientChoices, h.availableAttackRecipients_eq, hfaces, hchars, h.activeEffects]
 
 private theorem HiddenEquiv.hasPermittedAttackRecipient_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (player : PlayerId) (source : ObjId) :
@@ -1718,7 +1718,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   have hmixed (card : CardDef) : hasMixedPlayCost s1 p id card = hasMixedPlayCost s2 p id card := by
     have hface : s1.objectFace? = s2.objectFace? := funext fun item => (h.cardDef_face item).2
     simp only [hasMixedPlayCost, permanentDestructionChoices, hasMatchingCardInHand,
-      h.arenaContents_eq, hh, hface, GameState.obj?, h.objects, h.characteristics_eq]
+      h.arenaContents_eq, hh, hface, GameState.obj?, h.objects, h.characteristics_eq, h.combat]
   have hpower : s1.prohibitsAttackActionPower p = s2.prohibitsAttackActionPower p := by
     funext base
     simp only [GameState.prohibitsAttackActionPower, h.phase, h.active, h.activeEffects]
