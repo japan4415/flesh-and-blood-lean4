@@ -394,6 +394,44 @@ private def rippleExposed : Option Bool := do
     [ZoneKind.chest, .arms, .legs].all (fun slot =>
       (settled.zone (.player opponent slot)).any (fun id => (settled.cardDefOf? id).any (·.id == frostbite.id)))
 
+private def rippleExposedCompetition (reduceFirst : Bool) : Option Bool := do
+  let scales := PEN.PEN_253
+  let frostbite := ELE.ELE_111
+  let (s, source) ← placeCard (board [scales, frostbite]) payer .permanent attackCard
+  let (s, gear) ← placeCard s opponent .chest scales
+  let reduction : ContinuousEffect := {
+    id := 10, source, controller := payer, target := .player payer
+    op := .reduceTokensFromActionEffects, timestamp := ⟨10⟩ }
+  let increase := { reduction with
+    id := 11, controller := opponent, target := .player opponent, timestamp := ⟨11⟩
+    op := .addTokenCreation frostbite.id 1 }
+  let instruction := Effect.prim (.equipmentOperation (.createFrostbiteAt .chooseAny (some (opponent, .legs))))
+  let offered ← execute { s with activeEffects := [reduction, increase] } source instruction
+  let start ← runActions offered [act (.pickMode (if reduceFirst then 1 else 0))]
+  let declined ← if reduceFirst then some start else
+    runActions start [⟨.player opponent, .pickMode 0⟩]
+  let replaced ← if reduceFirst then some start else
+    runActions start [⟨.player opponent, .pickMode 1⟩]
+  let tokens (state : GameState) := state.zone (.player opponent .legs)
+  return (tokens declined).length == (if reduceFirst then 0 else 1) &&
+    (tokens replaced).isEmpty && (declined.locate gear).isSome &&
+    (replaced.locate gear).isSome == reduceFirst
+
+private def extraExposedFrostbite : Option Bool := do
+  let frostbite := ELE.ELE_111
+  let (s, source) ← placeCard (board [frostbite]) payer .permanent attackCard
+  let extra : ContinuousEffect := {
+    id := 10, source, controller := payer, target := .player opponent,
+    op := .addTokenCreation frostbite.id 1, timestamp := ⟨10⟩ }
+  let instruction := Effect.prim (.equipmentOperation (.createFrostbiteAt (.eachOf (.seated opponent))))
+  let choosing ← execute { s with activeEffects := [extra] } source instruction
+  let settled ← runActions choosing [act (.pickMode 1)]
+  return ([ZoneKind.head, .chest, .arms, .legs].map (fun slot => (settled.zone (.player opponent slot)).length)) ==
+    [1, 2, 1, 1]
+
+#guard [false, true].all fun first => rippleExposedCompetition first == some true
+#guard extraExposedFrostbite == some true
+
 private def rippleWagerMixedKinds : Option Bool := do
   let gold := DYN.DYN_243.id
   let might := TCC.TCC_105.id

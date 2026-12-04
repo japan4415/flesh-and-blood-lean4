@@ -1312,12 +1312,12 @@ private theorem useDieReroll_preserves {s : GameState} (hwf : s.WF) (hok : s.Own
     (destroyManyObjs s [source]).2 (before := some s) (source := some (controller, source))
   exact removed.trans (queued.trans (pending_preserves queued.wf queued.ownerOk queued.rollbackOk _))
 
-private theorem finishHandPitch_preserves {s s' : GameState} {p : PlayerId} {card : ObjId}
+private theorem finishPitchWithReplacement_preserves {s s' : GameState} {p : PlayerId} {card : ObjId}
     {resume : PitchReplacementResume} {rest : List Frame} {first : Option ObjId} {events : List Event}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
-    (h : finishHandPitch s p card resume rest first = some (s', events)) : StepPreserves s s' := by
-  unfold finishHandPitch at h
-  cases hpitch : pitchOne s p card .hand first with
+    (h : finishPitchWithReplacement s p card resume rest first = some (s', events)) : StepPreserves s s' := by
+  unfold finishPitchWithReplacement at h
+  cases hpitch : pitchOne s p card resume.origin first with
   | none => simp [hpitch] at h
   | some value =>
     obtain ⟨pitched, id, es⟩ := value
@@ -1338,11 +1338,11 @@ private theorem startHandPitch_preserves {s s' : GameState} {p : PlayerId} {card
   split at h
   · cases h
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
-  · exact finishHandPitch_preserves hwf hok hrb h
+  · exact finishPitchWithReplacement_preserves hwf hok hrb h
 
 private theorem startHandPitch_isSome (s : GameState) (p : PlayerId) (card : ObjId)
     (resume : PitchReplacementResume) (rest : List Frame)
-    (hwf : s.WF) (hok : s.OwnerOk) (hcard : canPitchCard s p card = true) :
+    (hwf : s.WF) (hok : s.OwnerOk) (hcard : canPitchCard s p card = true) (hand : resume.origin = .hand) :
     (startHandPitch s p card resume rest).isSome = true := by
   have hmem := mem_hand_of_canPitchCard hcard
   have hpitch : (pitchOne s p card).isSome = true :=
@@ -1350,21 +1350,22 @@ private theorem startHandPitch_isSome (s : GameState) (p : PlayerId) (card : Obj
   unfold startHandPitch
   split
   · rfl
-  · unfold finishHandPitch
+  · unfold finishPitchWithReplacement
+    rw [hand]
     cases h : pitchOne s p card with
     | none => simp [h] at hpitch
     | some result =>
       obtain ⟨state, id, events⟩ := result
       cases resume <;> simp [h]
 
-private theorem settleHandPitch_preserves (s : GameState) (p : PlayerId) (card : ObjId)
+private theorem settlePitchWithReplacement_preserves (s : GameState) (p : PlayerId) (card : ObjId)
     (resume : PitchReplacementResume) (rest : List Frame) (first : ObjId)
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) :
-    StepPreserves s (settleHandPitch s p card resume rest first).1 := by
-  unfold settleHandPitch
+    StepPreserves s (settlePitchWithReplacement s p card resume rest first).1 := by
+  unfold settlePitchWithReplacement
   split
   · rename_i result completed
-    exact finishHandPitch_preserves hwf hok hrb completed
+    exact finishPitchWithReplacement_preserves hwf hok hrb completed
   · exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
 
 set_option maxHeartbeats 2600000 in
@@ -1889,7 +1890,7 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
     split at h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, -⟩ := h
-      exact settleHandPitch_preserves _ _ _ _ _ _ hwf hok hrb
+      exact settlePitchWithReplacement_preserves _ _ _ _ _ _ hwf hok hrb
     · cases h
   · -- choosePitchResourceReplacement cancelPlay
     split at h
@@ -3951,7 +3952,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         | pitchCard id =>
           obtain ⟨rfl, hcan⟩ := hlf
           simp only [hcan, and_self, ↓reduceIte]
-          exact startHandPitch_isSome s q id _ _ hwf hok (Bool.and_eq_true_iff.mp hcan).1
+          exact startHandPitch_isSome s q id _ _ hwf hok (Bool.and_eq_true_iff.mp hcan).1 rfl
         | cancelPlay =>
           subst hlf
           simp
@@ -3968,7 +3969,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
       obtain ⟨rfl, hcan⟩ := hlf
       simp only [hcan, and_self, ↓reduceIte]
       simp only [canPitchForEffect, Bool.and_eq_true] at hcan
-      exact startHandPitch_isSome _ _ _ _ _ hwf hok hcan.1
+      exact startHandPitch_isSome _ _ _ _ _ hwf hok hcan.1 rfl
     | chooseOptionalPlayCost p _ _ _ _ _ =>
       cases actor <;> cases kind <;> try exact False.elim hlf
       all_goals

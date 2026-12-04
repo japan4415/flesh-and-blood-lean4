@@ -836,18 +836,45 @@ inductive DefendingRecipientChoice where
   | equipment (source : ObjId) (fromArsenal : Bool) (env : List (VarId × Int)) (more : List Effect)
 deriving DecidableEq, Repr
 
-/-- Return from a pitch replacement to the payment that requested it. -/
+/-- Instructions that follow a pitch performed during an effect's resolution. -/
+structure PitchEffectResume where
+  /-- The zone that still holds the card while the player chooses a replacement. -/
+  origin : ZoneKind
+  /-- The controller of the resolving effect. -/
+  controller : PlayerId
+  /-- The object whose ability required the pitch. -/
+  source : ObjId
+  /-- Whether the effect's source card was played from arsenal. -/
+  fromArsenal : Bool
+  /-- Bound variables for the rest of the resolving effect. -/
+  env : List (VarId × Int)
+  /-- Instructions that always follow a completed pitch. -/
+  onSuccess : Effect := .nop
+  /-- Instructions to continue if the card cannot be pitched. -/
+  onFailure : Effect := .nop
+  /-- An additional instruction when the pitched face satisfies a condition. -/
+  reward : Option (CardFilter × Effect) := none
+deriving DecidableEq, Repr
+
+/-- Return from a pitch replacement to the payment or effect that requested it. -/
 inductive PitchReplacementResume where
   /-- Continue paying for an announced card with its chosen mode and cost. -/
   | play (layer : ObjId) (fromArsenal : Bool) (mode : Option Nat) (cost : AssetCost)
   /-- Continue paying for the prevention effect already in progress. -/
   | prevention
+  /-- Finish one pitch inside a resolving card or ability and continue its instructions. -/
+  | effect (plan : PitchEffectResume)
 deriving DecidableEq, Repr
 
 /-- Allow rollback only for an announcement whose remaining costs are being paid. -/
 def PitchReplacementResume.canCancel : PitchReplacementResume → Bool
   | .play .. => true
-  | .prevention => false
+  | .prevention | .effect _ => false
+
+/-- The effect may pitch from a zone other than the player's hand. -/
+def PitchReplacementResume.origin : PitchReplacementResume → ZoneKind
+  | .effect plan => plan.origin
+  | .play .. | .prevention => .hand
 
 /-- Continuation stack frame: either a decision frame waiting for `step`, or a work frame
 advanced automatically by `microStep` (design.md §6.2). -/

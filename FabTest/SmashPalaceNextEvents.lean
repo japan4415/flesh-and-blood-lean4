@@ -1,7 +1,9 @@
 module
 
+import Fab.Rules.Setup
 import FabCards.MPG
 import FabTest.CruSimulationFixtures
+meta import Fab.Rules.Setup
 meta import FabCards.MPG
 meta import FabTest.CruSimulationFixtures
 
@@ -11,7 +13,8 @@ open Fab FabCards FabTest.CruSimulationFixtures
 
 private def attackCard : CardDef :=
   { id := ⟨"Smash Palace test attack"⟩
-    front := { name := "Test attack", types := [.action], subtypes := [.attack],
+    front := {
+      name := "Test attack", types := [.action], subtypes := [.attack]
       power := some 4, defense := some 2, cost := some { resources := 2, actionPoints := 1 } } }
 
 private def events : List CardDef := [
@@ -179,7 +182,8 @@ private def crushing : Option Bool := do
     applied.activeReplacements.isEmpty
 
 private def crushingLiving : Option Bool := do
-  let ally : CardDef := { id := ⟨"Smash Palace test target"⟩
+  let ally : CardDef := {
+    id := ⟨"Smash Palace test target"⟩
     front := { name := "Ally test target", types := [.action], subtypes := [.ally], life := some 7 } }
   let (s, target) ← placeCard (board (extra := [ally])) opponent .permanent ally
   let ready ← resolveEvent s [MPG.SMP_021]
@@ -211,7 +215,8 @@ private def choosesStandardDamageOrder (crushingFirst sameController : Bool) : O
     remaining == !crushingFirst && second.lifeOf opponent == (if crushingFirst then 24 else 22)
 
 private def choosesLivingStandardDamageOrder (crushingFirst : Bool) : Option Bool := do
-  let ally : CardDef := { id := ⟨"Smash Palace modifier target"⟩
+  let ally : CardDef := {
+    id := ⟨"Smash Palace modifier target"⟩
     front := { name := "Smash Palace modifier target", types := [.action], subtypes := [.ally], life := some 7 } }
   let (s, target) ← placeCard (board (extra := [ally])) opponent .permanent ally
   let (s, source) ← placeCard s payer .permanent attackCard
@@ -220,7 +225,8 @@ private def choosesLivingStandardDamageOrder (crushingFirst : Bool) : Option Boo
     id := ready.nextTimestamp, source := ⟨700⟩, controller := opponent,
     timestamp := ⟨ready.nextTimestamp⟩, target := .matchingAllCards CardFilter.attackAction,
     op := .addDamageFromMatching 1 none false }
-  let prepared := { ready with activeEffects := ready.activeEffects ++ [plus],
+  let prepared := { ready with
+    activeEffects := ready.activeEffects ++ [plus]
     nextTimestamp := ready.nextTimestamp + 1 }
   let deal := Effect.prim (.dealDamageToLiving .physical (.declared target) (.const 3) true)
   let offering ← execute prepared source deal
@@ -229,7 +235,8 @@ private def choosesLivingStandardDamageOrder (crushingFirst : Bool) : Option Boo
   return (done.obj? target).any (·.life == some (if crushingFirst then 2 else 3))
 
 private def choosesFirstLivingTarget (firstSlot : Nat) : Option Bool := do
-  let ally : CardDef := { id := ⟨"Smash Palace batch target"⟩
+  let ally : CardDef := {
+    id := ⟨"Smash Palace batch target"⟩
     front := { name := "Smash Palace batch target", types := [.action], subtypes := [.ally], life := some 7 } }
   let (s, first) ← placeCard (board (extra := [ally])) opponent .permanent ally
   let (s, second) ← placeCard s opponent .permanent ally

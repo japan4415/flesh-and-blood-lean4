@@ -2883,8 +2883,8 @@ inductive DamagePreventionRule where
   | destroySelfToPreventDamage (amount : Nat)
   /-- The affected hero may banish this permanent to prevent part of one damage event. -/
   | banishSelfToPreventDamage (amount : Nat)
-  /-- Prevent this much damage per event to the controller, optionally only while this card is in combat. -/
-  | preventDamagePerEvent (amount : Nat) (kind : Option DamageKind := none) (combatOnly : Bool := false)
+  /-- Prevent this much damage per event to the controller, optionally only in combat or on the stack. -/
+  | preventDamagePerEvent (amount : Nat) (kind : Option DamageKind := none) (combatOrStackOnly : Bool := false)
   /-- Prevent a damage event if exactly this amount would reach the controller. -/
   | preventExactDamage (amount : Nat)
   /-- Prevent this much on the first damage event this source replaces each turn (CR 6.4.2b). -/
@@ -3317,7 +3317,6 @@ inductive ContinuousMod where
   | allowAttackActionDefendFromArsenal
   /-- This attack action card can itself defend from its controller's arsenal. -/
   | mayDefendSelfFromArsenal
-      (combatOrStackOnly : Bool := false)
   /-- A hero tied with this controller counts as having less life than this controller. -/
   | equalLifeCountsAsHigher
   /-- Replace the first opposing life gain each turn with matching life loss and token creation. -/
@@ -3555,8 +3554,8 @@ abbrev banishSelfToPreventDamage (amount : Nat) : ContinuousMod :=
 
 @[inherit_doc DamagePreventionRule.preventDamagePerEvent, match_pattern]
 abbrev preventDamagePerEvent (amount : Nat) (kind : Option DamageKind := none)
-    (combatOnly : Bool := false) : ContinuousMod :=
-  .damagePreventionRule (.preventDamagePerEvent amount kind combatOnly)
+    (combatOrStackOnly : Bool := false) : ContinuousMod :=
+  .damagePreventionRule (.preventDamagePerEvent amount kind combatOrStackOnly)
 
 @[inherit_doc DamagePreventionRule.preventExactDamage, match_pattern]
 abbrev preventExactDamage (amount : Nat) : ContinuousMod :=

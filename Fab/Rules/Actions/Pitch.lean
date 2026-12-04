@@ -191,7 +191,8 @@ theorem pitchOne_wf {s s' : GameState} {p : PlayerId} {id id' : ObjId} {es : Lis
                     dsimp only
                     split
                     · exact removeNonPhysObj_wf moved source
-                    · cases movedSource : moveRuleObj s1 source (.player object.owner .graveyard) .top false with
+                    · let placement := destroyedCardPlacement s1 source object.owner
+                      cases movedSource : moveRuleObj s1 source placement.1 placement.2.1 placement.2.2 with
                       | none => exact moved
                       | some _ => exact moveObj_wf moved movedSource
             exact GameState.WF.congr paid rfl rfl rfl rfl
@@ -237,7 +238,8 @@ theorem pitchOne_physIds {s s' : GameState} {p : PlayerId} {id id' : ObjId} {es 
                     dsimp only
                     split
                     · exact removeNonPhysObj_physIds moved source
-                    · cases movedSource : moveRuleObj s1 source (.player object.owner .graveyard) .top false with
+                    · let placement := destroyedCardPlacement s1 source object.owner
+                      cases movedSource : moveRuleObj s1 source placement.1 placement.2.1 placement.2.2 with
                       | none => exact List.Perm.refl _
                       | some _ => exact moveObj_physIds moved movedSource
             exact paid.trans (moveObj_physIds hwf hm)
@@ -351,7 +353,8 @@ theorem pitchOne_config_rollback {s s' : GameState} {p : PlayerId} {id id' : Obj
                     dsimp only
                     split
                     · exact removeNonPhysObj_meta s1 source
-                    · cases movedSource : moveRuleObj s1 source (.player object.owner .graveyard) .top false with
+                    · let placement := destroyedCardPlacement s1 source object.owner
+                      cases movedSource : moveRuleObj s1 source placement.1 placement.2.1 placement.2.2 with
                       | none => exact ⟨rfl, rfl⟩
                       | some _ => exact moveObj_config_rollback movedSource
             exact ⟨paid.1.trans moved.1, paid.2.trans moved.2⟩

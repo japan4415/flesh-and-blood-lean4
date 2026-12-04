@@ -2842,18 +2842,19 @@ private theorem settleHeroDamage_inv {s : GameState} (hwf : s.WF) (hok : s.Owner
     (settleHeroDamage s p kind damage).1.physIds.Perm s.physIds ∧
     (settleHeroDamage s p kind damage).1.config = s.config ∧
     (settleHeroDamage s p kind damage).1.playRollback = s.playRollback := by
-  let settled := (settleDamagePrevention s damage).1
-  have hb := settleDamagePrevention_inv hwf hok damage
-  obtain ⟨hw, ho, hp, hc, hr⟩ := hb
+  have costs := settleDamagePrevention_inv hwf hok damage
   unfold settleHeroDamage
-  dsimp only
+  generalize settleDamagePrevention s damage = payment at costs ⊢
+  obtain ⟨settled, _⟩ := payment
+  dsimp only at costs ⊢
   split
-  · exact ⟨hw, ho, hp, hc, hr⟩
-  · let final := applyResolvedDamage settled p kind (remainingDamage damage.event) damage.damageSource
-    have hfinal := checkHeroDefeat_config_rollback final
+  · exact costs
+  · obtain ⟨hw, ho, hp, hc, hr⟩ := costs
+    let damaged := applyResolvedDamage settled p kind (remainingDamage damage.event) damage.damageSource
+    have fields := checkHeroDefeat_config_rollback damaged
     exact ⟨checkHeroDefeat_wf (GameState.WF.congr hw rfl rfl rfl rfl),
       checkHeroDefeat_ownerOk (GameState.OwnerOk.congr ho rfl rfl),
-      by rw [checkHeroDefeat_physIds]; exact hp, hfinal.1.trans hc, hfinal.2.trans hr⟩
+      by rw [checkHeroDefeat_physIds]; exact hp, fields.1.trans hc, fields.2.trans hr⟩
 
 /-- Settling damage preserves turn and tournament state, and never reopens a finished game. -/
 private theorem settleHeroDamage_ttr (s : GameState) (p : PlayerId) (kind : DamageKind) (damage : ReplacementState) :
@@ -4253,20 +4254,21 @@ theorem resolveTokenEntry_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧ after.config = s.config ∧
       after.playRollback = s.playRollback := by
   let copied := copiedFrom.bind s.copiableObjectFace?
-  have fields := createTokens_meta recipient token count s cranked .permanent counters (copied := copied)
+  have fields := createTokens_meta recipient token count s cranked .permanent counters (owner := some creator) (copied := copied)
   have inserted :
-      let after := createTokens s recipient token count cranked .permanent counters (copied := copied)
+      let after := createTokens s recipient token count cranked .permanent counters (owner := some creator) (copied := copied)
       after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧
         after.config = s.config ∧ after.playRollback = s.playRollback :=
-    ⟨createTokens_wf recipient token count hwf cranked .permanent counters (copied := copied),
-    createTokens_ownerOk recipient token count hwf hok cranked .permanent counters (copied := copied),
-    createTokens_physIds recipient token count hwf cranked .permanent counters (copied := copied),
+    ⟨createTokens_wf recipient token count hwf cranked .permanent counters (owner := some creator) (copied := copied),
+    createTokens_ownerOk recipient token count hwf hok cranked .permanent counters (owner := some creator) (copied := copied),
+    createTokens_physIds recipient token count hwf cranked .permanent counters (owner := some creator) (copied := copied),
     fields.1, fields.2⟩
   unfold resolveTokenEntry
   dsimp only
-  split <;> try split <;> first
+  repeat' first
     | exact inserted
     | exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | split
 
 /-- A token creation replacement preserves the turn, tournament, and result fields. -/
 theorem resolveTokenEntry_ttr (s : GameState) (src : ObjId) (creator recipient : PlayerId) (token : CardId)
@@ -4275,12 +4277,13 @@ theorem resolveTokenEntry_ttr (s : GameState) (src : ObjId) (creator recipient :
     let after := (resolveTokenEntry s src creator recipient token count cranked counters reward goAgain copiedFrom declined).1
     after.turn = s.turn ∧ after.tournament = s.tournament ∧ (after.result = none → s.result = none) := by
   have fields := createTokens_ttr recipient token count s cranked .permanent counters
-    (copied := copiedFrom.bind s.copiableObjectFace?)
+    (owner := some creator) (copied := copiedFrom.bind s.copiableObjectFace?)
   unfold resolveTokenEntry
   dsimp only
-  split <;> try split <;> first
+  repeat' first
     | exact ⟨fields.1, fields.2.1, fun result => fields.2.2 ▸ result⟩
     | exact ⟨rfl, rfl, id⟩
+    | split
 
 /-- Identify the action card that generated the current effect, including a sacrificed item. -/
 def effectFromActionCard (s : GameState) (source : ObjId) (rest : List Frame) : Bool :=
@@ -4471,8 +4474,7 @@ def offersClashReplacement (s : GameState) (p : PlayerId) : Bool :=
         face.abilities.contains (.static_ none .self_ .goldToRepeatFirstFailedClash))
 
 /-- Both participants must still have a living hero when they begin a clash. -/
-def canClash (s : GameState) (first second : PlayerId)
-    (firstCard secondCard : Option ObjId) : Bool :=
+def canClash (s : GameState) (first second : PlayerId) : Bool :=
   let hasHero (p : PlayerId) : Bool :=
     decide (0 < s.lifeOf p) && (s.zone (.player p .hero)).any fun hero =>
       (s.characteristics hero).any (·.types.contains .hero)
@@ -7109,37 +7111,50 @@ def selectedExposedFrostbiteZones (choices : List (PlayerId × EquipSlot))
   | .eachOf _ => choices
   | _ => (selected.filter choices.contains).toList
 
-/-- Offer one replacement for all Frostbite to be created in the chosen player's slots. -/
-def resolveExposedFrostbite (s : GameState) (creator : PlayerId) (src : ObjId)
-    (slots : List (PlayerId × EquipSlot)) (declined : List ObjId := [])
-    (countAdjusted : Bool := false) (reductionsRemaining : Nat := 0) :
+/-- Distribute the replaced Frostbite event among its original exposed slots. -/
+def finishExposedFrostbite (s : GameState) (creator : PlayerId) (src : ObjId)
+    (slots : List (PlayerId × EquipSlot)) (declined : List ObjId) (count : Nat) :
     GameState × List Event × List Frame :=
-  let frostbite : CardId := ⟨"ELE_111"⟩
-  let slots := if countAdjusted then slots else slots.flatMap fun (player, slot) =>
-    List.replicate (tokenCreationCount s player frostbite 1 (some creator)) (player, slot)
-  let reduction := if countAdjusted then reductionsRemaining else actionCardTokenReduction s src
-  let resume (slots : List (PlayerId × EquipSlot)) (passed : List ObjId) (remaining : Nat) :=
-    Effect.prim (.equipmentOperation (.resumeExposedFrostbite creator slots passed true remaining))
-  if slots.length ≤ reduction then
-    let recipient := (slots.head?.map Prod.fst).getD creator
-    let decision := offerFrostbiteBeforeCancellation s src creator recipient frostbite slots.length 0
-    (s, [], decision.toList)
-  else if reduction != 0 then
-    let options := slots.eraseDups.map fun slot => resume (slots.erase slot) declined (reduction - 1)
-    let next := match options with
-      | [] => []
-      | [one] => [.run creator src false [] [one]]
-      | _ => [.chooseModal creator src false [] options]
-    (s, [], next)
-  else
-    let recipient := (slots.head?.map Prod.fst).getD creator
-    let replacements := if slots.isEmpty then [] else frostbiteCreationReplacements s recipient declined
-    if replacements.isEmpty then
+  match slots with
+  | [] => (s, [], [])
+  | (recipient, _) :: _ =>
+    if count == 0 then (s, [], []) else
+    let resume (selected : List (PlayerId × EquipSlot)) (passed : List ObjId) :=
+      Effect.prim (.equipmentOperation (.resumeExposedFrostbite creator selected passed true count))
+    let replacements := frostbiteCreationReplacements s recipient declined
+    if !replacements.isEmpty then
+      let passed := replacements.map Prod.fst ++ declined
+      (s, [], [.chooseModal recipient src false [] (resume slots passed :: replacements.map Prod.snd)])
+    else if count == slots.length then
       let placed := fillExposedFrostbiteZones creator s slots
       (placed.1, placed.2, [])
     else
-      let passed := replacements.map Prod.fst ++ declined
-      (s, [], [.chooseModal recipient src false [] (resume slots passed 0 :: replacements.map Prod.snd)])
+      let options := slots.eraseDups.map fun slot =>
+        resume (if count < slots.length then slots.erase slot else slots ++ [slot]) declined
+      let frames := match options with
+        | [] => []
+        | [one] => [.run creator src false [] [one]]
+        | _ => [.chooseModal creator src false [] options]
+      (s, [], frames)
+
+/-- Apply the ordinary token replacements to one Frostbite event in exposed armor slots. -/
+def resolveExposedFrostbite (s : GameState) (creator : PlayerId) (src : ObjId)
+    (slots : List (PlayerId × EquipSlot)) (declined : List ObjId := [])
+    (countAdjusted : Bool := false) (count : Nat := 0) :
+    GameState × List Event × List Frame :=
+  match slots with
+  | [] => (s, [], [])
+  | (recipient, _) :: _ =>
+    if countAdjusted then finishExposedFrostbite s creator src slots declined count else
+      let frostbite : CardId := ⟨"ELE_111"⟩
+      let finish (amount : Nat) (passed : List ObjId) :=
+        Effect.prim (.equipmentOperation (.resumeExposedFrostbite creator slots passed true amount))
+      if let some choice := orderedTokenCreation s src creator recipient frostbite slots.length finish then
+        (s, [], [choice])
+      else
+        let amount := tokenCreationCount s recipient frostbite slots.length (some creator) -
+          actionCardTokenReduction s src
+        finishExposedFrostbite s creator src slots declined amount
 
 /-- The exposed-slot replacement choice preserves the same invariants as ordinary creation. -/
 theorem resolveExposedFrostbite_inv (creator : PlayerId) (src : ObjId) (targets : List (PlayerId × EquipSlot))
@@ -7148,7 +7163,7 @@ theorem resolveExposedFrostbite_inv (creator : PlayerId) (src : ObjId) (targets 
     let next := (resolveExposedFrostbite s creator src targets declined countAdjusted reductionsRemaining).1
     next.WF ∧ next.OwnerOk ∧ next.physIds.Perm s.physIds ∧
       next.config = s.config ∧ next.playRollback = s.playRollback := by
-  unfold resolveExposedFrostbite
+  unfold resolveExposedFrostbite finishExposedFrostbite
   dsimp only
   repeat' first
     | exact fillExposedFrostbiteZones_inv creator _ hwf hok
@@ -7161,7 +7176,7 @@ theorem resolveExposedFrostbite_ttr (creator : PlayerId) (src : ObjId) (s : Game
     (countAdjusted : Bool := false) (reductionsRemaining : Nat := 0) :
     let next := (resolveExposedFrostbite s creator src targets declined countAdjusted reductionsRemaining).1
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
-  unfold resolveExposedFrostbite
+  unfold resolveExposedFrostbite finishExposedFrostbite
   dsimp only
   repeat' first
     | exact fillExposedFrostbiteZones_ttr creator s _
@@ -13245,10 +13260,13 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | installInventoryDemiHero backFace =>
       unfold execPrim
-      split
-      · rename_i installed events formed
+      try dsimp only
+      cases formed : replaceHeroFromInventory s ctrl src backFace with
+      | none =>
+        exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some result =>
+        obtain ⟨installed, events⟩ := result
         exact replaceHeroFromInventory_inv hwf hok formed
-      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | copyAttackFace _ _ | copyDefendingFace _ | becomeDemiHero _ | returnToBaseHero | returnActivationBanishedPermanent _ =>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
@@ -15190,11 +15208,14 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       · exact ⟨rfl, rfl, id⟩
     | installInventoryDemiHero backFace =>
       unfold execPrim
-      split
-      · rename_i installed events formed
+      try dsimp only
+      cases formed : replaceHeroFromInventory s ctrl src backFace with
+      | none =>
+        exact ⟨rfl, rfl, id⟩
+      | some result =>
+        obtain ⟨installed, events⟩ := result
         obtain ⟨ht, htn, hr⟩ := replaceHeroFromInventory_ttr formed
         exact ⟨ht, htn, fun none => hr.symm.trans none⟩
-      · exact ⟨rfl, rfl, id⟩
     | copyAttackFace _ _ | copyDefendingFace _ | becomeDemiHero _ | returnToBaseHero | returnActivationBanishedPermanent _ => exact ⟨rfl, rfl, id⟩
     | copyPermanentAsToken filter selected cranked =>
       unfold execPrim copyPermanentTokenStep
@@ -17152,6 +17173,51 @@ def graveyardPitchCandidates (s : GameState) (p : PlayerId) (filter : CardFilter
   (s.faceUpGraveyardContents p).filter fun id =>
     canPitchCard s p id .graveyard && (s.objectFace? id).any (cardFaceMatches filter)
 
+/-- Defer one pitch from a resolving effect when its resource replacements compete. -/
+def effectPitchReplacement (s : GameState) (player : PlayerId) (id : ObjId)
+    (plan : PitchEffectResume) : Option Frame :=
+  let choices := orderedPitchResourceSources s player id
+  if canPitchCard s player id plan.origin && 1 < choices.length then
+    some (.choosePitchResourceReplacement player id choices (.effect plan))
+  else none
+
+/-- Prepare the pitch and its follow-up without revealing or moving a hidden card early. -/
+def primitivePitchReplacement (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
+    (env : List (VarId × Int)) (primitive : Prim) : Option (Frame × List Event) := do
+  let plan (origin : ZoneKind) : PitchEffectResume := ⟨origin, ctrl, src, fromArsenal, env, .nop, .nop, none⟩
+  match primitive with
+  | .revealDeckTop (.pitchMatching filter) =>
+    let (id, card) ← revealedDeckTop s ctrl
+    if !(s.revealedObjectFace? id).any (cardFaceMatches filter) then none
+    else return (← effectPitchReplacement s ctrl id (plan .deck), [.revealed ctrl id card.id])
+  | .revealDeckTop (.pitchAndKeepSource color) =>
+    let (id, _) ← revealedDeckTop s ctrl
+    let fallback := Effect.prim (.destroy .self_)
+    let follow := if ((s.characteristics id).bind (·.color)) == some color then
+        Effect.prim (.moveCard .self_ .deck .bottom true)
+      else fallback
+    let resume := { plan .deck with onSuccess := follow, onFailure := fallback }
+    return (← effectPitchReplacement s ctrl id resume, [])
+  | .lookAtDeckTop player (.pitchTop filter reward) =>
+    let owner := evalPlayerRef s ctrl player
+    let id ← (s.zone (.player owner .deck)).head?
+    let follow := match reward with
+      | .crowd kind => Effect.prim (.crowdRespond (.player (.seated owner)) kind)
+      | .token token => .prim (.createToken (.seated owner) token 1)
+    return (← effectPitchReplacement s owner id { plan .deck with reward := some (filter, follow) }, [])
+  | .lookAtDeckTop player (.finishPrefixPitch viewed selected filter reward) =>
+    let owner := evalPlayerRef s ctrl player
+    let id ← selected.filter fun id =>
+      viewed.contains id && (s.objectFace? id).any (cardFaceMatches filter)
+    let follow := Effect.prim (.lookAtDeckTop (.seated owner) (.buryPrefix viewed reward))
+    let resume := { plan .deck with onSuccess := follow, onFailure := follow }
+    return (← effectPitchReplacement s owner id resume, [])
+  | .banishedCardEffect (.pitchOrBanishHand filter count (.pitch (id :: remaining))) =>
+    let follow := Effect.prim (.banishedCardEffect (.pitchOrBanishHand filter count (.pitch remaining)))
+    let resume := { plan .hand with onSuccess := follow, onFailure := follow }
+    return (← effectPitchReplacement s ctrl id resume, [])
+  | _ => none
+
 /-- Offer or perform an optional pitch from the graveyard (CR 8.5.44). -/
 def pitchGraveyardEffectStep (s : GameState) (p : PlayerId) (source : ObjId) (filter : CardFilter)
     (selected : Option ObjId) : GameState × List Event × List Frame :=
@@ -17264,7 +17330,9 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .nop :: more | .defendWithSourceEquipment _ :: more =>
     ({ s with pending := .run ctrl src fromArsenal env more :: rest }, [])
   | .prim p :: more =>
-    let (s1, es, choices) := execPrim s ctrl src env p
+    let (s1, es, choices) := match primitivePitchReplacement s ctrl src fromArsenal env p with
+      | some (choice, events) => (s, events, [choice])
+      | none => execPrim s ctrl src env p
     let extra := choices.flatMap fun frame =>
       match frame with
       | .chooseShuffleCards player _ _ _ _ (some choice) =>
@@ -17322,8 +17390,14 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
         pending := .run ctrl src fromArsenal ((bindVar, Int.ofNat matched) :: env) [cont] ::
           .run ctrl src fromArsenal env more :: rest }, revealed)
   | .pitchGraveyardCard filter selected :: more =>
-    let (state, events, extra) := pitchGraveyardEffectStep s ctrl src filter selected
-    ({ state with pending := extra ++ (.run ctrl src fromArsenal env more :: rest) }, events)
+    let choice := (selected.filter (graveyardPitchCandidates s ctrl filter).contains).bind fun id =>
+      effectPitchReplacement s ctrl id ⟨.graveyard, ctrl, src, fromArsenal, env, .nop, .nop, none⟩
+    let next := Frame.run ctrl src fromArsenal env more :: rest
+    match choice with
+    | some choice => ({ s with pending := choice :: next }, [])
+    | none =>
+      let (state, events, extra) := pitchGraveyardEffectStep s ctrl src filter selected
+      ({ state with pending := extra ++ next }, events)
   | .bindRevealTopPitch pref bindVar cont fallbackPitch :: more =>
     let target := evalPlayerRef s ctrl pref
     let revealed := revealedDeckTop s target
@@ -17459,9 +17533,14 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     ({ discarded with pending := .run ctrl src fromArsenal env (next :: more) :: rest }, markRandomDiscards events)
   | .pitchTopOfHand pref filter reward :: more =>
     let player := evalPlayerRef s ctrl pref
-    let (pitched, events, face) := pitchSampledHandCard s player
-    let next := if face.any (cardFaceMatches filter) then reward :: more else more
-    ({ pitched with pending := .run ctrl src fromArsenal env next :: rest }, events)
+    let choice := ((s.zone (.player player .hand)).head?).bind fun id =>
+      effectPitchReplacement s player id ⟨.hand, ctrl, src, fromArsenal, env, .nop, .nop, some (filter, reward)⟩
+    match choice with
+    | some choice => ({ s with pending := choice :: .run ctrl src fromArsenal env more :: rest }, [])
+    | none =>
+      let (pitched, events, face) := pitchSampledHandCard s player
+      let next := if face.any (cardFaceMatches filter) then reward :: more else more
+      ({ pitched with pending := .run ctrl src fromArsenal env next :: rest }, events)
   | .discardChosen pref eligible classify ifMatches otherwise bindPitch :: more =>
     let player := evalPlayerRef s ctrl pref
     let choices := (s.zone (.player player .hand)).filter fun id =>
@@ -17627,13 +17706,21 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact GameState.WF.congr hwf rfl rfl rfl rfl
     | pitchGraveyardCard filter selected =>
-      exact GameState.WF.congr (pitchGraveyardEffectStep_inv hwf hok ctrl src filter selected).1 rfl rfl rfl rfl
+      unfold interpRunStep
+      dsimp only
+      split
+      · exact GameState.WF.congr hwf rfl rfl rfl rfl
+      · exact GameState.WF.congr (pitchGraveyardEffectStep_inv hwf hok ctrl src filter selected).1 rfl rfl rfl rfl
     | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref
       have h := banishManyObjs_inv ctrl false ((s.zone (.player target .deck)).take n) hwf hok
       exact GameState.WF.congr h.1 rfl rfl rfl rfl
     | pitchTopOfHand pref _ _ =>
-      exact GameState.WF.congr (pitchSampledHandCard_inv hwf hok (evalPlayerRef s ctrl pref)).1 rfl rfl rfl rfl
+      unfold interpRunStep
+      dsimp only
+      split
+      · exact GameState.WF.congr hwf rfl rfl rfl rfl
+      · exact GameState.WF.congr (pitchSampledHandCard_inv hwf hok (evalPlayerRef s ctrl pref)).1 rfl rfl rfl rfl
     | discardTopOfHand pref _ _ _ =>
       exact GameState.WF.congr (discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok).1 rfl rfl rfl rfl
     | payDestroyedPermanents player filter count selected _ =>
@@ -17658,8 +17745,14 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
       unfold interpRunStep; dsimp only
       split <;> exact GameState.WF.congr hwf rfl rfl rfl rfl
     | prim p =>
-      unfold interpRunStep
-      exact GameState.WF.congr (execPrim_wf hwf hok ctrl src env p) rfl rfl rfl rfl
+      cases planned : primitivePitchReplacement s ctrl src fromArsenal env p with
+      | none =>
+        simp only [interpRunStep, planned]
+        exact GameState.WF.congr (execPrim_wf hwf hok ctrl src env p) rfl rfl rfl rfl
+      | some value =>
+        obtain ⟨choice, events⟩ := value
+        simp only [interpRunStep, planned]
+        exact GameState.WF.congr hwf rfl rfl rfl rfl
 
 /-- **L4** (`OwnerOk` preservation for `interpRunStep`): stepping any `Effect` preserves `OwnerOk`. -/
 theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : PlayerId)
@@ -17678,13 +17771,21 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact GameState.OwnerOk.congr hok rfl rfl
     | pitchGraveyardCard filter selected =>
-      exact GameState.OwnerOk.congr (pitchGraveyardEffectStep_inv hwf hok ctrl src filter selected).2.1 rfl rfl
+      unfold interpRunStep
+      dsimp only
+      split
+      · exact GameState.OwnerOk.congr hok rfl rfl
+      · exact GameState.OwnerOk.congr (pitchGraveyardEffectStep_inv hwf hok ctrl src filter selected).2.1 rfl rfl
     | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref
       have h := banishManyObjs_inv ctrl false ((s.zone (.player target .deck)).take n) hwf hok
       exact GameState.OwnerOk.congr h.2.1 rfl rfl
     | pitchTopOfHand pref _ _ =>
-      exact GameState.OwnerOk.congr (pitchSampledHandCard_inv hwf hok (evalPlayerRef s ctrl pref)).2.1 rfl rfl
+      unfold interpRunStep
+      dsimp only
+      split
+      · exact GameState.OwnerOk.congr hok rfl rfl
+      · exact GameState.OwnerOk.congr (pitchSampledHandCard_inv hwf hok (evalPlayerRef s ctrl pref)).2.1 rfl rfl
     | discardTopOfHand pref _ _ _ =>
       exact GameState.OwnerOk.congr (discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok).2.1 rfl rfl
     | payDestroyedPermanents player filter count selected _ =>
@@ -17709,8 +17810,14 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
       unfold interpRunStep; dsimp only
       split <;> exact GameState.OwnerOk.congr hok rfl rfl
     | prim p =>
-      unfold interpRunStep
-      exact GameState.OwnerOk.congr (execPrim_ownerOk hwf hok ctrl src env p) rfl rfl
+      cases planned : primitivePitchReplacement s ctrl src fromArsenal env p with
+      | none =>
+        simp only [interpRunStep, planned]
+        exact GameState.OwnerOk.congr (execPrim_ownerOk hwf hok ctrl src env p) rfl rfl
+      | some value =>
+        obtain ⟨choice, events⟩ := value
+        simp only [interpRunStep, planned]
+        exact GameState.OwnerOk.congr hok rfl rfl
 
 /-- **L4** (I1 `physIds` preservation for `interpRunStep`): stepping any `Effect` preserves physical
 cards. -/
@@ -17730,13 +17837,21 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact List.Perm.refl _
     | pitchGraveyardCard filter selected =>
-      exact (pitchGraveyardEffectStep_inv hwf hok ctrl src filter selected).2.2.1
+      unfold interpRunStep
+      dsimp only
+      split
+      · exact List.Perm.refl _
+      · exact (pitchGraveyardEffectStep_inv hwf hok ctrl src filter selected).2.2.1
     | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref
       have h := banishManyObjs_inv ctrl false ((s.zone (.player target .deck)).take n) hwf hok
       exact h.2.2.1
     | pitchTopOfHand pref _ _ =>
-      exact (pitchSampledHandCard_inv hwf hok (evalPlayerRef s ctrl pref)).2.2.1
+      unfold interpRunStep
+      dsimp only
+      split
+      · exact List.Perm.refl _
+      · exact (pitchSampledHandCard_inv hwf hok (evalPlayerRef s ctrl pref)).2.2.1
     | discardTopOfHand pref _ _ _ =>
       exact (discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok).2.2.1
     | payDestroyedPermanents player filter count selected _ =>
@@ -17762,8 +17877,14 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
       unfold interpRunStep; dsimp only
       split <;> exact List.Perm.refl _
     | prim p =>
-      unfold interpRunStep
-      exact execPrim_physIds hwf hok ctrl src env p
+      cases planned : primitivePitchReplacement s ctrl src fromArsenal env p with
+      | none =>
+        simp only [interpRunStep, planned]
+        exact execPrim_physIds hwf hok ctrl src env p
+      | some value =>
+        obtain ⟨choice, events⟩ := value
+        simp only [interpRunStep, planned]
+        exact List.Perm.refl _
 
 /-- `interpRunStep` preserves `config` and `playRollback`. -/
 theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : PlayerId)
@@ -17783,13 +17904,21 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact ⟨rfl, rfl⟩
     | pitchGraveyardCard filter selected =>
-      exact (pitchGraveyardEffectStep_inv hwf hok ctrl src filter selected).2.2.2
+      unfold interpRunStep
+      dsimp only
+      split
+      · exact ⟨rfl, rfl⟩
+      · exact (pitchGraveyardEffectStep_inv hwf hok ctrl src filter selected).2.2.2
     | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref
       have h := banishManyObjs_inv ctrl false ((s.zone (.player target .deck)).take n) hwf hok
       exact h.2.2.2
     | pitchTopOfHand pref _ _ =>
-      exact (pitchSampledHandCard_inv hwf hok (evalPlayerRef s ctrl pref)).2.2.2
+      unfold interpRunStep
+      dsimp only
+      split
+      · exact ⟨rfl, rfl⟩
+      · exact (pitchSampledHandCard_inv hwf hok (evalPlayerRef s ctrl pref)).2.2.2
     | discardTopOfHand pref _ _ _ =>
       exact (discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok).2.2.2
     | payDestroyedPermanents player filter count selected _ =>
@@ -17811,8 +17940,14 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
       unfold interpRunStep; dsimp only
       split <;> exact ⟨rfl, rfl⟩
     | prim p =>
-      unfold interpRunStep
-      exact execPrim_meta hwf hok ctrl src env p
+      cases planned : primitivePitchReplacement s ctrl src fromArsenal env p with
+      | none =>
+        simp only [interpRunStep, planned]
+        exact execPrim_meta hwf hok ctrl src env p
+      | some value =>
+        obtain ⟨choice, events⟩ := value
+        simp only [interpRunStep, planned]
+        exact ⟨rfl, rfl⟩
 
 /-- **I18** (mandatory prompt for optional choices): `Effect.may` always pushes a `chooseMay`
 decision frame for the player rather than deciding silently. -/

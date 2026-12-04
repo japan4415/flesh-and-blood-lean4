@@ -87,6 +87,46 @@ private def vestigeOrder (talismanFirst : Bool) : Option Bool := do
     (done.locate trinket).isNone == talismanFirst &&
     (done.poolOf payer).resources == (if talismanFirst then 2 else 0)
 
+
+private def pitchAsEffect (fromDeck : Bool) : Option Bool := do
+  let (s, first) ← placeCard start payer .permanent talisman
+  let (s, second) ← placeCard s payer .permanent talisman
+  let origin := if fromDeck then ZoneKind.deck else .hand
+  let (s, card) ← placeCard s payer origin red
+  let instruction := if fromDeck then
+    Effect.prim (.lookAtDeckTop .controller (.pitchTop .any (.crowd .cheer)))
+    else .pitchTopOfHand .controller .any (.prim (.gainLife .controller (.const 2)))
+  let resolving := { s with
+    pending := .run payer first false [] [instruction] :: s.pending }
+  let (waiting, _) ← (advance 64 resolving []).toOption
+  let choices := legalActions waiting
+  let (done, events) ← (step 64 waiting (pickSource second)).toOption
+  let reward := if fromDeck then events.contains (.crowdResponded payer .cheer)
+    else done.lifeOf payer == 22
+  return choices.contains (pickSource first) && choices.contains (pickSource second) &&
+    !(choices.contains (act .cancelPlay)) && !(choices.contains (act (.pickReplacement none))) &&
+    waiting.locate card == some (.player payer origin) && done.locate second == none &&
+    done.locate first == some (.player payer .permanent) && (done.poolOf payer).resources == 3 &&
+    (done.zone (.player payer .pitch)).length == 1 && reward
+
+private def pitchesBothTomeCards : Option Bool := do
+  let (s, first) ← placeCard start payer .permanent talisman
+  let (s, second) ← placeCard s payer .permanent talisman
+  let (s, red1) ← placeInHand s payer red
+  let (s, red2) ← placeInHand s payer red
+  let instruction := Effect.prim (.banishedCardEffect
+    (.pitchOrBanishHand { color := some .red } 2 (.pitch [red1, red2])))
+  let resolving := { s with pending := .run payer first false [] [instruction] :: s.pending }
+  let (waiting, _) ← (advance 64 resolving []).toOption
+  let done ← runActions waiting [pickSource first]
+  return (legalActions waiting).contains (pickSource second) &&
+    done.locate first == none && done.locate second == none &&
+    (done.poolOf payer).resources == 6 && (done.zone (.player payer .pitch)).length == 2
+
+#guard pitchAsEffect false == some true
+#guard pitchAsEffect true == some true
+#guard pitchesBothTomeCards == some true
+
 #guard selectsOneTalisman false == some true
 #guard selectsOneTalisman true == some true
 #guard vestigeOrder false == some true

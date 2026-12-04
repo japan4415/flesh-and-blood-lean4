@@ -10633,12 +10633,16 @@ def placeSourceEquipmentDefense (s : GameState) (ctrl : PlayerId) (source : ObjI
       let defended := recordEquipmentDefense moved source id chain link origin defender
       ({ defended with pending := next }, events)
 
-/-- Resume the payment after the designated source has replaced this pitch's yield. -/
-def finishHandPitch (s : GameState) (p : PlayerId) (card : ObjId) (resume : PitchReplacementResume)
+/-- Resume the payment or resolving effect after the chosen replacement. -/
+def finishPitchWithReplacement (s : GameState) (p : PlayerId) (card : ObjId) (resume : PitchReplacementResume)
     (rest : List Frame) (first : Option ObjId) : Option (GameState × List Event) := do
-  let (pitched, id, events) ← pitchOne s p card .hand first
-  let observed := queueRuleEventTriggers pitched events (before := some s)
-  let queued := queuePitchTriggers observed p id
+  let (pitched, id, events) ← pitchOne s p card resume.origin first
+  let fromEffect := match resume with
+    | .effect plan => some (plan.controller, plan.source)
+    | _ => none
+  let fromAction := fromEffect.isSome && resolvingActionOrActivation s rest
+  let observed := queueRuleEventTriggers pitched events fromAction (before := some s) (source := fromEffect)
+  let queued := if fromEffect.isSome then observed else queuePitchTriggers observed p id
   match resume with
   | .prevention => some ({ queued with pending := rest }, events)
   | .play layer fromArsenal mode cost =>
@@ -10647,6 +10651,13 @@ def finishHandPitch (s : GameState) (p : PlayerId) (card : ObjId) (resume : Pitc
     some ({ queued with
       layerMeta := queued.layerMeta.insert layer.n paid
       pending := .playPayCost p layer fromArsenal mode cost :: rest }, events)
+  | .effect plan =>
+    let face := if plan.origin == .hand then pitched.pitchedCardFacesThisTurn.head?.map Prod.snd
+      else pitched.objectFace? id
+    let reward := plan.reward.toList.filterMap fun (filter, effect) =>
+      if face.any (cardFaceMatches filter) then some effect else none
+    let next := Frame.run plan.controller plan.source plan.fromArsenal plan.env (plan.onSuccess :: reward)
+    some ({ queued with pending := next :: rest }, events)
 
 /-- Hold a pitch until the payer has ordered any competing resource replacements. -/
 def startHandPitch (s : GameState) (p : PlayerId) (card : ObjId) (resume : PitchReplacementResume)
@@ -10654,18 +10665,19 @@ def startHandPitch (s : GameState) (p : PlayerId) (card : ObjId) (resume : Pitch
   let choices := orderedPitchResourceSources s p card
   if 1 < choices.length then
     some ({ s with pending := .choosePitchResourceReplacement p card choices resume :: rest }, [])
-  else finishHandPitch s p card resume rest none
+  else finishPitchWithReplacement s p card resume rest none
 
 /-- Return to the same source selection if an already chosen pitch cannot be committed. -/
 def PitchReplacementResume.retry (resume : PitchReplacementResume) (p : PlayerId) : Frame :=
   match resume with
   | .play layer fromArsenal mode cost => .choosePitch p layer fromArsenal mode cost
   | .prevention => .choosePreventionPitch p
+  | .effect plan => .run plan.controller plan.source plan.fromArsenal plan.env [plan.onFailure]
 
-/-- Settle a previously announced pitch in its original payment. -/
-def settleHandPitch (s : GameState) (p : PlayerId) (card : ObjId) (resume : PitchReplacementResume)
+/-- Settle a previously announced pitch in its original payment or effect. -/
+def settlePitchWithReplacement (s : GameState) (p : PlayerId) (card : ObjId) (resume : PitchReplacementResume)
     (rest : List Frame) (first : ObjId) : GameState × List Event :=
-  match finishHandPitch s p card resume rest (some first) with
+  match finishPitchWithReplacement s p card resume rest (some first) with
   | some result => result
   | none => ({ s with pending := resume.retry p :: rest }, [])
 
@@ -11566,7 +11578,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       none
   | .choosePitchResourceReplacement p card choices resume :: rest, .player q, .pickReplacement (some choice) =>
     if p = q ∧ ObjId.mk choice ∈ choices then
-      some (settleHandPitch s p card resume rest ⟨choice⟩)
+      some (settlePitchWithReplacement s p card resume rest ⟨choice⟩)
     else none
   | .choosePitchResourceReplacement p _ _ resume :: rest, .player q, .cancelPlay =>
     if p = q ∧ resume.canCancel = true then some (rollbackPlay s rest, []) else none
