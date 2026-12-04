@@ -86,7 +86,7 @@ theorem playCard_pushes_stack_top {s s1 sOut : GameState} {p : PlayerId} {passCo
     · split at hm <;>
       · simp only [Option.some.injEq, Prod.mk.injEq] at hm
         obtain ⟨rfl, rfl⟩ := hm
-        simp [GameState.zone, GameState.setZone, Pos.insert, Zone.normalize]
+        simp [GameState.recordHoloAuraEntry, GameState.zone, GameState.setZone, Pos.insert, Zone.normalize]
   · cases hm
 
 set_option maxHeartbeats 6000000 in
