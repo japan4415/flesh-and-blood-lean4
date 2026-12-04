@@ -98,6 +98,14 @@ def TargetSpec.wfBool (numSlots : Nat) (t : TargetSpec) : Bool :=
   | none => true
   | some hi => decide (t.minCount ≤ hi)
 
+/-- Validate the public zone and selection limit for a concealment effect. -/
+def PublicConcealChoice.wfBool (choice : PublicConcealChoice) (numSlots : Nat) : Bool :=
+  decide (0 < choice.limit) && match choice.scope with
+  | .banished player => player.wfBool numSlots
+  | .anyBanished => true
+  | .graveyard player => player.all (·.wfBool numSlots)
+  | .equippedCloaked player => player.wfBool numSlots
+
 /-- Check whether a `Prim` stays within `numSlots`, `env`, and `hasX`. -/
 def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Bool
   | .restrictNamedCard name scope => name.all (!·.isEmpty) &&
@@ -217,13 +225,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .destroyControlledRunechants _ | .putTopIntoArsenal => true
   | .destroyAllArsenals | .destroyRandomArenaItem => true
   | .destroyItemsForDamage p selected confirmed => p.wfBool numSlots && selected.isEmpty && !confirmed
-  | .concealPublicCards (.choose choice selected) =>
-    let validScope := match choice.scope with
-      | .banished player => player.wfBool numSlots
-      | .anyBanished => true
-      | .graveyard player => player.all (·.wfBool numSlots)
-      | .equippedCloaked player => player.wfBool numSlots
-    validScope && decide (0 < choice.limit) && selected.isEmpty
+  | .concealPublicCards (.choose choice selected) => choice.wfBool numSlots && selected.isEmpty
+  | .concealPublicCards (.payUpTo choice amount) => choice.wfBool numSlots && amount.isNone
   | .concealPublicCards (.finish _ _) => false
   | .concealCloakedEquipment count => count.wfBool numSlots env hasX
   | .recoverBanished _ _ _ => true

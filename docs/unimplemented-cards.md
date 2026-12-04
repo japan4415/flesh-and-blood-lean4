@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **387 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **384 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -477,9 +477,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `IAR_144_B` | IAR144 | Sonata Dystopia | `todo` |
 | `IAR_179_B` | IAR179 | Dimenxxional Ferryman | `todo` |
 | `IAR_180_R` | IAR180 | Planar Chaos | `todo` |
-| `IAR_191_R` | IAR191 | Permanent Interment | `todo` |
-| `IAR_192_Y` | IAR192 | Permanent Interment | `todo` |
-| `IAR_193_B` | IAR193 | Permanent Interment | `todo` |
 | `IAR_228_R` | IAR228 | Violent Gusto | `todo` |
 | `IAR_244_R` | IAR244 | Crushing Headache | `todo` |
 | `IAR_246_B` | IAR246 | Wind Slicer | `todo` |

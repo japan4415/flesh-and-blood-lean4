@@ -267,10 +267,6 @@ def endPhaseDrawFrames (s : GameState) (tp : PlayerId) : List Frame :=
   let targets := if s.turn = 1 then s.turnOrder else [tp]
   targets.map fun q => Frame.draw q (s.refillCount q)
 
-/-- All pitchable cards currently in player `p`'s hand (CR 1.14.3). -/
-def pitchableCards (s : GameState) (p : PlayerId) : List ObjId :=
-  (s.zone (.player p .hand)).filter (canPitchCard s p)
-
 /-- The acting player can observe their own card reserved for an activation's separate cost. -/
 def selectedActivationBottomCard (s : GameState) (payer : PlayerId) (layerId : ObjId) : Option ObjId :=
   (s.layerMeta.get? layerId.n).bind fun info =>
@@ -1485,12 +1481,6 @@ def playCostCondition (s : GameState) (p : PlayerId) (source : ObjId) (fromArsen
   | .prevChainLinkNamed name =>
     (s.combat.bind CombatChain.activeLink?).any (fun link => (s.linkAttackNames link).contains name)
   | condition => evalCondition s p source fromArsenal condition
-
-/-- Resource-equivalent assets available from pitching are private to the payer (CR 1.14.3). -/
-def potentialResourceEnergy (s : GameState) (p : PlayerId) (reserved : Option ObjId := none) : Nat :=
-  ((pitchableCards s p).filter (fun id => reserved != some id)).foldl
-    (fun amount id => amount + pitchEnergy s p id)
-    (s.poolOf p).totalEnergy
 
 /-- Whether this answer is affordable in the pool or by pitching. -/
 def canAnswerEffectPayment (s : GameState) (payment : EffectResourcePayment) (accept : Bool) : Bool :=
@@ -3261,13 +3251,18 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.banishedCardEffect (.concealAll .defendingHero)) => .prim (.banishedCardEffect (.concealAll (.seated p)))
   | .prim (.banishedCardEffect (.moveIntimidatedToGraveyard .defendingHero)) =>
     .prim (.banishedCardEffect (.moveIntimidatedToGraveyard (.seated p)))
-  | .prim (.concealPublicCards (.choose choice selected)) =>
-    let scope := match choice.scope with
-      | .banished .defendingHero => PublicConcealScope.banished (.seated p)
-      | .graveyard (some .defendingHero) => .graveyard (some (.seated p))
-      | .equippedCloaked .defendingHero => .equippedCloaked (.seated p)
-      | other => other
-    .prim (.concealPublicCards (.choose { choice with scope } selected))
+  | .prim (.concealPublicCards instruction) =>
+    let bind (choice : PublicConcealChoice) :=
+      let scope := match choice.scope with
+        | .banished .defendingHero => PublicConcealScope.banished (.seated p)
+        | .graveyard (some .defendingHero) => .graveyard (some (.seated p))
+        | .equippedCloaked .defendingHero => .equippedCloaked (.seated p)
+        | other => other
+      { choice with scope }
+    .prim (.concealPublicCards (match instruction with
+      | .choose choice selected => .choose (bind choice) selected
+      | .payUpTo choice amount => .payUpTo (bind choice) amount
+      | .finish .. => instruction))
   | .prim (.banishTopDeck .defendingHero count faceDown) => .prim (.banishTopDeck (.seated p) count faceDown)
   | .prim (.banishTopWithPlayPermission filter duration (.top .defendingHero)) =>
     .prim (.banishTopWithPlayPermission filter duration (.top (.seated p)))

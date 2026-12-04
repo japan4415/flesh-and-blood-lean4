@@ -686,6 +686,7 @@ import FabTest.TarantulaToxin
 import FabTest.FragmentEquipment
 import FabTest.ZenithBlade
 import FabTest.RottenRemains
+import FabTest.PermanentInterment
 
 /-!
 # FabTest

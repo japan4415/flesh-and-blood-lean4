@@ -1103,6 +1103,23 @@ def IAR_172_Y : CardDef := { rallyShadowHorde IAR_172_Y_meta with status := .ful
 /-- Rally the Shadow Horde, blue. -/
 def IAR_173_B : CardDef := { rallyShadowHorde IAR_173_B_meta with status := .full }
 
+/-- Permanent Interment pumps the attack for each Shadow card its payment turns face down. -/
+def permanentInterment (base : CardDef) : CardDef :=
+  let conceal : PublicConcealChoice := {
+    scope := .banished .controller, filter := { supertypes := [.talent .shadow] }
+    limit := 3, powerPerCard := 1 }
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .prim (.concealPublicCards (.payUpTo conceal)) }]
+
+/-- Permanent Interment, red. -/
+def IAR_191_R : CardDef := { permanentInterment IAR_191_R_meta with status := .full }
+
+/-- Permanent Interment, yellow. -/
+def IAR_192_Y : CardDef := { permanentInterment IAR_192_Y_meta with status := .full }
+
+/-- Permanent Interment, blue. -/
+def IAR_193_B : CardDef := { permanentInterment IAR_193_B_meta with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
   IAR_004,
@@ -1133,7 +1150,7 @@ def overrides : List CardDef := [
   IAR_253_Y, IAR_254_R,
   IAR_174_B, IAR_175_R, IAR_176_Y,
   IAR_230_R, IAR_231_R,
-  IAR_194_R, IAR_195_Y, IAR_196_B,
+  IAR_191_R, IAR_192_Y, IAR_193_B, IAR_194_R, IAR_195_Y, IAR_196_B,
   IAR_197_R, IAR_198_Y, IAR_199_B,
   IAR_200_R, IAR_201_Y, IAR_202_B,
   IAR_167_R, IAR_168_Y, IAR_169_B, IAR_170_R,
