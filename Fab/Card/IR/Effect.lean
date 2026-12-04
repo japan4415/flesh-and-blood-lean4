@@ -858,6 +858,8 @@ inductive HandRevealFollowUp where
   | optionalTokenFromMatchingCard (filter : CardFilter) (token : CardId)
   /-- Discard a card unless a card with power above the captured hit damage is revealed. -/
   | discardUnlessPowerAbove (damage : Nat)
+  /-- Reveal one card per paid Boost, then have the attacker add a revealed action as a defender. -/
+  | defendActionAfterBoost (maximumDefense : Option Nat := none)
 deriving DecidableEq, Repr
 
 /-- Destination of a card chosen by the effect controller after revealing a hand. -/

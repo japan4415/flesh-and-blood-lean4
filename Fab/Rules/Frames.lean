@@ -7040,17 +7040,21 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     selected.head?.toList.map fun id =>
       Frame.run p source false [] [.prim (.cycleArsenal .controller subtype keyword (some id))]
   let defenderOrigin := (search.bind (·.defendingSource)).getD .deck
+  let defender := (search.bind (·.defendingPlayer)).getD p
   let defenders := events.filterMap fun
     | .moved _ id (.player owner origin) .combatChain =>
-      if owner == p && origin == defenderOrigin then some id else none
+      if owner == defender && origin == defenderOrigin then some id else none
     | _ => none
   let combat := entered.combat.map fun chain => chain.updateActiveLink fun link =>
-    defenders.foldl (fun current id => current.addDefender id (defenderOrigin == .hand)
+    let added := defenders.foldl (fun current id => current.addDefender id (defenderOrigin == .hand)
       ((entered.objectFace? id).any (·.hasType .action))) link
-  let individualDefense := (defenders.head?.map (nextDefendEffects entered p ·)).getD entered.activeEffects
-  let defenseEffects := nextDefendGroupEffects entered p defenders individualDefense
+    if chain.step == .attack || chain.step == .defend then
+      { added with earlierDefenders := link.earlierDefenders ++ defenders }
+    else added
+  let individualDefense := (defenders.head?.map (nextDefendEffects entered defender ·)).getD entered.activeEffects
+  let defenseEffects := nextDefendGroupEffects entered defender defenders individualDefense
   let actionDefenders := if defenders.any (fun id => matchesPublicCombatCard entered .attackAction id)
-    then insertUnique p entered.attackCardDefendersThisTurn else entered.attackCardDefendersThisTurn
+    then insertUnique defender entered.attackCardDefendersThisTurn else entered.attackCardDefendersThisTurn
   let finished := { entered with
     combat
     attackCardDefendersThisTurn := actionDefenders
@@ -7073,7 +7077,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
       { id := 0, source := attack, sourceLki := captureLki finished attack link.attacker,
         controller := link.attacker, effect := .prim (.reactionPhantasm attack) }
     return [(trigger, false)]
-  let defenseTriggers := (defenders.flatMap (defendingCardTriggers finished p · (defenderOrigin == .arsenal))) ++
+  let defenseTriggers := (defenders.flatMap (defendingCardTriggers finished defender · (defenderOrigin == .arsenal))) ++
     attackDefendedTriggers finished defenders
   let queued := queueCardTriggers finished (heaves.map Prod.fst ++ defenseTriggers ++ latePhantasm)
   let attribution := (search.bind (·.banishingSource)).or (continuation.map fun plan => (plan.controller, plan.source))
@@ -7086,19 +7090,21 @@ def allowedShuffleMovers (s : GameState) (player : PlayerId) (search : Option De
   let movers := if (chosenCrankPermanent? s search selected).isSome then []
     else shuffleSelectionMovers search selected
   if !search.any (fun choice => choice.destination == .combatChain) then movers else
+    let forced := search.any (·.defendingPlayer.isSome)
+    let defender := (search.bind (·.defendingPlayer)).getD player
     match s.combat.bind CombatChain.activeLink? with
     | some link =>
-      if link.defender != player || !link.targetsHero then [] else
+      if link.defender != defender || !link.targetsHero then [] else
       let origin := (search.bind (·.defendingSource)).getD .deck
       movers.filter fun id =>
-        (s.zone (.player player origin)).contains id &&
-          !s.isCardNameRestricted id (forPlay := true) (announcing := some player) &&
+        (s.zone (.player defender origin)).contains id &&
+          !s.isCardNameRestricted id (forPlay := true) (announcing := some defender) &&
           linkAllowsDefender s link id && (s.characteristics id).any (fun card =>
             card.defense.isSome &&
               (card.types.contains .block || linkCanAddNonBlockDefense s link) &&
-              (origin == .deck || (canActivateDefenseReaction s player &&
+              (origin == .deck || ((forced || canActivateDefenseReaction s defender) &&
                 !s.hasObjectRestriction id .preventDefending &&
-                canLinkTakeDefenseReaction s link player (origin == .hand) (card.types.contains .block))) &&
+                canLinkTakeDefenseReaction s link defender (origin == .hand) (card.types.contains .block))) &&
               (!card.types.contains .action || !linkHasKeyword s link .overpower || link.defendedActionCount == 0))
     | none => []
 
@@ -7541,7 +7547,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
   | .defendPick defender :: rest, .player q, .defendDone =>
     if defender = q ∧ (defendingOptions s defender).2 = true then
       let tp := s.active.getD ⟨0⟩
-      let declared := ((s.combat.bind CombatChain.activeLink?).map (·.defending)).getD []
+      let declared := ((s.combat.bind CombatChain.activeLink?).map fun link =>
+        link.defending.filter (!link.earlierDefenders.contains ·)).getD []
       let defenders := if declared.any (matchesDamageCard s · .attackAction) then
           insertUnique defender s.attackCardDefendersThisTurn else s.attackCardDefendersThisTurn
       let recorded := { s with
