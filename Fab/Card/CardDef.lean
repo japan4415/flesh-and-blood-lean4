@@ -68,6 +68,8 @@ inductive PlayRequirement where
   | attackedWithWeaponThisTurn
   /-- Phantasm has destroyed an Illusionist attack action card this player controlled this turn. -/
   | illusionistAttackDestroyedByPhantasmThisTurn
+  /-- This must be the announcing player's first action of their turn. -/
+  | firstActionOfTurn
   /-- The controller has made at least this many weapon attacks this turn. -/
   | weaponAttacksAtLeast (count : Nat)
   /-- The card cannot be announced from the hand, even with an enabling effect (CR 1.0.2). -/

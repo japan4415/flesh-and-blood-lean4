@@ -409,6 +409,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   /-- Attack action cards destroyed by Phantasm have a public source and class. -/
   illusionistAttackDestroyedByPhantasmThisTurn :
     s1.illusionistAttackDestroyedByPhantasmThisTurn = s2.illusionistAttackDestroyedByPhantasmThisTurn
+  /-- Players who have taken an action this turn agree. -/
+  tookActionThisTurn : s1.tookActionThisTurn = s2.tookActionThisTurn
   /-- The number of attacks aimed at each hero depends only on public declarations. -/
   attackRecipientsThisTurn : s1.attackRecipientsThisTurn = s2.attackRecipientsThisTurn
   /-- Public attacker and target history survives closure of the combat chain. -/
@@ -1376,7 +1378,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     h.isFrozen_eq id, h.arsenalAuraFrozen_eq, h.opposingAnnouncementsProhibited_eq, hname]
   rw [hh, ha, h.baseCardDef_eq id, h.withOwnedHeroClasses_eq, hs, hp, h.phase, h.active, h.combat,
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.weaponAttackersThisTurn,
-    h.weaponAttacksThisTurn, h.illusionistAttackDestroyedByPhantasmThisTurn,
+    h.weaponAttacksThisTurn, h.illusionistAttackDestroyedByPhantasmThisTurn, h.tookActionThisTurn,
     h.controlledChainLinkCount_eq, h.controlsNamedArenaObject_eq, h.canTakeAction_eq, h.activeEffects]
   simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower, h.prohibitsAttacksAtPower_eq p,
     h.prohibitsActionCategory_eq p, hkindLimit,
@@ -2113,6 +2115,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       boostsThisTurn := rfl, boostCardsPlayedThisTurn := rfl, crankedThisTurn := rfl, crankEventsThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       illusionistAttackDestroyedByPhantasmThisTurn := rfl,
+      tookActionThisTurn := rfl,
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, heroAttacksThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
       cardPlaysThisTurn := rfl,
@@ -2240,6 +2243,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       boostsThisTurn := rfl, boostCardsPlayedThisTurn := rfl, crankedThisTurn := rfl, crankEventsThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       illusionistAttackDestroyedByPhantasmThisTurn := rfl,
+      tookActionThisTurn := rfl,
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, heroAttacksThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
       cardPlaysThisTurn := rfl,

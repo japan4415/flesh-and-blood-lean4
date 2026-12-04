@@ -857,6 +857,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | .discardedSixPowerThisTurn => s.discardedSixPowerThisTurn.contains p
         | .attackedWithWeaponThisTurn => s.weaponAttackersThisTurn.contains p
         | .illusionistAttackDestroyedByPhantasmThisTurn => s.illusionistAttackDestroyedByPhantasmThisTurn.contains p
+        | .firstActionOfTurn => s.active == some p && !s.tookActionThisTurn.contains p
         | .weaponAttacksAtLeast count => count ≤ s.weaponAttacksThisTurn.countP (fun (player, _) => player == p)
         | .outsideHand => !fromHand
         | .arsenalOnly => fromArsenal
@@ -5085,6 +5086,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     { controller := p
       fromArsenal := fromArsenal
       fromHand := (s.layerMeta.get? layerId.n).any (·.fromHand)
+      playedAsInstant := (s.layerMeta.get? layerId.n).any (·.playedAsInstant)
       faceUpFromArsenal := (s.layerMeta.get? layerId.n).any (·.faceUpFromArsenal)
       fromBanished := (s.layerMeta.get? layerId.n).any (·.fromBanished)
       fromGraveyard
@@ -5238,6 +5240,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     playRollback := none
     activatedThisTurn := s.activatedThisTurn ++ activation.toList
     nonAttackActionsThisTurn := if nonAttack then p :: s.nonAttackActionsThisTurn else s.nonAttackActionsThisTurn
+    tookActionThisTurn := if isAction && !updatedInfo.playedAsInstant then
+        insertUnique p s.tookActionThisTurn else s.tookActionThisTurn
     playedWateryGraveFromGraveyardThisTurn := if wateryGravePlay then
       insertUnique p s.playedWateryGraveFromGraveyardThisTurn else s.playedWateryGraveFromGraveyardThisTurn
     playedFromBanishmentThisTurn := if isCard && updatedInfo.fromBanished then
@@ -6425,6 +6429,8 @@ def finalizePaidActivation (s paidSource paid : GameState) (p : PlayerId) (layer
       { queued with
         combat := combatAfterPayment queued p payment.isAttackReaction (playedOrActivated := true)
         activatedThisTurn := uses
+        tookActionThisTurn := if payment.isAction then insertUnique p queued.tookActionThisTurn
+          else queued.tookActionThisTurn
         activeEffects := if payment.isAction then effectsAfterPayingAction remaining p else remaining
         layerMeta := queued.layerMeta.insert layerId.n {
           info with activationPayment := none, activationCostCards := [], triggerEffect := resolvedEffect,
@@ -7383,7 +7389,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           { obj with controller := p, splitPlay := declaration })
         let fromHand := srcZone == .player p .hand
         let faceUpFromArsenal := fromArsenal && (s.obj? id).any (fun obj => !obj.faceDown)
-        let layerMeta := if discount = 0 && !canGate && !fromBanished && !fromGraveyard &&
+        let layerMeta := if discount = 0 && !canGate && !fromBanished && !fromGraveyard && !instantSpeed &&
             !faceUpFromArsenal && !fromHand then
             moved.layerMeta
           else moved.layerMeta.insert layerId.n {
@@ -7391,6 +7397,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
             fromBanished
             fromGraveyard
             fromHand
+            playedAsInstant := instantSpeed
             faceUpFromArsenal
             banishedResourceDiscount := if mustGate || useWaiver then 0 else discount
             waivesBaseResources := useWaiver
@@ -8800,6 +8807,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       weaponAttackHitsThisTurn := []
       attackActionHitsThisTurn := []
       nonAttackActionsThisTurn := []
+      tookActionThisTurn := []
       attackActionCardsPlayedThisTurn := []
       bloodDebtCardsPlayedThisTurn := []
       cardNamesPlayedThisTurn := []
