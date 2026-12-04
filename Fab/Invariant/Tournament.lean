@@ -774,7 +774,7 @@ private theorem payActivationSource_turn_tournament_result {s paid : GameState}
   obtain ⟨afterTurn, afterTournament, afterResult⟩ := payActivationSourceCosts_turn_tournament_result hs
   exact ⟨afterTurn.trans beforeTurn, afterTournament.trans beforeTournament, afterResult.trans beforeResult⟩
 
-set_option maxHeartbeats 3500000 in
+set_option maxHeartbeats 18000000 in
 private theorem finishPaidPlay_ttr (s : GameState) (p : PlayerId) (layerId : ObjId)
     (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame) (discarded : Option CardFace := none)
     (revealedHandCost : Bool := false) (discardEvents : List Event := [])
@@ -925,7 +925,7 @@ private theorem payActivationCards_ttr {s s' : GameState} {p : PlayerId}
         obtain ⟨hqt, hqtn, hqr⟩ := queueRuleEventTriggers_fields paid.1 paid.2 (before := some s)
         exact ⟨hqt.trans ht, hqtn.trans htn, hqr.trans hr⟩
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 16000000 in
 private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {layerId : ObjId}
     {payment : ActivationPayment} {rest : List Frame} {es : List Event}
     (h : finishPaidActivation s p layerId payment rest = some (s', es)) :
@@ -1341,7 +1341,7 @@ private theorem timeLimitBounded_of_output {deadline : Nat} {s : GameState}
   have hs : output.1 = s := congrArg Prod.fst (Option.some.inj h)
   exact hs ▸ bounded
 
-set_option maxHeartbeats 8500000 in
+set_option maxHeartbeats 45000000 in
 /-- **I14** (microStep preservation): every `microStep` preserves `TimeLimitBounded deadline`.
 In particular, `beginTurn` either terminates in `.draw .timeLimit` (when `k = 0`) or increments
 `turn` by 1 while decrementing `timeLimitTurnsLeft` by 1, preserving `turn + k ≤ deadline` (TRP 4). -/
