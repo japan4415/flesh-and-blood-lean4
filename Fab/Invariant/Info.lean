@@ -539,11 +539,13 @@ private theorem HiddenEquiv.heroTargetObject_eq {p : PlayerId} {s1 s2 : GameStat
     (h : HiddenEquiv p s1 s2) : s1.heroTargetObject? = s2.heroTargetObject? := by
   funext player
   have hhero := h.visibleZones (.player player .hero) rfl
+  have hheroZone : s1.heroZoneObjects player = s2.heroZoneObjects player := by
+    simp only [GameState.heroZoneObjects, hhero, h.combat, h.visibleZones .combatChain rfl]
   have heligible : s1.isHeroTarget player = s2.isHeroTarget player := by
     funext id
-    simp only [GameState.isHeroTarget, GameState.lifeOf, GameState.obj?, hhero, h.turnOrder,
+    simp only [GameState.isHeroTarget, GameState.lifeOf, GameState.obj?, hheroZone, h.turnOrder,
       h.heroLife, h.objects, h.copiableObjectFace_eq] <;> rfl
-  simp only [GameState.heroTargetObject?, hhero, heligible]
+  simp only [GameState.heroTargetObject?, hheroZone, heligible]
 
 private theorem activationArenaZone_visible {s : GameState} {p : PlayerId} {z : Zone}
     (hz : z ∈ activationArenaZones s) : z.isSecretTo p = false := by
@@ -772,7 +774,7 @@ private theorem HiddenEquiv.countMatchingEquippedCards_eq {p : PlayerId} {s1 s2 
   have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
   simp only [GameState.countMatchingEquippedCards, h.equippedCardIds_eq, hobj, h.copiableObjectFace_eq,
     h.withOwnedHeroClasses_eq, h.withModularSubtype_eq, h.withOwnedBasePropertyLoss_eq,
-    h.propertyStaticFace_eq, h.activeEffects]
+    h.propertyStaticFace_eq, h.activeEffects, h.heroTargetObject_eq]
 
 private theorem HiddenEquiv.installedStaticModifiers_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.installedStaticModifiers = s2.installedStaticModifiers := by
@@ -1197,7 +1199,7 @@ private theorem HiddenEquiv.equipmentItemOrWeaponChoices_eq {p : PlayerId} {s1 s
     equipmentItemOrWeaponChoices s1 = equipmentItemOrWeaponChoices s2 := by
   have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
   have hequip : s1.equippedCardIds = s2.equippedCardIds := funext h.equippedCardIds_eq
-  simp only [equipmentItemOrWeaponChoices, hobj, h.destructionCandidates_eq, hequip,
+  simp only [equipmentItemOrWeaponChoices, arenaEquipment, h.arenaContents_eq, hobj, h.destructionCandidates_eq, hequip,
     h.visibleZones .stack rfl, h.playerCount, h.characteristics_eq]
 
 private theorem HiddenEquiv.linkAllowsDefender_eq {p : PlayerId} {s1 s2 : GameState}
@@ -1833,11 +1835,12 @@ private theorem HiddenEquiv.defendCandidateIds_eq {p : PlayerId} {s1 s2 : GameSt
   have hface : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
   have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
   have hobjects : s1.obj? = s2.obj? := funext fun id => by simp [GameState.obj?, h.objects]
-  unfold defendCandidateIds equipZoneIds weaponSlotDefenders canDefendFromArsenal
+  unfold defendCandidateIds equipZoneIds weaponSlotDefenders heroEquipmentDefenders canDefendFromArsenal
     hasAmbushFromArsenal hasAmbush hasSelfArsenalDefense
   rw [h.visibleZones (.player p .hand) (by simp [Zone.isSecretTo]),
     h.visibleZones _ rfl, h.visibleZones _ rfl, h.visibleZones _ rfl, h.visibleZones _ rfl,
-    h.visibleZones (.player p .weapon) rfl, hface, h.activeEffects, hchars, hobjects, h.tokensControlledThisTurn,
+    h.visibleZones (.player p .weapon) rfl, h.visibleZones (.player p .hero) rfl,
+    hface, h.activeEffects, hchars, hobjects, h.tokensControlledThisTurn,
     h.visibleZones (.player p .arsenal) (by simp [Zone.isSecretTo])]
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canDefendWith s link p id`. -/
@@ -1870,12 +1873,12 @@ private theorem HiddenEquiv.defendingOptions_eq {p : PlayerId} {s1 s2 : GameStat
     simp only [isControlledEquipment, GameState.obj?, h.objects, h.characteristics_eq id]
   have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
   have hobjects : s1.obj? = s2.obj? := funext fun id => by simp [GameState.obj?, h.objects]
-  have hslots : equipZoneIds s1 p ++ weaponSlotDefenders s1 p =
-      equipZoneIds s2 p ++ weaponSlotDefenders s2 p := by
-    unfold equipZoneIds weaponSlotDefenders
+  have hslots : equipZoneIds s1 p ++ weaponSlotDefenders s1 p ++ heroEquipmentDefenders s1 p =
+      equipZoneIds s2 p ++ weaponSlotDefenders s2 p ++ heroEquipmentDefenders s2 p := by
+    unfold equipZoneIds weaponSlotDefenders heroEquipmentDefenders
     rw [h.visibleZones (.player p .head) rfl, h.visibleZones (.player p .chest) rfl,
       h.visibleZones (.player p .arms) rfl, h.visibleZones (.player p .legs) rfl,
-      h.visibleZones (.player p .weapon) rfl, hchars, hobjects]
+      h.visibleZones (.player p .weapon) rfl, h.visibleZones (.player p .hero) rfl, hchars, hobjects]
   have hpreview (link : ChainLink) (id : ObjId) :
       previewDefender s1 link p id = previewDefender s2 link p id := by
     simp only [previewDefender, h.visibleZones (.player p .hand) (by simp [Zone.isSecretTo]), hface]

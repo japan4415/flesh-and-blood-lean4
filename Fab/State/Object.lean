@@ -86,6 +86,8 @@ structure Object where
   extraCounters : List (String × Nat) := []
   /-- Current life total for living objects such as Heroes and Allies (CR 2.5). -/
   life : Option Int := none
+  /-- The fixed base life of a demi-hero that became a player's hero (CR 8.1.11b). -/
+  demiHeroBaseLife : Option Int := none
   /-- Non-physical sub-cards carried by this permanent, in attachment order (CR 3.0.14). -/
   tokenMaterials : List CardId := []
   /-- Public top-card that contains this physical sub-card, if any (CR 3.0.14). -/
@@ -107,6 +109,7 @@ def Object.resetOnZoneChange (o : Object) (ts : Timestamp) (faceDown : Bool := f
     minusDefenseCounters := 0
     plusPowerCounters := 0
     extraCounters := []
+    demiHeroBaseLife := none
     tokenMaterials := []
     subCardOf := none
     timestamp := ts }

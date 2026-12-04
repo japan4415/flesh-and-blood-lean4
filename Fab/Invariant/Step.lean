@@ -188,7 +188,7 @@ theorem mem_playCardCandidateIds_of_canPlayCard {s : GameState} {p : PlayerId} {
       | none => simp [htop] at hd
       | some play =>
         have equal : play.1 = id := by simpa [htop] using hd.2
-        simp [htop, equal]
+        simp [equal]
   · cases h
 
 /-- Helper: `canPitchCard` implies `id` is in `p`'s hand. -/
@@ -512,7 +512,7 @@ private theorem payActivationSource_preserves {s paid : GameState}
   have before := payActivationTaps_preserves payment.tapTargets hwf hok hrb ht
   exact before.trans (payActivationSourceCosts_preserves before.wf before.ownerOk before.rollbackOk hs)
 
-set_option maxHeartbeats 3500000 in
+set_option maxHeartbeats 12000000 in
 private theorem finishPaidPlay_preserves_board {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame)
     (discarded : Option CardFace := none) (revealedHandCost : Bool := false) (discardEvents : List Event := [])
@@ -1944,7 +1944,7 @@ private theorem runEffectWithTriggers_preserves {s : GameState}
     hClear.rollbackOk (ruleTriggerEventsForEffect s.phase events) (resolvingActionOrActivation s rest) (before := some s)
     (source := some (ctrl, src)) (drawFromActionCard := actionDraw))
 
-set_option maxHeartbeats 20000000 in
+set_option maxHeartbeats 55000000 in
 /-- One `microStep` preserves `WF`, `OwnerOk`, `RollbackOk`, `physIds`, and `config` (L2 + L4). -/
 theorem microStep_preserves {s s' : GameState} {es : List Event}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
@@ -3299,13 +3299,14 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
               apply moveObj_isSome hwf (Zone.valid_player hq k) hmem
               intro o _
               exact ⟨Zone.valid_combatChain s.playerCount, by intro heq; cases heq⟩
-            rcases hcand with ((hh | (((hhe | hch) | har) | hle)) | hoff) | hars
+            rcases hcand with (((hh | (((hhe | hch) | har) | hle)) | hoff) | hhero) | hars
             · exact aux .hand hh
             · exact aux .head hhe
             · exact aux .chest hch
             · exact aux .arms har
             · exact aux .legs hle
             · exact aux .weapon ((List.mem_filter.mp hoff).1)
+            · exact aux .hero ((List.mem_filter.mp hhero).1)
             · exact aux .arsenal (List.mem_filter.mp hars).1
           obtain ⟨srcZ, hloc, hm⟩ := hloc_and_move
           rw [hloc]

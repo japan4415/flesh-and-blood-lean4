@@ -106,7 +106,7 @@ def loadoutCanFinish (s : GameState) (p : PlayerId) : Bool :=
 
 /-- Effective hero intellect of player `p`, defaulting to 4 if absent (CR 2.4, 4.1.6). -/
 def GameState.intellectOf (s : GameState) (p : PlayerId) : Nat :=
-  let hero := (s.zone (.player p .hero)).head?.bind s.characteristics
+  let hero := (s.heroZoneObjects p).head?.bind s.characteristics
   clampNonNeg ((hero.bind (·.intellect)).getD 4)
 
 /-- How many cards player `p` needs to draw to refill up to their hero's Intellect
@@ -7938,7 +7938,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         match s.locate id, moveObj s id .combatChain .top false with
         | some srcZ, some (s1, id') =>
           let equippedAt := match srcZ with
-            | .player _ zone => if ZoneKind.equipmentSlots.contains zone then some srcZ else none
+            | .player _ zone => if ZoneKind.equipmentSlots.contains zone || zone == .hero then some srcZ else none
             | _ => none
           let cc' := s1.combat.map fun cc => cc.updateActiveLink fun l =>
             l.addDefender id' fromHand isAction equippedAt

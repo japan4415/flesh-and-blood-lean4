@@ -1150,9 +1150,21 @@ def EVO_001 : CardDef := { dashDeckHero EVO_001_meta with status := .full }
 /-- Dash, Database, the young hero. -/
 def EVO_002 : CardDef := { dashDeckHero EVO_002_meta with status := .full }
 
+/-- Singularity forms Teklovossen, the Mechropotent, from all six required materials. -/
+def EVO_010_R : CardDef :=
+  let front := WTR.draftCard EVO_010_R_meta [] (some { body := .prim (.equipmentOperation .formMechropotent) })
+  let reward : Effect := .prim (.discardChoice .defendingHero .any (.const 1))
+  let abilities : List Ability := [
+    .activated .action false { actionPoints := 1, resources := 3 } [{ cost := .banishCardsFromSoul 2 }] none false
+      { body := .prim (.arenaAttack .evo) },
+    .triggered .onAttackHero false none none { body := reward },
+    .static_ none (.allMatching .controller mechanologistAttackActions) (.grantKeyword .goAgain),
+    .static_ none .self_ (.countsAsEquippedEvos 4) ]
+  { front with back := front.back.map (fun face => { face with abilities }), status := .full }
+
 /-- Behavior overrides for the generated EVO metadata. -/
 def overrides : List CardDef := [
-  EVO_001, EVO_002, EVO_007, EVO_008, EVO_011,
+  EVO_001, EVO_002, EVO_007, EVO_008, EVO_010_R, EVO_011,
   EVO_026_B, EVO_027_B, EVO_028_B, EVO_029_B,
   EVO_030_R, EVO_031_R, EVO_032_R, EVO_033_R,
   EVO_245_R,

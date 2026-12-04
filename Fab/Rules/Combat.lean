@@ -899,6 +899,12 @@ def weaponSlotDefenders (s : GameState) (p : PlayerId) : List ObjId :=
     (s.obj? id).any (!·.faceDown) &&
       (s.characteristics id).any (fun chars => chars.types.contains .equipment && chars.controller == p)
 
+/-- A demi-hero with the Equipment type can defend without being equipped (CR 7.3.2a). -/
+def heroEquipmentDefenders (s : GameState) (p : PlayerId) : List ObjId :=
+  (s.zone (.player p .hero)).filter fun id =>
+    (s.obj? id).any (fun object => !object.faceDown && object.demiHeroBaseLife.isSome) &&
+      (s.characteristics id).any (fun chars => chars.types.contains .equipment && chars.controller == p)
+
 /-- Whether an active permission allows this player to defend from their arsenal (CR 7.3.2). -/
 def canDefendFromArsenal (s : GameState) (p : PlayerId) : Bool :=
   s.activeEffects.any fun effect =>
@@ -924,7 +930,7 @@ def hasSelfArsenalDefense (s : GameState) (id : ObjId) : Bool :=
 
 /-- Candidate defenders from the hand, equipment slots, and permitted arsenal cards (CR 7.3.2). -/
 def defendCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
-  (s.zone (.player p .hand) ++ equipZoneIds s p ++ weaponSlotDefenders s p) ++
+  (s.zone (.player p .hand) ++ equipZoneIds s p ++ weaponSlotDefenders s p ++ heroEquipmentDefenders s p) ++
     ((s.zone (.player p .arsenal)).filter fun id =>
       canDefendFromArsenal s p || hasAmbushFromArsenal s p id || hasSelfArsenalDefense s id)
 
@@ -1126,7 +1132,8 @@ def defendingOptionsForLink (s : GameState) (link : ChainLink) (p : PlayerId) :
       outstandingExactEquipmentDefense s link p⟩
   if need.total = 0 then (legal, true)
   else
-    let equipment := ((equipZoneIds s p ++ weaponSlotDefenders s p).filter (isControlledEquipment s p)).eraseDups
+    let equipment := (equipZoneIds s p ++ weaponSlotDefenders s p ++ heroEquipmentDefenders s p)
+    let equipment := (equipment.filter (isControlledEquipment s p)).eraseDups
     let scored := legal.map fun id =>
       let remaining := if equipment.contains id then need.consume id (hasDefenseCounter s id) else need
       (id, need.total - remaining.total +
@@ -1367,7 +1374,7 @@ def applyEquipmentWear (s : GameState) (id : ObjId) : GameState × List Event :=
       | some .chest => .player o.owner .chest
       | some .arms => .player o.owner .arms
       | some .legs => .player o.owner .legs
-      | none => .player o.owner .weapon
+      | none => if o.demiHeroBaseLife.isSome then .player o.controller .hero else .player o.owner .weapon
     if kws.contains .bladeBreak then
       let graveyard := Zone.player o.owner .graveyard
       match moveRuleObj s id graveyard .top false with
@@ -1579,12 +1586,13 @@ theorem applyEquipmentWear_meta (s : GameState) (id : ObjId) :
               | none => exact ⟨rfl, rfl⟩
               | some res => exact moveObj_config_rollback hm
 
-/-- The Arena permanent zone to which a non-equipped attack source returns (CR 7.7.5). -/
+/-- The Arena zone to which a non-equipped attack source returns (CR 7.7.5). -/
 def returningAttackPermanent (s : GameState) (source : ObjId) : Option Zone :=
   s.combat.bind fun chain => chain.links.findSome? fun link =>
     if link.attackSource == some source then
       match link.attackSourceOrigin with
       | some (.player player .permanent) => some (.player player .permanent)
+      | some (.player player .hero) => some (.player player .hero)
       | _ => none
     else none
 
@@ -1609,7 +1617,7 @@ def closeChainObj (s : GameState) (id : ObjId) : GameState × List Event :=
             match moveRuleObj s id (.player o.owner .weapon) .top false with
             | some (s1, id') => (s1, [.moved id id' .combatChain (.player o.owner .weapon)])
             | none => (s, [])
-          else if c.isEquipment then
+          else if c.isEquipment || o.demiHeroBaseLife.isSome then
             applyEquipmentWear s id
           else
             match moveRuleObj s id (.player o.owner .graveyard) .top false with
@@ -1631,7 +1639,7 @@ def closeChainList (s : GameState) : List ObjId → GameState × List Event
 /-- Settle defending equipment before clearing the attacks that can modify its defense (CR 7.7). -/
 def combatCloseOrder (s : GameState) : List ObjId :=
   let (equipment, others) := (s.zone .combatChain).partition fun id =>
-    (s.cardDefOf? id).any CardDef.isEquipment
+    (s.cardDefOf? id).any CardDef.isEquipment || (s.obj? id).any (·.demiHeroBaseLife.isSome)
   equipment ++ others
 
 /-- Snapshot link power before equipment starts leaving the combat chain. -/
@@ -1904,6 +1912,8 @@ def attackSourceEntryZone (s : GameState) (attacker : PlayerId) (source : ObjId)
     match zone with
     | .player _ .weapon | .player _ .permanent =>
       (s.characteristics source).any (fun chars => chars.controller == attacker)
+    | .player _ .hero =>
+      (s.obj? source).any (fun obj => obj.demiHeroBaseLife.isSome && obj.controller == attacker)
     | _ => false
 
 /-- Move an attack source from its arena zone to the combat chain (CR 7.2.2b). -/

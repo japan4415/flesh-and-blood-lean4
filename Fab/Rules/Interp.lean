@@ -861,7 +861,7 @@ def livingPermanent? (s : GameState) (target : ObjId) : Option (PlayerId × Int)
     | _ =>
       let chars ← s.characteristics target
       let life ← obj.life.or chars.life
-      if !obj.faceDown && life > 0 then some (chars.controller, life) else none
+      if !obj.faceDown && !chars.types.contains .hero && life > 0 then some (chars.controller, life) else none
 
 /-- Replacements that add an extra Sharpen to this player's current Sharpen event. -/
 def extraSharpenMatches (ctrl : PlayerId) (subtypes : List Subtype) (effect : ContinuousEffect) : Bool :=
@@ -2112,7 +2112,7 @@ def addEquipmentRestriction (s : GameState) (controller : PlayerId) (source targ
 
 /-- Public equipment, items, and weapons in the arena or on the stack (CR 1.8.5a). -/
 def equipmentItemOrWeaponChoices (s : GameState) : List ObjId :=
-  let equipped := (allPlayers s.playerCount).flatMap s.equippedCardIds
+  let equipped := (allPlayers s.playerCount).flatMap s.equippedCardIds ++ arenaEquipment s
   let items := destructionCandidates s { subtypes := [.item] }
   (equipped ++ items ++ s.zone .stack).eraseDups.filter fun id =>
     (s.obj? id).any (fun object => !object.faceDown && object.kind.cardId?.isSome) &&
@@ -4126,6 +4126,100 @@ def evoBreakerReward : EvoBreakerReward → Effect
   | .attackPower attack =>
     (attack.map fun id => Effect.grant (.paidAttack id) (.addPower (.const 2)) .thisChainLink).getD .nop
   | .quicken => .prim (.createToken .controller ⟨"WTR_225"⟩ 1)
+
+/-- The current hero, a controlled equipped weapon, and four controlled equipped Evos. -/
+def singularityMaterials? (s : GameState) (player : PlayerId) (weapon : ObjId) : Option (List ObjId) := do
+  let hero ← s.heroTargetObject? player
+  let evos := (s.equippedCardIds player).filter fun id =>
+    (s.obj? id).any (!·.faceDown) && (s.characteristics id).any fun chars =>
+      chars.controller == player && chars.subtypes.contains .evo
+  let materials := [hero, weapon] ++ evos
+  if evos.length == 4 && (controlledWeapons s player).contains weapon && decide materials.Nodup
+    then some materials else none
+
+/-- The physical cards underneath the objects transformed along with them. -/
+def singularitySubcards (s : GameState) (materials : List ObjId) : List ObjId :=
+  (physicalSubcards s).filter fun id =>
+    (s.obj? id).any (fun object => object.subCardOf.any materials.contains)
+
+/-- Represent already-existing token materials in the new hero's soul after transformation. -/
+def putSoulTokenMaterials (player : PlayerId) : List CardId → GameState → GameState
+  | [], s => s
+  | token :: rest, s => putSoulTokenMaterials player rest (createTokens s player token 1 (zone := .soul))
+
+/-- Turn the back face into the new hero at the life total carried over from the old hero. -/
+def installDemiHero (player : PlayerId) (startingLife : Int) (object : Object) : Object :=
+  { object with faceState := .back, controller := player, life := none, demiHeroBaseLife := some startingLife }
+
+/-- Resolve the transformation as one rule event, moving all of its material into the soul. -/
+def formMechropotent (s : GameState) (player : PlayerId) (source weapon : ObjId) :
+    Option (GameState × List Event) :=
+  match singularityMaterials? s player weapon with
+  | none => none
+  | some materials =>
+    let hero := Zone.player player .hero
+    let soul := Zone.player player .soul
+    let physical := materials ++ singularitySubcards s materials
+    let tokens := materials.flatMap fun id => ((s.obj? id).map (·.tokenMaterials)).getD []
+    let collected := moveManyObjs s physical soul .top false
+    if collected.2.countP (fun | .moved _ _ _ destination => destination == soul | _ => false) != physical.length then none else
+    match moveObj collected.1 source hero .top false with
+    | none => none
+    | some (entered, id) =>
+      let installed := updateSingleObject entered id (installDemiHero player (s.lifeOf player))
+      let finished := putSoulTokenMaterials player tokens installed
+      let transformed := materials.map (Event.transformedCard · id)
+      some ({ finished with replacedHeroes := insertUnique player finished.replacedHeroes },
+        .moved source id .stack hero :: collected.2 ++ transformed)
+
+private theorem putSoulTokenMaterials_inv (player : PlayerId) (tokens : List CardId)
+    {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) :
+    let after := putSoulTokenMaterials player tokens s
+    after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧
+      after.config = s.config ∧ after.playRollback = s.playRollback := by
+  induction tokens generalizing s with
+  | nil => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | cons token tokens ih =>
+    obtain ⟨hw, ho, hp, hc, hr⟩ :=
+      ih (createTokens_wf player token 1 hwf (zone := .soul))
+        (createTokens_ownerOk player token 1 hwf hok (zone := .soul))
+    have fields := createTokens_meta player token 1 s (zone := .soul)
+    exact ⟨hw, ho, hp.trans (createTokens_physIds player token 1 hwf (zone := .soul)),
+      hc.trans fields.1, hr.trans fields.2⟩
+
+private theorem formMechropotent_inv {s after : GameState} {player : PlayerId} {source weapon : ObjId}
+    {events : List Event} (hwf : s.WF) (hok : s.OwnerOk)
+    (h : formMechropotent s player source weapon = some (after, events)) :
+    after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧
+      after.config = s.config ∧ after.playRollback = s.playRollback := by
+  unfold formMechropotent at h
+  split at h
+  · cases h
+  · rename_i materials _
+    dsimp only at h
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · rename_i entered host move
+        have state := congrArg Prod.fst (Option.some.inj h)
+        dsimp only at state
+        subst after
+        let physical := materials ++ singularitySubcards s materials
+        obtain ⟨hwg, hog, hpg, hcg, hrg⟩ :=
+          moveManyObjs_inv (.player player .soul) .top false physical hwf hok
+        let install := installDemiHero player (s.lifeOf player)
+        have fields := moveObj_config_rollback move
+        have props := updateSingleObject_meta entered host install
+        have identity := updateSingleObject_physIds entered host (f := install) (fun _ => rfl)
+        have hw := moveObj_wf hwg move
+        have ho := moveObj_ownerOk hwg hog move
+        let tokens := materials.flatMap fun id => ((s.obj? id).map (·.tokenMaterials)).getD []
+        obtain ⟨hwt, hot, hpt, hct, hrt⟩ := putSoulTokenMaterials_inv player tokens
+          (updateSingleObject_wf hw host install) (updateSingleObject_ownerOk ho host (f := install) (fun _ => rfl))
+        exact ⟨GameState.WF.congr hwt rfl rfl rfl rfl, GameState.OwnerOk.congr hot rfl rfl,
+          hpt.trans ((List.Perm.of_eq identity).trans ((moveObj_physIds hwg move).trans hpg)),
+          hct.trans (props.1.trans (fields.1.trans hcg)), hrt.trans (props.2.trans (fields.2.trans hrg))⟩
 
 /-- Transform the selected material into a token, retaining it underneath the new permanent. -/
 def performTokenTransformation (s : GameState) (player : PlayerId) (id : ObjId)
@@ -6315,9 +6409,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s, [], next)
   | .equipmentOperation (.putSourceUnderEvo (some id)) =>
     if s.locate src != some .stack || !(controlledEvoPermanents s ctrl).contains id then (s, [], []) else
-    match attachTransformationMaterial s src id with
-    | none => (s, [], [])
-    | some (attached, events) => (attached, events, [])
+    if (s.obj? id).any (·.demiHeroBaseLife.isSome) then
+      (s, [], [Frame.run ctrl src false env [.prim (.moveCard .self_ .soul .top false)]])
+    else
+      match attachTransformationMaterial s src id with
+      | none => (s, [], [])
+      | some (attached, events) => (attached, events, [])
   | .equipmentOperation (.chooseEvoBreakerMaterials slot selected) =>
     if (eligibleEvoBase? s ctrl slot).isNone then (s, [], []) else
     let candidates := (evoBreakerDrivers s ctrl src).filter (!selected.contains ·)
@@ -6364,6 +6461,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let cards := (s.faceUpGraveyardContents ctrl).filter (matchesPublicCombatCard s filter ·)
     let options := cards.map fun id => Effect.prim (.moveCard (.declared id) .deck (.index preceding) true)
     (s, [], if options.isEmpty then [] else [.chooseModal ctrl src false env (.nop :: options)])
+  | .equipmentOperation (.formMechropotent none) =>
+    let choices := (controlledWeapons s ctrl).filter fun id => (singularityMaterials? s ctrl id).isSome
+    let options := choices.map fun weapon => Effect.prim (.equipmentOperation (.formMechropotent (some weapon)))
+    let next := match options with
+      | [] => []
+      | [one] => [.run ctrl src false env [one]]
+      | _ => [.chooseModal ctrl src false env options]
+    (s, [], next)
+  | .equipmentOperation (.formMechropotent (some weapon)) =>
+    match formMechropotent s ctrl src weapon with
+    | none => (s, [], [])
+    | some (after, events) => (after, events, [])
   | .equipmentOperation (.clearCountersByEquippedCount player equipped targets kind) =>
     let owner := evalPlayerRef s ctrl player
     let candidates := (equipmentItemOrWeaponChoices s).filter fun id =>
@@ -9435,6 +9544,16 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | drawWithMatchingSubcards _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | recoverCardAtDepth _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | formMechropotent weapon =>
+      cases weapon with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some picked =>
+        unfold execPrim
+        dsimp only
+        split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · rename_i after events transformed
+          exact formMechropotent_inv hwf hok transformed
     | attachBoostBanishedCard card =>
       cases card with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -9506,8 +9625,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         · split
           · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-          · rename_i after events attached
-            exact attachTransformationMaterial_inv hwf hok attached
+          · split
+            · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+            · rename_i after events attached
+              exact attachTransformationMaterial_inv hwf hok attached
     | createFrostbiteAt placement selected =>
       exact fillExposedFrostbiteZones_inv ctrl _ hwf hok
     | takeEquippedEquipment player selected =>
@@ -10593,6 +10714,43 @@ private theorem updateTransformationObject_ttr (s : GameState) (id : ObjId) (f :
   unfold updateSingleObject
   cases s.objects[id.n]? <;> exact ⟨rfl, rfl, rfl⟩
 
+private theorem putSoulTokenMaterials_ttr (player : PlayerId) (tokens : List CardId) (s : GameState) :
+    let after := putSoulTokenMaterials player tokens s
+    after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result := by
+  induction tokens generalizing s with
+  | nil => exact ⟨rfl, rfl, rfl⟩
+  | cons token tokens ih =>
+    have before := createTokens_ttr player token 1 s (zone := .soul)
+    obtain ⟨ht, hm, hr⟩ := ih (createTokens s player token 1 (zone := .soul))
+    exact ⟨ht.trans before.1, hm.trans before.2.1, hr.trans before.2.2⟩
+
+private theorem formMechropotent_ttr {s after : GameState} {player : PlayerId} {source weapon : ObjId}
+    {events : List Event} (h : formMechropotent s player source weapon = some (after, events)) :
+    after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result := by
+  unfold formMechropotent at h
+  split at h
+  · cases h
+  · rename_i materials _
+    dsimp only at h
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · rename_i entered host move
+        have state := congrArg Prod.fst (Option.some.inj h)
+        dsimp only at state
+        subst after
+        let physical := materials ++ singularitySubcards s materials
+        have gathered := moveManyObjs_ttr (.player player .soul) .top false physical s
+        have moved := moveObj_ttr_core move
+        let install := installDemiHero player (s.lifeOf player)
+        have installed := updateTransformationObject_ttr entered host install
+        let tokens := materials.flatMap fun id => ((s.obj? id).map (·.tokenMaterials)).getD []
+        have placed := putSoulTokenMaterials_ttr player tokens (updateSingleObject entered host install)
+        exact ⟨placed.1.trans (installed.1.trans (moved.1.trans gathered.1)),
+          placed.2.1.trans (installed.2.1.trans (moved.2.1.trans gathered.2.1)),
+          placed.2.2.trans (installed.2.2.trans (moved.2.2.trans gathered.2.2))⟩
+
 private theorem attachTransformationMaterial_ttr {s s' : GameState} {material host : ObjId}
     {events : List Event}
     (h : attachTransformationMaterial s material host = some (s', events)) :
@@ -10972,6 +11130,17 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | increaseEvoDefense => exact ⟨rfl, rfl, id⟩
     | drawWithMatchingSubcards _ _ => exact ⟨rfl, rfl, id⟩
     | recoverCardAtDepth _ _ => exact ⟨rfl, rfl, id⟩
+    | formMechropotent weapon =>
+      cases weapon with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some picked =>
+        unfold execPrim
+        dsimp only
+        split
+        · exact ⟨rfl, rfl, id⟩
+        · rename_i after events transformed
+          have fields := formMechropotent_ttr transformed
+          exact ⟨fields.1, fields.2.1, fun hr => fields.2.2 ▸ hr⟩
     | attachBoostBanishedCard card =>
       cases card with
       | none => exact ⟨rfl, rfl, id⟩
@@ -11040,9 +11209,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         · exact ⟨rfl, rfl, fun h => h⟩
         · split
           · exact ⟨rfl, rfl, fun h => h⟩
-          · rename_i after events attached
-            have fields := attachTransformationMaterial_ttr attached
-            exact ⟨fields.1, fields.2.1, fun hr => fields.2.2 ▸ hr⟩
+          · split
+            · exact ⟨rfl, rfl, fun h => h⟩
+            · rename_i after events attached
+              have fields := attachTransformationMaterial_ttr attached
+              exact ⟨fields.1, fields.2.1, fun hr => fields.2.2 ▸ hr⟩
     | createFrostbiteAt placement selected =>
       let choices := exposedFrostbiteChoices s ctrl placement
       have fields := fillExposedFrostbiteZones_ttr ctrl s (selectedExposedFrostbiteZones choices placement selected)

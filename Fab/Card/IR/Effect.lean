@@ -1299,6 +1299,8 @@ inductive EquipmentOperation where
   | drawWithMatchingSubcards (filter : CardFilter) (minimum : Nat)
   /-- Optionally put a matching graveyard card below the indicated number of deck cards. -/
   | recoverCardAtDepth (filter : CardFilter) (preceding : Nat)
+  /-- Resolve Singularity by transforming a hero, a weapon, and four equipped Evos. -/
+  | formMechropotent (weapon : Option ObjId := none)
   /-- Remove all of the designated counters from up to one opposing object per matching equipped card. -/
   | clearCountersByEquippedCount (player : PlayerRef) (equipped targets : CardFilter) (kind : CounterKind)
   /-- Create Frostbite in exposed armor zones, under the control of their respective heroes. -/
@@ -2569,6 +2571,8 @@ inductive ContinuousMod where
   | lookAtOwnDeckTop
   /-- Once per turn, play a matching top card of the deck as an instant with a resource surcharge. -/
   | playDeckTopAsInstant (filter : CardFilter) (resourceSurcharge : Nat)
+  /-- Include this hero in the number of equipped Evos without making it equipped. -/
+  | countsAsEquippedEvos (amount : Nat)
   /-- Modify this card's play cost per face-up permanent of the given card ID that its player controls. -/
   | modifyPlayCostPerPermanent (card : CardId) (delta : Int)
   /-- Adjust the resource cost per matching controlled permanent (CR 5.1.7). -/
