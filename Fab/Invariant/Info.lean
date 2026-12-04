@@ -1329,6 +1329,13 @@ private theorem HiddenEquiv.opposingAnnouncementsProhibited_eq {p : PlayerId} {s
   simp only [opposingAnnouncementsProhibited, h.active, h.arenaContents_eq, GameState.obj?,
     h.objects, h.characteristics_eq, hfaces]
 
+/-- Instant timing granted by face-up arena objects is public. -/
+private theorem HiddenEquiv.arenaAllowsInstantPlay_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (card : CardFace) :
+    arenaAllowsInstantPlay s1 p card = arenaAllowsInstantPlay s2 p card := by
+  have faces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
+  simp only [arenaAllowsInstantPlay, h.arenaContents_eq, GameState.obj?, h.objects, h.characteristics_eq, faces]
+
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canPlayCard s p id`. -/
 private theorem HiddenEquiv.wateryGravePlayCandidates_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (player : PlayerId) :
@@ -1511,7 +1518,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     h.controlledChainLinkCount_eq, h.controlsNamedArenaObject_eq, h.canTakeAction_eq, h.activeEffects]
   simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower, h.prohibitsAttacksAtPower_eq p,
     h.prohibitsActionCategory_eq p, hkindLimit,
-    hpermanentCount, harsenalTiming, h.combatResponseRestricted,
+    hpermanentCount, harsenalTiming, h.arenaAllowsInstantPlay_eq, h.combatResponseRestricted,
     GameState.hasDealtArcaneDamage, h.arcaneDamageThisTurn, GameState.hasFusedThisTurn, h.fusedTalentsThisTurn,
     h.cardsEnteredSoulThisTurn, h.colorsEnteredSoulThisTurn, h.lifeLostThisTurn, h.controlledRunechants_eq,
     GameState.tookDamage, h.heroDamageThisTurn, h.combatDamageDealersThisTurn,
