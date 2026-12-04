@@ -1021,8 +1021,14 @@ def EVO_100_B : CardDef :=
     (some { extraCosts := [{ cost := .banishVariableFromGraveyard item }], body := .nop })
     with status := .full }
 
+/-- System Reset banishes the chosen items and returns the physical cards in a separate order. -/
+def EVO_145_Y : CardDef :=
+  { WTR.draftCard EVO_145_Y_meta [] (some { body := .prim (.banishedCardEffect (.resetItems)) })
+    with status := .full }
+
 /-- Behavior overrides for the generated EVO metadata. -/
 def overrides : List CardDef := [
+  EVO_145_Y,
   EVO_057_R, EVO_058_Y, EVO_059_B, EVO_100_B,
   EVO_003,
   EVO_235,

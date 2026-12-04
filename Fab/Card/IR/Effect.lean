@@ -1143,8 +1143,20 @@ inductive BanishedCardBonus where
   | goAgain
 deriving DecidableEq, Repr
 
+/-- Progress through choosing, banishing, and returning the items of a single effect. -/
+inductive ItemResetStage where
+  /-- Choose the eligible items in their banishment order. -/
+  | select (selected : List ObjId := [])
+  /-- Move the completed selection to the banished zones. -/
+  | banish (selected : List ObjId)
+  /-- Choose the independent return order for the physical cards. -/
+  | returnCards (remaining : List ObjId)
+deriving DecidableEq, Repr
+
 /-- Instructions that banish cards or modify cards already in banishment. -/
 inductive BanishedCardEffect where
+  /-- Banish the declared X cost-0 or cost-1 controlled Mechanologist items and return the cards. -/
+  | resetItems (stage : ItemResetStage := .select)
   /-- Banish a declared opposing Aura until the source leaves the arena. -/
   | untilAuraLeaves (target : ObjRef) (maximumCost : Nat)
   /-- Randomly banish one current defender from each link of the open chain. -/
