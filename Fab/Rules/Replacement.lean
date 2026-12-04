@@ -3,6 +3,7 @@ module
 public import Fab.Core.Property
 public import Fab.Core.Ids
 public import Fab.State.Zone
+public import Fab.State.Combat
 public import Fab.Core.Keyword
 public import Fab.Card.IR.Filter
 
@@ -85,6 +86,8 @@ inductive ReplacementAction where
   | fixedPreventAll
   /-- Redirect this event to another hero and prevent part of the redirected damage. -/
   | redirectDamageToHero (hero : PlayerId) (prevent : Nat)
+  /-- Prevent damage from an exact Ally for the turn. Positive prevention banishes a Shadow Ally. -/
+  | preventAllFromAlly (ally : ObjId)
   /-- Fixed prevention with an application limit for the source's current turn. -/
   | firstDamagePrevent (amt : Nat)
   /-- Mandatory prevention of an exact amount of damage. -/
@@ -129,6 +132,8 @@ structure ReplacementEffect where
   wardPitchCount : Option (CardFilter × Nat) := none
   /-- One token for the controller of the effect after its first positive prevention. -/
   rewardToken : Option (PlayerId × CardId) := none
+  /-- The fixed counter payment, when one counter can prevent multiple points of damage. -/
+  counterPayment : Option Nat := none
 deriving DecidableEq, Repr
 
 /-- Whether `e` is mandatory; Ward is always mandatory even if `optional` were set (CR 8.3.21). -/
@@ -147,6 +152,18 @@ structure PreparedLivingDamage where
   amount : Nat
   /-- Counter to remove from the target if it spent a shield. -/
   shield : Option CounterKind := none
+  /-- Prevention effects that may banish the damage source before life changes. -/
+  allySourcePreventions : List (PlayerId × ObjId) := []
+deriving DecidableEq, Repr
+
+/-- Per-target damage for one multi-target combat attack pending one shared GSP (CR 7.5.2c). -/
+structure CombatDamageSequence where
+  /-- Targets and damage packets still to be processed, in combat order. -/
+  remaining : List (AttackTarget × Nat)
+  /-- Damage already applied, in the order it was dealt. -/
+  dealt : List (AttackTarget × Nat) := []
+  /-- Whether the damage from this attack can be prevented. -/
+  preventable : Bool := true
 deriving DecidableEq, Repr
 
 /-- Damage to multiple living recipients whose life totals change together (CR 4.5.4a). -/
@@ -163,8 +180,12 @@ structure DamageBatch where
   livingRemaining : List (ObjId × Nat) := []
   /-- Living targets prepared before the hero's replacement choices. -/
   livingSettled : List PreparedLivingDamage := []
+  /-- All living targets precede hero targets when an Ally was selected to go first. -/
+  livingFirst : Bool := false
   /-- Damage kind shared by the hero and permanent recipients. -/
   kind : DamageKind := .arcane
+  /-- Continue the remaining targets of the same attack if this is a combat damage packet. -/
+  combatSequence : Option CombatDamageSequence := none
 deriving DecidableEq, Repr
 
 /-- State threaded through the 4-stage replacement pipeline (CR 6.4-6.5). -/
@@ -193,6 +214,8 @@ structure ReplacementState where
   destroyedSources : List ObjId := []
   /-- Sources banished in exchange for prevention before the damage is dealt. -/
   banishedSources : List ObjId := []
+  /-- The exact Ally sources from which these players prevented positive damage. -/
+  allySourcePreventions : List (PlayerId × ObjId) := []
   /-- Sources whose first-damage prevention has applied to this event. -/
   firstDamagePreventions : List ObjId := []
   /-- Equipment marked for destruction at the end phase after paying a prevention cost. -/
@@ -217,6 +240,8 @@ structure ReplacementState where
   positiveDamageProposed : Bool := false
   /-- Deferred life changes when this is part of simultaneous damage. -/
   batch : Option DamageBatch := none
+  /-- The public non-hero card taking damage, when the affected player is its controller. -/
+  livingTarget : Option ObjId := none
 deriving DecidableEq, Repr
 
 /-- A source already paid as part of this damage event cannot pay again. -/
@@ -269,6 +294,8 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
     e.controller == target && decide (0 < dmg)
   | .redirectDamageToHero hero _, .damage target _ dmg _ =>
     e.controller == target && hero != target && decide (0 < dmg)
+  | .preventAllFromAlly _, .damage _ _ dmg _ =>
+    st.damagePreventable && decide (0 < dmg)
   | .exactPrevent (amount + 1), .damage target _ dmg _ =>
     e.controller == target && dmg == amount + 1 && st.preventionSourceAvailable e.source
   | .boundedPrevent maximum, .damage target _ dmg _ =>
@@ -388,12 +415,18 @@ def performOneReplacement (st : ReplacementState) (e : ReplacementEffect) : Repl
   | .exactPrevent _, .damage target kind dmg tag | .boundedPrevent _, .damage target kind dmg tag =>
     let (adjusted, maximum) := stUsed.reducePrevention dmg
     { adjusted with event := .damage target kind (remaining dmg maximum) tag }
+  | .preventAllFromAlly ally, .damage target kind dmg tag =>
+    let (adjusted, maximum) := stUsed.reducePrevention dmg
+    { adjusted with
+      event := .damage target kind (remaining dmg maximum) tag
+      allySourcePreventions := if st.damagePreventable && maximum > 0 then
+        st.allySourcePreventions ++ [(e.controller, ally)] else st.allySourcePreventions }
   | .counterPrevent counter available, .damage target kind dmg tag =>
     let amount := min available dmg
     let (adjusted, maximum) := stUsed.reducePrevention amount
     { adjusted with
       event := .damage target kind (remaining dmg maximum) tag
-      counterRemovals := st.counterRemovals ++ [(e.source, counter, amount)] }
+      counterRemovals := st.counterRemovals ++ [(e.source, counter, e.counterPayment.getD amount)] }
   | .controlledCounterPrevent card counter _ index, .damage target kind dmg tag =>
     let (adjusted, maximum) := stUsed.reducePrevention 1
     { adjusted with
@@ -447,6 +480,7 @@ def keepDamageReplacements (effects : List ReplacementEffect) (result : Replacem
       some { effect with
         action := .shieldPrevent (amount + 1) onlyKind
         rewardToken := if result.usedShieldRewards.contains effect.id then none else effect.rewardToken }
+    | _, .preventAllFromAlly _ => some effect
     | _, _ => none
 
 /-- Choose the next eligible replacement effect in `stage` respecting the affected player's

@@ -119,6 +119,8 @@ structure ActivationPayment where
   handFilter : CardFilter := .any
   /-- Distinct matching hand cards to discard as an activation cost. -/
   discardHandCost : Option (CardFilter × Nat) := none
+  /-- A variable hand discard captures the combined base defense in this lexical variable. -/
+  discardDefenseVar : Option VarId := none
   /-- Distinct cards to banish from the payer's soul as an activation cost. -/
   banishSoulCost : Option Nat := none
   /-- Required groups to banish from the payer's graveyard as an activation cost. -/
@@ -191,6 +193,10 @@ structure LayerInfo where
   banishedWaiverAlternative : Option AssetCost := none
   /-- The chosen recipient of the attack represented by this layer (CR 1.4.5). -/
   attackRecipient : Option AttackTarget := none
+  /-- Further distinct recipients declared for the same attack layer (CR 1.4.5c). -/
+  additionalAttackRecipients : List AttackTarget := []
+  /-- Some attacks declare all their recipients explicitly and may declare none (CR 1.4.5c). -/
+  attackTargetsExplicit : Bool := false
   /-- A weapon proxy queued by resolving a separate card's attack effect. -/
   generatedAttack : Bool := false
   /-- Attack declared in target slot 0 before paying for a card-layer (CR 5.1.4a). -/
@@ -467,6 +473,10 @@ structure BoardSnapshot where
   cardsEnteredBanishedThisTurn : List PlayerId := []
   /-- Players who banished a publicly identified card of each supertype this turn. -/
   banishedCardSupertypesThisTurn : List (PlayerId × Supertype) := []
+  /-- Players who banished a publicly identified Blood Debt card this turn. -/
+  bloodDebtBanishersThisTurn : List PlayerId := []
+  /-- Arena sources whose once-per-turn play permission has already been chosen. -/
+  usedBanishedPlaySources : List ObjId := []
   /-- Players who have had a card put into their hero's Soul this turn. -/
   cardsEnteredSoulThisTurn : List PlayerId := []
   /-- Public colors of cards put into each hero's soul this turn. -/
@@ -724,6 +734,10 @@ structure GameState where
   cardsEnteredBanishedThisTurn : List PlayerId := []
   /-- Players who banished a publicly identified card of each supertype this turn. -/
   banishedCardSupertypesThisTurn : List (PlayerId × Supertype) := []
+  /-- Players who banished a publicly identified Blood Debt card this turn. -/
+  bloodDebtBanishersThisTurn : List PlayerId := []
+  /-- Arena sources whose once-per-turn play permission has already been chosen. -/
+  usedBanishedPlaySources : List ObjId := []
   /-- Players who have had a card put into their hero's Soul this turn. -/
   cardsEnteredSoulThisTurn : List PlayerId := []
   /-- Public colors of cards put into each hero's soul this turn. -/
@@ -1549,6 +1563,8 @@ def snapshot (s : GameState) : BoardSnapshot :=
     completedContractsThisTurn := s.completedContractsThisTurn
     cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
     banishedCardSupertypesThisTurn := s.banishedCardSupertypesThisTurn
+    bloodDebtBanishersThisTurn := s.bloodDebtBanishersThisTurn
+    usedBanishedPlaySources := s.usedBanishedPlaySources
     cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
     colorsEnteredSoulThisTurn := s.colorsEnteredSoulThisTurn
     soulEntryNamesThisTurn := s.soulEntryNamesThisTurn
@@ -1670,6 +1686,8 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     completedContractsThisTurn := snap.completedContractsThisTurn
     cardsEnteredBanishedThisTurn := snap.cardsEnteredBanishedThisTurn
     banishedCardSupertypesThisTurn := snap.banishedCardSupertypesThisTurn
+    bloodDebtBanishersThisTurn := snap.bloodDebtBanishersThisTurn
+    usedBanishedPlaySources := snap.usedBanishedPlaySources
     cardsEnteredSoulThisTurn := snap.cardsEnteredSoulThisTurn
     colorsEnteredSoulThisTurn := snap.colorsEnteredSoulThisTurn
     soulEntryNamesThisTurn := snap.soulEntryNamesThisTurn
@@ -2634,6 +2652,7 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
     decide (minimum ≤ s.auraActivityCount base.controller) &&
       ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
   | .playedFromBanished => s.playedCardFromBanished id
+  | .playedFromOwnBanished => s.playedCardFromBanished id && obj.owner == base.controller
   | .attackEnteredOutsideHandOrArsenal => s.attackEnteredOutsideHandOrArsenal id
   | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains base.controller
   | .allyEnteredGraveyardThisTurn => s.alliesEnteredGraveyardThisTurn.contains base.controller
@@ -2826,10 +2845,14 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .playedFromBanished) .self_ (.addPower (.const amount)) =>
       some (Condition.playedFromBanished, EffectOp.addPower amount)
+    | .static_ (some .playedFromOwnBanished) .self_ (.addPower (.const amount)) =>
+      some (Condition.playedFromOwnBanished, EffectOp.addPower amount)
     | .static_ (some .attackEnteredOutsideHandOrArsenal) .self_ (.addPower (.const amount)) =>
       some (Condition.attackEnteredOutsideHandOrArsenal, EffectOp.addPower amount)
     | .static_ (some .playedFromBanished) .self_ (.grantKeyword keyword) =>
       some (Condition.playedFromBanished, EffectOp.grantKeyword keyword)
+    | .static_ (some .playedFromOwnBanished) .self_ (.grantKeyword keyword) =>
+      some (Condition.playedFromOwnBanished, EffectOp.grantKeyword keyword)
     | .static_ (some .cardEnteredBanishedThisTurn) .self_ (.grantKeyword keyword) =>
       some (Condition.cardEnteredBanishedThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some .cardEnteredBanishedThisTurn) .self_ (.addPower (.const amount)) =>

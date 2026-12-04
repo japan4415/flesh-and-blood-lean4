@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **120 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **108 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -38,12 +38,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_164` | DTD164 | Levia, Redeemed | `todo` |
 | `DTD_209_B` | DTD209 | Morlock Hill | `todo` |
 
-## TCC
-
-| Lean カードID | 印刷番号 | カード名 | ステータス |
-|---|---|---|---|
-| `TCC_011_R` | TCC011 | Apocalypse Automaton | `todo` |
-
 ## HVY
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
@@ -76,7 +70,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 |---|---|---|---|
 | `AGB_005` | AGB005 | Graven Justaucorpse | `todo` |
 | `AGB_007` | AGB007 | Breakwater Undertow | `todo` |
-| `SEA_098_R` | SEA098 | Barbed Barrage | `todo` |
 | `SEA_264_Y` | SEA264 | Sawbones, Dock Hand | `todo` |
 
 ## MPG
@@ -177,14 +170,4 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `IAR_159` | IAR159 | Baalghor, Omen of the End | `todo` |
-| `IAR_221` | IAR221 | Blasmophet, the Insatiable Hunger | `todo` |
 | `IAR_039_Y` | IAR039 | Apex Buster | `todo` |
-| `IAR_179_B` | IAR179 | Dimenxxional Ferryman | `todo` |
-| `IAR_180_R` | IAR180 | Planar Chaos | `todo` |
-| `IAR_228_R` | IAR228 | Violent Gusto | `todo` |
-| `IAR_244_R` | IAR244 | Crushing Headache | `todo` |
-| `IAR_256_Y` | IAR256 | Head Banging Chorus | `todo` |
-| `IAR_257_Y` | IAR257 | Channel Stormgarden | `todo` |
-| `IAR_259_Y` | IAR259 | Chains of Consecration | `todo` |
-| `IAR_262_B` | IAR262 | Hoodwink | `todo` |

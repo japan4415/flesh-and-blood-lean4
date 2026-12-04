@@ -131,8 +131,22 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
     | .chooseTriggerMode _ _ trigger :: _ =>
       let label := (trigger.modes[idx]?.bind (triggerModeSummary s)).getD (toString (idx + 1))
       ("mode", none, trigger.sourceLki.name ++ " · " ++ label)
-    | .chooseModal _ _ _ _ modes _ :: _ =>
+    | .chooseModal _ source _ _ modes _ :: _ =>
       match modes[idx]? with
+      | some (.prim (.permanentControl (.nameAndReturnAura _ (some (id, name))))) =>
+        ("mode", some id, name ++ "を手札に戻す")
+      | some (.seq (.cons (.prim (.moveCard .self_ .deck .bottom true))
+          (.cons (.prim (.moveCard (.declared id) .deck .bottom true)) .nil))) =>
+        let name := (s.objectFace? id).map (·.name) |>.getD "選んだカード"
+        ("mode", some id, name ++ "を一番下に置く")
+      | some (.seq (.cons (.prim (.moveCard (.declared id) .deck .bottom true))
+          (.cons (.prim (.moveCard .self_ .deck .bottom true)) .nil))) =>
+        let name := (s.objectFace? id).map (·.name) |>.getD "選んだカード"
+        let moving := (s.objectFace? source).map (·.name) |>.getD "このカード"
+        ("mode", some id, moving ++ "を一番下に置く（" ++ name ++ "と一緒に）")
+      | some (.prim (.moveCard (.declared id) .deck .bottom true)) =>
+        let name := (s.objectFace? id).map (·.name) |>.getD "選んだカード"
+        ("mode", some id, name ++ "をデッキの下に置く")
       | some (.prim (.choosePermanentsToDestroy _ _ selected)) =>
         if idx == 0 then ("confirm", none, "") else ("destroySelect", selected.getLast?, "")
       | some (.prim (.arcaneDamageToMany (.livingObjects _ _ (some id)))) =>
@@ -197,7 +211,9 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
       | some (.prim (.equipmentOperation (.destroyEvoMaterial _ (some (.token _))))) =>
         ("mode", none, "Hyper Driver token")
       | some .nop =>
-        if modes.any (fun | .prim (.equipmentOperation (.equipFromInventory _ _)) => true | _ => false) then
+        if modes.any (fun | .prim (.permanentControl (.nameAndReturnAura _ (some _))) => true | _ => false) then
+          ("mode", none, "オーラを戻さない")
+        else if modes.any (fun | .prim (.equipmentOperation (.equipFromInventory _ _)) => true | _ => false) then
           ("mode", none, "装備を終える")
         else if modes.any (fun | .prim (.equipmentOperation (.equipEvoBreaker _ _)) => true | _ => false) then
           ("mode", none, "Skip transformation")
@@ -280,11 +296,20 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
       ("reroll", none, name)
     | .chooseReplacement .. :: .arcaneDamage _ _ _ (.chooseBarrierAmount _) _ :: _, some amount =>
       ("arcaneBarrierAmount", none, toString amount)
-    | .chooseReplacement .. :: .arcaneDamage _ effects _ .readChoice _ :: _, some id =>
-      if let some effect := effects.find? (fun effect => effect.id == id &&
-          effect.action == .variableArcaneBarrierPrevent) then
-        ("variableArcaneBarrier", some effect.source, "")
-      else ("replacement", none, toString id)
+    | .chooseReplacement .. :: .arcaneDamage _ effects damage .readChoice _ :: _, some id =>
+      match effects.find? (·.id == id) with
+      | some { action := .variableArcaneBarrierPrevent, source, .. } =>
+        ("variableArcaneBarrier", some source, "")
+      | some { action := .preventAllFromAlly _, source, .. } =>
+        let name := ((s.objectFace? source).map (·.name)).orElse fun _ =>
+          (s.cardPlaysThisTurn.find? (·.object == source)).bind (·.names.head?)
+        ("replacement", none, (name.map (· ++ "で防ぐ")).getD "すべてのダメージを防ぐ")
+      | some { action := .counterPrevent _ _, source, .. } =>
+        if damage.livingTarget.isSome then
+          let name := (s.objectFace? source).map (·.name ++ "の")
+          ("replacement", none, name.getD "" ++ "カウンターを取り除いて防ぐ")
+        else ("replacement", none, toString id)
+      | _ => ("replacement", none, toString id)
     | .chooseReplacement .. :: .arcaneDamage _ _ _ (.selectPermanent ..) _ :: _, some id =>
       ("destroySelect", some ⟨id⟩, "")
     | _, _ => ("replacement", none, (choice.map toString).getD "-")

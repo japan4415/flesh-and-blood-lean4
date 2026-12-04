@@ -222,6 +222,8 @@ inductive PlayTargetZone where
   | livingArena
   /-- Targets are controlled public objects in the arena or on the stack. -/
   | controlledObjects
+  /-- Opposing heroes targeted together by a hero-only attack. -/
+  | attackHeroes
   /-- Chosen permanents are reserved for the additional destruction cost. -/
   | additionalPermanentCost
   /-- Chosen permanents and hand cards reserved for a combined destruction/discard cost. -/
@@ -438,6 +440,8 @@ structure DeckSearchChoice where
   defendingSource : Option ZoneKind := none
   /-- The defending hero when a different player chooses which card is added by the effect. -/
   defendingPlayer : Option PlayerId := none
+  /-- Exact defense recipient chosen for each card before it moves to the combat chain (CR 7.0.5d). -/
+  defendingTargets : List (ObjId × AttackTarget) := []
   /-- Source and rules for a privately inspected defender chosen by an attack reaction. -/
   defenderInspection : Option (ObjId × DefenderInspection) := none
   /-- Open hands and the hand requirement of each selectable weapon. -/
@@ -604,7 +608,7 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
     else if let some payment := choice.powerReveal then
       decide (payment.minimum ≤ payment.powerOf selected)
     else if let some (_, _, count) := choice.activationCardCost then
-      selected.length == count
+      if choice.mayFail then decide (selected.length ≤ count) else selected.length == count
     else if let some payment := choice.banishPayment then
       payment.accepts selected.length
     else if let some (_, count) := choice.randomArsenalAfterBanish then
@@ -778,6 +782,14 @@ structure Die6Roll where
   extraDice : Nat
 deriving DecidableEq, Repr
 
+/-- Continuation after an effect's controller chooses who a card will defend (CR 7.0.5d). -/
+inductive DefendingRecipientChoice where
+  /-- Assign the selected cards to the separate defense groups before moving them. -/
+  | cards (owner : PlayerId) (selected unassigned : List ObjId) (drawSame : Bool) (search : DeckSearchChoice)
+  /-- Add the resolving effect's equipment to the chosen defense group. -/
+  | equipment (source : ObjId) (fromArsenal : Bool) (env : List (VarId × Int)) (more : List Effect)
+deriving DecidableEq, Repr
+
 /-- Continuation stack frame: either a decision frame waiting for `step`, or a work frame
 advanced automatically by `microStep` (design.md §6.2). -/
 inductive Frame where
@@ -811,6 +823,10 @@ inductive Frame where
       (cost : AssetCost)
   /-- Player decision: choose an attack's recipient before paying (CR 1.4.5). -/
   | chooseAttackRecipient (p : PlayerId) (layer : ObjId) (candidates : List AttackTarget)
+  /-- Player decision: order damage to several attack targets of one player (CR 7.5.2c). -/
+  | chooseCombatDamageOrder (p : PlayerId) (candidates : List AttackTarget)
+  /-- Player decision: choose which attack target a card will defend for an effect (CR 7.0.5d). -/
+  | chooseDefendingRecipient (p : PlayerId) (candidates : List AttackTarget) (choice : DefendingRecipientChoice)
   /-- Player decision: declare a hero target for a card before paying for it (CR 5.1.4a). -/
   | choosePlayHero (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool) (modeIdx : Option Nat)
       (cost : AssetCost)

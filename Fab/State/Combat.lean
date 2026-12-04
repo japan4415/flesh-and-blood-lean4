@@ -106,6 +106,8 @@ structure ChainLink where
   defender : PlayerId
   /-- Explicit attack target; a missing choice represents the sole defending hero. -/
   attackRecipient : Option AttackTarget := none
+  /-- Further distinct recipients of this attack in addition to its primary target (CR 1.4.5c). -/
+  additionalAttackRecipients : List AttackTarget := []
   /-- Attacking card or `attackProxy` `ObjId` currently on `Zone.combatChain`, if still present. -/
   attack : Option ObjId := none
   /-- Weapon or permanent attack source `ObjId` on `Zone.combatChain`, if this is a weapon attack (CR 1.4.3). -/
@@ -170,6 +172,8 @@ structure ChainLink where
   grantedPowerAbilities : List (Ability × Bool) := []
   /-- Defending card and equipment `ObjId`s on `Zone.combatChain` defending this link. -/
   defending : List ObjId := []
+  /-- Target defended by each card when an attack has multiple recipients (CR 7.0.5d). -/
+  defendingFor : List (ObjId × AttackTarget) := []
   /-- Defenders added by an effect before ordinary defense is declared. -/
   earlierDefenders : List ObjId := []
   /-- A restriction on hand defense at the start of the declaration, before any card becomes defending. -/
@@ -184,6 +188,8 @@ structure ChainLink where
   defendedActionCount : Nat := 0
   /-- Whether this link's attack hit during the Damage Step (CR 7.5.3). -/
   hit : Bool := false
+  /-- The damage each recipient of a multi-target attack was actually dealt. -/
+  targetDamage : List (AttackTarget × Nat) := []
   /-- Daggers that hit a hero due to another effect while this link was active. -/
   flickedDaggerHits : List ObjId := []
   /-- Amount of physical damage dealt by this link during the Damage Step (CR 7.5.2). -/
@@ -231,11 +237,37 @@ def ChainLink.targetsHero (link : ChainLink) : Bool :=
   | none | some (.hero _) => true
   | _ => false
 
+/-- Every declared target of this attack, in declaration order. -/
+def ChainLink.primaryAttackRecipient (link : ChainLink) : AttackTarget :=
+  link.attackRecipient.getD (.hero link.defender)
+
+/-- All attack targets, with the current recipient first. -/
+def ChainLink.attackRecipients (link : ChainLink) : List AttackTarget :=
+  link.primaryAttackRecipient :: link.additionalAttackRecipients
+
+/-- Focus the same attack on one recipient without changing any combat values. -/
+def ChainLink.focusAttackRecipient (link : ChainLink) (recipient : AttackTarget) (controller : PlayerId) :
+    ChainLink :=
+  { link with attackRecipient := some recipient, defender := controller
+              additionalAttackRecipients := link.attackRecipients.filter (· != recipient) }
+
+/-- Public defending cards assigned to one recipient of the attack. -/
+def ChainLink.defendersAgainst (link : ChainLink) (recipient : AttackTarget) : List ObjId :=
+  if link.additionalAttackRecipients.isEmpty then link.defending
+  else link.defending.filter fun defender =>
+    link.defendingFor.any fun entry => entry.1 == defender && entry.2 == recipient
+
+/-- Heroes directly targeted by the same attack. -/
+def ChainLink.attackedHeroes (link : ChainLink) : List PlayerId :=
+  link.attackRecipients.filterMap fun | .hero hero => some hero | _ => none
+
 /-- Record a defending card and its origin (CR 7.3.2, 7.4.2). -/
 def ChainLink.addDefender (link : ChainLink) (id : ObjId) (fromHand isAction : Bool)
-    (equippedAt : Option Zone := none) : ChainLink :=
+    (equippedAt : Option Zone := none) (recipient : Option AttackTarget := none) : ChainLink :=
   { link with
     defending := link.defending ++ [id]
+    defendingFor := if link.additionalAttackRecipients.isEmpty then link.defendingFor
+      else link.defendingFor ++ [(id, recipient.getD link.primaryAttackRecipient)]
     defendedFromHandCount := link.defendedFromHandCount + (if fromHand then 1 else 0)
     defendingFromHand := if fromHand then id :: link.defendingFromHand else link.defendingFromHand
     defendingEquipmentOrigins := (equippedAt.map (id, ·)).toList ++ link.defendingEquipmentOrigins
@@ -245,6 +277,7 @@ def ChainLink.addDefender (link : ChainLink) (id : ObjId) (fromHand isAction : B
 def ChainLink.removeDefender (link : ChainLink) (id : ObjId) (isAction : Bool) : ChainLink :=
   { link with
     defending := link.defending.filter (· != id)
+    defendingFor := link.defendingFor.filter (·.1 != id)
     earlierDefenders := link.earlierDefenders.filter (· != id)
     defendingFromHand := link.defendingFromHand.filter (· != id)
     defendingEquipmentOrigins := link.defendingEquipmentOrigins.filter (·.1 != id)
@@ -258,6 +291,10 @@ structure CombatChain where
   step : CombatStep
   /-- Chain links on this combat chain, head being the active link. -/
   links : List ChainLink := []
+  /-- Hero defense groups still to declare for a multi-target attack. -/
+  remainingDefenseGroups : List PlayerId := []
+  /-- A chosen order between attack targets controlled by the same player (CR 7.5.2c). -/
+  damageTargetOrder : List AttackTarget := []
   /-- Actual damage dealt from Dagger sources by each hero since this chain opened. -/
   daggerDamage : List (PlayerId × Nat) := []
   /-- Defending cards whose state-based Mirage condition was already satisfied. -/

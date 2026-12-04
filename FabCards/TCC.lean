@@ -62,6 +62,12 @@ def TCC_009_B : CardDef :=
 def TCC_010_B : CardDef :=
   { tekloEvo TCC_010_B_meta .legs (.allAttacks tekloBlaster) (.grantKeyword .goAgain) with status := .full }
 
+/-- Apocalypse Automaton attacks up to one legal opposing hero per equipped Evo. -/
+def TCC_011_R : CardDef :=
+  let evos : CardFilter := { subtypes := [.evo] }
+  { TCC_011_R_meta with status := .full, front := { TCC_011_R_meta.front with
+      playEffect := some { attackHeroLimitByEquipped := some evos } } }
+
 /-- Red Under Loop uses Boost and returns itself to the deck on a hit. -/
 def TCC_016_R : CardDef := { ARC.overLoop TCC_016_R_meta with status := .full }
 
@@ -381,7 +387,7 @@ def overrides : List CardDef := [
   TCC_013_R, TCC_024_B, TCC_039_Y, TCC_044_B,
   TCC_057_R, TCC_060_R, TCC_063_Y, TCC_076_B,
   TCC_064_B, TCC_065_B, TCC_066_B, TCC_067_B, TCC_068_B, TCC_069_B,
-  TCC_001, TCC_002, TCC_003, TCC_004, TCC_005, TCC_006, TCC_007_B, TCC_008_B, TCC_009_B, TCC_010_B, TCC_016_R,
+  TCC_001, TCC_002, TCC_003, TCC_004, TCC_005, TCC_006, TCC_007_B, TCC_008_B, TCC_009_B, TCC_010_B, TCC_011_R, TCC_016_R,
   TCC_082, TCC_098_Y, TCC_102_B, TCC_083_R, TCC_086_R, TCC_094_Y, TCC_105, TCC_107]
 
 /-- Logical cards first printed in Round the Table. -/

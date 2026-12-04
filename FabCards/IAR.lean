@@ -9,6 +9,7 @@ public import FabCards.MON
 public import FabCards.ELE
 public import FabCards.SEA
 public import FabCards.OMN
+public import FabCards.SUP
 
 @[expose] public section
 
@@ -280,7 +281,7 @@ def IAR_005 : CardDef :=
 /-- Corrupt and Conquer blocks reactions when played from banishment and clears the arsenal on a hero hit. -/
 def IAR_164_R : CardDef :=
   { WTR.draftCard IAR_164_R_meta [
-      .static_ (some .playedFromBanished) .self_ .forbidDefenseReactionsOnAttack,
+      .static_ (some .playedFromOwnBanished) .self_ .forbidDefenseReactionsOnAttack,
       .triggered .onHitHero false none none { body := .prim (.banishArsenal .defendingHero) }]
     with status := .full }
 
@@ -374,8 +375,8 @@ def IAR_217_B : CardDef := { stepThroughRealms IAR_217_B_meta 2 with status := .
 
 /-- Unbound by Shadow creates a Gate only if the attack was played from banishment. -/
 def IAR_178_R : CardDef :=
-  { WTR.draftCard IAR_178_R_meta [.triggered .onAttack false none (some .playedFromBanished) {
-    body := createGate }] with status := .full }
+  { WTR.draftCard IAR_178_R_meta [.triggered .onAttack false none none {
+    body := .ifThen .playedFromOwnBanished createGate .nop }] with status := .full }
 
 /-- Create a Gate when this card defends the attack of a Shadow hero. -/
 def damTheShadowake (base : CardDef) : CardDef :=
@@ -451,21 +452,21 @@ def IAR_202_B : CardDef :=
 
 /-- Strengthen this attack if it was played from banished and condition its additional ability. -/
 def shadowrealmAttack (base : CardDef) (ability : Ability) : CardDef :=
-  WTR.draftCard base [.static_ (some .playedFromBanished) .self_ (.addPower (.const 1)), ability]
+  WTR.draftCard base [.static_ (some .playedFromOwnBanished) .self_ (.addPower (.const 1)), ability]
 
 /-- Harrower gains life based on the damage of its hit when played from banished. -/
 def IAR_174_B : CardDef :=
-  { shadowrealmAttack IAR_174_B_meta (.triggered .onHitHero false none (some .playedFromBanished) {
+  { shadowrealmAttack IAR_174_B_meta (.triggered .onHitHero false none (some .playedFromOwnBanished) {
     body := .prim (.gainLifeForAttackDamage .controller) }) with status := .full }
 
 /-- Harvester has Overpower if it was played from banished. -/
 def IAR_175_R : CardDef :=
-  { shadowrealmAttack IAR_175_R_meta (.static_ (some .playedFromBanished) .self_ (.grantKeyword .overpower))
+  { shadowrealmAttack IAR_175_R_meta (.static_ (some .playedFromOwnBanished) .self_ (.grantKeyword .overpower))
     with status := .full }
 
 /-- Reaper has Go Again if it was played from banished. -/
 def IAR_176_Y : CardDef :=
-  { shadowrealmAttack IAR_176_Y_meta (.static_ (some .playedFromBanished) .self_ (.grantKeyword .goAgain))
+  { shadowrealmAttack IAR_176_Y_meta (.static_ (some .playedFromOwnBanished) .self_ (.grantKeyword .goAgain))
     with status := .full }
 
 /-- Murmur has Go Again once a card has entered its controller's banished zone this turn. -/
@@ -622,6 +623,78 @@ def IAR_028_B : CardDef :=
 def IAR_037_B : CardDef :=
   { WTR.draftCard IAR_037_B_meta [] (some {
       body := .ifThen .banishedSixPowerThisTurn createBlasmophet .nop })
+    with status := .full }
+
+/-- Baalghor banishes cards it sees pitched and strengthens attacks played from its own banishment. -/
+def IAR_159 : CardDef :=
+  { WTR.draftCard IAR_159_meta [
+    .triggered (.onControlledPitch .any) false none none {
+      body := .prim (.banishedCardEffect (.banishPitchedCard)) },
+    .static_ (some .playedFromBanished) (.allAttacks .attackAction) (.addPower (.const 3))]
+    with status := .full }
+
+/-- Head Banging Chorus grants its hit ability until its Suspense aura leaves the arena. -/
+def IAR_256_Y : CardDef :=
+  let hit := Effect.ifThen (.zoneEmpty .controller .hand) (.prim (.draw .controller (.const 1))) .nop
+  { SUP.suspenseAura IAR_256_Y_meta [
+    .static_ none .self_ (.firstMatchingAttackGetsTrigger [.class_ .guardian, .talent .revered] .onHitHero hit)]
+    with status := .full }
+
+/-- Blasmophet permits one Blood Debt action per turn and checks its upkeep on every end phase. -/
+def IAR_221 : CardDef :=
+  { WTR.draftCard IAR_221_meta [
+    .static_ none .self_ (.playOneMatchingFromBanished { types := [.action], keywords := [.bloodDebt] }),
+    .triggered .onEachEndPhase false none none { body := .seqL [
+      .banishChosen .controller .hand true .any .nop .nop,
+      .ifThen .banishedBloodDebtThisTurn .nop (.prim (.destroy .self_))] }]
+    with status := .full }
+
+/-- Planar Chaos expands the next Gate activation's target to any player's banished zone. -/
+def IAR_180_R : CardDef :=
+  { WTR.draftCard IAR_180_R_meta [] (some { body := .seqL [createGate,
+    .grant (.player .controller) (.nextActivationMayTargetAnyBanished IAR_222.id) .thisTurn] })
+    with status := .full }
+
+/-- Dimenxxional Ferryman bottoms itself and a face-up Blood Debt action in the chosen order. -/
+def IAR_179_B : CardDef :=
+  { WTR.draftCard IAR_179_B_meta [] (some {
+    body := .prim (.banishedCardEffect (.bottomWithSource { types := [.action], keywords := [.bloodDebt] })) })
+    with status := .full }
+
+/-- Chains of Consecration shields all recipients from the declared Ally this turn. -/
+def IAR_259_Y : CardDef :=
+  { WTR.draftCard IAR_259_Y_meta [] (some {
+    targets := [{ kind := .livingCard false, filter := { subtypes := [.ally] } }]
+    body := .prim (.preventAllDamageOnce .controller none (some (.slot 0))) })
+    with status := .full }
+
+/-- Hoodwink discards itself and any other selected cards to shield their combined base defense. -/
+def IAR_262_B : CardDef :=
+  { WTR.draftCard IAR_262_B_meta [.activated .instant false {} [{ cost := .discardSelfAndAnyHandCards ⟨0⟩ }]
+    none false { body := .prim (.preventNextDamage .controller (.varVal ⟨0⟩) .thisTurn (some .arcane)) }]
+    with status := .full }
+
+/-- Channel Stormgarden creates Lightning Flow and watches its controller's first such destruction. -/
+def IAR_257_Y : CardDef :=
+  { WTR.draftCard IAR_257_Y_meta [
+    .triggered .onEnterArena false none none { body := .prim (.createToken .controller OMN.OMN_203.id 1) },
+    .triggered (.onFirstDestroyedByController OMN.lightningFlowFilter) false none none {
+      body := .prim (.amp .controller 1) },
+    ELE.channelMaintenance (.talent .lightning)]
+    with status := .full }
+
+/-- Violent Gusto records the chosen Aura's name on this attack for its later hero hit. -/
+def IAR_228_R : CardDef :=
+  { WTR.draftCard IAR_228_R_meta [
+    .triggered .onAttackHero false none none { body := .prim (.permanentControl (.nameAndReturnAura .defendingHero)) },
+    .triggered .onHitHero false none none { body := .prim (.permanentControl (.returnNamedAuras .defendingHero)) }]
+    with status := .full }
+
+/-- Crushing Headache clears the non-attack actions actually revealed from its crushed hero's two zones. -/
+def IAR_244_R : CardDef :=
+  { WTR.draftCard IAR_244_R_meta [.triggered .onCrush false none none {
+    body := .prim (.privateCardMove (.revealHandAndArsenal .defendingHero {
+      types := [.action], excludeSubtypes := [.attack] })) }]
     with status := .full }
 
 /-- Both Viserai printings share their front-side Runechant trigger and Usurper's back-side abilities. -/
@@ -1065,7 +1138,7 @@ def IAR_122_Y : CardDef :=
 def enshrineSin (base : CardDef) (extra : Int) : CardDef :=
   let card := WTR.draftCard base [
       .static_ none .self_ .playableFromBanished,
-      .static_ (some .playedFromBanished) .self_ (.modifyCost extra)]
+      .static_ (some .playedFromOwnBanished) .self_ (.modifyCost extra)]
     (some { body := .seqL [.prim (.opt .controller 1), .prim (.createToken .controller ARC.ARC_112.id 1)] })
   { card with front := { card.front with keywords := (.goAgain :: card.front.keywords).eraseDups } }
 
@@ -1115,7 +1188,7 @@ def IAR_112_R : CardDef :=
   let rune : CardFilter := { subtypes := [.aura], nameContains := some "Runechant" }
   let search := Effect.prim (.searchDeck .controller rune (some 1) .arena false none)
   { gloomblade IAR_112_R_meta [
-      .triggered .onAttack false none (some .playedFromBanished) { body := .may search .nop } ]
+      .triggered .onAttack false none (some .playedFromOwnBanished) { body := .may search .nop } ]
     with status := .full }
 
 /-- Open the Gate to i'Arathael creates a Gate on a hit or its own qualifying banishment. -/
@@ -1410,7 +1483,8 @@ def overrides : List CardDef := [
   IAR_109, IAR_233_R, IAR_234_Y, IAR_235_B, IAR_182_R, IAR_183_Y, IAR_184_B, IAR_185_R, IAR_186_Y, IAR_187_B,
   IAR_011_R, IAR_012_Y, IAR_013_B, IAR_029_R, IAR_030_Y, IAR_031_B,
   IAR_040_B, IAR_041_R, IAR_042_Y, IAR_043_B, IAR_047_R, IAR_048_Y, IAR_049_B,
-  IAR_239_R, IAR_240_Y, IAR_241_B]
+  IAR_239_R, IAR_240_Y, IAR_241_B, IAR_179_B, IAR_244_R, IAR_159, IAR_256_Y, IAR_228_R, IAR_221, IAR_180_R,
+  IAR_257_Y, IAR_259_Y, IAR_262_B]
 
 /-- Logical cards first printed in Usurp the Shadow Throne. -/
 def iarCards : List CardDef :=

@@ -134,6 +134,7 @@ public import FabTest.DynastyPuncturePayoutSimulations
 public import FabTest.DynastyHeroSurgeSimulations
 public import FabTest.UprSandCoverSimulations
 public import FabTest.OutDaggerEffectSimulations
+public import FabTest.TccApocalypseAutomaton
 public import FabTest.TccSongSimulations
 public import FabTest.ResolutionCountSimulations
 public import FabTest.TccCivicEquipmentSimulations
@@ -326,6 +327,7 @@ import FabTest.OmensHistoryAndSuspense
 import FabTest.HighSeasAttackAndActions
 import FabTest.SeaRemainingCardEffects
 import FabTest.SeaAdditionalCardEffects
+import FabTest.SeaBarbedBarrage
 import FabTest.SoulAndGraveyardEntryHistory
 import FabTest.PrivateArrowLoading
 import FabTest.LivingTargetsAndTapEffects
@@ -871,3 +873,5 @@ import FabTest.IarNecromancerAndRunebladeNext
 
 import FabTest.IarNextDecisionLabels
 import FabTest.SmolderingSteel
+
+import FabTest.IarFinalCards
