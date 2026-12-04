@@ -98,6 +98,29 @@ def UPR_104_R : CardDef :=
   { iceFusionWithHeroDamageReward UPR_104_R_meta 3
       (.prim (.freezeHeroAndEquipment (.ownerOfSlot 0))) with status := .full }
 
+/-- Thaw declares its mode and exact target from the graveyard before the layer is stacked. -/
+def UPR_086_R : CardDef :=
+  let optionalBanish (reward : Effect) := Effect.may
+    (.ifThen .sourceInGraveyard (.seqL [.prim (.banish .self_ false), reward]) .nop) .nop
+  let trigger : EffectDef := {
+    modes := [
+      { label := some "Destroy a Frostbite", targets := [
+          { kind := .anyPermanent, filter := { nameIn := ["Frostbite"] } }]
+        body := optionalBanish (.prim (.destroy (.slot 0))) },
+      { label := some "Destroy an Ice affliction", targets := [
+          { kind := .anyPermanent, filter := { supertypes := [.talent .ice], subtypes := [.affliction] } }]
+        body := optionalBanish (.prim (.destroy (.slot 0))) },
+      { label := some "Unfreeze a frozen card", targets := [{ kind := .frozenCard }]
+        body := optionalBanish (.prim (.freezeObject (.slot 0) false true)) } ] }
+  { WTR.draftCard UPR_086_R_meta [
+    .triggered .onStartOfTurnInGraveyard false none none trigger ] with status := .full }
+
+/-- Channel the Bleak Expanse suppresses effect-based draw, reveal, and deck searching for every hero. -/
+def UPR_138_B : CardDef :=
+  { WTR.draftCard UPR_138_B_meta [
+    .static_ none .self_ .forbidEffectDrawRevealSearch,
+    ELE.channelMaintenance (.talent .ice) ] with status := .full }
+
 /-- Freezing Point counts the target's Frostbites, Ice afflictions, and frozen cards on resolution. -/
 def UPR_105_R : CardDef :=
   let hero := PlayerRef.ownerOfSlot 0
@@ -1163,11 +1186,35 @@ def UPR_152 : CardDef :=
       .triggered .onControlledAttackingAllyDies false none none { body },
       .triggered .onControlledAttackActionDestroyedByPhantasm false none none { body } ] with status := .full }
 
+/-- Ghostly Touch captures each Illusionist attack destroyed by Phantasm as a haunt counter. -/
+def UPR_151 : CardDef :=
+  let haunt := CounterKind.named "haunt"
+  { WTR.draftCard UPR_151_meta [
+    .triggered .onControlledIllusionistAttackDestroyedByPhantasm false none none
+      { body := .prim (.addCounter .self_ haunt (.const 1)) },
+    .activated .action true { actionPoints := 1 } [{ cost := .removeCounters haunt 1 }] none true
+      { body := .prim (.transform (.animateEquipmentAsAlly haunt .illusionist 3)) } ] with status := .full }
+
 /-- Frightmare requires an Illusionist attack action lost to Phantasm earlier that turn. -/
 def UPR_153_R : CardDef :=
   { UPR_153_R_meta with
     front := { UPR_153_R_meta.front with playRequirement := some .illusionistAttackDestroyedByPhantasmThisTurn }
     status := .full }
+
+/-- The second attack action played with two or less base power has +1 and unpreventable damage. -/
+def UPR_158 : CardDef :=
+  { WTR.draftCard UPR_158_meta [
+    .static_ none .self_ (.unpreventableAttackActionByBasePower 2 2 1) ] with status := .full }
+
+/-- The first arcane damage Alluvion prevents can add energy, which discounts the next Staff ability. -/
+def UPR_166 : CardDef :=
+  let counter := Effect.prim (.addCounter .self_ .energy (.const 1))
+  { WTR.draftCard UPR_166_meta [
+    .triggered .onPreventArcaneDamage true none none {
+      body := .ifThen (.sourceCounterLt .energy 4) (.may counter .nop) .nop },
+    .activated .instant false {} [{ cost := .removeCounters .energy 2 }] none false {
+      body := .grant (.player .controller) (.discountNextActivationSubtype .staff 3) .thisTurn } ]
+    with status := .full }
 
 /-- Double Strike can be replayed on its open chain without its own resolution trigger. -/
 def UPR_160_R : CardDef :=
@@ -1177,9 +1224,20 @@ def UPR_160_R : CardDef :=
 /-- The physical invocation placeholder has no separate play or card-pool role. -/
 def UPR_225 : CardDef := { UPR_225_meta with status := .full }
 
+/-- Semblance negates Phantasm triggers and suppresses the keyword for the chosen attack. -/
+def UPR_154_B : CardDef :=
+  let illusionist : CardFilter := { supertypes := [.class_ .illusionist] }
+  let effect : EffectDef := {
+    targets := [{ kind := .controlledAttackOnChainOrQueue, filter := illusionist }]
+    requiresValidObjectTarget := true
+    body := .seqL [
+      .prim (.phantasmOperation (.negate (.slot 0))),
+      .grant (.obj (.slot 0)) (.denyAttackKeyword .phantasm) .thisCombatChain ] }
+  { UPR_154_B_meta with front := { UPR_154_B_meta.front with playEffect := some effect }, status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
-  [UPR_050_R, UPR_152, UPR_153_R, UPR_160_R, UPR_005_R,
+  [UPR_050_R, UPR_086_R, UPR_138_B, UPR_151, UPR_152, UPR_153_R, UPR_154_B, UPR_158, UPR_160_R, UPR_166, UPR_005_R,
   UPR_004, UPR_013_R, UPR_087_R, UPR_125, UPR_126_B, UPR_139_B, UPR_189_Y, UPR_190_Y,
   UPR_161_R,
   UPR_048_R, UPR_090_R, UPR_091_R, UPR_159,

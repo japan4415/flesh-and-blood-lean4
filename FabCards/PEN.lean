@@ -826,6 +826,69 @@ def trapWithTargetToken (card : CardDef) (token : CardId) (criterion : DefendCri
   WTR.draftCard card [.triggered (.onDefendAttack criterion) false none none defending]
     (some { targets := [{ kind := .hero }], body := .prim (.createToken (.ownerOfSlot 0) token 1) })
 
+/-- A concealed chest may reveal its hit trigger and give the shown affliction to every opponent. -/
+def concealedHitTrap (base : CardDef) (criterion : DefendCriterion) (token : CardId) : CardDef :=
+  WTR.draftCard base [.triggered (.onOptionalHitFaceDownEquipped criterion) false none none {
+    body := .seqL [.prim (.destroy .self_), .prim (.createTokenForEachHero token false)] }]
+
+/-- Concealed Nerve Gas afflicts every opponent after an attack with Go Again hits its hero. -/
+def PEN_079 : CardDef :=
+  { concealedHitTrap PEN_079_meta (.attackKeyword .goAgain) OUT.OUT_235.id with status := .full }
+
+/-- Concealed Pathogen watches whether the attacking hero used an attack reaction this link. -/
+def PEN_080 : CardDef :=
+  { concealedHitTrap PEN_080_meta .attackerUsedReaction OUT.OUT_234.id with status := .full }
+
+/-- Concealed Sedative watches whether a hit came from an attack above its base power. -/
+def PEN_081 : CardDef :=
+  { concealedHitTrap PEN_081_meta .attackAboveBasePower OUT.OUT_236.id with status := .full }
+
+/-- Seismic Shift taps X controlled Seismic Surges to destroy X declared Aura tokens. -/
+def PEN_020_R : CardDef :=
+  let seismic : CardFilter := { nameIn := ["Seismic Surge"], types := [.token], subtypes := [.aura] }
+  { WTR.draftCard PEN_020_R_meta [] (some {
+    extraCosts := [{ cost := .tapVariablePermanents seismic }]
+    variablePlayTargets := some .auraTokens
+    body := .prim (.destroyCards .controller .declaredAuraTokens)
+    }) with status := .full }
+
+/-- Gentle Breeze sets every other controlled attack's base power to one while it attacks. -/
+def PEN_034_R : CardDef :=
+  { WTR.draftCard PEN_034_R_meta [.static_ none .self_ (.setOtherAttackBasePower 1)] with status := .full }
+
+/-- Declare a color as an additional property of this played card. -/
+def becomeTheCup (base : CardDef) : CardDef :=
+  WTR.draftCard base [] (some { modes := [
+    { label := some "Red", addedPlayColor := some .red },
+    { label := some "Yellow", addedPlayColor := some .yellow },
+    { label := some "Blue", addedPlayColor := some .blue }] })
+
+/-- Become the Cup, red. -/
+def PEN_040_R : CardDef := { becomeTheCup PEN_040_R_meta with status := .full }
+
+/-- Become the Cup, yellow. -/
+def PEN_041_Y : CardDef := { becomeTheCup PEN_041_Y_meta with status := .full }
+
+/-- Become the Cup, blue. -/
+def PEN_042_B : CardDef := { becomeTheCup PEN_042_B_meta with status := .full }
+
+/-- Tiger Trap prevents power gains on all of the attacker's attacks for the rest of the turn. -/
+def PEN_083_R : CardDef :=
+  { WTR.draftCard PEN_083_R_meta [
+      .triggered (.onDefendAttack (.attackerControlsBoostedAttacks 3)) false none none {
+        body := .grant (.player .attackingHero) .cantGainPower .thisTurn } ]
+    with status := .full }
+
+/-- Rainbow Goo Trap weakens the exact attack and leaves it without abilities. -/
+def PEN_085_R : CardDef :=
+  { WTR.draftCard PEN_085_R_meta [
+      .triggered (.onDefendAttack (.attackAboveBasePowerWithKeywords [.goAgain, .dominate]))
+        false none none {
+          body := .seqL [
+            .grant (.obj .currentAttack) (.addPower (.const (-2))) .thisChainLink,
+            .grant (.obj .currentAttack) .loseAllAbilities .thisCombatChain ] } ]
+    with status := .full }
+
 /-- Courageous Crossing creates Courage and can strip a counter when it defends a boosted attack. -/
 def PEN_086_B : CardDef :=
   { trapWithTargetToken PEN_086_B_meta DTD.DTD_232.id .attackAboveBasePower {
@@ -1779,7 +1842,8 @@ def PEN_136 : CardDef :=
 def penCards : List CardDef :=
   let overrides := [
     PEN_177_Y, PEN_249_R, PEN_252, PEN_275, PEN_276,
-  PEN_015, PEN_017, PEN_021_B, PEN_060, PEN_078, PEN_084_R, PEN_086_B, PEN_141_R, PEN_182_Y, PEN_190_B, PEN_250_R, PEN_264_B,
+  PEN_020_R, PEN_034_R, PEN_040_R, PEN_041_Y, PEN_042_B, PEN_083_R, PEN_085_R,
+  PEN_015, PEN_017, PEN_021_B, PEN_060, PEN_078, PEN_079, PEN_080, PEN_081, PEN_084_R, PEN_086_B, PEN_141_R, PEN_182_Y, PEN_190_B, PEN_250_R, PEN_264_B,
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
   PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_035_R, PEN_043, PEN_050_B, PEN_062_R, PEN_063_B, PEN_064_R, PEN_065_R, PEN_067_B, PEN_109, PEN_112_R, PEN_155, PEN_156_Y, PEN_157_Y, PEN_158_Y, PEN_189_B, PEN_314, PEN_315, PEN_166_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,

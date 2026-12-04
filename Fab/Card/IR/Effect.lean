@@ -49,6 +49,10 @@ inductive DefendCriterion where
   | attackKeyword (keyword : KeywordInst)
   /-- The attack's effective power exceeds its base power. -/
   | attackAboveBasePower
+  /-- The defending attack is above base power and has every listed keyword. -/
+  | attackAboveBasePowerWithKeywords (keywords : List KeywordInst)
+  /-- The attacker controls this many attacks with power above base power. -/
+  | attackerControlsBoostedAttacks (minimum : Nat)
   /-- The attack's effective power is lower than its base power. -/
   | attackBelowBasePower
   /-- The opposing attack is from a hero, including attacks they make with a weapon. -/
@@ -261,12 +265,14 @@ inductive Trigger where
   | onLeaveArena
   /-- This Ally permanent ceased to exist (CR 8.2.8a). -/
   | onDeath
-  /-- A matching Ally permanent controlled by this ability's controller died (CR 8.2.8a). -/
-  | onControlledAllyDeath (filter : CardFilter)
+  /-- A matching Ally permanent died. The resolving ability may first banish its graveyard object. -/
+  | onControlledAllyDeath (filter : CardFilter) (banishFaceDown : Bool := false)
   /-- An Ally currently attacking under the controller dies. -/
   | onControlledAttackingAllyDies
   /-- Phantasm destroys an attack action card under the controller. -/
   | onControlledAttackActionDestroyedByPhantasm
+  /-- An Illusionist attack controlled by this object's controller was destroyed by Phantasm. -/
+  | onControlledIllusionistAttackDestroyedByPhantasm
   /-- When this is destroyed (CR 1.10). -/
   | onDestroy
   /-- An attack destroyed this Runechant to pay its Usurp cost (CR 8.3.49). -/
@@ -333,12 +339,16 @@ inductive Trigger where
   | onStartOfTurnFaceDownInArsenal
   /-- The owner may generate this trigger while the equipment is face down at their start phase. -/
   | onOptionalStartOfTurnFaceDownEquipped
+  /-- The owner may reveal face-down equipment when a qualifying attack hits their hero. -/
+  | onOptionalHitFaceDownEquipped (criterion : DefendCriterion)
   /-- The source changed from face-down to face-up while equipped. -/
   | onEquippedTurnedFaceUp
   /-- At the start of a turn taken by one of the controller's opponents (CR 4.2.2). -/
   | onOpponentStartOfTurn
   /-- At the beginning of controller's action phase (Guardian Auras, Seismic Surge). -/
   | onStartOfActionPhase
+  /-- At the beginning of every hero’s action phase. -/
+  | onEachActionPhase
   /-- At the beginning of controller's end phase (Dawnblade, Blood Debt). -/
   | onStartOfEndPhase
   /-- At the start of any player's end phase. -/
@@ -353,6 +363,8 @@ inductive Trigger where
   | onDrawDuringOwnActionPhase
   /-- The controller draws a card during an action phase, including an opponent's. -/
   | onDrawDuringActionPhase
+  /-- Whenever any hero draws one card during an action phase. -/
+  | onAnyHeroDrawDuringActionPhase
   /-- At the start of any end phase, affect each hero with enough matching pitch cards. -/
   | onEachEndPhaseWithPitch (filter : CardFilter) (minimum : Nat)
   /-- When an attack action card you control hits (Katsu). -/
@@ -371,6 +383,8 @@ inductive Trigger where
   | onAttackActionHitHeroWithSupertype (kind : Supertype)
   /-- The controlling hero was actually dealt positive damage after prevention. -/
   | onControllerDamaged
+  /-- This object successfully prevented arcane damage. -/
+  | onPreventArcaneDamage
   /-- The controller was dealt damage by an opposing hero for the first time this turn. -/
   | onFirstOpposingHeroDamageThisTurn
   /-- The controller dealt damage or damage was dealt to their hero. -/
@@ -508,14 +522,21 @@ inductive ExtraCost where
   | destroySelf
   /-- Destroy a physical card under the activating permanent (CR 3.0.14). -/
   | destroySubcard
+  /-- Banish a physical card held under the source permanent. -/
+  | banishSubcard
   /-- Destroy a chosen set of controlled permanents (CR 5.1.5, 5.1.9). -/
   | destroyPermanent (filter : CardFilter) (count : Nat)
   /-- Banish another controlled permanent that has no counter of the indicated kind. -/
   | banishControlledPermanent (filter : CardFilter) (withoutCounter : CounterKind)
   /-- Destroy exactly X chosen matching permanents controlled by the payer. -/
   | destroyVariablePermanents (filter : CardFilter)
+  /-- Tap exactly X chosen untapped permanents controlled by the payer. -/
+  | tapVariablePermanents (filter : CardFilter)
   /-- Optionally destroy any number of controlled permanents matching any of the filters. -/
   | destroyAnyPermanents (filters : List PermanentCostFilter)
+  /-- Destroy matching controlled permanents and/or discard matching cards, with the same limit for each zone.
+  A mandatory cost selects exactly one object across the zones. -/
+  | destroyOrDiscard (filter : CardFilter) (perZoneLimit : Nat) (modeCap : Nat := 0)
   /-- Remove counters from controlled objects instead of paying the printed resource cost. -/
   | countersInsteadOfResources (filter : CardFilter) (kind : CounterKind) (count : Nat)
   /-- Turn a selected face-down card in the controller’s arsenal face up. -/
@@ -642,6 +663,8 @@ inductive ModScope where
   | triggerAttackSource
   /-- Attacks made with the weapon that has this static ability (CR 1.4.3). -/
   | sourceWeaponAttacks
+  /-- The exact permanent to which this card binds. -/
+  | boundPermanent
   /-- Every attack from the weapon declared in the card's target slot. -/
   | targetedWeaponAttacks
   /-- The next card matching `f` played by controller during the duration. -/
@@ -650,6 +673,8 @@ inductive ModScope where
   | nextAttackCardFromArsenal (filter : CardFilter)
   /-- The next attack matching `f` made by controller during the duration. -/
   | nextAttack (f : CardFilter)
+  /-- The next attack sourced by the referenced permanent, regardless of its controller. -/
+  | nextAttackFromPermanent (source : ObjRef)
   /-- Modify the current attacker's next attack this turn. -/
   | nextAttackByActiveAttacker
   /-- The controller's next attack that targets a hero with the specified class. -/
@@ -855,6 +880,8 @@ structure PublicConcealChoice where
   optional : Bool := false
   /-- Create a token for each actually concealed card matching this additional filter. -/
   reward : Option (CardFilter × CardId) := none
+  /-- Create a physical card in banishment for each card actually turned face down. -/
+  createdCardReward : Option CardId := none
   /-- Power granted to the source attack for each card actually turned face down. -/
   powerPerCard : Int := 0
 deriving DecidableEq, Repr
@@ -897,6 +924,8 @@ inductive BanishedRecoveryReward where
   | power (amount : Int)
   /-- The next attack gains Go Again if the revealed card is a Zombie. -/
   | goAgain
+  /-- Destroy the source unless one eligible face-up card reaches the graveyard. -/
+  | maintainSource (filter : CardFilter)
 deriving DecidableEq, Repr
 
 /-- An optional play permission for a card banished from a privately viewed deck. -/
@@ -939,6 +968,8 @@ structure SoulEntryReward where
   tokenIf : Option (CardFilter × CardId) := none
   /-- The soul placement instruction is a Charge even if its destination is replaced. -/
   countsAsCharge : Bool := false
+  /-- Deal arcane damage to this declared target after the selected card actually enters soul. -/
+  arcaneDamage : Option (Sum ObjRef PlayerRef × Nat) := none
 deriving DecidableEq, Repr
 
 /-- Origin of a draw for effects that replace draws from particular abilities. -/
@@ -1209,6 +1240,8 @@ inductive TapInstruction where
   | selected (target : ObjRef) (tapped : Bool)
   /-- Untap the indicated permanent and destroy it at the beginning of the current turn's end phase. -/
   | untapThenDestroyAtEnd (target : ObjRef)
+  /-- Pay resources and tap the source to support a new ally's first attack and destroy it at end phase. -/
+  | supportEnteringAlly (resources : Nat) (ally : Option ObjId := none)
   /-- Tap all Heroes and Allies, optionally limited to those controlled by one player. -/
   | heroesAndAllies (controller : Option PlayerRef := none)
   /-- Set the tap state of every matching permanent controlled by the named player. -/
@@ -1249,6 +1282,8 @@ inductive Transformation where
   | targetedToken (filter : CardFilter) (result : CardId) (target : ObjRef) (power : Int)
   /-- Resolve a double-faced invocation into the arena with the selected material underneath. -/
   | invocation (filter : CardFilter) (target : ObjRef)
+  /-- Resolve a construct using one group of declared materials per printed requirement. -/
+  | construct (materials : List (CardFilter × Nat))
   /-- Flip a controlled Figment to its back face without changing its identity. -/
   | awaken (target : ObjRef)
   /-- Copy the printed face of the card banished by the enclosing choice onto this attack. -/
@@ -1261,6 +1296,10 @@ inductive Transformation where
   | becomeDemiHero (card : CardId)
   /-- Remove copied hero forms, revealing the base hero on the same object. -/
   | returnToBaseHero
+  /-- Choose the permanent to which this card binds as it enters the arena. -/
+  | bindAsEntering (filter : CardFilter) (chosen : Option ObjId := none)
+  /-- Become a nameless Phantasm Ally until the turn ends, retaining the same object. -/
+  | animateEquipmentAsAlly (counter : CounterKind) (classType : ClassType) (resourcesToAttack : Nat)
 deriving DecidableEq, Repr
 
 /-- A continuous bonus for a specifically chosen banished card. -/
@@ -1356,7 +1395,7 @@ deriving DecidableEq, Repr
 /-- Separate showing a face to announce a hidden trigger from turning the equipment face up. -/
 inductive EquipmentFaceEffect where
   /-- Show the concealed source and create the selected triggered layer. -/
-  | announceOptionalStartTrigger (ability : Nat)
+  | announceOptionalEquippedTrigger (ability : Nat)
   /-- Expose the equipment permanently while preserving its identity and counters. -/
   | turnSourceFaceUp
   /-- Turn the target equipment face up, then create the indicated tokens if it has Ward. -/
@@ -1473,6 +1512,8 @@ inductive CardDestruction where
   | repeatAuraDestruction (costLimit : NumExpr) (repeatCost : CardFilter)
   /-- Choose up to one cost-bounded Aura and up to that many Aura tokens, then destroy them together. -/
   | chooseCostBoundedAuraAndTokens (limit : NumExpr) (selected : List ObjId := [])
+  /-- Destroy the still-legal Aura token targets declared for the current play. -/
+  | declaredAuraTokens
   /-- Each living hero chooses and destroys their own matching permanent in turn order. -/
   | eachHeroChooses (filter : CardFilter)
   /-- Each living hero chooses the required number of permanents, then destroy all selections. -/
@@ -1518,6 +1559,11 @@ inductive PermanentControl where
   | takeAuraTokenUntilEnd (previous : PlayerRef) (chosen : Option ObjId := none)
   /-- Restore the previous controller of this borrowed permanent. -/
   | returnBorrowedPermanent (owner borrower : PlayerId) (target : ObjId)
+  /-- Choose and steal a permanent until this action phase ends, optionally untapping it first. -/
+  | stealUntilActionPhaseEnd (victim : PlayerRef) (filter : CardFilter)
+      (untapFirst : Bool) (chosen : Option ObjId := none)
+  /-- Restore an exact stolen object to its previous controller and equipment zone if appropriate. -/
+  | returnAfterActionPhase (owner borrower : PlayerId) (target : ObjId) (wasEquipped : Bool)
   /-- The effect controller chooses a matching permanent. -/
   | transfer (previous next : PlayerRef) (filter : CardFilter)
       (drawIfUnchanged : Bool) (chosen : Option ObjId)
@@ -1544,6 +1590,8 @@ inductive GraveyardPlay where
   | choose (owner : PlayerRef) (filter : CardFilter) (duration : Duration)
   /-- Permit an eligible discarded instant to be played from its graveyard this turn. -/
   | allowDiscardedInstant (card : Option ObjId := none)
+  /-- Grant ordinary play timing to a declared face-up card in the controller's graveyard. -/
+  | allowTarget (card : ObjRef)
 deriving DecidableEq, Repr
 
 /-- Mutations and rewards that explicitly refer to the shared Treasure Island macro. -/
@@ -1722,12 +1770,18 @@ deriving DecidableEq, Repr
 
 /-- An effect applied independently to the heroes in turn order. -/
 inductive HeroGroupEffect where
+  /-- Search for a card and attack with it without playing that card. -/
+  | attackWithSearchedCard (filter : CardFilter)
+  /-- The next damage to the declared other hero is dealt to this hero, with fixed prevention. -/
+  | redirectNextDamageToSource (target : PlayerRef) (prevent : Nat)
   /-- Each eligible hero draws one card. -/
   | draw (includeController : Bool)
   /-- Each eligible hero gains one life. -/
   | gainLife (includeController : Bool)
   /-- Each hero chooses their permitted action category for their next turn. -/
   | chooseActionCategoryNextTurn
+  /-- Make the first opposing hero who draws in this action phase discard one card. -/
+  | discardOnNextOpposingDraw
   /-- The chosen hero loses the game. -/
   | defeatHero (player : PlayerRef)
   /-- Each controlled Dagger deals damage to this hero; destroy them after all damage. -/
@@ -1768,6 +1822,8 @@ inductive LifeGainEffect where
   | gain (player : PlayerRef) (amount : NumExpr)
   /-- The next positive life gain by any hero this turn becomes life loss. -/
   | installLossReplacement
+  /-- Prevent all heroes from gaining life for the remainder of this turn. -/
+  | prohibitThisTurn
   /-- Consume the chosen replacement and make this hero lose the proposed amount instead. -/
   | applyLossReplacement (id : Nat) (player : PlayerId) (amount : Nat)
 deriving DecidableEq, Repr
@@ -1778,6 +1834,16 @@ inductive LifeLossInstruction where
   | opposingLivingDamageSources (amount : Nat)
   /-- Reduce the life of this exact non-hero living object. -/
   | livingCard (card : ObjId) (amount : Nat)
+  /-- Lose life for permanents counted at a phase boundary; destroy the source above a threshold. -/
+  | forPhasePermanentCount (filter : CardFilter) (destroyAt : Nat) (snapshot : Option (PlayerId × Nat) := none)
+deriving DecidableEq, Repr
+
+/-- The public effect of triggering or negating Phantasm on an attack. -/
+inductive PhantasmOperation where
+  /-- A pending Phantasm trigger for one qualifying defender. -/
+  | resolve (attack defender : ObjId)
+  /-- Negate every Phantasm trigger for the declared attack. -/
+  | negate (attack : ObjRef)
 deriving DecidableEq, Repr
 
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
@@ -1894,7 +1960,7 @@ inductive Prim where
   /-- Resolve the declared return and check the revealed card for a Zombie reward. -/
   | recoverSelectedBanished (player : PlayerId) (card : ObjId) (reward : BanishedRecoveryReward)
   /-- Deal `n` damage of kind `kind` to player `p`'s hero (CR 7.5, 8.5.3). -/
-  | dealDamage (kind : DamageKind) (p : PlayerRef) (n : NumExpr)
+  | dealDamage (kind : DamageKind) (p : PlayerRef) (n : NumExpr) (preventable : Bool := true)
   /-- Deal arcane damage to more than one living recipient (CR 1.8.6d and 4.5.4a). -/
   | arcaneDamageToMany (damage : ArcaneDamageInstruction)
   /-- Turn this instance face up in its owner's arsenal. -/
@@ -2013,7 +2079,7 @@ inductive Prim where
   /-- Choose a card to freeze until the effect controller's next turn (CR 8.5.34). -/
   | freezeChosenCard (p : PlayerRef) (choices : FreezeChoices) (mayDecline : Bool := false)
   /-- Resolve a freeze against the exact object chosen by the effect's controller. -/
-  | freezeObject (target : ObjRef) (whileSourceInArena : Bool := false)
+  | freezeObject (target : ObjRef) (whileSourceInArena : Bool := false) (unfreeze : Bool := false)
   /-- Choose one hero and optionally freeze one arsenal card and one Ally of theirs. -/
   | chooseHeroToFreeze
   /-- During resolution, choose and destroy one frozen card in the specified hero's arsenal. -/
@@ -2043,7 +2109,7 @@ inductive Prim where
   /-- Look at this hero's hand and put one card on the bottom of their deck. They then draw a card. -/
   | inspectAndBottomHandCard (owner : PlayerRef) (filter : CardFilter) (reward : HandBottomReward)
   /-- The controller chooses a card to move from hand to soul and receives matching rewards. -/
-  | putHandCardIntoSoul (optional : Bool) (reward : SoulEntryReward)
+  | putHandCardIntoSoul (optional : Bool) (reward : SoulEntryReward) (eligible : CardFilter := .any)
   /-- Discard a previously selected object still in the indicated owner's hand. -/
   | discardInspectedCard (owner : PlayerId) (card : ObjId) (drawForChooser : Bool)
       (rewardToken : Option CardId := none)
@@ -2098,7 +2164,7 @@ inductive Prim where
   /-- Put the chosen deck cards on the bottom in the given order. -/
   | putChosenDeckCardsOnBottom (p : PlayerRef) (cards : List ObjId)
   /-- The controller may put up to this many hand cards on the deck bottom, then draws that many. -/
-  | cycleHandOnDeckBottom (maximum : Nat)
+  | cycleHandOnDeckBottom (maximum : Nat) (liveMaximum : Option NumExpr := none)
   /-- If the arsenal is empty, optionally put a card from hand into it face down. -/
   | reload (p : PlayerRef)
   /-- Optionally put one matching card from hand into the arena with an additional entry counter. -/
@@ -2177,7 +2243,7 @@ inductive Prim where
   /-- Immediately close the combat chain (Phantasm, Spectra) (CR 7.7). -/
   | closeCombatChain
   /-- Runtime marker for a Phantasm layer created when a defender joins during reactions. -/
-  | reactionPhantasm (attack : ObjId)
+  | phantasmOperation (operation : PhantasmOperation)
   /-- Charge: put a card from player `p`'s hand into their hero's Soul (CR 3.9, 8.5). -/
   | charge (p : PlayerRef)
   /-- Banish up to `n` cards from player `p`'s Soul (MON: Boltyn / Light) (CR 3.9). -/
@@ -2689,6 +2755,8 @@ inductive ContinuousMod where
   | grantAllyAttack (filter : CardFilter) (resources : Nat)
   /-- Controlled matching allies can pay the specified resources and tap to attack. -/
   | grantTappedAllyAttack (filter : CardFilter) (resources : Nat) (goAgain : Bool)
+  /-- Matching late-zone plays enter tapped and gain a triggered attack during the controller's action phase. -/
+  | graveyardOrBanishedAllyAttackOnEntry (filter : CardFilter)
   /-- While the attack has the given keyword, increase its live power. -/
   | addPowerWithKeyword (keyword : KeywordInst) (amount : Int)
   /-- Give power to an attack that has established a wager on its hit. -/
@@ -2745,6 +2813,8 @@ inductive ContinuousMod where
   | modifyCombatParticipantPower (filter : CardFilter) (delta : Int) (opponentsOnly : Bool := true)
   /-- Matching objects controlled by the source's controller survive opponents' destruction effects. -/
   | protectControlledFromOpposingDestruction (filter : CardFilter)
+  /-- While attacking, set the base power of the controller's other attacks. -/
+  | setOtherAttackBasePower (power : Int)
   /-- Static defense bonus that applies only while the affected card is defending (CR 7.3). -/
   | addDefenseWhileDefending (delta : Int)
   /-- Controlled equipment skips Temper and Battleworn for attacks at or below this power. -/
@@ -2809,6 +2879,8 @@ inductive ContinuousMod where
   | discountNextCardPlayOrActivation (supertype : Supertype) (amount : Nat)
   /-- Reduce the resource cost of a player's next paid ability activation. -/
   | discountNextActivation (amount : Nat)
+  /-- Discount the next paid activation from a source with the specified subtype. -/
+  | discountNextActivationSubtype (subtype : Subtype) (amount : Nat)
   /-- A face-up arena object counts as a Runechant without changing name or other properties. -/
   | countsAsRunechant
   /-- A face-up arena object counts as Gold without gaining that name or type. -/
@@ -2862,6 +2934,10 @@ inductive ContinuousMod where
   | nextMatchingActionGoAgain (supertypes : List Supertype)
   /-- Prevent an object from untapping unless it has the indicated live supertype. -/
   | cantUntapUnless (supertype : Supertype)
+  /-- Prevent a specific object from untapping while the effect’s source remains in the arena. -/
+  | cantUntap
+  /-- Hero abilities cannot create cards or tokens while this permanent is in the arena. -/
+  | forbidHeroCreation
   /-- Give the affected player's next successfully played card the given supertype. -/
   | nextPlayedCardSupertype (supertype : Supertype)
   /-- The next matching card enters the arena with an additional counter of this kind. -/
@@ -3007,6 +3083,8 @@ inductive ContinuousMod where
   | cantDrawCards
   /-- Heroes cannot draw during any action phase while this arena source is functional. -/
   | cantDrawDuringActionPhases
+  /-- Heroes cannot draw, reveal cards, or search decks through effects. -/
+  | forbidEffectDrawRevealSearch
   /-- The affected hero's life gain is zero during the designated action phase. -/
   | cantGainLife
   /-- Heroes cannot gain life, optionally restricted to the hero with strictly the most life. -/
@@ -3031,6 +3109,8 @@ inductive ContinuousMod where
   | firstWateryGravePlayGoAgain
   /-- The first matching attack action card played each turn has a live power bonus. -/
   | firstAttackActionOfSupertypePower (supertype : Supertype) (amount : Int)
+  /-- Grant power and unpreventable damage to the specified low-base-power attack action played this turn. -/
+  | unpreventableAttackActionByBasePower (ordinal : Nat) (maximum amount : Int)
   /-- Modify the first attack that targeted this card's controller this turn. -/
   | firstAttackTargetingControllerPower (amount : Int)
   /-- The card's resource cost to play, power, and defense cannot be modified in any zone. -/
@@ -3109,6 +3189,8 @@ inductive ContinuousMod where
   | forbidHandDefenseAtPowerAtMost (maximum : Nat)
   /-- Meta-static permission to include cards with any hero's Specialization. -/
   | allowAnyHeroSpecialization
+  /-- This hero's deck cards must each have the given printed color. -/
+  | deckCardsMustBeColor (color : ColorStrip)
   /-- Waive the ordinary format copy limit for this named card. -/
   | allowAdditionalDeckCopies (name : String)
   /-- Require up to one equipment defender for each of the attacker's Boosts on this chain. -/
@@ -3184,6 +3266,8 @@ mutual
 /-- Bind the single hero target declared for an effect (CR 5.1.4a). -/
 def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) (slot : Nat := 0) : Option Effect :=
   match effect with
+  | .prim (.heroGroup (.redirectNextDamageToSource (.ownerOfSlot index) prevent)) =>
+    if index == slot then some (.prim (.heroGroup (.redirectNextDamageToSource (.seated hero) prevent))) else none
   | .prim op => (bindPrimitive op).map .prim
   | .seq effects => (effects.bindHeroTarget hero slot).map .seq
   | .grant (.player (.ownerOfSlot index)) mod duration =>
@@ -3333,7 +3417,7 @@ where
     if index == slot then some (.arcaneDamageToMany (.runechant (.seated hero))) else none
   | .arcaneDamageToMany (.fromHero (.ownerOfSlot index) amount) =>
     if index == slot then some (.arcaneDamageToMany (.fromHero (.seated hero) amount)) else none
-  | .dealDamage kind (.ownerOfSlot index) amount =>
+  | .dealDamage kind (.ownerOfSlot index) amount preventable =>
     if index != slot then none else
     let amount := match amount with
       | .arcaneDamageDealtTo (.ownerOfSlot i) =>
@@ -3341,7 +3425,7 @@ where
       | .controlledCardCountPlus (.ownerOfSlot i) filters includeFrozen base =>
         .controlledCardCountPlus (if i == slot then .seated hero else .ownerOfSlot i) filters includeFrozen base
       | other => other
-    some (.dealDamage kind (.seated hero) amount)
+    some (.dealDamage kind (.seated hero) amount preventable)
   | .revealActionPairsForArcane (.ownerOfSlot index) offset =>
     if index != slot then none else
     some (.revealActionPairsForArcane (.seated hero) offset)
@@ -3367,7 +3451,7 @@ mutual
 
 /-- Whether resolving this effect can deal arcane damage from its source. -/
 def Effect.hasArcaneDamage : Effect → Bool
-  | .prim (.dealDamage .arcane _ _) | .prim (.arcaneDamageToMany _)
+  | .prim (.dealDamage .arcane _ _ _) | .prim (.arcaneDamageToMany _)
   | .prim (.revealDeckTop (.damageAndBanish _ _ _))
   | .prim (.revealActionPairsForArcane _ _)
   | .prim (.dealDamageToLiving .arcane _ _ _) => true
@@ -3407,8 +3491,12 @@ modes are declared before targets, as on Pummel and Razor Reflex (CR 5.1.2a, 5.1
 structure ModeSpec where
   /-- A short description of the mode to show during announcement. -/
   label : Option String := none
+  /-- Number of additional materials required by this mode's selection. -/
+  materialCount : Option Nat := none
   /-- Require or forbid another play of this color before this mode can be declared. -/
   otherPlayedColor : Option (ColorStrip × Bool) := none
+  /-- Add a color to the card when declaring this choice, before paying for the card. -/
+  addedPlayColor : Option ColorStrip := none
   /-- Target slots specific to this mode. -/
   targets : List TargetSpec := []
   /-- Resolution effect body for this mode. -/
@@ -3423,6 +3511,8 @@ inductive VariablePlayTargets where
   | controlled (filter : CardFilter)
   /-- Aura tokens and Auras with printed cost zero controlled by a separately declared hero. -/
   | zeroCostAurasOfTargetHero
+  /-- All face-up Aura tokens currently in the arena. -/
+  | auraTokens
 deriving DecidableEq, Repr
 
 /-- The instructions, declarations, and alternate payments of a printed ability. -/

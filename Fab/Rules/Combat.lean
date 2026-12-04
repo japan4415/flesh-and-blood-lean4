@@ -63,6 +63,13 @@ def thresholdPowerBonus (abilities : List Ability) (power : Int) : Int :=
       if Int.ofNat minimum ≤ power then total + amount else total
     | _ => total) 0
 
+/-- Derive a proxy's physical source properties with base changes to the proxy alone. -/
+def attackProxySourceCharacteristics (s : GameState) (attack source : ObjId)
+    (extra : List ContinuousEffect := []) : Option DerivedChars :=
+  let effects := (s.otherAttackBasePowerEffects attack ++ extra).map fun effect =>
+    { effect with target := .obj source }
+  s.characteristicsBeforeAttackKeywordDenial source effects
+
 /-- Effective power `{p}` of an object on the board via the 8-stage continuous-effect evaluator
 (including `+1{p}` counters) (CR 2.7, 6.3.2). -/
 def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
@@ -71,11 +78,8 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
   | some o =>
     match o.kind with
     | .attackProxy source (some lki) =>
-      let restriction := exactPowerGainRestriction s id
-      let sourceState := match restriction with
-        | none => s
-        | some effect => { s with activeEffects := { effect with target := .obj source } :: s.activeEffects }
-      match sourceState.characteristics source with
+      let restriction := attackPowerRestriction s id
+      match attackProxySourceCharacteristics s id source restriction.toList with
       | some chars => some (chars.power.map (fun power => weaponStaticPower s source chars power false) |>.getD 0)
       | none => lki.power.map (· + permittedPowerDelta restriction.isSome lki.powerCounterDelta)
     | _ => do
@@ -155,11 +159,24 @@ def objEffectiveDefense (s : GameState) (id : ObjId) : Option Int :=
             link.defending.contains id && decide (minimum ≤ link.linkId.n))) then total + delta else total
       | _ => total) defense
 
+/-- Granted abilities remaining on this exact attack after ability-removal effects. -/
+def linkActiveGrantedAbilities (s : GameState) (link : ChainLink) : List Ability :=
+  if link.attack.any (attackAbilitiesLost s) then [] else link.grantedAbilities
+
+/-- Conditional power abilities remaining on this attack along with their provenance. -/
+def linkActiveGrantedPowerAbilities (s : GameState) (link : ChainLink) : List (Ability × Bool) :=
+  if link.attack.any (attackAbilitiesLost s) then [] else link.grantedPowerAbilities
+
 /-- Modifiers bound to the particular weapon that sourced this link (CR 1.4.3d). -/
 def linkWeaponAttackModifiers (s : GameState) (link : ChainLink) : List EffectOp :=
   s.activeEffects.filterMap fun effect =>
     match effect.target with
-    | .weaponAttacks source => if link.attackSource == some source then some effect.op else none
+    | .weaponAttacks source =>
+      if link.attackSource != some source then none else
+      match effect.op with
+      | .grantAttackAbility _ | .grantKeyword _ =>
+        if link.attack.any (attackAbilitiesLost s) then none else some effect.op
+      | _ => some effect.op
     | _ => none
 
 /-- Live power modifiers from heroes or their installed permanents (CR 6.2.3). -/
@@ -226,7 +243,8 @@ def liveAttackMatchesFilter (s : GameState) (link : ChainLink) (filter : CardFil
     name := (live.map (·.name)).getD original.name, types
     supertypes := mergeProperties (·.supertypes) original.supertypes
     subtypes := mergeProperties (·.subtypes) original.subtypes
-    color := (live.map (·.color)).getD original.color, cost := live.bind (·.baseCost)
+    color := (live.map (·.color)).getD original.color
+    extraColors := (live.map (·.extraColors)).getD original.extraColors, cost := live.bind (·.baseCost)
     power := (live.map (·.basePower)).getD original.power
     defense := (live.map (·.baseDefense)).getD original.defense
     keywords := mergeProperties (·.keywords) original.keywords }
@@ -285,8 +303,8 @@ def liveAttackGrantedKeywords (s : GameState) (link : ChainLink) : List KeywordI
 
 /-- Piercing increases power while at least one equipment is defending (CR 8.3.23). -/
 def piercingPower (s : GameState) (link : ChainLink) : Int :=
-  if !attackPowerGainForbidden s link && !attackOwnOrReactionPowerForbidden s link &&
-      link.defending.any (fun id => (s.characteristics id).any (·.types.contains .equipment)) then
+  if !link.attack.any (attackAbilitiesLost s) && !attackPowerGainForbidden s link &&
+      !attackOwnOrReactionPowerForbidden s link && link.defending.any (fun id => (s.characteristics id).any (·.types.contains .equipment)) then
     let source := link.attackSource.or link.attack
     let keywords := (source.bind s.characteristics).map (·.keywords) |>.getD link.attackLki.keywords
     let granted := (linkWeaponAttackModifiers s link).filterMap fun
@@ -300,13 +318,15 @@ def piercingPower (s : GameState) (link : ChainLink) : Int :=
 
 /-- Whether the attack's damage can be reduced by prevention (CR 6.4.10h). -/
 def linkDamagePreventable (s : GameState) (link : ChainLink) : Bool :=
-  if link.preventionForbidden then false else
+  if link.preventionForbidden ||
+      deniesSourceDamagePrevention s (link.attack.map (link.attacker, ·)) then false else
     let source := link.attackSource.or link.attack
     let live := source.bind s.obj?
     let face := source.bind s.objectFace?
     let available := match live with
       | some obj => !obj.faceDown && !(source.bind s.characteristics).any (·.abilitiesLost)
       | none => true
+    let available := available && !link.attack.any (attackAbilitiesLost s)
     let lastKnown := (link.attackLki.cardId.bind s.cards.find?).map (·.front)
     let forbids : Ability → Bool
       | .static_ condition .self_ .forbidDamagePrevention =>
@@ -325,6 +345,7 @@ def sourceWeaponAttackModifiers (s : GameState) (link : ChainLink) : List Contin
     let chars ← s.characteristics id
     let face ← s.objectFace? id
     if weapon.faceDown || chars.abilitiesLost || !chars.types.contains .weapon ||
+        link.attack.any (attackAbilitiesLost s) ||
         !(link.attack.any (s.zone .combatChain).contains) then return []
     let rec applies : Condition → Bool
       | .pitchedForCurrentPlay filter => link.pitchedForPlay.any (cardFaceMatches filter)
@@ -360,7 +381,7 @@ def linkStateConditionalGoAgain (s : GameState) (link : ChainLink) : Bool :=
   link.attack.any fun attack =>
     (s.obj? attack).any (fun obj => !obj.faceDown) &&
       (s.characteristics attack).any (fun chars => !chars.abilitiesLost) &&
-      let abilities := (((s.objectFace? attack).map (·.abilities)).getD []) ++ link.grantedAbilities
+      let abilities := (((s.objectFace? attack).map (·.abilities)).getD []) ++ linkActiveGrantedAbilities s link
       abilities.any fun
         | .static_ (some (.defendedByFewerNonEquip maximum)) .self_ (.grantKeyword .goAgain) =>
           nonEquipmentDefenderCount s link < maximum
@@ -382,7 +403,7 @@ def linkStateConditionalGoAgain (s : GameState) (link : ChainLink) : Bool :=
 /-- The printed abilities of a face-up attack card currently on the combat chain. -/
 def activeAttackPrintedAbilities (s : GameState) (id : ObjId) : List Ability :=
   if (s.zone .combatChain).contains id && !(s.obj? id).any (·.faceDown) &&
-      !(s.characteristics id).any (·.abilitiesLost) then
+      !(s.characteristics id).any (·.abilitiesLost) && !attackAbilitiesLost s id then
     ((s.objectFace? id).map (·.abilities)).getD []
   else []
 
@@ -424,7 +445,7 @@ def attackSourceGrantsGoAgain (s : GameState) (link : ChainLink) : Bool :=
 /-- Keywords on this attack enabled by cards actually pitched to pay for it (CR 5.1.7). -/
 def linkPitchConditionalKeyword (s : GameState) (link : ChainLink) (keyword : KeywordInst) : Bool :=
   link.attack.any fun attack =>
-    let abilities := activeAttackPrintedAbilities s attack ++ link.grantedAbilities
+    let abilities := activeAttackPrintedAbilities s attack ++ linkActiveGrantedAbilities s link
     abilities.any fun
       | .static_ (some (.pitchedForCurrentPlay filter)) .self_ (.grantKeyword granted) =>
         granted == keyword && link.pitchedForPlay.any (cardFaceMatches filter)
@@ -475,7 +496,7 @@ def linkHasPrintedGoAgain (s : GameState) (link : ChainLink) : Bool :=
 
 /-- Keywords determined before effects that compare the current attack's power (CR 6.3.2a). -/
 def linkHasKeywordBeforePowerComparison (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
-  if kw != .goAgain && linkAttackKeywordDenied s link kw then false
+  if link.attack.any (attackAbilitiesLost s) || (kw != .goAgain && linkAttackKeywordDenied s link kw) then false
   else if kw == .phantasm && (firstAttackPhantasmSuppressed s link ||
       link.attack.any (fun id => s.activeEffects.any (fun effect =>
         effect.target == .playTrackedCard id && effect.op == .suppressPhantasm && !effect.waitsForNextTurn)))
@@ -507,7 +528,7 @@ def linkConditionalPowerBonuses (s : GameState) (link : ChainLink) (powerGrantsG
   | none => 0
   | some source =>
     if (s.characteristics source).any (·.powerLocked) then 0 else
-      let abilities := (activeAttackPrintedAbilities s source ++ link.grantedAbilities).map (·, true)
+      let abilities := (activeAttackPrintedAbilities s source ++ linkActiveGrantedAbilities s link).map (·, true)
       let allForbidden := attackPowerGainForbidden s link
       let ownOrReactionForbidden := attackOwnOrReactionPowerForbidden s link
       let qualifies (keyword : KeywordInst) :=
@@ -519,7 +540,7 @@ def linkConditionalPowerBonuses (s : GameState) (link : ChainLink) (powerGrantsG
             total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && effect.isOwnOrReaction source)) amount
           else total
         | _, _ => total) 0
-      (abilities ++ link.grantedPowerAbilities).foldl (fun total (ability, ownOrReaction) =>
+      (abilities ++ linkActiveGrantedPowerAbilities s link).foldl (fun total (ability, ownOrReaction) =>
         let adjust := permittedPowerDelta (allForbidden || (ownOrReactionForbidden && ownOrReaction))
         match ability with
         | .static_ none .self_ (.addPowerWithKeyword keyword amount) =>
@@ -583,7 +604,7 @@ def linkGrantedInfectedPower (s : GameState) (link : ChainLink) : Int :=
   if !link.targetsHero || !(link.attack.any (s.zone .combatChain).contains) ||
       (link.attack.bind s.characteristics).any (·.powerLocked) || !s.isInfected link.defender then 0
   else
-    let abilities := link.grantedAbilities.map (·, true) ++ link.grantedPowerAbilities
+    let abilities := (linkActiveGrantedAbilities s link).map (·, true) ++ linkActiveGrantedPowerAbilities s link
     let allForbidden := attackPowerGainForbidden s link
     let ownOrReactionForbidden := attackOwnOrReactionPowerForbidden s link
     abilities.foldl (fun total (ability, ownOrReaction) =>
@@ -640,7 +661,9 @@ def linkContinuousPower (s : GameState) (link : ChainLink) : Int :=
 
 /-- Live base power of this attack, falling back to its captured base power. -/
 def linkBasePower (s : GameState) (link : ChainLink) : Int :=
-  let live := (link.attackSource.or link.attack).bind s.characteristics
+  let live := match link.attack, link.attackSource with
+    | some attack, some source => attackProxySourceCharacteristics s attack source
+    | _, _ => (link.attackSource.or link.attack).bind s.characteristics
   (live.map (·.basePower.getD 0)).getD (link.attackLki.power.getD 0)
 
 /-- Compute a link's power with the specified power-dependent Go Again result (CR 6.3.2a). -/
@@ -686,7 +709,7 @@ def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGo
   let applyBonus := permittedPowerDelta (allForbidden || ownOrReactionForbidden)
   let power := link.attack.map fun id =>
     if (s.characteristics id).any (·.powerLocked) then ordinary else
-      let abilities := activeAttackPrintedAbilities s id ++ link.grantedAbilities
+      let abilities := activeAttackPrintedAbilities s id ++ linkActiveGrantedAbilities s link
       let attackModifiers := abilities.filterMap fun
         | .static_ none .self_ modifier => some modifier
         | _ => none
@@ -711,19 +734,19 @@ def linkPowerAboveBase (s : GameState) (link : ChainLink) (power : Nat) : Bool :
 def linkGrantsKeywordAboveBase (s : GameState) (link : ChainLink) (keyword : KeywordInst) : Bool :=
   !linkAttackKeywordDenied s link keyword && !(keyword == .phantasm && firstAttackPhantasmSuppressed s link) &&
     link.attack.any fun id =>
-      (activeAttackPrintedAbilities s id ++ link.grantedAbilities).any fun
+      (activeAttackPrintedAbilities s id ++ linkActiveGrantedAbilities s link).any fun
         | .static_ none .self_ (.grantKeywordAboveBasePower granted) => granted == keyword
         | _ => false
 
 /-- Test Go Again that depends on the attack's power or its live defenders' power (CR 6.3.3). -/
 def linkPowerConditionalGoAgain (s : GameState) (link : ChainLink) (power : Unit → Nat) : Bool :=
   let usesDefenderPower := link.attack.any fun id =>
-    (activeAttackPrintedAbilities s id ++ link.grantedAbilities).any fun
+    (activeAttackPrintedAbilities s id ++ linkActiveGrantedAbilities s link).any fun
       | .static_ none .self_ .goAgainUnlessDefendedByEqualPower => true
       | _ => false
   let usesBasePower := linkGrantsKeywordAboveBase s link .goAgain
   let minimum := link.attack.bind fun id =>
-    (activeAttackPrintedAbilities s id ++ link.grantedAbilities).foldl (fun lowest ability =>
+    (activeAttackPrintedAbilities s id ++ linkActiveGrantedAbilities s link).foldl (fun lowest ability =>
       match ability with
       | .static_ none .self_ (.goAgainAtPower limit)
       | .static_ none .self_ (.grantKeywordAtPower .goAgain limit) => some (min limit (lowest.getD limit))
@@ -773,7 +796,8 @@ def attacksAboveBasePower (s : GameState) : List ObjId :=
       let (source, lkiPower) := match (s.obj? id).map Object.kind with
         | some (.attackProxy source lki) => (source, lki.bind (·.power))
         | _ => (id, none)
-      let chars := s.characteristics source
+      let chars := if source == id then s.characteristics source else
+        attackProxySourceCharacteristics s id source (attackPowerRestriction s id).toList
       let base := (chars.bind (·.basePower)).or lkiPower |>.getD 0
       let info := s.layerMeta.getD id.n { controller := (s.obj? id).map (·.controller) |>.getD ⟨0⟩ }
       let suppressed := if chars.any (·.ownOrReactionPowerForbidden) then
@@ -789,7 +813,7 @@ def attacksAboveBasePower (s : GameState) : List ObjId :=
 def linkGrantsKeywordAtPower (s : GameState) (link : ChainLink) (keyword : KeywordInst) : Bool :=
   !linkAttackKeywordDenied s link keyword && !(keyword == .phantasm && firstAttackPhantasmSuppressed s link) &&
     link.attack.any fun id =>
-      (activeAttackPrintedAbilities s id ++ link.grantedAbilities).any fun
+      (activeAttackPrintedAbilities s id ++ linkActiveGrantedAbilities s link).any fun
         | .static_ none .self_ (.grantKeywordAtPower granted minimum) =>
           granted == keyword && decide (minimum ≤ linkAttackPower s link)
         | _ => false
@@ -808,7 +832,7 @@ def combatResponseRestricted (s : GameState) (player : PlayerId) : Bool :=
   s.combat.any fun chain => chain.links.any fun link =>
     link.defender == player && link.attack.any (fun source =>
       (s.zone .combatChain).contains source &&
-      (activeAttackPrintedAbilities s source ++ link.grantedAbilities).any (fun
+      (activeAttackPrintedAbilities s source ++ linkActiveGrantedAbilities s link).any (fun
         | .static_ none .self_ .forbidResponsesUnlessDefendedByEqualPower => true
         | _ => false)) &&
       !linkHasDefenderWithPowerAtLeast s link (linkAttackPower s link)
@@ -866,11 +890,11 @@ def cardDefenseOnLink (s : GameState) (link : ChainLink) (id : ObjId) : Int :=
   | some attack, some face, some live =>
     if live.fixedCombatValues then base else
     let granted := if (s.zone .combatChain).contains attack && !(s.obj? attack).any (·.faceDown) &&
-        !(s.characteristics attack).any (·.abilitiesLost) then link.grantedAbilities else []
+        !(s.characteristics attack).any (·.abilitiesLost) then linkActiveGrantedAbilities s link else []
     let abilities := activeAttackPrintedAbilities s attack ++ granted
     let card := { face with
       name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes
-      supertypes := live.supertypes, keywords := live.keywords, color := live.color }
+      supertypes := live.supertypes, keywords := live.keywords, color := live.color, extraColors := live.extraColors }
     let weaponModifier := (sourceWeaponAttackModifiers s link).foldl (fun delta modifier =>
       match modifier with
       | .modifyMatchingDefendersDefense filter amount =>
@@ -995,14 +1019,15 @@ def linkForbidsEquipment (s : GameState) (link : ChainLink) : Bool :=
 def linkCanAddNonBlockDefense (s : GameState) (link : ChainLink) : Bool :=
   let printed := (link.attack.map (activeAttackPrintedAbilities s)).getD []
   let count := link.defending.countP fun id => !(s.characteristics id).any (·.types.contains .block)
-  (printed ++ link.grantedAbilities).all fun
+  (printed ++ linkActiveGrantedAbilities s link).all fun
     | .static_ none .self_ (.nonBlockDefenseLimit maximum) => decide (count < maximum)
     | _ => true
 
 /-- Check the defending card against live restrictions declared by this attack. -/
 def linkAllowsDefender (s : GameState) (link : ChainLink) (id : ObjId) : Bool :=
-  let abilities := (link.attack.map (activeAttackPrintedAbilities s)).getD [] ++ link.grantedAbilities
-  let sourceRestrictions := (link.attackSource.map (activeAttackPrintedAbilities s)).getD []
+  let abilities := (link.attack.map (activeAttackPrintedAbilities s)).getD [] ++ linkActiveGrantedAbilities s link
+  let sourceRestrictions := if link.attack.any (attackAbilitiesLost s) then [] else
+    (link.attackSource.map (activeAttackPrintedAbilities s)).getD []
   let sourceTypes := sourceRestrictions.filterMap fun
     | .static_ none .self_ (.forbidDefendingTypes types) => some types
     | _ => none
@@ -1095,7 +1120,7 @@ def isControlledEquipment (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
 
 /-- Equipment still required by the live attack before accounting for defense restrictions. -/
 def outstandingEquipmentDefense (s : GameState) (link : ChainLink) (p : PlayerId) : Nat :=
-  let abilities := (link.attack.map (activeAttackPrintedAbilities s)).getD [] ++ link.grantedAbilities
+  let abilities := (link.attack.map (activeAttackPrintedAbilities s)).getD [] ++ linkActiveGrantedAbilities s link
   let perBoost := if abilities.any (· == .static_ none .self_ .requireEquipmentDefenseForBoosts) then
       s.boostsOnChain.count link.attacker else 0
   let oneIfBoosted := abilities.any (· == .static_ none .self_ .requireEquipmentDefenseAfterBoost) &&
@@ -1112,7 +1137,7 @@ def hasDefenseCounter (s : GameState) (id : ObjId) : Bool :=
 
 /-- Equipment with -1 Defense counters still required by the live attack. -/
 def outstandingCounterEquipmentDefense (s : GameState) (link : ChainLink) (p : PlayerId) : Nat :=
-  let abilities := (link.attack.map (activeAttackPrintedAbilities s)).getD [] ++ link.grantedAbilities
+  let abilities := (link.attack.map (activeAttackPrintedAbilities s)).getD [] ++ linkActiveGrantedAbilities s link
   let required := abilities.foldl (fun required ability => match ability with
     | .static_ none .self_ (.requireCounterEquipmentDefenseByEquipped filter) =>
       max required (s.countMatchingEquippedCards link.attacker filter)
@@ -1663,8 +1688,9 @@ def returningAttackPermanent (s : GameState) (source : ObjId) : Option Zone :=
   s.combat.bind fun chain => chain.links.findSome? fun link =>
     if link.attackSource == some source then
       match link.attackSourceOrigin with
-      | some (.player player .permanent) => some (.player player .permanent)
-      | some (.player player .hero) => some (.player player .hero)
+      | some (.player player kind) =>
+        if ([.permanent, .hero, .head, .chest, .arms, .legs] : List ZoneKind).contains kind then
+          some (.player player kind) else none
       | _ => none
     else none
 
@@ -1986,6 +2012,9 @@ def attackSourceEntryZone (s : GameState) (attacker : PlayerId) (source : ObjId)
       (s.characteristics source).any (fun chars => chars.controller == attacker)
     | .player _ .hero =>
       (s.obj? source).any (fun obj => obj.demiHeroBaseLife.isSome && obj.controller == attacker)
+    | .player _ kind =>
+      ZoneKind.equipmentSlots.contains kind &&
+        (s.characteristics source).any (fun chars => chars.subtypes.contains .ally && chars.controller == attacker)
     | _ => false
 
 /-- Move an attack source from its arena zone to the combat chain (CR 7.2.2b). -/
@@ -2116,7 +2145,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
         (attackSourceEntryZone s0 attacker source).or
           (prevLinks.findSome? fun link =>
             if link.attackSource == some source then link.attackSourceOrigin else none)
-      playedFromHand := (s.obj? layerId).any (·.kind.isCard) &&
+      playedFromHand := !attackInfo.generatedAttack && (s.obj? layerId).any (·.kind.isCard) &&
         !attackInfo.fromArsenal && !attackInfo.fromBanished && !attackInfo.fromGraveyard
       playedFromArsenal := attackInfo.fromArsenal
       playedFromBanished := attackInfo.fromBanished

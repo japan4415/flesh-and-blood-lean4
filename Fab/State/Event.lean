@@ -23,6 +23,8 @@ inductive Event where
   | destroyed (source : ObjId)
   /-- Phantasm destroyed an attack action card controlled by this hero. -/
   | attackActionDestroyedByPhantasm (controller : PlayerId) (source : ObjId)
+  /-- An Illusionist attack, including an attacking permanent, was actually destroyed by Phantasm. -/
+  | illusionistAttackDestroyedByPhantasm (controller : PlayerId) (source : ObjId)
   /-- A public permanent changed controller without leaving the arena (CR 8.5.35). -/
   | changedControl (id : ObjId) (previous next : PlayerId)
   /-- An equipment card has changed its equipped zone while remaining on the combat chain. -/
@@ -91,6 +93,8 @@ inductive Event where
   | damageDealt (target : PlayerId) (kind : DamageKind) (amount : Nat)
   /-- An opposing hero's positive life total reached zero after damage was committed. -/
   | heroDealtLethalDamage (source target : PlayerId)
+  /-- A replacement effect on this source prevented a positive amount of arcane damage. -/
+  | arcaneDamagePrevented (source : ObjId) (amount : Nat)
   /-- Independent hit event produced by an effect for a hero on this attack's active link. -/
   | heroHitOnLink (attacker target : PlayerId) (attack : ObjId)
   /-- A flicked dagger dealt damage and hit a hero independently of the current attack. -/

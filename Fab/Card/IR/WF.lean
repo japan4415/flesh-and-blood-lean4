@@ -68,8 +68,9 @@ def Condition.wfBool (numSlots : Nat) : Condition → Bool
 
 /-- Check whether a `ModScope` stays within `numSlots` target slots and bound variables `env`. -/
 def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
-  | .self_ | .triggerAttackSource | .playedCard | .sourceWeaponAttacks | .nextSourceWeaponAttack => true
-  | .obj ref | .nextAttackWithWeapon ref => ref.wfBool numSlots env
+  | .self_ | .triggerAttackSource | .playedCard | .sourceWeaponAttacks | .nextSourceWeaponAttack
+  | .boundPermanent => true
+  | .obj ref | .nextAttackWithWeapon ref | .nextAttackFromPermanent ref => ref.wfBool numSlots env
   | .paidAttack _ => false
   | .targetedWeaponAttacks | .nextTargetedWeaponAttack => decide (0 < numSlots)
   | .nextCardPlayed _ | .nextAttackCardFromArsenal _ => true
@@ -156,7 +157,9 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     selected.isEmpty && limit.wfBool numSlots env hasX && sharpenReward.all (·.wfBool numSlots env)
   | .permanentControl selection =>
     match selection with
-    | .gainLowCostItem _ _ | .returnBorrowedPermanent _ _ _ => false
+    | .gainLowCostItem _ _ | .returnBorrowedPermanent _ _ _
+    | .returnAfterActionPhase _ _ _ _ => false
+    | .stealUntilActionPhaseEnd victim _ _ chosen => victim.wfBool numSlots && chosen.isNone
     | .takeAuraTokenUntilEnd previous chosen => previous.wfBool numSlots && chosen.isNone
     | .transfer previous next _ _ chosen =>
       previous.wfBool numSlots && next.wfBool numSlots && chosen.isNone
@@ -171,7 +174,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .createTokensForHeroes _ (.choosing _ _) => false
   | .createTokensForHeroes _ (.randomForOpponents otherTokens) => !otherTokens.isEmpty
   | .banishTopDeckForEachHero _ | .createTokensForHeroes _ _ | .cure _ _ => true
-  | .heroGroup (.defeatHero player) | .heroGroup (.controlledDaggersHitHero player) => player.wfBool numSlots
+  | .heroGroup (.defeatHero player) | .heroGroup (.controlledDaggersHitHero player)
+  | .heroGroup (.redirectNextDamageToSource player _) => player.wfBool numSlots
   | .heroGroup (.secretNumberDeckSearch maximum none []) => decide (0 < maximum)
   | .heroGroup (.secretNumberDeckSearch _ _ _) => false
   | .heroGroup (.banishHandForPower _ remaining losses selected) =>
@@ -196,7 +200,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .equipmentOperation (.face .turnSourceFaceUp) => true
   | .equipmentOperation (.face (.turnTargetFaceUpWithWardReward target token count)) =>
     target.wfBool numSlots env && !token.val.isEmpty && decide (0 < count)
-  | .equipmentOperation (.face (.announceOptionalStartTrigger _)) => false
+  | .equipmentOperation (.face (.announceOptionalEquippedTrigger _)) => false
   | .equipmentOperation (.moveModular _ destination) => destination.isNone
   | .equipmentOperation (.preparePermanentDamageAbility _ _ _ chosen) => chosen.isNone
   | .equipmentOperation (.takeEquippedEquipment player selected) => player.wfBool numSlots && selected.isNone
@@ -267,6 +271,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .tapCards (.heroOrPermanent p _ selected) =>
     p.wfBool numSlots && selected.isNone
   | .tapCards (.selected target _) | .tapCards (.untapThenDestroyAtEnd target) => target.wfBool numSlots env
+  | .tapCards (.supportEnteringAlly _ ally) => ally.isNone
   | .tapCards (.controlledPermanents player _ _) => player.wfBool numSlots
   | .tapCards (.heroesAndAllies controller) => controller.all (PlayerRef.wfBool numSlots)
   | .destroyControlledRunechants _ | .putTopIntoArsenal => true
@@ -292,7 +297,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishedCardEffect (.searchDeckForSameName _ names) => names.isNone
   | .banishedCardEffect (.revealAttackForPowerLoss missing) => decide (0 ≤ missing)
   | .recoverSelectedBanished _ _ _ => false
-  | .dealDamage _ p n => p.wfBool numSlots && n.wfBool numSlots env hasX
+  | .dealDamage _ p n _ => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .arcaneDamageToMany (.runechant target) => target.wfBool numSlots
   | .arcaneDamageToMany (.fromHero target amount) => target.wfBool numSlots && decide (amount > 0)
   | .arcaneDamageToMany (.fromHeroToLiving target amount) =>
@@ -310,11 +315,12 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .amp p _ => p.wfBool numSlots
   | .ampAmount p amount => p.wfBool numSlots && amount.wfBool numSlots env hasX
   | .gainLife p n => p.wfBool numSlots && n.wfBool numSlots env hasX
-  | .lifeGainEffect .installLossReplacement => true
+  | .lifeGainEffect .installLossReplacement | .lifeGainEffect .prohibitThisTurn => true
   | .lifeGainEffect (.applyLossReplacement ..) => false
   | .loseLife p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .lifeLossEffect (.opposingLivingDamageSources amount) => decide (0 < amount)
   | .lifeLossEffect (.livingCard ..) => false
+  | .lifeLossEffect (.forPhasePermanentCount _ threshold snapshot) => snapshot.isNone && decide (0 < threshold)
   | .gainAP p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .recordDieResult result => decide (1 ≤ result ∧ result ≤ 6)
   | .gainResource p n => p.wfBool numSlots && n.wfBool numSlots env hasX
@@ -325,11 +331,14 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .optValue p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .openBoosters _ => true
   | .transform (.chooseTokens _ _ _) | .copyFirstDestroyedDiseasesThisTurn => true
+  | .transform (.bindAsEntering _ chosen) => chosen.isNone
   | .transform (.selectedToken _ _ _ _) | .transform (.copyAttackFace _ (some _)) => false
   | .transform (.copyPermanentAsToken _ selected cranked) => selected.isNone && cranked.isNone
   | .transform (.copyAttackFace target none) => target.wfBool numSlots env
+  | .transform (.construct requirements) =>
+    !requirements.isEmpty && requirements.all (fun (_, count) => decide (0 < count))
   | .transform (.becomeDemiHero _) | .transform .returnToBaseHero
-  | .transform (.returnActivationBanishedPermanent _) => true
+  | .transform (.animateEquipmentAsAlly _ _ _) | .transform (.returnActivationBanishedPermanent _) => true
   | .transform (.invocation _ target) | .transform (.targetedToken _ _ target _)
   | .transform (.awaken target) => target.wfBool numSlots env
   | .createToken p _ _ _ _
@@ -374,6 +383,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     | .asInstant _ => true
     | .choose player _ _ => player.wfBool numSlots
     | .allowDiscardedInstant card => card.isNone
+    | .allowTarget card => card.wfBool numSlots env
   | .loadArrowWithBonus _ => true
   | .destroy o => o.wfBool numSlots env
   | .discardHand p _ | .deckTopToGraveyard p _ _ => p.wfBool numSlots
@@ -386,7 +396,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .moveCard o _ _ _ => o.wfBool numSlots env
   | .transcendSelf | .markHero _ => true
   | .putHandOnDeck p _ => p.wfBool numSlots
-  | .cycleHandOnDeckBottom maximum => decide (0 < maximum)
+  | .cycleHandOnDeckBottom maximum liveMaximum =>
+    liveMaximum.elim (decide (0 < maximum)) (·.wfBool numSlots env hasX)
   | .putCardIntoSoul card _ observed => card.wfBool numSlots env && observed.isNone
   | .putHandOnTop p count => p.wfBool numSlots && count.wfBool numSlots env hasX
   | .cycleArsenal p _ _ _ => p.wfBool numSlots
@@ -416,7 +427,10 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     | _ => true
   | .lookAtHand player _ => player.wfBool numSlots
   | .inspectAndBottomHandCard player _ _ => player.wfBool numSlots
-  | .putHandCardIntoSoul _ _ => true
+  | .putHandCardIntoSoul _ reward _ => reward.arcaneDamage.all fun (target, amount) =>
+    decide (0 < amount) && match target with
+      | .inl ref => ref.wfBool numSlots env
+      | .inr player => player.wfBool numSlots
   | .revealActionPairsForArcane target _ => hasX && target.wfBool numSlots
   | .discardInspectedCard _ _ _ _ | .finishHandReveal _ _ _ => false
   | .putDeclaredGraveyardOnDeckTop _ => true
@@ -425,7 +439,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     p.wfBool numSlots && remaining.isNone && selected.isEmpty
   | .freezeHero _ (.selectedEquipmentItemsAndAllies _) => false
   | .freezeHero p _ | .freezeChosenCard p _ _ => p.wfBool numSlots
-  | .freezeObject target _ => target.wfBool numSlots env
+  | .freezeObject target _ _ => target.wfBool numSlots env
   | .chooseHeroToFreeze => true
   | .destroyFrozenArsenal player => player.wfBool numSlots
   | .destroyFrozenAlly target => target.wfBool numSlots env
@@ -475,7 +489,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .preventAllDamageOnce p _ | .loseLifeForActionPlays p _ => p.wfBool numSlots
   | .tokenForAbilityActivations p _ => p.wfBool numSlots
   | .closeCombatChain => true
-  | .reactionPhantasm _ => false
+  | .phantasmOperation (.resolve _ _) => false
+  | .phantasmOperation (.negate attack) => attack.wfBool numSlots env
   | .charge p => p.wfBool numSlots
   | .banishFromSoul p _ | .banishSoulAndLoseLife p => p.wfBool numSlots
   | .banishChosenSoulCard p _ => p.wfBool numSlots
@@ -585,6 +600,7 @@ def DieBranchList.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Die
 /-- Static well-formedness check for `ContinuousMod`. -/
 def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : ContinuousMod → Bool
   | .definePower _ | .defineDefense _ | .multiplyBasePower _ | .addPowerWithKeyword _ _ | .addPowerIfWagered _ => true
+  | .graveyardOrBanishedAllyAttackOnEntry _ => true
   | .grantAllyAttack _ _ | .grantTappedAllyAttack _ _ _ | .materialKeyword _ | .materialKeywordUnlessNamed _ _ | .materialPower _ => true
   | .replacePitchWithResources _ _ => true
   | .addPower d => d.wfBool numSlots env hasX
@@ -606,7 +622,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .nextCardAsInstant _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _
   | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
   | .nextWagerPower amount _ _ | .wagerTokenBonus amount => decide (0 < amount)
-  | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _
+  | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .cantUntap | .forbidHeroCreation
   | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .playArsenalAsInstantOffTurn _ => true
   | .weaponZoneCapacity _ | .ownedCardPowerOutsideCombat _ _ | .enterArenaInsteadOfSoul | .goldToRepeatFirstFailedClash
   | .forbidDefenseReactionsFrom _ | .nextPlayedCardSupertype _ | .playedCardEntryCounter _
@@ -616,7 +632,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .requireEquipmentDefenseForBoosts | .requireEquipmentDefenseAfterBoost
   | .requireCounterEquipmentDefenseByEquipped _
   | .forbidHandDefenseAtPowerAtMost _
-  | .allowAdditionalDeckCopies _ | .allowAnyHeroSpecialization
+  | .allowAdditionalDeckCopies _ | .deckCardsMustBeColor _ | .allowAnyHeroSpecialization
   | .onlyActionDefenders _ | .capDefenderBasePowerByChainLinks | .minimumDefenderCostByChainLinks
   | .minimumAttackDefenderCostByEquipped _
   | .allowAttackActionDefendFromArsenal | .mayDefendSelfFromArsenal | .mustBeAttackTarget => true
@@ -647,7 +663,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
       body.wfBool slots env hasX
   | .modifyMatchingDefendersDefense _ _ | .modifyMatchingDefendersDefenseAtPower _ _ _
   | .modifyMatchingDefendersPower _ _ | .modifyCombatParticipantPower _ _ _
-  | .protectControlledFromOpposingDestruction _
+  | .protectControlledFromOpposingDestruction _ | .setOtherAttackBasePower _
   | .grantSpellvoid _ | .modifyControlledAttackDefenders _ _ _ | .wardByCounter _ | .wardByPitchCount _ _ | .wardWithCounter _ _ _ | .wardByTurn _ _
   | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _
   | .loseOwnedBaseProperty _ | .loseOwnedNames
@@ -656,7 +672,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .reduceOpposingActionPhaseDraw amount => 0 < amount
   | .banishInsteadOfActionPhaseDraw | .createTokensInsteadOfActionPhaseDraw _ | .replaceNextGoldAbilityDraw => true
   | .discountPlayAttackingInfectedHero _ amount | .discountNextAttackTargetingHeroName _ amount
-  | .discountNextCardPlayOrActivation _ amount | .discountNextActivation amount =>
+  | .discountNextCardPlayOrActivation _ amount | .discountNextActivation amount
+  | .discountNextActivationSubtype _ amount =>
     decide (0 < amount)
   | .conditionalPower c _ | .conditionalKeyword c _ | .conditionalDefenderDefense c _ _ => c.wfBool numSlots
   | .loseAllAbilities | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations
@@ -669,7 +686,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .limitActions _ | .limitNonAttackActionCards _ | .limitEachActionCardKind _ | .cantPitchColor _ => true
   | .cantDrawCards | .cantGainLife | .preventLifeGain _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantPlayFromBanished
   | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantReceiveOpposingTokens
-  | .cantDrawDuringActionPhases => true
+  | .forbidEffectDrawRevealSearch | .cantDrawDuringActionPhases => true
   | .waiveWeaponAttackBaseResources ordinal _ => decide (0 < ordinal)
   | .additionalWeaponAttack | .allowSecondWeaponAttack | .addPowerPerNonEquipmentDefender _
   | .addPowerPerEquipmentDefender _ | .addPowerPerDefenderWithPower _ _
@@ -679,7 +696,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .suppressAttackHitsOnHero | .suppressAttackActionHitTriggers
   | .countsAsRunechant | .countsAsGold | .modifyPlayCostPerRunechant _ => true
   | .playableFromBanished | .playWateryGraveAfterColor _ | .firstWateryGravePlayGoAgain
-  | .firstAttackActionOfSupertypePower _ _ | .firstAttackTargetingControllerPower _ | .fixedCombatValues
+  | .firstAttackActionOfSupertypePower _ _ | .unpreventableAttackActionByBasePower _ _ _
+  | .firstAttackTargetingControllerPower _ | .fixedCombatValues
   | .firstNamedAttackCardGoAgain _ _ | .firstAttackSubtypeGoAgain _ _ | .denyNonAttackActionGoAgain
   | .firstArcaneCardBonusFromSourceDamage | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .denyPhysicalPreventionThisCombatChain
   | .denyAttackGainedGoAgain | .endPhaseDamageFromControlledPermanents _ _ => true
@@ -691,7 +709,7 @@ end
 /-- Whether an extra-cost list declares `{x}` (binding `NumExpr.xValue`). -/
 def hasXCost (ecs : List ExtraCostSpec) : Bool :=
   ecs.any fun ec => match ec.cost with
-    | .payX | .destroyVariablePermanents _ => true
+    | .payX | .destroyVariablePermanents _ | .tapVariablePermanents _ => true
     | _ => false
 
 /-- Static well-formedness check for a `ModeSpec`. -/
@@ -703,8 +721,8 @@ def ModeSpec.wfBool (m : ModeSpec) (hasX : Bool) : Bool :=
 
 /-- Static well-formedness check for `EffectDef`, allowing inherited `hasX` from an enclosing
 ability cost. Checks both direct targets/body and every per-mode `ModeSpec` (CR 5.1.2a). -/
-def EffectDef.wfBool (ed : EffectDef) (inheritedHasX : Bool := false) : Bool :=
-  let numSlots := ed.targets.length
+def EffectDef.wfBool (ed : EffectDef) (inheritedHasX : Bool := false) (eventSlots : Nat := 0) : Bool :=
+  let numSlots := ed.targets.length + eventSlots
   let hasX := inheritedHasX || hasXCost ed.extraCosts
   ed.extraCosts.all (fun ec => match ec.cond with | none => true | some c => c.wfBool numSlots) &&
   ed.permanentsInsteadOfResources.all (fun (_, count) => decide (0 < count)) &&
@@ -724,10 +742,13 @@ def Ability.wfBool (ability : Ability) (sourceHasX : Bool := false) : Bool :=
     let hasX := hasXCost extraCosts
     (match cond with | none => true | some c => c.wfBool effect.targets.length) &&
     effect.wfBool hasX
-  | .triggered _ _ ordinal cond effect =>
+  | .triggered event _ ordinal cond effect =>
+    let eventSlots := match event with
+      | .onAnyHeroDrawDuringActionPhase | .onEachActionPhase => 1
+      | _ => 0
     (match ordinal with | none => true | some k => decide (0 < k)) &&
     (match cond with | none => true | some c => c.wfBool effect.targets.length) &&
-    effect.wfBool sourceHasX
+    (eventSlots == 0 || effect.targets.isEmpty) && effect.wfBool sourceHasX eventSlots
   | .static_ cond scope mod =>
     (match cond with | none => true | some c => c.wfBool 0) &&
     scope.wfBool 0 [] &&

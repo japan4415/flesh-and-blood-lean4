@@ -308,6 +308,8 @@ import FabTest.RosettaPaidCardHistory
 import FabTest.GraveyardConcealment
 import FabTest.CombinedEquipmentCosts
 import FabTest.PenCloakCounters
+import FabTest.PenConcealedHit
+import FabTest.PenAttackAndDeclaration
 import FabTest.HuntedBasePower
 import FabTest.HuntedCompendiumThresholds
 import FabTest.SuperSlamPowerThresholds
@@ -321,6 +323,7 @@ import FabTest.CogActivationCosts
 import FabTest.OptionalPermanentTap
 import FabTest.OmensHistoryAndSuspense
 import FabTest.HighSeasAttackAndActions
+import FabTest.SeaRemainingCardEffects
 import FabTest.SoulAndGraveyardEntryHistory
 import FabTest.PrivateArrowLoading
 import FabTest.LivingTargetsAndTapEffects
@@ -837,6 +840,22 @@ import FabTest.DynasticDiadem
 import FabTest.BubbaLubba
 import FabTest.PoundOfFlesh
 import FabTest.MyrkhellirHelm
+
+import FabTest.IarBridgeOfDamnation
+import FabTest.IarMalice
+import FabTest.IarDanseMacabre
+import FabTest.IarNecromancerRemainder
+
+import FabTest.UprTigerStripeShuko
+
 import FabTest.TopsyTurvy
 import FabTest.HelmOfSafeHaven
 import FabTest.TemporalWobble
+
+import FabTest.UprAlluvionConstellas
+import FabTest.UprPhantasmSimulations
+import FabTest.UprThaw
+import FabTest.DynYoji
+import FabTest.DynEmperor
+import FabTest.DynConstructNitro
+import FabTest.UprChannelBleakExpanse

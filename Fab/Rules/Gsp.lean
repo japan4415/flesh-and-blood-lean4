@@ -25,7 +25,7 @@ def isStrayNonPhys (s : GameState) (id : ObjId) : Bool :=
   match s.obj? id with
   | some o =>
     match o.kind with
-    | .token _ => true
+    | .token _ => !(o.subCardOf.isSome && s.locate id == some (.player o.owner .subcards))
     | .attackProxy source _ => s.locate id != some .stack || (s.obj? source).isNone
     | .createdCard _ => s.locate id == some (.player o.owner .outside)
     | .card _ _ | .layer _ _ _ _ => false
@@ -38,17 +38,15 @@ def nonArenaNonPhys (s : GameState) : List ObjId :=
 
 /-- Whether `id` is a living non-hero permanent with life `≤ 0` (CR 1.10.2b). -/
 def isDeadAlly (s : GameState) (id : ObjId) : Bool :=
-  match s.obj? id with
-  | some o =>
-    match o.life with
-    | some hp => decide (hp ≤ 0)
-    | none => false
-  | none => false
+  (s.obj? id).any fun o =>
+    (o.animatedAlly.isNone || (o.animatedAllyFace? s.turn).isSome) &&
+      o.life.any (fun hp => decide (hp ≤ 0))
 
 /-- Zones where a living non-hero permanent can be, including while it attacks (CR 7.2.2b). -/
 def permanentGspZones (playerCount : Nat) : List Zone :=
   (allZones playerCount).filter fun
     | .combatChain | .player _ .permanent => true
+    | .player _ kind => ZoneKind.equipmentSlots.contains kind
     | _ => false
 
 /-- Each of the zones inspected for dead living permanents is part of the arena. -/
@@ -100,18 +98,30 @@ def olderLandmarks (s : GameState) : List ObjId :=
   | none => []
   | some keep => (arenaLandmarks s).filter (· != keep)
 
-/-- Combined list of Arena permanents that must be cleared by GSP: dead Allies (`life ≤ 0`) and
-older Landmarks violating Landmark uniqueness (CR 1.10.2b). -/
+/-- A permanent with an active Bind ability must still be bound to an arena object (CR 8.3.44). -/
+def isUnboundPermanent (s : GameState) (id : ObjId) : Bool :=
+  (s.obj? id).any fun object =>
+    match object.boundTo with
+    | some host => !(s.locate host).any Zone.isArena
+    | none => !object.faceDown && (s.copiableObjectFace? id).any fun face =>
+      let chars := evalCharacteristics s.activeEffects object face id
+      !chars.abilitiesLost && chars.keywords.contains .binds
+
+/-- Permanents with Bind which lack a surviving host. -/
+def unboundPermanents (s : GameState) : List ObjId :=
+  (permanentGspZones s.playerCount).flatMap fun zone => (s.zone zone).filter (isUnboundPermanent s)
+
+/-- Arena permanents removed by the rules of life, Landmark uniqueness, or Bind. -/
 def gspPermanentsToClear (s : GameState) : List ObjId :=
-  deadAllies s ++ olderLandmarks s
+  deadAllies s ++ (olderLandmarks s ++ unboundPermanents s)
 
 /-- Every permanent that the GSP clears occupies one of its arena zones. -/
 theorem mem_permanent_of_mem_gspPermanentsToClear {s : GameState} {id : ObjId}
     (hmem : id ∈ gspPermanentsToClear s) :
     ∃ zone ∈ permanentGspZones s.playerCount, id ∈ s.zone zone := by
   unfold gspPermanentsToClear at hmem
-  rw [List.mem_append] at hmem
-  rcases hmem with dead | landmark
+  simp only [List.mem_append] at hmem
+  rcases hmem with dead | landmark | unbound
   · unfold deadAllies at dead
     obtain ⟨zone, eligible, contains⟩ := List.mem_flatMap.mp dead
     exact ⟨zone, eligible, (List.mem_filter.mp contains).1⟩
@@ -126,15 +136,19 @@ theorem mem_permanent_of_mem_gspPermanentsToClear {s : GameState} {id : ObjId}
       have valid := Zone.valid_player (mem_allPlayers_iff.mp seated) .permanent
       exact ⟨.player player .permanent, List.mem_filter.mpr ⟨valid, rfl⟩,
         (List.mem_filter.mp permanent).1⟩
+  · unfold unboundPermanents at unbound
+    obtain ⟨zone, eligible, contains⟩ := List.mem_flatMap.mp unbound
+    exact ⟨zone, eligible, (List.mem_filter.mp contains).1⟩
 
 /-- A game state is `Settled` (GSP fixed point: **I17**) when no hero defeat is pending, no stray
 tokens or attack-proxies occupy Non-Arena zones, no dead living permanents remain in the Arena,
-and at most one Landmark exists in the Arena (CR 1.10.2). -/
+at most one Landmark exists, and all permanents with Bind have a host (CR 1.10.2, 8.3.44). -/
 def Settled (s : GameState) : Prop :=
   (s.result = none → (checkHeroDefeat s).result = none) ∧
   nonArenaNonPhys s = [] ∧
   deadAllies s = [] ∧
-  olderLandmarks s = []
+  olderLandmarks s = [] ∧
+  unboundPermanents s = []
 
 instance decidableSettled (s : GameState) : Decidable (Settled s) := by
   unfold Settled
@@ -638,7 +652,7 @@ theorem settled_of_gspStep_none {s : GameState} (hwf : s.WF)
       · cases h2 : gspPermanentsToClear s with
         | nil =>
           unfold gspPermanentsToClear at h2
-          exact List.append_eq_nil_iff.mp h2
+          simpa only [List.append_eq_nil_iff] using h2
         | cons id _ =>
           exfalso
           rw [h2] at h
@@ -706,6 +720,43 @@ def gspLoop : Nat → GameState → GameState
 (CR 1.10.2) (**I12a**). -/
 def gspRun (s : GameState) : GameState :=
   gspLoop (gspMeasure s) s
+
+/-- Identify the permanent and exact new object when a GSP step performs a zone move. -/
+def gspPermanentMove (before after : GameState) : Option Event := do
+  if after.nextId != before.nextId + 1 then none else
+  let id ← (gspPermanentsToClear before).head?
+  let origin ← before.locate id
+  let moved : ObjId := ⟨before.nextId⟩
+  let destination ← after.locate moved
+  if (after.locate id).isSome then none
+  else some (.moved id moved origin destination)
+
+/-- Run the same GSP loop while preserving the exact identities created by its zone moves. -/
+def gspLoopWithMoves : Nat → GameState → GameState × List Event
+  | 0, s => (s, [])
+  | n + 1, s =>
+    match gspStep s with
+    | none => (s, [])
+    | some next =>
+      let (finished, moves) := gspLoopWithMoves n next
+      (finished, (gspPermanentMove s next).toList ++ moves)
+
+/-- Record each zone change while settling the board to its GSP fixed point. -/
+def gspRunWithMoves (s : GameState) : GameState × List Event :=
+  gspLoopWithMoves (gspMeasure s) s
+
+private theorem gspLoopWithMoves_state (n : Nat) (s : GameState) :
+    (gspLoopWithMoves n s).1 = gspLoop n s := by
+  induction n generalizing s with
+  | zero => rfl
+  | succ n ih =>
+    cases step : gspStep s with
+    | none => simp only [gspLoopWithMoves, gspLoop, step]
+    | some next => simpa only [gspLoopWithMoves, gspLoop, step] using ih next
+
+/-- Recording zone moves does not change the GSP fixed point. -/
+theorem gspRunWithMoves_state (s : GameState) : (gspRunWithMoves s).1 = gspRun s :=
+  gspLoopWithMoves_state (gspMeasure s) s
 
 /-- `gspLoop` preserves `WF`. -/
 theorem gspLoop_wf : ∀ (n : Nat) {s : GameState}, s.WF → (gspLoop n s).WF

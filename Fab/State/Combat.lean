@@ -262,6 +262,8 @@ structure CombatChain where
   daggerDamage : List (PlayerId × Nat) := []
   /-- Defending cards whose state-based Mirage condition was already satisfied. -/
   mirageDefenders : List ObjId := []
+  /-- Attack and defender pairs whose Phantasm conditions are currently satisfied (CR 8.3.13a). -/
+  phantasmDefenses : List (ObjId × ObjId) := []
   /-- Source and ability index of each satisfied defending-card threshold. -/
   defendedThresholds : List (ObjId × Nat) := []
 deriving DecidableEq, Repr

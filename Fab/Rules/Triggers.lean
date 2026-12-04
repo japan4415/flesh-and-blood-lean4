@@ -48,6 +48,10 @@ structure PendingTrigger where
   sourceAttackPower : Option (ObjId × Nat) := none
   /-- Untargeted mode choices declared before the trigger is stacked (CR 6.6.6a). -/
   modes : List Effect := []
+  /-- Public target specifications for declared modes, when any mode requires a target. -/
+  modeTargets : List (Option TargetSpec) := []
+  /-- The selected mode's public target, to be declared before the trigger is added. -/
+  selectedModeTarget : Option TargetSpec := none
   /-- Evaluate this many distinct modes before stacking this trigger, capped by available modes. -/
   modeCount : Option NumExpr := none
   /-- When set, this player declares the mode and receives its relative effects. -/
@@ -81,8 +85,8 @@ deriving DecidableEq, Repr
 /-- Bind the chosen opposing hero, including damage that follows destruction of the source. -/
 def Effect.bindOpposingHeroTarget (effect : Effect) (hero : PlayerId) : Option Effect :=
   match effect with
-  | .seq (.cons (.prim (.destroy .self_)) (.cons (.prim (.dealDamage kind (.ownerOfSlot 0) amount)) .nil)) =>
-    some (.seqL [.prim (.destroy .self_), .prim (.dealDamage kind (.seated hero) amount)])
+  | .seq (.cons (.prim (.destroy .self_)) (.cons (.prim (.dealDamage kind (.ownerOfSlot 0) amount preventable)) .nil)) =>
+    some (.seqL [.prim (.destroy .self_), .prim (.dealDamage kind (.seated hero) amount preventable)])
   | _ => effect.bindHeroTarget hero
 
 /-- Whether this triggered effect must bind the exact public hero object. -/
@@ -112,7 +116,7 @@ def PendingTrigger.declaredEffect (t : PendingTrigger) (hero : Option PlayerId)
   | .prim (.lockEquipmentActivations (.slot 0)), some id, _ =>
     .prim (.lockEquipmentActivations (.declared id))
   | .destroyThen (.slot 0) reward, some id, _ => .destroyThen (.declared id) reward
-  | .prim (.freezeObject (.slot 0) true), some id, _ =>
+  | .prim (.freezeObject (.slot 0) true false), some id, _ =>
     .prim (.freezeObject (.declared id) true)
   | .prim (.banishedCardEffect (.untilAuraLeaves (.slot 0) maximumCost)), target, _ =>
     (target.map (fun id => Effect.prim (.banishedCardEffect (.untilAuraLeaves (.declared id) maximumCost)))).getD .nop
@@ -141,6 +145,10 @@ inductive DelayedTriggerWatch where
   | playerEndPhase (player : PlayerId)
   /-- Complete a control return after the turn's other end-phase procedures. -/
   | finishTurnControl
+  /-- Complete an object’s control return before the action phase ends. -/
+  | finishActionPhaseControl
+  /-- Observe the first opposing draw event in the current action phase. -/
+  | nextOpposingActionPhaseDraw (turn : Nat)
   /-- Trigger only at this player's next start phase, even when scheduled during a start phase. -/
   | nextPlayerStartPhase (player : PlayerId) (afterTurn : Nat)
   /-- Trigger once during the next combat-chain Close Step (CR 6.6.3a, 7.7.3). -/

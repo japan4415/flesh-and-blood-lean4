@@ -59,7 +59,7 @@ inductive ZoneKind where
   | inventory
   /-- Physical cards in externally supplied boosters, outside the game (CR 1.9.1a). -/
   | outside
-  /-- Rule storage for a player's physical sub-cards, which are outside the arena (CR 3.0.14). -/
+  /-- Rule storage for a player's sub-cards, which are outside the arena (CR 3.0.14). -/
   | subcards
 deriving DecidableEq, Repr, Hashable
 

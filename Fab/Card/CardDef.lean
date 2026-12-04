@@ -135,6 +135,8 @@ structure CardFace where
   subtypes : List Subtype := []
   /-- Printed color strip (CR 2.0). -/
   color : Option ColorStrip := none
+  /-- Additional colors independently gained by the card (CR 2.0). -/
+  extraColors : List ColorStrip := []
   /-- Printed pitch value `{p}` (CR 2.8). `none` means the card cannot be pitched. -/
   pitch : Option Nat := none
   /-- Which asset is gained when this face is pitched (CR 2.8.2). -/
@@ -211,6 +213,14 @@ def CardFace.isGold (face : CardFace) : Bool :=
 def CardFace.isRunechant (face : CardFace) : Bool :=
   face.name == "Runechant" || face.abilities.contains (.static_ none .self_ .countsAsRunechant)
 
+/-- The colors this face has, including colors that were added to the printed strip. -/
+def CardFace.colors (face : CardFace) : List ColorStrip :=
+  (face.color.toList ++ face.extraColors).eraseDups
+
+/-- Whether this face has a given color. -/
+def CardFace.hasColor (face : CardFace) (color : ColorStrip) : Bool :=
+  face.color == some color || face.extraColors.contains color
+
 /-- Test whether a `CardFace` matches a syntactic `CardFilter`. -/
 def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
   f.supertypes.all (face.supertypes.contains ·) &&
@@ -263,10 +273,8 @@ def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
       match face.power with
       | some p => p ≤ hi
       | none => false) &&
-  (!face.color.any f.excludeColors.contains) &&
-  (match f.color with
-    | none => true
-    | some col => face.color == some col)
+  (!f.excludeColors.any face.hasColor) &&
+  f.color.all face.hasColor
 
 /-- Logical card definition uniquely identified by `CardId` (representing a `(name, pitch)` card)
 (CR 2.6, 2.8). -/
@@ -332,6 +340,10 @@ def CardDef.isTwoHanded (c : CardDef) : Bool :=
 def CardDef.isOffHand (c : CardDef) : Bool :=
   c.isEquipment && c.front.hasSubtype .offHand
 
+/-- Whether a Perched Off-Hand companion can occupy a weapon zone (CR 8.3). -/
+def CardDef.isPerchedOffHand (c : CardDef) : Bool :=
+  c.front.hasType .companion && c.front.hasSubtype .offHand && c.front.keywords.contains .perched
+
 /-- Whether a card is a quiver that can occupy a weapon zone (CR 8.2.15). -/
 def CardDef.isQuiver (c : CardDef) : Bool :=
   c.isEquipment && c.front.hasSubtype .quiver
@@ -345,10 +357,12 @@ def CardFace.weaponZoneCapacity (face : CardFace) : Nat :=
 /-- Check the hand requirements of cards sharing the hero's weapon zones (CR 8.2.1, 8.2.2, 8.2.15). -/
 def weaponZoneCardsFit (cards : List CardDef) (capacity : Nat := 2) : Bool :=
   cards.length ≤ capacity &&
-    cards.all (fun c => c.isOneHanded || c.isTwoHanded || c.isOffHand || c.isQuiver) &&
+    cards.all (fun c => c.isOneHanded || c.isTwoHanded || c.isOffHand || c.isQuiver || c.isPerchedOffHand) &&
     cards.countP CardDef.isQuiver ≤ 1 &&
     (cards.find? CardDef.isTwoHanded).all (fun weapon =>
-      2 ≤ capacity && (cards.length == 1 || (weapon.front.hasSubtype .bow && cards.countP CardDef.isQuiver == 1)))
+      2 ≤ capacity && (cards.length == 1 ||
+        (weapon.front.hasSubtype .bow && cards.countP CardDef.isQuiver == 1) ||
+        (cards.length == 2 && cards.any CardDef.isPerchedOffHand)))
 
 /-- Equipment armor slot for this card (`head`, `chest`, `arms`, or `legs`), if any. -/
 def CardDef.equipSlot? (c : CardDef) : Option EquipSlot :=

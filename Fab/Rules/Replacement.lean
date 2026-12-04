@@ -83,6 +83,8 @@ inductive ReplacementAction where
   | fixedPrevent (amt : Nat) (onlyKind : Option DamageKind := none)
   /-- Prevent all remaining damage of this event (CR 6.4.10b). -/
   | fixedPreventAll
+  /-- Redirect this event to another hero and prevent part of the redirected damage. -/
+  | redirectDamageToHero (hero : PlayerId) (prevent : Nat)
   /-- Fixed prevention with an application limit for the source's current turn. -/
   | firstDamagePrevent (amt : Nat)
   /-- Mandatory prevention of an exact amount of damage. -/
@@ -177,6 +179,8 @@ structure ReplacementState where
   usedShieldRewards : List Nat := []
   /-- Token creation due to prevention that actually reduced the proposed damage. -/
   preventionRewards : List (PlayerId × CardId) := []
+  /-- Objects that actually prevented arcane damage for this event, in application order. -/
+  arcanePreventions : List (ObjId × Nat) := []
   /-- Counters that paid for prevention, committed before damage is dealt. -/
   counterRemovals : List (ObjId × CounterKind × Nat) := []
   /-- Sources destroyed as part of Ward / Spellvoid prevention (CR 8.3.11, 8.3.21). -/
@@ -199,6 +203,10 @@ structure ReplacementState where
   daggerFlick : Option DaggerFlickOutcome := none
   /-- Whether prevention can reduce this event's damage (CR 6.4.10h). -/
   damagePreventable : Bool := true
+  /-- Whether the source and damage kind allow prevention independently of the recipient. -/
+  inherentlyPreventable : Bool := true
+  /-- Recipients whose public prevention effects were already inventoried for this event. -/
+  preventionRecipients : List PlayerId := []
   /-- The incoming damage was positive before applying replacements. -/
   positiveDamageProposed : Bool := false
   /-- Deferred life changes when this is part of simultaneous damage. -/
@@ -253,6 +261,8 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
     e.controller == target && st.preventionSourceAvailable e.source && decide (0 < dmg)
   | .fixedPreventAll, .damage target _ dmg _ =>
     e.controller == target && decide (0 < dmg)
+  | .redirectDamageToHero hero _, .damage target _ dmg _ =>
+    e.controller == target && hero != target && decide (0 < dmg)
   | .exactPrevent (amount + 1), .damage target _ dmg _ =>
     e.controller == target && dmg == amount + 1 && st.preventionSourceAvailable e.source
   | .boundedPrevent maximum, .damage target _ dmg _ =>
@@ -293,8 +303,8 @@ def ReplacementState.reducePrevention (st : ReplacementState) (capacity : Nat) :
   unfold reducePrevention
   split <;> rfl
 
-/-- Apply one eligible replacement effect `e` to `st`, recording `e.id` in `usedIds` (CR 6.4.5). -/
-def applyOneReplacement (st : ReplacementState) (e : ReplacementEffect) : ReplacementState :=
+/-- Compute a replacement before reporting its prevented arcane damage. -/
+def performOneReplacement (st : ReplacementState) (e : ReplacementEffect) : ReplacementState :=
   let stUsed := { st with usedIds := e.id :: st.usedIds }
   let remaining (damage amount : Nat) := if st.damagePreventable then damage - amount else damage
   let rewards (damage amount : Nat) :=
@@ -350,6 +360,9 @@ def applyOneReplacement (st : ReplacementState) (e : ReplacementEffect) : Replac
   | .fixedPrevent amt _, .damage target kind dmg tag =>
     let (adjusted, maximum) := stUsed.reducePrevention (min dmg amt)
     { adjusted with event := .damage target kind (remaining dmg maximum) tag, preventionRewards := rewards dmg maximum }
+  | .redirectDamageToHero hero amount, .damage _ kind dmg tag =>
+    let (adjusted, maximum) := stUsed.reducePrevention (min dmg amount)
+    { adjusted with event := .damage hero kind (remaining dmg maximum) tag }
   | .firstDamagePrevent amt, .damage target kind dmg tag =>
     let (adjusted, maximum) := stUsed.reducePrevention (min dmg amt)
     { adjusted with
@@ -376,6 +389,23 @@ def applyOneReplacement (st : ReplacementState) (e : ReplacementEffect) : Replac
   | .replaceOutcome newTag, .clashOutcome w _ =>
     { stUsed with event := .clashOutcome w newTag }
   | _, _ => stUsed
+
+/-- Apply an active replacement once and retain its source and actual prevention (CR 6.4.5). -/
+def applyOneReplacement (before : ReplacementState) (effect : ReplacementEffect) : ReplacementState :=
+  let applied := performOneReplacement before effect
+  match before.event, applied.event with
+  | .damage _ .arcane proposed _, .damage _ .arcane remaining _ =>
+    if effect.stage == .prevention && remaining < proposed then
+      { applied with arcanePreventions := applied.arcanePreventions ++ [(effect.source, proposed - remaining)] }
+    else applied
+  | _, _ => applied
+
+private theorem applyOneReplacement_usedIds (st : ReplacementState) (effect : ReplacementEffect) :
+    (applyOneReplacement st effect).usedIds = (performOneReplacement st effect).usedIds := by
+  simp only [applyOneReplacement]
+  split
+  · split <;> rfl
+  · rfl
 
 /-- Preserve unused effects and the unspent amounts of applied shields (CR 6.4.10a). -/
 def keepDamageReplacements (effects : List ReplacementEffect) (result : ReplacementState) :
@@ -469,7 +499,8 @@ theorem applyStageLoop_nodup (stage : ReplacementStage) (acceptedIds : List Nat)
       have hnot : e.id ∉ st.usedIds := pickNextReplacement_not_used hp
       have hnd1 : (applyOneReplacement st e).usedIds.Nodup := by
         have hu : (applyOneReplacement st e).usedIds = e.id :: st.usedIds := by
-          unfold applyOneReplacement
+          rw [applyOneReplacement_usedIds]
+          unfold performOneReplacement
           cases e.action <;> cases st.event <;>
             first
             | rfl
@@ -537,8 +568,10 @@ theorem ward_mandatory_prevents_damage (p : PlayerId) (src : ObjId) (kind : Dama
     let res := applyReplacementPipeline [] [wardEff] { event := .damage p kind dmg }
     res.event = .damage p kind (dmg - amt) ∧ res.destroyedSources = [src] := by
   unfold applyReplacementPipeline ReplacementStage.order applyReplacementStage applyStageLoop
-    pickNextReplacement ReplacementEffect.eligible ReplacementEffect.isMandatory applyOneReplacement
-  simp [hdmg, applyStageLoop, ReplacementState.preventionSourceAvailable, ReplacementState.reducePrevention, ← Nat.sub_eq_sub_min]
+    pickNextReplacement ReplacementEffect.eligible ReplacementEffect.isMandatory applyOneReplacement performOneReplacement
+  cases kind <;>
+    simp [hdmg, applyStageLoop, ReplacementState.preventionSourceAvailable,
+      ReplacementState.reducePrevention, ← Nat.sub_eq_sub_min] <;> (split <;> simp_all)
 
 /-- **Release Notes Ruling (Arcane Barrier arcane-only)** (CR 8.3.1):
 Arcane Barrier X is NEVER eligible against physical damage, even when accepted with ample

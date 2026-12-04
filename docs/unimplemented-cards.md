@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **191 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **152 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -18,25 +18,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_138_R` | EVR138 | Fractal Replication | `todo` |
 | `EVR_180_B` | EVR180 | Amulet of Intervention | `todo` |
 | `EVR_191_Y` | EVR191 | Talisman of Recompense | `todo` |
-
-## UPR
-
-| Lean カードID | 印刷番号 | カード名 | ステータス |
-|---|---|---|---|
-| `UPR_086_R` | UPR086 | Thaw | `todo` |
-| `UPR_138_B` | UPR138 | Channel the Bleak Expanse | `todo` |
-| `UPR_151` | UPR151 | Ghostly Touch | `todo` |
-| `UPR_154_B` | UPR154 | Semblance | `todo` |
-| `UPR_158` | UPR158 | Tiger Stripe Shuko | `todo` |
-| `UPR_166` | UPR166 | Alluvion Constellas | `todo` |
-
-## DYN
-
-| Lean カードID | 印刷番号 | カード名 | ステータス |
-|---|---|---|---|
-| `DYN_001` | DYN001 | Emperor, Dracai of Aesir | `todo` |
-| `DYN_025` | DYN025 | Yoji, Royal Protector | `todo` |
-| `DYN_092_Y` | DYN092 | Construct Nitro Mechanoid | `todo` |
 
 ## OUT
 
@@ -105,16 +86,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_050_Y` | SEA050 | Chum, Friendly First Mate | `todo` |
 | `SEA_098_R` | SEA098 | Barbed Barrage | `todo` |
 | `SEA_149_Y` | SEA149 | Not So Fast | `todo` |
-| `SEA_201_R` | SEA201 | Jack Be Nimble | `todo` |
-| `SEA_202_R` | SEA202 | Jack Be Quick | `todo` |
-| `SEA_209_B` | SEA209 | Clap 'Em in Irons | `todo` |
-| `SEA_251_B` | SEA251 | Surface Shaking | `todo` |
-| `SEA_252_R` | SEA252 | Preach Modesty | `todo` |
-| `SEA_253_R` | SEA253 | Escalate Bloodshed | `todo` |
-| `SEA_254_R` | SEA254 | Deny Redemption | `todo` |
-| `SEA_256_R` | SEA256 | Riddle with Regret | `todo` |
-| `SEA_260_R` | SEA260 | Herald of Sekem | `todo` |
-| `SEA_262_Y` | SEA262 | Anka, Drag Under | `todo` |
 | `SEA_264_Y` | SEA264 | Sawbones, Dock Hand | `todo` |
 
 ## MPG
@@ -206,9 +177,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 |---|---|---|---|
 | `PEN_032` | PEN032 | Dyed Silk Sleeves | `todo` |
 | `PEN_058` | PEN058 | mBrio Base Vizier | `todo` |
-| `PEN_079` | PEN079 | Concealed Nerve Gas | `todo` |
-| `PEN_080` | PEN080 | Concealed Pathogen | `todo` |
-| `PEN_081` | PEN081 | Concealed Sedative | `todo` |
 | `PEN_095` | PEN095 | Beckoning Haunt | `todo` |
 | `PEN_122` | PEN122 | Touch of Reality | `todo` |
 | `PEN_151` | PEN151 | Bone Puppetry | `todo` |
@@ -217,13 +185,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_239` | PEN239 | Stormweaver's Aegis | `todo` |
 | `PEN_253` | PEN253 | Smoldering Scales | `todo` |
 | `PEN_300` | PEN300 | Line Crossers | `todo` |
-| `PEN_020_R` | PEN020 | Seismic Shift | `todo` |
-| `PEN_034_R` | PEN034 | Gentle Breeze | `todo` |
-| `PEN_040_R` | PEN040 | Become the Cup | `todo` |
-| `PEN_041_Y` | PEN041 | Become the Cup | `todo` |
-| `PEN_042_B` | PEN042 | Become the Cup | `todo` |
-| `PEN_083_R` | PEN083 | Tiger Trap | `todo` |
-| `PEN_085_R` | PEN085 | Rainbow Goo Trap | `todo` |
 | `PEN_111_Y` | PEN111 | Glyph Destruction Nodes | `todo` |
 | `PEN_121_Y` | PEN121 | Embody Greatness | `todo` |
 | `PEN_127_R` | PEN127 | Lunar Mirage | `todo` |
@@ -238,21 +199,11 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `IAR_053` | IAR053 | Malice, Domina of the Dead | `todo` |
-| `IAR_054` | IAR054 | Malice | `todo` |
-| `IAR_055` | IAR055 | Vox Necropolis | `todo` |
-| `IAR_091` | IAR091 | Danse Macabre | `todo` |
 | `IAR_106` | IAR106 | Viserai, the Forsaken | `todo` |
 | `IAR_107` | IAR107 | Viserai, Between Worlds | `todo` |
 | `IAR_159` | IAR159 | Baalghor, Omen of the End | `todo` |
 | `IAR_221` | IAR221 | Blasmophet, the Insatiable Hunger | `todo` |
 | `IAR_039_Y` | IAR039 | Apex Buster | `todo` |
-| `IAR_057_Y` | IAR057 | Forsaken Strike | `todo` |
-| `IAR_058_B` | IAR058 | Bridge of Damnation | `todo` |
-| `IAR_066_B` | IAR066 | Mark of Neverest | `todo` |
-| `IAR_067_B` | IAR067 | Mark of Pathstone | `todo` |
-| `IAR_068_B` | IAR068 | Mark of Ushering | `todo` |
-| `IAR_092_R` | IAR092 | Tome of Necrosis | `todo` |
 | `IAR_097_R` | IAR097 | Corpse Cover | `todo` |
 | `IAR_098_Y` | IAR098 | Corpse Cover | `todo` |
 | `IAR_099_B` | IAR099 | Corpse Cover | `todo` |

@@ -306,7 +306,8 @@ theorem resolveStack_lifo {s : GameState} {topId : ObjId} {below : List ObjId}
     let info := s.layerMeta.getD topId.n { controller := s.active.getD ⟨0⟩ }
     let (controller, origin) := info.triggerDamageOrigin.getD
       (info.triggerModalBeneficiary.getD info.controller, resolvingSource s topId)
-    let source := if (info.triggerEffect.bind generatedWeaponTrigger?).isSome then topId else origin
+    let source := if (info.triggerEffect.bind generatedArenaAttackTrigger?).isSome ||
+        info.triggerEffect.any searchesDeckForAttack then topId else origin
     ∃ eff continuation,
       microStep s = some ({ s with
         layerMeta := s.layerMeta.insert topId.n { info with
@@ -327,9 +328,13 @@ private theorem afterPermanentEntry_pending (s : GameState) (triggers : List Pen
     (afterPermanentEntry s triggers rest).pending = afterLayerResolution (afterPermanentEntry s triggers rest) :: rest ∨
       (afterPermanentEntry s triggers rest).pending =
         .flushTriggers :: afterLayerResolution (afterPermanentEntry s triggers rest) :: rest := by
-  let queued := triggers.zipIdx.map fun (trigger, index) => { trigger with id := s.nextTimestamp + index }
-  by_cases hempty : (s.pendingTriggers ++ queued).isEmpty = true <;>
-    simp [afterPermanentEntry, afterLayerResolution, resolvesWithoutPriority, generatedAttackReady, GameState.zone, queued, hempty]
+  have continuation : afterLayerResolution (afterPermanentEntry s triggers rest) = afterLayerResolution s := rfl
+  rw [continuation]
+  unfold afterPermanentEntry
+  dsimp only
+  split
+  · exact Or.inl rfl
+  · exact Or.inr rfl
 
 private theorem resolvedLayerContinuation_pending (s finished : GameState)
     (info : LayerInfo) (rest : List Frame)
@@ -339,7 +344,7 @@ private theorem resolvedLayerContinuation_pending (s finished : GameState)
     (next.pending = afterLayerResolution next :: rest ∨
       next.pending = .flushTriggers :: afterLayerResolution next :: rest) ∨
     ∃ attack, next.pending =
-      .combatStep .close attack :: rest.filter (· != .combatStep .damage attack) := by
+      afterPhantasmCloseFrames attack rest := by
   dsimp only
   have hnext (pending : List Frame) :
       afterLayerResolution { finished with pending := pending } = afterLayerResolution finished := rfl
@@ -347,10 +352,10 @@ private theorem resolvedLayerContinuation_pending (s finished : GameState)
   have continuation (close : Option ObjId) :
       let pending := match close with
         | none => finished.pending
-        | some attack => Frame.combatStep .close attack :: rest.filter (· != .combatStep .damage attack)
+        | some attack => afterPhantasmCloseFrames attack rest
       (pending = afterLayerResolution finished :: rest ∨
         pending = .flushTriggers :: afterLayerResolution finished :: rest) ∨
-      ∃ attack, pending = .combatStep .close attack :: rest.filter (· != .combatStep .damage attack) := by
+      ∃ attack, pending = afterPhantasmCloseFrames attack rest := by
     cases close with
     | none => exact Or.inl hp
     | some attack => exact Or.inr ⟨attack, rfl⟩
@@ -363,7 +368,7 @@ private theorem finishResolvedLayer_pending (s : GameState) (layer : ObjId) (inf
     (next.pending = afterLayerResolution next :: rest ∨
       next.pending = .flushTriggers :: afterLayerResolution next :: rest) ∨
     ∃ attack, next.pending =
-      .combatStep .close attack :: rest.filter (· != .combatStep .damage attack) := by
+      afterPhantasmCloseFrames attack rest := by
   unfold finishResolvedLayer
   apply resolvedLayerContinuation_pending
   apply afterPermanentEntry_pending
@@ -378,7 +383,7 @@ theorem finishResolve_continues_stack {s s' : GameState} {layerId : ObjId} {rest
     (s'.pending = afterLayerResolution s' :: rest ∨
       s'.pending = .flushTriggers :: afterLayerResolution s' :: rest) ∨
     (∃ attack, s'.pending =
-      .combatStep .close attack :: rest.filter (· != .combatStep .damage attack)) ∨
+      afterPhantasmCloseFrames attack rest) ∨
     ∃ decision,
       afflictionControllerPrompt? s layerId (s.layerMeta.getD layerId.n { controller := s.active.getD ⟨0⟩ }) =
         some decision ∧ s'.pending = decision :: .finishResolve layerId :: rest := by
