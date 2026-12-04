@@ -159,11 +159,13 @@ instance decidableEquipSlotValid (db : CardDB) (slot : EquipSlot) (ocid : Option
   | some cid => exact decidableExistsSome (db.find? cid)
 
 /-- Whether the loadout fits the hero's weapon zones, including any quiver (CR 4.1.4, 8.2.15). -/
-def WeaponsValid (db : CardDB) (weapons : List CardId) (capacity : Nat := 2) : Prop :=
-  (weapons.mapM db.find?).any (weaponZoneCardsFit · capacity) = true
+def WeaponsValid (db : CardDB) (weapons : List CardId) (capacity : Nat := 2)
+    (forbidWeapons : Bool := false) : Prop :=
+  (weapons.mapM db.find?).any (fun equipped =>
+    weaponZoneCardsFit equipped capacity && (!forbidWeapons || !equipped.any CardDef.isWeapon)) = true
 
-instance decidableWeaponsValid (db : CardDB) (weapons : List CardId) (capacity : Nat) :
-    Decidable (WeaponsValid db weapons capacity) := by
+instance decidableWeaponsValid (db : CardDB) (weapons : List CardId) (capacity : Nat)
+    (forbidWeapons : Bool) : Decidable (WeaponsValid db weapons capacity forbidWeapons) := by
   unfold WeaponsValid
   infer_instance
 
@@ -189,7 +191,8 @@ def LoadoutValid (db : CardDB) (fmt : Format) (deck : DeckList) (loadout : Loado
   EquipSlotValid db .chest loadout.chest ∧
   EquipSlotValid db .arms loadout.arms ∧
   EquipSlotValid db .legs loadout.legs ∧
-  WeaponsValid db loadout.weapons (((db.find? loadout.hero).map (·.front.weaponZoneCapacity)).getD 2) ∧
+  WeaponsValid db loadout.weapons (((db.find? loadout.hero).map (·.front.weaponZoneCapacity)).getD 2)
+    ((db.find? loadout.hero).any (·.front.forbidsWeaponEquip)) ∧
   StartingDeckCardsValid db loadout.deck ∧
   fmt.spec.deckSize.Satisfied loadout.deck.length
 

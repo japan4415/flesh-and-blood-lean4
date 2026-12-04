@@ -1464,28 +1464,32 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
     · split at h
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         exact rollbackPlay_preserves hwf hok hrb _
-      · obtain ⟨target, _, h⟩ := Option.bind_eq_some_iff.mp h
-        obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
-        have preserveTarget (selected : GameState) (next : List Frame)
-            (hwfTemplate : selected.WF) (hokTemplate : selected.OwnerOk) (hrbTemplate : selected.RollbackOk) :
-            StepPreserves selected (queueAttackTargetTrigger selected target next) := by
-          unfold queueAttackTargetTrigger
-          cases target with
-          | spectra id =>
-            cases hCard : selected.characteristics id <;> simp only [hCard] <;>
-              exact sameBoard_preserves hwfTemplate hokTemplate hrbTemplate rfl rfl rfl rfl rfl
-          | _ => exact sameBoard_preserves hwfTemplate hokTemplate hrbTemplate rfl rfl rfl rfl rfl
-        have fromSelected (selected : GameState) (next : List Frame)
-            (hc : selected.config = s.config) (ho : selected.objects = s.objects)
-            (hz : selected.zones = s.zones) (hn : selected.nextId = s.nextId)
-            (hr : selected.playRollback = s.playRollback) :
-            StepPreserves s (queueAttackTargetTrigger selected target next) := by
-          have hSelected := sameBoard_preserves hwf hok hrb hc ho hz hn hr
-          exact hSelected.trans (preserveTarget selected next hSelected.wf hSelected.ownerOk hSelected.rollbackOk)
-        try dsimp only
-        split
-        · exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
-        · exact fromSelected _ _ rfl rfl rfl rfl rfl
+      · split at h
+        · simp only [Option.some.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, -⟩ := h
+          exact pending_preserves hwf hok hrb _
+        · obtain ⟨target, _, h⟩ := Option.bind_eq_some_iff.mp h
+          obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+          have preserveTarget (selected : GameState) (next : List Frame)
+              (hwfTemplate : selected.WF) (hokTemplate : selected.OwnerOk) (hrbTemplate : selected.RollbackOk) :
+              StepPreserves selected (queueAttackTargetTrigger selected target next) := by
+            unfold queueAttackTargetTrigger
+            cases target with
+            | spectra id =>
+              cases hCard : selected.characteristics id <;> simp only [hCard] <;>
+                exact sameBoard_preserves hwfTemplate hokTemplate hrbTemplate rfl rfl rfl rfl rfl
+            | _ => exact sameBoard_preserves hwfTemplate hokTemplate hrbTemplate rfl rfl rfl rfl rfl
+          have fromSelected (selected : GameState) (next : List Frame)
+              (hc : selected.config = s.config) (ho : selected.objects = s.objects)
+              (hz : selected.zones = s.zones) (hn : selected.nextId = s.nextId)
+              (hr : selected.playRollback = s.playRollback) :
+              StepPreserves s (queueAttackTargetTrigger selected target next) := by
+            have hSelected := sameBoard_preserves hwf hok hrb hc ho hz hn hr
+            exact hSelected.trans (preserveTarget selected next hSelected.wf hSelected.ownerOk hSelected.rollbackOk)
+          try dsimp only
+          split
+          · exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+          · exact fromSelected _ _ rfl rfl rfl rfl rfl
   · -- chooseCombatDamageOrder
     split at h
     · cases h
@@ -2355,6 +2359,7 @@ private theorem runResolvedEffectStep_preserves {s : GameState}
           · rename_i hplace
             have hp := placeEquipmentDefender_preserves hwf hok hrb hplace
             exact hp.trans (sameBoard_preserves hp.wf hp.ownerOk hp.rollbackOk rfl rfl rfl rfl rfl)
+  · exact finishOrChooseDefendingRecipients_preserves hwf hok hrb _ _ _ _ _
   · exact interpret
 
 private theorem runEffectWithTriggers_preserves {s : GameState}
@@ -3206,20 +3211,14 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
     | chooseMode p _ _ modeCount _ =>
       cases actor <;> cases kind <;> simp [Actor.isPlayer, List.mem_filter]
       all_goals grind
-    | chooseAttackRecipient p _ candidates =>
+    | chooseAttackRecipient p _ candidates canFinish =>
       cases actor with
       | player q =>
-        simp only [Actor.isPlayer, and_true, List.mem_append, List.mem_map, List.mem_singleton,
-          Action.mk.injEq, Actor.player.injEq]
-        constructor
-        · rintro (⟨recipient, hmem, rfl, rfl⟩ | ⟨rfl, rfl⟩)
-          · exact ⟨rfl, Or.inr ⟨recipient, hmem, rfl⟩⟩
-          · exact ⟨rfl, Or.inl rfl⟩
-        · rintro ⟨rfl, rfl | ⟨recipient, hmem, rfl⟩⟩
-          · exact Or.inr ⟨rfl, rfl⟩
-          · exact Or.inl ⟨recipient, hmem, rfl, rfl⟩
+        cases canFinish <;>
+          simp [Actor.isPlayer, List.mem_map, Action.mk.injEq, Actor.player.injEq]
+        all_goals grind
       | chance | clock | judge =>
-        simp [Actor.isPlayer]
+        cases canFinish <;> simp [Actor.isPlayer]
     | chooseCombatDamageOrder p candidates | chooseDefendingRecipient p candidates _ =>
       cases actor with
       | player q =>
@@ -3829,7 +3828,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
           exact False.elim hlf
       | chance | clock | judge =>
         cases kind <;> exact False.elim hlf
-    | chooseAttackRecipient p layer candidates =>
+    | chooseAttackRecipient p layer candidates canFinish =>
       cases actor with
       | player q =>
         obtain ⟨rfl, choice⟩ := hlf
@@ -3837,16 +3836,22 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         split
         · rfl
         · rename_i notCancel
-          obtain canceled | picked := choice
-          · change kind = .cancelPlay at canceled
-            exact (notCancel (by simp [canceled])).elim
-          · obtain ⟨recipient, hmem, selection⟩ := List.mem_map.mp picked
-            cases found : candidates.find? (fun candidate => candidate.selection == kind) with
-            | none =>
-              exfalso
-              have absent := List.find?_eq_none.mp found recipient hmem
-              simp [selection] at absent
-            | some _ => rfl
+          split
+          · rfl
+          · rename_i cannotFinish
+            obtain picked | canceled | ⟨allowed, pass⟩ := choice
+            · obtain ⟨recipient, hmem, selection⟩ := List.mem_map.mp picked
+              cases found : candidates.find? (fun candidate => candidate.selection == kind) with
+              | none =>
+                exfalso
+                have absent := List.find?_eq_none.mp found recipient hmem
+                simp [selection] at absent
+              | some _ => rfl
+            · change kind = .cancelPlay at canceled
+              exact (notCancel (by simp [canceled])).elim
+            · change canFinish = true at allowed
+              change kind = .pass at pass
+              exact (cannotFinish (by simp [allowed, pass])).elim
       | chance | clock | judge =>
         exact False.elim hlf
     | chooseCombatDamageOrder p candidates | chooseDefendingRecipient p candidates _ =>

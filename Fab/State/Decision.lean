@@ -228,6 +228,8 @@ inductive PlayTargetZone where
   | additionalPermanentCost
   /-- Chosen permanents and hand cards reserved for a combined destruction/discard cost. -/
   | additionalMixedCost (modal : Bool)
+  /-- Face-up banished cards chosen when declaring an activation with an X-soul cost. -/
+  | activationBanishments
 deriving DecidableEq, Repr
 
 /-- A play waiting for a public object selection before asset payment. -/
@@ -309,6 +311,8 @@ structure SelectionContinuation where
   ifMatches : Effect
   /-- Effect to run when the selected card does not match. -/
   otherwise : Effect
+  /-- Optionally bind the pitch of the selected card from before it moved. -/
+  bindPitch : Option VarId := none
 deriving DecidableEq, Repr
 
 /-- Play awaiting a banishment payment with a bounded number of selected cards. -/
@@ -438,6 +442,8 @@ structure DeckSearchChoice where
   destination : Zone
   /-- Original zone for cards added to the combat chain as defenders by an effect. -/
   defendingSource : Option ZoneKind := none
+  /-- After banishing the selected hand cards, add those instances to the combat chain. -/
+  defendAfterBanishment : Option ObjId := none
   /-- The defending hero when a different player chooses which card is added by the effect. -/
   defendingPlayer : Option PlayerId := none
   /-- Exact defense recipient chosen for each card before it moves to the combat chain (CR 7.0.5d). -/
@@ -823,6 +829,7 @@ inductive Frame where
       (cost : AssetCost)
   /-- Player decision: choose an attack's recipient before paying (CR 1.4.5). -/
   | chooseAttackRecipient (p : PlayerId) (layer : ObjId) (candidates : List AttackTarget)
+      (canFinish : Bool := false)
   /-- Player decision: order damage to several attack targets of one player (CR 7.5.2c). -/
   | chooseCombatDamageOrder (p : PlayerId) (candidates : List AttackTarget)
   /-- Player decision: choose which attack target a card will defend for an effect (CR 7.0.5d). -/

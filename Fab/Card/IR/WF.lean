@@ -264,7 +264,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .destroyCards p _ | .destroyOneArsenal p _ _ | .banishArsenal p | .banishOneArsenal p _
   | .banishedCardEffect (.concealAll p) | .banishedCardEffect (.concealAllAndExchangeLife p) => p.wfBool numSlots
   | .banishedCardEffect (.moveIntimidatedToGraveyard p) => p.wfBool numSlots
-  | .chooseArsenalToTurnFaceUp p _ selected _ _ _ => p.wfBool numSlots && selected.isNone
+  | .chooseArsenalToTurnFaceUp p _ selected _ _ _ _ => p.wfBool numSlots && selected.isNone
   | .arsenalEffect (.scheduleBanishmentLoad ..) | .arsenalEffect (.loadFromBanishment ..) => false
   | .arsenalEffect (.addAim target) | .arsenalEffect (.paidFaceUpGoAgain target) => target.isNone
   | .arsenalEffect (.banishWithDeckTop owner choice) => owner.wfBool numSlots && choice.isNone
@@ -425,6 +425,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .chooseDefendingCardMove (.returnToHand _ _ _) _ | .chooseDefendingCardMove .banishActive _
   | .returnChosenDefendingCard _ _ _ => true
   | .chooseDefendingCardMove (.joinFrom origin) _ => origin == .hand || origin == .arsenal
+  | .chooseDefendingCardMove .banishFromHandThenJoin _ => true
+  | .chooseDefendingCardMove (.joinBanishedCards _) _ => false
   | .chooseDefendingCardMove (.banishBelowChainLinks _ resolved) _ => resolved.isNone
   | .chooseDefendingCardMove (.returnAtLinkResolution selected confirmed) _ => selected.isEmpty && !confirmed
   | .searchDeck p _ _ _ _ _ _ price maximum topCount repetitions =>
@@ -497,7 +499,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .shuffleHandThenDrawFewer p _ => p.wfBool numSlots
   | .preventNextDamage p n _ _ _ _ => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .shieldDamageFromChosenSource p amount _ selected => p.wfBool numSlots && 0 < amount && selected.isNone
-  | .preventDamageOnce p n _ _ _ chooseHero =>
+  | .preventDamageOnce p n _ _ _ chooseHero _ =>
     p.wfBool numSlots && n.wfBool numSlots env hasX && (!chooseHero || p == .controller)
   | .preventDamageAtMost p maximum => p.wfBool numSlots && decide (0 < maximum)
   | .preventAllDamageOnce p _ source => p.wfBool numSlots && source.all (·.wfBool numSlots env)
@@ -556,10 +558,16 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
     (match watch.weapon with
     | .any => true
     | .playTarget => decide (0 < numSlots)
+    | .targetSlot index => decide (index < numSlots)
     | .exact _ => false) &&
       (!watch.includeFlickedDaggers || (!watch.damageFromAttack && !watch.requirePowerAboveBase)) &&
       body.wfBool 0 [] false
-  | .onCombatClose body | .onAttackActionHitsThisChain body | .onHeroDamageThisTurn _ body
+  | .destroyAttackSourceOnCombatClose attack => attack.wfBool numSlots env
+  | .onHeroDamageThisTurn watch body =>
+    (match watch with
+    | .reflectFromWeapon weapon limit => weapon.wfBool numSlots env && limit.wfBool numSlots env hasX
+    | _ => true) && body.wfBool 0 [] false
+  | .onCombatClose body | .onAttackActionHitsThisChain body
   | .onBoostThisTurn body | .onWeaponAttackThisTurn body _ _ | .onAttackMarkedHeroThisTurn _ body
   | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
   | .onContractCompletedThisTurn _ body => body.wfBool 0 [] false
@@ -578,8 +586,11 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
     excluded.all (·.wfBool numSlots env) &&
     (zone == .hand || zone == .arsenal || zone == .soul || zone == .graveyard) && p.wfBool numSlots &&
       ifMatches.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX
-  | .discardTopOfHand p _ ifMatches otherwise | .discardChosen p _ _ ifMatches otherwise =>
+  | .discardTopOfHand p _ ifMatches otherwise =>
     p.wfBool numSlots && ifMatches.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX
+  | .discardChosen p _ _ ifMatches otherwise bindPitch =>
+    let bound := bindPitch.toList ++ env
+    p.wfBool numSlots && ifMatches.wfBool numSlots bound hasX && otherwise.wfBool numSlots bound hasX
   | .destroyPermanentChoice player _ _ ifDestroyed otherwise controller =>
     player.wfBool numSlots && controller.all (PlayerRef.wfBool numSlots) &&
       ifDestroyed.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX
@@ -670,7 +681,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addDamageFromMatching amount _ _ => decide (0 < amount)
   | .addArcaneDamageFromMatching amount => amount.wfBool numSlots env hasX
   | .grantKeyword _ | .suppressPhantasm | .suppressPhantasmOnFirstAttack _ | .suppressPhantasmOnFirstAttackSupertype _ | .goAgainUnlessDefendedByEqualPower
-  | .firstAttackWithKeywordGoAgain _ _ | .firstPlayedAttackActionWithKeywordGoAgain _ | .grantKeywordAboveBasePower _ | .goAgainAtPower _ | .addPowerAtThreshold _ _ | .addPowerAboveBase _
+  | .firstAttackWithKeywordGoAgain _ _ _ | .firstPlayedAttackActionWithKeywordGoAgain _ | .grantKeywordAboveBasePower _ | .goAgainAtPower _ | .addPowerAtThreshold _ _ | .addPowerAboveBase _
   | .grantKeywordAtPower _ _
   | .goAgainAboveBaseMultiple _
   | .addSupertype _ | .addPowerBelowChainCount _ _
@@ -685,7 +696,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .modifyMatchingDefendersPower _ _ | .modifyCombatParticipantPower _ _ _
   | .protectControlledFromOpposingDestruction _ | .setOtherAttackBasePower _
   | .grantSpellvoid _ | .modifyControlledAttackDefenders _ _ _ | .wardByCounter _ | .wardByPitchCount _ _ | .wardWithCounter _ _ _ | .wardByTurn _ _
-  | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _
+  | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .mayAttackAdditionalHero | .forbidWeaponEquip
+  | .loseOwnedKeywordAtEndPhase _
   | .loseOwnedBaseProperty _ | .loseOwnedNames
   | .freezeOpposingArsenals
   | .halveBasePowerRoundedUp | .denyAttackKeyword _ | .putOnDeckBottomInsteadOfGraveyard | .putOnDeckBottomInsteadOfTop | .removeSelfInsteadOfGraveyard => true
@@ -729,7 +741,7 @@ end
 /-- Whether an extra-cost list declares `{x}` (binding `NumExpr.xValue`). -/
 def hasXCost (ecs : List ExtraCostSpec) : Bool :=
   ecs.any fun ec => match ec.cost with
-    | .payX | .destroyVariablePermanents _ | .tapVariablePermanents _ => true
+    | .payX | .destroyVariablePermanents _ | .tapVariablePermanents _ | .banishVariableFromSoul => true
     | _ => false
 
 /-- Static well-formedness check for a `ModeSpec`. -/
@@ -753,6 +765,7 @@ def EffectDef.wfBool (ed : EffectDef) (inheritedHasX : Bool := false) (env : Lis
   (ed.attackHeroLimitByEquipped.isNone || (ed.additionalAttackTargets == 0 &&
     ed.modes.isEmpty && ed.targets.isEmpty && ed.extraCosts.isEmpty && ed.variablePlayTargets.isNone)) &&
   (ed.variablePlayTargets.isNone || hasX) &&
+  (!ed.concealBanishedTargetsForSoulX || (hasX && ed.targets.isEmpty)) &&
   ed.targets.all (TargetSpec.wfBool numSlots) &&
   ed.body.wfBool numSlots env hasX &&
   ed.invalidActivationTargetEffect.all (·.wfBool 0 [] hasX) &&

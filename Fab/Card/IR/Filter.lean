@@ -395,6 +395,8 @@ inductive PropertyValue where
   | ifLessLifeThanEachOpponent (lowest otherwise : Int)
   /-- Select a base value by how many matching cards were pitched to play this exact card. -/
   | playPitchTiers (filter : CardFilter) (tiers : List Int)
+  /-- Number of public action cards defending on the active combat link. -/
+  | defendingActionsOnActiveLink
 deriving DecidableEq, Repr
 
 /-- Integer-valued expression inside an effect body. -/
@@ -862,6 +864,8 @@ inductive Condition where
   | sourceInArsenal
   /-- This instance is still face up in its owner's arsenal. -/
   | sourceInFaceUpArsenal
+  /-- This source is face-down in its controller's arsenal. -/
+  | sourceInFaceDownArsenal
   /-- This equipment is equipped face down under the activating player's control. -/
   | sourceEquippedFaceDown
   /-- The controlling hero's current life is exactly the printed amount. -/

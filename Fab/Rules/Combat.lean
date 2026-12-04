@@ -468,30 +468,52 @@ def firstAttackPhantasmSuppressed (s : GameState) (link : ChainLink) : Bool :=
           link.attackLki.supertypes.contains supertype && !link.priorAttackSupertypes.contains supertype
         | _ => false
 
-/-- Apply a hero's first-keyword-attack ability to an attack that still has that keyword. -/
+/-- Find applicable first-keyword attack abilities from heroes and face-up arsenal mentors. -/
+def firstKeywordAttackRewards (s : GameState) (link : ChainLink) : List (Option (Supertype × Int)) :=
+  if !link.attack.any (s.zone .combatChain).contains then [] else
+  s.turnOrder.flatMap fun player =>
+    let sources := (s.heroTargetObject? player).toList ++ (s.zone (.player player .arsenal)).filter fun id =>
+      (s.obj? id).any (!·.faceDown) && (s.objectFace? id).any (·.hasType .mentor)
+    sources.flatMap fun source =>
+      if !(s.characteristics source).any (fun current => !current.abilitiesLost) then [] else
+      ((s.objectFace? source).map (·.abilities)).getD [] |>.filterMap fun
+        | .static_ none .self_ (.firstAttackWithKeywordGoAgain keyword controllerOnly powerAgainst) =>
+          let qualifies :=
+            (!controllerOnly || player == link.attacker) &&
+              !link.priorAttackKeywords.any (fun (earlier, recorded) =>
+                recorded == keyword && (!controllerOnly || earlier == link.attacker)) &&
+              !linkAttackKeywordDenied s link keyword &&
+              (link.grantedKeywords.contains keyword ||
+                (link.attack.bind s.characteristics).any (fun current =>
+                  !current.abilitiesLost && current.keywords.contains keyword) ||
+                (link.attackSource.bind s.characteristics).any (fun current =>
+                  !current.abilitiesLost && current.keywords.contains keyword))
+          if qualifies then some powerAgainst else none
+        | _ => none
+
+/-- The first matching attack receives Go Again while an applicable ability is active. -/
 def firstKeywordAttackHasGoAgain (s : GameState) (link : ChainLink) : Bool :=
-  link.attack.any (s.zone .combatChain).contains &&
-    s.turnOrder.any fun player =>
-      (s.heroTargetObject? player).any fun hero =>
-        (s.characteristics hero).any (fun current => !current.abilitiesLost) &&
-          (s.objectFace? hero).any fun face =>
-            face.abilities.any fun
-              | .static_ none .self_ (.firstPlayedAttackActionWithKeywordGoAgain keyword) =>
-                player == link.attacker && (s.cardPlaysThisTurn.reverse.find? fun play =>
-                  play.player == player && play.types.contains .action &&
-                    play.subtypes.contains .attack && play.keywords.contains keyword).any
-                  (fun play => link.attack == some play.object)
-              | .static_ none .self_ (.firstAttackWithKeywordGoAgain keyword controllerOnly) =>
-                (!controllerOnly || player == link.attacker) &&
-                  !link.priorAttackKeywords.any (fun (earlier, recorded) =>
-                    recorded == keyword && (!controllerOnly || earlier == link.attacker)) &&
-                  !linkAttackKeywordDenied s link keyword &&
-                  (link.grantedKeywords.contains keyword ||
-                    (link.attack.bind s.characteristics).any (fun current =>
-                      !current.abilitiesLost && current.keywords.contains keyword) ||
-                    (link.attackSource.bind s.characteristics).any (fun current =>
-                      !current.abilitiesLost && current.keywords.contains keyword))
-              | _ => false
+  !(firstKeywordAttackRewards s link).isEmpty ||
+    (link.attack.any (s.zone .combatChain).contains &&
+      s.turnOrder.any fun player =>
+        (s.heroTargetObject? player).any fun hero =>
+          (s.characteristics hero).any (fun current => !current.abilitiesLost) &&
+            (s.objectFace? hero).any fun face =>
+              face.abilities.any fun
+                | .static_ none .self_ (.firstPlayedAttackActionWithKeywordGoAgain keyword) =>
+                  player == link.attacker && (s.cardPlaysThisTurn.reverse.find? fun play =>
+                    play.player == player && play.types.contains .action &&
+                      play.subtypes.contains .attack && play.keywords.contains keyword).any
+                    (fun play => link.attack == some play.object)
+                | _ => false)
+
+/-- A qualifying first attack gains power if its defending hero has the required supertype. -/
+def firstKeywordAttackPower (s : GameState) (link : ChainLink) : Int :=
+  let defendingHeroes := link.attackedHeroes.filterMap fun hero =>
+    (s.heroTargetObject? hero).bind s.characteristics
+  (firstKeywordAttackRewards s link).foldl (fun total reward =>
+    let applies := reward.filter fun (tag, _) => defendingHeroes.any (·.supertypes.contains tag)
+    total + (applies.map Prod.snd).getD 0) 0
 
 /-- Unconditional printed Go Again remains under a restriction on gaining it. -/
 def linkHasPrintedGoAgain (s : GameState) (link : ChainLink) : Bool :=
@@ -709,7 +731,9 @@ def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGo
         total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && own))
           (evalNumExpr s link.attacker [] amount (some source))
       | _ => total) 0
-  let ordinary := basePow + link.powerBonus - suppressed + conditionalPower + weaponPower + printedWeaponPower +
+  let mentorPower := if ((link.attackSource.or link.attack).bind s.characteristics).any (·.powerLocked) then 0
+    else permittedPowerDelta allForbidden (firstKeywordAttackPower s link)
+  let ordinary := basePow + link.powerBonus - suppressed + conditionalPower + weaponPower + printedWeaponPower + mentorPower +
     heroAttackPower s link + attackOriginPower s link + installedPower + piercingPower s link +
     linkConditionalPowerBonuses s link powerGrantsGoAgain + linkGrantedInfectedPower s link +
     linkContinuousPower s link

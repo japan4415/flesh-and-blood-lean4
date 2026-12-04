@@ -387,10 +387,33 @@ def MPG_031_Y : CardDef :=
         body := .prim (.equipmentOperation (.takeEquippedEquipment .defendingHero)) } ]
     with status := .full }
 
+/-- Bolfar fights unarmed and prepares one optional extra hero for the next Crush attack action. -/
+def SMP_001 : CardDef :=
+  { WTR.draftCard SMP_001_meta [
+    .static_ none .self_ .forbidWeaponEquip,
+    .activated .action false { actionPoints := 1, resources := 3 } [{ cost := .tapSource }] none true {
+      body := .grant (.nextCardPlayed .attackAction) .mayAttackAdditionalHero .thisTurn } ] with status := .full }
+
+/-- Bravo turns an arsenal card face up and buffs that exact card if it has Crush. -/
+def BDD_001 : CardDef :=
+  let crush : CardFilter := { keywords := [.crush] }
+  { WTR.draftCard BDD_001_meta [
+    .activated .action false { actionPoints := 1, resources := 2 } [{ cost := .tapSource }] none true {
+      body := .prim (.chooseArsenalToTurnFaceUp .controller false
+        (bonus := some (crush, [.power 2, .keyword .dominate]))) } ] with status := .full }
+
+/-- The Base banishes chosen hand actions before adding them to its link and counts the defending actions. -/
+def MPG_113 : CardDef :=
+  let action : CardFilter := { types := [.action] }
+  { WTR.draftCard MPG_113_meta [
+    .static_ none .self_ (.defineDefense .defendingActionsOnActiveLink),
+    .triggered .onDefend false none none {
+      body := .prim (.chooseDefendingCardMove .banishFromHandThenJoin action) } ] with status := .full }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
-  BDD_008_R, MPG_015_Y, MPG_017_R, MPG_022_B, MPG_028_R, MPG_032_R, MPG_034_R,
+  BDD_001, MPG_113, BDD_008_R, MPG_015_Y, MPG_017_R, MPG_022_B, MPG_028_R, MPG_032_R, MPG_034_R,
   MPG_004, MPG_018_R, MPG_020_B, MPG_027_R, MPG_030_Y,
   MPG_103_R, MPG_104_Y, MPG_105_B,
   MPG_021_B,

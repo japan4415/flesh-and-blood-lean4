@@ -128,6 +128,8 @@ structure ReplacementEffect where
   onlyDamageSource : Option ObjId := none
   /-- Source characteristics required by a prevention effect. -/
   onlyMatchingDamageSource : Option CardFilter := none
+  /-- Additional living recipients protected by the same one-use effect as the hero. -/
+  additionalLivingRecipients : Option CardFilter := none
   /-- A Ward amount that follows the controller's pitch history while prevention is in progress. -/
   wardPitchCount : Option (CardFilter × Nat) := none
   /-- One token for the controller of the effect after its first positive prevention. -/
@@ -288,6 +290,7 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
     e.controller == target && decide (0 < dmg) && onlyKind.all (· == kind)
   | .fixedPrevent _ onlyKind, .damage target kind dmg _ =>
     e.controller == target && decide (0 < dmg) && onlyKind.all (· == kind)
+      && (e.additionalLivingRecipients.isNone || st.damagePreventable)
   | .firstDamagePrevent _, .damage target _ dmg _ =>
     e.controller == target && st.preventionSourceAvailable e.source && decide (0 < dmg)
   | .fixedPreventAll, .damage target _ dmg _ =>

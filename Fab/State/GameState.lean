@@ -53,6 +53,14 @@ structure ActivationPermanentBanishment where
   withoutCounter : CounterKind
 deriving DecidableEq, Repr
 
+/-- Targets declared after choosing the number of cards to banish from soul. -/
+inductive VariableSoulActivation where
+  /-- The operation already declared its fixed-size targets. -/
+  | fixedTargets
+  /-- Choosing X also determines how many face-up banished cards to target. -/
+  | banishedCards
+deriving DecidableEq, Repr
+
 /-- Source and effect-cost declared for an activation before asset payment (CR 5.2.2b). -/
 structure ActivationPayment where
   /-- Object activating the ability. -/
@@ -123,6 +131,8 @@ structure ActivationPayment where
   discardDefenseVar : Option VarId := none
   /-- Distinct cards to banish from the payer's soul as an activation cost. -/
   banishSoulCost : Option Nat := none
+  /-- Declaration step pending for an activation whose soul cost is X. -/
+  variableSoulCost : Option VariableSoulActivation := none
   /-- Required groups to banish from the payer's graveyard as an activation cost. -/
   banishGraveyardColorCost : Option (List (ColorStrip × Nat)) := none
   /-- Distinct cards from the payer's hand and arsenal to put on the bottom of their deck. -/
@@ -1344,6 +1354,14 @@ def propertyStaticValue (s : GameState) (controller : PlayerId) (source : ObjId)
       player != controller && decide (0 < s.lifeOf player) && s.lifeLessThan controller player)
   | .ifLessLifeThanEachOpponent lowest otherwise =>
     if s.lessLifeThanEachOpponent controller then lowest else otherwise
+  | .defendingActionsOnActiveLink =>
+    let defenders := ((s.combat.bind CombatChain.activeLink?).map (·.defending)).getD []
+    Int.ofNat (defenders.countP fun id =>
+      (s.zone .combatChain).contains id &&
+        match s.obj? id, s.printedObjectFace? id with
+        | some object, some face =>
+          !object.faceDown && (evalCharacteristics s.activeEffects object face id).types.contains .action
+        | _, _ => false)
   | .playPitchTiers filter tiers =>
     let paying := (s.layerMeta.get? source.n).map (·.pitchedForPlay)
     let onChain := (s.combat.bind fun chain => chain.links.find? (·.attack == some source)).map (·.pitchedForPlay)
@@ -2130,6 +2148,20 @@ def weaponZoneCapacity (s : GameState) (player : PlayerId) : Nat :=
     let face ← s.objectFace? id
     if object.faceDown || (evalCharacteristics s.activeEffects object face id).abilitiesLost then none
     else some face.weaponZoneCapacity).getD 2
+
+/-- Whether this player's hero currently forbids equipping weapons. -/
+def forbidsWeaponEquip (s : GameState) (player : PlayerId) : Bool :=
+  ((s.zone (.player player .hero)).head?.bind fun id => do
+    let object ← s.obj? id
+    let face ← s.objectFace? id
+    if object.faceDown || (evalCharacteristics s.activeEffects object face id).abilitiesLost then none
+    else some face.forbidsWeaponEquip).getD false
+
+/-- Test only the restriction specific to new weapons; off-hands still occupy the same zone. -/
+def allowsWeaponEquip (s : GameState) (destination : Zone) (card : Option CardDef) : Bool :=
+  match destination with
+  | .player player .weapon => !card.any CardDef.isWeapon || !s.forbidsWeaponEquip player
+  | _ => true
 
 /-- Live modifications that follow a card's owner across zones and changes of controller. -/
 def installedOwnedCardEffects (s : GameState) (owner : PlayerId) (id : ObjId) : List ContinuousEffect :=

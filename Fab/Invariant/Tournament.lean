@@ -349,9 +349,9 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases eff with
     | nop | seq _ | randomOne _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
-    | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | discardChosen _ _ _ _ _
+    | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | discardChosen _ _ _ _ _ _
     | banishChosen _ _ _ _ _ _ _ _ | decompose _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
-    | onContractCompletedThisTurn _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ | onCombatClose _ | onGoAgainThisTurn _ _ | chooseArenaOpponent _ _ _
+    | onContractCompletedThisTurn _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ | onCombatClose _ | destroyAttackSourceOnCombatClose _ | onGoAgainThisTurn _ _ | chooseArenaOpponent _ _ _
     | onAttackActionHitsThisChain _ | onHeroDamageThisTurn _ _ | onWeaponAttackThisTurn _ _ _ | onAttackMarkedHeroThisTurn _ _
     | onPlayerEndPhase _ _
     | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onNextArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | heave _ _ | defendWithSourceEquipment _ =>
@@ -1620,6 +1620,51 @@ private theorem placeSourceEquipmentDefense_ttr (s : GameState) (ctrl : PlayerId
     · rename_i hplace
       exact placeEquipmentDefender_fields hplace
 
+private theorem applySelectionEntryCounter_ttr (s : GameState) (events : List Event)
+    (search : Option DeckSearchChoice) :
+    let counted := applySelectionEntryCounter s events search
+    counted.turn = s.turn ∧ counted.tournament = s.tournament ∧ counted.result = s.result := by
+  unfold applySelectionEntryCounter
+  split
+  · exact ⟨rfl, rfl, rfl⟩
+  · rename_i kind _
+    dsimp only
+    split
+    · exact ⟨rfl, rfl, rfl⟩
+    · rename_i id _
+      exact updateSingleObject_turn_tournament_result s id (fun obj => obj.addCounterVal kind 1)
+
+private theorem confirmShuffleCards_ttr (s : GameState) (p : PlayerId) (selected : List ObjId)
+    (drawSame : Bool) (search : Option DeckSearchChoice) (rest : List Frame) :
+    let moved := (confirmShuffleCards s p selected drawSame search rest).1
+    moved.turn = s.turn ∧ moved.tournament = s.tournament ∧ moved.result = s.result := by
+  let movers := allowedShuffleMovers s p search selected
+  let destination := (search.map (·.destination)).getD (.player p .deck)
+  let position := shuffleSelectionPosition search
+  let faceDown := search.any (·.moveFaceDown)
+  let moved := moveManyObjs s movers destination position faceDown
+  let counted := applySelectionEntryCounter moved.1 moved.2 search
+  obtain ⟨ht, htour, hr⟩ := moveManyObjs_ttr destination position faceDown movers s
+  obtain ⟨ht', htour', hr'⟩ := applySelectionEntryCounter_ttr moved.1 moved.2 search
+  unfold confirmShuffleCards
+  have preserveFinish (board : GameState) (events : List Event) :
+      let finished := (finishShuffleSelection s board events p selected drawSame search rest).1
+      finished.turn = board.turn ∧ finished.tournament = board.tournament ∧ finished.result = board.result := by
+    unfold finishShuffleSelection queueRuleEventTriggers
+    exact ⟨rfl, rfl, rfl⟩
+  obtain ⟨hTurn, hTournament, hResult⟩ := preserveFinish counted moved.2
+  exact ⟨hTurn.trans (ht'.trans ht), hTournament.trans (htour'.trans htour), hResult.trans (hr'.trans hr)⟩
+
+private theorem finishOrChooseDefendingRecipients_ttr (s : GameState) (p : PlayerId)
+    (selected : List ObjId) (drawSame : Bool) (search : Option DeckSearchChoice) (rest : List Frame) :
+    let next := (finishOrChooseDefendingRecipients s p selected drawSame search rest).1
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
+  unfold finishOrChooseDefendingRecipients
+  repeat' first
+    | exact confirmShuffleCards_ttr s _ _ _ _ _
+    | exact ⟨rfl, rfl, rfl⟩
+    | split
+
 private theorem runResolvedEffectStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (fa : Bool) (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) :
     (runResolvedEffectStep s ctrl src fa env todo rest).1.turn = s.turn ∧
@@ -1647,6 +1692,8 @@ private theorem runResolvedEffectStep_ttr (s : GameState) (ctrl : PlayerId) (src
           · rename_i hplace
             obtain ⟨ht, htn, hr⟩ := placeEquipmentDefender_fields hplace
             exact ⟨ht, htn, fun ongoing => hr.symm.trans ongoing⟩
+  · obtain ⟨ht, htn, hr⟩ := finishOrChooseDefendingRecipients_ttr s _ _ _ _ _
+    exact ⟨ht, htn, fun noneResult => hr.symm.trans noneResult⟩
   · exact interpRunStep_ttr s ctrl src fa env todo rest
 
 set_option maxHeartbeats 1000000 in
@@ -2351,20 +2398,6 @@ private theorem startActivation_turn_tournament_result {s s' : GameState} {p : P
   obtain ⟨ht, htn, hr⟩ := addObject_turn_tournament_result hadd
   exact ⟨ht, htn, hr⟩
 
-private theorem applySelectionEntryCounter_ttr (s : GameState) (events : List Event)
-    (search : Option DeckSearchChoice) :
-    let counted := applySelectionEntryCounter s events search
-    counted.turn = s.turn ∧ counted.tournament = s.tournament ∧ counted.result = s.result := by
-  unfold applySelectionEntryCounter
-  split
-  · exact ⟨rfl, rfl, rfl⟩
-  · rename_i kind _
-    dsimp only
-    split
-    · exact ⟨rfl, rfl, rfl⟩
-    · rename_i id _
-      exact updateSingleObject_turn_tournament_result s id (fun obj => obj.addCounterVal kind 1)
-
 set_option maxHeartbeats 600000 in
 private theorem finishBanishPlayPayment_ttr (s : GameState) (p : PlayerId)
     (payment : BanishPlaySelection) (selected : List ObjId) (rest : List Frame) :
@@ -2410,37 +2443,6 @@ private theorem finishRepeatedChargePayment_ttr (s : GameState) (p : PlayerId) (
       obtain ⟨ht, htn, hr⟩ := queueRuleEventTriggers_fields recorded events
       obtain ⟨pt, ptn, pr⟩ := finishPaidPlay_ttr (queueRuleEventTriggers recorded events) p layer fromArsenal mode rest
       exact ⟨pt.trans (ht.trans hinv.1), ptn.trans (htn.trans hinv.2.1), pr.trans (hr.trans hinv.2.2)⟩
-
-private theorem confirmShuffleCards_ttr (s : GameState) (p : PlayerId) (selected : List ObjId)
-    (drawSame : Bool) (search : Option DeckSearchChoice) (rest : List Frame) :
-    let moved := (confirmShuffleCards s p selected drawSame search rest).1
-    moved.turn = s.turn ∧ moved.tournament = s.tournament ∧ moved.result = s.result := by
-  let movers := allowedShuffleMovers s p search selected
-  let destination := (search.map (·.destination)).getD (.player p .deck)
-  let position := shuffleSelectionPosition search
-  let faceDown := search.any (·.moveFaceDown)
-  let moved := moveManyObjs s movers destination position faceDown
-  let counted := applySelectionEntryCounter moved.1 moved.2 search
-  obtain ⟨ht, htour, hr⟩ := moveManyObjs_ttr destination position faceDown movers s
-  obtain ⟨ht', htour', hr'⟩ := applySelectionEntryCounter_ttr moved.1 moved.2 search
-  unfold confirmShuffleCards
-  have preserveFinish (board : GameState) (events : List Event) :
-      let finished := (finishShuffleSelection s board events p selected drawSame search rest).1
-      finished.turn = board.turn ∧ finished.tournament = board.tournament ∧ finished.result = board.result := by
-    unfold finishShuffleSelection queueRuleEventTriggers
-    exact ⟨rfl, rfl, rfl⟩
-  obtain ⟨hTurn, hTournament, hResult⟩ := preserveFinish counted moved.2
-  exact ⟨hTurn.trans (ht'.trans ht), hTournament.trans (htour'.trans htour), hResult.trans (hr'.trans hr)⟩
-
-private theorem finishOrChooseDefendingRecipients_ttr (s : GameState) (p : PlayerId)
-    (selected : List ObjId) (drawSame : Bool) (search : Option DeckSearchChoice) (rest : List Frame) :
-    let next := (finishOrChooseDefendingRecipients s p selected drawSame search rest).1
-    next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
-  unfold finishOrChooseDefendingRecipients
-  repeat' first
-    | exact confirmShuffleCards_ttr s _ _ _ _ _
-    | exact ⟨rfl, rfl, rfl⟩
-    | split
 
 private theorem stackPendingTrigger_turn_tournament_result
     {s s' : GameState} {p : PlayerId} {trig : PendingTrigger} {hero : Option PlayerId}
@@ -2613,21 +2615,25 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         unfold rollbackPlay
         cases s.playRollback <;> exact ⟨rfl, rfl, rfl⟩
-      · obtain ⟨target, _, h⟩ := Option.bind_eq_some_iff.mp h
-        obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
-        have fields (selected : GameState) (next : List Frame) :
-            let queued := queueAttackTargetTrigger selected target next
-            queued.turn = selected.turn ∧ queued.tournament = selected.tournament ∧
-              queued.result = selected.result := by
-          unfold queueAttackTargetTrigger
-          cases target with
-          | spectra id =>
-            cases hcard : selected.characteristics id <;> simp [hcard, queueCardTriggers]
-          | _ => exact ⟨rfl, rfl, rfl⟩
-        dsimp only
-        split
-        · exact ⟨rfl, rfl, rfl⟩
-        · exact fields _ _
+      · split at h
+        · simp only [Option.some.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, -⟩ := h
+          exact ⟨rfl, rfl, rfl⟩
+        · obtain ⟨target, _, h⟩ := Option.bind_eq_some_iff.mp h
+          obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+          have fields (selected : GameState) (next : List Frame) :
+              let queued := queueAttackTargetTrigger selected target next
+              queued.turn = selected.turn ∧ queued.tournament = selected.tournament ∧
+                queued.result = selected.result := by
+            unfold queueAttackTargetTrigger
+            cases target with
+            | spectra id =>
+              cases hcard : selected.characteristics id <;> simp [hcard, queueCardTriggers]
+            | _ => exact ⟨rfl, rfl, rfl⟩
+          dsimp only
+          split
+          · exact ⟨rfl, rfl, rfl⟩
+          · exact fields _ _
   · -- chooseCombatDamageOrder
     split at h
     · cases h

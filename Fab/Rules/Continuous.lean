@@ -232,6 +232,8 @@ inductive EffectOp where
   | suppressPhantasm
   /-- A pending power bonus that becomes a fixed number when its attack is played (CR 6.2.2b). -/
   | nextPlayedCardPowerFromBase
+  /-- A matching attack action may declare an additional hero. -/
+  | mayAttackAdditionalHero
   /-- The tracked attack gains this power while attacking a hero of the specified talent. -/
   | addPowerAgainstHeroTalent (talent : Talent) (power : Int)
   /-- Live power adjustment for attacks targeting a marked hero. -/
@@ -457,7 +459,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .requireDefenseAgainstController _ | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard | .returnBanishedWhenSourceLeaves
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _
-  | .grantTappedAllyAttack _ _ _
+  | .grantTappedAllyAttack _ _ _ | .mayAttackAdditionalHero
   | .playedCardEntryCounter _
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .cantPlayColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .replaceNextLifeGainWithLoss | .replaceNextGoldAbilityDraw | .putOnDeckBottomInsteadOfTop
@@ -497,7 +499,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .addToFirstDamageOfNextCard _ _ | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .grantInstantDiscardShield _ | .destroyFrozenArsenalOnArcaneDamage
   | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .denyPhysicalPreventionThisCombatChain | .addDamageFromMatching _ _ _
   | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero
-  | .playedCardEntryCounter _ | .grantTappedAllyAttack _ _ _
+  | .playedCardEntryCounter _ | .grantTappedAllyAttack _ _ _ | .mayAttackAdditionalHero
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .add
   | .loseKeyword _ | .suppressPhantasm | .loseAllAbilities | .subPower _ | .subDefense _ | .subCostRes _
   | .loseOwnedBaseProperty _ => .sub
@@ -542,7 +544,8 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .setSubtypes sts => { c with subtypes := sts }
   | .addSupertype st => { c with supertypes := insertUnique st c.supertypes }
   | .addSupertypes supertypes => { c with supertypes := supertypes.foldl (fun kinds kind => insertUnique kind kinds) c.supertypes }
-  | .nextPlayedCardSupertype _ | .playedCardEntryCounter _ | .grantTappedAllyAttack _ _ _ => c
+  | .nextPlayedCardSupertype _ | .playedCardEntryCounter _ | .grantTappedAllyAttack _ _ _
+  | .mayAttackAdditionalHero => c
   | .grantKeyword (.arcaneBarrier n) => { c with keywords := .arcaneBarrier n :: c.keywords }
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
   | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .waiveWeaponAttackBaseResources _ _ | .allowBanishedPlay _ | .allowOneBanishedPlay | .nextActivationMayTargetAnyBanished _ | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources

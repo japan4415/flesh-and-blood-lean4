@@ -107,6 +107,8 @@ inductive DelayedHitWeapon where
   | any
   /-- Resolve the weapon identity from this play's chosen weapon. -/
   | playTarget
+  /-- The weapon declared in this public target slot. -/
+  | targetSlot (slot : Nat)
   /-- Only this runtime weapon identity can satisfy the delayed trigger. -/
   | exact (weapon : ObjId)
 deriving DecidableEq, Repr
@@ -595,6 +597,8 @@ inductive ExtraCost where
   | banishVariableFromGraveyard (filter : CardFilter)
   /-- Banish `n` chosen cards from the payer's Soul. -/
   | banishCardsFromSoul (n : Nat)
+  /-- Banish the declared number X of soul cards to activate this ability, including zero. -/
+  | banishVariableFromSoul
   /-- Banish the specified number of cards of each stated color from the payer's graveyard. -/
   | banishGraveyardColors (colors : List (ColorStrip × Nat))
   /-- Banish a positive number of cards chosen from the payer's soul. -/
@@ -1776,6 +1780,10 @@ inductive DefendingCardMove where
       (onlyWeaponAttacks : Bool := false)
   /-- Choose a card from hand or arsenal to add as a defending card. -/
   | joinFrom (origin : ZoneRef)
+  /-- Banish any number of matching hand cards before adding them as defenders. -/
+  | banishFromHandThenJoin
+  /-- Add the exact banished objects from the preceding hand selection. -/
+  | joinBanishedCards (cards : List ObjId)
   /-- Banish a chosen defender on the active chain link. -/
   | banishActive
   /-- Optionally banish a defender whose defense is below the number of matching controlled links. -/
@@ -1988,6 +1996,7 @@ inductive Prim where
   /-- Choose an arsenal card to turn face-up, keeping the existing object identity. -/
   | chooseArsenalToTurnFaceUp (p : PlayerRef) (mayDecline : Bool) (selected : Option ObjId := none)
       (filter : Option CardFilter := none) (counter : Option CounterKind := none) (permitInstant : Bool := false)
+      (bonus : Option (CardFilter × List ArsenalEntryBonus) := none)
   /-- Destroy all controlled Runechants, optionally adding one counter per actual destruction to the source. -/
   | destroyControlledRunechants (counter : Option CounterKind := none)
   /-- Put the controller's top deck card face down in an available arsenal zone. -/
@@ -2288,6 +2297,7 @@ inductive Prim where
   | preventDamageOnce (p : PlayerRef) (n : NumExpr)
       (onlyKind : Option DamageKind := none) (firstToken : Option CardId := none)
       (onlySource : Option CardFilter := none) (chooseLivingHero : Bool := false)
+      (additionalLivingRecipients : Option CardFilter := none)
   /-- Prevent the next positive damage event at or below this amount, in full. -/
   | preventDamageAtMost (p : PlayerRef) (maximum : Nat)
   /-- Select a source at resolution and shield the recipient against its damage this turn. -/
@@ -2653,6 +2663,8 @@ inductive HeroDamageWatch where
   | eachAttack
   /-- The first damage to an opposing hero from any source. -/
   | firstOpposing
+  /-- Return the next positive damage no greater than the limit from the chosen weapon. -/
+  | reflectFromWeapon (weapon : ObjRef) (limit : NumExpr)
 deriving DecidableEq, Repr
 
 /-- Eligibility and requirements affecting which cards can defend. -/
@@ -2746,6 +2758,8 @@ inductive Effect where
   | onPlayerEndPhase (player : PlayerRef) (body : Effect)
   /-- Generate a delayed trigger for the next combat-chain Close Step (CR 6.6.3a). -/
   | onCombatClose (body : Effect)
+  /-- Destroy the arena object represented by a targeted attack proxy when the chain closes. -/
+  | destroyAttackSourceOnCombatClose (attack : ObjRef)
   /-- Trigger whenever the controller gains an action point from Go Again this turn. -/
   | onGoAgainThisTurn (body : Effect) (livingTarget : TargetSpec)
   /-- Choose an opponent whose end phase and attacks against the source's controller are observed. -/
@@ -2770,6 +2784,7 @@ inductive Effect where
   | pitchTopOfHand (p : PlayerRef) (filter : CardFilter) (reward : Effect)
   /-- Choose a card to discard, then branch on the characteristics of the discarded card. -/
   | discardChosen (p : PlayerRef) (eligible classify : CardFilter) (ifMatches otherwise : Effect)
+      (bindPitch : Option VarId := none)
   /-- Optionally banish two Earth cards and one separate action card from the controller's graveyard. -/
   | decompose (reward : Effect)
   /-- Choose and banish an eligible card, then branch on the face of the card that moved. -/
@@ -3054,6 +3069,10 @@ inductive ContinuousMod where
   | denyAttackKeyword (keyword : KeywordInst)
   /-- The next matching attack gets an additive bonus equal to its base power when played. -/
   | nextPlayedCardPowerFromBase
+  /-- The next matching attack action card may be declared against an additional hero. -/
+  | mayAttackAdditionalHero
+  /-- This hero cannot equip weapons. -/
+  | forbidWeaponEquip
   /-- Cards owned by the source's controller lose this keyword during the end phase. -/
   | loseOwnedKeywordAtEndPhase (keyword : KeywordInst)
   /-- Cards owned by the affected player lose this base property. -/
@@ -3119,6 +3138,7 @@ inductive ContinuousMod where
   | suppressPhantasmOnFirstAttackSupertype (supertype : Supertype)
   /-- Give the first attack with this keyword of the turn Go Again. -/
   | firstAttackWithKeywordGoAgain (keyword : KeywordInst) (controllerOnly : Bool := true)
+      (powerAgainst : Option (Supertype × Int) := none)
   /-- The first paid attack action that had this keyword gets Go Again while the ability is functional. -/
   | firstPlayedAttackActionWithKeywordGoAgain (keyword : KeywordInst)
   /-- The affected card goes to the bottom of its owner's deck instead of a graveyard. -/
@@ -3559,9 +3579,9 @@ where
     if index == slot then some (.destroyOneArsenal (.seated hero) filter reward) else none
   | .banishOneArsenal (.ownerOfSlot index) filter =>
     if index == slot then some (.banishOneArsenal (.seated hero) filter) else none
-  | .chooseArsenalToTurnFaceUp (.ownerOfSlot index) mayDecline selected filter counter permitInstant =>
+  | .chooseArsenalToTurnFaceUp (.ownerOfSlot index) mayDecline selected filter counter permitInstant bonus =>
     if index == slot then
-      some (.chooseArsenalToTurnFaceUp (.seated hero) mayDecline selected filter counter permitInstant)
+      some (.chooseArsenalToTurnFaceUp (.seated hero) mayDecline selected filter counter permitInstant bonus)
     else none
   | .freezeHero (.ownerOfSlot index) scope =>
     if index == slot then some (.freezeHero (.seated hero) scope) else none
@@ -3626,7 +3646,7 @@ def Effect.hasArcaneDamage : Effect → Bool
   | .prim (.banishGraveyardActionsForArcane amount _) => decide (0 < amount)
   | .seq effects | .chooseOne effects _ | .randomOne effects => effects.hasArcaneDamage
   | .ifThen _ first second | .may first second
-  | .discardTopOfHand _ _ first second | .discardChosen _ _ _ first second
+  | .discardTopOfHand _ _ first second | .discardChosen _ _ _ first second _
   | .banishChosen _ _ _ _ first second _ _ =>
     first.hasArcaneDamage || second.hasArcaneDamage
   | .bindRevealTopCount _ _ _ _ next | .bindBanishTopCount _ _ _ _ next _ | .bindNumber _ _ next
@@ -3671,6 +3691,8 @@ structure ModeSpec where
   body : Effect := .nop
   /-- A triggered ability created by this mode and checked when the attack becomes attacking. -/
   onAttack : Option Effect := none
+  /-- Bounds on the number of controlled chain links matching the stated supertype. -/
+  chainLinkCount : Option (Supertype × Nat × Option Nat) := none
 deriving DecidableEq, Repr
 
 /-- A group of distinct public targets whose size is the X declared for a card play. -/
@@ -3711,6 +3733,8 @@ structure EffectDef where
   requiresExactXObjectCost : Bool := false
   /-- Select exactly X distinct public objects in the declared group. -/
   variablePlayTargets : Option VariablePlayTargets := none
+  /-- An activation with an X-soul cost declares X distinct face-up banished cards to conceal. -/
+  concealBanishedTargetsForSoulX : Bool := false
   /-- Additional non-asset or optional costs declared at play time. -/
   extraCosts : List ExtraCostSpec := []
   /-- Extra distinct attack targets allowed after paying the declared optional resource cost. -/

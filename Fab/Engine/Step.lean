@@ -373,8 +373,9 @@ def legalFrameActions (s : GameState) : List Action :=
   | .chooseMode p layerId _ modeCount _ :: _ =>
     (((List.range modeCount).filter (canPickCardMode s p layerId)).map fun idx => ⟨.player p, .pickMode idx⟩) ++
       [⟨.player p, .cancelPlay⟩]
-  | .chooseAttackRecipient p _ candidates :: _ =>
-    candidates.map (fun recipient => ⟨.player p, recipient.selection⟩) ++ [⟨.player p, .cancelPlay⟩]
+  | .chooseAttackRecipient p _ candidates canFinish :: _ =>
+    candidates.map (fun recipient => ⟨.player p, recipient.selection⟩) ++
+      [⟨.player p, .cancelPlay⟩] ++ (if canFinish then [⟨.player p, .pass⟩] else [])
   | .chooseCombatDamageOrder p candidates :: _ | .chooseDefendingRecipient p candidates _ :: _ =>
     candidates.map (fun recipient => ⟨.player p, recipient.selection⟩)
   | .choosePlayHero p layerId _ modeIdx _ :: _ =>
