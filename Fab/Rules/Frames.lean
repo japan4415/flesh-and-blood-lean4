@@ -6844,7 +6844,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       let uses := s.activatedThisTurn.count (weapon, index)
       let permitted := weaponAttackLimit s remainingEffects p weapon
       if permitted ≤ uses then
-        remainingEffects.eraseP (fun effect => effect.allowsWeaponAttack p weapon)
+        remainingEffects.eraseP (fun (effect : ContinuousEffect) => effect.allowsWeaponAttack p weapon)
       else remainingEffects
     | none => remainingEffects
   let fusedTalentsThisTurn := updatedInfo.fusedTalents.foldl
@@ -7381,7 +7381,7 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
     | _ => none
   | .prim (.destroy (.slot 0)) =>
     match spec.kind with
-    | .cardDefendingControlledAttack _ => some (.prim (.destroy (.declared id)))
+    | .cardDefendingControlledAttack _ | .attackTargetingYou => some (.prim (.destroy (.declared id)))
     | _ => none
   | .prim (.destroyFrozenAlly (.slot 0)) =>
     if spec.kind == .frozenAlly then some (.prim (.destroyFrozenAlly (.declared id))) else none
@@ -7410,8 +7410,6 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
     if spec.kind == .activeControlledAttackAction then
       some (.prim (.arcaneDamageToMany (.fromActiveAttackAction (.declared id) amount)))
     else none
-  | .prim (.destroy (.slot 0)) =>
-    if spec.kind == .attackTargetingYou then some (.prim (.destroy (.declared id))) else none
   | .prim (.substituteAttack (.slot 0) none) =>
     if spec.kind == .activeAttackingCard then some (.prim (.substituteAttack (.declared id))) else none
   | .prim (.sharpen (.slot 0)) =>
