@@ -65,7 +65,7 @@ def TCC_010_B : CardDef :=
 /-- Apocalypse Automaton attacks up to one legal opposing hero per equipped Evo. -/
 def TCC_011_R : CardDef :=
   let evos : CardFilter := { subtypes := [.evo] }
-  { TCC_011_R_meta with status := .partial, front := { TCC_011_R_meta.front with
+  { TCC_011_R_meta with status := .full, front := { TCC_011_R_meta.front with
       playEffect := some { attackHeroLimitByEquipped := some evos } } }
 
 /-- Red Under Loop uses Boost and returns itself to the deck on a hit. -/
