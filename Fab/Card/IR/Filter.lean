@@ -385,8 +385,11 @@ inductive ObjRef where
   | lastDiscarded
 deriving DecidableEq, Repr
 
+/-- Base combat statistic that a chain effect can set or scale. -/
 inductive ChainBaseStat where
+  /-- The attacking card's base power. -/
   | power
+  /-- The defending card's base defense. -/
   | defense
 deriving DecidableEq, Repr
 

@@ -2234,7 +2234,7 @@ private theorem advanceArcaneDamage_preserves {s : GameState} {p : PlayerId}
     dsimp only
     split <;> exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   | chooseShatter _ _ => exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
-  | startStandard | readStandardStarter | standardGroup .. =>
+  | startStandard | readStandardStarter | standardGroup _ _ _ _ =>
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   | readRewardStarter _ _ _ | rewardGroup _ _ _ | readRewardAmount _ _ _ =>
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl

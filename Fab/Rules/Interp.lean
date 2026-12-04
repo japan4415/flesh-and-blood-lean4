@@ -5047,7 +5047,7 @@ def wagerPrizeEffect (s : GameState) (source : ObjId) (ctrl winner other : Playe
       | _ => none
     let repeaters := if reduces then activeActionCardTokenReducers s else []
     let original := cards.eraseDups.map fun card => (card, cards.count card)
-    let proposals := original.map fun (card, count) => (card, tokenCreationProposalEntries s winner card count (some ctrl))
+    let proposals := original.map fun (card, count) => (card, tokenCreationProposalEntries s winner card count (some winner))
     if repeaters.isEmpty || (addition.isEmpty && proposals.all (fun (_, _, increases) => increases.isEmpty)) then
       let increase := (addition.map (·.2.2)).sum
       .seqL (original.map fun (card, count) => .prim (.createToken (.seated winner) card (count + increase)))
@@ -5055,7 +5055,7 @@ def wagerPrizeEffect (s : GameState) (source : ObjId) (ctrl winner other : Playe
       let counts := proposals.map fun (card, count, _) => (card, count)
       let finish (settled : List (CardId × Nat)) :=
         Effect.seqL (settled.map fun (card, count) =>
-          let commit (cranked : Nat) := Effect.prim (.finishTokenEntry ctrl card count cranked (recipient := some winner))
+          let commit (cranked : Nat) := Effect.prim (.finishTokenEntry winner card count cranked (recipient := some winner))
           if count == 0 || !tokenCanCrank s winner card then commit 0
           else Effect.chooseOneL ((List.range (count + 1)).map commit) (.seated winner))
       let additions : List (PlayerId × ContinuousPowerGainKey × CardId × Nat) :=
@@ -7722,6 +7722,7 @@ def animateEquipmentObject (turn : Nat) (counter : CounterKind) (classType : Cla
 /-- Whether this effect is a Phantasm trigger for the given attack. -/
 def isPhantasmForAttack (attack : ObjId) : Effect → Bool
   | .prim (.phantasmOperation (.resolve source _)) => source == attack
+  | .prim (.phantasmOperation (.recheckAttack source)) => source == attack
   | _ => false
 
 /-- Stack layers that resolve Phantasm for this attack. -/
@@ -8114,6 +8115,34 @@ def executeDeckTopLook (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : Li
         [.chooseShuffleCards ctrl 1 eligible [] false (some choice)]
     (s, [], next)
 
+/-- Read the attacker's visible top card with the name declared for this source. -/
+def namedAttackerTop? (s : GameState) (src : ObjId) : Option (PlayerId × String × ObjId × CardDef) := do
+  let link ← s.combat.bind CombatChain.activeLink?
+  let name ← chosenChainCardName s src
+  let (id, card) ← revealedDeckTop s link.attacker
+  return (link.attacker, name, id, card)
+
+/-- Reveal the attacker's top card and search only after it matches the chosen name. -/
+def revealNamedThenSearchAttacker (s : GameState) (ctrl : PlayerId) (src : ObjId) (limit : Nat) :
+    GameState × List Event × List Frame :=
+  match namedAttackerTop? s src with
+  | none => (s, [], [])
+  | some (player, name, id, card) =>
+    let reveal := Event.revealed player id card.id
+    let filter := { CardFilter.any with nameIn := [name] }
+    if !(s.revealedObjectFace? id).any (cardFaceMatches filter) then (s, [reveal], []) else
+    let (banished, events) := banishManyObjs s ctrl false [id]
+    let viewed := ([ZoneKind.hand, .deck, .arsenal].flatMap fun zone => banished.zone (.player player zone))
+    let candidates := viewed.filter fun candidate =>
+      (banished.revealedObjectFace? candidate).any (cardFaceMatches filter)
+    let search : DeckSearchChoice := {
+      destination := .player player .banished, reveal := false, mayFail := true
+      shuffleDeckOwner := some player, viewedCards := some viewed
+      banishingPlayer := some ctrl, banishingSource := some (ctrl, src) }
+    let next := if candidates.isEmpty then [.chanceShuffle (.player player .deck)]
+      else [.chooseShuffleCards ctrl limit candidates [] false (some search)]
+    (banished, reveal :: events, next)
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -8454,28 +8483,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .revealDeckTop effect =>
     match effect with
     | .defendMatchingAndDiscard _ _ => (s, [], [])
-    | .banishNamedThenSearchAttacker limit =>
-      let player := (s.combat.bind CombatChain.activeLink?).map (·.attacker)
-      match player, chosenChainCardName s src with
-      | some player, some name =>
-        match revealedDeckTop s player with
-        | none => (s, [], [])
-        | some (id, card) =>
-          let reveal := Event.revealed player id card.id
-          let filter := { CardFilter.any with nameIn := [name] }
-          if !(s.revealedObjectFace? id).any (cardFaceMatches filter) then (s, [reveal], []) else
-          let (banished, events) := banishManyObjs s ctrl false [id]
-          let viewed := ([ZoneKind.hand, .deck, .arsenal].flatMap fun zone => banished.zone (.player player zone))
-          let candidates := viewed.filter fun candidate =>
-            (banished.revealedObjectFace? candidate).any (cardFaceMatches filter)
-          let search : DeckSearchChoice := {
-            destination := .player player .banished, reveal := false, mayFail := true
-            shuffleDeckOwner := some player, viewedCards := some viewed
-            banishingPlayer := some ctrl, banishingSource := some (ctrl, src) }
-          let next := if candidates.isEmpty then [.chanceShuffle (.player player .deck)]
-            else [.chooseShuffleCards ctrl limit candidates [] false (some search)]
-          (banished, reveal :: events, next)
-      | _, _ => (s, [], [])
+    | .banishNamedThenSearchAttacker limit => revealNamedThenSearchAttacker s ctrl src limit
     | .takeFirstMatchThenShuffle filter =>
       let selected := banishedPlayFromDeckCards s ctrl filter .revealThroughMatch
       let reveals := revealThroughDeckSelection s ctrl selected
@@ -10167,7 +10175,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let history := if first.isSome then attack :: s.attacksWithWagerWinThisTurn else s.attacksWithWagerWinThisTurn
       let events := Event.wagerWon winner attack :: first.toList.map (fun player => .attackWonFirstWager player attack)
       let chooser := match prize with
-        | .destroyOwnArsenal | .equipFromGraveyard => winner
+        | .tokens _ | .destroyOwnArsenal | .equipFromGraveyard => winner
         | _ => ctrl
       ({ s with attacksWithWagerWinThisTurn := history }, events,
         [.run chooser src false [] [wagerPrizeEffect s src ctrl winner other prize]])
@@ -12648,13 +12656,17 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | revealDeckTop effect =>
     cases effect with
     | defendMatchingAndDiscard _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | banishNamedThenSearchAttacker limit =>
-      unfold execPrim
+    | banishNamedThenSearchAttacker _ =>
+      unfold execPrim revealNamedThenSearchAttacker
       try dsimp only
-      split <;> try split <;> try split
-      all_goals first
-        | exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-        | exact banishManyObjs_inv ctrl false _ hwf hok
+      cases visible : namedAttackerTop? s src with
+      | none => simp only [visible]; exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some selection =>
+        obtain ⟨player, name, cardId, card⟩ := selection
+        simp only [visible]
+        split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · exact banishManyObjs_inv ctrl false [cardId] hwf hok
     | takeFirstMatchThenShuffle filter =>
       exact moveManyObjs_inv (.player ctrl .hand) .top false
         (banishedPlayFromDeckCards s ctrl filter .revealThroughMatch) hwf hok
@@ -14693,13 +14705,17 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | revealDeckTop effect =>
     cases effect with
     | defendMatchingAndDiscard _ _ => exact ⟨rfl, rfl, id⟩
-    | banishNamedThenSearchAttacker limit =>
-      unfold execPrim
+    | banishNamedThenSearchAttacker _ =>
+      unfold execPrim revealNamedThenSearchAttacker
       try dsimp only
-      split <;> try split <;> try split
-      all_goals first
-        | exact ⟨rfl, rfl, id⟩
-        | have h := banishManyObjs_ttr ctrl false _ s
+      cases visible : namedAttackerTop? s src with
+      | none => simp only [visible]; exact ⟨rfl, rfl, id⟩
+      | some selection =>
+        obtain ⟨player, name, cardId, card⟩ := selection
+        simp only [visible]
+        split
+        · exact ⟨rfl, rfl, id⟩
+        · have h := banishManyObjs_ttr ctrl false [cardId] s
           exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
     | takeFirstMatchThenShuffle filter =>
       have moved := moveManyObjs_ttr (.player ctrl .hand) .top false

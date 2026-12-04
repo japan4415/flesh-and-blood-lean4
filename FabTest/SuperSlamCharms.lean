@@ -100,13 +100,23 @@ private def grit : Option Bool := do
 private def defendingState (s : GameState) (historical : Bool) : Option (GameState × ObjId) := do
   let (s, attacking) ← placeOnChain s opponent attack
   let (s, defender) ← placeOnChain s payer smallAttack
-  let previous : ChainLink := { linkId := ⟨1⟩, attacker := opponent, defender := payer,
-    attack := some attacking, attackLki := captureLki s attacking opponent,
-    defending := [defender], defendedActionCount := 1 }
+  let previous : ChainLink := {
+    linkId := ⟨1⟩
+    attacker := opponent
+    defender := payer
+    attack := some attacking
+    attackLki := captureLki s attacking opponent
+    defending := [defender]
+    defendedActionCount := 1 }
   let (s, current) ← if historical then do
       let (s, later) ← placeOnChain s opponent attack
-      return (s, [{ previous with linkId := ⟨2⟩, attack := some later,
-        attackLki := captureLki s later opponent, defending := [], defendedActionCount := 0 }, previous])
+      let current := { previous with
+        linkId := ⟨2⟩
+        attack := some later
+        attackLki := captureLki s later opponent
+        defending := []
+        defendedActionCount := 0 }
+      pure (s, [current, previous])
     else some (s, [previous])
   return ({ s with combat := some { step := .reaction, links := current } }, defender)
 
@@ -182,10 +192,15 @@ private def charmThreat (isCheater big discount : Bool) : Option Bool := do
   let token := if isCheater then SUP_239 else TCC.TCC_107
   let (s, hero) ← placeCard board opponent .hero heroCard
   let (s, discard) ← placeInHand s opponent smallAttack
+  let (s, _) ← placeInHand s opponent attack
   let s := createTokens s opponent token.id 1
   let (s, attacker) ← placeOnChain s payer (if big then attack else smallAttack)
-  let link : ChainLink := { linkId := ⟨1⟩, attacker := payer, defender := opponent,
-    attack := some attacker, attackLki := captureLki s attacker payer }
+  let link : ChainLink := {
+    linkId := ⟨1⟩
+    attacker := payer
+    defender := opponent
+    attack := some attacker
+    attackLki := captureLki s attacker payer }
   let s := { s with combat := some { step := .reaction, links := [link] } }
   let offered ← play s card [act (.pickMode 7), act (.pickHeroTarget opponent)]
   let done ← if isCheater && !big then some offered else
@@ -206,8 +221,12 @@ private def charmThreat (isCheater big discount : Bool) : Option Bool := do
 private def booFirst : Option Bool := do
   let (s, _) ← placeCard board opponent .hero heroCard
   let (s, attacking) ← placeOnChain s payer SUP_067_R
-  let link : ChainLink := { linkId := ⟨1⟩, attacker := payer, defender := opponent,
-    attack := some attacking, attackLki := captureLki s attacking payer }
+  let link : ChainLink := {
+    linkId := ⟨1⟩
+    attacker := payer
+    defender := opponent
+    attack := some attacking
+    attackLki := captureLki s attacking payer }
   let s := { s with combat := some { step := .reaction, links := [link] } }
   let resolved ← play s SUP_068_Y [act (.pickMode 6), act (.pickHeroTarget opponent)]
   return activeAttackPower? s == some 4 && activeAttackPower? resolved == some 8 &&

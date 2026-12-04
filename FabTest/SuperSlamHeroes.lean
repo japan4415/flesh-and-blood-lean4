@@ -16,8 +16,14 @@ private def cards : List CardDef :=
 
 private def attack : CardDef :=
   { id := ⟨"Super Slam hero attack"⟩
-    front := { name := "Super Slam hero attack", types := [.action], subtypes := [.attack],
-      power := some 3, defense := some 3, color := some .red, cost := some { actionPoints := 1 } } }
+    front := {
+      name := "Super Slam hero attack"
+      types := [.action]
+      subtypes := [.attack]
+      power := some 3
+      defense := some 3
+      color := some .red
+      cost := some { actionPoints := 1 } } }
 
 private def hero : CardDef :=
   { id := ⟨"Super Slam other hero"⟩,
@@ -28,7 +34,8 @@ private def driver : CardDef :=
     front := { name := "Hyper Driver", types := [.action], subtypes := [.item] } }
 
 private def board : GameState :=
-  let s : GameState := { config := .ccDuel,
+  let s : GameState := {
+    config := .ccDuel
     cards := ⟨cards ++ [attack, hero, driver, WTR.WTR_115, SUP_239, SUP_241, TCC.TCC_105, TCC.TCC_107]⟩
     active := some payer, turn := 5, phase := .actionPhase, turnOrder := [payer, opponent],
     pending := [.priority payer 0] }
@@ -48,8 +55,13 @@ private def kayo (card : CardDef) : Option Bool := do
   let source ← (onStack.zone .stack).head?
   let buffed ← runActions onStack (act (.activateAbility kayo 0 (some source)) :: passBoth)
   let begun ← runActions buffed passBoth
-  let affected := { id := 1, source := kayo, controller := opponent, target := .obj kayo,
-    op := .loseAllAbilities, timestamp := ⟨0⟩ : ContinuousEffect }
+  let affected : ContinuousEffect := {
+    id := 1
+    source := kayo
+    controller := opponent
+    target := .obj kayo
+    op := .loseAllAbilities
+    timestamp := ⟨0⟩ }
   let (booed, _) ← runEffect begun opponent [.prim (.crowdRespond (.player (.seated payer)) .boo)]
   let done ← resolveSingleTrigger booed
   return s.weaponZoneCapacity payer == 1 &&

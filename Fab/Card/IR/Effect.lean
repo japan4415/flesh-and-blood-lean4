@@ -4046,13 +4046,17 @@ deriving DecidableEq, Repr
 
 /-- Additional cost paid once for every declared mode. -/
 inductive CountedModePayment where
+  /-- Destroy one controlled permanent matching the filter for each declared mode. -/
   | destroyPermanents (filter : CardFilter)
+  /-- Banish one card from soul for each declared mode. -/
   | banishSoul
 deriving DecidableEq, Repr
 
 /-- Constraints on a play that selects one mode per card committed to its additional cost. -/
 structure CountedModePlay where
+  /-- The cost paid for each mode. -/
   payment : CountedModePayment
+  /-- How many times the same mode may be selected. -/
   repeatLimit : Nat
 deriving DecidableEq, Repr
 

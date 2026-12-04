@@ -4404,8 +4404,6 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .grant (.firstActionNextTurn (.seated p)) mod dur
   | .unlessPayResources .defendingHero amount declined =>
     .unlessPayResources (.seated p) amount (declined.bindDefendingHero p)
-  | .mayPayResources .defendingHero amount paid =>
-    .mayPayResources (.seated p) amount (paid.bindDefendingHero p)
   | .prim (.permanentControl (.transfer previous next filter draw chosen)) =>
     let bind (player : PlayerRef) := if player == .defendingHero then PlayerRef.seated p else player
     .prim (.transferPermanent (bind previous) (bind next) filter draw chosen)
@@ -8570,7 +8568,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       target.filter (activationSubcardChoices s source).contains else none
     let shuffleSource := extra == [{ cost := .putSelfOnDeckBottom true }]
     let bottomSource := (extra == [{ cost := .putSelfOnDeckBottom }] || shuffleSource) &&
-      origin.isArena && obj.kind.isCard && (s.baseCardDefOf? source).any CardDef.isDeckCard
+      (origin.isArena || (origin == .player p .graveyard && !shuffleSource)) &&
+      obj.kind.isCard && (s.baseCardDefOf? source).any CardDef.isDeckCard
     let removeCounters := match extra with
       | [{ cost := .removeCounters kind n, optional := false, cond := none }] => some (kind, n)
       | _ => none
@@ -10869,28 +10868,6 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
                   layerMeta := layerMetaWithAttackTarget declared p layerId target
                   pending },
             (target.map (.targetedAttack layerId)).toList)
-      else
-        let color := (s.cardDefOf? layerId).bind fun card =>
-          card.front.playEffect.bind fun effect => effect.modes[idx]?.bind (·.addedPlayColor)
-        let colorEffects : List ContinuousEffect := color.toList.map fun added => {
-          id := s.nextTimestamp, source := layerId, controller := p
-          target := .playTrackedCard layerId, op := .addPlayColor added
-          duration := .thisTurn, timestamp := ⟨s.nextTimestamp⟩ }
-        let declared := { s with
-          activeEffects := s.activeEffects ++ colorEffects, nextTimestamp := s.nextTimestamp + colorEffects.length }
-        let info := declared.layerMeta.getD layerId.n { controller := p }
-        let cost := if color.isNone then cost else
-          ((declared.cardDefOf? layerId).map fun definition =>
-            let printed := modifiedCardPlayCost declared p definition
-              (banishedDiscount := info.banishedResourceDiscount) (replaceBaseResources := info.waivesBaseResources)
-              (fromBanished := info.fromBanished) (source := some layerId)
-            { printed with actionPoints := cost.actionPoints }).getD cost
-        let target := cardAttackTarget? declared p layerId (some idx)
-        some ({ declared with
-                  layerMeta := layerMetaWithAttackTarget declared p layerId target
-                  pending := attackRecipientFrames declared p layerId
-                    (cardPlayTargetFrame declared p layerId fromArsenal (some idx) cost) rest },
-              (target.map (.targetedAttack layerId)).toList)
     else
       none
   | .chooseMode p _ _ _ _ :: rest, .player q, .cancelPlay =>

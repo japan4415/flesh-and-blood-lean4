@@ -20,8 +20,13 @@ private def implementedCards : List CardDef :=
 
 private def attack : CardDef :=
   { id := ⟨"sup-tail-attack"⟩
-    front := { name := "Fixture attack", types := [.action], subtypes := [.attack], power := some 3,
-      defense := some 3, cost := some { actionPoints := 1 } } }
+    front := {
+      name := "Fixture attack"
+      types := [.action]
+      subtypes := [.attack]
+      power := some 3
+      defense := some 3
+      cost := some { actionPoints := 1 } } }
 
 private def aura : CardDef :=
   { id := ⟨"sup-tail-aura"⟩
@@ -34,7 +39,8 @@ private def bow : CardDef :=
   { id := ⟨"sup-tail-bow"⟩, front := { name := "Fixture bow", types := [.weapon], subtypes := [.bow] } }
 
 private def board : GameState :=
-  let s : GameState := { config := .ccDuel,
+  let s : GameState := {
+    config := .ccDuel
     cards := ⟨implementedCards ++ [attack, aura, hero, bow, SUP_259, SUP_241, DTD.DTD_232, TCC.TCC_107,
       DYN.DYN_243, SEA.SEA_086_R]⟩
     active := some payer, turn := 5, phase := .actionPhase, turnOrder := [payer, opponent],

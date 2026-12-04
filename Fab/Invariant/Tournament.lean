@@ -1380,7 +1380,7 @@ private theorem advanceArcaneDamage_ttr (s : GameState) (p : PlayerId)
     dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
   | chooseShatter _ _ => exact ⟨rfl, rfl, id⟩
-  | startStandard | readStandardStarter | standardGroup .. =>
+  | startStandard | readStandardStarter | standardGroup _ _ _ _ =>
     exact ⟨rfl, rfl, id⟩
   | readRewardStarter _ _ _ | rewardGroup _ _ _ | readRewardAmount _ _ _ => exact ⟨rfl, rfl, id⟩
   | finishRewardOrdering => exact finishOrOrderDamageRewards_ttr s p effects damage rest attack
