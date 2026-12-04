@@ -482,6 +482,8 @@ structure BoardSnapshot where
   dieResultsThisTurn : List (PlayerId × Nat) := []
   /-- Saved once-per-turn activated ability usages `(objId, abilityIdx)`. -/
   activatedThisTurn : List (ObjId × Nat) := []
+  /-- Players who have paid for an ability activation this turn. -/
+  paidAbilityActivationsThisTurn : List PlayerId := []
   /-- Players who completed the activation of a hero ability during this turn. -/
   heroAbilityActivatedThisTurn : List PlayerId := []
   /-- Extra bow activations already used, keyed by bow, grant, and original ability index. -/
@@ -722,6 +724,8 @@ structure GameState where
   dieResultsThisTurn : List (PlayerId × Nat) := []
   /-- Once-per-turn activated abilities already used this turn (CR 5.2). -/
   activatedThisTurn : List (ObjId × Nat) := []
+  /-- Players who have paid for an ability activation this turn. -/
+  paidAbilityActivationsThisTurn : List PlayerId := []
   /-- Players who completed the activation of a hero ability during this turn. -/
   heroAbilityActivatedThisTurn : List PlayerId := []
   /-- Extra bow activations already used, keyed by bow, grant, and original ability index. -/
@@ -1463,6 +1467,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     crowdResponsesThisTurn := s.crowdResponsesThisTurn
     dieResultsThisTurn := s.dieResultsThisTurn
     activatedThisTurn := s.activatedThisTurn
+    paidAbilityActivationsThisTurn := s.paidAbilityActivationsThisTurn
     heroAbilityActivatedThisTurn := s.heroAbilityActivatedThisTurn
     extraBowActivationsUsed := s.extraBowActivationsUsed
     weaponHitsThisTurn := s.weaponHitsThisTurn
@@ -1576,6 +1581,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     crowdResponsesThisTurn := snap.crowdResponsesThisTurn
     dieResultsThisTurn := snap.dieResultsThisTurn
     activatedThisTurn := snap.activatedThisTurn
+    paidAbilityActivationsThisTurn := snap.paidAbilityActivationsThisTurn
     heroAbilityActivatedThisTurn := snap.heroAbilityActivatedThisTurn
     extraBowActivationsUsed := snap.extraBowActivationsUsed
     weaponHitsThisTurn := snap.weaponHitsThisTurn

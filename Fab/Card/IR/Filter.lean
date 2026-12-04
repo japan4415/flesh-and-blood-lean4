@@ -778,6 +778,8 @@ inductive Condition where
   | defendedColorThisTurn (color : ColorStrip)
   /-- A paid card play had this functional type during the turn. -/
   | playedCardTypeThisTurn (kind : CardType)
+  /-- The controller has neither played a card nor activated an ability this turn. -/
+  | noCardPlayOrActivationThisTurn
   /-- The last action card played other than this object had this supertype. -/
   | previousActionCardSupertype (supertype : Supertype)
   /-- The current effect's source has this effective supertype. -/

@@ -780,3 +780,4 @@ import FabTest.ShadowrealmHorror
 import FabTest.MistcloakGully
 import FabTest.ShiftTheTideOfBattle
 import FabTest.SwarmingGloomveil
+import FabTest.AmuletOfIgnition
