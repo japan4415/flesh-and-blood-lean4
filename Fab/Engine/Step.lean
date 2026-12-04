@@ -209,10 +209,11 @@ def legalFrameActions (s : GameState) : List Action :=
     (effectPitchableCards s p rest).map fun id => ⟨.player p, .pitchCard id⟩
   | .chooseOptionalPlayCost p _ _ _ _ _ :: _ =>
     [⟨.player p, .pickMay true⟩, ⟨.player p, .pickMay false⟩, ⟨.player p, .cancelPlay⟩]
-  | .chooseVariableResources p _ _ _ _ limit optional :: _ =>
+  | .chooseVariableResources p _ _ _ _ limit optional allowed :: _ =>
     (if optional then [⟨.player p, .pickVariableResources none⟩] else []) ++
       (⟨.player p, .cancelPlay⟩ ::
-        (List.range (limit + 1)).map fun x => ⟨.player p, .pickVariableResources (some x)⟩)
+        ((List.range (limit + 1)).filter (fun x => allowed.all (·.contains x))).map fun x =>
+          ⟨.player p, .pickVariableResources (some x)⟩)
   | .choosePermanentCost p _ _ _ _ _ candidates _ :: _ =>
     (candidates.map fun id => ⟨.player p, .pickObjectTarget id⟩) ++ [⟨.player p, .cancelPlay⟩]
   | .chooseGraveyardCost p _ _ _ _ candidates :: _ =>

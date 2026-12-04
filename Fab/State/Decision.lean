@@ -643,9 +643,11 @@ inductive OptionalPlayCost where
 deriving DecidableEq, Repr
 
 /-- Check an X declaration. An optional cost can be declined without choosing a value. -/
-def validVariableResources (limit : Nat) (optional : Bool) : Option Nat → Bool
+def validVariableResources (limit : Nat) (optional : Bool) (amount : Option Nat)
+    (allowed : Option (List Nat) := none) : Bool :=
+  match amount with
   | none => optional
-  | some value => decide (value ≤ limit)
+  | some value => decide (value ≤ limit) && allowed.all (·.contains value)
 
 /-- The pending optional resource payment of a resolving effect. -/
 structure EffectResourcePayment where
@@ -745,6 +747,7 @@ inductive Frame where
   /-- Player decision: declare X for a variable resource cost (CR 5.1.3a). -/
   | chooseVariableResources (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
       (modeIdx : Option Nat) (cost : AssetCost) (limit : Nat) (optional : Bool := true)
+      (allowed : Option (List Nat) := none)
   /-- Player decision: declare an optional banish cost before paying assets (CR 5.1.3, 5.1.6). -/
   | chooseGraveyardCost (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
       (modeIdx : Option Nat) (cost : AssetCost) (candidates : List ObjId)

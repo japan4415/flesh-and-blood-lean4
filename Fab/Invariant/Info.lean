@@ -194,7 +194,7 @@ def view (p : PlayerId) (s : GameState) : PlayerView :=
         if p == q then frame else .chooseOpt q ⟨0⟩
       | .chooseReplacement q stage _ canDecline =>
         if p == q then frame else .chooseReplacement q stage [] canDecline
-      | .chooseVariableResources q layer arsenal mode cost _ false =>
+      | .chooseVariableResources q layer arsenal mode cost _ false _ =>
         if p == q then frame else .chooseVariableResources q layer arsenal mode cost 0 false
       | _ => frame)
     pendingTriggers := s.pendingTriggers
@@ -1287,7 +1287,8 @@ private theorem HiddenEquiv.cardPlayObjectChoices_eq {viewer : PlayerId} {s1 s2 
       h.destructionCandidates_eq, h.equipmentItemOrWeaponChoices_eq, h.characteristics_eq,
       h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq,
       hgraveyard p, hopposingGraves, h.faceUpArsenal p] <;> rfl
-  simp only [cardPlayObjectChoices, hsingle, hliving, h.livingTargetChoices_eq]
+  simp only [cardPlayObjectChoices, hsingle, hliving, h.livingTargetChoices_eq,
+    objectTargetResourceCost, h.characteristics_eq]
 
 private theorem HiddenEquiv.cardPlayCanTargetObjects_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (card : CardDef) :
@@ -2005,7 +2006,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
               by_cases h1 : canAnswerEffectPayment s1 payment true = true <;>
                 by_cases h2 : canAnswerEffectPayment s2 payment true = true <;> simp [h1, h2, hp']
           | choosePermanentCost _ _ _ _ _ _ _ _
-          | chooseGraveyardCost _ _ _ _ _ _ | chooseVariableResources _ _ _ _ _ _ _ => rfl
+          | chooseGraveyardCost _ _ _ _ _ _ | chooseVariableResources _ _ _ _ _ _ _ _ => rfl
           | chooseHandCardCost q _ _ _ cost =>
             dsimp only
             by_cases hqp : q = p

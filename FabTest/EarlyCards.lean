@@ -700,8 +700,8 @@ meta def sparkOfGeniusScenario (x : Nat) (boosted : Bool) : Option Bool := do
   let choose (value : Option Nat) : Action := ⟨.player p, .pickVariableResources value⟩
   let pick (id : Option ObjId) : Action := ⟨.player p, .pickShuffleCard id⟩
   let play ← earlySteps ready [⟨.player p, .playCard spark⟩]
-  let .chooseVariableResources _ _ _ _ _ 2 false :: _ := play.pending | none
-  let .chooseVariableResources _ _ _ _ _ 0 false :: _ := (view q play).pending | none
+  let .chooseVariableResources _ _ _ _ _ 2 false none :: _ := play.pending | none
+  let .chooseVariableResources _ _ _ _ _ 0 false none :: _ := (view q play).pending | none
   let paying ← earlySteps play [choose (some x)]
   let paid ← if x == 0 then some paying else earlySteps paying [⟨.player p, .pitchCard blue⟩]
   let search ← earlySteps paid earlyPass

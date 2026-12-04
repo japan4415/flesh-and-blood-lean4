@@ -2967,6 +2967,8 @@ structure EffectDef where
   invalidActivationTargetEffect : Option Effect := none
   /-- Reduce the resource cost if the selected public object matches this filter. -/
   resourceDiscountForObjectTarget : Option (CardFilter × Nat) := none
+  /-- Choose X before a public object target whose resource cost must equal the declared X. -/
+  requiresExactXObjectCost : Bool := false
   /-- Additional non-asset or optional costs declared at play time. -/
   extraCosts : List ExtraCostSpec := []
   /-- May put a hand card on top of the deck instead of paying this card's base resource cost (CR 5.4.4b). -/
