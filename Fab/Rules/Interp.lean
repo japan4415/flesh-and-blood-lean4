@@ -7003,6 +7003,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | [one] => [.run ctrl src false env [one]]
       | _ => [.chooseModal ctrl src false env options none]
     (s, [], frames)
+  | .attackHitReward .destroyHitAlly => (s, [], [])
   | .attackHitReward (.damageAnotherAlly hit) =>
     let damage := hit.toList.flatMap fun (player, previous, amount) =>
       (permanentDestructionChoices s player { subtypes := [.ally] }).filterMap fun id =>
