@@ -740,6 +740,12 @@ def pairedPublicTargetSpecs (targets : List TargetSpec) : Option (TargetSpec × 
     some (first, second)
   else none
 
+/-- A required public object followed by a required hero target. -/
+def publicObjectThenHero (targets : List TargetSpec) : Bool :=
+  match targets with
+  | [first, second] => isPublicCardTarget first.kind && second == { kind := .hero }
+  | _ => false
+
 /-- Options for the next public object target in a play declaration. -/
 def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
     (modeIdx : Option Nat) : Option (List ObjId) := do
@@ -754,7 +760,7 @@ def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
     return earlier.filter fun id => later.any (fun other => !second.distinctFromEarlier || other != id)
   let spec ← match targets with
     | [spec] => some spec
-    | [spec@{ kind := .anyEquipment, .. }, { kind := .hero, .. }] => some spec
+    | [spec, _] => if publicObjectThenHero targets then some spec else none
     | _ => none
   (publicCardTargetChoices s p spec).orElse fun _ => cardPlayLivingChoices s p card modeIdx
 
@@ -1885,7 +1891,7 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
           let followsAttack := targetsAttack || (targets.any (·.kind == .combatCard) &&
             matchesAttackOnChainOrQueue s target .attackAction)
           let bound := bindCombatCardTarget selected followsAttack effect
-          if targets == [{ kind := .anyEquipment }, { kind := .hero }] then
+          if publicObjectThenHero targets then
             (info.heroTarget.bind (fun hero => bound.bindHeroTarget hero 1)).getD bound
           else if targets.any (·.kind == .stackCard) then
             let owner := (selected.bind s.obj?).map (·.owner)
@@ -7676,7 +7682,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           else cost
         | none => cost
       let pair := pairedLivingTargetSpecs targets
-      let next := if targets == [{ kind := .anyEquipment }, { kind := .hero }] then
+      let next := if publicObjectThenHero targets then
           Frame.choosePlayHero p layerId fromArsenal modeIdx payment
         else if let some (_, second) := pair.filter (fun _ => info.playLivingTargets.isEmpty) then
           let later := (livingTargetChoices s p second).filter (fun other => !second.distinctFromEarlier || other != id)

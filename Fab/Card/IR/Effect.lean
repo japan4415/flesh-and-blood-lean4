@@ -2809,6 +2809,8 @@ where
     if index == slot then some (.revealHandSubset (.seated hero) count allOffTurn followUp) else none
   | .shieldDamageFromChosenSource (.ownerOfSlot index) amount life selected =>
     if index == slot then some (.shieldDamageFromChosenSource (.seated hero) amount life selected) else none
+  | .preventNextDamage (.ownerOfSlot index) amount duration kind firstToken maximum =>
+    if index == slot then some (.preventNextDamage (.seated hero) amount duration kind firstToken maximum) else none
   | .shuffleHandThenDrawFewer (.ownerOfSlot index) reduction =>
     if index == slot then some (.shuffleHandThenDrawFewer (.seated hero) reduction) else none
   | .choosePermanentCounterRemoval (.ownerOfSlot index) kind filter maximum optional count equippedOnly reward =>

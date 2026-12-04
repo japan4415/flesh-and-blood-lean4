@@ -244,6 +244,19 @@ def PEN_329_B : CardDef :=
         { targets := [yellow], body := banish 0 },
         { targets := [instant, yellow], body := .seqL [banish 0, banish 1] }] }) with status := .full }
 
+/-- Shatter Sorcery can destroy a Sigil, shield a hero from arcane damage, or do both. -/
+def PEN_330_B : CardDef :=
+  let sigil : TargetSpec := { kind := .anyPermanent, filter := { subtypes := [.aura], nameContains := some "Sigil" } }
+  let hero : TargetSpec := { kind := .hero }
+  let destroySigil := Effect.prim (.destroy (.slot 0))
+  let shield (slot : Nat) := Effect.ifThen (.heroInGame (.ownerOfSlot slot))
+    (.prim (.preventNextDamage (.ownerOfSlot slot) (.const 1) .thisTurn (some .arcane))) .nop
+  { WTR.draftCard PEN_330_B_meta [] (some {
+      modes := [
+        { targets := [sigil], body := destroySigil },
+        { targets := [hero], body := shield 0 },
+        { targets := [sigil, hero], body := .seqL [destroySigil, shield 1] }] }) with status := .full }
+
 /-- Make Seismic Surge on entry and boost the next Guardian attack action at the next turn start. -/
 def ritesOfEarthlore (base : CardDef) (power : Int) : CardDef :=
   WTR.draftCard base [
@@ -1722,7 +1735,7 @@ def penCards : List CardDef :=
   PEN_243_R, PEN_244_Y, PEN_245_B,
     PEN_026_R, PEN_027_Y, PEN_028_B, PEN_246_R, PEN_248_B,
     PEN_272_B, PEN_274_B,
-    PEN_322_B, PEN_323_B, PEN_324_R, PEN_325_R, PEN_326_R, PEN_328_B, PEN_329_B,
+    PEN_322_B, PEN_323_B, PEN_324_R, PEN_325_R, PEN_326_R, PEN_328_B, PEN_329_B, PEN_330_B,
     PEN_254_R, PEN_159_R, PEN_160_Y, PEN_161_B,
     PEN_331_R, PEN_332_Y, PEN_333_B,
     PEN_005, PEN_016, PEN_075_R, PEN_076_Y, PEN_077_B, PEN_093, PEN_110,
