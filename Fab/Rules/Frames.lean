@@ -4986,20 +4986,21 @@ def combatAfterPayment (s : GameState) (p : PlayerId) (isAttackReaction : Bool)
       else paid
 
 /-- Record cards played while an attack is queued or on the current chain link. -/
-def recordChainLinkCardSupertypes (s : GameState) (p : PlayerId) (tags : List Supertype) : GameState :=
-  if tags.isEmpty then s else
+def recordChainLinkCardSupertypes (s : GameState) (p : PlayerId) (tags : List Supertype)
+    (recordCard : Bool) : GameState :=
+  let recordCard := recordCard && !tags.isEmpty
   let add := fun earlier => tags.foldl (fun seen tag => insertUnique (p, tag) seen) earlier
-  match (s.zone .stack).find? (isAttackLayer s) with
-  | some attack =>
-    match s.layerMeta.get? attack.n with
-    | none => s
-    | some info =>
+  let attack := if recordCard then (s.zone .stack).find? (isAttackLayer s) else none
+  let updatedLayer := attack.bind fun id =>
+    (s.layerMeta.get? id.n).map fun info =>
       let updated := { info with attackLayerCardSupertypes := add info.attackLayerCardSupertypes }
-      { s with layerMeta := s.layerMeta.insert attack.n updated }
-  | none =>
-    let combat := s.combat.map fun chain => chain.updateActiveLink fun link =>
-      { link with playedCardSupertypes := add link.playedCardSupertypes }
-    { s with combat }
+      s.layerMeta.insert id.n updated
+  { s with
+    layerMeta := updatedLayer.getD s.layerMeta
+    combat := if recordCard && attack.isNone then
+        s.combat.map fun chain => chain.updateActiveLink fun link =>
+          { link with playedCardSupertypes := add link.playedCardSupertypes }
+      else s.combat }
 
 /-- Bind prepared supertypes and base power to the exact layer that consumes them (CR 5.1.10). -/
 def bindNextPlayedCardCharacteristics (s : GameState) (p : PlayerId) (layer : ObjId) :
@@ -5049,7 +5050,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     | _ => none
   let isAction := proxySource.isSome || card.any (fun c => c.front.hasType .action)
   let isAttack := proxySource.isSome || card.any (fun c => c.front.hasSubtype .attack)
-  let s := if isCard && !isAttack then recordChainLinkCardSupertypes s p tags else s
+  let s := recordChainLinkCardSupertypes s p tags (isCard && !isAttack)
   let hasBoostGoAgain := boostPaid.getD false && layerCanGainGoAgain s layerId p
   let nonAttack := card.any (fun c => c.front.hasType .action && !c.front.hasSubtype .attack)
   let actionTags := (proxySource.bind s.characteristics).map (·.supertypes) |>.getD tags
