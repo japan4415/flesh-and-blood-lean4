@@ -323,7 +323,13 @@ def weaponAttackHasGoAgain (s : GameState) (link : ChainLink) : Bool :=
     let attack ← link.attack.bind s.obj?
     let .attackProxy source _ := attack.kind | none
     let chars ← s.characteristics source
-    return (weaponStaticModifiers s source chars).contains (.grantKeyword .goAgain)
+    let auraGoAgain := chars.subtypes.contains .aura &&
+      (s.obj? source).any (fun aura => !aura.faceDown && aura.plusPowerCounters > 0) &&
+      (s.zone (.player link.attacker .weapon)).any fun weapon =>
+        (s.characteristics weapon).any fun provider =>
+          provider.controller == link.attacker &&
+          (weaponStaticModifiers s weapon provider).contains .auraAttacksWithPowerCountersGoAgain
+    return (weaponStaticModifiers s source chars).contains (.grantKeyword .goAgain) || auraGoAgain
   hasGoAgain.getD false || (sourceWeaponAttackModifiers s link).contains (.grantKeyword .goAgain)
 
 /-- Check Go Again granted by an attack card's live conditions other than power comparisons. -/

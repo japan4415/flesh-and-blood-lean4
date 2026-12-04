@@ -1790,6 +1790,21 @@ def controlledAttackDefenderEffects (s : GameState) (arena : List ObjId) (id : O
             | _ => none
         | _, _ => []
 
+/-- Compute an aura's Ward before applying the Ward-based weapon grant. -/
+def auraWardValue? (s : GameState) (object : Object) (face : CardFace) (id : ObjId) : Option Nat :=
+  let wardEffects := (((activationArenaZones s).flatMap s.zone).flatMap
+    (s.arenaCombatSourceEffects false false ·)).filter fun effect =>
+      match effect.op with
+      | .grantKeyword (.ward _) => true
+      | _ => false
+  let nextId := s.activeEffects.foldl (fun n effect => max n (effect.id + 1)) 0
+  let numbered := wardEffects.zipIdx.map fun (effect, i) => { effect with id := nextId + i }
+  let chars := evalCharacteristics (s.activeEffects ++ numbered) object face id
+  chars.keywords.foldl (fun highest keyword =>
+    match keyword with
+    | .ward amount => some (max amount (highest.getD 0))
+    | _ => highest) none
+
 /-- Read the active printed weapon grant for an aura, using characteristics before this grant. -/
 def auraWeaponGrant? (s : GameState) (id : ObjId) : Option (ObjId × Int × Nat × Bool) := do
   let object ← s.obj? id
@@ -1805,13 +1820,17 @@ def auraWeaponGrant? (s : GameState) (id : ObjId) : Option (ObjId × Int × Nat 
   let providers := (allPlayers s.playerCount).flatMap (fun owner => s.zone (.player owner .weapon))
   providers.findSome? fun provider => do
     let gear ← s.obj? provider
-    let face ← s.copiableObjectFace? provider
-    let chars := evalCharacteristics s.activeEffects gear face provider
+    let gearFace ← s.copiableObjectFace? provider
+    let chars := evalCharacteristics s.activeEffects gear gearFace provider
     if gear.faceDown || chars.abilitiesLost || chars.controller != live.controller then none else
-    face.abilities.findSome? fun
+    gearFace.abilities.findSome? fun
       | .static_ none (.allMatching .controller filter) (.aurasAsWeapons power cost goAgain always) =>
         if (always || ownActionPhase) && cardFaceMatches filter aura then some (provider, power, cost, goAgain)
         else none
+      | .static_ none .self_ (.wardAurasAsWeapons cost) => do
+        if s.active != some live.controller then none else
+        let ward ← s.auraWardValue? object face id
+        some (provider, Int.ofNat ward, cost, false)
       | _ => none
 
 /-- The aura's live weapon type and base power occupy their usual characteristic layers. -/

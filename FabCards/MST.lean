@@ -1116,9 +1116,16 @@ def MST_025 : CardDef := { enigma MST_025_meta with status := .full }
 /-- Enigma. -/
 def MST_026 : CardDef := { enigma MST_026_meta with status := .full }
 
+/-- Cosmo turns Ward auras into weapons and gives counter-bearing aura attacks Go Again. -/
+def MST_130 : CardDef :=
+  { WTR.draftCard MST_130_meta [
+      .static_ none .self_ (.wardAurasAsWeapons 1),
+      .static_ none .self_ .auraAttacksWithPowerCountersGoAgain ]
+    with status := .full }
+
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
-  MST_025, MST_026, MST_027, MST_051_R, MST_077_B, MST_079_B, MST_190, MST_155_R, MST_156_Y, MST_157_B,
+  MST_025, MST_026, MST_027, MST_051_R, MST_130, MST_077_B, MST_079_B, MST_190, MST_155_R, MST_156_Y, MST_157_B,
   MST_048, MST_066, MST_075_B, MST_160, MST_163_B, MST_191_B,
   MST_104_B, MST_109_R, MST_110_Y, MST_111_B, MST_115_R, MST_116_Y, MST_117_B,
   MST_005, MST_028, MST_029, MST_049, MST_068,

@@ -757,6 +757,32 @@ private theorem faceUpArsenalEffects (s : GameState) (defending participating : 
           | some _ => simp [hdown]
         simp [invisible, empty, ih]
 
+private theorem HiddenEquiv.arenaCombatSourceEffects_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : @GameState.arenaCombatSourceEffects s1 = @GameState.arenaCombatSourceEffects s2 := by
+  funext defending participating source inArsenal
+  have hobj : s1.obj? source = s2.obj? source := by simp [GameState.obj?, h.objects]
+  unfold GameState.arenaCombatSourceEffects
+  have hcount : s1.pitchedMatchingCountThisTurn = s2.pitchedMatchingCountThisTurn := by
+    funext player filter
+    simp only [GameState.pitchedMatchingCountThisTurn, h.pitchedCardFacesThisTurn]
+  rw [hobj, (h.cardDef_face source).1, h.activeEffects, h.combat, h.visibleZones .combatChain rfl, hcount,
+    h.active, h.tokensLeftArenaThisTurn, h.clashesWonThisTurn]
+  have hops : s1.opposingHeroCount = s2.opposingHeroCount := by
+    funext player
+    simp only [GameState.opposingHeroCount, GameState.lifeOf, h.turnOrder, h.heroLife] <;> rfl
+  rw [hops]
+  have hcontrolled : s1.controlledArenaFaces = s2.controlledArenaFaces := by
+    funext player type
+    have hobjects : s1.obj? = s2.obj? := funext (fun id => by simp only [GameState.obj?, h.objects])
+    simp only [GameState.controlledArenaFaces, h.arenaContents_eq, hobjects,
+      h.copiableObjectFace_eq, h.activeEffects]
+  rw [hcontrolled]
+
+private theorem HiddenEquiv.auraWardValue_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.auraWardValue? = s2.auraWardValue? := by
+  funext object face id
+  simp only [GameState.auraWardValue?, h.arenaContents_eq, h.arenaCombatSourceEffects_eq, h.activeEffects]
+
 private theorem HiddenEquiv.auraWeaponGrant_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.auraWeaponGrant? = s2.auraWeaponGrant? := by
   funext id
@@ -764,7 +790,8 @@ private theorem HiddenEquiv.auraWeaponGrant_eq {p : PlayerId} {s1 s2 : GameState
   have hweapons (owner : PlayerId) : s1.zone (.player owner .weapon) = s2.zone (.player owner .weapon) :=
     h.visibleZones _ rfl
   simp only [GameState.auraWeaponGrant?, hobj, h.copiableObjectFace_eq, h.propertyStaticFace_eq,
-    h.withOwnedHeroClasses_eq, h.phase, h.active, h.playerCount, h.activeEffects, h.arenaContents_eq, hweapons]
+    h.withOwnedHeroClasses_eq, h.phase, h.active, h.playerCount, h.activeEffects, h.arenaContents_eq,
+    h.auraWardValue_eq, hweapons]
 
 private theorem HiddenEquiv.equippedCardIds_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (player : PlayerId) :
@@ -803,25 +830,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     (h : HiddenEquiv p s1 s2) (id : ObjId) :
     s1.characteristics id = s2.characteristics id := by
   have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
-  have hsource : @GameState.arenaCombatSourceEffects s1 = @GameState.arenaCombatSourceEffects s2 := by
-    funext defending participating source inArsenal
-    have hobj : s1.obj? source = s2.obj? source := by simp [GameState.obj?, h.objects]
-    unfold GameState.arenaCombatSourceEffects
-    have hcount : s1.pitchedMatchingCountThisTurn = s2.pitchedMatchingCountThisTurn := by
-      funext player filter
-      simp only [GameState.pitchedMatchingCountThisTurn, h.pitchedCardFacesThisTurn]
-    rw [hobj, (h.cardDef_face source).1, h.activeEffects, h.combat, h.visibleZones .combatChain rfl, hcount,
-      h.active, h.tokensLeftArenaThisTurn, h.clashesWonThisTurn]
-    have hops : s1.opposingHeroCount = s2.opposingHeroCount := by
-      funext player
-      simp only [GameState.opposingHeroCount, GameState.lifeOf, h.turnOrder, h.heroLife] <;> rfl
-    rw [hops]
-    have hcontrolled : s1.controlledArenaFaces = s2.controlledArenaFaces := by
-      funext player type
-      have hobjects : s1.obj? = s2.obj? := funext (fun id => by simp only [GameState.obj?, h.objects])
-      simp only [GameState.controlledArenaFaces, h.arenaContents_eq, hobjects,
-        h.copiableObjectFace_eq, h.activeEffects]
-    rw [hcontrolled]
+  have hsource := h.arenaCombatSourceEffects_eq
   have hpower : s1.defendingAgainstPowerEffects id = s2.defendingAgainstPowerEffects id := by
     have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun source => (h.cardDef_face source).2)

@@ -761,3 +761,4 @@ import FabTest.MistveilAttackDefense
 import FabTest.LevelsOfEnlightenment
 import FabTest.MeridianPathway
 import FabTest.EnigmaHeroes
+import FabTest.Cosmo
