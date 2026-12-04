@@ -102,6 +102,8 @@ inductive InstantTiming where
   | afterArcaneDamage
   /-- The announcing player has dealt positive arcane damage to an opposing hero this turn. -/
   | afterArcaneDamageToOpponent
+  /-- The announcing player received this crowd response earlier this turn. -/
+  | afterCrowdResponse (response : CrowdResponse)
   /-- The announcing player has completed a Fusion this turn. -/
   | afterFusion
   /-- A card has entered the announcing player's soul this turn. -/

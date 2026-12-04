@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **69 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **49 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -60,7 +60,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
 | `SMP_021` | SMP021 | Crushing Impact | `partial` |
-| `SMP_032` | SMP032 | Tremor of Anticipation | `todo` |
+| `SMP_032` | SMP032 | Tremor of Anticipation | `partial` |
 | `MPG_026_R` | MPG026 | Blinding of the Old Ones | `todo` |
 | `MPG_029_Y` | MPG029 | Annexation of All Things Known | `todo` |
 | `MPG_127_B` | MPG127 | Captain of the Guard | `todo` |
@@ -69,43 +69,23 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `SUP_063` | SUP063 | Kayo, Underhanded Cheat | `todo` |
-| `SUP_064` | SUP064 | Kayo, Strong-arm | `todo` |
-| `SUP_071` | SUP071 | Lyath Goldmane, Vile Savant | `todo` |
-| `SUP_072` | SUP072 | Lyath Goldmane | `todo` |
-| `SUP_259` | SUP259 | Bait | `todo` |
-| `SUP_007_Y` | SUP007 | Numbskull Charm | `todo` |
-| `SUP_012_R` | SUP012 | Cries of Encore | `todo` |
-| `SUP_013_Y` | SUP013 | Thespian Charm | `todo` |
-| `SUP_021_R` | SUP021 | A Good Clean Fight | `todo` |
-| `SUP_026_Y` | SUP026 | Never Give Up | `todo` |
-| `SUP_034_R` | SUP034 | Shining Courage | `todo` |
-| `SUP_056_Y` | SUP056 | Heroic Grit | `todo` |
-| `SUP_066_B` | SUP066 | Outside Interference | `todo` |
-| `SUP_068_Y` | SUP068 | Cheater's Charm | `todo` |
-| `SUP_076_Y` | SUP076 | Liar's Charm | `todo` |
-| `SUP_077_Y` | SUP077 | Truth or Trickery | `todo` |
-| `SUP_081_R` | SUP081 | Bully Tactics | `todo` |
-| `SUP_083_Y` | SUP083 | Battered, Beaten, and Broken | `todo` |
-| `SUP_087_B` | SUP087 | The Old Switcheroo | `todo` |
-| `SUP_093_B` | SUP093 | Overturn the Results | `todo` |
-| `SUP_094_Y` | SUP094 | Cheap Shot | `todo` |
-| `SUP_133_Y` | SUP133 | Smash with Big Rock | `todo` |
-| `SUP_134_Y` | SUP134 | Song of Sinew | `todo` |
-| `SUP_215_R` | SUP215 | Cutting Retort | `todo` |
-| `SUP_216_B` | SUP216 | Overcrowded | `todo` |
-| `SUP_217_Y` | SUP217 | Kick the Hornet's Nest | `todo` |
-| `SUP_245_B` | SUP245 | Hunter or Hunted? | `todo` |
-| `SUP_251_B` | SUP251 | Beat of the Ironsong | `todo` |
-| `SUP_255_B` | SUP255 | Hit the Gas | `todo` |
-| `SUP_257_R` | SUP257 | Mage Hunter Arrow | `todo` |
-| `SUP_258_R` | SUP258 | Take the Bait | `todo` |
-| `SUP_263_Y` | SUP263 | Channel the Tranquil Domain | `todo` |
-| `SUP_264_R` | SUP264 | Light Up the Leaves | `todo` |
-| `SUP_266_Y` | SUP266 | Battlefield Beacon | `todo` |
-| `SUP_267_Y` | SUP267 | Gallow, End of the Line | `todo` |
-| `SUP_268_B` | SUP268 | Catch of the Day | `todo` |
-| `SUP_269_R` | SUP269 | Painful Passage | `todo` |
+| `SUP_063` | SUP063 | Kayo, Underhanded Cheat | `partial` |
+| `SUP_064` | SUP064 | Kayo, Strong-arm | `partial` |
+| `SUP_071` | SUP071 | Lyath Goldmane, Vile Savant | `partial` |
+| `SUP_072` | SUP072 | Lyath Goldmane | `partial` |
+| `SUP_259` | SUP259 | Bait | `partial` |
+| `SUP_217_Y` | SUP217 | Kick the Hornet's Nest | `partial` |
+| `SUP_245_B` | SUP245 | Hunter or Hunted? | `partial` |
+| `SUP_251_B` | SUP251 | Beat of the Ironsong | `partial` |
+| `SUP_255_B` | SUP255 | Hit the Gas | `partial` |
+| `SUP_257_R` | SUP257 | Mage Hunter Arrow | `partial` |
+| `SUP_258_R` | SUP258 | Take the Bait | `partial` |
+| `SUP_263_Y` | SUP263 | Channel the Tranquil Domain | `partial` |
+| `SUP_264_R` | SUP264 | Light Up the Leaves | `partial` |
+| `SUP_266_Y` | SUP266 | Battlefield Beacon | `partial` |
+| `SUP_267_Y` | SUP267 | Gallow, End of the Line | `partial` |
+| `SUP_268_B` | SUP268 | Catch of the Day | `partial` |
+| `SUP_269_R` | SUP269 | Painful Passage | `partial` |
 
 ## PEN
 

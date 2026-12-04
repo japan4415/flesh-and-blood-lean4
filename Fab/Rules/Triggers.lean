@@ -120,6 +120,8 @@ def PendingTrigger.declaredEffect (t : PendingTrigger) (hero : Option PlayerId)
     .prim (.freezeObject (.declared id) true)
   | .prim (.banishedCardEffect (.untilAuraLeaves (.slot 0) maximumCost)), target, _ =>
     (target.map (fun id => Effect.prim (.banishedCardEffect (.untilAuraLeaves (.declared id) maximumCost)))).getD .nop
+  | .prim (.moveCard (.slot 0) .deck .bottom false), target, _ =>
+    (target.map (fun id => Effect.prim (.moveCard (.declared id) .deck .bottom false))).getD .nop
   | .decompose (.prim (.moveCard (.slot 0) .deck .bottom false)), target, _ =>
     .decompose ((target.map fun id => Effect.prim (.moveCard (.declared id) .deck .bottom false)).getD .nop)
   | .may (.prim (.moveCard (.slot 0) .hand .top false)) .nop, some id, _ =>
@@ -155,6 +157,8 @@ inductive DelayedTriggerWatch where
   | combatClose
   /-- Trigger once when this exact active chain link becomes resolved (CR 7.6.2). -/
   | combatLinkResolves (link : LinkId)
+  /-- Trigger when a link attacking with this exact source resolves. -/
+  | sourceAttackLinkResolves
   /-- Repeats when the controller resolves Go Again in the registration turn. -/
   | goAgainThisTurn (turn : Nat) (livingTarget : TargetSpec)
   /-- The selected opponent's end phase and their attacks against the arena source's controller. -/

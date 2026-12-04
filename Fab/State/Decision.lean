@@ -513,7 +513,7 @@ structure DeckSearchChoice where
   /-- Controller and source of a draw triggered by this selection. -/
   drawSource : Option (PlayerId × ObjId) := none
   /-- Controller and parameters of a shield that still needs its damage source. -/
-  sourceShield : Option (ObjId × PlayerId × Nat × Bool) := none
+  sourceShield : Option (ObjId × PlayerId × Nat × Bool × Option DamageKind) := none
   /-- Complete a public reveal after the specified number of hand cards is chosen. -/
   revealHandChoice : Option HandRevealSelection := none
   /-- Cards satisfying each requirement of a reveal, where one card can cover multiple groups. -/

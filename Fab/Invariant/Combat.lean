@@ -288,6 +288,8 @@ private theorem ruleMoveParameters_queueBookkeeping (s : GameState) (combat : Op
        have endPhase : queued.ownedEndPhaseKeywordLosses = base.ownedEndPhaseKeywordLosses := rfl
        have goAgain : queued.ownedCardGoAgainDenied = base.ownedCardGoAgainDenied := rfl
        have actionPhase : queued.hasActionPhaseEffect = base.hasActionPhaseEffect := rfl
+       have defenseRestrictions : queued.defendingDefenseRestrictions = base.defendingDefenseRestrictions := rfl
+       have suppressed : queued.suppressesOwnedNonEquipmentAbilities = base.suppressesOwnedNonEquipmentAbilities := rfl
        have noActionGoAgain : queued.nonAttackActionGoAgainDenied = base.nonAttackActionGoAgainDenied := rfl
        have arena : activationArenaZones queued = activationArenaZones base := rfl
        have zones : queued.zone = base.zone := rfl
@@ -301,7 +303,7 @@ private theorem ruleMoveParameters_queueBookkeeping (s : GameState) (combat : Op
        simp only [hobj, declared, copied, talents, modular, baseProperties, staticFace, keywords, classes,
          owned, damageSource, attacking, defending, arenaEffects, boundPower, basePower, materials,
          conditional, supertypes, names, equipment, endPhase, goAgain, actionPhase,
-         noActionGoAgain, arena, zones, effects, turn, phase, active, config, activeLink])
+         defenseRestrictions, suppressed, noActionGoAgain, arena, zones, effects, turn, phase, active, config, activeLink])
   have hactive : queued.combat.any (fun chain => chain.links.any (·.attack == some id)) =
       base.combat.any (fun chain => chain.links.any (·.attack == some id)) := by
     cases combat <;> rfl

@@ -31,6 +31,12 @@ private theorem withDeclaredPlayColors_preserves_subtypes (s : GameState) (id : 
     rw [List.foldl_cons, unchanged]
     split <;> (try split) <;> rfl
 
+private theorem withOwnedAbilitySuppression_preserves_subtypes
+    (s : GameState) (id : ObjId) (face : CardFace) :
+    (s.withOwnedAbilitySuppression id face).subtypes = face.subtypes := by
+  unfold GameState.withOwnedAbilitySuppression
+  split <;> rfl
+
 /-- **Transcend back-face preservation** (CR 8.3.37): when the card's back face persists outside
 the arena, transcending it creates the resulting card `id'` back-face up in its owner's hand. -/
 theorem transcendCard_yields_back_face {s s' : GameState} {id id' : ObjId} {es : List Event}
@@ -94,7 +100,8 @@ theorem transcendCard_yields_back_face {s s' : GameState} {id id' : ObjId} {es :
               simp only [GameState.cardDefOf?, hoF, ho, hdecl, hd, Option.bind_eq_bind, Option.bind_some,
                 Option.bind_none, Option.pure_def, Option.any_some, Option.any_none,
                 GameState.withOwnedHeroClasses, GameState.withPublicFaceUpTalents,
-                withDeclaredPlayColors_preserves_subtypes, hbase, hmodular]
+                withDeclaredPlayColors_preserves_subtypes, withOwnedAbilitySuppression_preserves_subtypes,
+                hbase, hmodular]
           have hnot : (sF.cardDefOf? id).any
               (fun card => card.front.hasSubtype .invocation || card.front.hasSubtype .construct) = false := by
             exact (sameFront (fun subtypes => subtypes.contains .invocation || subtypes.contains .construct)).trans
@@ -105,7 +112,8 @@ theorem transcendCard_yields_back_face {s s' : GameState} {id id' : ObjId} {es :
               simp only [GameState.cardDefOf?, hoF, ho, hdecl, hd, Option.bind_eq_bind, Option.bind_some,
                 Option.bind_none, Option.pure_def, Option.any_some, Option.any_none, Option.isSome_map,
                 GameState.withOwnedHeroClasses, GameState.withPublicFaceUpTalents, CardFace.hasSubtype,
-                withDeclaredPlayColors_preserves_subtypes, hbase, hmodular]
+                withDeclaredPlayColors_preserves_subtypes, withOwnedAbilitySuppression_preserves_subtypes,
+                hbase, hmodular]
           cases hm : moveObj sF id (.player o.owner .hand) .top false with
           | none => rw [hm] at h; cases h
           | some res =>

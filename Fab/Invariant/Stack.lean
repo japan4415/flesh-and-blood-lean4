@@ -131,6 +131,10 @@ private theorem characteristics_after_setPool (s : GameState) (p : PlayerId) (po
     have same_isAttackDamageSource : (s.setPool p pool).isAttackDamageSource = s.isAttackDamageSource := rfl
     have same_isSourceAttacking : (s.setPool p pool).isSourceAttacking = s.isSourceAttacking := rfl
     have same_isSourceDefending : (s.setPool p pool).isSourceDefending = s.isSourceDefending := rfl
+    have same_defendingDefenseRestrictions :
+        (s.setPool p pool).defendingDefenseRestrictions = s.defendingDefenseRestrictions := rfl
+    have same_suppressesOwnedNonEquipmentAbilities :
+        (s.setPool p pool).suppressesOwnedNonEquipmentAbilities = s.suppressesOwnedNonEquipmentAbilities := rfl
     have same_nonAttackActionGoAgainDenied :
         (s.setPool p pool).nonAttackActionGoAgainDenied = s.nonAttackActionGoAgainDenied := rfl
     have same_arenaCombatEffects : (s.setPool p pool).arenaCombatEffects = s.arenaCombatEffects := rfl
@@ -151,6 +155,10 @@ private theorem characteristics_after_setPool (s : GameState) (p : PlayerId) (po
     have same_combat : (s.setPool p pool).combat = s.combat := rfl
     have same_active : (s.setPool p pool).active = s.active := rfl
     have same_config : (s.setPool p pool).config = s.config := rfl
+    have same_defendingDefenseRestrictions :
+        (s.setPool p pool).defendingDefenseRestrictions = s.defendingDefenseRestrictions := rfl
+    have same_suppressesOwnedNonEquipmentAbilities :
+        (s.setPool p pool).suppressesOwnedNonEquipmentAbilities = s.suppressesOwnedNonEquipmentAbilities := rfl
     have same_nonAttackActionGoAgainDenied :
         (s.setPool p pool).nonAttackActionGoAgainDenied = s.nonAttackActionGoAgainDenied := rfl
     have same_arena : activationArenaZones (s.setPool p pool) = activationArenaZones s := rfl
@@ -165,7 +173,7 @@ private theorem characteristics_after_setPool (s : GameState) (p : PlayerId) (po
       same_ownedEndPhaseKeywordLosses, same_ownedCardGoAgainDenied, same_hasActionPhaseEffect,
       same_zone, same_activeEffects, same_phase,
       same_turn, same_combat, same_active,
-      same_config, same_arena, same_nonAttackActionGoAgainDenied]
+      same_config, same_defendingDefenseRestrictions, same_suppressesOwnedNonEquipmentAbilities, same_arena, same_nonAttackActionGoAgainDenied]
   have hcombat : (s.setPool p pool).combat = s.combat := rfl
   have hdenied : (s.setPool p pool).attackKeywordDenied = s.attackKeywordDenied := rfl
   unfold GameState.characteristics
@@ -532,6 +540,7 @@ theorem cancelPlay_restores_exact {s0 s : GameState} {p : PlayerId} {layerId : O
     (hrb : s.playRollback = some s0.snapshot)
     (h0rb : s0.playRollback = none)
     (hcfg : s.config = s0.config) (hcards : s.cards = s0.cards)
+    (hstarting : s.startingWeaponZones = s0.startingWeaponZones)
     (hturn : s.turn = s0.turn) (hact : s.active = s0.active)
     (hord : s.turnOrder = s0.turnOrder) (hph : s.phase = s0.phase)
     (hres : s.result = s0.result) (htourn : s.tournament = s0.tournament) :
@@ -541,7 +550,7 @@ theorem cancelPlay_restores_exact {s0 s : GameState} {p : PlayerId} {layerId : O
   simp only [↓reduceIte, rollbackPlay, hrb, Option.some.injEq, Prod.mk.injEq, and_true]
   cases s; cases s0
   simp only [GameState.restore, GameState.snapshot] at *
-  subst h0rb hcfg hcards hturn hact hord hph hres htourn
+  subst h0rb hcfg hcards hstarting hturn hact hord hph hres htourn
   rfl
 
 /-- **Automatic Rollback Exactness**: when `playPayCost` cannot pay and cannot pitch, it rolls back
@@ -555,6 +564,7 @@ theorem playPayCost_unpayable_restores_exact {s0 s : GameState} {p : PlayerId} {
     (hrb : s.playRollback = some s0.snapshot)
     (h0rb : s0.playRollback = none)
     (hcfg : s.config = s0.config) (hcards : s.cards = s0.cards)
+    (hstarting : s.startingWeaponZones = s0.startingWeaponZones)
     (hturn : s.turn = s0.turn) (hact : s.active = s0.active)
     (hord : s.turnOrder = s0.turnOrder) (hph : s.phase = s0.phase)
     (hres : s.result = s0.result) (htourn : s.tournament = s0.tournament) :
@@ -567,7 +577,7 @@ theorem playPayCost_unpayable_restores_exact {s0 s : GameState} {p : PlayerId} {
     and_true]
   cases s; cases s0
   simp only [GameState.restore, GameState.snapshot] at *
-  subst h0rb hcfg hcards hturn hact hord hph hres htourn
+  subst h0rb hcfg hcards hstarting hturn hact hord hph hres htourn
   rfl
 
 /-- **I5** (Progress on M4 decision frames): every new M4 decision frame on an ongoing state has a

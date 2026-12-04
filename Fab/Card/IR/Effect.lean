@@ -486,6 +486,8 @@ inductive Trigger where
   | onDefendedAbovePower
   /-- A face-up attacking card's controller fulfills its Contract by banishing an opposing card. -/
   | onCompleteBanishContract (criterion : ContractBanishFilter)
+  /-- A Contract functional while its source is defending. -/
+  | onCompleteDefendingBanishContract (criterion : ContractBanishFilter)
   /-- The source attacks a hero (CR 7.2.3). -/
   | onAttackHero
   /-- The controller fulfills a Contract by hitting a qualifying hero. -/
@@ -621,6 +623,8 @@ inductive ExtraCost where
   | tapSource
   /-- Pay by creating a delayed trigger that destroys the source at combat close. -/
   | destroySelfOnCombatClose
+  /-- Pay by scheduling destruction when the resulting attack link resolves. -/
+  | destroySelfOnAttackLinkResolution
   /-- Tap the activating player's hero to pay for this ability (CR 8.5.55). -/
   | tapHero
   /-- Tap or untap one chosen matching permanent the activating player controls (CR 8.5.55-56). -/
@@ -683,6 +687,10 @@ inductive ModScope where
   | targetedWeaponAttacks
   /-- The next card matching `f` played by controller during the duration. -/
   | nextCardPlayed (f : CardFilter)
+  /-- Defending cards controlled by a particular hero. -/
+  | controlledDefenders (player : PlayerRef) (filter : CardFilter)
+  /-- Affect the actions of every hero. -/
+  | allHeroes
   /-- The controller's next attack action card played from their arsenal. -/
   | nextAttackCardFromArsenal (filter : CardFilter)
   /-- The next attack matching `f` made by controller during the duration. -/
@@ -831,6 +839,8 @@ inductive PrivateCardMove where
   | banishForRandomArsenal (filter : CardFilter) (count : Nat)
   /-- Move the random card among this effect's actual face-down banishments into arsenal. -/
   | arsenalRandomBanishment (cards : List ObjId)
+  /-- The controller may reveal a matching inventory card and put it into their hand. -/
+  | revealInventoryToHand (filter : CardFilter)
   /-- Reveal one random hand card per hero in order, then discard the cards with the chosen color. -/
   | revealRandomHandsByColor (color : ColorStrip) (remaining : Option (List PlayerId) := none)
       (discards : List (PlayerId × ObjId) := []) (selected : Option ObjId := none)
@@ -896,6 +906,30 @@ structure ClashRevealBonus where
   reward : CardId
 deriving DecidableEq, Repr
 
+/-- Public comparison retained until all applicable Clash outcome replacements are decided. -/
+structure ClashComparison where
+  /-- Physical card revealed by the Clash initiator. -/
+  firstCard : Option ObjId
+  /-- Physical card revealed by the other hero. -/
+  secondCard : Option ObjId
+  /-- Deck from which the first card was revealed. -/
+  firstDeck : PlayerId
+  /-- Deck from which the second card was revealed. -/
+  secondDeck : PlayerId
+  /-- Current outcome, before any further replacements. -/
+  winner : Option PlayerId
+  /-- Controller and original target of the used Switcheroo. -/
+  switchAward : Option (PlayerId × PlayerId) := none
+  /-- Printed replacements already applied to this comparison. -/
+  appliedOutcomeCards : List ObjId := []
+  /-- Heroes who declined Gold while resolving this comparison. -/
+  skippedGold : List PlayerId := []
+  /-- Hero who selected their Gold replacement over another available replacement. -/
+  selectedGold : Option PlayerId := none
+  /-- Reserved bonuses from the cards actually revealed for this comparison. -/
+  revealBonuses : List ClashRevealBonus := []
+deriving DecidableEq, Repr
+
 /-- Public zones that can supply cards to turn face down. -/
 inductive PublicConcealScope where
   /-- Face-up banished cards belonging to this player. -/
@@ -924,6 +958,10 @@ structure PublicConcealChoice where
   createdCardReward : Option CardId := none
   /-- Power granted to the source attack for each card actually turned face down. -/
   powerPerCard : Int := 0
+  /-- Choose any number of matching cards. -/
+  unlimited : Bool := false
+  /-- Award an action point per card and a draw at the specified threshold. -/
+  actionPointsAndDrawAt : Option Nat := none
 deriving DecidableEq, Repr
 
 /-- Stages of a public selection that turns the chosen cards face down. -/
@@ -1117,6 +1155,8 @@ deriving DecidableEq, Repr
 
 /-- Follow-up effects of publicly revealing the top cards of a deck. -/
 inductive DeckTopRevealEffect where
+  /-- Banish a matching reveal, then search the attacking hero's zones for the same named card. -/
+  | banishNamedThenSearchAttacker (limit : Nat)
   /-- Reveal through the first matching card, take it into hand, then shuffle. -/
   | takeFirstMatchThenShuffle (filter : CardFilter)
   /-- Reveal the controller's top card and give this attack a keyword on a match. -/
@@ -1270,6 +1310,12 @@ inductive DeckTopLook where
       (reward : CardFilter × CardId)
   /-- Put the viewed cards that remain in the deck into the graveyard and reward actual moves. -/
   | buryPrefix (viewed : List ObjId) (reward : CardFilter × CardId)
+  /-- Look privately and declare a color for the attacking hero to guess. -/
+  | chooseColorToGuess
+  /-- Ask the current attacking hero whether the inspected card matches this color. -/
+  | askColorGuess (color : ColorStrip) (viewed : Option ObjId)
+  /-- Let the guessing hero check the card privately and discard if their guess was wrong. -/
+  | checkColorGuess (color : ColorStrip) (viewed : Option ObjId) (guesser : PlayerId) (same : Bool)
 deriving DecidableEq, Repr
 
 /-- Ways a resolving effect determines which permanents change tap state. -/
@@ -1412,6 +1458,8 @@ inductive BanishedCardEffect where
   | banishPitchedCard (card : Option ObjId := none)
   /-- Give a chosen face-up card in banishment power or Go Again until end of turn. -/
   | grant (filter : CardFilter) (bonus : BanishedCardBonus) (chosen : Option ObjId := none)
+  /-- Choose power or Go Again for the exact card just banished by this effect. -/
+  | chooseExactAttackBonus (power : Nat) (banished : Option ObjId := none)
   /-- Look at one opponent's deck and let the controller play matching cards from their banishment. -/
   | borrowFromOpponent (filter : CardFilter) (chosen : Option PlayerId := none)
   /-- Grant the actual permission after the private deck choice has finished. -/
@@ -1432,6 +1480,8 @@ inductive BanishedCardEffect where
   | repeatFromEachGraveyard (filter : CardFilter) (power : Int)
   /-- Put a face-down card banished by Intimidate this turn into its owner's graveyard. -/
   | moveIntimidatedToGraveyard (player : PlayerRef)
+  /-- Choose and destroy one card owned by the hero that was banished by Intimidate. -/
+  | destroyIntimidated (player : PlayerRef)
 deriving DecidableEq, Repr
 
 /-- The deck cards that an instruction banishes and makes playable. -/
@@ -1569,6 +1619,8 @@ inductive CardDestruction where
   | onePermanent (filter : CardFilter)
   /-- The controller chooses and destroys a defending card from any open link. -/
   | defendingCard
+  /-- Destroy distinct named Aura tokens controlled by one hero and power the source per destruction. -/
+  | namedAuraTokensForAttack (count : Nat) (selected : List ObjId := [])
   /-- Destroy all matching permanents and strengthen the specified attack per successful destruction. -/
   | permanentsForAttack (filter : CardFilter) (powerPerDestroyed : Nat) (defeatOnMiss : Option PlayerRef)
       (link : Option LinkId := none)
@@ -1666,6 +1718,8 @@ inductive PermanentControl where
   | nameAndReturnAura (owner : PlayerRef) (chosen : Option (ObjId × String) := none)
   /-- Return this hero's Aura permanents with the name previously recorded on the attack. -/
   | returnNamedAuras (owner : PlayerRef)
+  /-- The effect controller chooses a matching permanent from any opponent. -/
+  | stealOpposing (filter : CardFilter)
 deriving DecidableEq, Repr
 
 /-- Ways an effect can let its controller play a card that entered a graveyard. -/
@@ -1680,6 +1734,8 @@ inductive GraveyardPlay where
   | allowTarget (card : ObjRef)
   /-- Choose a public graveyard card and waive only its base resource cost for this turn. -/
   | optionallyPlayWithoutBaseResources (filter : CardFilter) (selected : Option ObjId := none)
+  /-- Permit one matching card to be played from the controller's graveyard this turn. -/
+  | oneMatching (filter : CardFilter)
 deriving DecidableEq, Repr
 
 /-- Mutations and rewards that explicitly refer to the shared Treasure Island macro. -/
@@ -2357,6 +2413,7 @@ inductive Prim where
   /-- Select a source at resolution and shield the recipient against its damage this turn. -/
   | shieldDamageFromChosenSource (recipient : PlayerRef) (amount : Nat)
       (offerLifeToLowest : Bool := false) (selected : Option ObjId := none)
+      (kind : Option DamageKind := none) (declaredSource : Option ObjRef := none)
   /-- Prevent all damage from the next eligible event to this hero, or from one Ally this turn. -/
   | preventAllDamageOnce (p : PlayerRef) (onlySource : Option CardFilter := none)
       (fromAllyUntilEndOfTurn : Option ObjRef := none)
@@ -2475,7 +2532,8 @@ inductive Prim where
   | finishCure (scope : CureScope) (award : CureAward) (selected : List ObjId)
   /-- Reveal both decks' top cards and apply an award to the decided heroes (CR 8.5.45). -/
   | clash (opposing : PlayerRef) (award : ClashAward) (mayBottomOwnReveal : Bool := false)
-      (alreadyRevealed : Bool := false) (continuing : Option (List ClashRevealBonus) := none)
+      (comparison : Option ClashComparison := none)
+      (switchEffect : Option Nat := none)
   /-- Put a matching hand card into arsenal if any such card is available. -/
   | putRequiredHandArsenal (player : PlayerRef) (filter : CardFilter) (powerBonus : Option Int := none)
       (faceDown : Bool := false)
@@ -2956,6 +3014,8 @@ inductive ContinuousMod where
   | addPowerWithKeyword (keyword : KeywordInst) (amount : Int)
   /-- Give power to an attack that has established a wager on its hit. -/
   | addPowerIfWagered (amount : Int)
+  /-- Give this attack one power for each named token its controller controls. -/
+  | addPowerPerControlledToken (name : String)
   /-- Gain Go Again unless a defending card's power equals or exceeds this attack's. -/
   | goAgainUnlessDefendedByEqualPower
   /-- Grant a keyword while the attack's effective power exceeds its base power. -/
@@ -2974,6 +3034,10 @@ inductive ContinuousMod where
   | addSupertype (supertype : Supertype)
   /-- Increase matching attacks whose base power is below the controller's matching link count. -/
   | addPowerBelowChainCount (supertype : Supertype) (amount : Int)
+  /-- While attacking a hero, remove abilities from their owned non-equipment cards. -/
+  | suppressDefendingHeroOwnedAbilities
+  /-- This object's controller cannot play or activate cards they own while it is functional. -/
+  | forbidControllerOwnedAnnouncements
   /-- Define the card's base power through a property-static ability (CR 5.4.5). -/
   | definePower (value : PropertyValue)
   /-- Define the card's base defense through a property-static ability (CR 5.4.5). -/
@@ -2992,6 +3056,8 @@ inductive ContinuousMod where
   | addNames (names : List String)
   /-- Modify a matching card's defense while it defends the source attack (CR 6.3.2h). -/
   | modifyMatchingDefendersDefense (filter : CardFilter) (delta : Int)
+  /-- Cards defending this attack cannot receive modifiers that increase their defense. -/
+  | forbidDefendersDefenseGain
   /-- Modify the defense of matching defenders while the source attack meets this power threshold. -/
   | modifyMatchingDefendersDefenseAtPower (minimum : Nat) (filter : CardFilter) (delta : Int)
   /-- Modify the defense of cards defending matching attacks controlled by this source's controller. -/
@@ -3038,6 +3104,8 @@ inductive ContinuousMod where
   | addPowerPerOpposingHero (delta : Int)
   /-- Multiply the base power after effects that set a base value (CR 6.3.2g). -/
   | multiplyBasePower (factor : Nat)
+  /-- Set a public object's base power before multiplicative modifiers. -/
+  | setBasePower (amount : Int)
   /-- Let matching attacks target any opposing hero, bypassing multiplayer adjacency. -/
   | attackAnyOpposingHero
   /-- Let matching attacks target any opposing hero or ally, bypassing multiplayer adjacency. -/
@@ -3115,6 +3183,10 @@ inductive ContinuousMod where
   | enterArenaInsteadOfSoul
   /-- On the first would-be clash loss, the hero may pay Gold and replace its outcome. -/
   | goldToRepeatFirstFailedClash
+  /-- Win a failed Clash after revealing this card from its owner's deck, then receive boos. -/
+  | winOwnRevealedClashInstead
+  /-- The controller and target reverse whose deck each reveals in their next mutual Clash. -/
+  | replaceNextClashReveals
   /-- Grant Go Again to the next non-attack action the affected player plays. -/
   | nextNonAttackActionGoAgain
   /-- Give Go Again to the next action card or activated action paid by this player. -/
@@ -3237,6 +3309,8 @@ inductive ContinuousMod where
   | createTokensInsteadOfActionPhaseDraw (token : CardId)
   /-- Replace the next draw from a Gold token's ability this turn with drawing two cards. -/
   | replaceNextGoldAbilityDraw
+  /-- Each Go Fish effect of this hero triggers twice. -/
+  | doubleGoFishTriggers
   /-- Grant a triggered ability to the affected object(s) (Pummel, Razor Reflex, Whelming Gustwave, Steelblade Supremacy). -/
   | grantTrigger (trigger : Trigger) (cond : Option Condition) (body : Effect) (targets : List TargetSpec := [])
   /-- Change the power of attacks against a hero with the given talent. -/
@@ -3309,6 +3383,8 @@ inductive ContinuousMod where
   | suppressAttackHitsOnHero
   /-- Attack action card effects cannot trigger from a hit while this is functional. -/
   | suppressAttackActionHitTriggers
+  /-- The affected hero's opponents cannot trigger their own attack damage and hit effects. -/
+  | suppressOpponentsAttackHitTriggers
   /-- Affected card may be played from its owner's banished zone during duration (MON: Shadow). -/
   | playableFromBanished
   /-- Permit one face-up matching card to be played from your banished zone. -/
@@ -3580,6 +3656,15 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) (slot : Nat := 0) 
   | .seq effects => (effects.bindHeroTarget hero slot).map .seq
   | .grant (.player (.ownerOfSlot index)) mod duration =>
     if index == slot then some (.grant (.player (.seated hero)) mod duration) else none
+  | .grant (.hero (.ownerOfSlot index)) mod duration =>
+    if index == slot then some (.grant (.hero (.seated hero)) mod duration) else none
+  | .chooseOne effects (.ownerOfSlot index) =>
+    if index != slot then none else
+      some (.chooseOne ((effects.bindHeroTarget hero slot).getD effects) (.seated hero))
+  | .ifThen (.zoneEmpty (.ownerOfSlot index) zone) yes no =>
+    if index != slot then none else
+      some (.ifThen (.zoneEmpty (.seated hero) zone)
+        ((yes.bindHeroTarget hero slot).getD yes) ((no.bindHeroTarget hero slot).getD no))
   | .bindNumber bindVar value body => (body.bindHeroTarget hero slot).map (.bindNumber bindVar value)
   | .bindBanishTopCount (.ownerOfSlot index) count filter var body onlyIfMatched =>
     if index != slot then none else
@@ -3657,8 +3742,8 @@ where
     if index == slot then some (.tapCards (.heroSkipNextEndPhaseUntap (.seated hero))) else none
   | .revealHandSubset (.ownerOfSlot index) count allOffTurn followUp =>
     if index == slot then some (.revealHandSubset (.seated hero) count allOffTurn followUp) else none
-  | .shieldDamageFromChosenSource (.ownerOfSlot index) amount life selected =>
-    if index == slot then some (.shieldDamageFromChosenSource (.seated hero) amount life selected) else none
+  | .shieldDamageFromChosenSource (.ownerOfSlot index) amount life selected kind declared =>
+    if index == slot then some (.shieldDamageFromChosenSource (.seated hero) amount life selected kind declared) else none
   | .preventNextDamage (.ownerOfSlot index) amount duration kind firstToken maximum =>
     if index == slot then some (.preventNextDamage (.seated hero) amount duration kind firstToken maximum) else none
   | .shuffleHandThenDrawFewer (.ownerOfSlot index) reduction =>
@@ -3805,6 +3890,8 @@ structure ModeSpec where
   otherPlayedColor : Option (ColorStrip × Bool) := none
   /-- Add a color to the card when declaring this choice, before paying for the card. -/
   addedPlayColor : Option ColorStrip := none
+  /-- Number of modes required by one plus the active weapon's power counters, capped at four. -/
+  weaponPowerCounterModeCount : Option Nat := none
   /-- Target slots specific to this mode. -/
   targets : List TargetSpec := []
   /-- Resolution effect body for this mode. -/

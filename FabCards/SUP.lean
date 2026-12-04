@@ -1,6 +1,8 @@
 module
 
 public import FabCards.SUP.Meta
+public import FabCards.ROS
+public import FabCards.DTD
 public import FabCards.EVR
 public import FabCards.HVY
 public import FabCards.TCC
@@ -1224,9 +1226,360 @@ def SUP_168 : CardDef := { WTR.draftCard SUP_168_meta [.triggered .onDefend fals
     (filter := some { keywords := [.crush] }) (counter := some .plusOnePower)) }]
   with status := .full }
 
+
+/-- Build all subsets of the three printed effects in their original order. -/
+def charmModes (first second third : ModeSpec) : List ModeSpec :=
+  (List.range 8).map fun mask =>
+    let selected := ([first, second, third].zipIdx.filter (fun (_, index) => mask.testBit index)).map Prod.fst
+    { label := some (if selected.isEmpty then "Choose no modes" else
+        String.intercalate " / " (selected.filterMap (·.label)))
+      targets := selected.flatMap (·.targets)
+      body := .seqL (selected.map (·.body)) }
+
+/-- Show which response the chosen mode will give its controller. -/
+def crowdMode (response : CrowdResponse) : ModeSpec :=
+  { label := some (if response == .cheer then "The crowd cheers" else "The crowd boos")
+    body := .prim (.crowdRespond (.player .controller) response) }
+
+/-- Destroy one matching token without declaring a target when playing. -/
+def destroyTokenMode (names : List String) (label : String) : ModeSpec :=
+  { label := some label
+    body := .prim (.destroyCards .controller (.onePermanent { types := [.token], nameIn := names })) }
+
+/-- Numbskull Charm resolves the chosen destruction, cheer, and pitch in printed order. -/
+def SUP_007_Y : CardDef :=
+  let modes := charmModes (destroyTokenMode ["Confidence", "Might"] "Destroy a Confidence or Might token") (crowdMode .cheer)
+    { label := some "Pitch the top card", body := .prim (.lookAtDeckTop .controller (.pitchTop WTR.power6Filter (.token TCC.TCC_107.id))) }
+  { WTR.draftCard SUP_007_Y_meta [] (some { modes }) with status := .full }
+
+/-- Cries of Encore can unlock one Suspense Aura play from the graveyard on a cheered hit. -/
+def SUP_012_R : CardDef :=
+  let cheer := (crowdMode .cheer).body
+  let suspense : CardFilter := { subtypes := [.aura], keywords := [.suspense] }
+  { WTR.draftCard SUP_012_R_meta [
+    .triggered .onAttackHero false none none {
+      body := .ifThen (.compareLifeToHero .defendingHero .lt) cheer .nop },
+    .triggered .onHitHero false none (some (.crowdResponseThisTurn .cheer)) {
+      body := .prim (.prepareGraveyardPlay (.oneMatching suspense)) } ] with status := .full }
+
+/-- Thespian Charm can return a controlled aura as well as destroy a token and cheer. -/
+def SUP_013_Y : CardDef :=
+  let modes := charmModes (destroyTokenMode ["Might", "Vigor"] "Destroy a Might or Vigor token") (crowdMode .cheer)
+    { label := some "Return a controlled aura", body := .prim (.permanentControl (.returnControlledToHand { subtypes := [.aura] })) }
+  { WTR.draftCard SUP_013_Y_meta [] (some { modes }) with status := .full }
+
+/-- A Good Clean Fight suppresses cards owned by each hero attacked by this card while it is on the chain. -/
+def SUP_021_R : CardDef :=
+  { WTR.draftCard SUP_021_R_meta [.static_ none .self_ .suppressDefendingHeroOwnedAbilities] with status := .full }
+
+/-- A defending action card on any link that remains on the combat chain. -/
+def defendingActionTarget : TargetSpec :=
+  { kind := .cardDefendingAttack .any, filter := { types := [.action] } }
+
+/-- Never Give Up can be paid from the graveyard after a cheer while strictly behind on life. -/
+def SUP_026_Y : CardDef :=
+  let requirement : Condition :=
+    .and_ .sourceInGraveyard (.and_ .lessLifeThanEachOpponent (.crowdResponseThisTurn .cheer))
+  { WTR.draftCard SUP_026_Y_meta [
+    .activated .instant false { resources := 2 } [{ cost := .putSelfOnDeckBottom }] (some requirement) false {
+      targets := [defendingActionTarget]
+      body := .grant (.obj (.slot 0)) (.addDefense (.const 3)) .thisChainLink } ] with status := .full }
+
+/-- Shining Courage cheers whether or not its player chooses a defending action card. -/
+def SUP_034_R : CardDef :=
+  let cheer := (crowdMode .cheer).body
+  { WTR.draftCard SUP_034_R_meta [] (some { modes := [
+    { label := some "Cheer", body := cheer },
+    { label := some "Strengthen a defending action card and cheer", targets := [defendingActionTarget]
+      body := .seqL [.grant (.obj (.slot 0)) (.addDefense (.const 3)) .thisTurn, cheer] } ] })
+    with status := .full }
+
+/-- Heroic Grit gives the next attack a live bonus and creates a Toughness token. -/
+def SUP_056_Y : CardDef :=
+  { WTR.draftCard SUP_056_Y_meta [] (some { body := .seqL [
+    .grant (.nextAttack .any) (.addPowerPerControlledToken "Toughness") .thisTurn,
+    .prim (.createToken .controller SUP_241.id 1) ] }) with status := .full }
+
+
+/-- Outside Interference is discarded as an instant cost to access a Reviled inventory attack. -/
+def SUP_066_B : CardDef :=
+  let eligible : CardFilter := { CardFilter.attackAction with supertypes := [.talent .reviled] }
+  { WTR.draftCard SUP_066_B_meta [
+    .activated .instant false {} [{ cost := .discardSelf }] none false {
+      body := .prim (.privateCardMove (.revealInventoryToHand eligible)) } ] with status := .full }
+
+/-- Choose a named token controlled by an opponent during resolution. -/
+def stealTokenMode (names : List String) (label : String) : ModeSpec :=
+  { label := some label
+    body := .prim (.permanentControl (.stealOpposing { types := [.token], nameIn := names })) }
+
+/-- Let the chosen living hero discard a card to avoid the consequence. -/
+def unlessTargetDiscards (consequence : Effect) : Effect :=
+  let hero := PlayerRef.ownerOfSlot 0
+  let discard := Effect.prim (.discardChoice hero .any (.const 1))
+  .ifThen (.heroInGame hero)
+    (.ifThen (.zoneEmpty hero .hand) consequence (.chooseOneL [consequence, discard] hero)) .nop
+
+/-- Cheater's Charm can steal a token, boo, and threaten two damage during a six-power attack. -/
+def SUP_068_Y : CardDef :=
+  let damage := Effect.prim (.dealDamage .generic (.ownerOfSlot 0) (.const 2))
+  let threaten : ModeSpec :=
+    { label := some "Threaten damage at six attack power"
+      targets := [{ kind := .hero }]
+      body := .ifThen (.controlsAttackAtPower 6) (unlessTargetDiscards damage) .nop }
+  let modes := charmModes (stealTokenMode ["Confidence", "Toughness"] "Steal a Confidence or Toughness token")
+    (crowdMode .boo) threaten
+  { WTR.draftCard SUP_068_Y_meta [] (some { modes }) with status := .full }
+
+/-- Liar's Charm can steal a token, boo, and silence the chosen hero for this action phase. -/
+def SUP_076_Y : CardDef :=
+  let silence := Effect.grant (.hero (.ownerOfSlot 0)) .loseAllAbilities .thisActionPhase
+  let threaten : ModeSpec :=
+    { label := some "Silence a hero unless they discard"
+      targets := [{ kind := .hero }]
+      body := unlessTargetDiscards silence }
+  let modes := charmModes (stealTokenMode ["Toughness", "Vigor"] "Steal a Toughness or Vigor token")
+    (crowdMode .boo) threaten
+  { WTR.draftCard SUP_076_Y_meta [] (some { modes }) with status := .full }
+
+
+
+/-- Truth or Trickery reveals the top card only to the players independently inspecting it. -/
+def SUP_077_Y : CardDef :=
+  { WTR.draftCard SUP_077_Y_meta [
+    .triggered .onDefend false none none {
+      body := .may (.prim (.lookAtDeckTop .controller .chooseColorToGuess)) .nop } ]
+    with status := .full }
+
+/-- Bully Tactics offers to spend one, two, or three resources for the same number of intimidations. -/
+def SUP_081_R : CardDef :=
+  let modes := (List.range 3).map fun index =>
+    let amount := index + 1
+    let intimidations := List.replicate amount (Effect.prim (.intimidate .defendingHero))
+    Effect.mayPayResources .controller amount (.seqL intimidations)
+  { WTR.draftCard SUP_081_R_meta [
+    .triggered .onAttackHero false none none { body := .chooseOneL (.nop :: modes) } ] with status := .full }
+
+/-- Three controlled Auras strengthen this attack and enable its hit trigger. -/
+def SUP_083_Y : CardDef :=
+  let auras := Condition.controlledPermanentCountGe { subtypes := [.aura] } 3
+  { WTR.draftCard SUP_083_Y_meta [
+    .triggered .onAttackHero false none none { body := .prim (.intimidate .defendingHero) },
+    .static_ (some (.and_ .sourceAttacking auras)) .self_ (.addPower (.const 3)),
+    .triggered .onHitHero false none (some auras) {
+      body := .prim (.banishedCardEffect (.destroyIntimidated .defendingHero)) } ] with status := .full }
+
+/-- The Old Switcheroo swaps the next Clash reveals against its declared hero. -/
+def SUP_087_B : CardDef :=
+  { WTR.draftCard SUP_087_B_meta [
+    .activated .instant false {} [{ cost := .discardSelf }] none false {
+      targets := [{ kind := .hero }]
+      body := .grant (.player (.ownerOfSlot 0)) .replaceNextClashReveals .thisTurn } ]
+    with status := .full }
+
+/-- Overturn the Results replaces a failed Clash after revealing it from its owner's deck. -/
+def SUP_093_B : CardDef :=
+  { WTR.draftCard SUP_093_B_meta [.static_ none .self_ .winOwnRevealedClashInstead]
+    with status := .full }
+
+/-- Being booed lets Cheap Shot keep its targeted damage effect at instant timing. -/
+def SUP_094_Y : CardDef :=
+  let damage := Effect.prim (.dealDamage .generic (.ownerOfSlot 0) (.const 2))
+  let card := WTR.draftCard SUP_094_Y_meta [] (some {
+    targets := [{ kind := .hero }], body := unlessTargetDiscards damage })
+  { card with status := .full, front := { card.front with instantTiming := some (.afterCrowdResponse .boo) } }
+
+/-- Smash with Big Rock prevents defense gains while cards defend it. -/
+def SUP_133_Y : CardDef :=
+  { WTR.draftCard SUP_133_Y_meta [.static_ none .self_ .forbidDefendersDefenseGain] with status := .full }
+
+/-- Song of Sinew counts six-power reveals and then lets their owner order the same prefix. -/
+def SUP_134_Y : CardDef :=
+  let count : VarId := ⟨0⟩
+  let effect := Effect.bindRevealTopCount .controller 4 WTR.power6Filter count (.seqL [
+    .grant (.nextAttack .any) (.addPower (.varVal count)) .thisTurn,
+    .prim (.orderDeckTop .controller 4) ])
+  { WTR.draftCard SUP_134_Y_meta [] (some { body := effect }) with status := .full }
+
+/-- Cutting Retort spends resources to destroy different named Auras and grows with actual destruction. -/
+def SUP_215_R : CardDef :=
+  let modes := (List.range 3).map fun index =>
+    let amount := index + 1
+    Effect.mayPayResources .controller amount (.prim (.destroyCards .defendingHero (.namedAuraTokensForAttack amount)))
+  { WTR.draftCard SUP_215_R_meta [
+    .triggered .onAttackHero false none none { body := .chooseOneL (.nop :: modes) } ] with status := .full }
+
+/-- Overcrowded gains both properties based on the distinct Aura token names when its trigger resolves. -/
+def SUP_216_B : CardDef :=
+  let count : VarId := ⟨0⟩
+  let reward : EffectDef := { body := .bindNumber count (.distinctArenaTokenNames .aura) (.seqL [
+    .grant .self_ (.addPower (.varVal count)) .thisTurn,
+    .grant .self_ (.addDefense (.varVal count)) .thisTurn ]) }
+  { WTR.draftCard SUP_216_B_meta [
+    .triggered .onAttack false none none reward,
+    .triggered .onDefend false none none reward ] with status := .full }
+
+
+/-- Kayo fixes the initial weapon capacity and can set a controlled attack action's base power. -/
+def reviledKayo (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ none .self_ (.weaponZoneCapacity 1),
+    .activated .instant false { resources := 4 } [{ cost := .tapSource }] none false {
+      targets := [{ kind := .attackAction, controlledByDeclarer := true }]
+      body := .grant (.obj (.slot 0)) (.setBasePower 6) .thisTurn },
+    .triggered (.onCrowdResponse .boo) false none none {
+      body := .prim (.createToken .controller TCC.TCC_107.id 1) } ]
+
+/-- Kayo, Underhanded Cheat. -/
+def SUP_063 : CardDef := { reviledKayo SUP_063_meta with status := .partial }
+
+/-- Kayo, Strong-arm. -/
+def SUP_064 : CardDef := { reviledKayo SUP_064_meta with status := .partial }
+
+/-- Lyath halves controlled cards and can strengthen all defending actions for the turn. -/
+def reviledLyath (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ none (.allMatching .controller .any) .halveBasePowerRoundedUp,
+    .static_ none (.allMatching .controller .any) .halveBaseDefenseRoundedUp,
+    .activated .instant false { resources := 2 } [{ cost := .tapSource }] none false {
+      body := .seqL [
+        .prim (.crowdRespond (.player .controller) .boo),
+        .grant (.controlledDefenders .controller { types := [.action] }) (.addDefense (.const 1)) .thisTurn ] },
+    .triggered (.onCrowdResponse .boo) false none none {
+      body := .prim (.createToken .controller TCC.TCC_105.id 1) } ]
+
+/-- Lyath Goldmane, Vile Savant. -/
+def SUP_071 : CardDef := { reviledLyath SUP_071_meta with status := .partial }
+
+/-- Lyath Goldmane. -/
+def SUP_072 : CardDef := { reviledLyath SUP_072_meta with status := .partial }
+
+/-- Kick the Hornet's Nest rewards only graveyard entries caused by an opposing effect. -/
+def SUP_217_Y : CardDef :=
+  { WTR.draftCard SUP_217_Y_meta [
+    .triggered .onEnterGraveyardByOpponentEffect false none none {
+      body := .seqL ([SUP_241.id, TCC.TCC_105.id, SUP_239.id, TCC.TCC_107.id].map fun token =>
+        .prim (.createToken .controller token 1)) } ] with status := .partial }
+
+/-- Mage Hunter Arrow provides one arcane shield from arsenal and hunts auras on a qualifying hit. -/
+def SUP_257_R : CardDef :=
+  let destroy := Effect.destroyPermanentChoice .controller { subtypes := [.aura] } true .nop .nop (some .defendingHero)
+  { WTR.draftCard SUP_257_R_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] (some .sourceInFaceUpArsenal) false {
+      body := .prim (.preventDamageOnce .controller (.const 3) (some .arcane)) },
+    .triggered .onHitHero false none
+      (some (.or_ (.activeDefenderSupertype (.class_ .runeblade)) (.activeDefenderSupertype (.class_ .wizard)))) {
+      body := destroy } ] with status := .partial }
+
+/-- Hit the Gas turns any chosen Hyper Drivers face down for action points and a possible draw. -/
+def SUP_255_B : CardDef :=
+  { WTR.draftCard SUP_255_B_meta [] (some {
+      body := .prim (.concealPublicCards (.choose {
+        scope := .banished .controller, filter := { nameIn := ["Hyper Driver"] }
+        optional := true, unlimited := true, actionPointsAndDrawAt := some 3 })) })
+    with status := .partial }
+
+/-- Beat of the Ironsong chooses an ordered subset sized by the attacking Dawnblade's counters. -/
+def SUP_251_B : CardDef :=
+  let attack := ModScope.obj (.slot 0)
+  let apply := fun modifier => Effect.grant attack modifier .thisChainLink
+  let effects : List (String × Effect) := [
+    ("+1 Power", apply (.addPower (.const 1))),
+    ("Go again", apply (.grantKeyword .goAgain)),
+    ("Prevent defense gains", apply .forbidDefendersDefenseGain),
+    ("Unpreventable damage", apply .forbidDamagePrevention) ]
+  let subsets := effects.foldr (fun effect lists => lists ++ lists.map (effect :: ·)) [[]]
+  let modes : List ModeSpec := (subsets.filter (!·.isEmpty)).map fun options => {
+    label := some (String.intercalate " · " (options.map Prod.fst))
+    weaponPowerCounterModeCount := some options.length
+    targets := [{ kind := .weaponAttack, filter := { nameIn := ["Dawnblade"] } }]
+    body := .seqL (options.map Prod.snd) }
+  { WTR.draftCard SUP_251_B_meta [] (some { modes }) with status := .partial }
+
+/-- Hunter or Hunted? names a card, then rewards each matching banishment while it defends. -/
+def SUP_245_B : CardDef :=
+  { WTR.draftCard SUP_245_B_meta [
+    .triggered .onDefend false none none { body := .seqL [
+      .prim (.nameCardForChain none),
+      .prim (.revealDeckTop (.banishNamedThenSearchAttacker 3)) ] },
+    .triggered (.onCompleteDefendingBanishContract .chosenCardName) false none none {
+      body := .prim (.createToken .controller DYN.DYN_244.id 1) } ] with status := .partial }
+
+/-- Bait locks its controller's owned announcements and attacks with a paid delayed destruction. -/
+def SUP_259 : CardDef :=
+  { WTR.draftCard SUP_259_meta [
+    .static_ none .self_ .forbidControllerOwnedAnnouncements,
+    .activated .action false { actionPoints := 1 } [{ cost := .destroySelfOnAttackLinkResolution }] none false {
+      body := .prim (.arenaAttack .aura) },
+    .activated .attackReaction true {} [] (some .sourceAttacking) false {
+      body := .seqL [
+        .grant .sourceWeaponAttacks (.addPower (.const 1)) .thisChainLink,
+        .grant .sourceWeaponAttacks (.grantKeyword .goAgain) .thisChainLink ] } ]
+    with status := .partial }
+
+/-- Take the Bait stacks a required deck search before creating Bait for an opponent. -/
+def SUP_258_R : CardDef :=
+  { WTR.draftCard SUP_258_R_meta [] (some { body := .seqL [
+    .prim (.searchDeckToTop .controller .any (reveal := false)),
+    .prim (.createTokenForChosenOpponent SUP_259.id) ] }) with status := .partial }
+
+/-- Channel the Tranquil Domain targets another Aura on entry and at action phase start. -/
+def SUP_263_Y : CardDef :=
+  let bottom : EffectDef := {
+    targets := [{ kind := .anyAura, excludeSource := true }]
+    body := .prim (.moveCard (.slot 0) .deck .bottom false) }
+  { WTR.draftCard SUP_263_Y_meta [
+    .triggered .onEnterArena false none none bottom,
+    .triggered .onStartOfActionPhase false none none bottom,
+    ELE.channelMaintenance (.talent .earth) ] with status := .partial }
+
+/-- Catch of the Day strengthens the next Arrow and doubles each Go Fish trigger this turn. -/
+def SUP_268_B : CardDef :=
+  let arrow : CardFilter := { subtypes := [.arrow] }
+  { WTR.draftCard SUP_268_B_meta [] (some { body := .seqL [
+    .grant (.nextAttack arrow) (.addPower (.const 2)) .thisTurn,
+    .grant (.player .controller) .doubleGoFishTriggers .thisTurn ] }) with status := .partial }
+
+/-- Painful Passage grants one of two modifiers only to the selected card actually banished. -/
+def SUP_269_R : CardDef :=
+  let effect : Effect := .banishChosen .controller .hand true .attackAction
+    (.prim (.banishedCardEffect (.chooseExactAttackBonus 3))) .nop .attackAction
+  { WTR.draftCard SUP_269_R_meta [] (some { body := effect }) with status := .partial }
+
+/-- Light Up the Leaves hits any living target or establishes a named source's arcane shield. -/
+def SUP_264_R : CardDef :=
+  let earth : CardFilter := { supertypes := [.talent .earth] }
+  { WTR.draftCard SUP_264_R_meta [
+    .activated .instant false {} [{ cost := .discardSelf }, { cost := .discardChoice earth 1 }] none false {
+      targets := [{ kind := .publicDamageSource }]
+      body := .prim (.shieldDamageFromChosenSource .controller 6
+        (kind := some .arcane) (declaredSource := some (.slot 0))) } ]
+    (some { targets := [{ kind := .livingCard }], body := ROS.arcaneToLiving 6 }) with status := .partial }
+
+/-- Gallow suppresses the other heroes' attack-hit abilities after the Watery Grave payment. -/
+def SUP_267_Y : CardDef :=
+  { WTR.draftCard SUP_267_Y_meta [
+    .activated .action false { actionPoints := 1, resources := 1 } [{ cost := .tapSource }] none false {
+      body := .prim .allyAttack },
+    .activated .instant false {} [{ cost := .tapSource }, { cost := .discardChoice { keywords := [.wateryGrave] } 1 }]
+      none false { body := .grant (.player .controller) .suppressOpponentsAttackHitTriggers .thisTurn } ]
+    with status := .partial }
+
+/-- Battlefield Beacon chooses up to three of each token mode at attack-trigger declaration. -/
+def SUP_266_Y : CardDef :=
+  let modes : List ModeSpec := [DTD.DTD_232.id, SUP_241.id, TCC.TCC_107.id].flatMap fun token =>
+    List.replicate 3 { body := .prim (.createToken .controller token 1) }
+  { WTR.draftCard SUP_266_Y_meta [
+    .triggered .onAttack false none none {
+      modes, triggerModeCount := some .ownSoulBanishmentsThisChain } ] with status := .partial }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_258_R, SUP_263_Y, SUP_264_R, SUP_266_Y, SUP_267_Y, SUP_268_B, SUP_269_R,
+  SUP_063, SUP_064, SUP_071, SUP_072, SUP_217_Y, SUP_245_B, SUP_251_B, SUP_255_B, SUP_257_R, SUP_259,
+  SUP_077_Y, SUP_081_R, SUP_083_Y, SUP_087_B, SUP_093_B, SUP_094_Y, SUP_133_Y, SUP_134_Y, SUP_215_R, SUP_216_B,
+  SUP_007_Y, SUP_012_R, SUP_013_Y, SUP_021_R, SUP_026_Y, SUP_034_R, SUP_056_Y, SUP_066_B, SUP_068_Y, SUP_076_Y,
   SUP_001, SUP_002, SUP_009, SUP_010, SUP_033_R, SUP_082_Y, SUP_089_R, SUP_127_R, SUP_218_R, SUP_219_B,
   SUP_096_B, SUP_139_B, SUP_211, SUP_252_Y, SUP_253,
   SUP_265_Y,

@@ -77,6 +77,8 @@ structure ActivationPayment where
   resourceX : Option (Nat × Nat) := none
   /-- This paid activation schedules destruction of this exact object during Close Step. -/
   destroySourceOnCombatClose : Bool := false
+  /-- This paid activation schedules destruction after the resulting attack deals damage. -/
+  destroySourceOnAttackLinkResolution : Bool := false
   /-- Whether paying for the ability moves the source to the owner's deck bottom. -/
   bottomSource : Bool := false
   /-- Whether the owner's deck is shuffled to complete payment of the ability. -/
@@ -696,6 +698,8 @@ structure GameState where
   heroLife : Std.ExtTreeMap Nat Int := ∅
   /-- Seats whose original hero has been replaced by a demi-hero. -/
   replacedHeroes : List PlayerId := []
+  /-- Weapon-zone capacities fixed when the opening heroes were selected. -/
+  startingWeaponZones : List (PlayerId × Nat) := []
   /-- Next `ObjId` counter (CR 3.0.9). -/
   nextId : Nat := 0
   /-- Next `Timestamp` counter (CR 6.3.3). -/
@@ -1228,12 +1232,30 @@ def withDeclaredPlayColors (s : GameState) (id : ObjId) (face : CardFace) : Card
       else current
     | _, _ => current) face
 
+/-- Read an ability restriction from attacks that still occupy links against this owner. -/
+def suppressesOwnedNonEquipmentAbilities (s : GameState) (owner : PlayerId) : Bool :=
+  s.combat.any fun chain => chain.links.any fun link =>
+    link.attackedHeroes.contains owner && link.attack.any fun id =>
+      (s.zone .combatChain).contains id &&
+        (s.obj? id).any fun obj => !obj.faceDown &&
+          (s.copiableObjectFace? id).any fun face =>
+            !(evalCharacteristics s.activeEffects obj face id).abilitiesLost &&
+              face.abilities.contains (.static_ none .self_ .suppressDefendingHeroOwnedAbilities)
+
+/-- Hide the functional text of a card while its owner is affected by the attack. -/
+def withOwnedAbilitySuppression (s : GameState) (id : ObjId) (face : CardFace) : CardFace :=
+  if !face.hasType .equipment && (s.obj? id).any (fun obj =>
+      obj.kind.cardId?.isSome && s.suppressesOwnedNonEquipmentAbilities obj.owner) then
+    { face with abilities := [], keywords := [], activationLimits := [], entryCounters := [],
+                playEffect := none, playRequirement := none, instantTiming := none }
+  else face
+
 /-- The rules-visible definition of a card or token, including supertype grants and the declared split. -/
 def cardDefOf? (s : GameState) (id : ObjId) : Option CardDef :=
   do
     let object ← s.obj? id
     let card ← s.declaredCardDefOf? id
-    let visible := fun face => s.withDeclaredPlayColors id <| s.withOwnedHeroClasses id
+    let visible := fun face => s.withDeclaredPlayColors id <| s.withOwnedAbilitySuppression id <| s.withOwnedHeroClasses id
       (s.withPublicFaceUpTalents id (s.withModularSubtype id (s.withOwnedBasePropertyLoss object face)))
     return { card with front := visible card.front, back := card.back.map visible }
 
@@ -1381,7 +1403,7 @@ def hasActionPhaseEffect (s : GameState) (p : PlayerId) (op : EffectOp) : Bool :
 def propertyStaticFace (s : GameState) (object : Object) (face : CardFace) (id : ObjId) : CardFace :=
   let face := if face.hasType .hero && (s.zone (.player object.owner .hero)).contains id &&
       s.hasActionPhaseEffect object.owner .loseAllAbilities then { face with abilities := [], keywords := [] }
-    else face
+    else s.withOwnedAbilitySuppression id face
   let (power, defense) := face.abilities.foldl (fun (power, defense) ability =>
     match ability with
     | .static_ none .self_ (.definePower value) => (some value, defense)
@@ -1879,6 +1901,10 @@ def arenaCombatSourceEffects (s : GameState) (defending participating : Bool) (s
         if inArsenal then some (fun player => (.matchingCard player filter, .addPower bonus)) else none
       | .static_ none (.allMatching .controller filter) (.addPower (.const bonus)) =>
         if inArsenal then none else some (fun player => (.matchingControlledCard player filter, .addPower bonus))
+      | .static_ none (.allMatching .controller filter) .halveBasePowerRoundedUp =>
+        if inArsenal then none else some (fun player => (.matchingControlledCard player filter, .halveBasePowerRoundedUp))
+      | .static_ none (.allMatching .controller filter) .halveBaseDefenseRoundedUp =>
+        if inArsenal then none else some (fun player => (.matchingControlledCard player filter, .halveBaseDefenseRoundedUp))
       | .static_ none (.allMatching .controller filter) (.addPowerPerOpposingHero amount) =>
         if inArsenal then none else some (fun player =>
           (.matchingControlledCard player filter, .addPower (amount * Int.ofNat (s.opposingHeroCount player))))
@@ -2147,13 +2173,11 @@ def nonAttackActionGoAgainDenied (s : GameState) : Bool :=
       | (_, _, .self_, .denyNonAttackActionGoAgain) => true
       | _ => false
 
-/-- The current hero's weapon-zone capacity, including any functional ability setting it. -/
+/-- Read the weapon-zone capacity printed on the original hero selected for the game. -/
 def weaponZoneCapacity (s : GameState) (player : PlayerId) : Nat :=
-  ((s.zone (.player player .hero)).head?.bind fun id => do
-    let object ← s.obj? id
-    let face ← s.objectFace? id
-    if object.faceDown || (evalCharacteristics s.activeEffects object face id).abilitiesLost then none
-    else some face.weaponZoneCapacity).getD 2
+  ((s.startingWeaponZones.find? (·.1 == player)).map Prod.snd).getD
+    (((s.zone (.player player .hero)).head?.bind fun id =>
+      (s.baseCardDefOf? id).map (·.front.weaponZoneCapacity)).getD 2)
 
 /-- Whether this player's hero currently forbids equipping weapons. -/
 def forbidsWeaponEquip (s : GameState) (player : PlayerId) : Bool :=
@@ -3146,6 +3170,21 @@ def attackKeywordDenied (s : GameState) (p : PlayerId) (keyword : KeywordInst) :
   s.activeEffects.any fun effect =>
     effect.target == .player p && effect.op == .denyAttackKeyword keyword && !effect.waitsForNextTurn
 
+/-- Derive the live defense restriction for a card on the same link as an active source of it. -/
+def defendingDefenseRestrictions (s : GameState) (defender : ObjId) : List ContinuousEffect :=
+  (s.combat.map (·.links)).getD [] |>.filterMap fun link => do
+    if !link.defending.contains defender then none else
+    let attack ← link.attack
+    if !(s.zone .combatChain).contains attack then none else
+    let object ← s.obj? attack
+    let face ← s.objectFace? attack
+    if object.faceDown || (evalCharacteristics s.activeEffects object face attack).abilitiesLost ||
+        !(face.abilities ++ link.grantedAbilities).contains (.static_ none .self_ .forbidDefendersDefenseGain)
+    then none
+    else some {
+      id := 0, source := attack, target := .obj defender, controller := link.attacker
+      op := .cantGainDefense, timestamp := object.timestamp }
+
 /-- Derive an object's characteristics before applying restrictions on its current attack. -/
 def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId)
     (proxyEffects : List ContinuousEffect := []) : Option DerivedChars :=
@@ -3190,13 +3229,13 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId)
         let link ← s.combat.bind CombatChain.activeLink?
         if link.attack == some attack && link.defending.contains id && o.kind.isCard then
           some { effect with target := .matchingAllCards filter } else none
-      | .matchingDefenders _, _ =>
+      | .matchingDefenders _, _ | .controlledDefenders _ _, _ =>
         if o.kind.isCard && s.isSourceDefending id then some effect else none
       | .player player, _ =>
         if effect.op == .cantGainAttackActionPower &&
           !(effect.duration == .thisActionPhase && s.phase == .actionPhase && s.active == some player)
         then none else some effect
-      | _, _ => some effect) ++ classes ++ ownedEffects ++ s.arenaCombatEffects id ++ s.boundPermanentPowerEffects id
+      | _, _ => some effect) ++ classes ++ ownedEffects ++ s.arenaCombatEffects id ++ s.boundPermanentPowerEffects id ++ s.defendingDefenseRestrictions id
     let projected := s.otherAttackBasePowerEffects id ++ proxyEffects
     let effects := if projected.isEmpty then effects else
       let nextId := effects.foldl (fun n effect => max n (effect.id + 1)) 0
@@ -3204,6 +3243,9 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId)
     let name (_ : Unit) := (evalCharacteristics effects o face id).name
     let materials := s.physicalMaterialEffects id o name
     let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects ++ materials) o face id
+    let chars := if o.kind.cardId?.isSome && !chars.types.contains .equipment &&
+        s.suppressesOwnedNonEquipmentAbilities o.owner then { chars with abilitiesLost := true, keywords := [] }
+      else chars
     let chars := if !o.faceDown && !chars.abilitiesLost && face.hasFixedCombatValues then
       { chars with
         baseCost := face.cost, cost := face.cost, basePower := face.power, power := face.power
