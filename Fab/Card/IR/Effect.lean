@@ -3014,6 +3014,10 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) (slot : Nat := 0) 
     let yes := (yes.bindHeroTarget hero slot).getD yes
     let no := (no.bindHeroTarget hero slot).getD no
     some (.destroyPermanentChoice chooser filter optional yes no (some (.seated hero)))
+  | .banishChosen (.ownerOfSlot index) zone optional classify yes no eligible excluded =>
+    if index != slot then none else
+      some (.banishChosen (.seated hero) zone optional classify
+        ((yes.bindHeroTarget hero slot).getD yes) ((no.bindHeroTarget hero slot).getD no) eligible excluded)
   | .unlessPayResources (.ownerOfSlot index) amount otherwise =>
     if index != slot then none else
     some (.unlessPayResources (.seated hero) amount ((otherwise.bindHeroTarget hero slot).getD otherwise))

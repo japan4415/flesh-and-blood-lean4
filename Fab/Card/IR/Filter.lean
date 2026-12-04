@@ -249,6 +249,8 @@ inductive TargetKind where
   | heroWithName (name : String)
   /-- A hero who paid for at least two plays with the same card name this turn. -/
   | heroWithRepeatedCardPlay
+  /-- Hero defending the activating player’s current attack, with an optional hero-attack requirement. -/
+  | defendingHero (attackedByHero : Bool := false)
   /-- An attack action card on the combat chain or stack. -/
   | attackAction
   /-- A public action card in the arena or a card-layer on the stack. -/
