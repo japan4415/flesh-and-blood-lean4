@@ -821,6 +821,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .playedFromBanishmentThisTurn => s.playedFromBanishmentThisTurn.contains ctrl
   | .defendedOnThisChain => s.combat.any fun chain => chain.links.any (·.defending.contains src)
   | .sourceDefendedThisTurn => s.defendedThisTurn.contains src
+  | .defendedColorThisTurn color => s.defendedCardColorsThisTurn.contains (ctrl, color)
   | .attackEnteredOutsideHandOrArsenal => s.attackEnteredOutsideHandOrArsenal src
   | .hitWithWeaponThisChain subtype => s.combat.any (fun chain => chain.hitWithWeapon ctrl subtype)
   | .completedContractThisTurn => s.completedContractsThisTurn.contains ctrl

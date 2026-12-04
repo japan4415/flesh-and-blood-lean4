@@ -2877,6 +2877,8 @@ inductive ContinuousMod where
   | firstWateryGravePlayGoAgain
   /-- The first matching attack action card played each turn has a live power bonus. -/
   | firstAttackActionOfSupertypePower (supertype : Supertype) (amount : Int)
+  /-- Modify the first attack that targeted this card's controller this turn. -/
+  | firstAttackTargetingControllerPower (amount : Int)
   /-- Add this installed source's arcane damage this turn to the first arcane damage card played. -/
   | firstArcaneCardBonusFromSourceDamage
   /-- The controller’s next Runechant damage event this turn cannot be prevented. -/

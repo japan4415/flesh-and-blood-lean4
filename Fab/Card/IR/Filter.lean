@@ -772,6 +772,8 @@ inductive Condition where
   | playedOtherColorThisTurn (color : ColorStrip)
   /-- The controller successfully played a card of this color during the current turn. -/
   | playedColorThisTurn (color : ColorStrip)
+  /-- The controller defended with a card of this color this turn. -/
+  | defendedColorThisTurn (color : ColorStrip)
   /-- A paid card play had this functional type during the turn. -/
   | playedCardTypeThisTurn (kind : CardType)
   /-- The last action card played other than this object had this supertype. -/

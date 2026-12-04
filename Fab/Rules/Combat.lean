@@ -2015,7 +2015,11 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
     if !esAtk.isEmpty && recipient.all (fun | .hero _ => true | _ => false) then
       consumeHeroTargetedAttackPower { s2 with activeEffects := attackEffects } attacker defender atkId announcedInfo
     else (announcedInfo, attackEffects)
+  let firstAttacks := if recipient.all (fun | .hero _ => true | _ => false) then
+    s2.firstAttackTargetsIncluding defender layerId else s2.firstAttacksTargetingThisTurn
   let attackState : GameState := { s2 with
+    firstAttacksTargetingThisTurn := firstAttacks.map fun (hero, attack) =>
+      (hero, if attack == layerId then atkId else attack)
     activeEffects := currentEffects.map fun effect =>
       let followed := effect.followPlayedCard layerId atkId
       match effect.target, effect.op with
