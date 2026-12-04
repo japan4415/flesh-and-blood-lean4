@@ -137,7 +137,43 @@ def lethalDamageTriggers (before after : GameState) (events : List Event) : List
           ({ trigger with effect := trigger.effect.bindAttackingHero dealer }, once)
     | _ => []
 
-/-- Observe public combat-stat and Go Again gains across one completed rules event. -/
+/-- Determine who destroyed an object via an instruction or its committed cost. -/
+def destructionActor (s : GameState) : Option PlayerId :=
+  match s.pending with
+  | .run _ _ _ _ (.finishDestroyPermanentChoice player _ _ _ _ :: _) :: _ => some player
+  | .run _ _ _ _ (.payDestroyedPermanents player _ _ _ _ :: _) :: _ => some player
+  | .run ctrl _ _ _ (.prim (.dealDamage _ target _) :: _) :: _
+  | .run ctrl _ _ _ (.prim (.arcaneDamageToMany (.runechant target)) :: _) :: _ =>
+    some (evalPlayerRef s ctrl target)
+  | .arcaneDamage affected .. :: _ => some affected
+  | .combatStep .damage _ :: _ => (s.combat.bind CombatChain.activeLink?).map (·.defender)
+  | .run ctrl .. :: _ => some ctrl
+  | .playPayCost player .. :: _ | .choosePermanentCost player .. :: _
+  | .chooseShuffleCards player .. :: _ | .chooseDieReroll player .. :: _ => some player
+  | _ => none
+
+/-- Track the first destruction performed by this player, even before an observer enters the arena. -/
+def recordAttributedDestructions (before after : GameState) (events : List Event) :
+    List (PlayerId × CardFace) × List (PendingTrigger × Bool) :=
+  let history := before.destroyedCardsByPlayerThisTurn
+  let current := after.destroyedCardsByPlayerThisTurn
+  let credited := current.take (current.length - history.length)
+  let possible := match destructionActor before with
+    | none => []
+    | some player =>
+      (events.filterMap (destroyedArenaCard? before)).map fun (_, face) => (player, face)
+  let uncredited := credited.foldl List.erase possible
+  let added := credited.reverse ++ uncredited
+  let (_, triggers) := added.foldl (fun (seen, pending) (player, destroyed) =>
+    let triggers := installedCardTriggers before player fun
+      | .onFirstDestroyedByController filter =>
+        cardFaceMatches filter destroyed &&
+          !seen.any (fun (actor, card) => actor == player && cardFaceMatches filter card)
+      | _ => false
+    ((player, destroyed) :: seen, pending ++ triggers)) (history, [])
+  (uncredited.reverse ++ current, triggers)
+
+/-- Observe public combat-stat, Go Again, and player-attributed events. -/
 def recordCombatStatGain (before after : GameState) (events : List Event) : GameState :=
   let rolledBack := before.playRollback.any fun snapshot => after.nextId == snapshot.nextId
   let resets := after.result.isSome || before.turn != after.turn || rolledBack ||
@@ -189,16 +225,27 @@ def recordCombatStatGain (before after : GameState) (events : List Event) : Game
           (fun seen supertype => insertUnique (player, supertype) seen) history
         else history
       | _ => history) after.banishedCardSupertypesThisTurn
+  let bloodDebt := if resets then after.bloodDebtBanishersThisTurn else
+    events.foldl (fun history event => match event with
+      | .banished owner card false banisher =>
+        if (after.obj? card).any (·.kind.isCard) && (after.characteristics card).any (·.keywords.contains .bloodDebt) then
+          insertUnique (banisher.getD owner) history else history
+      | _ => history) after.bloodDebtBanishersThisTurn
   let (delayed, damageTriggers) := if resets then (after.delayedTriggers, [])
     else consumeFirstOpposingHeroDamage after events
+  let attributed := if resets then (after.destroyedCardsByPlayerThisTurn, [])
+    else recordAttributedDestructions before after events
   let powerTriggers := if resets then [] else reactionPowerGainTriggers before after
   let lethal := if resets then [] else lethalDamageTriggers before after events
-  let queued := queueCardTriggers { after with delayedTriggers := delayed } (powerTriggers ++ damageTriggers ++ lethal)
+  let queued := queueCardTriggers { after with delayedTriggers := delayed }
+    (powerTriggers ++ damageTriggers ++ lethal ++ attributed.2)
   { after with
     combatStatGainedThisTurn := gains, weaponsGainedGoAgainThisTurn := weaponGains
     defendedThisTurn := defenders
     defendedCardColorsThisTurn := defendedColors
     banishedCardSupertypesThisTurn := banishedSupertypes
+    bloodDebtBanishersThisTurn := bloodDebt
+    destroyedCardsByPlayerThisTurn := attributed.1
     pending := flushQueuedBeforePriority after queued
     pendingTriggers := queued.pendingTriggers
     delayedTriggers := delayed

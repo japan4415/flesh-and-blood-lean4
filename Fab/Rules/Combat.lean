@@ -271,16 +271,18 @@ def installedFilteredAttackModifiers (s : GameState) (link : ChainLink) : List (
       | (controller, _, .allAttacks filter, modifier@(.goAgainAboveBaseMultiple _)) =>
         if owner == controller && liveAttackMatchesFilter s link filter then some (source, modifier) else none
       | _ => none
-    let marked :=
-      if link.targetsHero && isPlayerMarked s link.defender &&
-          (s.obj? source).any (!·.faceDown) &&
-          (s.characteristics source).any (fun chars => chars.controller == owner && !chars.abilitiesLost) then
+    let conditional := (s.characteristics source).toList.flatMap fun chars =>
+      if (s.obj? source).any (!·.faceDown) && !chars.abilitiesLost then
         ((s.objectFace? source).map (·.abilities)).getD [] |>.filterMap fun
           | .static_ (some .attackingMarkedHero) (.allAttacks filter) modifier@(.addPower _) =>
-            if liveAttackMatchesFilter s link filter then some (source, modifier) else none
+            if chars.controller == owner && link.targetsHero && isPlayerMarked s link.defender &&
+                liveAttackMatchesFilter s link filter then some (source, modifier) else none
+          | .static_ (some .playedFromBanished) (.allAttacks filter) modifier@(.addPower _) =>
+            if link.playedFromBanished && link.attackLki.owner == chars.controller &&
+                liveAttackMatchesFilter s link filter then some (source, modifier) else none
           | _ => none
       else []
-    ongoing ++ marked
+    ongoing ++ conditional
 
 /-- Match a live attack to an ordinal in its controller's recorded subtype history. -/
 def attackSubtypeOrdinalApplies (s : GameState) (link : ChainLink) (effect : ContinuousEffect)
@@ -846,11 +848,12 @@ def combatResponseRestricted (s : GameState) (player : PlayerId) : Bool :=
 def combatWithDepartingAttackLki (before after : GameState) (events : List Event) : Option CombatChain :=
   let departed := events.filterMap fun
     | .moved id _ .combatChain dst => if dst == .combatChain then none else some id
+    | .allyDiedInBanishment source => some source
     | _ => none
   if departed.isEmpty then after.combat else
     after.combat.map fun chain =>
       let links := chain.links.map fun link =>
-        let leaves := link.attack.any departed.contains
+        let leaves := link.attack.any departed.contains || link.attackSource.any departed.contains
         let namedSourceLeaves := (link.attackSource.or link.attack).any departed.contains
         let keywords := if leaves && linkHasKeyword before link .goAgain then
           insertUnique .goAgain link.grantedKeywords
@@ -2221,6 +2224,8 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
         newLink.playedFromArsenal
       | .static_ (some .playedFromBanished) .self_ (.grantKeyword .goAgain) =>
         newLink.playedFromBanished
+      | .static_ (some .playedFromOwnBanished) .self_ (.grantKeyword .goAgain) =>
+        newLink.playedFromBanished && newLink.attackLki.owner == attacker
       | .static_ (some .dealtDamageToDefendingHeroThisTurn) .self_ (.grantKeyword .goAgain) =>
         s3.attackControllerDamagedDefendingHero atkId
       | .static_ (some .cardEnteredBanishedThisTurn) .self_ (.grantKeyword .goAgain) =>
@@ -2243,6 +2248,8 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
         decide (minimum ≤ newLink.effectCostBanished.countP (cardFaceMatches filter))
       | .static_ (some .precedingAttackHit) .self_ (.addPower (.const _)) => prevLinks.head?.any (·.hit)
       | .static_ (some .playedFromBanished) .self_ _ => newLink.playedFromBanished
+      | .static_ (some .playedFromOwnBanished) .self_ _ =>
+        newLink.playedFromBanished && newLink.attackLki.owner == attacker
       | .static_ (some .attackEnteredOutsideHandOrArsenal) .self_ (.addPower (.const _)) =>
         s3.attackEnteredOutsideHandOrArsenal atkId
       | .static_ (some (.chargedColorForPlay color)) .self_ _ => newLink.chargedColor == some color

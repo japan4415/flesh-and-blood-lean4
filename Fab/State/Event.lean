@@ -21,6 +21,8 @@ inductive Event where
   | moved (oldId newId : ObjId) (src dst : Zone)
   /-- A destroy instruction succeeded on this object, identified before it left its zone (CR 8.5.4). -/
   | destroyed (source : ObjId)
+  /-- An Ally died by being banished face-down while its damage was prevented. -/
+  | allyDiedInBanishment (source : ObjId)
   /-- Phantasm destroyed an attack action card controlled by this hero. -/
   | attackActionDestroyedByPhantasm (controller : PlayerId) (source : ObjId)
   /-- An Illusionist attack, including an attacking permanent, was actually destroyed by Phantasm. -/

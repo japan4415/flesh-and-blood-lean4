@@ -416,6 +416,8 @@ inductive Trigger where
   | onSelfOrControlledDestroyed (filter : CardFilter)
   /-- The first destruction this turn of a matching arena card the source's controller controls. -/
   | onFirstControlledDestroyed (filter : CardFilter)
+  /-- The observing player first destroys an arena object matching the filter this turn. -/
+  | onFirstDestroyedByController (filter : CardFilter)
   /-- This is defending a live attack of at least the specified power without the named supertype. -/
   | onDefendingAttackAtLeast (minimum : Nat) (excluded : Supertype)
   /-- When a weapon attack you control hits (Dorinthea, Refraction Bolters). -/
@@ -617,6 +619,8 @@ inductive ExtraCost where
   | setPermanentTapped (filter : CardFilter) (tapped : Bool)
   /-- Discard the source from its owner's hand (CR 1.7.4b, 3.10). -/
   | discardSelf
+  /-- Discard the source and any other hand cards, binding their combined base defense. -/
+  | discardSelfAndAnyHandCards (defenseTotal : VarId)
   /-- Banish the source from its owner's hand, face-up. -/
   | banishSelfFromHand
   /-- Banish the source card from the arena, face up, as an activation cost. -/
@@ -795,6 +799,8 @@ inductive PrivateCardMove where
   | cycleHand
   /-- Return a card from arsenal to the controller's hand. -/
   | recoverArsenal
+  /-- Reveal a player's hand and arsenal, then discard and destroy the revealed matches. -/
+  | revealHandAndArsenal (owner : PlayerRef) (filter : CardFilter)
   /-- Offer each other living hero a hand exchange in turn order, drawing if no token was gained. -/
   | cycleOtherHeroes (token : CardId)
   /-- Offer a single living hero a hand exchange, rewarding the effect controller for a move. -/
@@ -1368,6 +1374,10 @@ inductive BanishedCardEffect where
   | concealAll (player : PlayerRef)
   /-- Conceal all of this player's banishment, then exchange life for each actual concealment. -/
   | concealAllAndExchangeLife (player : PlayerRef)
+  /-- Bottom the resolving card and one matching action from its controller's banishment. -/
+  | bottomWithSource (filter : CardFilter)
+  /-- Banish the exact card observed by the pitch trigger if it is still in pitch. -/
+  | banishPitchedCard (card : Option ObjId := none)
   /-- Give a chosen face-up card in banishment power or Go Again until end of turn. -/
   | grant (filter : CardFilter) (bonus : BanishedCardBonus) (chosen : Option ObjId := none)
   /-- Look at one opponent's deck and let the controller play matching cards from their banishment. -/
@@ -1620,6 +1630,10 @@ inductive PermanentControl where
       (gained : Bool := false) (chosen : Option ObjId := none)
   /-- Return a matching permanent the effect controller controls to its owner's hand. -/
   | returnControlledToHand (filter : CardFilter)
+  /-- Choose a current Aura's live name and return one Aura with that name. -/
+  | nameAndReturnAura (owner : PlayerRef) (chosen : Option (ObjId × String) := none)
+  /-- Return this hero's Aura permanents with the name previously recorded on the attack. -/
+  | returnNamedAuras (owner : PlayerRef)
 deriving DecidableEq, Repr
 
 /-- Ways an effect can let its controller play a card that entered a graveyard. -/
@@ -2279,8 +2293,9 @@ inductive Prim where
   /-- Select a source at resolution and shield the recipient against its damage this turn. -/
   | shieldDamageFromChosenSource (recipient : PlayerRef) (amount : Nat)
       (offerLifeToLowest : Bool := false) (selected : Option ObjId := none)
-  /-- Prevent all damage from the next damage event to this hero this turn. -/
+  /-- Prevent all damage from the next eligible event to this hero, or from one Ally this turn. -/
   | preventAllDamageOnce (p : PlayerRef) (onlySource : Option CardFilter := none)
+      (fromAllyUntilEndOfTurn : Option ObjRef := none)
   /-- Each action card the hero plays through the end of their next turn triggers life loss. -/
   | loseLifeForActionPlays (p : PlayerRef) (amount : Nat)
   /-- Create one token under this hero's control after each activation through their next turn. -/
@@ -3210,6 +3225,8 @@ inductive ContinuousMod where
   | playableFromBanished
   /-- Permit one face-up matching card to be played from your banished zone. -/
   | playOneMatchingFromBanished (filter : CardFilter)
+  /-- Expand one matching activation's banished-zone target to any player's banishment. -/
+  | nextActivationMayTargetAnyBanished (source : CardId)
   /-- The controller may play Watery Grave cards from their graveyard after a matching color entered. -/
   | playWateryGraveAfterColor (color : ColorStrip)
   /-- The controller's first paid Watery Grave card from the graveyard each turn gains Go Again. -/
@@ -3218,6 +3235,8 @@ inductive ContinuousMod where
   | firstAttackActionOfSupertypePower (supertype : Supertype) (amount : Int)
   /-- Grant power and unpreventable damage to the specified low-base-power attack action played this turn. -/
   | unpreventableAttackActionByBasePower (ordinal : Nat) (maximum amount : Int)
+  /-- Grant a live ability to the first attack action sharing any listed supertype. -/
+  | firstMatchingAttackGetsTrigger (supertypes : List Supertype) (trigger : Trigger) (body : Effect)
   /-- Modify the first attack that targeted this card's controller this turn. -/
   | firstAttackTargetingControllerPower (amount : Int)
   /-- The card's resource cost to play, power, and defense cannot be modified in any zone. -/

@@ -206,6 +206,8 @@ inductive EffectOp where
   | allowBanishedPlay (attack : Option ObjId)
   /-- Normal timing permission that consumes every permission from this same source. -/
   | allowOneBanishedPlay
+  /-- One matching activated source may target a card in any player's banishment. -/
+  | nextActivationMayTargetAnyBanished (source : CardId)
   /-- A privately eligible face-down banished card may be played at its usual timing. -/
   | allowFaceDownBanishedPlay (filter : CardFilter)
   /-- Permit play of the tracked card from its owner's graveyard. -/
@@ -450,7 +452,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addType _ | .addSubtype _ | .setSubtypes _ => .stage4TypeSubtype
   | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _
   | .loseOwnedBaseProperty .classAndTalent => .stage5Supertype
-  | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowOneBanishedPlay | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources | .loseKeyword _ | .loseAllAbilities
+  | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowOneBanishedPlay | .nextActivationMayTargetAnyBanished _ | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources | .loseKeyword _ | .loseAllAbilities
   | .cantDrawCards | .replaceNextOpposingGoldDraw | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .unfrozenFromAura | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .requireDefenseAgainstController _ | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard | .returnBanishedWhenSourceLeaves
@@ -488,7 +490,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ | .setBaseIntellect _ => .set
   | .scaleBasePower _ _ | .halveBasePowerRoundedUp | .halveBaseDefenseRoundedUp | .mulPower _ | .divPower _ => .mulDiv
-  | .addNames _ | .addPlayColor _ | .addType _ | .addSubtype _ | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowOneBanishedPlay | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
+  | .addNames _ | .addPlayColor _ | .addType _ | .addSubtype _ | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowOneBanishedPlay | .nextActivationMayTargetAnyBanished _ | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
   | .combatParticipantPower _ _ _ | .addPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .addPowerWithKeyword _ _
   | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
   | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _
@@ -543,7 +545,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .nextPlayedCardSupertype _ | .playedCardEntryCounter _ | .grantTappedAllyAttack _ _ _ => c
   | .grantKeyword (.arcaneBarrier n) => { c with keywords := .arcaneBarrier n :: c.keywords }
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
-  | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .waiveWeaponAttackBaseResources _ _ | .allowBanishedPlay _ | .allowOneBanishedPlay | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
+  | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .waiveWeaponAttackBaseResources _ _ | .allowBanishedPlay _ | .allowOneBanishedPlay | .nextActivationMayTargetAnyBanished _ | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _ | .replaceNextLifeGainWithLoss | .replaceNextGoldAbilityDraw | .putOnDeckBottomInsteadOfTop
   | .cantDrawCards | .replaceNextOpposingGoldDraw | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .unfrozenFromAura | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .requireDefenseAgainstController _ | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays

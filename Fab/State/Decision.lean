@@ -608,7 +608,7 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
     else if let some payment := choice.powerReveal then
       decide (payment.minimum ≤ payment.powerOf selected)
     else if let some (_, _, count) := choice.activationCardCost then
-      selected.length == count
+      if choice.mayFail then decide (selected.length ≤ count) else selected.length == count
     else if let some payment := choice.banishPayment then
       payment.accepts selected.length
     else if let some (_, count) := choice.randomArsenalAfterBanish then

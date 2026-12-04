@@ -170,6 +170,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
       victim.wfBool numSlots && damage > 0 && remaining.isNone && chosen.isNone
     | .raidGold _ remaining gained chosen => remaining.isNone && !gained && chosen.isNone
     | .returnControlledToHand _ => true
+    | .nameAndReturnAura owner chosen => owner.wfBool numSlots && chosen.isNone
+    | .returnNamedAuras owner => owner.wfBool numSlots
   | .wager attack _ => attack.wfBool numSlots env
   | .awardWager _ _ _ _ _ => false
   | .createTokensForHeroes _ (.choosing _ _) => false
@@ -298,8 +300,9 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishedCardEffect (.grant _ _ chosen) => chosen.isNone
   | .banishedCardEffect (.borrowFromOpponent _ chosen) => chosen.isNone
   | .banishedCardEffect (.declarePlayPermission _) => false
+  | .banishedCardEffect (.banishPitchedCard card) => card.isNone
   | .banishedCardEffect (.allowZonePlay _ _) => false
-  | .banishedCardEffect (.allowCostCardsNextActionPhase _) => true
+  | .banishedCardEffect (.allowCostCardsNextActionPhase _) | .banishedCardEffect (.bottomWithSource _) => true
   | .banishedCardEffect (.matchDeckTopInHand owner) => owner.wfBool numSlots
   | .banishedCardEffect (.searchDeckForSameName _ names) => names.isNone
   | .banishedCardEffect (.revealAttackForPowerLoss missing) => decide (0 ≤ missing)
@@ -369,6 +372,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .exposeArsenalDefenseReaction selected => selected.isNone
   | .lockEquipmentActivations target => target.wfBool numSlots env
   | .preventEquipmentDefense selected => selected.isNone
+  | .privateCardMove (.revealHandAndArsenal owner _) => owner.wfBool numSlots
   | .privateCardMove (.offerHandCycle _ _) => false
   | .privateCardMove (.offerDrawForToken player _) => player.wfBool numSlots
   | .privateCardMove (.inspectForDefender (.deckTop count _)) => decide (0 < count)
@@ -496,7 +500,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .preventDamageOnce p n _ _ _ chooseHero =>
     p.wfBool numSlots && n.wfBool numSlots env hasX && (!chooseHero || p == .controller)
   | .preventDamageAtMost p maximum => p.wfBool numSlots && decide (0 < maximum)
-  | .preventAllDamageOnce p _ | .loseLifeForActionPlays p _ => p.wfBool numSlots
+  | .preventAllDamageOnce p _ source => p.wfBool numSlots && source.all (·.wfBool numSlots env)
+  | .loseLifeForActionPlays p _ => p.wfBool numSlots
   | .tokenForAbilityActivations p _ => p.wfBool numSlots
   | .closeCombatChain => true
   | .phantasmOperation (.resolve _ _) => false
@@ -621,6 +626,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addIntellect _ => true
   | .setBaseIntellect value => value.wfBool numSlots env hasX
   | .reduceCostBy amount => amount.wfBool numSlots env hasX
+  | .firstMatchingAttackGetsTrigger tags _ body => !tags.isEmpty && body.wfBool numSlots env hasX
   | .skipEndPhaseUntapWhileTapped | .modifyCost _ | .modifyCostPerOpposingHero _ | .discountFirstNamedWeaponAttack _ _ | .addPowerPerOpposingHero _ | .attackAnyOpposingHero
   | .attackAnyOpposingHeroOrAlly
   | .playMatchingFromBanished _ | .lookAtOwnDeckTop | .playDeckTopAsInstant _ _ | .countsAsEquippedEvos _
@@ -709,7 +715,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .doubleDamageToHero | .forbidDamagePrevention | .suppressHitTriggers
   | .suppressAttackHitsOnHero | .suppressAttackActionHitTriggers
   | .countsAsRunechant | .countsAsGold | .modifyPlayCostPerRunechant _ => true
-  | .playOneMatchingFromBanished _ | .playableFromBanished | .playWateryGraveAfterColor _ | .firstWateryGravePlayGoAgain
+  | .nextActivationMayTargetAnyBanished _ | .playOneMatchingFromBanished _ | .playableFromBanished | .playWateryGraveAfterColor _ | .firstWateryGravePlayGoAgain
   | .firstAttackActionOfSupertypePower _ _ | .unpreventableAttackActionByBasePower _ _ _
   | .firstAttackTargetingControllerPower _ | .fixedCombatValues
   | .firstNamedAttackCardGoAgain _ _ | .firstAttackSubtypeGoAgain _ _ | .denyNonAttackActionGoAgain
@@ -735,7 +741,7 @@ def ModeSpec.wfBool (m : ModeSpec) (hasX : Bool) : Bool :=
 
 /-- Static well-formedness check for `EffectDef`, allowing inherited `hasX` from an enclosing
 ability cost. Checks both direct targets/body and every per-mode `ModeSpec` (CR 5.1.2a). -/
-def EffectDef.wfBool (ed : EffectDef) (inheritedHasX : Bool := false) (eventSlots : Nat := 0) : Bool :=
+def EffectDef.wfBool (ed : EffectDef) (inheritedHasX : Bool := false) (env : List VarId := []) (eventSlots : Nat := 0) : Bool :=
   let numSlots := ed.targets.length + eventSlots
   let hasX := inheritedHasX || hasXCost ed.extraCosts
   ed.extraCosts.all (fun ec => match ec.cond with | none => true | some c => c.wfBool numSlots) &&
@@ -748,7 +754,7 @@ def EffectDef.wfBool (ed : EffectDef) (inheritedHasX : Bool := false) (eventSlot
     ed.modes.isEmpty && ed.targets.isEmpty && ed.extraCosts.isEmpty && ed.variablePlayTargets.isNone)) &&
   (ed.variablePlayTargets.isNone || hasX) &&
   ed.targets.all (TargetSpec.wfBool numSlots) &&
-  ed.body.wfBool numSlots [] hasX &&
+  ed.body.wfBool numSlots env hasX &&
   ed.invalidActivationTargetEffect.all (·.wfBool 0 [] hasX) &&
   ed.onPayX.all (fun (_, body) => hasX && body.wfBool 0 [] true) &&
   ed.triggerModeCount.all (fun count => !ed.modes.isEmpty && ed.targets.isEmpty &&
@@ -760,15 +766,18 @@ def Ability.wfBool (ability : Ability) (sourceHasX : Bool := false) : Bool :=
   match ability with
   | .activated _ _ _ extraCosts cond _ effect =>
     let hasX := hasXCost extraCosts
+    let variables := extraCosts.filterMap fun
+      | { cost := .discardSelfAndAnyHandCards total, optional := false, cond := none } => some total
+      | _ => none
     (match cond with | none => true | some c => c.wfBool effect.targets.length) &&
-    effect.wfBool hasX
+    effect.wfBool hasX variables
   | .triggered event _ ordinal cond effect =>
     let eventSlots := match event with
       | .onAnyHeroDrawDuringActionPhase | .onEachActionPhase => 1
       | _ => 0
     (match ordinal with | none => true | some k => decide (0 < k)) &&
     (match cond with | none => true | some c => c.wfBool effect.targets.length) &&
-    (eventSlots == 0 || effect.targets.isEmpty) && effect.wfBool sourceHasX eventSlots
+    (eventSlots == 0 || effect.targets.isEmpty) && effect.wfBool sourceHasX (eventSlots := eventSlots)
   | .static_ cond scope mod =>
     (match cond with | none => true | some c => c.wfBool 0) &&
     scope.wfBool 0 [] &&

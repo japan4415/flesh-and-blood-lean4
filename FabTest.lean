@@ -873,3 +873,5 @@ import FabTest.IarNecromancerAndRunebladeNext
 
 import FabTest.IarNextDecisionLabels
 import FabTest.SmolderingSteel
+
+import FabTest.IarFinalCards
