@@ -8077,28 +8077,66 @@ def layerEffectOrigin (s : GameState) (topId : ObjId) (info : LayerInfo) : Playe
       info.triggerEffect.any searchesDeckForAttack then topId else origin
   (controller, source)
 
+/-- Preview arcane damage with source modifiers, before damage replacement effects. -/
+def announcedArcaneDamage (s : GameState) (controller : PlayerId) (source : ObjId)
+    (hero : PlayerId) : ArcaneDamageInstruction → Nat
+  | .runechant recipient =>
+    if evalPlayerRef s controller recipient == hero then modifiedDamageAmount s source .arcane 1 else 0
+  | .fromHero recipient amount =>
+    if evalPlayerRef s controller recipient == hero && (s.heroTargetObject? hero).isSome then
+      (s.heroTargetObject? controller).elim 0 (fun origin => modifiedDamageAmount s origin .arcane amount)
+    else 0
+  | .fromHeroToLiving recipient amount =>
+    if (evalObjRef source recipient).any (s.isHeroTarget hero) then
+      (s.heroTargetObject? controller).elim 0 (fun origin => modifiedDamageAmount s origin .arcane amount)
+    else 0
+  | .fromActiveAttackAction attack amount =>
+    let origin := (evalObjRef source attack).filter fun card =>
+      (s.zone .combatChain).contains card && (unresolvedActiveLink? s).any fun link =>
+        link.defender == hero && (link.attack == some card || link.defending.contains card)
+    origin.elim 0 (fun card => modifiedDamageAmount s card .arcane amount)
+  | .pair first second amount =>
+    let hits := [first, second].countP (fun ref => evalPlayerRef s controller ref == hero)
+    modifiedDamageAmount s source .arcane (hits * amount)
+  | .opponents amount includeController =>
+    if (heroEffectOrder s controller includeController).contains hero then
+      modifiedDamageAmount s source .arcane amount
+    else 0
+  | .chosenOpponent amount =>
+    if heroEffectOrder s controller false == [hero] then
+      modifiedDamageAmount s source .arcane amount
+    else 0
+  | .declaredHeroAndAllies amount _ =>
+    if (s.layerMeta.get? source.n).any (fun info => info.heroTarget == some hero) then
+      modifiedDamageAmount s source .arcane amount
+    else 0
+  | .livingObjects amount objects _ =>
+    objects.countP (s.isHeroTarget hero) * modifiedDamageAmount s source .arcane amount
+  | .afterDestroyingDeclaredAuras =>
+    match s.layerMeta.get? source.n with
+    | some info =>
+      if info.heroTarget == some hero then
+        let targets := info.playControlledTargets.filter (zeroCostAuraTargets s hero).contains
+        let (after, events) := destroyManyObjsByEffect s controller targets
+        let destroyed := events.countP (fun | .destroyed _ => true | _ => false)
+        modifiedDamageAmount after source .arcane destroyed
+      else 0
+    | none => 0
+
 mutual
 
-/-- Raw damage that this deterministic resolution would deal to an already-declared target. -/
+/-- Damage that this deterministic layer would deal to an already-declared target. -/
 def announcedLayerDamage (s : GameState) (controller : PlayerId) (source : ObjId) (hero : PlayerId)
     (fromArsenal : Bool) (env : List (VarId × Int)) : Effect → Nat
-  | .prim (.dealDamage _ player amount) =>
-    if evalPlayerRef s controller player == hero then clampNonNeg (evalNumExpr s controller env amount (some source)) else 0
-  | .prim (.dealDamageToLiving _ target amount _) =>
-    if (evalObjRef source target).any (s.isHeroTarget hero) then
-      clampNonNeg (evalNumExpr s controller env amount (some source))
+  | .prim (.dealDamage kind player amount) =>
+    if evalPlayerRef s controller player == hero then
+      modifiedDamageAmount s source kind (clampNonNeg (evalNumExpr s controller env amount (some source)))
     else 0
-  | .prim (.arcaneDamageToMany (.runechant player)) => if evalPlayerRef s controller player == hero then 1 else 0
-  | .prim (.arcaneDamageToMany (.fromHero player amount)) =>
-    if evalPlayerRef s controller player == hero then amount else 0
-  | .prim (.arcaneDamageToMany (.fromHeroToLiving object amount)) =>
-    if (evalObjRef source object).any (s.isHeroTarget hero) then amount else 0
-  | .prim (.arcaneDamageToMany (.pair first second amount)) =>
-    if [evalPlayerRef s controller first, evalPlayerRef s controller second].contains hero then amount else 0
-  | .prim (.arcaneDamageToMany (.declaredHeroAndAllies amount _)) =>
-    if (s.layerMeta.get? source.n).any (fun info => info.heroTarget == some hero) then amount else 0
-  | .prim (.arcaneDamageToMany (.livingObjects amount objects _)) =>
-    if objects.any (s.isHeroTarget hero) then amount else 0
+  | .prim (.dealDamageToLiving kind target amount _) =>
+    if (evalObjRef source target).any (s.isHeroTarget hero) then
+      modifiedDamageAmount s source kind (clampNonNeg (evalNumExpr s controller env amount (some source)))
+    else 0
+  | .prim (.arcaneDamageToMany instruction) => announcedArcaneDamage s controller source hero instruction
   | .prim (.flickDagger _ player _ _) => if evalPlayerRef s controller player == hero then 1 else 0
   | .bindNumber key number body =>
     let value := evalNumExpr s controller env number (some source)
@@ -8125,11 +8163,31 @@ def declaredDamageHero (s : GameState) (hero : PlayerId) (info : LayerInfo) : Bo
       (info.triggerLivingTarget.map Prod.fst).toList ++ ((info.triggerLivingTargets.map Prod.snd).getD []) ++
       (info.activationTarget.map Prod.snd).toList).any (s.isHeroTarget hero)
 
+/-- Compute actual attack power and the defense assigned to this recipient, before damage replacements. -/
+def declaredAttackDamageToHero (s : GameState) (link : ChainLink) (hero : PlayerId) : Nat :=
+  let target := AttackTarget.hero hero
+  let valid := if link.isPalaceEventAttack then validPalaceAttackRecipient s target
+    else validAttackRecipient s link.attacker target (link.attackSource.or link.attack) link.attack
+  if link.attackedHeroes.contains hero && linkAttackExists s link && valid then
+    let focused := { (link.focusAttackRecipient target hero) with defending := link.defendersAgainst target }
+    calcCombatDamage (linkAttackPower s link) (linkTotalDefense s focused) * link.damageMultiplier
+  else 0
+
+/-- A declared attack on the stack has no defenders; preview its normal combat entry. -/
+def attackLayerDamageToHero (s : GameState) (layer : ObjId) (hero : PlayerId) (info : LayerInfo) : Nat :=
+  if !(attackRecipientsForPayment s info.controller layer).contains (.hero hero) ||
+      !canEnterAttackLayer s layer info then 0 else
+  let normalized := normalizeLayerAttackRecipients s layer info
+  let (preview, _, _) := enterAttackStep normalized layer info.controller
+  (preview.combat.bind CombatChain.activeLink?).elim 0
+    (fun link => declaredAttackDamageToHero preview link hero)
+
 /-- Predict damage to a publicly declared hero from one stack layer, before replacements. -/
 def stackLayerDamageToHero (s : GameState) (layer : ObjId) (hero : PlayerId) : Nat :=
   match s.layerMeta.get? layer.n with
   | some info =>
-    if isAttackLayer s layer || !declaredDamageHero s hero info then 0 else
+    if isAttackLayer s layer then attackLayerDamageToHero s layer hero info
+    else if !declaredDamageHero s hero info then 0 else
     let effect := nonAttackLayerEffect s layer info (meldedTargetsInvalid s layer info)
     let (controller, source) := layerEffectOrigin s layer info
     announcedLayerDamage s controller source hero info.fromArsenal [] effect
@@ -8138,13 +8196,13 @@ def stackLayerDamageToHero (s : GameState) (layer : ObjId) (hero : PlayerId) : N
 /-- A single declared layer or the currently targeted attack must threaten lethal damage. -/
 def heroThreatenedWithLethalDamage (s : GameState) (hero : PlayerId) : Bool :=
   let lethal (amount : Nat) := 0 < amount && decide (s.lifeOf hero ≤ Int.ofNat amount)
-  let attack := s.combat.filter (fun chain => chain.step == .defend || chain.step == .reaction || chain.step == .damage)
-  attack.any (fun chain => chain.activeLink?.any fun link =>
-    let target := AttackTarget.hero hero
-    let focused := { (link.focusAttackRecipient target hero) with defending := link.defendersAgainst target }
-    link.attackedHeroes.contains hero && linkAttackExists s link &&
-      lethal (calcCombatDamage (linkAttackPower s link) (linkTotalDefense s focused) * link.damageMultiplier)) ||
-    (s.zone .stack).any (fun layer => lethal (stackLayerDamageToHero s layer hero))
+  let attack := s.combat.any fun chain => chain.activeLink?.any fun link =>
+    let damagePending := match chain.step with
+      | .attack | .defend | .reaction => true
+      | .damage => link.attack.any (fun source => s.pending.contains (.combatStep .damage source))
+      | _ => false
+    damagePending && lethal (declaredAttackDamageToHero s link hero)
+  s.lifeOf hero > 0 && (attack || (s.zone .stack).any (fun layer => lethal (stackLayerDamageToHero s layer hero)))
 
 /-- Check supported activation requirements using the acting player’s hand and turn state (CR 5.2.2). -/
 def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Option Condition → Bool
