@@ -609,6 +609,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     decide (minimum ≤ links.foldl (fun count link =>
       count + link.flickedDaggerHits.length + (if link.hit then 1 else 0)) 0)
   | .controlledChainLinksGe supertype minimum => decide (minimum ≤ s.controlledChainLinkCount ctrl supertype)
+  | .controlledAttacksGe minimum => decide (minimum ≤ s.attacksThisTurn.count ctrl)
   | .prevChainLinkNamed name =>
     match s.combat.bind CombatChain.prevLink? with
     | some prev => (s.linkAttackNames prev).contains name
@@ -11612,6 +11613,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .addSupertype supertype =>
         match scope with
         | .nextAttack _ => some (.addSupertype supertype)
+        | .chainAttacks => if dur == .thisCombatChain then some (.addSupertype supertype) else none
         | _ => none
       | .nextPlayedCardBasePower power =>
         match scope with
@@ -11713,7 +11715,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .allAttacks filter, .grantAttackAbility _
         | .allAttacks filter, .addCostRes _
         | .allAttacks filter, .subCostRes _ => .allAttacks filter
-        | .chainAttacks, .addPower _ => .chainAttacks
+        | .chainAttacks, .addPower _ | .chainAttacks, .addSupertype _ => .chainAttacks
         | .attackingCards filter controllerOnly, .addPower _ =>
           .attackingCards (if controllerOnly then some ctrl else none) filter
         | .attackOrdinal ordinal, .addPower _ => .attackSubtypeOrdinal ordinal []

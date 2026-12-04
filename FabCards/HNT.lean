@@ -17,6 +17,15 @@ def markDefender : Effect := .prim (.markHero .defendingHero)
 /-- Trigger Mark when the source hits a hero. -/
 def markOnHit : Ability := .triggered .onHitHero false none none { body := markDefender }
 
+/-- Prowess of Agility rewards the fourth attack and checks its own end-phase threshold on resolution. -/
+def HNT_073_B : CardDef :=
+  { WTR.draftCard HNT_073_B_meta [
+      .triggered (.onControlledAttackOrdinal 4) false none none {
+        body := .may (.destroyThen .self_ (.prim (.draw .controller (.const 1)))) .nop },
+      .triggered .onStartOfEndPhase false none none {
+        body := .ifThen (.controlledAttacksGe 3) .nop (.prim (.destroy .self_)) }]
+    with status := .full }
+
 /-- Hunter's Klaive marks a hero on hit and has Piercing 1. -/
 def HNT_009 : CardDef := { WTR.draftCard HNT_009_meta [
     WTR.weaponAttackAbility 2, .static_ none .self_ (.grantKeyword .goAgain), markOnHit ]
@@ -1348,7 +1357,7 @@ def overrides : List CardDef := [
   HNT_128_R, HNT_129_Y, HNT_130_B, HNT_166_R, HNT_169, HNT_170, HNT_171, HNT_172,
   HNT_173, HNT_174_R, HNT_175_B, HNT_224_R, HNT_225_R,
   HNT_105_R, HNT_126_R, HNT_197_Y, HNT_211_R, HNT_212_Y, HNT_213_B, HNT_237_B,
-  HNT_058_R, HNT_101_R, HNT_228_R, HNT_247, HNT_248_B, HNT_252, HNT_253_Y, HNT_254_R]
+  HNT_058_R, HNT_073_B, HNT_101_R, HNT_228_R, HNT_247, HNT_248_B, HNT_252, HNT_253_Y, HNT_254_R]
 
 /-- Logical cards first printed in The Hunted and its launch decks. -/
 def hntCards : List CardDef :=

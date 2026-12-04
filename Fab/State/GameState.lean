@@ -1925,6 +1925,15 @@ def attackScopedSupertypes (s : GameState) (attack : ObjId) : List Supertype :=
       if id == attack && !effect.waitsForNextTurn then some supertype else none
     | _, _ => none
 
+/-- Supertypes granted to one player's attacks on the open combat chain. -/
+def chainAttackSupertypes (s : GameState) (controller : PlayerId) : List Supertype :=
+  if s.combat.isNone then [] else
+    s.activeEffects.filterMap fun effect =>
+      match effect.target, effect.op with
+      | .chainAttacks, .addSupertype supertype =>
+        if effect.controller == controller && effect.duration == .thisCombatChain then some supertype else none
+      | _, _ => none
+
 /-- Evaluate the live properties of a chain link's attack or weapon (CR 7.0.3c). -/
 def liveChainLinkChars (s : GameState) (link : ChainLink) : Option DerivedChars := do
   let attack ← link.attack
@@ -1933,11 +1942,15 @@ def liveChainLinkChars (s : GameState) (link : ChainLink) : Option DerivedChars 
   let face ← s.objectFace? source
   let proxySupertypes := if source == attack then [] else s.attackScopedSupertypes attack
   let live := evalCharacteristics s.activeEffects object face source
-  some { live with supertypes := proxySupertypes.foldl (fun current tag => insertUnique tag current) live.supertypes }
+  let grants := proxySupertypes ++ s.chainAttackSupertypes live.controller
+  some { live with supertypes := grants.foldl (fun current tag => insertUnique tag current) live.supertypes }
 
 /-- Read the link's supertype from the attack or its final available snapshot (CR 7.0.3c). -/
 def linkHasSupertype (s : GameState) (link : ChainLink) (supertype : Supertype) : Bool :=
-  ((s.liveChainLinkChars link).map (·.supertypes) |>.getD link.attackLki.supertypes).contains supertype
+  match s.liveChainLinkChars link with
+  | some live => live.supertypes.contains supertype
+  | none => link.attackLki.supertypes.contains supertype ||
+    (s.chainAttackSupertypes link.attackLki.controller).contains supertype
 
 /-- Count defending cards that are still on the specified chain link. -/
 def liveDefenderCount (s : GameState) (link : ChainLink) : Nat :=
@@ -1951,9 +1964,10 @@ def attacksWithWeaponThisTurn (s : GameState) (hero : PlayerId) (weapon : ObjId)
 /-- Count controlled links of a particular supertype on the open chain (CR 7.0.3c). -/
 def controlledChainLinkCount (s : GameState) (controller : PlayerId) (supertype : Supertype) : Nat :=
   ((s.combat.map (·.links)).getD []).countP fun link =>
-    let live := s.liveChainLinkChars link
-    ((live.map (·.controller)).getD link.attackLki.controller) == controller &&
-      ((live.map (·.supertypes)).getD link.attackLki.supertypes).contains supertype
+    match s.liveChainLinkChars link with
+    | some live => live.controller == controller && live.supertypes.contains supertype
+    | none => link.attackLki.controller == controller &&
+      (link.attackLki.supertypes.contains supertype || (s.chainAttackSupertypes controller).contains supertype)
 
 /-- Count Gold among public arena objects, including cards that count as Gold (CR 1.8.8). -/
 def controlledGoldCount (s : GameState) (player : PlayerId) : Nat :=
@@ -2606,6 +2620,10 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Opti
     let name (_ : Unit) := (evalCharacteristics effects o face id).name
     let materials := s.physicalMaterialEffects id o name
     let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects ++ materials) o face id
+    let chars := if s.isSourceAttacking id then
+      let tags := s.chainAttackSupertypes chars.controller
+      { chars with supertypes := tags.foldl (fun current tag => insertUnique tag current) chars.supertypes }
+      else chars
     let chars := if o.kind.cardId?.isSome && s.losesOwnedNames o.owner then
       { chars with name := "", names := [] }
       else chars

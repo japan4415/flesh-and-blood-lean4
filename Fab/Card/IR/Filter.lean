@@ -548,6 +548,8 @@ inductive Condition where
   | chainHitsAtLeast (minimum : Nat)
   /-- The controller has at least this many open chain links of this supertype (CR 7.0.3c). -/
   | controlledChainLinksGe (supertype : Supertype) (minimum : Nat)
+  /-- The controller has made at least this many attacks this turn. -/
+  | controlledAttacksGe (minimum : Nat)
   /-- The controller has hit with a weapon of this subtype on the open combat chain. -/
   | hitWithWeaponThisChain (subtype : Subtype)
   /-- At least one of the controller's Contracts was completed on this turn. -/

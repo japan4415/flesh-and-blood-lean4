@@ -4346,17 +4346,18 @@ def playedCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
         { trigger with effect := .prim (.gainResource recipient (.const (Int.ofNat count))) }
       | _ => trigger
 
-/-- Observe a matching controlled attack and attribute its triggered damage to the attack source. -/
-def installedSubtypeAttackTriggers (s : GameState) : List (PendingTrigger × Bool) := Id.run do
+/-- Observe this attack from installed cards, attributing subtype-triggered damage to the attack. -/
+def installedAttackStepTriggers (s : GameState) : List (PendingTrigger × Bool) := Id.run do
   let some link := s.combat.bind CombatChain.activeLink? | return []
   let source := link.attackSource.or link.attack
   let some source := source | return []
   let characters := s.characteristics source
-  let triggers := installedCardTriggers s link.attacker fun
+  let subtypeTriggers := installedCardTriggers s link.attacker fun
     | .onControlledAttackWithSubtype subtype => characters.any (·.subtypes.contains subtype)
     | _ => false
-  return triggers.map fun (trigger, once) =>
+  let attributed := subtypeTriggers.map fun (trigger, once) =>
     ({ trigger with damageOrigin := some (link.attacker, source) }, once)
+  return attributed ++ installedCardTriggers s link.attacker (· == .onControlledAttackOrdinal link.turnAttackOrdinal)
 
 /-- Collect an attack's own triggered abilities when it becomes attacking (CR 7.2.3). -/
 def attackingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
@@ -8521,7 +8522,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         else []
       let queued := queueCardTriggers s1
         (attackingCardTriggers s1 atkId info.controller info.fromArsenal info.attackAbilities ++
-          installedSubtypeAttackTriggers s1 ++ treasure)
+          installedAttackStepTriggers s1 ++ treasure)
       let triggerFrames := if queued.pendingTriggers.isEmpty && eff == .nop then [] else [.flushTriggers]
       some ({ queued with
                 pending := effFrames ++ [.gameStateProcess] ++ triggerFrames ++
