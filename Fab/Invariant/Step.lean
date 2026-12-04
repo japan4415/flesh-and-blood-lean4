@@ -1231,6 +1231,7 @@ private theorem selectedPermanentCost_preserves {s s' : GameState} {p : PlayerId
         tapped.2 (before := some s)
       exact stable.trans (recorded.trans (queued.trans
         (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId fromArsenal modeIdx rest)))
+  split at h
   · exact mixedPlayCost_preserves hwf hok hrb h
   obtain ⟨⟨filter, count⟩, _, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨destroyed, events⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
