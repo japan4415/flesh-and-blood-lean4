@@ -817,3 +817,4 @@ import FabTest.InducePanic
 import FabTest.SnapFingers
 import FabTest.AnaphylacticShock
 import FabTest.MiragingMetamorph
+import FabTest.LionclawMaul
