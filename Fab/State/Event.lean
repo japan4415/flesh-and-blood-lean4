@@ -119,6 +119,8 @@ inductive Event where
   | untapped (player : PlayerId) (permanent : ObjId)
   /-- A token was actually created under the indicated player's control (CR 8.5.2). -/
   | tokenCreated (creator recipient : PlayerId) (token : CardId)
+  /-- A token copy entered the arena with a known object identity. -/
+  | tokenCopyEnteredArena (card : ObjId)
   /-- A token became a sub-card of a newly created permanent (CR 8.5.36). -/
   | transformedToken (prior permanent : ObjId)
   /-- An existing card transformed into the permanent under which it was put (CR 8.5.36). -/

@@ -1237,6 +1237,8 @@ inductive Transformation where
   | awaken (target : ObjRef)
   /-- Copy the printed face of the card banished by the enclosing choice onto this attack. -/
   | copyAttackFace (target : ObjRef) (banishedCard : Option ObjId := none)
+  /-- Create a token copy of one controlled permanent, chosen when this effect resolves. -/
+  | copyPermanentAsToken (filter : CardFilter) (selected : Option ObjId := none) (cranked : Option Nat := none)
   /-- Become a different demi-hero without changing the existing hero object's identity. -/
   | becomeDemiHero (card : CardId)
   /-- Remove copied hero forms, revealing the base hero on the same object. -/

@@ -925,21 +925,23 @@ def sharpenTarget (s : GameState) (src : ObjId) (target : ObjRef) : Option ObjId
 
 /-- Construct a token with its entry counters and any Crank payment already applied (CR 8.3.29). -/
 def enteringToken (s : GameState) (p : PlayerId) (token : CardId) (cranked : Bool)
-    (entryCounters : List (CounterKind × Nat) := []) : Object :=
+    (entryCounters : List (CounterKind × Nat) := []) (copied : Option CardFace := none) : Object :=
+  let face := copied.orElse (fun _ => (s.cards.find? token).map (·.front))
   let base : Object :=
     { kind := .token token
       owner := p
       controller := p
-      life := (s.cards.find? token).bind (·.front.life)
+      life := face.bind (·.life)
+      copiedTokenFace := copied
       timestamp := ⟨s.nextTimestamp⟩ }
-  let counters := ((s.cards.find? token).map (·.front.entryCounters)).getD []
+  let counters := (face.map (·.entryCounters)).getD []
   let entering := base.withEntryCounters (counters ++ entryCounters)
   if cranked then entering.removeCounterVal .steam 1 else entering
 
 /-- Entry counters and their removal never change a token's identity. -/
 theorem enteringToken_nonphysical (s : GameState) (p : PlayerId) (token : CardId) (cranked : Bool)
-    (entryCounters : List (CounterKind × Nat) := []) :
-    (enteringToken s p token cranked entryCounters).kind.phys? = none := by
+    (entryCounters : List (CounterKind × Nat) := []) (copied : Option CardFace := none) :
+    (enteringToken s p token cranked entryCounters copied).kind.phys? = none := by
   unfold enteringToken
   split
   · rw [Object.removeCounterVal_kind, Object.withEntryCounters_kind] <;> rfl
@@ -948,13 +950,14 @@ theorem enteringToken_nonphysical (s : GameState) (p : PlayerId) (token : CardId
 /-- Create copies of a token with their entry counters. The first `cranked` copies pay Crank. -/
 def createTokens (s : GameState) (p : PlayerId) (tokId : CardId)
     (count : Nat) (cranked : Nat := 0) (zone : ZoneKind := .permanent)
-    (entryCounters : List (CounterKind × Nat) := []) (owner : Option PlayerId := none) : GameState :=
+    (entryCounters : List (CounterKind × Nat) := []) (owner : Option PlayerId := none)
+    (copied : Option CardFace := none) : GameState :=
   match count with
   | 0 => s
   | n + 1 =>
-    let token := enteringToken s p tokId (decide (0 < cranked)) entryCounters
+    let token := enteringToken s p tokId (decide (0 < cranked)) entryCounters copied
     match addObject s (.player p zone) (owner.elim token (fun player => { token with owner := player })) .top with
-    | some (s1, _) => createTokens s1 p tokId n (cranked - 1) zone entryCounters owner
+    | some (s1, _) => createTokens s1 p tokId n (cranked - 1) zone entryCounters owner copied
     | none => s
 
 /-- Convert a card-creation instruction to its destination zone. -/
@@ -1098,13 +1101,13 @@ private theorem createCards_ttr (creator owner : PlayerId) (source : ObjId) (car
 
 /-- Apply creation restrictions and additions to the requested token batch (CR 6.4). -/
 def tokenCreationCount (s : GameState) (p : PlayerId) (token : CardId) (amount : Nat)
-    (creator : Option PlayerId := none) : Nat :=
+    (creator : Option PlayerId := none) (copied : Option CardFace := none) : Nat :=
   let opponentForbidden := creator.any (· != p) && s.activeEffects.any fun effect =>
     effect.target == .player p && effect.op == .cantReceiveOpposingTokens && !effect.waitsForNextTurn
   let diseaseForbidden := s.activeEffects.any fun effect =>
     effect.target == .player p && effect.op == .cantCreateDiseaseTokens && !effect.waitsForNextTurn
   let player := creator.getD p
-  let tokenFace := (s.cards.find? token).map (·.front)
+  let tokenFace := copied.orElse (fun _ => (s.cards.find? token).map (·.front))
   let subtypeForbidden := tokenFace.any fun face =>
     (s.activeEffects.any fun effect => match effect.target, effect.op with
       | .player affected, .cantCreateTokenSubtype subtype =>
@@ -1146,59 +1149,59 @@ def tokenCreationCount (s : GameState) (p : PlayerId) (token : CardId) (amount :
 /-- `createTokens` preserves `WF`. -/
 theorem createTokens_wf (p : PlayerId) (tokId : CardId) :
     ∀ (n : Nat) {s : GameState}, s.WF → ∀ (cranked : Nat := 0) (zone : ZoneKind := .permanent)
-      (entryCounters : List (CounterKind × Nat) := []) (owner : Option PlayerId := none),
-        (createTokens s p tokId n cranked zone entryCounters owner).WF
-  | 0, _, hwf, _, _, _, _ => hwf
-  | n + 1, s, hwf, cranked, zone, counters, owner => by
+      (entryCounters : List (CounterKind × Nat) := []) (owner : Option PlayerId := none) (copied : Option CardFace := none),
+        (createTokens s p tokId n cranked zone entryCounters owner copied).WF
+  | 0, _, hwf, _, _, _, _, _ => hwf
+  | n + 1, s, hwf, cranked, zone, counters, owner, copied => by
     unfold createTokens
     dsimp only
     split
     · rename_i s1 id hm
-      exact createTokens_wf p tokId n (addObject_wf hwf hm) (cranked - 1) zone counters owner
+      exact createTokens_wf p tokId n (addObject_wf hwf hm) (cranked - 1) zone counters owner copied
     · exact hwf
 
 /-- `createTokens` preserves `OwnerOk`. -/
 theorem createTokens_ownerOk (p : PlayerId) (tokId : CardId) :
     ∀ (n : Nat) {s : GameState}, s.WF → s.OwnerOk → ∀ (cranked : Nat := 0) (zone : ZoneKind := .permanent)
-      (entryCounters : List (CounterKind × Nat) := []) (owner : Option PlayerId := none),
-        (createTokens s p tokId n cranked zone entryCounters owner).OwnerOk
-  | 0, _, _, hok, _, _, _, _ => hok
-  | n + 1, s, hwf, hok, cranked, zone, counters, owner => by
+      (entryCounters : List (CounterKind × Nat) := []) (owner : Option PlayerId := none) (copied : Option CardFace := none),
+        (createTokens s p tokId n cranked zone entryCounters owner copied).OwnerOk
+  | 0, _, _, hok, _, _, _, _, _ => hok
+  | n + 1, s, hwf, hok, cranked, zone, counters, owner, copied => by
     unfold createTokens
     dsimp only
     split
     · rename_i s1 id hm
       exact createTokens_ownerOk p tokId n (addObject_wf hwf hm) (addObject_ownerOk hwf hok hm)
-        (cranked - 1) zone counters owner
+        (cranked - 1) zone counters owner copied
     · exact hok
 
 /-- `createTokens` preserves `physIds` (tokens have no `PhysId`: I1). -/
 theorem createTokens_physIds (p : PlayerId) (tokId : CardId) :
     ∀ (n : Nat) {s : GameState}, s.WF → ∀ (cranked : Nat := 0) (zone : ZoneKind := .permanent)
-      (entryCounters : List (CounterKind × Nat) := []) (owner : Option PlayerId := none),
-        (createTokens s p tokId n cranked zone entryCounters owner).physIds.Perm s.physIds
-  | 0, _, _, _, _, _, _ => List.Perm.refl _
-  | n + 1, s, hwf, cranked, zone, counters, owner => by
+      (entryCounters : List (CounterKind × Nat) := []) (owner : Option PlayerId := none) (copied : Option CardFace := none),
+        (createTokens s p tokId n cranked zone entryCounters owner copied).physIds.Perm s.physIds
+  | 0, _, _, _, _, _, _, _ => List.Perm.refl _
+  | n + 1, s, hwf, cranked, zone, counters, owner, copied => by
     unfold createTokens
     dsimp only
     split
     · rename_i s1 id hm
-      let token := enteringToken s p tokId (decide (0 < cranked)) counters
+      let token := enteringToken s p tokId (decide (0 < cranked)) counters copied
       have hnonphysical : (owner.elim token (fun player => { token with owner := player })).kind.phys? = none := by
-        cases owner <;> exact enteringToken_nonphysical s p tokId _ counters
+        cases owner <;> exact enteringToken_nonphysical s p tokId _ counters copied
       have hp1 : s1.physIds.Perm s.physIds := addObject_physIds hwf hnonphysical hm
-      have hp2 := createTokens_physIds p tokId n (addObject_wf hwf hm) (cranked - 1) zone counters owner
+      have hp2 := createTokens_physIds p tokId n (addObject_wf hwf hm) (cranked - 1) zone counters owner copied
       exact hp2.trans hp1
     · exact List.Perm.refl _
 
 /-- `createTokens` preserves `config` and `playRollback`. -/
 theorem createTokens_meta (p : PlayerId) (tokId : CardId) :
     ∀ (n : Nat) (s : GameState) (cranked : Nat := 0) (zone : ZoneKind := .permanent)
-      (entryCounters : List (CounterKind × Nat) := []) (owner : Option PlayerId := none),
-      (createTokens s p tokId n cranked zone entryCounters owner).config = s.config ∧
-      (createTokens s p tokId n cranked zone entryCounters owner).playRollback = s.playRollback
-  | 0, _, _, _, _, _ => ⟨rfl, rfl⟩
-  | n + 1, s, cranked, zone, counters, owner => by
+      (entryCounters : List (CounterKind × Nat) := []) (owner : Option PlayerId := none) (copied : Option CardFace := none),
+      (createTokens s p tokId n cranked zone entryCounters owner copied).config = s.config ∧
+      (createTokens s p tokId n cranked zone entryCounters owner copied).playRollback = s.playRollback
+  | 0, _, _, _, _, _, _ => ⟨rfl, rfl⟩
+  | n + 1, s, cranked, zone, counters, owner, copied => by
     unfold createTokens
     dsimp only
     split
@@ -1211,7 +1214,7 @@ theorem createTokens_meta (p : PlayerId) (tokId : CardId) :
           obtain ⟨rfl, rfl⟩ := hm
           exact ⟨rfl, rfl⟩
         · cases hm
-      have h2 := createTokens_meta p tokId n s1 (cranked - 1) zone counters owner
+      have h2 := createTokens_meta p tokId n s1 (cranked - 1) zone counters owner copied
       exact ⟨h2.1.trans h1.1, h2.2.trans h1.2⟩
     · exact ⟨rfl, rfl⟩
 
@@ -2457,10 +2460,11 @@ def applyResolvedDamage (s : GameState) (target : PlayerId) (kind : DamageKind)
 
 /-- Creating tokens preserves the turn, tournament, and game result. -/
 theorem createTokens_ttr (p : PlayerId) (tokId : CardId) (k : Nat) (st : GameState) (cranked : Nat := 0) (zone : ZoneKind := .permanent)
-    (entryCounters : List (CounterKind × Nat) := []) (owner : Option PlayerId := none) :
-    (createTokens st p tokId k cranked zone entryCounters owner).turn = st.turn ∧
-    (createTokens st p tokId k cranked zone entryCounters owner).tournament = st.tournament ∧
-    (createTokens st p tokId k cranked zone entryCounters owner).result = st.result := by
+    (entryCounters : List (CounterKind × Nat) := []) (owner : Option PlayerId := none)
+    (copied : Option CardFace := none) :
+    (createTokens st p tokId k cranked zone entryCounters owner copied).turn = st.turn ∧
+    (createTokens st p tokId k cranked zone entryCounters owner copied).tournament = st.tournament ∧
+    (createTokens st p tokId k cranked zone entryCounters owner copied).result = st.result := by
   induction k generalizing st cranked with
   | zero => exact ⟨rfl, rfl, rfl⟩
   | succ k ih =>
@@ -3632,20 +3636,21 @@ theorem settleCardCrank_ttr (s : GameState) (controller : PlayerId) (card : ObjI
 
 /-- Can this token pay Crank with its printed or instructed entry counters? -/
 def tokenCanCrank (s : GameState) (recipient : PlayerId) (token : CardId)
-    (entryCounters : List (CounterKind × Nat) := []) : Bool :=
-  (s.cards.find? token).any fun card =>
-    (card.front.keywords.contains .crank || arenaEntryKeywordGranted s recipient card.front .crank) &&
-      (card.front.entryCounters ++ entryCounters).any (fun (kind, count) => kind == .steam && decide (0 < count))
+    (entryCounters : List (CounterKind × Nat) := []) (copied : Option CardFace := none) : Bool :=
+  (copied.orElse (fun _ => (s.cards.find? token).map (·.front))).any fun face =>
+    (face.keywords.contains .crank || arenaEntryKeywordGranted s recipient face .crank) &&
+      (face.entryCounters ++ entryCounters).any (fun (kind, count) => kind == .steam && decide (0 < count))
 
 /-- Commit an adjusted token batch, observing each actual creation and Crank payment. -/
 def finishTokenEntry (s : GameState) (src : ObjId) (creator recipient : PlayerId) (token : CardId)
     (count cranked : Nat) (entryCounters : List (CounterKind × Nat) := [])
-    (reward : Option TokenCounterReward := none) (goAgainThreshold : Option Nat := none) :
-    GameState × List Event × List Frame :=
-  let after := createTokens s recipient token count cranked .permanent entryCounters
+    (reward : Option TokenCounterReward := none) (goAgainThreshold : Option Nat := none)
+    (copied : Option CardFace := none) : GameState × List Event × List Frame :=
+  let after := createTokens s recipient token count cranked .permanent entryCounters (copied := copied)
   let created := after.nextId - s.nextId
   let paid := min cranked created
-  let watched := ((s.cards.find? token).map (·.front.abilities)).getD [] |>.filterMap fun
+  let face := copied.orElse (fun _ => (s.cards.find? token).map (·.front))
+  let watched := (face.map (·.abilities)).getD [] |>.filterMap fun
     | .triggered (.onCountersEmptied kind) .. => some kind
     | _ => none
   let emptyCounters := (List.range created).flatMap fun index =>
@@ -3654,7 +3659,10 @@ def finishTokenEntry (s : GameState) (src : ObjId) (creator recipient : PlayerId
       if (after.obj? id).any (fun object => object.counterCount kind == 0) then
         some (.countersEmptied id kind)
       else none
-  let events := List.replicate created (.tokenCreated creator recipient token) ++
+  let entries := if copied.isSome then
+      (List.range created).map (fun index => Event.tokenCopyEnteredArena ⟨s.nextId + index⟩)
+    else []
+  let events := List.replicate created (.tokenCreated creator recipient token) ++ entries ++
     (List.range paid).map (fun index => Event.cranked recipient ⟨s.nextId + index⟩) ++ emptyCounters
   let frames : List Frame := if paid == 0 then [] else
     [.run creator src false [] [.prim (.gainAP (.seated recipient) (.const paid))]]
@@ -3681,6 +3689,45 @@ def createTokenBatch (s : GameState) (src : ObjId) (creator recipient : PlayerId
     let choices := (List.range (count + 1)).map fun cranked =>
       Effect.prim (.finishTokenEntry creator token count cranked entryCounters reward goAgainThreshold)
     (s, [], [.chooseModal recipient src false [] choices])
+
+/-- Capture a permanent's copiable face without its counters, current life, or later modifications. -/
+def tokenCopyFace? (s : GameState) (player : PlayerId) (filter : CardFilter)
+    (id : ObjId) : Option (CardId × CardFace) := do
+  if !(permanentDestructionChoices s player filter).contains id then none else
+    let obj ← s.obj? id
+    let card ← obj.kind.cardId?
+    let face ← s.copiableObjectFace? id
+    let printing := if (s.cards.find? card).any (fun original => original.front == face ||
+        original.back == some face || original.splitRight == some face) then card else
+      ((s.cards.cards.find? (fun original => original.front == face ||
+        original.back == some face || original.splitRight == some face)).map (·.id)).getD card
+    some (printing, face)
+
+/-- Resolve a copy from a public choice and offer its optional entry payment before creation. -/
+def copyPermanentTokenStep (s : GameState) (player : PlayerId) (src : ObjId) (env : List (VarId × Int))
+    (filter : CardFilter) (selected : Option ObjId) (cranked : Option Nat) :
+    GameState × List Event × List Frame :=
+  let choose (id : ObjId) (paid : Option Nat := none) :=
+    Effect.prim (.transform (.copyPermanentAsToken filter (some id) paid))
+  match selected with
+  | none =>
+    let candidates := (permanentDestructionChoices s player filter).filter fun id =>
+      (tokenCopyFace? s player filter id).isSome
+    let options := candidates.map (fun id => choose id)
+    (s, [], match options with
+      | [] => []
+      | [only] => [.run player src false env [only]]
+      | _ => [.chooseModal player src false env options])
+  | some id =>
+    match tokenCopyFace? s player filter id with
+    | none => (s, [], [])
+    | some (token, face) =>
+      let count := tokenCreationCount s player token 1 (some player) (some face)
+      if count == 0 then (s, [], [])
+      else if cranked.isNone && tokenCanCrank s player token (copied := some face) then
+        let options := (List.range (count + 1)).map (fun paid => choose id (some paid))
+        (s, [], [.chooseModal player src false env options])
+      else finishTokenEntry s src player player token count (min count (cranked.getD 0)) (copied := some face)
 
 /-- Count available weapon zones, including equipment currently on the combat chain. -/
 def emptyWeaponZones (s : GameState) (p : PlayerId) : Nat :=
@@ -7045,6 +7092,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
                op := .copyFace copied, duration := .whileSourceInArena, timestamp := ⟨s.nextTimestamp⟩ }
     let copies := selectedCopy.toList
     ({ s with activeEffects := s.activeEffects ++ copies, nextTimestamp := s.nextTimestamp + copies.length }, [], [])
+  | .transform (.copyPermanentAsToken filter selected cranked) =>
+    copyPermanentTokenStep s ctrl src env filter selected cranked
   | .transform (.chooseTokens filter result count) =>
     if count == 0 then (s, [], []) else
       let candidates := transformationChoices s ctrl filter
@@ -10631,6 +10680,29 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero =>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+    | copyPermanentAsToken filter selected cranked =>
+      unfold execPrim copyPermanentTokenStep
+      dsimp only
+      cases selected with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some target =>
+        cases chosen : tokenCopyFace? s ctrl filter target with
+        | none =>
+          simp only [chosen]
+          exact ⟨hwf, hok, List.Perm.refl _, True.intro, True.intro⟩
+        | some result =>
+          obtain ⟨token, face⟩ := result
+          simp only [chosen]
+          split
+          · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+          · split
+            · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+            · let count := tokenCreationCount s ctrl token 1 (some ctrl) (some face)
+              let paid := min count (cranked.getD 0)
+              let fields := createTokens_meta ctrl token count s paid (copied := some face)
+              exact ⟨createTokens_wf ctrl token count hwf paid (copied := some face),
+                createTokens_ownerOk ctrl token count hwf hok paid (copied := some face),
+                createTokens_physIds ctrl token count hwf paid (copied := some face), fields.1, fields.2⟩
     | chooseTokens _ _ _ =>
       unfold execPrim
       dsimp only
@@ -11808,7 +11880,7 @@ private theorem performInvocationTransformation_ttr {s s' : GameState} {player :
           have ⟨ht', hm', hr'⟩ := attachTransformationMaterial_ttr ha
           exact ⟨ht'.trans ht, hm'.trans hm, hr'.trans hr⟩
 
-set_option maxHeartbeats 1200000 in
+set_option maxHeartbeats 1600000 in
 /-- `execPrim` preserves `turn` and `tournament`, and never clears a set `result`. -/
 theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (env : List (VarId × Int)) (p : Prim) :
@@ -12319,6 +12391,27 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | transform effect =>
     cases effect with
     | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero => exact ⟨rfl, rfl, id⟩
+    | copyPermanentAsToken filter selected cranked =>
+      unfold execPrim copyPermanentTokenStep
+      dsimp only
+      cases selected with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some target =>
+        cases chosen : tokenCopyFace? s ctrl filter target with
+        | none =>
+          simp only [chosen]
+          exact ⟨True.intro, True.intro, fun h => h⟩
+        | some result =>
+          obtain ⟨token, face⟩ := result
+          simp only [chosen]
+          split
+          · exact ⟨rfl, rfl, id⟩
+          · split
+            · exact ⟨rfl, rfl, id⟩
+            · let count := tokenCreationCount s ctrl token 1 (some ctrl) (some face)
+              have fields := createTokens_ttr ctrl token count s (min count (cranked.getD 0))
+                (copied := some face)
+              exact ⟨fields.1, fields.2.1, fun h => fields.2.2 ▸ h⟩
     | chooseTokens _ _ _ =>
       unfold execPrim
       dsimp only
