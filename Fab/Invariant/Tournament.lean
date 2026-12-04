@@ -1464,7 +1464,7 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     rcases paid with ⟨paidState, events⟩
     let marked := markRandomDiscards events
     let discarded := marked.reverse.findSome? fun
-      | .discarded _ id => paidState.objectFace? id
+      | .discarded _ id => paidState.objectFaceWithLivePower? id
       | _ => none
     let queued := queueRuleEventTriggers paidState marked
     have finished : finishPaidPlay queued p layerId fromArsenal modeIdx rest discarded
