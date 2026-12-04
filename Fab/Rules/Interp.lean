@@ -820,6 +820,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .attackEnteredOutsideHandOrArsenal => s.attackEnteredOutsideHandOrArsenal src
   | .hitWithWeaponThisChain subtype => s.combat.any (fun chain => chain.hitWithWeapon ctrl subtype)
   | .completedContractThisTurn => s.completedContractsThisTurn.contains ctrl
+  | .completedContractsAbove previous => previous < s.completedContractsThisTurn.count ctrl
   | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains ctrl
   | .opposingBanishEntriesAtLeast minimum => s.opposingBanishEntriesAtLeast ctrl minimum
   | .cardEnteredSoulThisTurn => s.cardsEnteredSoulThisTurn.contains ctrl
@@ -8447,6 +8448,24 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let owner := evalPlayerRef s ctrl who
     let deck := Zone.player owner .deck
     match mode with
+    | .reorderThenBanishForContract count attacks =>
+      let defender := (s.combat.bind CombatChain.activeLink?).filter ChainLink.targetsHero
+      let target := if who == .defendingHero then defender.map (·.defender) else some owner
+      let owner := target.getD owner
+      let deck := Zone.player owner .deck
+      let viewed := if target.isSome then (s.zone deck).take count else []
+      let choice : DeckSearchChoice :=
+        { destination := deck, reveal := false, mayFail := false, shuffleAfter := false
+          exactSelectionCount := some viewed.length, searchesDeck := false, viewedCards := some viewed
+          topSelection := some viewed.length, reorderTop := true }
+      let look := if viewed.length < 2 then acknowledgePrivateCards ctrl viewed
+        else [.chooseShuffleCards ctrl viewed.length viewed [] false (some choice)]
+      let reward : Effect := .grant (.liveAttacks attacks) (.grantKeyword .goAgain) .thisCombatChain
+      let previous := s.completedContractsThisTurn.count ctrl
+      let follow := Frame.run ctrl src false env [
+        .prim (.banishTopDeck (.seated owner) 1 false),
+        .ifThen (.completedContractsAbove previous) reward .nop ]
+      (s, [], if viewed.isEmpty then [] else look ++ [follow])
     | .buryPrefix viewed (filter, token) =>
       let ids := viewed.filter (s.zone deck).contains
       let (buried, events) := moveManyObjs s ids.reverse (.player owner .graveyard) .top false
@@ -8517,7 +8536,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
               shuffleAfter := false, searchesDeck := false, viewedCards := some top
               arsenalEntryBonus := some (src, bonus) }
             [.chooseShuffleCards ctrl 1 eligible [] false (some choice)]
-        | .pitchTop .. | .pitchFromPrefix .. | .finishPrefixPitch .. | .buryPrefix .. => []
+        | .pitchTop .. | .pitchFromPrefix .. | .finishPrefixPitch .. | .buryPrefix ..
+        | .reorderThenBanishForContract .. => []
       (s, [], next)
   | .lookAtHand pref includeArsenal =>
     let player := evalPlayerRef s ctrl pref

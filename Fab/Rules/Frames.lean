@@ -3294,8 +3294,7 @@ def queueContractCompletions (s : GameState) (rewards : List (PendingTrigger × 
     let installed := installedCardTriggers s player (· == .onContractCompleted)
     let waiting := active.filter (fun trigger => watches trigger != some true)
     (waiting, collected ++ (reward :: (installed ++ delayed)))) (s.delayedTriggers, [])
-  let history := rewards.foldl (fun players reward =>
-    if players.contains reward.1.controller then players else reward.1.controller :: players)
+  let history := rewards.foldl (fun players reward => reward.1.controller :: players)
     s.completedContractsThisTurn
   queueCardTriggers { s with delayedTriggers := completed.1, completedContractsThisTurn := history } completed.2
 

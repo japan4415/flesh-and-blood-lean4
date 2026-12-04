@@ -1086,6 +1086,8 @@ inductive DeckTopLook where
   | mayBottomBlind
   /-- Privately look, then optionally place the top card into arsenal if it is an Arrow. -/
   | mayLoadArrow (bonus : ArsenalEntryBonus)
+  /-- Privately reorder the viewed cards and banish the top card, rewarding a Contract completed by this banish. -/
+  | reorderThenBanishForContract (count : Nat) (attacks : CardFilter)
   /-- Look at a deck prefix, offer to pitch one matching card, then put the rest into the graveyard. -/
   | pitchFromPrefix (count : Nat) (filter : CardFilter) (reward : CardFilter × CardId)
   /-- Pitch the top card and issue the reward if the pitched card meets the filter. -/
