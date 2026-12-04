@@ -1516,12 +1516,14 @@ inductive PermanentControl where
   | returnControlledToHand (filter : CardFilter)
 deriving DecidableEq, Repr
 
-/-- Choose a public graveyard card to banish and allow the effect's controller to play it. -/
-inductive GraveyardPlayBanish where
+/-- Ways an effect can let its controller play a card that entered a graveyard. -/
+inductive GraveyardPlay where
   /-- Choose your own matching card to play as an instant and banish it again on graveyard entry. -/
   | asInstant (filter : CardFilter)
   /-- Choose a matching public card from the indicated graveyard to play at its usual timing. -/
   | choose (owner : PlayerRef) (filter : CardFilter) (duration : Duration)
+  /-- Permit an eligible discarded instant to be played from its graveyard this turn. -/
+  | allowDiscardedInstant (card : Option ObjId := none)
 deriving DecidableEq, Repr
 
 /-- Mutations and rewards that explicitly refer to the shared Treasure Island macro. -/
@@ -2048,8 +2050,8 @@ inductive Prim where
   | banishHandAttackForPlay (costLimit : NumExpr) (bonus : BanishedAttackBonus)
   /-- Reveal the top card and, if it is an attack below the cost limit, banish it and allow playing it this turn. -/
   | revealTopAttackForPlay (costLimit : NumExpr)
-  /-- Exile an optional graveyard card, allow an instant-speed play, and redirect its graveyard move. -/
-  | banishGraveyardForPlay (instruction : GraveyardPlayBanish)
+  /-- Prepare permission to play a selected card from graveyard or banishment. -/
+  | prepareGraveyardPlay (instruction : GraveyardPlay)
   /-- Optionally banish one matching hand card and draw only if the move succeeds. -/
   | banishHandThenDraw (p : PlayerRef) (filter : CardFilter) (drawCount : Nat)
   /-- Reveal the top two cards and put them into hand when they satisfy the two filters in either order. -/
@@ -2325,7 +2327,7 @@ abbrev payChannel (supertype : Supertype) : Prim := .payCounterMaintenance (.cha
 
 /-- Choose a matching card from your graveyard that can be played as an instant after banishment. -/
 abbrev banishGraveyardToPlayAsInstant (filter : CardFilter) : Prim :=
-  .banishGraveyardForPlay (.asInstant filter)
+  .prepareGraveyardPlay (.asInstant filter)
 
 /-- Choose and change control of a matching face-up aura, Ally, or item permanent. -/
 abbrev transferPermanent (previous next : PlayerRef) (filter : CardFilter)

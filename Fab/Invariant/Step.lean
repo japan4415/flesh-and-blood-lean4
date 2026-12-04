@@ -3308,12 +3308,8 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
               · obtain ⟨owner, _, membership⟩ := List.mem_flatMap.mp publicCandidate
                 exact fromZone owner .banished (List.mem_filter.mp membership).1
               · exact fromZone q .banished (List.mem_filter.mp own).1
-            · unfold wateryGravePlayCandidates at hg
-              dsimp only at hg
-              split at hg
-              · have faceUp := (List.mem_filter.mp hg).1
-                exact fromZone q .graveyard (List.mem_filter.mp faceUp).1
-              · cases hg
+            · have faceUp := (List.mem_filter.mp (show id ∈ graveyardPlayCandidates s q from hg)).1
+              exact fromZone q .graveyard (List.mem_filter.mp faceUp).1
             · exact fromZone q .deck (mem_deck_of_deckTopInstantPlay hd)
           cases hm' : moveObj s id .stack .top false with
           | none => rw [hm'] at hm; simp at hm

@@ -823,3 +823,4 @@ import FabTest.Aphrodias
 import FabTest.StarfieldCarapace
 import FabTest.ScorpioCometTail
 import FabTest.StepBetween
+import FabTest.Oscilio
