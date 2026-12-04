@@ -988,8 +988,23 @@ def EVO_013 : CardDef := { WTR.draftCard EVO_013_meta [
   .triggered .onDefend false none none { body := .prim (.galvanize (.defense 2)) } ]
   with status := .full }
 
+/-- Demolition Protocol clears steam counters, choosing up to one target for each equipped Evo. -/
+def EVO_057_R : CardDef :=
+  { WTR.draftCard EVO_057_R_meta [
+      .triggered .onAttackHero false none none {
+        body := .prim (.equipmentOperation (.clearCountersByEquippedCount .defendingHero TCC.equippedEvo .any .steam)) } ]
+    with status := .full }
+
+/-- Pulsewave Protocol adds an action whose defense is strictly below the equipped Evo count. -/
+def EVO_058_Y : CardDef :=
+  { WTR.draftCard EVO_058_Y_meta [
+      .triggered .onAttackHero false none none {
+        body := .prim (.revealHandSubset .defendingHero 0 false (.defendActionBelowEquippedCount TCC.equippedEvo)) } ]
+    with status := .full }
+
 /-- Behavior overrides for the generated EVO metadata. -/
 def overrides : List CardDef := [
+  EVO_057_R, EVO_058_Y,
   EVO_003,
   EVO_235,
   EVO_246_R,

@@ -692,6 +692,7 @@ import FabTest.IarAttackAbilities
 import FabTest.ConsumingBlasmophet
 import FabTest.CastBones
 import FabTest.FreshFromForge
+import FabTest.EvoCounterProtocols
 
 /-!
 # FabTest

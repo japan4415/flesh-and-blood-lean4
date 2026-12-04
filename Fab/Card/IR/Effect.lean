@@ -872,8 +872,12 @@ inductive HandRevealFollowUp where
   | optionalTokenFromMatchingCard (filter : CardFilter) (token : CardId)
   /-- Discard a card unless a card with power above the captured hit damage is revealed. -/
   | discardUnlessPowerAbove (damage : Nat)
-  /-- Reveal one card per paid Boost, then have the attacker add a revealed action as a defender. -/
-  | defendActionAfterBoost (maximumDefense : Option Nat := none)
+  /-- Reveal one card per paid Boost and use that count as the inclusive defense limit. -/
+  | defendActionAfterBoost
+  /-- Reveal one card per matching equipped card and use that count as the exclusive defense limit. -/
+  | defendActionBelowEquippedCount (filter : CardFilter)
+  /-- Add one revealed action with a defense value at or below the specified limit. -/
+  | defendRevealedAction (maximumDefense : Nat)
   /-- Add the revealed action as a defender, or discard the revealed non-action. -/
   | defendActionOrDiscard
 deriving DecidableEq, Repr
@@ -1199,6 +1203,8 @@ inductive EquipmentOperation where
   | moveModular (allowOpponent : Bool) (destination : Option (PlayerId × EquipSlot) := none)
   /-- Equip a chosen existing card from another hero's loadout, keeping its current object state. -/
   | takeEquippedEquipment (player : PlayerRef) (selected : Option ObjId := none)
+  /-- Remove all of the designated counters from up to one opposing object per matching equipped card. -/
+  | clearCountersByEquippedCount (player : PlayerRef) (equipped targets : CardFilter) (kind : CounterKind)
   /-- Create Frostbite in exposed armor zones, under the control of their respective heroes. -/
   | createFrostbiteAt (placement : ExposedArmorPlacement) (selected : Option (PlayerId × EquipSlot) := none)
 deriving DecidableEq, Repr
