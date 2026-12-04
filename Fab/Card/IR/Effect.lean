@@ -2609,7 +2609,7 @@ inductive ContinuousMod where
   /-- Restrict all arcane damage increases from the selected card. -/
   | denyArcaneDamageIncreases
   /-- Permit the next matching action card to be played as though it were an instant. -/
-  | nextCardAsInstant (filter : CardFilter) (arcaneBonus : Nat := 0)
+  | nextCardAsInstant (filter : CardFilter) (arcaneBonus : Nat := 0) (drawOnUse : Bool := false)
   /-- The hero may play matching arsenal cards as instants during an opponent's turn. -/
   | playArsenalAsInstantOffTurn (filter : CardFilter)
   /-- Grant Go Again to the next non-attack action the affected player plays. -/

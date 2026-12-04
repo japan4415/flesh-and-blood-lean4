@@ -12126,13 +12126,13 @@ def attackObjectKeywordDenial (s : GameState) (ctrl : PlayerId) (src : ObjId)
 def linkInstantPermission (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (scope : ModScope) (modifier : ContinuousMod) (duration : Duration) : Option ContinuousEffect := do
   let .player player := scope | none
-  let .nextCardAsInstant filter bonus := modifier | none
+  let .nextCardAsInstant filter bonus drawOnUse := modifier | none
   if duration != .thisChainLink then none else
   let link ← s.combat.bind CombatChain.activeLink?
   if link.attack != some src then none else
   some {
     id := s.nextTimestamp, source := src, controller := ctrl
-    target := .player (evalPlayerRef s ctrl player), op := .nextCardAsInstant filter bonus (some link.linkId)
+    target := .player (evalPlayerRef s ctrl player), op := .nextCardAsInstant filter bonus (some link.linkId) drawOnUse
     duration, timestamp := ⟨s.nextTimestamp⟩ }
 
 /-- Apply combat buffs to a pending attack or a combat-chain link, and register
@@ -12384,7 +12384,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | bonus + 1 => some (.addToNextArcaneCard (bonus + 1) filter consumeWithoutArcane)
       | .nextArcaneCardDestroysFrozenArsenal => some .nextArcaneCardDestroysFrozenArsenal
       | .denyArcaneDamageIncreases => some .denyArcaneDamageIncreases
-      | .nextCardAsInstant filter bonus => some (.nextCardAsInstant filter bonus)
+      | .nextCardAsInstant filter bonus drawOnUse => some (.nextCardAsInstant filter bonus none drawOnUse)
       | .addDamageFromMatching amount kind attacksOnly => some (.addDamageFromMatching amount kind attacksOnly)
       | .addArcaneDamageFromMatching amount =>
         match clampNonNeg (evalNumExpr s ctrl env amount (some src)) with
@@ -12560,7 +12560,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .nextArcaneCardDestroysFrozenArsenal
         | .player player, .addTokenCreationMatching _ _
         | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _ _ _
-        | .player player, .nextCardAsInstant _ _ _ | .player player, .nextNonAttackActionGoAgain
+        | .player player, .nextCardAsInstant _ _ _ _ | .player player, .nextNonAttackActionGoAgain
         | .player player, .nextActionGoAgain | .player player, .cardTypePlayGoAgain _
         | .player player, .nextWagerPower _ _ _
         | .player player, .wagerTokenBonus _
@@ -12601,7 +12601,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           else if s.locate id == some .stack then .playTrackedCard id else .obj id
         | .obj (.declared id), .grantKeyword _ | .obj (.declared id), .bottomDeckOnGraveyard =>
           if s.locate id == some .stack then .playTrackedCard id else .obj id
-        | .obj (.declared id), .nextCardAsInstant _ _ _ => .playTrackedCard id
+        | .obj (.declared id), .nextCardAsInstant _ _ _ _ => .playTrackedCard id
         | .obj (.declared id), .grantAttackAbility _ | .obj (.declared id), .halveBaseDefenseRoundedUp => .obj id
         | .obj (.slot 0), _ => (weaponTarget.map EffectTarget.obj).getD (.objects [])
         | .sourceWeaponAttacks, _ => .weaponAttacks src
