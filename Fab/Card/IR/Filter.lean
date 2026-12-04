@@ -217,6 +217,8 @@ structure CardFilter where
   isWeaponAttack : Bool := false
   /-- When targeting an attack, require that its Fragment effect resolved. -/
   requiresResolvedFragment : Bool := false
+  /-- Require an attack installed on a combat chain link. -/
+  requiresOnCombatChain : Bool := false
 deriving DecidableEq, Repr
 
 /-- Empty card filter matching any card or object. -/
@@ -896,6 +898,10 @@ inductive Condition where
   | controllerSharpenedSword
   /-- The weapon sourcing the active attack was sharpened this turn. -/
   | attackSourceSharpened
+  /-- The targeted attack was this ordinal attack by the effect's controller this turn. -/
+  | targetAttackOrdinal (attack : ObjRef) (ordinal : Nat)
+  /-- The targeted attack currently has Go Again. -/
+  | targetAttackHasGoAgain (attack : ObjRef)
   /-- The source card was played using Rune Gate (CR 8.3.27a). -/
   | runeGated
   /-- The controlling hero's current name matches a moniker. -/

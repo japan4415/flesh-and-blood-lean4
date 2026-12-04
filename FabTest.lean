@@ -799,3 +799,4 @@ import FabTest.UnmakeTheUnderlings
 import FabTest.ArcanicReproach
 import FabTest.TemptOver
 import FabTest.MpwReactionPayments
+import FabTest.MpwSwordReactions

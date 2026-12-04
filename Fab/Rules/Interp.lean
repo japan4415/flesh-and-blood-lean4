@@ -806,6 +806,13 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .attackSourceSharpened =>
     let weapon := (s.combat.bind CombatChain.activeLink?).bind (·.attackSource)
     weapon.any fun id => s.sharpenedThisTurn.any (·.target == id)
+  | .targetAttackOrdinal attack ordinal =>
+    match attack with
+    | .declared id =>
+      s.combat.any fun chain =>
+        chain.links.any fun link => link.attack == some id && link.attacker == ctrl && link.turnAttackOrdinal == ordinal
+    | _ => false
+  | .targetAttackHasGoAgain _ => false
   | .sourceNotHitThisTurn => !s.weaponHitsThisTurn.contains src
   | .chargedThisTurn => s.chargedThisTurn.contains ctrl
   | .chargedColorForPlay color => s.chargedColorForCard src == some color

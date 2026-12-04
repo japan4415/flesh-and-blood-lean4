@@ -58,6 +58,7 @@ def Condition.wfBool (numSlots : Nat) : Condition → Bool
   | .zoneEmpty p _ => p.wfBool numSlots
   | .handCountLess first second => first.wfBool numSlots && second.wfBool numSlots
   | .targetWeaponCounterGe _ _ | .targetAttackDefendedBy _ => decide (0 < numSlots)
+  | .targetAttackOrdinal attack _ | .targetAttackHasGoAgain attack => attack.wfBool numSlots []
   | .and_ a b => a.wfBool numSlots && b.wfBool numSlots
   | .or_ a b => a.wfBool numSlots && b.wfBool numSlots
   | .not_ c => c.wfBool numSlots
