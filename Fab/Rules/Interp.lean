@@ -5095,6 +5095,14 @@ def freezeCandidates (s : GameState) (player : PlayerId) (choices : FreezeChoice
   | .arsenalOrAlly => arsenal ++ allies ()
   | .declaredAllies => []
 
+/-- Whether a revealed card qualifies for one required talent, including multiple talents. -/
+def revealsTalent (s : GameState) (id : ObjId) (talent : Talent) : Bool :=
+  (s.revealedObjectFace? id).any (cardFaceMatches { supertypes := [.talent talent] })
+
+/-- Each talent needs a card, and the same card can satisfy several talents. -/
+def revealCardsCoverTalents (s : GameState) (cards : List ObjId) (talents : List Talent) : Bool :=
+  talents.all (fun talent => cards.any (fun id => revealsTalent s id talent))
+
 /-- Public reveal events for the cards currently in this hero's hand. -/
 def handRevealEvents (s : GameState) (player : PlayerId) : List Event :=
   (s.zone (.player player .hand)).filterMap fun id =>
@@ -9153,8 +9161,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let attackFilter := match followUp with
       | .attackRewards filter _ => some filter
       | _ => none
-    let optional := optionalFilter.isSome || minimumPower.isSome || attackFilter.isSome
+    let talents := match followUp with
+      | .talentCoverageAttackBonus requirements _ _ _ => requirements
+      | _ => []
+    let optional := optionalFilter.isSome || minimumPower.isSome || attackFilter.isSome || !talents.isEmpty
     let candidates := hand.filter fun id =>
+      (talents.isEmpty || talents.any (revealsTalent s id)) &&
       optionalFilter.all (fun filter => (s.objectFace? id).any (cardFaceMatches filter)) &&
         attackFilter.all (fun filter => (s.characteristics id).any fun chars =>
           (EffectTarget.matchingAllCards filter).matches chars id) &&
@@ -9169,7 +9181,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         let equipped := s.countMatchingEquippedCards ctrl filter
         (equipped, HandRevealFollowUp.defendRevealedAction (equipped - 1))
       | _ => (count, followUp)
-    let quantity := if allOffTurn && s.active.any (· != ctrl) then candidates.length
+    let quantity := if !revealCardsCoverTalents s candidates talents then 0
+      else if allOffTurn && s.active.any (· != ctrl) then candidates.length
       else min count candidates.length
     let inspect := match followUp with
       | .discardMatchingAfterCannon _ _ => s.cannonActivatedThisTurn.contains ctrl
@@ -9178,7 +9191,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       destination := .player player .hand, reveal := false, mayFail := optional,
       shuffleAfter := false, searchesDeck := false,
       viewedCards := if inspect then some hand else none
-      revealHandChoice := some ⟨quantity, player, ctrl, src, followUp⟩ }
+      revealHandChoice := some ⟨quantity, player, ctrl, src, followUp⟩
+      requiredRevealGroups := talents.map fun talent => candidates.filter (fun id => revealsTalent s id talent) }
     let next : List Frame := if quantity == 0 then
         if minimumPower.isSome && !hand.isEmpty then
           [.run ctrl src false env [.prim (.discardChoice (.seated player) .any (.const 1))]] else []
@@ -9188,8 +9202,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s, [], next)
   | .finishHandReveal owner chosen followUp =>
     let hand := s.zone (.player owner .hand)
-    let cards := (chosen.filter hand.contains).filterMap fun id =>
-      (s.cardDefOf? id).map (id, ·)
+    let selected := chosen.filter hand.contains
+    let reveal := match followUp with
+      | .talentCoverageAttackBonus talents _ _ _ => revealCardsCoverTalents s selected talents
+      | _ => true
+    let cards : List (ObjId × CardDef) := if reveal then selected.filterMap (fun id => (s.cardDefOf? id).map (id, ·)) else []
     let events := cards.map fun (id, card) => Event.revealed owner id card.id
     let next : List Frame := match followUp with
       | .bottomAndRedraw =>
@@ -9216,8 +9233,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         if cards.any (fun (_, card) => cardFaceMatches filter card.front.withFaceUpTalents) then
           [.run ctrl src false env [.prim (.dealDamage .arcane recipient (.const 1))]]
         else []
+      | .talentCoverageAttackBonus _ filter power keywords =>
+        if cards.isEmpty then [] else
+        let scope := ModScope.nextAttack filter
+        let reward : List Effect := Effect.grant scope (.addPower (.const power)) .thisTurn ::
+          keywords.map (fun keyword => .grant scope (.grantKeyword keyword) .thisTurn)
+        [.run ctrl src false env reward]
       | .attackRewards filter power =>
-        let count := cards.countP fun (id, _) =>
+        let count : Nat := cards.countP fun (id, _) =>
           (s.characteristics id).any fun chars => (EffectTarget.matchingAllCards filter).matches chars id
         let effects := (if count ≥ 1 then [Effect.grant .self_ (.grantKeyword .goAgain) .thisChainLink] else []) ++
           (if count ≥ 2 then [.grant .self_ (.addPower (.const power)) .thisChainLink] else []) ++

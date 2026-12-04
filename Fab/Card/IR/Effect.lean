@@ -974,6 +974,9 @@ inductive HandRevealFollowUp where
   | copyRevealedAttack
   /-- Apply a copy chosen from the preceding public reveal. -/
   | copyChosenAttack
+  /-- Reveal cards covering every required talent to improve the next matching attack. -/
+  | talentCoverageAttackBonus (talents : List Talent) (filter : CardFilter) (power : Int)
+      (keywords : List KeywordInst)
 deriving DecidableEq, Repr
 
 /-- Destination of a card chosen by the effect controller after revealing a hand. -/
