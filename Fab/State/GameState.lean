@@ -65,6 +65,8 @@ structure ActivationPayment where
   owner : PlayerId
   /-- Whether paying for the ability requires destroying its source. -/
   destroySource : Bool
+  /-- Printed resource payment and reductions before the declared X is applied. -/
+  resourceX : Option (Nat × Nat) := none
   /-- This paid activation schedules destruction of this exact object during Close Step. -/
   destroySourceOnCombatClose : Bool := false
   /-- Whether paying for the ability moves the source to the owner's deck bottom. -/
@@ -1237,10 +1239,35 @@ def controlsNamedArenaObject (s : GameState) (player : PlayerId) (names : List S
         (if live.name == face.name then face.names.any names.contains else names.contains live.name)
     | _, _ => false
 
+/-- Whether an installed ability gives this controller the higher-life result on a tie. -/
+def equalLifeCountsAsHigher (s : GameState) (controller : PlayerId) : Bool :=
+  ((activationArenaZones s).flatMap s.zone).any fun id =>
+    match s.obj? id, s.copiableObjectFace? id with
+    | some object, some face =>
+      if object.faceDown ||
+          !face.abilities.contains (.static_ none .self_ .equalLifeCountsAsHigher) then false
+      else
+        let live := evalCharacteristics s.activeEffects object face id
+        live.controller == controller && !live.abilitiesLost
+    | _, _ => false
+
+/-- Compare two heroes' life for conditional effects, with any live tie permissions. -/
+def lifeLessThan (s : GameState) (lower higher : PlayerId) : Bool :=
+  let first := s.lifeOf lower
+  let second := s.lifeOf higher
+  decide (first < second) ||
+    (lower != higher && first == second && s.equalLifeCountsAsHigher higher)
+
+/-- Check a life comparison; numeric equality remains a comparison of actual totals. -/
+def matchesLifeOrdering (s : GameState) (first second : PlayerId) : Ordering → Bool
+  | .lt => s.lifeLessThan first second
+  | .eq => s.lifeOf first == s.lifeOf second
+  | .gt => s.lifeLessThan second first
+
 /-- Whether every other hero still in the game has more life than the player. -/
 def lessLifeThanEachOpponent (s : GameState) (player : PlayerId) : Bool :=
   (allPlayers s.playerCount).all fun other =>
-    other == player || s.lifeOf other ≤ 0 || s.lifeOf player < s.lifeOf other
+    other == player || s.lifeOf other ≤ 0 || s.lifeLessThan player other
 
 /-- Read controlled arena card types and base properties without evaluating dependent definitions. -/
 def controlledArenaFaces (s : GameState) (controller : PlayerId) (type : CardType) :
@@ -1283,7 +1310,7 @@ def propertyStaticValue (s : GameState) (controller : PlayerId) (source : ObjId)
     if s.controlsNamedArenaObject controller names then present else absent
   | .opposingHigherLife =>
     Int.ofNat ((allPlayers s.playerCount).countP fun player =>
-      player != controller && decide (0 < s.lifeOf player ∧ s.lifeOf controller < s.lifeOf player))
+      player != controller && decide (0 < s.lifeOf player) && s.lifeLessThan controller player)
   | .ifLessLifeThanEachOpponent lowest otherwise =>
     if s.lessLifeThanEachOpponent controller then lowest else otherwise
   | .playPitchTiers filter tiers =>
@@ -1336,7 +1363,7 @@ def pitchedMatchingCountThisTurn (s : GameState) (player : PlayerId) (filter : C
 
 /-- Whether an opponent has strictly more life than this player. -/
 def lessLifeThanOpponent (s : GameState) (p : PlayerId) : Bool :=
-  (allPlayers s.playerCount).any fun opponent => opponent != p && s.lifeOf p < s.lifeOf opponent
+  (allPlayers s.playerCount).any fun opponent => opponent != p && s.lifeLessThan p opponent
 
 /-- Replace the hero life total of player `p`. -/
 def setLife (s : GameState) (p : PlayerId) (life : Int) : GameState :=

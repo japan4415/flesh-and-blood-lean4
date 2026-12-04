@@ -203,6 +203,10 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     target.wfBool numSlots env && !token.val.isEmpty && decide (0 < count)
   | .equipmentOperation (.face (.announceOptionalEquippedTrigger _)) => false
   | .equipmentOperation (.moveModular _ destination) => destination.isNone
+  | .equipmentOperation (.returnAllyUntilEndAndDiscard selected) => selected.isNone
+  | .equipmentOperation .destroySourceIfAttackMissed => true
+  | .equipmentOperation (.wardForDeclaredX amount) => hasX && amount.isNone
+  | .equipmentOperation (.resumeTokenEntry ..) | .equipmentOperation (.resumeExposedFrostbite ..) => false
   | .equipmentOperation (.preparePermanentDamageAbility _ _ _ chosen) => chosen.isNone
   | .equipmentOperation (.takeEquippedEquipment player selected) => player.wfBool numSlots && selected.isNone
   | .equipmentOperation (.chooseRequiredDefender player selected) =>
@@ -318,7 +322,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .ampAmount p amount => p.wfBool numSlots && amount.wfBool numSlots env hasX
   | .gainLife p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .lifeGainEffect .installLossReplacement | .lifeGainEffect .prohibitThisTurn => true
-  | .lifeGainEffect (.applyLossReplacement ..) => false
+  | .lifeGainEffect (.applyLossReplacement ..) | .lifeGainEffect (.applyOpposingLossAndTokens ..) => false
   | .loseLife p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .lifeLossEffect (.opposingLivingDamageSources amount) => decide (0 < amount)
   | .lifeLossEffect (.livingCard ..) => false
@@ -641,16 +645,19 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .minimumAttackDefenderCostByEquipped _
   | .allowAttackActionDefendFromArsenal | .mayDefendSelfFromArsenal | .mustBeAttackTarget | .unequipOnAttack => true
   | .suppressEquipmentWearAtAttackPower _ => true
+  | .equalLifeCountsAsHigher | .replaceFirstOpposingLifeGain _ => true
   | .destroySelfToPreventDamage amount | .banishSelfToPreventDamage amount
   | .preventDamagePerEvent amount _ _ | .preventFirstDamageEachTurn amount _ | .preventExactDamage amount =>
     decide (0 < amount)
   | .preventOwnDamageWithCounter _ amount => decide (0 < amount)
-  | .removeCountersToPreventDamage _ | .destroyRunechantsToPreventDamage
+  | .removeCountersToPreventDamage _ | .preventArcaneWithControlledCounter _ _
+  | .preventWithSoulAndDestroyAtEnd | .replaceFrostbiteCreationByDestroyingSelf | .destroyRunechantsToPreventDamage
   | .entersWithTurnBoostCounters _ | .entersWithPitchCounter _ _ | .entersWithPlayPitchCounters _ _ _
   | .entersWithBanishedPlayCounter _ => true
   | .addToNextArcaneCard amount _ _ => amount.wfBool numSlots env hasX
   | .addToFirstDamageOfNextCard _ amount => decide (0 < amount)
   | .nextArcaneCardDestroysFrozenArsenal | .denyArcaneDamageIncreases => true
+  | .grantInstantDiscardShield amount => decide (0 < amount)
   | .addDamageFromMatching amount _ _ => decide (0 < amount)
   | .addArcaneDamageFromMatching amount => amount.wfBool numSlots env hasX
   | .grantKeyword _ | .suppressPhantasm | .suppressPhantasmOnFirstAttack _ | .suppressPhantasmOnFirstAttackSupertype _ | .goAgainUnlessDefendedByEqualPower

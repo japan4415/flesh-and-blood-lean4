@@ -171,6 +171,8 @@ structure CardFilter where
   excludeSubtypes : List Subtype := []
   /-- Excluded card types (e.g., non-equipment defending cards). -/
   excludeTypes : List CardType := []
+  /-- Exclude objects participating on the active link when selecting permanents for destruction. -/
+  notOnActiveCombatLink : Bool := false
   /-- Required printed or granted keywords (e.g., Combo). -/
   keywords : List KeywordInst := []
   /-- Require a specialization keyword, regardless of its hero name. -/

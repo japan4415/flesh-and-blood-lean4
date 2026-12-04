@@ -648,6 +648,13 @@ private theorem HiddenEquiv.controlsNamedArenaObject_eq {p : PlayerId} {s1 s2 : 
   have hface : s1.printedObjectFace? = s2.printedObjectFace? := funext h.printedObjectFace_eq
   simp only [GameState.controlsNamedArenaObject, h.arenaContents_eq, hobj, hface, h.activeEffects]
 
+private theorem HiddenEquiv.lifeLessThan_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.lifeLessThan = s2.lifeLessThan := by
+  have hobjects : s1.obj? = s2.obj? := funext fun id => by simp only [GameState.obj?, h.objects]
+  funext lower higher
+  simp only [GameState.lifeLessThan, GameState.lifeOf, GameState.equalLifeCountsAsHigher,
+    h.heroLife, h.arenaContents_eq, hobjects, h.copiableObjectFace_eq, h.activeEffects] <;> rfl
+
 private theorem HiddenEquiv.propertyStaticFace_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.propertyStaticFace = s2.propertyStaticFace := by
   have hvalues : s1.propertyStaticValue = s2.propertyStaticValue := by
@@ -661,7 +668,7 @@ private theorem HiddenEquiv.propertyStaticFace_eq {p : PlayerId} {s1 s2 : GameSt
     have hface : s1.printedObjectFace? = s2.printedObjectFace? :=
       funext h.printedObjectFace_eq
     have hcopiable : s1.copiableObjectFace? = s2.copiableObjectFace? := h.copiableObjectFace_eq
-    cases value <;> simp only [GameState.propertyStaticValue, GameState.lessLifeThanEachOpponent, GameState.lifeOf,
+    cases value <;> simp only [GameState.propertyStaticValue, GameState.lessLifeThanEachOpponent, GameState.lifeOf, h.lifeLessThan_eq,
       GameState.controlledEquipmentWithName, GameState.controlledArenaFaces, h.arenaContents_eq, hcopiable,
       h.boostsOnChain, h.playerCount, hpitch, hpermanents, hobj, hface, h.activeEffects, h.heroLife,
       h.controlsNamedArenaObject_eq, h.paidPlayPitches, h.combat, h.banishedSixPowerThisTurn] <;> rfl
@@ -929,8 +936,7 @@ private theorem HiddenEquiv.characteristicsBeforeAttackKeywordDenial_eq {p : Pla
     simp only [GameState.hasActionPhaseEffect, h.phase, h.active, h.activeEffects]
   have hlife : s1.lessLifeThanOpponent = s2.lessLifeThanOpponent := by
     funext player
-    unfold GameState.lessLifeThanOpponent GameState.lifeOf
-    rw [h.playerCount, h.heroLife]
+    simp only [GameState.lessLifeThanOpponent, h.playerCount, h.lifeLessThan_eq]
   have hconditional : s1.conditionalSelfStaticEffects id = s2.conditionalSelfStaticEffects id := by
     funext obj face effects
     have hface : s1.objectFace? = s2.objectFace? := funext (fun source => (h.cardDef_face source).2)
@@ -1478,7 +1484,7 @@ private theorem HiddenEquiv.publicCardTargetChoices_eq {viewer : PlayerId} {s1 s
       cases who <;> simp only [evalPlayerRef, h.playerCount, h.active]
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
-    simp only [permanentDestructionChoices, href, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+    simp only [permanentDestructionChoices, href, h.arenaContents_eq, hobj, hface, h.characteristics_eq, h.combat]
   have hgraveyard (owner : PlayerId) : s1.zone (.player owner .graveyard) = s2.zone (.player owner .graveyard) :=
     h.visibleZones _ rfl
   have hopposingGraves :
@@ -1662,7 +1668,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
     unfold hasPermanentPlayCost permanentDestructionChoices
-    simp only [h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+    simp only [h.arenaContents_eq, hobj, hface, h.characteristics_eq, h.combat]
   have hmixed (card : CardDef) : hasMixedPlayCost s1 p id card = hasMixedPlayCost s2 p id card := by
     have hface : s1.objectFace? = s2.objectFace? := funext fun item => (h.cardDef_face item).2
     simp only [hasMixedPlayCost, permanentDestructionChoices, hasMatchingCardInHand,
@@ -1722,7 +1728,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     hnonAttackLimit, isPlayerMarked, h.markedPlayers, hasSelectedBanishPlayCost, h.faceUpGraveyardContents_eq, h.visibleZones (.player p .soul) rfl,
     h.characteristics_eq,
     h.arenaContents_eq,
-    GameState.lifeOf, h.heroLife, h.turnOrder,
+    GameState.lifeOf, h.heroLife, h.turnOrder, h.lifeLessThan_eq,
     GameState.pitchedMatchingThisTurn, h.pitchedCardFacesThisTurn, hdebt, h.bloodDebtCardsPlayedThisTurn,
     GameState.obj?, h.objects] <;> rfl
 
@@ -1835,7 +1841,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       permanentDestructionChoices s1 player filter = permanentDestructionChoices s2 player filter := by
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
-    simp only [permanentDestructionChoices, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+    simp only [permanentDestructionChoices, h.arenaContents_eq, hobj, hface, h.characteristics_eq, h.combat]
   have hbanishPermanents (source : ObjId) (filter : CardFilter) (counter : CounterKind) :
       activationBanishPermanentChoices s1 p source filter counter =
         activationBanishPermanentChoices s2 p source filter counter := by
@@ -1990,8 +1996,10 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       | opponentDrewCards _ =>
         simp only [activationConditionMet, evalCondition, GameState.lifeOf, h.turnOrder,
           h.drewCardThisTurn, h.heroLife] <;> rfl
-      | compareLifeToOtherHeroes _ =>
-        simp only [activationConditionMet, evalCondition, GameState.lifeOf, h.playerCount, h.heroLife] <;> rfl
+      | compareLifeToOtherHeroes ordering =>
+        cases ordering <;> simp only [activationConditionMet, evalCondition, GameState.matchesLifeOrdering,
+          GameState.lifeLessThan, GameState.lifeOf, GameState.equalLifeCountsAsHigher, h.playerCount,
+          h.heroLife, h.arenaContents_eq, hobjects, h.copiableObjectFace_eq, h.activeEffects]
       | crowdResponseThisTurn _ =>
         simp only [activationConditionMet, evalCondition, h.crowdResponsesThisTurn] <;> rfl
       | allyEnteredGraveyardThisTurn =>
@@ -2037,7 +2045,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   have habilities (id : ObjId) : printedAndGrantedActivations s1 id = printedAndGrantedActivations s2 id := by
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
-    simp only [printedAndGrantedActivations, h.arenaContents_eq, hobj, hface, h.characteristics_eq, h.activeEffects]
+    simp only [printedAndGrantedActivations, h.arenaContents_eq, hobj, hface,
+      h.printedObjectFace_eq, h.characteristics_eq, h.activeEffects]
   have hoptions (id : ObjId) : activationOptions s1 id = activationOptions s2 id := by
     simp only [activationOptions, habilities, h.characteristics_eq, h.activeEffects]
   have hsubcards (source : ObjId) :

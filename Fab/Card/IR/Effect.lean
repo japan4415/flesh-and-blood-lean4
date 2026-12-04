@@ -1448,6 +1448,18 @@ inductive EquipmentOperation where
   | face (change : EquipmentFaceEffect)
   /-- Equip the source to another empty armor slot chosen during resolution. -/
   | moveModular (allowOpponent : Bool) (destination : Option (PlayerId × EquipSlot) := none)
+  /-- Optionally return an Ally, then destroy that returned object and discard at the end phase. -/
+  | returnAllyUntilEndAndDiscard (selected : Option ObjId := none)
+  /-- Destroy this source at the current link's resolution if its attack did not hit. -/
+  | destroySourceIfAttackMissed
+  /-- Grant Ward for the declared resource amount and schedule the source's destruction. -/
+  | wardForDeclaredX (amount : Option Nat := none)
+  /-- Resume a single pending token creation after its recipient declines a replacement. -/
+  | resumeTokenEntry (creator : PlayerId) (token : CardId) (count cranked : Nat)
+      (counters : List (CounterKind × Nat)) (reward : Option TokenCounterReward) (goAgain : Option Nat)
+      (copiedFrom : Option ObjId) (declined : List ObjId)
+  /-- Resume the creation of Frostbite in the selected exposed armor slots. -/
+  | resumeExposedFrostbite (creator : PlayerId) (slots : List (PlayerId × EquipSlot)) (declined : List ObjId)
   /-- Equip a chosen existing card from another hero's loadout, keeping its current object state. -/
   | takeEquippedEquipment (player : PlayerRef) (selected : Option ObjId := none)
   /-- The indicated hero chooses up to the declared X eligible equipment they control, then the effect's controller chooses one. -/
@@ -1840,6 +1852,9 @@ inductive LifeGainEffect where
   | prohibitThisTurn
   /-- Consume the chosen replacement and make this hero lose the proposed amount instead. -/
   | applyLossReplacement (id : Nat) (player : PlayerId) (amount : Nat)
+  /-- Replace an opposing gain with loss and token creation for the source controller. -/
+  | applyOpposingLossAndTokens (source : ObjId) (abilityIndex : Nat) (controller : PlayerId)
+      (amount : Nat) (token : CardId)
 deriving DecidableEq, Repr
 
 /-- Life-loss effects can apply to living arena cards independently of damage. -/
@@ -2922,6 +2937,8 @@ inductive ContinuousMod where
   | addArcaneDamageFromMatching (amount : NumExpr)
   /-- Give the next played arcane damage card a trigger to destroy a frozen arsenal card. -/
   | nextArcaneCardDestroysFrozenArsenal
+  /-- Grant owned Instant cards an activated hand-discard damage shield. -/
+  | grantInstantDiscardShield (amount : Nat)
   /-- Restrict all arcane damage increases from the selected card. -/
   | denyArcaneDamageIncreases
   /-- Permit the next matching action card to be played as though it were an instant. -/
@@ -2993,10 +3010,20 @@ inductive ContinuousMod where
       (combatOrStackOnly : Bool := false)
   /-- Prevent a damage event if exactly this amount would reach the controller. -/
   | preventExactDamage (amount : Nat)
+  /-- A hero tied with this controller counts as having less life than this controller. -/
+  | equalLifeCountsAsHigher
+  /-- Replace the first opposing life gain each turn with matching life loss and token creation. -/
+  | replaceFirstOpposingLifeGain (token : CardId)
   /-- Prevent this much on the first damage event this source replaces each turn (CR 6.4.2b). -/
   | preventFirstDamageEachTurn (amount : Nat) (earlierDamageCounts : Bool := false)
   /-- Remove counters from the source to reduce damage dealt to its controller. -/
   | removeCountersToPreventDamage (kind : CounterKind)
+  /-- Spend one counter from a matching controlled permanent to prevent one arcane damage. -/
+  | preventArcaneWithControlledCounter (filter : CardFilter) (kind : CounterKind)
+  /-- Banish a soul card to prevent one damage and destroy the source at the end phase. -/
+  | preventWithSoulAndDestroyAtEnd
+  /-- The controller may destroy this source instead of creating a batch of Frostbite tokens. -/
+  | replaceFrostbiteCreationByDestroyingSelf
   /-- Remove one counter to prevent this amount of damage to this living permanent. -/
   | preventOwnDamageWithCounter (kind : CounterKind) (amount : Nat)
   /-- Destroy controlled Runechants to prevent one damage per Runechant destroyed. -/
@@ -3557,6 +3584,8 @@ structure EffectDef where
   activationDiscountPerChainLink : Option (Supertype × Nat) := none
   /-- Reduce this activation's resource cost once if the player controls a matching permanent. -/
   activationDiscountForPermanent : Option (CardFilter × Nat) := none
+  /-- Add this many resources per point of the declared object's base resource cost. -/
+  activationResourcesPerTargetCost : Nat := 0
   /-- Choose X before a public object target whose resource cost must equal the declared X. -/
   requiresExactXObjectCost : Bool := false
   /-- Select exactly X distinct public objects in the declared group. -/

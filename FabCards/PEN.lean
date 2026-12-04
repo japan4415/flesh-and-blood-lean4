@@ -1869,11 +1869,77 @@ def PEN_136 : CardDef :=
     .activated .instant false {} [{ cost := .destroyPermanent silver 2 }] (some .sourceInGraveyard) false {
       body := .prim (.equipFromGraveyard .self_) } ] with status := .full }
 
+/-- Dyed Silk Sleeves sacrifices an off-link Dagger and strengthens a Ninja attack. -/
+def PEN_032 : CardDef :=
+  let dagger : CardFilter := { types := [.weapon], subtypes := [.dagger], notOnActiveCombatLink := true }
+  let attack := { CardFilter.attackAction with supertypes := [.class_ .ninja] }
+  let delay := Effect.prim (.equipmentOperation .destroySourceIfAttackMissed)
+  { WTR.draftCard PEN_032_meta [
+      .activated .attackReaction false { resources := 1 }
+        [{ cost := .tapSource }, { cost := .destroyPermanent dagger 1 }] none false {
+        targets := [{ kind := .activeAttackingCard, filter := attack }]
+        invalidActivationTargetEffect := some delay
+        body := .seqL [.grant (.obj (.slot 0)) (.addPower (.const 1)) .thisChainLink, delay] } ]
+    with status := .full }
+
+/-- mBrio Base Vizier spends one steam counter from a Hyper Driver during arcane prevention. -/
+def PEN_058 : CardDef :=
+  let drivers : CardFilter := { nameIn := ["Hyper Driver"] }
+  { WTR.draftCard PEN_058_meta [
+      .static_ none .self_ (.preventArcaneWithControlledCounter drivers .steam) ] with status := .full }
+
+/-- Beckoning Haunt returns a costed Aura from the graveyard for twice its base cost plus one. -/
+def PEN_095 : CardDef :=
+  { WTR.draftCard PEN_095_meta [
+      .activated .action false { resources := 1 } [{ cost := .destroySelf }] none false {
+        targets := [{ kind := .cardInZone .controller .graveyard, filter := { subtypes := [.aura], minCost := some 0 } }]
+        activationResourcesPerTargetCost := 2
+        body := .prim (.moveCard (.slot 0) .hand .top false) } ]
+    with status := .full }
+
+/-- Touch of Reality gains Ward X for the resource amount chosen before tapping it. -/
+def PEN_122 : CardDef :=
+  let base := { PEN_122_meta with front := { PEN_122_meta.front with keywords := [] } }
+  { WTR.draftCard base [
+      .activated .instant false {} [{ cost := .payX }, { cost := .tapSource }] none false {
+        body := .prim (.equipmentOperation .wardForDeclaredX) } ]
+    with status := .full }
+
+/-- Bone Puppetry may return an Ally to fight until the end phase. -/
+def PEN_151 : CardDef :=
+  { WTR.draftCard PEN_151_meta [.triggered .onDefend false none none {
+    body := .prim (.equipmentOperation .returnAllyUntilEndAndDiscard) }] with status := .full }
+
+/-- Solray Plating can banish a soul card to prevent one damage per event. -/
+def PEN_180 : CardDef :=
+  { WTR.draftCard PEN_180_meta [
+      .static_ none .self_ .preventWithSoulAndDestroyAtEnd ] with status := .full }
+
+/-- Vestige replaces the first opposing life gain each turn with loss and Vigor. -/
+def PEN_191 : CardDef :=
+  { WTR.draftCard PEN_191_meta [
+      .static_ none .self_ (.replaceFirstOpposingLifeGain TCC.TCC_107.id) ] with status := .full }
+
+/-- Stormweaver's Aegis lets its owner discard Instants to create independent two-point shields. -/
+def PEN_239 : CardDef :=
+  { WTR.draftCard PEN_239_meta [
+      .activated .instant false {} [{ cost := .destroySelf }] none false {
+        body := .grant (.player .controller) (.grantInstantDiscardShield 2) .thisTurn } ] with status := .full }
+
+/-- Smoldering Scales can replace a batch of Frostbite created under its controller. -/
+def PEN_253 : CardDef :=
+  { WTR.draftCard PEN_253_meta [
+      .static_ none .self_ .replaceFrostbiteCreationByDestroyingSelf ] with status := .full }
+
+/-- Line Crossers satisfies conditions that compare its controller's life favorably on a tie. -/
+def PEN_300 : CardDef :=
+  { WTR.draftCard PEN_300_meta [.static_ none .self_ .equalLifeCountsAsHigher] with status := .full }
+
 /-- Logical cards introduced with Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
     PEN_177_Y, PEN_249_R, PEN_252, PEN_275, PEN_276,
-  PEN_020_R, PEN_034_R, PEN_040_R, PEN_041_Y, PEN_042_B, PEN_083_R, PEN_085_R,
+  PEN_020_R, PEN_032, PEN_034_R, PEN_040_R, PEN_041_Y, PEN_042_B, PEN_058, PEN_083_R, PEN_085_R, PEN_095, PEN_122, PEN_151, PEN_180, PEN_191, PEN_239, PEN_253, PEN_300,
   PEN_015, PEN_017, PEN_021_B, PEN_060, PEN_078, PEN_079, PEN_080, PEN_081, PEN_084_R, PEN_086_B, PEN_141_R, PEN_182_Y, PEN_190_B, PEN_250_R, PEN_264_B,
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
   PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_035_R, PEN_043, PEN_050_B, PEN_062_R, PEN_063_B, PEN_064_R, PEN_065_R, PEN_067_B, PEN_109, PEN_112_R, PEN_121_Y, PEN_155, PEN_156_Y, PEN_157_Y, PEN_158_Y, PEN_189_B, PEN_225_B, PEN_314, PEN_315, PEN_166_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
