@@ -1235,6 +1235,10 @@ inductive EquipmentOperation where
   | moveModular (allowOpponent : Bool) (destination : Option (PlayerId × EquipSlot) := none)
   /-- Equip a chosen existing card from another hero's loadout, keeping its current object state. -/
   | takeEquippedEquipment (player : PlayerRef) (selected : Option ObjId := none)
+  /-- The indicated hero chooses up to the declared X eligible equipment they control, then the effect's controller chooses one. -/
+  | chooseRequiredDefender (player : PlayerRef) (selected : List ObjId := [])
+  /-- Require this exact equipment when its controller next defends this source's attacks during the turn. -/
+  | requireDefender (player : PlayerId) (equipment : ObjId)
   /-- Remove all of the designated counters from up to one opposing object per matching equipped card. -/
   | clearCountersByEquippedCount (player : PlayerRef) (equipped targets : CardFilter) (kind : CounterKind)
   /-- Create Frostbite in exposed armor zones, under the control of their respective heroes. -/
@@ -2917,6 +2921,8 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) (slot : Nat := 0) 
   | _ => none
 where
   bindPrimitive : Prim → Option Prim
+  | .equipmentOperation (.chooseRequiredDefender (.ownerOfSlot index) selected) =>
+    if index == slot then some (.equipmentOperation (.chooseRequiredDefender (.seated hero) selected)) else none
   | .tapCards (.heroSkipNextEndPhaseUntap (.ownerOfSlot index)) =>
     if index == slot then some (.tapCards (.heroSkipNextEndPhaseUntap (.seated hero))) else none
   | .revealHandSubset (.ownerOfSlot index) count allOffTurn followUp =>

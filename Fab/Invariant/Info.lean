@@ -1885,7 +1885,9 @@ private theorem HiddenEquiv.defendingOptions_eq {p : PlayerId} {s1 s2 : GameStat
         outstandingCounterEquipmentDefense s2 link p := by
       simp only [outstandingCounterEquipmentDefense, h.activeAttackPrintedAbilities_eq,
         h.countMatchingEquippedCards_eq, h.visibleZones .combatChain rfl, hequip, hcounter]
-    simp only [defendingOptionsForLink, hneeded, hcounterNeeded, h.defendCandidateIds_eq,
+    have hexact : outstandingExactEquipmentDefense s1 link p = outstandingExactEquipmentDefense s2 link p := by
+      simp only [outstandingExactEquipmentDefense, h.activeEffects, h.visibleZones .combatChain rfl]
+    simp only [defendingOptionsForLink, hneeded, hcounterNeeded, hexact, h.defendCandidateIds_eq,
       funext (h.canDefendWith_eq link), hslots, hequip, hcounter, hpreview, hcapacity]
 
 /-- **I10 (Hidden Information Non-Interference — Core Theorem)**:
