@@ -2916,6 +2916,11 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Opti
     let name (_ : Unit) := (evalCharacteristics effects o face id).name
     let materials := s.physicalMaterialEffects id o name
     let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects ++ materials) o face id
+    let chars := if !o.faceDown && !chars.abilitiesLost && face.hasFixedCombatValues then
+      { chars with
+        baseCost := face.cost, cost := face.cost, basePower := face.power, power := face.power
+        baseDefense := face.defense, defense := face.defense, powerLocked := true, fixedCombatValues := true }
+      else chars
     let chars := if s.isSourceAttacking id then
       let tags := s.chainAttackSupertypes chars.controller
       { chars with supertypes := tags.foldl (fun current tag => insertUnique tag current) chars.supertypes }

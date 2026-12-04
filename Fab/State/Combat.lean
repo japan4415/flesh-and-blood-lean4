@@ -122,6 +122,8 @@ structure ChainLink where
   playedAttackNames : List String := []
   /-- Conditional static Go Again at chain entry, used when the attack is absent (CR 3.5.4b). -/
   conditionalGoAgainAtEntry : Bool := false
+  /-- The source's numeric restrictions captured for the closed or removed attack. -/
+  fixedCombatValuesAtEntry : Bool := false
   /-- Immutable Last Known Information captured for this link's attack (CR 1.2.3, 3.5.4b). -/
   attackLki : LkiSnapshot
   /-- Face of the last card discarded to pay for this attack (CR 5.1.9). -/

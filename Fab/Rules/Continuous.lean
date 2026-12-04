@@ -116,6 +116,8 @@ structure DerivedChars where
   life : Option Int := none
   /-- Whether power modifications are locked by a Stage 8 restriction (CR 1.0.1a, 6.3.3). -/
   powerLocked : Bool := false
+  /-- This live printed ability fixes cost, power and defense across zones. -/
+  fixedCombatValues : Bool := false
   /-- Restrictions prevent gains while still allowing reductions and base power changes. -/
   powerGainForbidden : Bool := false
   /-- Whether the attack's own effects and Attack Reaction cards cannot increase its power. -/

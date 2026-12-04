@@ -130,7 +130,8 @@ def objEffectiveDefense (s : GameState) (id : ObjId) : Option Int :=
     let defense ← chars.defense
     let defending := s.locate id == some .combatChain &&
       s.combat.any (fun chain => chain.links.any (·.defending.contains id))
-    if !defending || chars.abilitiesLost || !(s.obj? id).any (!·.faceDown) then return defense
+    if !defending || chars.abilitiesLost || chars.fixedCombatValues ||
+        !(s.obj? id).any (!·.faceDown) then return defense
     let abilities := ((s.objectFace? id).map (·.abilities)).getD []
     return abilities.foldl (fun total ability => match ability with
       | .static_ (some .sourceDefending) .self_ (.addDefense (.equippedCount .controller filter)) =>
@@ -624,7 +625,11 @@ def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGo
   let basePow : Int :=
     match link.attack.bind (objEffectivePower s) with
     | some p => p
-    | none => (link.attackLki.power.getD 0) + permittedPowerDelta allForbidden link.attackLki.powerCounterDelta
+    | none =>
+      (link.attackLki.power.getD 0) +
+        (if link.fixedCombatValuesAtEntry then 0 else permittedPowerDelta allForbidden link.attackLki.powerCounterDelta)
+  let fixed := ((link.attackSource.or link.attack).bind s.characteristics).map (·.fixedCombatValues)
+  if fixed.getD link.fixedCombatValuesAtEntry then clampNonNeg basePow else
   let ownOrReactionForbidden := attackOwnOrReactionPowerForbidden s link
   let suppressed := if allForbidden then Int.ofNat (max link.powerGains link.powerBonus.toNat)
     else if ownOrReactionForbidden then Int.ofNat link.ownOrReactionPowerGains else 0
@@ -747,7 +752,8 @@ def attacksAboveBasePower (s : GameState) : List ObjId :=
       let info := s.layerMeta.getD id.n { controller := (s.obj? id).map (·.controller) |>.getD ⟨0⟩ }
       let suppressed := if chars.any (·.ownOrReactionPowerForbidden) then
           Int.ofNat info.attackOwnOrReactionPowerGains else 0
-      let bonus := if chars.any (·.powerGainForbidden) then
+      let bonus := if chars.any (·.fixedCombatValues) then 0
+        else if chars.any (·.powerGainForbidden) then
           info.attackPowerBonus - Int.ofNat (max info.attackPowerGains info.attackPowerBonus.toNat)
         else info.attackPowerBonus - suppressed
       power + bonus > base
@@ -832,6 +838,7 @@ def cardDefenseOnLink (s : GameState) (link : ChainLink) (id : ObjId) : Int :=
   let base := (objEffectiveDefense s id).getD 0
   match link.attack, s.objectFace? id, s.characteristics id with
   | some attack, some face, some live =>
+    if live.fixedCombatValues then base else
     let granted := if (s.zone .combatChain).contains attack && !(s.obj? attack).any (·.faceDown) &&
         !(s.characteristics attack).any (·.abilitiesLost) then link.grantedAbilities else []
     let abilities := activeAttackPrintedAbilities s attack ++ granted
@@ -2075,6 +2082,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       playedAttackNames := if (s.obj? layerId).any (·.kind.isCard) then
         ((s.objectFace? layerId).map CardFace.names).getD [] else []
       attackLki := lki
+      fixedCombatValuesAtEntry := (entry.characteristics (srcWeapon?.getD atkId)).any (·.fixedCombatValues)
       discardedForPlay := attackInfo.discardedForPlay
       boostBanishedForPlay := attackInfo.boostBanishedForPlay
       pitchedForPlay := attackInfo.pitchedForPlay
