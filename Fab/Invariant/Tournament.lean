@@ -554,7 +554,8 @@ private theorem returnLinkedBanished_fields (s : GameState) (effect : Continuous
   unfold returnLinkedBanished
   split
   · split
-    · split
+    · dsimp only
+      split
       · rename_i moved newId hm
         have hmove := moveObj_turn_tournament_result hm
         have hqueue := queueRuleEventTriggers_fields moved _ (before := some s)
