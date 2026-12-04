@@ -1042,10 +1042,22 @@ def EVO_245_R : CardDef :=
       .prim (.banishedCardEffect (.pitchOrBanishHand red 2)) ] })
     with status := .full }
 
+/-- Fabricate declares two distinct modes and resolves them in printed order (CR 1.7.5b). -/
+def EVO_146_R : CardDef :=
+  let modes : List (String × Effect) := [
+    ("Equip a Proto", .prim (.equipmentOperation .equipProto)),
+    ("Evos +1 defense", .prim (.equipmentOperation .increaseEvoDefense)),
+    ("Put Fabricate under an Evo", .prim (.equipmentOperation .putSourceUnderEvo)),
+    ("May banish an Evo to draw", .prim (.banishHandThenDraw .controller { subtypes := [.evo] } 1)) ]
+  let pairs := modes.zipIdx.flatMap fun ((firstLabel, first), index) =>
+    (modes.drop (index + 1)).map fun (secondLabel, second) =>
+      { label := some (firstLabel ++ " / " ++ secondLabel), body := .seqL [first, second] : ModeSpec }
+  { WTR.draftCard EVO_146_R_meta [] (some { modes := pairs }) with status := .full }
+
 /-- Behavior overrides for the generated EVO metadata. -/
 def overrides : List CardDef := [
   EVO_245_R,
-  EVO_143_B, EVO_145_Y,
+  EVO_143_B, EVO_145_Y, EVO_146_R,
   EVO_057_R, EVO_058_Y, EVO_059_B, EVO_100_B,
   EVO_003,
   EVO_235,
