@@ -2257,9 +2257,13 @@ private theorem clearCombatStackLayer_preserves {s : GameState}
   | some obj =>
     dsimp only
     split
-    · cases hm : moveRuleObj emptied id (.player obj.owner .graveyard) .top false with
-      | none => exact he
-      | some outcome => exact he.trans (moveObj_preserves he.wf he.ownerOk he.rollbackOk hm)
+    · split
+      · cases hm : moveObj emptied id .eventDeck .bottom true with
+        | none => exact he
+        | some _ => exact he.trans (moveObj_preserves he.wf he.ownerOk he.rollbackOk hm)
+      · cases hm : moveRuleObj emptied id (.player obj.owner .graveyard) .top false with
+        | none => exact he
+        | some outcome => exact he.trans (moveObj_preserves he.wf he.ownerOk he.rollbackOk hm)
     · have hm := removeNonPhysObj_meta emptied id
       have hp := removeNonPhysObj_physIds he.wf id
       exact he.trans ⟨removeNonPhysObj_wf he.wf id, removeNonPhysObj_ownerOk he.ownerOk id,
@@ -2385,29 +2389,6 @@ private theorem runEffectWithTriggers_preserves {s : GameState}
   exact (hRun.trans hClear).trans (queueRuleEventTriggers_preserves hClear.wf hClear.ownerOk
     hClear.rollbackOk (ruleTriggerEventsForEffect s.phase events) (resolvingActionOrActivation s rest) (before := some s)
     (source := some (ctrl, src)) (drawFromActionCard := actionDraw) (destroyer := todo.head?.bind (effectDestroyer ctrl)))
-
-private theorem revealPalaceEvent_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
-    (hrb : s.RollbackOk) (player : PlayerId) : StepPreserves s (revealPalaceEvent s player).1 := by
-  unfold revealPalaceEvent
-  split
-  · exact StepPreserves.refl hwf hok hrb
-  · split
-    · exact StepPreserves.refl hwf hok hrb
-    · rename_i top _
-      cases hm : moveObj s top .stack .top false with
-      | none => exact StepPreserves.refl hwf hok hrb
-      | some res =>
-        obtain ⟨moved, layer⟩ := res
-        have hmove := moveObj_preserves hwf hok hrb hm
-        let update (object : Object) := { object with controller := player }
-        let ready := updateSingleObject moved layer update
-        have wf := updateSingleObject_wf hmove.wf layer update
-        have owner := updateSingleObject_ownerOk hmove.ownerOk layer (f := update) (fun _ => rfl)
-        have physical := updateSingleObject_physIds moved layer (f := update) (fun _ => rfl)
-        have preserved := updateSingleObject_meta moved layer update
-        have perm : ready.physIds.Perm moved.physIds := by rw [physical]
-        exact hmove.trans ⟨GameState.WF.congr wf rfl rfl rfl rfl, GameState.OwnerOk.congr owner rfl rfl,
-          GameState.RollbackOk.preserve hmove.rollbackOk preserved.1 preserved.2 perm, perm, preserved.1⟩
 
 private theorem revealPalaceEvent_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) (player : PlayerId) : StepPreserves s (revealPalaceEvent s player).1 := by

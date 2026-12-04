@@ -604,6 +604,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .opposingTurn => s.active.any (· != ctrl)
   | .controllerActionPhase => s.phase == .actionPhase && s.active == some ctrl
   | .lessLifeThanOpponent => s.lessLifeThanOpponent ctrl
+  | .controllerHitHeroThisTurn => s.heroesHitByPlayerThisTurn.contains ctrl
   | .lessLifeThanEachOpponent => s.lessLifeThanEachOpponent ctrl
   | .lessGoldThanOpponent => s.lessGoldThanOpponent ctrl
   | .moreLifeThanOpponentWithTalent talent =>
@@ -2865,6 +2866,8 @@ def recordFlickHit (s : GameState) (controller victim : PlayerId) (dagger : ObjI
   { s with
     combat := if hit then s.combat.map (fun chain => chain.updateActiveLink fun link =>
       { link with flickedDaggerHits := dagger :: link.flickedDaggerHits }) else s.combat
+    heroesHitByPlayerThisTurn := if hit then insertUnique controller s.heroesHitByPlayerThisTurn
+      else s.heroesHitByPlayerThisTurn
     weaponHitsThisTurn := if hit then dagger :: s.weaponHitsThisTurn else s.weaponHitsThisTurn
     weaponHitSubtypesThisTurn := if hit then
       ((s.characteristics dagger).map (·.subtypes)).getD [.dagger] ++ s.weaponHitSubtypesThisTurn
@@ -3268,20 +3271,24 @@ def prepareLivingDamage (s : GameState) (batch : DamageBatch) :
 /-- Apply all prepared life changes of one simultaneous damage event (CR 4.5.4a). -/
 def applyDamageBatchLosses (s : GameState) (batch : DamageBatch) : GameState :=
   let damage := batch.settled.reverse.filter (fun (_, amount) => decide (0 < amount))
+  let eventAttack := (s.combat.bind CombatChain.activeLink?).any fun link =>
+    link.attack == some batch.source && link.isPalaceEventAttack
+  let dealer := if eventAttack then none else some batch.controller
   let life := damage.foldl (fun totals (target, amount) =>
     totals.insert target.n (totals.getD target.n 0 - Int.ofNat amount)) s.heroLife
   let arcane := if batch.kind == .arcane then damage.foldl (fun history (target, amount) =>
       { controller := batch.controller, source := batch.source, target, amount } :: history) s.arcaneDamageThisTurn
     else s.arcaneDamageThisTurn
-  let nonArcane := if batch.kind != .arcane then
+  let nonArcane := if batch.kind != .arcane && !eventAttack then
       damage.foldl (fun history (_, amount) => (batch.controller, amount) :: history) s.nonArcaneDamageThisTurn
     else s.nonArcaneDamageThisTurn
   let physical := if batch.kind == .physical && !damage.isEmpty then
       damage.foldl (fun seen (target, _) => insertUnique target seen)
-        (insertUnique batch.controller s.physicalDamageParticipantsThisTurn)
+        ((dealer.map (fun player => insertUnique player s.physicalDamageParticipantsThisTurn)).getD
+          s.physicalDamageParticipantsThisTurn)
     else s.physicalDamageParticipantsThisTurn
   let dealt := damage.foldl (fun seen (target, _) =>
-    insertUnique (some batch.controller, target) seen) s.heroDamageThisTurn
+    insertUnique (dealer, target) seen) s.heroDamageThisTurn
   let sources := match livingDamageSource? s batch.source with
     | none => s.livingSourcesDamagingHeroesThisTurn
     | some card => damage.foldl (fun seen (target, _) => insertUnique (card, target) seen)
@@ -3791,7 +3798,8 @@ def registerDelayedEffect (s : GameState) (ctrl : PlayerId) (src : ObjId)
   { s with delayedTriggers := s.delayedTriggers ++ triggers, nextTimestamp := s.nextTimestamp + count }
 
 /-- Resolve the wager's attack using a declared target or the active link. -/
-def wagerAttack? (s : GameState) (source : ObjId) (reference : ObjRef) : Option (CombatChain × ChainLink × ObjId) := do
+def wagerAttack? (s : GameState) (source : ObjId) (reference : ObjRef)
+    (opponent : Option PlayerId := none) : Option (CombatChain × ChainLink × ObjId) := do
   let chain ← s.combat
   let link ← chain.activeLink?
   let attack ← link.attack
@@ -3801,8 +3809,10 @@ def wagerAttack? (s : GameState) (source : ObjId) (reference : ObjRef) : Option 
     | .self_ => attack == source
     | .declared target => attack == target
     | _ => false
+  let recipient := opponent.getD link.defender
+  let targeted := if opponent.isSome then link.attackedHeroes.contains recipient else link.targetsHero
   if qualifies && chain.step != .resolution && chain.step != .damage &&
-      (s.zone .combatChain).contains attack && link.targetsHero && s.turnOrder.contains link.defender then
+      (s.zone .combatChain).contains attack && targeted && s.turnOrder.contains recipient then
     some (chain, link, attack)
   else none
 
@@ -8618,6 +8628,34 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       { id := s.nextTimestamp, source := src, controller := ctrl, target := .player ctrl
         duration := .permanent, op := .scheduledExtraTurn, timestamp := ⟨s.nextTimestamp⟩ }
     ({ s with activeEffects := s.activeEffects ++ [turn], nextTimestamp := s.nextTimestamp + 1 }, [], [])
+  | .heroGroup .discardAtHigherLife =>
+    let players := (heroEffectOrder s ctrl false).filter (fun player => s.lifeOf ctrl < s.lifeOf player)
+    let discards := players.map (fun player => Effect.prim (.discardChoice (.seated player) .any (.const 1)))
+    (s, [], if discards.isEmpty then [] else [.run ctrl src false env discards])
+  | .heroGroup (.chooseOpponentDrawAndPower power) =>
+    let choices := (heroEffectOrder s ctrl false).map fun opponent =>
+      Effect.seqL [.prim (.draw (.seated opponent) (.const 1)),
+        .grant (.attacksByPlayerTargetingHero (.seated opponent) .controller)
+          (.addPower (.const power)) .untilStartOfNextTurn]
+    let pending := match choices with
+      | [] => []
+      | [only] => [.run ctrl src false env [only]]
+      | _ => [.chooseModal ctrl src false env choices]
+    (s, [], pending)
+  | .heroGroup (.exchangeHeldForDraw none) =>
+    let players := heroEffectOrder s ctrl
+    let exchanges := players.map fun player =>
+      Effect.prim (.heroGroup (.exchangeHeldForDraw (some player)))
+    (s, [], if exchanges.isEmpty then [] else [.run ctrl src false env exchanges])
+  | .heroGroup (.exchangeHeldForDraw (some player)) =>
+    let candidates := s.zone (.player player .hand) ++ s.zone (.player player .arsenal)
+    let offer : DeckSearchChoice := {
+      destination := .player player .deck, reveal := false, mayFail := true,
+      shuffleAfter := false, searchesDeck := false
+      bottomSelection := some (.moveUpToBottom candidates.length)
+      drawForBottomedHeldCards := true, drawSource := some (ctrl, src) }
+    (s, [], if candidates.isEmpty then [] else
+      [.chooseShuffleCards player candidates.length candidates [] false (some offer)])
   | .heroGroup (.gainLife includeController) =>
     let effects := (heroEffectOrder s ctrl includeController).map fun player =>
       Effect.prim (.gainLife (.seated player) (.const 1))
@@ -8626,10 +8664,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let effects := (heroEffectOrder s ctrl false).map fun player =>
       Effect.prim (.putGraveyardCardOnDeck (.seated player) filter true false)
     (s, [], [.run ctrl src false [] effects])
-  | .createTokenForChosenOpponent token =>
+  | .createTokenForChosenOpponent token shared =>
     let opponents := (rotateTurnOrderFrom s.turnOrder ctrl).filter fun player =>
       player != ctrl && decide (0 < s.lifeOf player)
-    let choices := opponents.map fun recipient => Effect.prim (.createToken (.seated recipient) token 1)
+    let choices := opponents.map fun recipient =>
+      let opposing := Effect.prim (.createToken (.seated recipient) token 1)
+      if shared then .seqL [.prim (.createToken .controller token 1), opposing] else opposing
     let pending := match choices with
       | [] => []
       | [choice] => [.run ctrl src false env [choice]]
@@ -9102,13 +9142,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           viewedCards := if target == chooser then none else some [],
           bottomSelection := some (.moveToBottom 1) }
       (s, [], [.chooseShuffleCards chooser 1 (first :: second :: rest) [] false (some choice)])
-  | .wager reference prize =>
-    match wagerAttack? s src reference with
+  | .wager reference prize opponent =>
+    match wagerAttack? s src reference opponent with
     | none => (s, [], [])
     | some (chain, link, attack) =>
       let wager : PendingWager :=
-        { attack, controller := ctrl, opposing := link.defender
-          source := src, sourceLki := captureLki s src ctrl, prize }
+        { attack, controller := ctrl, opposing := opponent.getD link.defender
+          source := src, sourceLki := captureLki s src ctrl, prize
+          recipientSpecific := opponent.isSome }
       let controller := ((link.attackSource.or link.attack).bind s.characteristics).map
         (·.controller) |>.getD link.attacker
       let (bonus, own, keywords, remaining) := s.activeEffects.foldr (fun effect (bonus, own, keywords, effects) =>
@@ -11616,7 +11657,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | clash _ _ _ _ _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
       List.Perm.refl _, rfl, rfl⟩
-  | banishTopDeckForEachHero _ | createTokensForHeroes _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ =>
+  | banishTopDeckForEachHero _ | createTokensForHeroes _ _ | createTokenForChosenOpponent _ _ | cure _ _ | selectCure _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | destroySelfAtEndPhase | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
@@ -12549,9 +12590,9 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
             have hmeta := moveObj_config_rollback hm
             exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm,
                    moveObj_physIds hwf hm, hmeta.1, hmeta.2⟩
-  | wager reference _ =>
+  | wager reference _ opponent =>
     unfold execPrim; dsimp only
-    cases wagerAttack? s src reference with
+    cases wagerAttack? s src reference opponent with
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some result =>
       obtain ⟨_, _, _⟩ := result
@@ -13563,7 +13604,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | eachHeroCreatesToken _ | chooseTokenRepeatedly _ _
   | chooseTokenToCreate _ _ | retrieveWeapon _ _ _ | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | closeCombatChain | banishTopDeckForEachHero _ | createTokensForHeroes _ _
-  | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ _ _ _ =>
+  | createTokenForChosenOpponent _ _ | createTokenForDefendingCards _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ _ _ _ =>
     exact ⟨rfl, rfl, id⟩
   | lifeGainEffect instruction =>
     cases instruction with
@@ -14343,9 +14384,9 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           | some _ =>
             have h := moveObj_ttr_core hm
             exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
-  | wager reference _ =>
+  | wager reference _ opponent =>
     unfold execPrim; dsimp only
-    cases wagerAttack? s src reference with
+    cases wagerAttack? s src reference opponent with
     | none => exact ⟨rfl, rfl, id⟩
     | some result =>
       obtain ⟨_, _, _⟩ := result
@@ -15253,6 +15294,13 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         target := .player (evalPlayerRef s ctrl player), op := .cantPitchColor color
         duration := .untilStartOfNextTurn, timestamp := ⟨s.nextTimestamp⟩ }
       { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
+    | .attacksByPlayerTargetingHero attacker target, .addPower amount =>
+      let effect : ContinuousEffect := {
+        id := s.nextTimestamp, source := src, controller := ctrl
+        target := .attacksByPlayerTargetingHero (evalPlayerRef s ctrl attacker) (evalPlayerRef s ctrl target)
+        op := .addPower (evalNumExpr s ctrl env amount (some src))
+        duration := .untilStartOfNextTurn, timestamp := ⟨s.nextTimestamp⟩ }
+      { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
     | .attacksTargetingHero player, .addPower amount =>
       let effect : ContinuousEffect := {
         id := s.nextTimestamp, source := src, controller := ctrl
@@ -15433,6 +15481,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .nextClashRevealBonus amount reward => some (.nextClashRevealBonus amount reward)
       | .drawOnEachClashWin card => some (.drawOnEachClashWin card)
       | .extraTurnOnLethalDamage card => some (.extraTurnOnLethalDamage card)
+      | .wagerOnHeroAttacks card prize => some (.wagerOnHeroAttacks card prize)
       | .wagerTokenBonus amount =>
         match scope with
         | .player _ => some (.wagerTokenBonus amount)
@@ -15629,7 +15678,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .nextWagerPower _ _ _
         | .player player, .nextClashRevealBonus _ _
         | .player player, .drawOnEachClashWin _ | .player player, .extraTurnOnLethalDamage _
-        | .player player, .wagerTokenBonus _
+        | .player player, .wagerTokenBonus _ | .player player, .wagerOnHeroAttacks _ _
         | .player player, .nextMatchingActionGoAgain _ | .player player, .addPowerAgainstHeroTalent _ _
         | .player player, .addPowerAgainstMarkedHero _
         | .player player, .nextPlayedCardSupertype _

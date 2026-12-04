@@ -1112,7 +1112,7 @@ private theorem HiddenEquiv.matchesAttackOnChainOrQueue_eq {p : PlayerId} {s1 s2
   have hobjects : s1.obj? = s2.obj? := funext fun id => by simp only [GameState.obj?, h.objects]
   have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
   have hisAttack : isAttackLayer s1 id = isAttackLayer s2 id := by
-    simp only [isAttackLayer, hobjects, (h.cardDef_face id).1]
+    simp only [isAttackLayer, isPalaceAttackEvent, h.config, hobjects, (h.cardDef_face id).1]
   simp only [matchesAttackOnChainOrQueue, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl,
     GameState.attackScopedSupertypes, GameState.chainAttackSupertypes, h.activeEffects,
     h.combat, hisAttack, hobjects, hfaces, h.characteristics_eq,
@@ -1916,7 +1916,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         matchingDefenderOnAttack s2 source target filter := by
     simp only [matchingDefenderOnAttack, hchain, h.combat, hobjects, hfaces, h.characteristics_eq]
   have hisAttack (id : ObjId) : isAttackLayer s1 id = isAttackLayer s2 id := by
-    simp only [isAttackLayer, hobjects, (h.cardDef_face id).1]
+    simp only [isAttackLayer, isPalaceAttackEvent, h.config, hobjects, (h.cardDef_face id).1]
   have hattackOwner : declaredAttackController? s1 = declaredAttackController? s2 := by
     funext id
     simp only [declaredAttackController?, h.combat, hstack, hisAttack, hobjects]

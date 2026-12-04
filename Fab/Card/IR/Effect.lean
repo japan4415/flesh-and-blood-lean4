@@ -701,6 +701,8 @@ inductive ModScope where
   | allAttacks (f : CardFilter)
   /-- Attacks that choose the specified player as their recipient. -/
   | attacksTargetingHero (p : PlayerRef)
+  /-- Attacks of one specific hero against a second hero. -/
+  | attacksByPlayerTargetingHero (attacker target : PlayerRef)
   /-- All live attacks on the current combat chain, including earlier links. -/
   | chainAttacks
   /-- All live attacks controlled by a player opposing this effect's controller. -/
@@ -1876,6 +1878,12 @@ inductive HeroGroupEffect where
   | clashWithEachOpposingHero
   /-- Take an extra turn after the current turn ends. -/
   | scheduleExtraTurn
+  /-- Snapshot life totals and have each strictly higher-life hero discard once. -/
+  | discardAtHigherLife
+  /-- Have a chosen opponent draw, then reduce their attacks against the controller. -/
+  | chooseOpponentDrawAndPower (power : Int)
+  /-- Have heroes exchange cards from hand or arsenal with the top of their own deck. -/
+  | exchangeHeldForDraw (recipient : Option PlayerId := none)
   /-- The chosen hero loses the game. -/
   | defeatHero (player : PlayerRef)
   /-- Each controlled Dagger deals damage to this hero; destroy them after all damage. -/
@@ -2402,7 +2410,7 @@ inductive Prim where
   /-- Sharpen all face-up permanents that match the filter and are controlled by the player. -/
   | sharpenControlled (filter : CardFilter)
   /-- Create a wager attached to the specified attack before its damage is dealt. -/
-  | wager (attack : ObjRef) (prize : WagerPrize)
+  | wager (attack : ObjRef) (prize : WagerPrize) (opponent : Option PlayerId := none)
   /-- Resolve a wager trigger and apply its prize to the determined winner. -/
   | awardWager (attack : ObjId) (winner other : PlayerId) (prize : WagerPrize)
       (attackWinner : Option PlayerId := none)
@@ -2425,7 +2433,7 @@ inductive Prim where
   /-- Resolve the chosen effect independently for each eligible hero. -/
   | heroGroup (effect : HeroGroupEffect)
   /-- The effect's controller chooses one opposing hero who receives the indicated token. -/
-  | createTokenForChosenOpponent (token : CardId)
+  | createTokenForChosenOpponent (token : CardId) (includeController : Bool := false)
   /-- The designated hero chooses a token, then creates it under their own control. -/
   | chooseTokenToCreate (p : PlayerRef) (tokens : List CardId)
   /-- Each opponent picks one option. The original controller creates the selected or remaining tokens. -/
@@ -3188,6 +3196,8 @@ inductive ContinuousMod where
   | drawOnEachClashWin (eventCard : CardId)
   /-- This hero can attack any opposing hero and earns an extra turn for lethal damage. -/
   | extraTurnOnLethalDamage (eventCard : CardId)
+  /-- Whenever this hero attacks a hero, wager with that recipient. -/
+  | wagerOnHeroAttacks (eventCard : CardId) (prize : WagerPrize)
   /-- The affected card loses and cannot gain Phantasm. -/
   | suppressPhantasm
   /-- The controller's first attack of the subtype each turn loses and cannot gain Phantasm. -/
@@ -3805,6 +3815,8 @@ deriving DecidableEq, Repr
 structure EffectDef where
   /-- This activated ability may be used by a hero who does not control its source. -/
   anyHeroMayActivate : Bool := false
+  /-- When this shared event flips, it attacks every living hero including the active hero. -/
+  palaceAttackAllHeroes : Bool := false
   /-- Optional play-time modal choices, each with its own target slots (CR 5.1.2a). -/
   modes : List ModeSpec := []
   /-- Number of distinct untargeted modes chosen in order when declaring a triggered layer. -/

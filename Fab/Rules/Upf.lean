@@ -79,8 +79,9 @@ no other player's zones or shared zones retain eliminated players' cards (CR 10.
 def cleanupEliminatedObj (s : GameState) (p : PlayerId) (id : ObjId) : GameState :=
   match s.locate id, s.obj? id with
   | some srcZ, some o =>
-    let sharedEvent := srcZ == .eventDeck || (srcZ == .stack && s.config.smashPalace &&
-      (s.cardDefOf? id).any (·.front.hasType .event))
+    let sharedEvent := srcZ == .eventDeck ||
+      ((srcZ == .stack || srcZ == .combatChain) && s.config.smashPalace &&
+        (s.cardDefOf? id).any (·.front.hasType .event))
     if o.owner == p && !sharedEvent then
       if o.kind.phys?.isNone then
         removeNonPhysObj s id

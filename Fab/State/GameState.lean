@@ -623,6 +623,8 @@ structure BoardSnapshot where
   combatDamageDealersThisTurn : List PlayerId := []
   /-- Controllers and hero recipients of resolved positive damage this turn (CR 8.5.3). -/
   heroDamageThisTurn : List (Option PlayerId × PlayerId) := []
+  /-- Players who actually hit a hero by combat or a distinct hit effect this turn. -/
+  heroesHitByPlayerThisTurn : List PlayerId := []
   /-- Public heroes and allies that dealt positive damage to the specified heroes this turn. -/
   livingSourcesDamagingHeroesThisTurn : List (ObjId × PlayerId) := []
   /-- Players who dealt or received physical damage during the turn. -/
@@ -884,6 +886,8 @@ structure GameState where
   combatDamageDealersThisTurn : List PlayerId := []
   /-- Controllers and hero recipients of resolved positive damage this turn (CR 8.5.3). -/
   heroDamageThisTurn : List (Option PlayerId × PlayerId) := []
+  /-- Players who actually hit a hero by combat or a distinct hit effect this turn. -/
+  heroesHitByPlayerThisTurn : List PlayerId := []
   /-- Public heroes and allies that dealt positive damage to the specified heroes this turn. -/
   livingSourcesDamagingHeroesThisTurn : List (ObjId × PlayerId) := []
   /-- Players who dealt or received physical damage during the turn. -/
@@ -1656,6 +1660,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     nonArcaneDamageThisTurn := s.nonArcaneDamageThisTurn
     combatDamageDealersThisTurn := s.combatDamageDealersThisTurn
     heroDamageThisTurn := s.heroDamageThisTurn
+    heroesHitByPlayerThisTurn := s.heroesHitByPlayerThisTurn
     livingSourcesDamagingHeroesThisTurn := s.livingSourcesDamagingHeroesThisTurn
     physicalDamageParticipantsThisTurn := s.physicalDamageParticipantsThisTurn
     lifeGainsThisTurn := s.lifeGainsThisTurn
@@ -1779,6 +1784,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     nonArcaneDamageThisTurn := snap.nonArcaneDamageThisTurn
     combatDamageDealersThisTurn := snap.combatDamageDealersThisTurn
     heroDamageThisTurn := snap.heroDamageThisTurn
+    heroesHitByPlayerThisTurn := snap.heroesHitByPlayerThisTurn
     livingSourcesDamagingHeroesThisTurn := snap.livingSourcesDamagingHeroesThisTurn
     physicalDamageParticipantsThisTurn := snap.physicalDamageParticipantsThisTurn
     lifeGainsThisTurn := snap.lifeGainsThisTurn

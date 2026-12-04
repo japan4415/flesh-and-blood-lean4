@@ -1,0 +1,74 @@
+module
+
+import FabCards.MPG
+import Fab.Rules.Setup
+import FabTest.CruSimulationFixtures
+meta import FabCards.MPG
+meta import Fab.Rules.Setup
+meta import FabTest.CruSimulationFixtures
+
+namespace FabTest.LionsPounce
+
+open Fab FabCards FabTest.CruSimulationFixtures
+
+private def third : PlayerId := ⟨2⟩
+private def seats : List PlayerId := [payer, opponent, third]
+private def act (player : PlayerId) (kind : ActionKind) : Action := ⟨.player player, kind⟩
+private def passAll : List Action := seats.map (act · .pass)
+
+private def guardCard : CardDef := {
+  id := ⟨"Lion's Pounce test Protector"⟩
+  front := { name := "Lion's Pounce test Protector", types := [.action], defense := some 2,
+    keywords := [.protect] } }
+
+private def otherEvent : CardDef := {
+  id := ⟨"Lion's Pounce test Other Event"⟩
+  front := { name := "Lion's Pounce test Other Event", types := [.event] } }
+
+private def setup (life : Int) : GameState :=
+  let state : GameState := {
+    config := { format := .upf, mode := .upf 3, smashPalace := true }
+    cards := ⟨[MPG.SMP_028, guardCard, otherEvent]⟩
+    active := some payer, turnOrder := seats, phase := .startPhase, turn := 4 }
+  seats.foldl (fun s player => s.setLife player life) state
+
+private def flip (s : GameState) : Option GameState := do
+  let staged ← addPalaceEvents s (s.nextId + 100) [MPG.SMP_028.id, otherEvent.id]
+  let (opened, _) ← (advance 128 { staged with pending := [.actionPhaseStart payer] } []).toOption
+  return opened
+
+private def protection : Option Bool := do
+  let (s, protector) ← placeInHand (setup 12) opponent guardCard
+  let opened ← flip s
+  let .layer := (opened.combat.map (·.step)).getD .close | none
+  let attack ← runActions opened passAll
+  let link ← attack.combat.bind CombatChain.activeLink?
+  let defendingUs ← runActions attack passAll
+  let offered ← runActions defendingUs [act payer .defendDone]
+  let selected ← runActions offered [act opponent (.defendCard protector), act opponent .defendDone]
+  let finished ← runActions selected [act opponent .defendDone, act third .defendDone]
+  let damaged ← runActions finished (passAll ++ passAll)
+  let struck ← damaged.combat.bind CombatChain.activeLink?
+  let closed ← runActions damaged passAll
+  let deck := (closed.zone .eventDeck).filterMap closed.cardDefOf?
+  return MPG.SMP_028.wfBool && link.isPalaceEventAttack && link.attackedHeroes == seats &&
+    opened.attacksThisTurn.isEmpty && attack.attacksThisTurn.isEmpty && !link.playedFromHand &&
+    damaged.heroesHitByPlayerThisTurn.isEmpty && damaged.combatDamageDealersThisTurn.isEmpty &&
+    seats.all (fun player => damaged.heroDamageThisTurn.contains (none, player)) &&
+    (legalActions offered).contains (act opponent (.defendCard protector)) &&
+    struck.targetDamage == [(.hero payer, 1), (.hero opponent, 3), (.hero third, 3)] &&
+    damaged.lifeOf payer == 11 && damaged.lifeOf opponent == 9 && damaged.lifeOf third == 9 &&
+    deck.map (·.id) == [otherEvent.id, MPG.SMP_028.id] &&
+    (closed.zone .eventDeck).all (fun id => (closed.obj? id).any (·.faceDown))
+
+private def simultaneousDraw : Option Bool := do
+  let opened ← flip (setup 3)
+  let defending ← runActions opened (passAll ++ passAll)
+  let declared ← runActions defending (seats.map (act · .defendDone))
+  let hit ← runActions declared (passAll ++ passAll)
+  return hit.result == some (.draw .simultaneousHeroDeath) && seats.all (fun p => hit.lifeOf p == 0)
+
+#guard protection == some true
+#guard simultaneousDraw == some true
+
+end FabTest.LionsPounce

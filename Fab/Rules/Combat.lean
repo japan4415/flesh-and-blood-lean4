@@ -658,6 +658,11 @@ def linkContinuousPower (s : GameState) (link : ChainLink) : Int :=
             link.attack.any (s.zone .combatChain).contains then
           total + permittedPowerDelta allForbidden amount
         else total
+      | .attacksByPlayerTargetingHero attacker target, .addPower amount =>
+        if !effect.waitsForNextTurn && !link.isPalaceEventAttack && link.attackedHeroes.contains target &&
+            liveAttackController s link == attacker && link.attack.any (s.zone .combatChain).contains then
+          total + permittedPowerDelta allForbidden amount
+        else total
       | .opposingAttacks player, .addPower amount =>
         if !effect.waitsForNextTurn && liveAttackController s link != player &&
             link.attack.any (s.zone .combatChain).contains then
@@ -807,6 +812,11 @@ def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=
 def linkPowerExceedsBase (s : GameState) (link : ChainLink) : Bool :=
   linkPowerAboveBase s link (linkAttackPower s link)
 
+/-- Whether this shared event carries its own attack instruction. -/
+def isPalaceAttackEvent (s : GameState) (id : ObjId) : Bool :=
+  s.config.smashPalace && (s.cardDefOf? id).any fun card =>
+    card.front.hasType .event && card.front.playEffect.any (·.palaceAttackAllHeroes)
+
 /-- Whether a stack object represents an attack that can enter the combat chain (CR 7.1, 7.2). -/
 def isAttackLayer (s : GameState) (id : ObjId) : Bool :=
   match s.obj? id with
@@ -816,7 +826,7 @@ def isAttackLayer (s : GameState) (id : ObjId) : Bool :=
     | .attackProxy _ _ => true
     | .card _ _ | .createdCard _ =>
       match s.cardDefOf? id with
-      | some c => c.front.hasType .action && c.front.hasSubtype .attack
+      | some c => (c.front.hasType .action && c.front.hasSubtype .attack) || isPalaceAttackEvent s id
       | none => false
     | _ => false
 
@@ -1110,7 +1120,7 @@ def linkAllowsDefender (s : GameState) (link : ChainLink) (id : ObjId) : Bool :=
 
 /-- Protect permits a hand card or public equipment to defend a different hero (CR 8.3.31). -/
 def canProtectWith (s : GameState) (link : ChainLink) (p : PlayerId) (id : ObjId) : Bool :=
-  p != link.attacker && (s.characteristics id).any (fun chars =>
+  (link.isPalaceEventAttack || p != link.attacker) && (s.characteristics id).any (fun chars =>
     chars.controller == p && chars.keywords.contains .protect &&
       ((s.zone (.player p .hand)).contains id || chars.types.contains .equipment))
 
@@ -1733,6 +1743,11 @@ def returningAttackPermanent (s : GameState) (source : ObjId) : Option Zone :=
 
 /-- Clean up a single object `id` from `Zone.combatChain` during Close Step (CR 7.7). -/
 def closeChainObj (s : GameState) (id : ObjId) : GameState × List Event :=
+  if isPalaceAttackEvent s id then
+    match moveObj s id .eventDeck .bottom true with
+    | some (moved, current) => (moved, [.moved id current .combatChain .eventDeck])
+    | none => (s, [])
+  else
   match returningAttackPermanent s id with
   | some origin =>
     match moveObj s id origin .top false with
@@ -1799,150 +1814,166 @@ def closeCombatChainStep (s : GameState) : GameState × List Event :=
 theorem closeChainObj_wf {s : GameState} (hwf : s.WF) (id : ObjId) :
     (closeChainObj s id).1.WF := by
   unfold closeChainObj
-  cases returningAttackPermanent s id with
-  | some origin =>
-    dsimp only
-    cases hm : moveObj s id origin .top false with
+  split
+  · cases hm : moveObj s id .eventDeck .bottom true with
     | none => exact hwf
     | some _ => exact moveObj_wf hwf hm
-  | none =>
-    cases s.obj? id with
-    | none => exact hwf
-    | some o =>
+  · cases returningAttackPermanent s id with
+    | some origin =>
       dsimp only
-      cases o.kind with
-      | attackProxy _ _ | token _ | layer _ _ _ _ => exact removeNonPhysObj_wf hwf id
-      | card _ _ | createdCard _ =>
+      cases hm : moveObj s id origin .top false with
+      | none => exact hwf
+      | some _ => exact moveObj_wf hwf hm
+    | none =>
+      cases s.obj? id with
+      | none => exact hwf
+      | some o =>
         dsimp only
-        cases s.cardDefOf? id with
-        | none =>
+        cases o.kind with
+        | attackProxy _ _ | token _ | layer _ _ _ _ => exact removeNonPhysObj_wf hwf id
+        | card _ _ | createdCard _ =>
           dsimp only
-          cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
-          | none => exact hwf
-          | some res => exact moveObj_wf hwf hm
-        | some c =>
-          dsimp only
-          split
-          · cases hm : moveRuleObj s id _ .top false with
+          cases s.cardDefOf? id with
+          | none =>
+            dsimp only
+            cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
             | none => exact hwf
             | some res => exact moveObj_wf hwf hm
-          · split
-            · exact applyEquipmentWear_wf hwf id
+          | some c =>
+            dsimp only
+            split
             · cases hm : moveRuleObj s id _ .top false with
               | none => exact hwf
               | some res => exact moveObj_wf hwf hm
+            · split
+              · exact applyEquipmentWear_wf hwf id
+              · cases hm : moveRuleObj s id _ .top false with
+                | none => exact hwf
+                | some res => exact moveObj_wf hwf hm
 
 /-- `closeChainObj` preserves `OwnerOk`. -/
 theorem closeChainObj_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (id : ObjId) :
     (closeChainObj s id).1.OwnerOk := by
   unfold closeChainObj
-  cases returningAttackPermanent s id with
-  | some origin =>
-    dsimp only
-    cases hm : moveObj s id origin .top false with
+  split
+  · cases hm : moveObj s id .eventDeck .bottom true with
     | none => exact hok
     | some _ => exact moveObj_ownerOk hwf hok hm
-  | none =>
-    cases s.obj? id with
-    | none => exact hok
-    | some o =>
+  · cases returningAttackPermanent s id with
+    | some origin =>
       dsimp only
-      cases o.kind with
-      | attackProxy _ _ | token _ | layer _ _ _ _ => exact removeNonPhysObj_ownerOk hok id
-      | card _ _ | createdCard _ =>
+      cases hm : moveObj s id origin .top false with
+      | none => exact hok
+      | some _ => exact moveObj_ownerOk hwf hok hm
+    | none =>
+      cases s.obj? id with
+      | none => exact hok
+      | some o =>
         dsimp only
-        cases s.cardDefOf? id with
-        | none =>
+        cases o.kind with
+        | attackProxy _ _ | token _ | layer _ _ _ _ => exact removeNonPhysObj_ownerOk hok id
+        | card _ _ | createdCard _ =>
           dsimp only
-          cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
-          | none => exact hok
-          | some res => exact moveObj_ownerOk hwf hok hm
-        | some c =>
-          dsimp only
-          split
-          · cases hm : moveRuleObj s id _ .top false with
+          cases s.cardDefOf? id with
+          | none =>
+            dsimp only
+            cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
             | none => exact hok
             | some res => exact moveObj_ownerOk hwf hok hm
-          · split
-            · exact applyEquipmentWear_ownerOk hwf hok id
+          | some c =>
+            dsimp only
+            split
             · cases hm : moveRuleObj s id _ .top false with
               | none => exact hok
               | some res => exact moveObj_ownerOk hwf hok hm
+            · split
+              · exact applyEquipmentWear_ownerOk hwf hok id
+              · cases hm : moveRuleObj s id _ .top false with
+                | none => exact hok
+                | some res => exact moveObj_ownerOk hwf hok hm
 
 /-- `closeChainObj` preserves `physIds` (I1). -/
 theorem closeChainObj_physIds {s : GameState} (hwf : s.WF) (id : ObjId) :
     (closeChainObj s id).1.physIds.Perm s.physIds := by
   unfold closeChainObj
-  cases returningAttackPermanent s id with
-  | some origin =>
-    dsimp only
-    cases hm : moveObj s id origin .top false with
+  split
+  · cases hm : moveObj s id .eventDeck .bottom true with
     | none => exact List.Perm.refl _
     | some _ => exact moveObj_physIds hwf hm
-  | none =>
-    cases s.obj? id with
-    | none => exact List.Perm.refl _
-    | some o =>
+  · cases returningAttackPermanent s id with
+    | some origin =>
       dsimp only
-      cases o.kind with
-      | attackProxy _ _ | token _ | layer _ _ _ _ => exact removeNonPhysObj_physIds hwf id
-      | card _ _ | createdCard _ =>
+      cases hm : moveObj s id origin .top false with
+      | none => exact List.Perm.refl _
+      | some _ => exact moveObj_physIds hwf hm
+    | none =>
+      cases s.obj? id with
+      | none => exact List.Perm.refl _
+      | some o =>
         dsimp only
-        cases s.cardDefOf? id with
-        | none =>
+        cases o.kind with
+        | attackProxy _ _ | token _ | layer _ _ _ _ => exact removeNonPhysObj_physIds hwf id
+        | card _ _ | createdCard _ =>
           dsimp only
-          cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
-          | none => exact List.Perm.refl _
-          | some res => exact moveObj_physIds hwf hm
-        | some c =>
-          dsimp only
-          split
-          · cases hm : moveRuleObj s id _ .top false with
+          cases s.cardDefOf? id with
+          | none =>
+            dsimp only
+            cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
             | none => exact List.Perm.refl _
             | some res => exact moveObj_physIds hwf hm
-          · split
-            · exact applyEquipmentWear_physIds hwf id
+          | some c =>
+            dsimp only
+            split
             · cases hm : moveRuleObj s id _ .top false with
               | none => exact List.Perm.refl _
               | some res => exact moveObj_physIds hwf hm
+            · split
+              · exact applyEquipmentWear_physIds hwf id
+              · cases hm : moveRuleObj s id _ .top false with
+                | none => exact List.Perm.refl _
+                | some res => exact moveObj_physIds hwf hm
 
 /-- `closeChainObj` preserves `config` and `playRollback`. -/
 theorem closeChainObj_meta (s : GameState) (id : ObjId) :
     (closeChainObj s id).1.config = s.config ∧
     (closeChainObj s id).1.playRollback = s.playRollback := by
   unfold closeChainObj
-  cases returningAttackPermanent s id with
-  | some origin =>
-    dsimp only
-    cases hm : moveObj s id origin .top false with
+  split
+  · cases hm : moveObj s id .eventDeck .bottom true with
     | none => exact ⟨rfl, rfl⟩
     | some _ => exact moveObj_config_rollback hm
-  | none =>
-    cases s.obj? id with
-    | none => exact ⟨rfl, rfl⟩
-    | some o =>
+  · cases returningAttackPermanent s id with
+    | some origin =>
       dsimp only
-      cases o.kind with
-      | attackProxy _ _ | token _ | layer _ _ _ _ => exact removeNonPhysObj_meta s id
-      | card _ _ | createdCard _ =>
+      cases hm : moveObj s id origin .top false with
+      | none => exact ⟨rfl, rfl⟩
+      | some _ => exact moveObj_config_rollback hm
+    | none =>
+      cases s.obj? id with
+      | none => exact ⟨rfl, rfl⟩
+      | some o =>
         dsimp only
-        cases s.cardDefOf? id with
-        | none =>
+        cases o.kind with
+        | attackProxy _ _ | token _ | layer _ _ _ _ => exact removeNonPhysObj_meta s id
+        | card _ _ | createdCard _ =>
           dsimp only
-          cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
-          | none => exact ⟨rfl, rfl⟩
-          | some res => exact moveObj_config_rollback hm
-        | some c =>
-          dsimp only
-          split
-          · cases hm : moveRuleObj s id _ .top false with
+          cases s.cardDefOf? id with
+          | none =>
+            dsimp only
+            cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
             | none => exact ⟨rfl, rfl⟩
             | some res => exact moveObj_config_rollback hm
-          · split
-            · exact applyEquipmentWear_meta s id
+          | some c =>
+            dsimp only
+            split
             · cases hm : moveRuleObj s id _ .top false with
               | none => exact ⟨rfl, rfl⟩
               | some res => exact moveObj_config_rollback hm
+            · split
+              · exact applyEquipmentWear_meta s id
+              · cases hm : moveRuleObj s id _ .top false with
+                | none => exact ⟨rfl, rfl⟩
+                | some res => exact moveObj_config_rollback hm
 
 /-- `closeChainList` preserves `WF`, `OwnerOk`, `physIds`, `config`, and `playRollback`. -/
 theorem closeChainList_inv :
@@ -2131,11 +2162,12 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
     else (info, s2.activeEffects)
   let heroes := (recipient.getD (.hero defender) :: info.additionalAttackRecipients).filterMap
     fun | .hero hero => some hero | _ => none
+  let eventAttack := isPalaceAttackEvent s layerId
   let (attackInfo, currentEffects) :=
-    if !esAtk.isEmpty && !heroes.isEmpty then
+    if !eventAttack && !esAtk.isEmpty && !heroes.isEmpty then
       consumeHeroTargetedAttackPower { s2 with activeEffects := attackEffects } attacker heroes atkId announcedInfo
     else (announcedInfo, attackEffects)
-  let firstAttacks := heroes.foldl (fun history hero =>
+  let firstAttacks := if eventAttack then s2.firstAttacksTargetingThisTurn else heroes.foldl (fun history hero =>
     { s2 with firstAttacksTargetingThisTurn := history }.firstAttackTargetsIncluding hero layerId)
     s2.firstAttacksTargetingThisTurn
   let attackState : GameState := { s2 with
@@ -2145,7 +2177,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       let followed := effect.followPlayedCard layerId atkId
       match effect.target, effect.op with
       | .nextAttack filter, .addSupertype _ =>
-        if effect.controller == attacker && !effect.waitsForNextTurn && !esAtk.isEmpty &&
+        if !eventAttack && effect.controller == attacker && !effect.waitsForNextTurn && !esAtk.isEmpty &&
             (attackLayerFace? s layerId (beforePayment := true)).any (fun (face, proxy) =>
               (!filter.isWeaponAttack || (proxy && face.hasType .weapon)) && cardFaceMatches filter face) then
           { followed with target := .playTrackedCard atkId }
@@ -2192,11 +2224,11 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
         | some (.player player .weapon) =>
           if unequips then some (.player player .permanent) else origin
         | _ => origin
-      playedFromHand := !attackInfo.generatedAttack && (s.obj? layerId).any (·.kind.isCard) &&
+      playedFromHand := !eventAttack && !attackInfo.generatedAttack && (s.obj? layerId).any (·.kind.isCard) &&
         !attackInfo.fromArsenal && !attackInfo.fromBanished && !attackInfo.fromGraveyard
       playedFromArsenal := attackInfo.fromArsenal
       playedFromBanished := attackInfo.fromBanished
-      playedAttackNames := if (s.obj? layerId).any (·.kind.isCard) then
+      playedAttackNames := if !eventAttack && (s.obj? layerId).any (·.kind.isCard) then
         ((s.objectFace? layerId).map CardFace.names).getD [] else []
       attackLki := lki
       fixedCombatValuesAtEntry := (entry.characteristics (srcWeapon?.getD atkId)).any (·.fixedCombatValues)
@@ -2227,17 +2259,20 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
   let weaponHistory := weaponAttack.map (fun weapon => (attacker, weapon.subtypes))
   let s3 := { attackState with
     combat := some combat
-    attacksThisTurn := attacker :: s2.attacksThisTurn
-    attackNamesThisTurn := ((attackState.characteristics (srcWeapon?.getD atkId)).map DerivedChars.name).getD lki.name ::
+    attacksThisTurn := if eventAttack then s2.attacksThisTurn else attacker :: s2.attacksThisTurn
+    attackNamesThisTurn := if eventAttack then s2.attackNamesThisTurn else ((attackState.characteristics (srcWeapon?.getD atkId)).map DerivedChars.name).getD lki.name ::
       s2.attackNamesThisTurn
-    attackSubtypesThisTurn := (attacker, lki.subtypes) :: s2.attackSubtypesThisTurn
+    attackSubtypesThisTurn := if eventAttack then s2.attackSubtypesThisTurn
+      else (attacker, lki.subtypes) :: s2.attackSubtypesThisTurn
     attackSupertypesThisTurn := lki.supertypes.foldl (fun history supertype =>
       insertUnique (attacker, supertype) history) s2.attackSupertypesThisTurn
     attackKeywordsThisTurn := (lki.keywords ++ attackInfo.attackKeywords).foldl (fun history keyword =>
       if linkAttackKeywordDenied attackState newLink keyword then history
       else insertUnique (attacker, keyword) history) s2.attackKeywordsThisTurn
-    attackRecipientsThisTurn := newLink.attackedHeroes ++ s2.attackRecipientsThisTurn
-    heroAttacksThisTurn := (newLink.attackedHeroes.map (attacker, ·)) ++ s2.heroAttacksThisTurn
+    attackRecipientsThisTurn := if eventAttack then s2.attackRecipientsThisTurn
+      else newLink.attackedHeroes ++ s2.attackRecipientsThisTurn
+    heroAttacksThisTurn := if eventAttack then s2.heroAttacksThisTurn
+      else (newLink.attackedHeroes.map (attacker, ·)) ++ s2.heroAttacksThisTurn
     weaponAttackersThisTurn := if lki.types.contains .weapon then
       insertUnique attacker s2.weaponAttackersThisTurn else s2.weaponAttackersThisTurn
     weaponAttacksThisTurn := weaponHistory.toList ++ s2.weaponAttacksThisTurn

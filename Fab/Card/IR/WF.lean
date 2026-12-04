@@ -89,6 +89,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .firstActionNextTurn p => p.wfBool numSlots
   | .firstAttackNextTurn p | .firstAttackActionNextTurn p => p.wfBool numSlots
   | .playerActionsAndAttacks p | .attacksTargetingHero p => p.wfBool numSlots
+  | .attacksByPlayerTargetingHero attacker target => attacker.wfBool numSlots && target.wfBool numSlots
   | .weaponAndArsenalAttacks | .defendingCards | .matchingDefenders _ | .nextAttackByActiveAttacker => true
 
 /-- Check whether a `TargetKind` stays within `numSlots` target slots. -/
@@ -172,7 +173,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     | .returnControlledToHand _ => true
     | .nameAndReturnAura owner chosen => owner.wfBool numSlots && chosen.isNone
     | .returnNamedAuras owner => owner.wfBool numSlots
-  | .wager attack _ => attack.wfBool numSlots env
+  | .wager attack _ opponent => attack.wfBool numSlots env && opponent.isNone
   | .awardWager _ _ _ _ _ => false
   | .createTokensForHeroes _ (.choosing _ _) => false
   | .createTokensForHeroes _ (.randomForOpponents otherTokens) => !otherTokens.isEmpty
@@ -180,6 +181,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .heroGroup (.defeatHero player) | .heroGroup (.controlledDaggersHitHero player)
   | .heroGroup (.redirectNextDamageToSource player _) => player.wfBool numSlots
   | .heroGroup (.reorderPalaceDeck _) => false
+  | .heroGroup (.exchangeHeldForDraw selected) => selected.isNone
   | .heroGroup (.secretNumberDeckSearch maximum none []) => decide (0 < maximum)
   | .heroGroup (.secretNumberDeckSearch _ _ _) => false
   | .heroGroup (.banishHandForPower _ remaining losses selected) =>
@@ -193,7 +195,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishFromHeroesWithLifeLoss zone _ =>
     zone == .hand || zone == .arsenal || zone == .deck || zone == .graveyard
   | .chooseTokenToCreate p tokens => p.wfBool numSlots && !tokens.isEmpty
-  | .createTokenForChosenOpponent _ | .equipWeaponTokens _ _ => true
+  | .createTokenForChosenOpponent _ _ | .equipWeaponTokens _ _ => true
   | .chooseOpposingTokens tokens _ => !tokens.isEmpty
   | .chooseOpposingTokensStep _ _ _ _ | .selectCure _ _ | .finishCure _ _ _ => false
   | .clash _ (.winBoth _ _) _ _ _ => false
@@ -655,6 +657,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .giveEquipmentKeywordAtDefense _ minimum => decide (0 < minimum)
   | .nextClashRevealBonus amount reward => decide (0 < amount) && !reward.val.isEmpty
   | .drawOnEachClashWin card | .extraTurnOnLethalDamage card => !card.val.isEmpty
+  | .wagerOnHeroAttacks card _ => !card.val.isEmpty
   | .nextWagerPower amount _ _ | .wagerTokenBonus amount => decide (0 < amount)
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .cantUntap | .forbidHeroCreation
   | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .playArsenalAsInstantOffTurn _ => true

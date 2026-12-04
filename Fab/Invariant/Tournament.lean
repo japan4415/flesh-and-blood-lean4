@@ -188,39 +188,43 @@ theorem closeChainObj_turn_tournament_result (s : GameState) (id : ObjId) :
     (closeChainObj s id).1.turn = s.turn ∧ (closeChainObj s id).1.tournament = s.tournament ∧
     (closeChainObj s id).1.result = s.result := by
   unfold closeChainObj
-  cases returningAttackPermanent s id with
-  | some origin =>
-    dsimp only
-    cases hm : moveObj s id origin .top false with
+  split
+  · cases hm : moveObj s id .eventDeck .bottom true with
     | none => exact ⟨rfl, rfl, rfl⟩
     | some _ => exact moveObj_turn_tournament_result hm
-  | none =>
-    cases s.obj? id with
-    | none => exact ⟨rfl, rfl, rfl⟩
-    | some o =>
+  · cases returningAttackPermanent s id with
+    | some origin =>
       dsimp only
-      cases o.kind with
-      | attackProxy _ _ | token _ | layer _ _ _ _ =>
-        exact removeNonPhysObj_turn_tournament_result s id
-      | card _ _ | createdCard _ =>
+      cases hm : moveObj s id origin .top false with
+      | none => exact ⟨rfl, rfl, rfl⟩
+      | some _ => exact moveObj_turn_tournament_result hm
+    | none =>
+      cases s.obj? id with
+      | none => exact ⟨rfl, rfl, rfl⟩
+      | some o =>
         dsimp only
-        cases s.cardDefOf? id with
-        | none =>
+        cases o.kind with
+        | attackProxy _ _ | token _ | layer _ _ _ _ =>
+          exact removeNonPhysObj_turn_tournament_result s id
+        | card _ _ | createdCard _ =>
           dsimp only
-          cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
-          | none => exact ⟨rfl, rfl, rfl⟩
-          | some _ => exact moveObj_turn_tournament_result hm
-        | some _ =>
-          dsimp only
-          split
-          · cases hm : moveRuleObj s id _ .top false with
+          cases s.cardDefOf? id with
+          | none =>
+            dsimp only
+            cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
             | none => exact ⟨rfl, rfl, rfl⟩
             | some _ => exact moveObj_turn_tournament_result hm
-          · split
-            · exact applyEquipmentWear_turn_tournament_result s id
+          | some _ =>
+            dsimp only
+            split
             · cases hm : moveRuleObj s id _ .top false with
               | none => exact ⟨rfl, rfl, rfl⟩
               | some _ => exact moveObj_turn_tournament_result hm
+            · split
+              · exact applyEquipmentWear_turn_tournament_result s id
+              · cases hm : moveRuleObj s id _ .top false with
+                | none => exact ⟨rfl, rfl, rfl⟩
+                | some _ => exact moveObj_turn_tournament_result hm
 
 /-- Helper: `closeChainList` preserves `turn`, `tournament`, and `result`. -/
 theorem closeChainList_turn_tournament_result (s : GameState) :
@@ -1517,13 +1521,17 @@ private theorem clearCombatStackLayer_ttr (s : GameState) (id : ObjId) :
   | some obj =>
     dsimp only
     split
-    · cases hm : moveRuleObj emptied id (.player obj.owner .graveyard) .top false with
-      | none => exact ⟨rfl, rfl, rfl⟩
-      | some pair =>
-        obtain ⟨moved, current⟩ := pair
-        dsimp only
-        have fields := moveObj_ttr_core (s := emptied) hm
-        exact ⟨fields.1, fields.2.1, fields.2.2⟩
+    · split
+      · cases hm : moveObj emptied id .eventDeck .bottom true with
+        | none => exact ⟨rfl, rfl, rfl⟩
+        | some _ => exact moveObj_turn_tournament_result hm
+      · cases hm : moveRuleObj emptied id (.player obj.owner .graveyard) .top false with
+        | none => exact ⟨rfl, rfl, rfl⟩
+        | some pair =>
+          obtain ⟨moved, current⟩ := pair
+          dsimp only
+          have fields := moveObj_ttr_core (s := emptied) hm
+          exact ⟨fields.1, fields.2.1, fields.2.2⟩
     · exact removeNonPhysObj_turn_tournament_result emptied id
 
 private theorem clearCombatStack_ttr (layers : List ObjId) (s : GameState) :

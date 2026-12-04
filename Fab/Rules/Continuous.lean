@@ -322,6 +322,8 @@ inductive EffectOp where
   | scheduledExtraTurn
   /-- Pending power bonus reserved for an attack's wager event. -/
   | nextWagerPower (amount : Nat) (anyAttack : Bool) (keyword : Option KeywordInst)
+  /-- Grant one wager trigger for each hero attacked by this effect's beneficiary. -/
+  | wagerOnHeroAttacks (eventCard : CardId) (prize : WagerPrize)
   /-- Increase each token batch created as a wager prize. -/
   | wagerTokenBonus (amount : Nat)
   /-- Grant Go Again to the next action with a matching source. -/
@@ -469,6 +471,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .requireDefenseAgainstController _ | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard | .returnBanishedWhenSourceLeaves
   | .nextClashRevealBonus _ _ | .drawOnEachClashWin _ | .extraTurnOnLethalDamage _ | .scheduledExtraTurn
+  | .wagerOnHeroAttacks _ _
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _
   | .grantTappedAllyAttack _ _ _ | .mayAttackAdditionalHero
   | .playedCardEntryCounter _
@@ -492,7 +495,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .discountPlayAttackingInfectedHero _ _ | .discountNextAttackTargetingHeroName _ _
   | .discountNextCardPlayOrActivation _ _ | .discountNextActivation _ | .discountNextActivationSubtype _ _ | .discountActivationFromSource _ => .sub
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack | .waiveWeaponAttackBaseResources _ _ | .chosenCardName _ => .add
-  | .extraBowInstantActivation | .extraBowActivations _
+  | .extraBowInstantActivation | .extraBowActivations _ | .wagerOnHeroAttacks _ _
   | .nextClashRevealBonus _ _ | .drawOnEachClashWin _ | .extraTurnOnLethalDamage _ | .scheduledExtraTurn => .add
   | .lockPower | .cantDrawCards | .replaceNextOpposingGoldDraw | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .unfrozenFromAura | .cantGainAttackActionPower
   | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _ | .replaceNextLifeGainWithLoss | .replaceNextGoldAbilityDraw | .putOnDeckBottomInsteadOfTop
@@ -560,6 +563,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .mayAttackAdditionalHero => c
   | .grantKeyword (.arcaneBarrier n) => { c with keywords := .arcaneBarrier n :: c.keywords }
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
+  | .wagerOnHeroAttacks _ _
   | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .waiveWeaponAttackBaseResources _ _ | .allowBanishedPlay _ | .allowOneBanishedPlay | .nextActivationMayTargetAnyBanished _ | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowGraveyardPlayWaivesBaseResources | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
   | .nextClashRevealBonus _ _ | .drawOnEachClashWin _ | .extraTurnOnLethalDamage _ | .scheduledExtraTurn
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _ | .replaceNextLifeGainWithLoss | .replaceNextGoldAbilityDraw | .putOnDeckBottomInsteadOfTop
@@ -681,6 +685,8 @@ inductive EffectTarget where
   | allAttacks (filter : CardFilter)
   /-- Matches an attack on a chain link whose recipient is the hero. -/
   | attacksTargetingHero (hero : PlayerId)
+  /-- An exact attacking controller and attacked hero. -/
+  | attacksByPlayerTargetingHero (attacker target : PlayerId)
   /-- Live attacks belonging to the current combat chain. -/
   | chainAttacks
   /-- Live attacks controlled by the indicated hero's opponents. -/
@@ -716,7 +722,7 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .playTrackedCard tid => tid == id
   | .objects ids => ids.contains id
   | .player _ | .cardPlaysBy _ _ _ | .nextDefendingHeroPlay _ | .weaponAttacks _ | .nextAttackCard _ _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
-  | .nextWeaponAttack _ | .nextPermanentAttack _ | .nextDefend _ | .nextDefendGroup _ _ | .nextMatchingDefender _ _ | .nextDefendObject _ | .allAttacks _ | .attacksTargetingHero _
+  | .nextWeaponAttack _ | .nextPermanentAttack _ | .nextDefend _ | .nextDefendGroup _ _ | .nextMatchingDefender _ _ | .nextDefendObject _ | .allAttacks _ | .attacksTargetingHero _ | .attacksByPlayerTargetingHero _ _
   | .allFaceUpArsenalAttacks _ | .chainAttacks | .opposingAttacks _ | .nextHeroEndPhase _ _ | .nextAttackTargetingHeroClass _
   | .attackDefenders _ _ | .nextAttackWithCost _ | .attackSubtypeOrdinal _ _ | .liveAttacks _ _ | .playerAttacks _ => false
   | .matchingCard controller filter | .matchingControlledCard controller filter =>

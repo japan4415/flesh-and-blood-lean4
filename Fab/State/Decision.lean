@@ -504,6 +504,8 @@ structure DeckSearchChoice where
   stageStartingGraveyard : Bool := false
   /-- Fixed number of cards to draw if the selected cards actually move. -/
   drawOnSelection : Nat := 0
+  /-- Draw one for each card actually moved from hand or arsenal to the owner's deck. -/
+  drawForBottomedHeldCards : Bool := false
   /-- Reward bound to the source when a selected arsenal card is successfully bottomed. -/
   arsenalBottomReward : Option (ObjId × Effect) := none
   /-- Source, recipient, and token to create only after a selected card moves to the destination. -/

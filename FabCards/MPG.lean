@@ -481,6 +481,67 @@ def mpgCards : List CardDef :=
   let overrides := [
   SMP_003, SMP_004, SMP_005, SMP_006, SMP_007, SMP_008, SMP_009, SMP_010, SMP_011,
   BDD_001, MPG_113, BDD_008_R, MPG_015_Y, MPG_017_R, MPG_022_B, MPG_028_R, MPG_032_R, MPG_034_R,
+
+/-- Lion's Pounce brings every living hero into one shared three-power attack. -/
+def SMP_028 : CardDef :=
+  { WTR.draftCard SMP_028_meta [] (some { palaceAttackAllHeroes := true }) with status := .full }
+
+/-- The life comparison is fixed before any higher-life hero discards. -/
+def SMP_022 : CardDef :=
+  { WTR.draftCard SMP_022_meta [] (some { body := .prim (.heroGroup .discardAtHigherLife) }) with status := .full }
+
+/-- The next attack, including a weapon or ally attack, gains Dominate. -/
+def SMP_023 : CardDef :=
+  let grant : Effect := .grant (.nextAttack .any) (.grantKeyword .dominate) .thisTurn
+  { WTR.draftCard SMP_023_meta [] (some { body := grant }) with status := .full }
+
+/-- Each hero attacked before the end of this turn wagers for two Gold. -/
+def SMP_024 : CardDef :=
+  let prize := WagerPrize.tokens (List.replicate 2 DYN.DYN_243.id)
+  let base := { SMP_024_meta with front := { SMP_024_meta.front with name := "Ezy Sqeez Bookie Syndicate" } }
+  let grant : Effect := .grant (.player .controller) (.wagerOnHeroAttacks base.id prize) .thisTurn
+  { WTR.draftCard base [] (some { body := grant }) with status := .full }
+
+/-- The chosen opponent and the event controller each get one Gold. -/
+def SMP_025 : CardDef :=
+  { WTR.draftCard SMP_025_meta [] (some {
+      body := .prim (.createTokenForChosenOpponent DYN.DYN_243.id true) }) with status := .full }
+
+/-- At the beginning of this turn's end phase, penalize an active player with no hero hits. -/
+def SMP_026 : CardDef :=
+  { WTR.draftCard SMP_026_meta [] (some {
+      body := .onPlayerEndPhase .controller
+        (.ifThen .controllerHitHeroThisTurn .nop (.prim (.loseLife .controller (.const 2)))) })
+    with status := .full }
+
+/-- Give the chosen opponent a draw and weaken only their attacks that target this hero. -/
+def SMP_027 : CardDef :=
+  { WTR.draftCard SMP_027_meta [] (some { body := .seqL [
+      .destroyPermanentChoice .controller { goldObject := true } false .nop .nop,
+      .prim (.heroGroup (.chooseOpponentDrawAndPower (-2))) ] }) with status := .full }
+
+/-- Recover an attack action to hand when any opposing hero has more life. -/
+def SMP_029 : CardDef :=
+  let recover : Effect := .ifThen .lessLifeThanOpponent
+    (.prim (.recoverGraveyardCard .attackAction false))
+    (.prim (.putGraveyardCardOnDeck .controller .attackAction false false))
+  { WTR.draftCard SMP_029_meta [] (some { body := recover }) with status := .full }
+
+/-- Draw an additional card when at least one opponent has more life. -/
+def SMP_030 : CardDef :=
+  let draw : Effect := .ifThen .lessLifeThanOpponent
+    (.prim (.draw .controller (.const 2))) (.prim (.draw .controller (.const 1)))
+  { WTR.draftCard SMP_030_meta [] (some { body := draw }) with status := .full }
+
+/-- Each hero completes their own hand or arsenal exchange before the next chooses. -/
+def SMP_031 : CardDef :=
+  { WTR.draftCard SMP_031_meta [] (some { body := .prim (.heroGroup .exchangeHeldForDraw) }) with status := .full }
+
+/-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
+def mpgCards : List CardDef :=
+  let overrides := [SMP_028,
+  SMP_022, SMP_023, SMP_024, SMP_025, SMP_026, SMP_027, SMP_029, SMP_030, SMP_031,
+  BDD_008_R, MPG_015_Y, MPG_017_R, MPG_022_B, MPG_028_R, MPG_032_R, MPG_034_R,
   MPG_004, MPG_018_R, MPG_020_B, MPG_027_R, MPG_030_Y,
   MPG_103_R, MPG_104_Y, MPG_105_B,
   MPG_021_B,

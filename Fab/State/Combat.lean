@@ -65,6 +65,8 @@ structure PendingWager where
   sourceLki : LkiSnapshot
   /-- The effect on the winning player. -/
   prize : WagerPrize
+  /-- The attack must hit this wager's opposing hero to win. -/
+  recipientSpecific : Bool := false
 deriving DecidableEq, Repr
 
 /-- Valid combat attack targets in Flesh and Blood (CR 7.1, 8.3.14). -/
@@ -230,6 +232,10 @@ def ChainLink.attackingCard? (link : ChainLink) : Option ObjId :=
 
 /-- Whether the link has a hit from its attack or an independent dagger effect. -/
 def ChainLink.didHit (link : ChainLink) : Bool := link.hit || !link.flickedDaggerHits.isEmpty
+
+/-- Whether a shared event, and no hero, is making this attack. -/
+def ChainLink.isPalaceEventAttack (link : ChainLink) : Bool :=
+  link.attackLki.types.contains .event
 
 /-- Whether the target on this link is its defending hero. -/
 def ChainLink.targetsHero (link : ChainLink) : Bool :=

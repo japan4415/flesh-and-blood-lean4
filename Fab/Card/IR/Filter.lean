@@ -716,6 +716,8 @@ inductive Condition where
   | intimidatedOpponentThisTurn
   /-- Controller has strictly less life than an opposing hero (Heart of Fyendal, Scar for a Scar). -/
   | lessLifeThanOpponent
+  /-- The controller hit a hero this turn, rather than dealing direct damage or hitting an ally. -/
+  | controllerHitHeroThisTurn
   /-- Every other living hero has strictly more life than the controller. -/
   | lessLifeThanEachOpponent
   /-- The controller controls fewer Gold objects than a living opponent. -/
