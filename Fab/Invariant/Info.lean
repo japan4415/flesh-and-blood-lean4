@@ -665,7 +665,12 @@ theorem HiddenEquiv.loadoutEquipDest {p : PlayerId} {s1 s2 : GameState} (h : Hid
     | some hero => simp [(h.cardDef_face hero).2]
   have hweapon (card : CardDef) : s1.canEquipInWeaponZone p card = s2.canEquipInWeaponZone p card := by
     have hcard : s1.cardDefOf? = s2.cardDefOf? := funext (fun id => (h.cardDef_face id).1)
-    simp only [GameState.canEquipInWeaponZone, hwe, hcard]
+    have hcapacity : s1.weaponZoneCapacity p = s2.weaponZoneCapacity p := by
+      have hobjects : s1.obj? = s2.obj? := funext (fun id => by simp only [GameState.obj?, h.objects])
+      have hfaces : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+      simp only [GameState.weaponZoneCapacity, h.visibleZones (.player p .hero) rfl,
+        hobjects, hfaces, h.activeEffects]
+    simp only [GameState.canEquipInWeaponZone, hwe, hcard, hcapacity]
   unfold loadoutEquipDest? loadoutDeckHasRoom
   rw [hinv, (h.cardDef_face id).1, hhe, hch, har, hle, hp, h.config, h.ownDeckLen]
   simp only [hstart, hweapon]
@@ -949,13 +954,14 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
   have hchainSupertypes : s1.chainAttackSupertypes = s2.chainAttackSupertypes := by
     funext controller
     simp only [GameState.chainAttackSupertypes, h.combat, h.activeEffects]
-  have hownedKeywordEffects : s1.installedOwnedKeywordEffects = s2.installedOwnedKeywordEffects := by
-    funext owner
-    simp only [GameState.installedOwnedKeywordEffects, h.arenaContents_eq, h.installedStaticModifiers_eq]
+  have hownedEffects : s1.installedOwnedCardEffects = s2.installedOwnedCardEffects := by
+    funext owner id
+    simp only [GameState.installedOwnedCardEffects, h.arenaContents_eq, h.installedStaticModifiers_eq,
+      h.visibleZones .combatChain rfl]
   unfold GameState.characteristics GameState.characteristicsBeforeAttackKeywordDenial
   rw [hmaterial, hphysicalMaterials, ho, h.declaredCardDef_eq id, hcopied, h.ownedCardHeroClassGrants_eq, h.activeEffects,
     hstatic, hconditional, hphase, h.propertyStaticFace_eq, h.withPublicFaceUpTalents_eq,
-    h.withOwnedBasePropertyLoss_eq, h.withModularSubtype_eq, h.visibleZones .stack rfl, hownedKeywordEffects,
+    h.withOwnedBasePropertyLoss_eq, h.withModularSubtype_eq, h.visibleZones .stack rfl, hownedEffects,
     h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hlost, hdenied, hchainSupertypes,
     h.attackObjectKeywordDenials_eq id, h.ownedCardGoAgainDenied_eq id, hgoAgain, h.config, h.losesOwnedNames_eq]
 

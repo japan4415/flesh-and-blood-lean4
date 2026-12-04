@@ -1464,7 +1464,7 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     rcases paid with ⟨paidState, events⟩
     let marked := markRandomDiscards events
     let discarded := marked.reverse.findSome? fun
-      | .discarded _ id => paidState.objectFace? id
+      | .discarded _ id => paidState.objectFaceWithLivePower? id
       | _ => none
     let queued := queueRuleEventTriggers paidState marked
     have finished : finishPaidPlay queued p layerId fromArsenal modeIdx rest discarded
@@ -1874,7 +1874,7 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
     let discarded := discardManyObjs s p [id]
     let recorded := recordBeatChestPayment s discarded.1 p layerId discarded.2
     let queued := queueRuleEventTriggers recorded discarded.2 (before := some s)
-    have paid := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest (s.objectFace? id)
+    have paid := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest (s.objectFaceWithLivePower? id)
       (discardEvents := discarded.2)
     have hq := queueRuleEventTriggers_fields recorded discarded.2 (before := some s)
     have hturn : recorded.turn = s.turn := ht

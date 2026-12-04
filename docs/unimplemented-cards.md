@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **384 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **382 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -134,8 +134,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
 | `HVY_000` | HVY000 | Deathmatch Arena | `todo` |
-| `HVY_001` | HVY001 | Kayo, Armed and Dangerous | `todo` |
-| `HVY_002` | HVY002 | Kayo | `todo` |
 | `HVY_012_Y` | HVY012 | Send Packing | `todo` |
 | `HVY_014_R` | HVY014 | Cast Bones | `todo` |
 | `HVY_016_R` | HVY016 | No Fear | `todo` |

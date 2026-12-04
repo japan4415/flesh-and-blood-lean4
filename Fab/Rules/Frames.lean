@@ -2391,7 +2391,7 @@ def mentorArsenalTriggers (s : GameState) (p : PlayerId) (facingDown : Bool)
 /-- Find arena abilities triggered by the card just discarded (CR 3.10, 6.6.5). -/
 def discardEventTriggers (s : GameState) (p : PlayerId) (discarded : ObjId) (atRandom : Bool := false) :
     List (PendingTrigger × Bool) :=
-  match s.objectFace? discarded with
+  match s.objectFaceWithLivePower? discarded with
   | none => []
   | some face =>
     let own := matchingCardTriggers s discarded p false face.abilities fun trigger condition =>
@@ -3777,8 +3777,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
   let history := events.foldl (fun players event =>
     match event with
     | .discarded p id =>
-      if !players.contains p && (s.objectFace? id).any (fun face =>
-        face.power.any (fun power => decide (6 ≤ power))) then p :: players else players
+      if !players.contains p && ((s.characteristics id).bind (·.power)).any
+          (fun power => decide (6 ≤ power)) then p :: players else players
     | _ => players) s.discardedSixPowerThisTurn
   let creations := creationHistory s events
   let clashes := events.filterMap fun
@@ -7342,7 +7342,7 @@ def paySelectedHandCardCost (s : GameState) (p : PlayerId) (layerId id : ObjId)
     let (discarded, events) := discardManyObjs s p [id]
     let recorded := recordBeatChestPayment s discarded p layerId events
     let paid := queueRuleEventTriggers recorded events (before := some s)
-    some (finishPaidPlay paid p layerId fromArsenal modeIdx rest (s.objectFace? id)
+    some (finishPaidPlay paid p layerId fromArsenal modeIdx rest (s.objectFaceWithLivePower? id)
       (discardEvents := events), events)
   | .banish _ =>
     let (banished, events) := banishManyObjs s p false [id]
@@ -8610,7 +8610,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     let (paid, discardedEvents) := discardManyObjs s p ((s.zone (.player p .hand)).take count)
     let events := markRandomDiscards discardedEvents
     let discarded := events.reverse.findSome? fun
-      | .discarded _ id => paid.objectFace? id
+      | .discarded _ id => paid.objectFaceWithLivePower? id
       | _ => none
     some (finishPaidPlay (queueRuleEventTriggers paid events) p layerId fromArsenal modeIdx rest discarded
       (discardEvents := events), events)
