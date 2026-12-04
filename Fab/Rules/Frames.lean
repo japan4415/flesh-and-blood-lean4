@@ -317,6 +317,17 @@ def selectedBanishPlayCost? (card : CardDef) : Option (Bool × Nat × Option Nat
     if filter == CardFilter.any then some (false, count, some count) else none
   | _ => none
 
+/-- The filter for a graveyard payment whose size is the chosen value of X. -/
+def variableGraveyardBanishCost? (card : CardDef) : Option CardFilter :=
+  match card.front.playEffect with
+  | some { extraCosts := [{ cost := .banishVariableFromGraveyard filter, optional := false, cond := none }], .. } =>
+    some filter
+  | _ => none
+
+/-- Public graveyard cards eligible to pay an X banishment cost. -/
+def variableGraveyardBanishChoices (s : GameState) (p : PlayerId) (filter : CardFilter) : List ObjId :=
+  (s.faceUpGraveyardContents p).filter (matchesPublicCombatCard s filter)
+
 /-- A card with a mandatory banishment cost can be announced only when it can be paid. -/
 def hasSelectedBanishPlayCost (s : GameState) (p : PlayerId) (card : CardDef) : Bool :=
   (selectedBanishPlayCost? card).all fun (fromSoul, count, _) =>
@@ -1532,7 +1543,11 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
   let discount := info.banishedResourceDiscount
   let printedLimit := card.bind fun c =>
     if c.front.xCostFactor > 0 && info.variableResources.isNone then
-      some (if info.waivesBaseResources then 0 else printedXLimit s p c discount info.fromBanished (some layerId))
+      let assets := if info.waivesBaseResources then 0
+        else printedXLimit s p c discount info.fromBanished (some layerId)
+      let graveyard := (variableGraveyardBanishCost? c).map fun filter =>
+        (variableGraveyardBanishChoices s p filter).length
+      some (min assets (graveyard.getD assets))
     else none
   let boostOffers := if !offerBoost then 0 else
     let granted := ((attackLayerFace? s layerId).filter (!·.2)).map (fun (attack, _) =>
@@ -6703,7 +6718,10 @@ def powerRevealPaymentFrame? (s : GameState) (p : PlayerId) (layer : ObjId) (fro
 
 /-- Available cards for this banishment payment, with the printed Scrap restriction when applicable. -/
 def banishPaymentCandidates (s : GameState) (p : PlayerId) (payment : BanishPlaySelection) : List ObjId :=
-  let cards := if payment.source == .graveyard then s.faceUpGraveyardContents p
+  let cards := if payment.source == .graveyard then
+      match (s.cardDefOf? payment.layer).bind variableGraveyardBanishCost? with
+      | some filter => variableGraveyardBanishChoices s p filter
+      | none => s.faceUpGraveyardContents p
     else s.zone (.player p payment.source)
   if !payment.scrap then cards else cards.filter fun id =>
     (s.obj? id).any (fun card => !card.faceDown && card.kind.isCard) &&
@@ -6728,6 +6746,9 @@ def cardSelectionPayment? (s : GameState) (p : PlayerId) (layer : ObjId) (fromAr
     some (powerRevealPaymentFrame? s p layer fromArsenal modeIndex filter minimum)
   else if s.handBanishAlternativeForPlay layer then
     some (banishPaymentFrame? s p ⟨layer, fromArsenal, modeIndex, 1, (s.zone (.player p .hand)).length, .hand, false⟩)
+  else if ((s.cardDefOf? layer).bind variableGraveyardBanishCost?).isSome && 0 < s.declaredCardX layer then
+    let count := s.declaredCardX layer
+    some (banishPaymentFrame? s p ⟨layer, fromArsenal, modeIndex, count, count, .graveyard, false⟩)
   else if let some (fromSoul, minimum, maximum) := (s.cardDefOf? layer).bind selectedBanishPlayCost? then
     let source := if fromSoul then ZoneKind.soul else .graveyard
     let maximum := maximum.getD (s.zone (.player p source)).length

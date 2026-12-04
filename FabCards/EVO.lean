@@ -1007,9 +1007,23 @@ def EVO_059_B : CardDef :=
   { WTR.draftCard EVO_059_B_meta [.static_ none .self_ (.requireCounterEquipmentDefenseByEquipped TCC.equippedEvo)]
     with status := .full }
 
+/-- Hyper Scrapper banishes X Items and checks which cards paid for the attack. -/
+def EVO_100_B : CardDef :=
+  let item : CardFilter := { subtypes := [.item] }
+  let hyperDriver : CardFilter := { nameIn := ["Hyper Driver"] }
+  let reward := Effect.seqL [
+    .prim (.gainResource .controller (.const 6)),
+    .grant .self_ (.grantKeyword .goAgain) .thisChainLink ]
+  { WTR.draftCard EVO_100_B_meta [.triggered .onAttack false none none {
+      body := .seqL [
+        .grant .self_ (.addPower (.banishedForPlayCount .any)) .thisChainLink,
+        .ifThen (.banishedForPlayMatches hyperDriver 3) reward .nop ] }]
+    (some { extraCosts := [{ cost := .banishVariableFromGraveyard item }], body := .nop })
+    with status := .full }
+
 /-- Behavior overrides for the generated EVO metadata. -/
 def overrides : List CardDef := [
-  EVO_057_R, EVO_058_Y, EVO_059_B,
+  EVO_057_R, EVO_058_Y, EVO_059_B, EVO_100_B,
   EVO_003,
   EVO_235,
   EVO_246_R,
