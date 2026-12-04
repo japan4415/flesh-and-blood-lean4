@@ -34,14 +34,26 @@ def weaponStaticModifiers (s : GameState) (source : ObjId) (chars : DerivedChars
         then some mod else none
       | _ => none
 
+/-- Sum bonuses which apply only after other power modifiers put the source above base. -/
+def aboveBasePowerBonus (modifiers : List ContinuousMod) : Int :=
+  modifiers.foldl (fun total modifier =>
+    match modifier with
+    | .addPowerAboveBase amount => total + amount
+    | _ => total) 0
+
 /-- Apply the active weapon's self-scoped static power to its live characteristics (CR 1.4.3a). -/
-def weaponStaticPower (s : GameState) (source : ObjId) (chars : DerivedChars) (power : Int) : Int :=
+def weaponStaticPower (s : GameState) (source : ObjId) (chars : DerivedChars) (power : Int)
+    (includeAboveBase : Bool := true) : Int :=
   if chars.powerLocked then power else
-    (weaponStaticModifiers s source chars).foldl (fun total modifier =>
+    let modifiers := weaponStaticModifiers s source chars
+    let ordinary := modifiers.foldl (fun total modifier =>
       match modifier with
       | .addPower amount => total + permittedPowerDelta chars.powerGainForbidden
           (evalNumExpr s chars.controller [] amount)
       | _ => total) power
+    if includeAboveBase && ordinary > chars.basePower.getD 0 then
+      ordinary + permittedPowerDelta chars.powerGainForbidden (aboveBasePowerBonus modifiers)
+    else ordinary
 
 /-- Power added by thresholds the object already satisfies before this bonus. -/
 def thresholdPowerBonus (abilities : List Ability) (power : Int) : Int :=
@@ -64,7 +76,7 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
         | none => s
         | some effect => { s with activeEffects := { effect with target := .obj source } :: s.activeEffects }
       match sourceState.characteristics source with
-      | some chars => some (chars.power.map (weaponStaticPower s source chars) |>.getD 0)
+      | some chars => some (chars.power.map (fun power => weaponStaticPower s source chars power false) |>.getD 0)
       | none => lki.power.map (· + permittedPowerDelta restriction.isSome lki.powerCounterDelta)
     | _ => do
       let chars ← s.characteristics id
@@ -675,10 +687,12 @@ def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGo
   let power := link.attack.map fun id =>
     if (s.characteristics id).any (·.powerLocked) then ordinary else
       let abilities := activeAttackPrintedAbilities s id ++ link.grantedAbilities
-      let aboveBase := abilities.foldl (fun bonus ability =>
-        match ability with
-        | .static_ none .self_ (.addPowerAboveBase amount) => bonus + amount
-        | _ => bonus) 0
+      let attackModifiers := abilities.filterMap fun
+        | .static_ none .self_ modifier => some modifier
+        | _ => none
+      let sourceModifiers := (link.attackSource.bind fun source =>
+        (s.characteristics source).map (weaponStaticModifiers s source)).getD []
+      let aboveBase := aboveBasePowerBonus (attackModifiers ++ sourceModifiers)
       let current := if aboveBase != 0 && ordinary > linkBasePower s link then
         ordinary + applyBonus aboveBase else ordinary
       current + applyBonus (thresholdPowerBonus abilities current)

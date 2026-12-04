@@ -70,6 +70,15 @@ def OMN_211 : CardDef := { sanctuaryArmor OMN_211_meta with status := .full }
 /-- Boots of Astral Sanctuary. -/
 def OMN_212 : CardDef := { sanctuaryArmor OMN_212_meta with status := .full }
 
+/-- Lionclaw Maul gets extra power above base and makes the crowd boo when it hits a hero. -/
+def OMN_247 : CardDef :=
+  { WTR.draftCard OMN_247_meta [
+      .activated .action false { actionPoints := 1, resources := 2 } [{ cost := .tapSource }]
+        none false { body := .prim .weaponAttack },
+      .static_ none .self_ (.addPowerAboveBase 1),
+      .triggered .onHitHero false none none { body := .prim (.crowdRespond (.player .controller) .boo) } ]
+    with status := .full }
+
 /-- Tap to attack and optionally wager Gold on Pile Driver's hit. -/
 def OMN_230 : CardDef :=
   { WTR.draftCard OMN_230_meta [
@@ -1215,7 +1224,7 @@ def omnCards : List CardDef :=
   OMN_036_B, OMN_037_B,
   OMN_098_R, OMN_151_R, OMN_231_R, OMN_232_B, OMN_233_B, OMN_234_B, OMN_235_R,
   OMN_091_R, OMN_092_R, OMN_093_R,
-  OMN_245_R, OMN_246_Y,
+  OMN_245_R, OMN_246_Y, OMN_247,
   OMN_244_Y,
   OMN_050, OMN_051_R, OMN_053_Y, OMN_054_Y, OMN_055_Y, OMN_071_R, OMN_072_Y, OMN_073_B, OMN_074_R, OMN_075_Y, OMN_076_B,
   OMN_127_R, OMN_128_Y, OMN_129_B, OMN_130_Y, OMN_131_Y, OMN_132_Y,
