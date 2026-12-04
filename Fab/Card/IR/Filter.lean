@@ -327,6 +327,8 @@ inductive TargetKind where
   | livingCard (opposingOnly : Bool := false)
   /-- A face-up living Ally that is currently frozen. -/
   | frozenAlly
+  /-- A face-up non-hero permanent that is currently frozen. -/
+  | frozenPermanent
 deriving DecidableEq, Repr
 
 /-- Specification of a single target slot declared when playing or activating (CR 5.1.2c). -/
