@@ -683,6 +683,7 @@ import FabTest.CindraDaggerRecovery
 import FabTest.Provoke
 import FabTest.QuickdodgeFlexors
 import FabTest.TarantulaToxin
+import FabTest.FragmentEquipment
 
 /-!
 # FabTest

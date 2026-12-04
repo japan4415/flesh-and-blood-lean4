@@ -542,6 +542,8 @@ structure BoardSnapshot where
   attackCardDefendersThisTurn : List PlayerId := []
   /-- Exact objects which defended on a combat chain this turn. -/
   defendedThisTurn : List ObjId := []
+  /-- Attack objects whose Fragment effect resolved during this turn. -/
+  attacksFragmentedThisTurn : List ObjId := []
   /-- Saved private cards to place in the starting graveyards once decks are shuffled. -/
   startingGraveyardCards : List (PlayerId × ObjId) := []
   /-- Saved unopened outside-game boosters (CR 1.9.1a). -/
@@ -770,6 +772,8 @@ structure GameState where
   attackCardDefendersThisTurn : List PlayerId := []
   /-- Exact objects which defended on a combat chain this turn. -/
   defendedThisTurn : List ObjId := []
+  /-- Attack objects whose Fragment effect resolved during this turn. -/
+  attacksFragmentedThisTurn : List ObjId := []
   /-- Private cards to place in the starting graveyards once decks are shuffled. -/
   startingGraveyardCards : List (PlayerId × ObjId) := []
   /-- Unopened outside-game boosters, in supplied order, each with its tracked physical cards. -/
@@ -1438,6 +1442,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     attackCardAttackersThisTurn := s.attackCardAttackersThisTurn
     attackCardDefendersThisTurn := s.attackCardDefendersThisTurn
     defendedThisTurn := s.defendedThisTurn
+    attacksFragmentedThisTurn := s.attacksFragmentedThisTurn
     startingGraveyardCards := s.startingGraveyardCards
     unopenedBoosters := s.unopenedBoosters
     sharpenedThisTurn := s.sharpenedThisTurn
@@ -1545,6 +1550,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     attackCardAttackersThisTurn := snap.attackCardAttackersThisTurn
     attackCardDefendersThisTurn := snap.attackCardDefendersThisTurn
     defendedThisTurn := snap.defendedThisTurn
+    attacksFragmentedThisTurn := snap.attacksFragmentedThisTurn
     startingGraveyardCards := snap.startingGraveyardCards
     unopenedBoosters := snap.unopenedBoosters
     sharpenedThisTurn := snap.sharpenedThisTurn
