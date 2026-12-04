@@ -626,6 +626,8 @@ deriving DecidableEq, Repr
 inductive OptionalPlayCost where
   /-- Reserve a matching hand card for an optional discard as part of paying for play. -/
   | discardFromHand (filter : CardFilter)
+  /-- Pay the adjusted costs and discard a matching card instead of the base resource cost. -/
+  | discardInsteadOfResources (adjustedCost : AssetCost) (filter : CardFilter)
   /-- Reserve a matching hand card for an optional banishment as part of paying for play. -/
   | banishFromHand (filter : CardFilter)
   /-- Commit to putting one hand card on top of the deck as an additional cost. -/

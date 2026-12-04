@@ -231,6 +231,8 @@ structure LayerInfo where
   goAgain : Bool := false
   /-- Power granted to an attack before it enters the combat chain. -/
   attackPowerBonus : Int := 0
+  /-- The queued attack already consumed its next-attack effects while its cost was paid. -/
+  nextAttackEffectsConsumed : Bool := false
   /-- Sum of the positive contributions to the pending attack. -/
   attackPowerGains : Nat := 0
   /-- Positive contributions from the attack itself or Attack Reaction cards. -/

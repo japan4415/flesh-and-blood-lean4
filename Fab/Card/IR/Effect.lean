@@ -3047,6 +3047,8 @@ structure EffectDef where
   extraCosts : List ExtraCostSpec := []
   /-- May put a hand card on top of the deck instead of paying this card's base resource cost (CR 5.4.4b). -/
   handCardInsteadOfResources : Bool := false
+  /-- May discard one matching card from hand instead of the base resource cost (CR 5.4.4b). -/
+  discardInsteadOfResources : Option CardFilter := none
   /-- May banish one or more hand cards instead of paying this card's base resource cost (CR 5.4.4b). -/
   banishHandInsteadOfResources : Bool := false
   /-- Choose one set of controlled permanents to destroy in place of the base resource cost (CR 5.4.4b). -/
