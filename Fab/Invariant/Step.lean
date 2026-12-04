@@ -2722,7 +2722,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
         first
         | exact eq_comm
         | rename_i amount
-          cases amount <;> simp [validVariableResources, Nat.lt_succ_iff, List.mem_filter] <;> grind
+          cases amount <;> simp [validVariableResources, Nat.lt_succ_iff] <;> grind
     | choosePermanentCost p _ _ _ _ _ candidates _ =>
       cases actor <;> cases kind <;> simp [Actor.isPlayer, eq_comm, and_comm]
       constructor
