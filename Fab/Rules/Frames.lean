@@ -3552,12 +3552,19 @@ def Effect.bindTriggerAttackSource (effect : Effect) (weapon : ObjId) : Effect :
   | .destroyThen target body => .destroyThen target (body.bindTriggerAttackSource weapon)
   | other => other
 
+/-- Bind the recipient and the final damage of a delayed hit before it goes on the stack. -/
+def Effect.bindHeroHitDamage (effect : Effect) (target : PlayerId) (dealt : Nat) : Effect :=
+  match effect with
+  | .prim (.destroyCards .defendingHero (.ownedAuraForHit none)) =>
+    .prim (.destroyCards (.seated target) (.ownedAuraForHit (some dealt)))
+  | other => other.bindDefendingHero target
+
 /-- Consume each one-use delayed effect on its first matching dagger hit, including in a batch. -/
 def firstDelayedFlickedDaggerHits (s : GameState) (events : List Event) (waiting : List DelayedTrigger) :
     List DelayedTrigger × List (PendingTrigger × Bool) :=
   events.foldl (fun (scheduled, hits) event =>
     match event with
-    | .flickedDaggerHit controller target dagger =>
+    | .flickedDaggerHit controller target dagger dealt =>
       let (ready, later) := scheduled.partition fun trigger =>
         match trigger.watch with
         | .attackHitThisTurn _ watch => watch.once && trigger.matchesFlickedDaggerHit s controller target dagger
@@ -3566,14 +3573,14 @@ def firstDelayedFlickedDaggerHits (s : GameState) (events : List Event) (waiting
         let pending : PendingTrigger := {
           id := trigger.id, source := trigger.source, controller := trigger.controller
           sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
-          effect := (trigger.effect.bindTriggerAttackSource dagger).bindDefendingHero target }
+          effect := (trigger.effect.bindTriggerAttackSource dagger).bindHeroHitDamage target dealt }
         (pending, false)
       (later, hits ++ queued)
     | _ => (scheduled, hits)) (waiting, [])
 
 /-- Queue the dagger's hit effects and the link's first consecutive hit independently. -/
 def flickedDaggerHitTriggers (before after : GameState) (controller target : PlayerId)
-    (dagger : ObjId) : List (PendingTrigger × Bool) :=
+    (dagger : ObjId) (dealt : Nat) : List (PendingTrigger × Bool) :=
   if after.result.isSome then [] else
   let abilities := (((before.objectFace? dagger).map (·.abilities)).getD []) ++
     grantedAttackAbilities before dagger
@@ -3609,7 +3616,7 @@ def flickedDaggerHitTriggers (before after : GameState) (controller target : Pla
         source := trigger.source
         controller := trigger.controller
         sourceLki := trigger.sourceLki.getD (captureLki before trigger.source trigger.controller)
-        effect := (trigger.effect.bindTriggerAttackSource dagger).bindDefendingHero target : PendingTrigger }, false)
+        effect := (trigger.effect.bindTriggerAttackSource dagger).bindHeroHitDamage target dealt : PendingTrigger }, false)
     else none
   own ++ consecutive ++ mentorArsenalTriggers after controller false (· == .onWeaponAttackHit) ++
     observed ++ arena ++ delayed
@@ -3836,13 +3843,14 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
   let (names, copied) := firstDiseaseDestructionTriggers prior s events
   let suppressed := (s.combat.bind CombatChain.activeLink?).any (·.hitTriggersSuppressed)
   let completions := events.flatMap fun
-    | .flickedDaggerHit controller target _ =>
+    | .flickedDaggerHit controller target _ _ =>
       if s.result.isSome || suppressed then [] else contractHeroHitTriggers prior controller target
     | event => contractBanishTriggers prior s event ++ contractCreationTriggers prior event
   let deaths := if events.isEmpty then []
     else (before.map (fun prior => allyDeathTriggers prior s events)).getD []
   let hitTriggers : Event → List (PendingTrigger × Bool)
-    | .flickedDaggerHit controller target dagger => flickedDaggerHitTriggers prior observed controller target dagger
+    | .flickedDaggerHit controller target dagger dealt =>
+      flickedDaggerHitTriggers prior observed controller target dagger dealt
     | .heroHitOnLink attacker target attack =>
       match (s.combat.bind CombatChain.activeLink?).filter (·.attack == some attack) with
       | some link => heroHitOnSourceLinkTriggers s link attacker target
@@ -4276,7 +4284,7 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
           | .prim (.removeWeaponCounter .triggerAttackSource ..) =>
             let effect := (damagedLink.attackSource.map (trigger.effect.bindTriggerAttackSource ·)).getD .nop
             effect.bindDefendingHero damagedLink.defender
-          | other => other.bindDefendingHero damagedLink.defender
+          | other => other.bindHeroHitDamage damagedLink.defender amount
         ({ id := trigger.id, source := trigger.source,
            sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller),
            controller := trigger.controller,

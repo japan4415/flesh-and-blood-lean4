@@ -1061,8 +1061,16 @@ def DTD_208_Y : CardDef :=
     (.prim (.createTokensForHeroes DTD_232.id .chooseAny))
   { card with front := { card.front with playEffect := some effect }, status := .full }
 
+/-- Hack to Reality adds power to the next attack and destroys an eligible Aura on a hero hit. -/
+def DTD_229_Y : CardDef :=
+  let destroyAura := Effect.prim (.destroyCards .defendingHero .ownedAuraForHit)
+  { WTR.draftCard DTD_229_Y_meta [] (some { body := .seqL [
+      .grant (.nextAttack .any) (.addPower (.const 2)) .thisTurn,
+      .onAttackHitThisTurn { hitsHero := true, includeFlickedDaggers := true } destroyAura ] })
+    with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
-def overrides : List CardDef := [DTD_047, DTD_208_Y, DTD_230_B, DTD_170_B,
+def overrides : List CardDef := [DTD_047, DTD_208_Y, DTD_229_Y, DTD_230_B, DTD_170_B,
   DTD_051_R, DTD_052_R, DTD_079_Y, DTD_110_B, DTD_202_B, DTD_203_Y, DTD_205, DTD_196_B, DTD_197_B, DTD_198_Y, DTD_216, DTD_231_B,
   DTD_107_B, DTD_108_Y,
   DTD_219_R,

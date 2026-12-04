@@ -1229,6 +1229,8 @@ inductive CardDestruction where
   | banDestroyedAuraNames (selected : Option ObjId := none)
   /-- Optionally destroy one installed Aura controlled by a hero with the given class. -/
   | destroyAuraOfHeroClass (class_ : ClassType) (selected : Option ObjId := none)
+  /-- Destroy one non-token Aura owned by the hit hero, bounded by actual damage. -/
+  | ownedAuraForHit (dealt : Option Nat := none)
   /-- Destroy an Aura at or below the cost limit, then optionally destroy a matching permanent to repeat. -/
   | repeatAuraDestruction (costLimit : NumExpr) (repeatCost : CardFilter)
   /-- Each living hero chooses and destroys their own matching permanent in turn order. -/

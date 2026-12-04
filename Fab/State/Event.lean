@@ -88,7 +88,7 @@ inductive Event where
   /-- Independent hit event produced by an effect for a hero on this attack's active link. -/
   | heroHitOnLink (attacker target : PlayerId) (attack : ObjId)
   /-- A flicked dagger dealt damage and hit a hero independently of the current attack. -/
-  | flickedDaggerHit (controller target : PlayerId) (dagger : ObjId)
+  | flickedDaggerHit (controller target : PlayerId) (dagger : ObjId) (dealt : Nat := 1)
   /-- Player `player` gained `amount` life. -/
   | lifeGained (player : PlayerId) (amount : Nat)
   /-- Player `player` lost `amount` life. -/

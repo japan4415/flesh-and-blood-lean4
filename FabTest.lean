@@ -699,6 +699,7 @@ import FabTest.BuzzsawTrap
 import FabTest.ChorusOfIronsong
 import FabTest.HyperScrapper
 import FabTest.SigilOfTheMuse
+import FabTest.HackToReality
 
 /-!
 # FabTest
