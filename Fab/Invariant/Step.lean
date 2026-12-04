@@ -1473,7 +1473,7 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
   · -- chooseDiscard pickDiscardCard
     split at h
     · split at h
-      · rename_i p _ _ selected _ _ _ id _ _ _ _ _
+      · rename_i p _ _ selected _ rest _ id _ _ _ _ _
         have hinv := discardManyObjs_inv p ((id :: selected).reverse) hwf hok
         unfold finishChosenDiscard at h
         dsimp only at h
@@ -1483,11 +1483,10 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
         obtain ⟨hwf1, hok1, hids, hconfig, hrollback⟩ := hinv
         have hDiscarded : StepPreserves s discarded :=
           ⟨hwf1, hok1, GameState.RollbackOk.preserve hrb hconfig hrollback hids, hids, hconfig⟩
-        have queuedFor (source : Option (PlayerId × ObjId)) := queueRuleEventTriggers_preserves
-          hDiscarded.wf hDiscarded.ownerOk hDiscarded.rollbackOk events (before := some s) (source := source)
+        have hQueued := queueRuleEventTriggers_preserves hDiscarded.wf hDiscarded.ownerOk
+          hDiscarded.rollbackOk events (before := some s) (source := selectionEffectSource? rest)
         rw [← hResult]
-        refine hDiscarded.trans ((queuedFor _).trans ?_)
-        exact pending_preserves (queuedFor _).wf (queuedFor _).ownerOk (queuedFor _).rollbackOk _
+        exact hDiscarded.trans (hQueued.trans (pending_preserves hQueued.wf hQueued.ownerOk hQueued.rollbackOk _))
       · cases h
         exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
     · cases h
