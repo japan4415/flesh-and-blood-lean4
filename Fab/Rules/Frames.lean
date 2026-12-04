@@ -6159,17 +6159,19 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         preparedAttackActivationResources s p source (attackActivationFace? s source) (Int.ofNat resources)
       else resources
     let cost := { cost with resources }
+    let linkDiscount := (effect.activationDiscountPerChainLink.map fun (tag, amount) =>
+      s.controlledChainLinkCount p tag * amount).getD 0
     some (speed, limit.isSome, extraUse.map (fun grant => (grant.id, grant.abilityIndex)),
       cost, destroy, bottomSource, shuffleSource, banishArenaSource, removeCounters, arsenalCard,
       bottomCard, goAgain, body, declared, graveyard,
       taps, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
       discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp, counterPayment, scheduleDestruction,
-      effect.invalidActivationTargetEffect))
+      effect.invalidActivationTargetEffect, linkDiscount))
   let (speed, tracksUsage, extraBowUse, cost, destroy, bottomSource, shuffleSource, banishArenaSource, removeCounters, arsenalCard,
     bottomCard, goAgain, body, declared, graveyard,
     taps, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
     discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp, counterPayment, scheduleDestruction,
-    invalidTargetEffect) := terms
+    invalidTargetEffect, linkDiscount) := terms
   let isAction := speed == .action
   let cost := { cost with resources := cost.resources + paymentResourceSurcharge s p }
   let cost := if isAction then
@@ -6177,7 +6179,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     else cost
   let discount := cardPlayOrActivationDiscount s p
     (((s.characteristics source).map (·.supertypes)).getD [])
-  let cost := { cost with resources := cost.resources - firstHeroActivationDiscount s p source - discount }
+  let cost := { cost with resources := cost.resources - firstHeroActivationDiscount s p source - discount - linkDiscount }
   let pool := s.poolOf p
   let reserved := if fromHand then some source else none
   let canPitch := if handDestination.isSome then canPitchForActivationHandCost s p cost handFilter
@@ -7101,10 +7103,17 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     else added
   let individualDefense := (defenders.head?.map (nextDefendEffects entered defender ·)).getD entered.activeEffects
   let defenseEffects := nextDefendGroupEffects entered defender defenders individualDefense
+  let stageStartingGraveyard := search.any (·.stageStartingGraveyard)
+  let startingGraveyardCards := if !stageStartingGraveyard then entered.startingGraveyardCards else
+    entered.startingGraveyardCards ++ events.filterMap fun
+      | .moved _ id (.player owner .deck) (.player sameOwner .inventory) =>
+        if owner == p && sameOwner == p then some (p, id) else none
+      | _ => none
   let actionDefenders := if defenders.any (fun id => matchesPublicCombatCard entered .attackAction id)
     then insertUnique defender entered.attackCardDefendersThisTurn else entered.attackCardDefendersThisTurn
   let finished := { entered with
     combat
+    startingGraveyardCards
     attackCardDefendersThisTurn := actionDefenders
     chargedThisTurn := List.replicate charged.length p ++ entered.chargedThisTurn
     pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ arsenalDefense ++ token ++ soulReward ++
@@ -7113,7 +7122,8 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
       graveyardPitch ++ graveyardPower ++ delayedArsenal ++ nextHeldChoice ++ rest
     activeEffects := defenseEffects ++ permissions ++ bonuses ++ banishedAttackEffects
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length }
-  let recorded := revealed ++ heaves.map Prod.snd ++ events ++ charged.map (.charged p) ++
+  let recorded := if stageStartingGraveyard then [] else
+    revealed ++ heaves.map Prod.snd ++ events ++ charged.map (.charged p) ++
     movedToBanished.map (fun (owner, id) =>
     .banished owner id false credit)
   let latePhantasm : List (PendingTrigger × Bool) := Id.run do
@@ -8398,8 +8408,24 @@ def runEffectWithTriggers (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromA
   let cleared := clearOrphanedSubcards ran.1
   let events := if cleared.2.isEmpty then ran.2 else ran.2 ++ cleared.2
   let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
-  (queueRuleEventTriggers cleared.1 events (resolvingActionOrActivation s rest)
+  let triggerEvents := events.filter fun
+    | .moved _ _ (.player _ .inventory) (.player _ .graveyard) => s.phase != .setup
+    | _ => true
+  (queueRuleEventTriggers cleared.1 triggerEvents (resolvingActionOrActivation s rest)
     (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw), events)
+
+/-- Before shuffling, privately set aside a card from the presented deck (CR 4.1.6b). -/
+def startingGraveyardFrames (s : GameState) : List Frame :=
+  s.turnOrder.filterMap fun p => do
+    let hero ← (s.zone (.player p .hero)).head?
+    let filter ← (s.cardDefOf? hero).bind (·.startingGraveyardCard)
+    let eligible := (s.zone (.player p .deck)).filter fun id =>
+      (s.cardDefOf? id).any (fun card => cardFaceMatches filter card.front)
+    let selection : DeckSearchChoice := {
+      destination := .player p .inventory, stageStartingGraveyard := true
+      reveal := false, mayFail := true, shuffleAfter := false, searchesDeck := false
+      moveFaceDown := true, viewedCards := some eligible }
+    some (.chooseShuffleCards p 1 eligible [] false (some selection))
 
 /-- Advance a single automatic work frame on top of `s.pending` (non-recursive: design.md §6.1). -/
 def microStep (s : GameState) : Option (GameState × List Event) :=
@@ -8408,8 +8434,10 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     some (payEffectResources s payment rest, [])
   | .revealLoadouts :: rest =>
     let s1 := revealAllLoadouts s
-    some ({ s1 with pending := rest }, [])
+    some ({ s1 with pending := startingGraveyardFrames s1 ++ rest }, [])
   | .openingDraws :: rest =>
+    let placements := s.startingGraveyardCards.map fun (player, card) =>
+      Frame.run player card false [] [.prim (.moveCard (.declared card) .graveyard .top false)]
     let equipped := s.turnOrder.flatMap fun p => (s.equippedCardIds p).flatMap fun id =>
       (equippedObjectTriggers s p id).map fun (trigger, _) => Frame.run p id false [] [trigger.effect]
     let draws := s.turnOrder.map fun p => Frame.draw p (s.intellectOf p)
@@ -8417,7 +8445,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       (s.heroTargetObject? player).map fun hero =>
         Frame.run player hero false [] [.prim (.createToken .controller ⟨"OMN_203"⟩ 1)]
       else []
-    some ({ s with pending := equipped ++ draws ++ omens ++ rest }, [])
+    some ({ s with pending := placements ++ equipped ++ draws ++ omens ++ rest, startingGraveyardCards := [] }, [])
   | .draw _ 0 :: rest =>
     some ({ s with pending := rest }, [])
   | .draw p (n + 1) :: rest =>

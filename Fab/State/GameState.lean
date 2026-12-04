@@ -538,6 +538,8 @@ structure BoardSnapshot where
   attackCardAttackersThisTurn : List PlayerId := []
   /-- Players who defended with an attack action card this turn. -/
   attackCardDefendersThisTurn : List PlayerId := []
+  /-- Saved private cards to place in the starting graveyards once decks are shuffled. -/
+  startingGraveyardCards : List (PlayerId × ObjId) := []
   /-- Saved unopened outside-game boosters (CR 1.9.1a). -/
   unopenedBoosters : List (PlayerId × List ObjId) := []
   /-- Saved once-per-turn triggered ability usages `(objId, abilityIdx)`. -/
@@ -762,6 +764,8 @@ structure GameState where
   attackCardAttackersThisTurn : List PlayerId := []
   /-- Players who defended with an attack action card this turn. -/
   attackCardDefendersThisTurn : List PlayerId := []
+  /-- Private cards to place in the starting graveyards once decks are shuffled. -/
+  startingGraveyardCards : List (PlayerId × ObjId) := []
   /-- Unopened outside-game boosters, in supplied order, each with its tracked physical cards. -/
   unopenedBoosters : List (PlayerId × List ObjId) := []
   /-- Once-per-turn triggered abilities already triggered this turn (CR 6.6). -/
@@ -1427,6 +1431,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     weaponAttackersThisTurn := s.weaponAttackersThisTurn
     attackCardAttackersThisTurn := s.attackCardAttackersThisTurn
     attackCardDefendersThisTurn := s.attackCardDefendersThisTurn
+    startingGraveyardCards := s.startingGraveyardCards
     unopenedBoosters := s.unopenedBoosters
     sharpenedThisTurn := s.sharpenedThisTurn
     triggeredThisTurn := s.triggeredThisTurn }
@@ -1532,6 +1537,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     weaponAttackersThisTurn := snap.weaponAttackersThisTurn
     attackCardAttackersThisTurn := snap.attackCardAttackersThisTurn
     attackCardDefendersThisTurn := snap.attackCardDefendersThisTurn
+    startingGraveyardCards := snap.startingGraveyardCards
     unopenedBoosters := snap.unopenedBoosters
     sharpenedThisTurn := snap.sharpenedThisTurn
     triggeredThisTurn := snap.triggeredThisTurn

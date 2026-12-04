@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **399 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **397 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -41,8 +41,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `UPR_044` | UPR044 | Fai, Rising Rebellion | `todo` |
-| `UPR_045` | UPR045 | Fai | `todo` |
 | `UPR_086_R` | UPR086 | Thaw | `todo` |
 | `UPR_138_B` | UPR138 | Channel the Bleak Expanse | `todo` |
 | `UPR_151` | UPR151 | Ghostly Touch | `todo` |

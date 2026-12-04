@@ -62,7 +62,17 @@ def viewZone (p : PlayerId) (s : GameState) (z : Zone) : VisibleZone :=
     | .player q .deck =>
       if beforeReveal && q != p then some (ids.length + (s.zone (.player q .permanent)).length) else none
     | _ => none
-  if let some count := hiddenLoadoutCount then
+  let hiddenStartingCount := match z with
+    | .player q .deck =>
+      if s.phase == .setup && q != p then
+        some (ids.length + s.startingGraveyardCards.countP (·.1 == q))
+      else none
+    | .player q .inventory =>
+      if s.phase == .setup && q != p then
+        some (ids.length - s.startingGraveyardCards.countP (·.1 == q))
+      else none
+    | _ => none
+  if let some count := hiddenLoadoutCount.or hiddenStartingCount then
     .countOnly count
   else if z.isCountOnlyFor p && !deckSearchVisible p s z then
     .countOnly ids.length
@@ -1762,6 +1772,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         canPitchForActivationHandCost s1 p cost filter = canPitchForActivationHandCost s2 p cost filter := by
       simp only [canPitchForActivationHandCost, hh, hmatched, hcanPitch]
     simp only [hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hdiscount, hturn, hbottomArsenal, hsurcharge,
+      h.controlledChainLinkCount_eq,
       hdestruction, hgraveTarget, hreserved, hmatched, h.prohibitsAttacksAtPower_eq p,
       h.prohibitsActionCategory_eq p,
       h.combatResponseRestricted, canActivateDefenseReaction, h.combat, hdiscardCount,
@@ -2229,13 +2240,14 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       GameState.zone_setZone_ne s (by intro he; cases he) l
     have hphase : (s.setZone (.player q .deck) l).phase = s.phase := rfl
     have hpending : (s.setZone (.player q .deck) l).pending = s.pending := rfl
+    have hstarting : (s.setZone (.player q .deck) l).startingGraveyardCards = s.startingGraveyardCards := rfl
     by_cases hzd : z = .player q .deck
     · subst hzd
       have hsearch : deckSearchVisible p (s.setZone (.player q .deck) l) (.player q .deck) =
           deckSearchVisible p s (.player q .deck) := rfl
       simp [Zone.isCountOnlyFor, hsearch, hhidden, GameState.reorder, GameState.zone_setZone_self,
-        hlen, hpermanent, hphase, hpending]
-    · simp only [GameState.reorder, GameState.zone_setZone_ne s hzd l, hpermanent, hphase, hpending]
+        hlen, hpermanent, hphase, hpending, hstarting]
+    · simp only [GameState.reorder, GameState.zone_setZone_ne s hzd l, hpermanent, hphase, hpending, hstarting]
       rfl
   · exact hiddenEquiv_legalActionsFor_eq heq
 

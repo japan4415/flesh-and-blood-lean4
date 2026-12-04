@@ -677,6 +677,7 @@ import FabTest.QuicksilverDagger
 import FabTest.CourageousCrossing
 import FabTest.ShatterSorcery
 import FabTest.RansackAndRaze
+import FabTest.FaiStartingPhoenix
 
 /-!
 # FabTest
