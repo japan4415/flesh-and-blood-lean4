@@ -434,6 +434,23 @@ def OMN_138_Y : CardDef := { havenVeil OMN_138_Y_meta 2 with status := .full }
 /-- Haven Veil, blue. -/
 def OMN_139_B : CardDef := { havenVeil OMN_139_B_meta 1 with status := .full }
 
+/-- The matching paid play gets a discount and increases its first damage event by one. -/
+def chromaticRefinement (base : CardDef) (color : ColorStrip) : CardDef :=
+  let matching : CardFilter := { color := some color }
+  WTR.draftCard base [.triggered .onStartOfActionPhase false none none { body := .seqL [
+    .prim (.destroy .self_),
+    .grant (.nextCardCosts matching 1) (.modifyCost (-1)) .thisTurn,
+    .grant (.player .controller) (.addToFirstDamageOfNextCard matching 1) .thisTurn ] }]
+
+/-- Chromatic Refinement, red. -/
+def OMN_193_R : CardDef := { chromaticRefinement OMN_193_R_meta .red with status := .full }
+
+/-- Chromatic Refinement, yellow. -/
+def OMN_194_Y : CardDef := { chromaticRefinement OMN_194_Y_meta .yellow with status := .full }
+
+/-- Chromatic Refinement, blue. -/
+def OMN_195_B : CardDef := { chromaticRefinement OMN_195_B_meta .blue with status := .full }
+
 /-- Exchange the aura for Go Again on the next attack when its controller's action phase starts. -/
 def thunderousRetort (base : CardDef) : CardDef :=
   WTR.draftCard base [.triggered .onStartOfActionPhase false none none { body := .seqL [
@@ -1299,7 +1316,8 @@ def omnCards : List CardDef :=
     OMN_000_B, OMN_034_Y, OMN_038_B, OMN_039, OMN_040_B, OMN_047, OMN_048, OMN_248, OMN_249,
     OMN_115_R, OMN_116_Y, OMN_117_B, OMN_140, OMN_199_B,
   OMN_147_Y,
-    OMN_137_R, OMN_138_Y, OMN_139_B, OMN_196_R, OMN_197_Y, OMN_198_B,
+    OMN_137_R, OMN_138_Y, OMN_139_B, OMN_193_R, OMN_194_Y, OMN_195_B,
+    OMN_196_R, OMN_197_Y, OMN_198_B,
     OMN_103_R, OMN_104_Y, OMN_105_B,
   OMN_109_R, OMN_110_Y, OMN_111_B, OMN_118_R, OMN_119_Y, OMN_120_B,
   OMN_166_R, OMN_167_Y, OMN_168_B, OMN_178_R, OMN_179_Y, OMN_180_B, OMN_181_R, OMN_182_Y, OMN_183_B,

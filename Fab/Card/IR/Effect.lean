@@ -2797,6 +2797,8 @@ inductive ContinuousMod where
   /-- Increase the arcane damage dealt by the next eligible card played this turn. -/
   | addToNextArcaneCard (amount : NumExpr) (filter : CardFilter := .any)
       (consumeWithoutArcane : Bool := false)
+  /-- Increase the first damage event from the next matching card played this turn. -/
+  | addToFirstDamageOfNextCard (filter : CardFilter) (amount : Nat)
   /-- Increase each eligible damage event from a matching source. -/
   | addDamageFromMatching (amount : Nat) (kind : Option DamageKind := none) (attacksOnly : Bool := false)
   /-- Increase each matching arcane damage event by an amount evaluated when the effect resolves. -/

@@ -824,3 +824,4 @@ import FabTest.StarfieldCarapace
 import FabTest.ScorpioCometTail
 import FabTest.StepBetween
 import FabTest.Oscilio
+import FabTest.ChromaticRefinement
