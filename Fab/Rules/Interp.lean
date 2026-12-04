@@ -8988,7 +8988,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let player := evalPlayerRef s ctrl pref
     let hand := s.zone (.player player .hand)
     let optionalFilter := match followUp with
-      | .optionalTokenFromMatchingCard filter _ => some filter
+      | .optionalTokenFromMatchingCard filter _ | .optionalArcaneFromMatchingCard filter _ => some filter
       | _ => none
     let minimumPower := match followUp with
       | .discardUnlessPowerAbove damage => some (Int.ofNat (damage + 1))
@@ -9054,6 +9054,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | .optionalTokenFromMatchingCard filter token =>
         if cards.any (fun (_, card) => cardFaceMatches filter card.front.withFaceUpTalents) then
           [.run ctrl src false env [.prim (.createToken .controller token 1)]]
+        else []
+      | .optionalArcaneFromMatchingCard filter recipient =>
+        if cards.any (fun (_, card) => cardFaceMatches filter card.front.withFaceUpTalents) then
+          [.run ctrl src false env [.prim (.dealDamage .arcane recipient (.const 1))]]
         else []
       | .attackRewards filter power =>
         let count := cards.countP fun (id, _) =>

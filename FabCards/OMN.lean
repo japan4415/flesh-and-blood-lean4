@@ -1145,10 +1145,21 @@ def OMN_228_B : CardDef :=
     .triggered .onHitAlly false none none {
       body := .prim (.attackHitReward .destroyHitAlly) } ] with status := .full }
 
+/-- Arcanic Reproach answers the turn's first opposing damage and consumes a controlled Aura. -/
+def OMN_052_B : CardDef :=
+  let lightning : CardFilter := { supertypes := [.talent .lightning] }
+  { WTR.draftCard OMN_052_B_meta [
+    .triggered .onFirstOpposingHeroDamageThisTurn false none none {
+      body := .prim (.revealHandSubset .controller 1 false
+        (.optionalArcaneFromMatchingCard lightning .defendingHero)) },
+    .triggered .onStartOfActionPhase false none none {
+      body := .destroyPermanentChoice .controller { subtypes := [.aura] } false .nop .nop } ]
+    with status := .full }
+
 /-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
-  OMN_228_B,
+  OMN_052_B, OMN_228_B,
   OMN_141, OMN_146_R, OMN_204, OMN_099_Y, OMN_124_R, OMN_125_Y, OMN_126_B, OMN_134_R, OMN_135_R, OMN_136_R, OMN_149_R, OMN_201_B, OMN_227, OMN_242, OMN_243_R, OMN_250,
     OMN_159_R, OMN_190_R, OMN_191_Y, OMN_192_B,
     OMN_088_R, OMN_089_Y, OMN_090_B,
