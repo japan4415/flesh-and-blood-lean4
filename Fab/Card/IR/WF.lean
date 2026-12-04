@@ -561,7 +561,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .requireEquipmentDefenseForBoosts | .requireEquipmentDefenseAfterBoost
   | .requireCounterEquipmentDefenseByEquipped _
   | .forbidHandDefenseAtPowerAtMost _
-  | .allowAnyHeroSpecialization
+  | .allowAdditionalDeckCopies _ | .allowAnyHeroSpecialization
   | .onlyActionDefenders _ | .capDefenderBasePowerByChainLinks | .minimumDefenderCostByChainLinks
   | .minimumAttackDefenderCostByEquipped _
   | .allowAttackActionDefendFromArsenal | .mayDefendSelfFromArsenal | .mustBeAttackTarget => true

@@ -135,6 +135,9 @@ def deckLegalForConfig (cfg : GameConfig) (db : CardDB) (d : DeckList) : Bool :=
   | .classicConstructed => decide (CCDeckValid db cfg.banList d)
   | .silverAge => decide (SilverAgeDeckValid db cfg.banList cfg.silverAgeEligible d)
   | .draft => decide (DraftDeckValid db d)
+  | .upf => decide (CoreDeckValid db d ∧ CopyLimitOk db 2 d.pool (db.find? d.hero))
+  | .blitz =>
+    decide (CoreDeckValid db d) && (cfg.limitedSet.isSome || decide (CopyLimitOk db 2 d.pool (db.find? d.hero)))
   | _ => decide (CoreDeckValid db d)
 
 /-- High Seas limited uses one shared macro before heroes are revealed (TRP A.7). -/
