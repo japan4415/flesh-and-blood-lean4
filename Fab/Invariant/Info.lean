@@ -1655,7 +1655,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       simp only [isFrozenAlly, h.isFrozen_eq, h.livingPermanent_eq, h.characteristics_eq]
     have hattackMatches : matchesAttackOnChainOrQueue s1 id = matchesAttackOnChainOrQueue s2 id :=
       funext (h.matchesAttackOnChainOrQueue_eq id)
-    simp only [matchesActivationTarget, hheroName, hrepeated, hfrozenAlly, hattackMatches,
+    simp only [matchesActivationTarget, GameState.isEquippedFaceDownEquipment,
+      h.equippedCardIds_eq, hheroName, hrepeated, hfrozenAlly, hattackMatches,
       h.combat, h.matchingActiveAttack_eq, hcardTarget,
       htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id,
       h.controlsDagger_eq, hdestruction, h.destructionCandidates_eq, h.livingTargetChoices_eq,

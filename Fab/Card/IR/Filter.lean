@@ -277,6 +277,8 @@ inductive TargetKind where
   | anyWeapon
   /-- An equipment permanent controlled by a player. -/
   | equipment (p : PlayerRef)
+  /-- Face-down equipment equipped by the activating player. -/
+  | ownEquippedFaceDown
   /-- A public equipment permanent without a controller restriction. -/
   | anyEquipment
   /-- A public equipment, item, or weapon in the arena or on the stack. -/
