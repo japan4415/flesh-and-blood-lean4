@@ -813,6 +813,18 @@ def SEA_054_R : CardDef := { crewModifier SEA_054_R_meta .onAttack (.grantKeywor
 /-- Hoist 'Em Up can tap an Ally to gain defense when defending. -/
 def SEA_055_R : CardDef := { crewModifier SEA_055_R_meta .onDefend (.addDefense (.const 1)) with status := .full }
 
+/-- Jolly Bludger uses its Cogs to gain power and steals Items for damage dealt to heroes. -/
+def SEA_005_Y : CardDef :=
+  let cog : CardFilter := { subtypes := [.cog] }
+  let card := WTR.draftCard SEA_005_Y_meta [
+    .triggered .onAttack false none none {
+      body := .mayTapPermanent cog (.grant .self_ (.grantKeyword .overpower) .thisChainLink) },
+    .triggered (.onDealDamage 1 true) false none none {
+      body := .prim (.permanentControl (.stealItems .defendingHero)) },
+    .activated .instant false {} [{ cost := .setPermanentTapped cog true }] (some .sourceAttacking)
+      false { body := .grant .self_ (.addPower (.const 1)) .thisCombatChain } ]
+  { card with front := { card.front with activationLimits := [(2, 3)] }, status := .full }
+
 /-- The Blunderbuss can tap a Cog to prepare its own next attack. -/
 def SEA_006 : CardDef :=
   { WTR.draftCard SEA_006_meta [
@@ -821,6 +833,28 @@ def SEA_006 : CardDef :=
     .activated .instant false {} [{ cost := .setPermanentTapped { subtypes := [.cog] } true }]
       none false { body := .grant .nextSourceWeaponAttack (.grantKeyword .goAgain) .thisTurn } ]
     with status := .full }
+
+/-- Spitfire taps itself and one Cog to attack, then offers another Cog for more power. -/
+def SEA_007 : CardDef :=
+  let cog : CardFilter := { subtypes := [.cog] }
+  { WTR.draftCard SEA_007_meta [
+    .activated .action false { actionPoints := 1 }
+      [{ cost := .tapSource }, { cost := .setPermanentTapped cog true }]
+      none false { body := .prim (.arenaAttack .gun) },
+    .triggered .onAttack false none none {
+      body := .mayTapPermanent cog (.grant (.obj .currentAttack) (.addPower (.const 1)) .thisChainLink) } ]
+    with status := .full }
+
+/-- Palantir requires an equipment defender and destroys a defending card on its third activation. -/
+def SEA_012_R : CardDef :=
+  let cog : CardFilter := { subtypes := [.cog] }
+  let card := WTR.draftCard SEA_012_R_meta [
+    .static_ none .self_ .requireEquipmentDefense,
+    .activated .instant false {} [{ cost := .setPermanentTapped cog true }] (some .sourceAttacking) false {
+      body := .seqL [
+        .grant .self_ (.addPower (.const 1)) .thisCombatChain,
+        .ifThen (.activationUseOrdinal 3) (.prim (.destroyCards .controller .defendingCard)) .nop ] } ]
+  { card with front := { card.front with activationLimits := [(1, 3)] }, status := .full }
 
 /-- Cog in the Machine can recycle itself by tapping a Cog after creating two. -/
 def SEA_013_R : CardDef :=
@@ -978,6 +1012,14 @@ def SEA_204_Y : CardDef := { moneyOrYourLife SEA_204_Y_meta with status := .full
 
 /-- Money or Your Life?, blue. -/
 def SEA_205_B : CardDef := { moneyOrYourLife SEA_205_B_meta with status := .full }
+
+/-- Chum can attack or compel opposing attacks to target this Ally until the turn ends. -/
+def SEA_050_Y : CardDef :=
+  let watery : CardFilter := { keywords := [.wateryGrave] }
+  { WTR.draftCard SEA_050_Y_meta [
+    pirateAttack 0,
+    .activated .instant false {} [{ cost := .tapSource }, { cost := .discardChoice watery 1 }]
+      none false { body := .grant .self_ .mustBeAttackTarget .thisTurn } ] with status := .full }
 
 /-- Moray le Fay can attack or pay to place a power counter on a declared Ally. -/
 def SEA_051_Y : CardDef :=
@@ -1337,8 +1379,40 @@ def SEA_262_Y : CardDef :=
       none false { body := .prim (.heroGroup .discardOnNextOpposingDraw) } ]
     with status := .full }
 
+/-- Not So Fast makes the next opening of an opposing Gold token draw one card for its caster. -/
+def SEA_149_Y : CardDef := { WTR.draftCard SEA_149_Y_meta [] (some {
+  body := .grant (.player .controller) .replaceNextOpposingGoldDraw .thisTurn }) with status := .full }
+
+/-- Burn Bare can burn a living target or be discarded to destroy an attacking Phantasm card. -/
+def SEA_255 : CardDef := { WTR.draftCard SEA_255_meta [
+  .discardFromHand {
+    targets := [{ kind := .attackTargetingYou, filter := { keywords := [.phantasm] } }]
+    body := .prim (.destroy (.slot 0)) } ] (some {
+  targets := [{ kind := .livingCard }]
+  body := .prim (.dealDamageToLiving .arcane (.slot 0) (.const 6)) }) with status := .full }
+
+/-- Polly returns to its owner untethered and tapped after paying its own banishment. -/
+def SEA_003 : CardDef := { WTR.draftCard SEA_003_meta [
+  .activated .action false { actionPoints := 1 } [{ cost := .tapSource }, { cost := .banishSelf }]
+    none false { body := .prim (.banishedCardEffect (.returnTappedWithCounter .steam)) } ] with status := .full }
+
+/-- Sticky Fingers leaves its perch to attack and steals an opposing hero’s Gold before damage. -/
+def SEA_124 : CardDef := { WTR.draftCard SEA_124_meta [
+  pirateAttack 0,
+  .static_ none .self_ .unequipOnAttack,
+  .triggered .onAttackHero false none none {
+    body := .prim (.permanentControl (.stealGold .defendingHero)) } ] with status := .full }
+
+/-- Sealace Sarong turns a blue Arrow face up and grants that card Go Again this turn. -/
+def SEA_095 : CardDef :=
+  let arrow : CardFilter := { subtypes := [.arrow], color := some .blue }
+  { WTR.draftCard SEA_095_meta [
+    .activated .instant false {}
+      [{ cost := .tapSource }, { cost := .turnMatchingArsenalFaceUp arrow }]
+      none false { body := .prim (.arsenalEffect .paidFaceUpGoAgain) } ] with status := .full }
+
 /-- Supported High Seas and Armory Deck behavior overrides. -/
-def overrides : List CardDef := [SEA_201_R, SEA_202_R, SEA_252_R, SEA_262_Y, SEA_209_B, SEA_253_R, SEA_256_R, SEA_260_R, SEA_251_B, SEA_254_R, AGB_027_B, AGB_028_B, SEA_211_B,
+def overrides : List CardDef := [SEA_003, SEA_095, SEA_124, SEA_255, SEA_149_Y, SEA_201_R, SEA_202_R, SEA_252_R, SEA_262_Y, SEA_209_B, SEA_253_R, SEA_256_R, SEA_260_R, SEA_251_B, SEA_254_R, AGB_027_B, AGB_028_B, SEA_211_B,
   AGB_004,
   SEA_247, SEA_144_B, SEA_151_Y, SEA_155_R, SEA_156_R, SEA_157_R, SEA_158_R,
   SEA_172_R, SEA_173_R, SEA_174_Y, SEA_175_B,
@@ -1347,13 +1421,13 @@ def overrides : List CardDef := [SEA_201_R, SEA_202_R, SEA_252_R, SEA_262_Y, SEA
   SEA_001, SEA_002, SEA_082, SEA_083, SEA_123,
   SEA_061_Y, SEA_093, SEA_148_B, SEA_188_Y,
   SEA_125, SEA_131_Y, SEA_184,
-  SEA_051_Y, SEA_087_Y, SEA_194_B, SEA_250_Y,
+  SEA_050_Y, SEA_051_Y, SEA_087_Y, SEA_194_B, SEA_250_Y,
   SEA_132_B, SEA_176_B, SEA_177_B, SEA_178_B, SEA_203_R, SEA_204_Y, SEA_205_B,
   SEA_085_R, SEA_086_R, SEA_089_B, SEA_090_B, SEA_091_B,
   SEA_059_Y, SEA_100_R, SEA_107_R, SEA_108_R, SEA_191_B, SEA_193_B,
   SEA_103_B, SEA_104_B, SEA_105_B, SEA_109_R,
   SEA_080,
-  SEA_006, SEA_013_R, SEA_136_Y, SEA_145_B, SEA_150_B, SEA_216_R,
+  SEA_005_Y, SEA_006, SEA_007, SEA_012_R, SEA_013_R, SEA_136_Y, SEA_145_B, SEA_150_B, SEA_216_R,
   SEA_015_R, SEA_016_Y, SEA_017_B, SEA_018_R, SEA_019_Y, SEA_020_B, SEA_023_B,
   SEA_053_R, SEA_054_R, SEA_055_R,
   SEA_009, SEA_024_R, SEA_025_Y, SEA_026_B, SEA_027_R, SEA_028_Y, SEA_029_B,

@@ -474,6 +474,11 @@ def firstKeywordAttackHasGoAgain (s : GameState) (link : ChainLink) : Bool :=
         (s.characteristics hero).any (fun current => !current.abilitiesLost) &&
           (s.objectFace? hero).any fun face =>
             face.abilities.any fun
+              | .static_ none .self_ (.firstPlayedAttackActionWithKeywordGoAgain keyword) =>
+                player == link.attacker && (s.cardPlaysThisTurn.reverse.find? fun play =>
+                  play.player == player && play.types.contains .action &&
+                    play.subtypes.contains .attack && play.keywords.contains keyword).any
+                  (fun play => link.attack == some play.object)
               | .static_ none .self_ (.firstAttackWithKeywordGoAgain keyword controllerOnly) =>
                 (!controllerOnly || player == link.attacker) &&
                   !link.priorAttackKeywords.any (fun (earlier, recorded) =>
@@ -1127,7 +1132,8 @@ def outstandingEquipmentDefense (s : GameState) (link : ChainLink) (p : PlayerId
     s.combat.any (fun chain => chain.links.any fun prior =>
       !prior.boostBanishedForPlay.isEmpty && prior.attack.any (fun id =>
         (s.zone .combatChain).contains id && (s.characteristics id).any (·.controller == link.attacker)))
-  let required := max perBoost (if oneIfBoosted then 1 else 0)
+  let oneAlways := link.targetsHero && abilities.contains (.static_ none .self_ .requireEquipmentDefense)
+  let required := max perBoost (if oneAlways || oneIfBoosted then 1 else 0)
   required - link.defending.countP (fun id =>
     (s.zone .combatChain).contains id && !link.defendingFromHand.contains id && isControlledEquipment s p id)
 
@@ -2142,9 +2148,15 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       playedCardSupertypes := attackInfo.attackLayerCardSupertypes
       attackSource := srcWeapon?
       attackSourceOrigin := srcWeapon?.bind fun source =>
-        (attackSourceEntryZone s0 attacker source).or
+        let origin := (attackSourceEntryZone s0 attacker source).or
           (prevLinks.findSome? fun link =>
             if link.attackSource == some source then link.attackSourceOrigin else none)
+        let unequips := (s0.characteristics source).any (fun chars => !chars.abilitiesLost) &&
+          (s0.objectFace? source).any (·.abilities.contains (.static_ none .self_ .unequipOnAttack))
+        match origin with
+        | some (.player player .weapon) =>
+          if unequips then some (.player player .permanent) else origin
+        | _ => origin
       playedFromHand := !attackInfo.generatedAttack && (s.obj? layerId).any (·.kind.isCard) &&
         !attackInfo.fromArsenal && !attackInfo.fromBanished && !attackInfo.fromGraveyard
       playedFromArsenal := attackInfo.fromArsenal

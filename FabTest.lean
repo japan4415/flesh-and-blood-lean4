@@ -310,6 +310,7 @@ import FabTest.CombinedEquipmentCosts
 import FabTest.PenCloakCounters
 import FabTest.PenConcealedHit
 import FabTest.PenAttackAndDeclaration
+import FabTest.PenEquipmentRulings
 import FabTest.HuntedBasePower
 import FabTest.HuntedCompendiumThresholds
 import FabTest.SuperSlamPowerThresholds
@@ -324,6 +325,7 @@ import FabTest.OptionalPermanentTap
 import FabTest.OmensHistoryAndSuspense
 import FabTest.HighSeasAttackAndActions
 import FabTest.SeaRemainingCardEffects
+import FabTest.SeaAdditionalCardEffects
 import FabTest.SoulAndGraveyardEntryHistory
 import FabTest.PrivateArrowLoading
 import FabTest.LivingTargetsAndTapEffects
@@ -859,3 +861,13 @@ import FabTest.DynYoji
 import FabTest.DynEmperor
 import FabTest.DynConstructNitro
 import FabTest.UprChannelBleakExpanse
+
+import FabTest.MonolithOfGalcia
+import FabTest.EmbodyGreatness
+
+import FabTest.IarBloodsongGloomblade
+
+import FabTest.IarNecromancerAndRunebladeNext
+
+import FabTest.IarNextDecisionLabels
+import FabTest.SmolderingSteel

@@ -171,6 +171,8 @@ structure CardFilter where
   excludeSubtypes : List Subtype := []
   /-- Excluded card types (e.g., non-equipment defending cards). -/
   excludeTypes : List CardType := []
+  /-- Exclude objects participating on the active link when selecting permanents for destruction. -/
+  notOnActiveCombatLink : Bool := false
   /-- Required printed or granted keywords (e.g., Combo). -/
   keywords : List KeywordInst := []
   /-- Require a specialization keyword, regardless of its hero name. -/
@@ -277,6 +279,8 @@ inductive TargetKind where
   | attackAboveBasePower
   /-- The attacking card on the active link, including a weapon used as an attack-source (CR 7.2.2b). -/
   | activeAttackingCard
+  /-- A current attacking card whose attack is directed at the activating hero. -/
+  | attackTargetingYou
   /-- An attack action card the announcing player controls on the active link. -/
   | activeControlledAttackAction
   /-- A weapon permanent controlled by a player. -/
@@ -331,6 +335,8 @@ inductive TargetKind where
   | livingCard (opposingOnly : Bool := false)
   /-- A face-up living Ally that is currently frozen. -/
   | frozenAlly
+  /-- A face-up non-hero permanent that is currently frozen. -/
+  | frozenPermanent
 deriving DecidableEq, Repr
 
 /-- Specification of a single target slot declared when playing or activating (CR 5.1.2c). -/
@@ -544,6 +550,8 @@ inductive Condition where
   | sourceAttackingOrDefending
   /-- The source is an attacking object on the open combat chain (CR 7.0.4). -/
   | sourceAttacking
+  /-- This resolving layer was the indicated paid activation of its source this turn. -/
+  | activationUseOrdinal (number : Nat)
   /-- Activation requires a controlled weapon attack with power greater than twice its base. -/
   | weaponAttackAboveDoubleBase
   /-- At resolution, the source's active attack exceeds twice its own live base power. -/
@@ -870,6 +878,8 @@ inductive Condition where
   | boostedOnChain
   /-- Controller has banished a card with `≥ 6{p}` this turn (MON: Levia / Shadow Brute). -/
   | banishedSixPowerThisTurn
+  /-- The controller successfully destroyed a Runechant as an Usurp cost this turn. -/
+  | usurpedThisTurn
   /-- The controller banished a card of the given supertype earlier in the current turn. -/
   | banishedSupertypeThisTurn (supertype : Supertype)
   /-- The source's declared stack target has base resource cost strictly below this value. -/

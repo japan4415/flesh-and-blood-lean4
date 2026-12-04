@@ -77,17 +77,8 @@ theorem playCard_pushes_stack_top {s s1 sOut : GameState} {p : PlayerId} {passCo
     split <;> rfl
   change (updateSingleObject s1 layerId _).zone .stack = layerId :: s.zone .stack
   rw [hzone]
-  unfold moveObj at hm
-  split at hm
-  · rename_i src o hloc ho
-    dsimp only at hm
-    split at hm
-    · cases hm
-    · split at hm <;>
-      · simp only [Option.some.injEq, Prod.mk.injEq] at hm
-        obtain ⟨rfl, rfl⟩ := hm
-        simp [GameState.recordHoloAuraEntry, GameState.zone, GameState.setZone, Pos.insert, Zone.normalize]
-  · cases hm
+  obtain ⟨_, destination, moved, _, _, normalized⟩ := moveObj_spec_dst hm
+  simpa only [normalized, Zone.normalize, Pos.insert] using moved.zone_dst
 
 set_option maxHeartbeats 6000000 in
 private theorem finishBoostedPlay_pool (s : GameState) (p : PlayerId) (layerId : ObjId)

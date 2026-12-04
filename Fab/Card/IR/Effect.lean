@@ -541,6 +541,8 @@ inductive ExtraCost where
   | countersInsteadOfResources (filter : CardFilter) (kind : CounterKind) (count : Nat)
   /-- Turn a selected face-down card in the controller’s arsenal face up. -/
   | turnArsenalFaceUp
+  /-- Turn a matching face-down card in the payer’s arsenal face up. -/
+  | turnMatchingArsenalFaceUp (filter : CardFilter)
   /-- Turn the source equipment face up as part of this activation's payment. -/
   | turnSelfFaceUp
   /-- Add one resource to the activation cost for each controlled permanent of this card ID. -/
@@ -1153,6 +1155,8 @@ deriving DecidableEq, Repr
 
 /-- Instructions for cards in the arsenal or entering the arsenal. -/
 inductive ArsenalEffect where
+  /-- Give the card that was turned face up to pay for this layer Go Again this turn. -/
+  | paidFaceUpGoAgain (card : Option ObjId := none)
   /-- The controller may turn a face-down arrow face up and add an aim counter. -/
   | turnFaceUp
   /-- Turn every arsenal card face up, then create tokens if any arsenal has the given color. -/
@@ -1272,7 +1276,15 @@ inductive AttackHitReward where
   | destroySourceAndDefendingEquipment (chosen : Option ObjId := none)
 deriving DecidableEq, Repr
 
-/-- Transform one or more eligible materials into tokens, or use one to resolve an invocation. -/
+/-- Public turn history needed to Traverse a double-faced hero. -/
+inductive TraverseRequirement where
+  /-- At least the specified number of instances were created this turn. -/
+  | creations (card : CardId) (minimum : Nat)
+  /-- A matching object was created or had an ability activated. -/
+  | creationOrActivation (card : CardId)
+deriving DecidableEq, Repr
+
+/-- Transform one or more eligible materials into tokens, or change the face of a permanent. -/
 inductive Transformation where
   /-- Choose up to the specified number of materials to transform. -/
   | chooseTokens (filter : CardFilter) (result : CardId) (count : Nat)
@@ -1294,12 +1306,16 @@ inductive Transformation where
   | returnActivationBanishedPermanent (counter : CounterKind)
   /-- Become a different demi-hero without changing the existing hero object's identity. -/
   | becomeDemiHero (card : CardId)
+  /-- Name a Classic Constructed Living Legend and temporarily take that hero's identity. -/
+  | becomeLivingLegendHero (names : List String) (chosen : Option CardId := none)
   /-- Remove copied hero forms, revealing the base hero on the same object. -/
   | returnToBaseHero
   /-- Choose the permanent to which this card binds as it enters the arena. -/
   | bindAsEntering (filter : CardFilter) (chosen : Option ObjId := none)
   /-- Become a nameless Phantasm Ally until the turn ends, retaining the same object. -/
   | animateEquipmentAsAlly (counter : CounterKind) (classType : ClassType) (resourcesToAttack : Nat)
+  /-- Flip this exact hero if it still shows the expected side and meets the turn requirement. -/
+  | traverse (fromBack : Bool) (requirement : TraverseRequirement) (optional : Bool := false)
 deriving DecidableEq, Repr
 
 /-- A continuous bonus for a specifically chosen banished card. -/
@@ -1340,6 +1356,8 @@ inductive BanishedCardEffect where
   | pitchOrBanishHand (filter : CardFilter) (count : Nat) (stage : PitchOrBanishHandStage := .offer)
   /-- Banish the declared X cost-0 or cost-1 controlled Mechanologist items and return the cards. -/
   | resetItems (stage : ItemResetStage := .select)
+  /-- Return the equipped ability source paid into banishment, with an entry counter and a tapped state. -/
+  | returnTappedWithCounter (counter : CounterKind) (card : Option ObjId := none) (crank : Option Bool := none)
   /-- Banish a declared opposing Aura until the source leaves the arena. -/
   | untilAuraLeaves (target : ObjRef) (maximumCost : Nat)
   /-- Randomly banish one current defender from each link of the open chain. -/
@@ -1348,12 +1366,16 @@ inductive BanishedCardEffect where
   | randomDefenderFromLink (link : LinkId) (selected : Option ObjId := none)
   /-- Turn face-up cards in the indicated hero's banished zone face down. -/
   | concealAll (player : PlayerRef)
+  /-- Conceal all of this player's banishment, then exchange life for each actual concealment. -/
+  | concealAllAndExchangeLife (player : PlayerRef)
   /-- Give a chosen face-up card in banishment power or Go Again until end of turn. -/
   | grant (filter : CardFilter) (bonus : BanishedCardBonus) (chosen : Option ObjId := none)
   /-- Look at one opponent's deck and let the controller play matching cards from their banishment. -/
   | borrowFromOpponent (filter : CardFilter) (chosen : Option PlayerId := none)
   /-- Grant the actual permission after the private deck choice has finished. -/
   | allowZonePlay (owner : PlayerId) (filter : CardFilter)
+  /-- Record the selected one-use permission for the source card's in-progress play. -/
+  | declarePlayPermission (provider : Option ObjId)
   /-- Permit cards banished to pay for this play, matching their publicly recorded faces, during the next action phase. -/
   | allowCostCardsNextActionPhase (filter : CardFilter)
   /-- Banish a hero's top card, then inspect their hand for another card of that color. -/
@@ -1440,6 +1462,18 @@ inductive EquipmentOperation where
   | face (change : EquipmentFaceEffect)
   /-- Equip the source to another empty armor slot chosen during resolution. -/
   | moveModular (allowOpponent : Bool) (destination : Option (PlayerId × EquipSlot) := none)
+  /-- Optionally return an Ally, then destroy that returned object and discard at the end phase. -/
+  | returnAllyUntilEndAndDiscard (selected : Option ObjId := none)
+  /-- Destroy this source at the current link's resolution if its attack did not hit. -/
+  | destroySourceIfAttackMissed
+  /-- Grant Ward for the declared resource amount and schedule the source's destruction. -/
+  | wardForDeclaredX (amount : Option Nat := none)
+  /-- Resume a single pending token creation after its recipient declines a replacement. -/
+  | resumeTokenEntry (creator : PlayerId) (token : CardId) (count cranked : Nat)
+      (counters : List (CounterKind × Nat)) (reward : Option TokenCounterReward) (goAgain : Option Nat)
+      (copiedFrom : Option ObjId) (declined : List ObjId)
+  /-- Resume the creation of Frostbite in the selected exposed armor slots. -/
+  | resumeExposedFrostbite (creator : PlayerId) (slots : List (PlayerId × EquipSlot)) (declined : List ObjId)
   /-- Equip a chosen existing card from another hero's loadout, keeping its current object state. -/
   | takeEquippedEquipment (player : PlayerRef) (selected : Option ObjId := none)
   /-- The indicated hero chooses up to the declared X eligible equipment they control, then the effect's controller chooses one. -/
@@ -1491,6 +1525,8 @@ inductive CardDestruction where
   | permanents (filter : CardFilter)
   /-- Choose and destroy one matching public permanent controlled by any hero. -/
   | onePermanent (filter : CardFilter)
+  /-- The controller chooses and destroys a defending card from any open link. -/
+  | defendingCard
   /-- Destroy all matching permanents and strengthen the specified attack per successful destruction. -/
   | permanentsForAttack (filter : CardFilter) (powerPerDestroyed : Nat) (defeatOnMiss : Option PlayerRef)
       (link : Option LinkId := none)
@@ -1564,6 +1600,10 @@ inductive PermanentControl where
       (untapFirst : Bool) (chosen : Option ObjId := none)
   /-- Restore an exact stolen object to its previous controller and equipment zone if appropriate. -/
   | returnAfterActionPhase (owner borrower : PlayerId) (target : ObjId) (wasEquipped : Bool)
+  /-- Choose the indicated number of a hero’s Items before transferring any of them. -/
+  | stealItems (victim : PlayerRef) (amount : Nat := 0) (chosen : List ObjId := [])
+  /-- Transfer one already selected Item if it still belongs to the original controller. -/
+  | stealSelectedItem (victim : PlayerId) (chosen : ObjId)
   /-- The effect controller chooses a matching permanent. -/
   | transfer (previous next : PlayerRef) (filter : CardFilter)
       (drawIfUnchanged : Bool) (chosen : Option ObjId)
@@ -1826,12 +1866,17 @@ inductive LifeGainEffect where
   | prohibitThisTurn
   /-- Consume the chosen replacement and make this hero lose the proposed amount instead. -/
   | applyLossReplacement (id : Nat) (player : PlayerId) (amount : Nat)
+  /-- Replace an opposing gain with loss and token creation for the source controller. -/
+  | applyOpposingLossAndTokens (source : ObjId) (abilityIndex : Nat) (controller : PlayerId)
+      (amount : Nat) (token : CardId)
 deriving DecidableEq, Repr
 
 /-- Life-loss effects can apply to living arena cards independently of damage. -/
 inductive LifeLossInstruction where
   /-- Each opposing hero and ally that damaged the controller this turn loses this amount. -/
   | opposingLivingDamageSources (amount : Nat)
+  /-- Choose and pay up to the given life, then create that many tokens in a single event. -/
+  | payLifeForTokens (maximum : Nat) (token : CardId)
   /-- Reduce the life of this exact non-hero living object. -/
   | livingCard (card : ObjId) (amount : Nat)
   /-- Lose life for permanents counted at a phase boundary; destroy the source above a threshold. -/
@@ -2595,6 +2640,44 @@ inductive HeroDamageWatch where
   | firstOpposing
 deriving DecidableEq, Repr
 
+/-- Eligibility and requirements affecting which cards can defend. -/
+inductive DefenseDeclarationRule where
+  /-- Equipment cannot defend this attack while the ability is functional (CR 7.3.2c). -/
+  | forbidEquipmentDefenseOnAttack
+  /-- Cards with this subtype cannot defend this attack (CR 7.3.2c). -/
+  | forbidDefendingSubtype (subtype : Subtype)
+  /-- Cards with any of these types cannot defend this attack. -/
+  | forbidDefendingTypes (types : List CardType)
+  /-- Cards matching this filter cannot be added as defenders of this attack. -/
+  | forbidMatchingDefender (filter : CardFilter)
+  /-- Cards with a name in the defending hero's public banishment cannot defend this attack. -/
+  | forbidDefendersNamedInBanishment
+  /-- This card can defend only an attack with no more than this base power. -/
+  | onlyDefendAttackBasePowerAtMost (maximum : Int)
+  /-- This card can defend only if the attacking player destroyed a matching permanent this turn. -/
+  | onlyDefendIfAttackerDestroyed (filter : CardFilter)
+  /-- Controlled attack action cards at or below this power cannot be defended from hand. -/
+  | forbidHandDefenseAtPowerAtMost (maximum : Nat)
+  /-- Require up to one equipment defender for each of the attacker's Boosts on this chain. -/
+  | requireEquipmentDefenseForBoosts
+  /-- Require one equipment if the attacker controls a boosted card on the combat chain. -/
+  | requireEquipmentDefenseAfterBoost
+  /-- The defending hero must defend with one eligible equipped card. -/
+  | requireEquipmentDefense
+  /-- Require equipment with -1 Defense counters up to the attacker's matching equipped count. -/
+  | requireCounterEquipmentDefenseByEquipped (filter : CardFilter)
+  /-- Only attack or only non-attack action cards can defend this link. -/
+  | onlyActionDefenders (attackCards : Bool)
+  /-- An attack action card cannot defend with base power above the attacker's link count. -/
+  | capDefenderBasePowerByChainLinks
+  /-- A card with a cost below the attacker's link count cannot defend this link. -/
+  | minimumDefenderCostByChainLinks
+  /-- Only attack action cards below the attacker's matching equipped count are barred. -/
+  | minimumAttackDefenderCostByEquipped (filter : CardFilter)
+  /-- Restrict the number of defending cards whose type is not Block. -/
+  | nonBlockDefenseLimit (maximum : Nat)
+deriving DecidableEq, Repr
+
 mutual
 
 /-- Deeply embedded discrete effect syntax (CR 1.7, 6.0). -/
@@ -2839,6 +2922,8 @@ inductive ContinuousMod where
   | modifyCost (delta : Int)
   /-- The source remains tapped during its controller's end-phase untap. -/
   | skipEndPhaseUntapWhileTapped
+  /-- Capture the amount in the current layer and reduce a later card's resource cost. -/
+  | reduceCostBy (amount : NumExpr)
   /-- Adjust the cost of matching plays or attack activations per living opposing hero. -/
   | modifyCostPerOpposingHero (delta : Int)
   /-- Reduce the resource cost to activate the first weapon attack with this name each turn. -/
@@ -2887,6 +2972,8 @@ inductive ContinuousMod where
   | countsAsGold
   /-- The opponent must select this permanent when it is a legal attack-target. -/
   | mustBeAttackTarget
+  /-- An equipped source becomes unequipped when its activated attack enters the chain. -/
+  | unequipOnAttack
   /-- Increase a nonempty creation of the given token by this amount. -/
   | addTokenCreation (token : CardId) (amount : Nat)
   /-- Increase a positive creation of tokens matching the specified properties. -/
@@ -2906,6 +2993,8 @@ inductive ContinuousMod where
   | addArcaneDamageFromMatching (amount : NumExpr)
   /-- Give the next played arcane damage card a trigger to destroy a frozen arsenal card. -/
   | nextArcaneCardDestroysFrozenArsenal
+  /-- Grant owned Instant cards an activated hand-discard damage shield. -/
+  | grantInstantDiscardShield (amount : Nat)
   /-- Restrict all arcane damage increases from the selected card. -/
   | denyArcaneDamageIncreases
   /-- Permit the next matching action card to be played as though it were an instant. -/
@@ -2977,10 +3066,22 @@ inductive ContinuousMod where
       (combatOrStackOnly : Bool := false)
   /-- Prevent a damage event if exactly this amount would reach the controller. -/
   | preventExactDamage (amount : Nat)
+  /-- A hero tied with this controller counts as having less life than this controller. -/
+  | equalLifeCountsAsHigher
+  /-- Replace the first opposing life gain each turn with matching life loss and token creation. -/
+  | replaceFirstOpposingLifeGain (token : CardId)
   /-- Prevent this much on the first damage event this source replaces each turn (CR 6.4.2b). -/
   | preventFirstDamageEachTurn (amount : Nat) (earlierDamageCounts : Bool := false)
   /-- Remove counters from the source to reduce damage dealt to its controller. -/
   | removeCountersToPreventDamage (kind : CounterKind)
+  /-- Spend one counter from a matching controlled permanent to prevent one arcane damage. -/
+  | preventArcaneWithControlledCounter (filter : CardFilter) (kind : CounterKind)
+  /-- Banish a soul card to prevent one damage and destroy the source at the end phase. -/
+  | preventWithSoulAndDestroyAtEnd
+  /-- The controller may destroy this source instead of creating a batch of Frostbite tokens. -/
+  | replaceFrostbiteCreationByDestroyingSelf
+  /-- From the graveyard, optionally banish the source instead of creating Frostbite tokens. -/
+  | replaceFrostbiteCreationByBanishFromGraveyard
   /-- Remove one counter to prevent this amount of damage to this living permanent. -/
   | preventOwnDamageWithCounter (kind : CounterKind) (amount : Nat)
   /-- Destroy controlled Runechants to prevent one damage per Runechant destroyed. -/
@@ -3003,6 +3104,8 @@ inductive ContinuousMod where
   | suppressPhantasmOnFirstAttackSupertype (supertype : Supertype)
   /-- Give the first attack with this keyword of the turn Go Again. -/
   | firstAttackWithKeywordGoAgain (keyword : KeywordInst) (controllerOnly : Bool := true)
+  /-- The first paid attack action that had this keyword gets Go Again while the ability is functional. -/
+  | firstPlayedAttackActionWithKeywordGoAgain (keyword : KeywordInst)
   /-- The affected card goes to the bottom of its owner's deck instead of a graveyard. -/
   | putOnDeckBottomInsteadOfGraveyard
   /-- Replace placement on top of any deck with placement on the bottom. -/
@@ -3081,6 +3184,8 @@ inductive ContinuousMod where
   | onlyPlayWithSupertype (supertype : Supertype)
   /-- Affected player cannot draw cards (Cranial Crush). -/
   | cantDrawCards
+  /-- Replace the next card an opposing hero would draw from a Gold token this turn. -/
+  | replaceNextOpposingGoldDraw
   /-- Heroes cannot draw during any action phase while this arena source is functional. -/
   | cantDrawDuringActionPhases
   /-- Heroes cannot draw, reveal cards, or search decks through effects. -/
@@ -3103,6 +3208,8 @@ inductive ContinuousMod where
   | suppressAttackActionHitTriggers
   /-- Affected card may be played from its owner's banished zone during duration (MON: Shadow). -/
   | playableFromBanished
+  /-- Permit one face-up matching card to be played from your banished zone. -/
+  | playOneMatchingFromBanished (filter : CardFilter)
   /-- The controller may play Watery Grave cards from their graveyard after a matching color entered. -/
   | playWateryGraveAfterColor (color : ColorStrip)
   /-- The controller's first paid Watery Grave card from the graveyard each turn gains Go Again. -/
@@ -3171,47 +3278,89 @@ inductive ContinuousMod where
   | addPowerIfOnlyAttackerEquippedMatching (filter : CardFilter) (amount : Int)
   /-- Add power for every live defender with at least the specified effective power. -/
   | addPowerPerDefenderWithPower (minimum : Nat) (amount : Int)
-  /-- Equipment cannot defend this attack while the ability is functional (CR 7.3.2c). -/
-  | forbidEquipmentDefenseOnAttack
-  /-- Cards with this subtype cannot defend this attack (CR 7.3.2c). -/
-  | forbidDefendingSubtype (subtype : Subtype)
-  /-- Cards with any of these types cannot defend this attack. -/
-  | forbidDefendingTypes (types : List CardType)
-  /-- Cards matching this filter cannot be added as defenders of this attack. -/
-  | forbidMatchingDefender (filter : CardFilter)
-  /-- Cards with a name in the defending hero's public banishment cannot defend this attack. -/
-  | forbidDefendersNamedInBanishment
-  /-- This card can defend only an attack with no more than this base power. -/
-  | onlyDefendAttackBasePowerAtMost (maximum : Int)
-  /-- This card can defend only if the attacking player destroyed a matching permanent this turn. -/
-  | onlyDefendIfAttackerDestroyed (filter : CardFilter)
-  /-- Controlled attack action cards at or below this power cannot be defended from hand. -/
-  | forbidHandDefenseAtPowerAtMost (maximum : Nat)
+  /-- Apply a restriction or requirement to the declaration of defending cards. -/
+  | defenseDeclaration (rule : DefenseDeclarationRule)
   /-- Meta-static permission to include cards with any hero's Specialization. -/
   | allowAnyHeroSpecialization
   /-- This hero's deck cards must each have the given printed color. -/
   | deckCardsMustBeColor (color : ColorStrip)
   /-- Waive the ordinary format copy limit for this named card. -/
   | allowAdditionalDeckCopies (name : String)
-  /-- Require up to one equipment defender for each of the attacker's Boosts on this chain. -/
-  | requireEquipmentDefenseForBoosts
-  /-- Require one equipment if the attacker controls a boosted card on the combat chain. -/
-  | requireEquipmentDefenseAfterBoost
-  /-- Require equipment with -1 Defense counters up to the attacker's matching equipped count. -/
-  | requireCounterEquipmentDefenseByEquipped (filter : CardFilter)
-  /-- Only attack or only non-attack action cards can defend this link. -/
-  | onlyActionDefenders (attackCards : Bool)
-  /-- An attack action card cannot defend with base power above the attacker's link count. -/
-  | capDefenderBasePowerByChainLinks
-  /-- A card with a cost below the attacker's link count cannot defend this link. -/
-  | minimumDefenderCostByChainLinks
-  /-- Only attack action cards below the attacker's matching equipped count are barred. -/
-  | minimumAttackDefenderCostByEquipped (filter : CardFilter)
-  /-- Restrict the number of defending cards whose type is not Block. -/
-  | nonBlockDefenseLimit (maximum : Nat)
 deriving DecidableEq, Repr
 
 end
+
+namespace ContinuousMod
+
+@[inherit_doc DefenseDeclarationRule.forbidEquipmentDefenseOnAttack, match_pattern]
+abbrev forbidEquipmentDefenseOnAttack : ContinuousMod :=
+  .defenseDeclaration .forbidEquipmentDefenseOnAttack
+
+@[inherit_doc DefenseDeclarationRule.forbidDefendingSubtype, match_pattern]
+abbrev forbidDefendingSubtype (subtype : Subtype) : ContinuousMod :=
+  .defenseDeclaration (.forbidDefendingSubtype subtype)
+
+@[inherit_doc DefenseDeclarationRule.forbidDefendingTypes, match_pattern]
+abbrev forbidDefendingTypes (types : List CardType) : ContinuousMod :=
+  .defenseDeclaration (.forbidDefendingTypes types)
+
+@[inherit_doc DefenseDeclarationRule.forbidMatchingDefender, match_pattern]
+abbrev forbidMatchingDefender (filter : CardFilter) : ContinuousMod :=
+  .defenseDeclaration (.forbidMatchingDefender filter)
+
+@[inherit_doc DefenseDeclarationRule.forbidDefendersNamedInBanishment, match_pattern]
+abbrev forbidDefendersNamedInBanishment : ContinuousMod :=
+  .defenseDeclaration .forbidDefendersNamedInBanishment
+
+@[inherit_doc DefenseDeclarationRule.onlyDefendAttackBasePowerAtMost, match_pattern]
+abbrev onlyDefendAttackBasePowerAtMost (maximum : Int) : ContinuousMod :=
+  .defenseDeclaration (.onlyDefendAttackBasePowerAtMost maximum)
+
+@[inherit_doc DefenseDeclarationRule.onlyDefendIfAttackerDestroyed, match_pattern]
+abbrev onlyDefendIfAttackerDestroyed (filter : CardFilter) : ContinuousMod :=
+  .defenseDeclaration (.onlyDefendIfAttackerDestroyed filter)
+
+@[inherit_doc DefenseDeclarationRule.forbidHandDefenseAtPowerAtMost, match_pattern]
+abbrev forbidHandDefenseAtPowerAtMost (maximum : Nat) : ContinuousMod :=
+  .defenseDeclaration (.forbidHandDefenseAtPowerAtMost maximum)
+
+@[inherit_doc DefenseDeclarationRule.requireEquipmentDefenseForBoosts, match_pattern]
+abbrev requireEquipmentDefenseForBoosts : ContinuousMod :=
+  .defenseDeclaration .requireEquipmentDefenseForBoosts
+
+@[inherit_doc DefenseDeclarationRule.requireEquipmentDefenseAfterBoost, match_pattern]
+abbrev requireEquipmentDefenseAfterBoost : ContinuousMod :=
+  .defenseDeclaration .requireEquipmentDefenseAfterBoost
+
+@[inherit_doc DefenseDeclarationRule.requireEquipmentDefense, match_pattern]
+abbrev requireEquipmentDefense : ContinuousMod :=
+  .defenseDeclaration .requireEquipmentDefense
+
+@[inherit_doc DefenseDeclarationRule.requireCounterEquipmentDefenseByEquipped, match_pattern]
+abbrev requireCounterEquipmentDefenseByEquipped (filter : CardFilter) : ContinuousMod :=
+  .defenseDeclaration (.requireCounterEquipmentDefenseByEquipped filter)
+
+@[inherit_doc DefenseDeclarationRule.onlyActionDefenders, match_pattern]
+abbrev onlyActionDefenders (attackCards : Bool) : ContinuousMod :=
+  .defenseDeclaration (.onlyActionDefenders attackCards)
+
+@[inherit_doc DefenseDeclarationRule.capDefenderBasePowerByChainLinks, match_pattern]
+abbrev capDefenderBasePowerByChainLinks : ContinuousMod :=
+  .defenseDeclaration .capDefenderBasePowerByChainLinks
+
+@[inherit_doc DefenseDeclarationRule.minimumDefenderCostByChainLinks, match_pattern]
+abbrev minimumDefenderCostByChainLinks : ContinuousMod :=
+  .defenseDeclaration .minimumDefenderCostByChainLinks
+
+@[inherit_doc DefenseDeclarationRule.minimumAttackDefenderCostByEquipped, match_pattern]
+abbrev minimumAttackDefenderCostByEquipped (filter : CardFilter) : ContinuousMod :=
+  .defenseDeclaration (.minimumAttackDefenderCostByEquipped filter)
+
+@[inherit_doc DefenseDeclarationRule.nonBlockDefenseLimit, match_pattern]
+abbrev nonBlockDefenseLimit (maximum : Nat) : ContinuousMod :=
+  .defenseDeclaration (.nonBlockDefenseLimit maximum)
+
+end ContinuousMod
 
 /-- Convert a standard `List Effect` into `EffectList`. -/
 def EffectList.ofList : List Effect → EffectList
@@ -3537,6 +3686,8 @@ structure EffectDef where
   activationDiscountPerChainLink : Option (Supertype × Nat) := none
   /-- Reduce this activation's resource cost once if the player controls a matching permanent. -/
   activationDiscountForPermanent : Option (CardFilter × Nat) := none
+  /-- Add this many resources per point of the declared object's base resource cost. -/
+  activationResourcesPerTargetCost : Nat := 0
   /-- Choose X before a public object target whose resource cost must equal the declared X. -/
   requiresExactXObjectCost : Bool := false
   /-- Select exactly X distinct public objects in the declared group. -/

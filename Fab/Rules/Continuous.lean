@@ -240,6 +240,8 @@ inductive EffectOp where
   | loseAllAbilities
   /-- Player restriction checked when a draw would occur (CR 8.5.6). -/
   | cantDrawCards
+  /-- Replace the next card an opposing hero would draw from a Gold token this turn. -/
+  | replaceNextOpposingGoldDraw
   /-- Player restriction checked when life would be gained during an action phase. -/
   | cantGainLife
   /-- Player restriction checked when announcing a play from their banished zone. -/
@@ -342,6 +344,8 @@ inductive EffectOp where
   | replaceArcaneDamageFromSource (amount : Nat)
   /-- Pending Conduit-style effect that binds to the next played arcane damage card. -/
   | nextArcaneCardDestroysFrozenArsenal
+  /-- Owned Instant cards can be discarded from hand to grant this damage shield. -/
+  | grantInstantDiscardShield (amount : Nat)
   /-- This exact card has a trigger to destroy the damaged hero's frozen arsenal. -/
   | destroyFrozenArsenalOnArcaneDamage
   /-- This exact card's arcane damage cannot be increased. -/
@@ -447,7 +451,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _
   | .loseOwnedBaseProperty .classAndTalent => .stage5Supertype
   | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowOneBanishedPlay | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources | .loseKeyword _ | .loseAllAbilities
-  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .unfrozenFromAura | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
+  | .cantDrawCards | .replaceNextOpposingGoldDraw | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .unfrozenFromAura | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .requireDefenseAgainstController _ | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard | .returnBanishedWhenSourceLeaves
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _
@@ -456,7 +460,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .cantPlayColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .replaceNextLifeGainWithLoss | .replaceNextGoldAbilityDraw | .putOnDeckBottomInsteadOfTop
   | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _ | .addToFirstDamageOfNextCard _ _ | .addArcaneDamageFromSource _
-  | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
+  | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .grantInstantDiscardShield _ | .destroyFrozenArsenalOnArcaneDamage
   | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .denyPhysicalPreventionThisCombatChain | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .cantUntap | .skipHeroEndPhaseUntap | .suppressPhantasm => .stage6Ability
   | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .stage8ModNumeric
@@ -474,7 +478,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .discountNextCardPlayOrActivation _ _ | .discountNextActivation _ | .discountNextActivationSubtype _ _ | .discountActivationFromSource _ => .sub
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack | .waiveWeaponAttackBaseResources _ _ | .chosenCardName _ => .add
   | .extraBowInstantActivation | .extraBowActivations _ => .add
-  | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .unfrozenFromAura | .cantGainAttackActionPower
+  | .lockPower | .cantDrawCards | .replaceNextOpposingGoldDraw | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .unfrozenFromAura | .cantGainAttackActionPower
   | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _ | .replaceNextLifeGainWithLoss | .replaceNextGoldAbilityDraw | .putOnDeckBottomInsteadOfTop
   | .cantGainOwnOrReactionPower | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
   | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .cantPlayColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _
@@ -488,7 +492,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .combatParticipantPower _ _ _ | .addPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .addPowerWithKeyword _ _
   | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
   | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _
-  | .addToFirstDamageOfNextCard _ _ | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
+  | .addToFirstDamageOfNextCard _ _ | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .grantInstantDiscardShield _ | .destroyFrozenArsenalOnArcaneDamage
   | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .denyPhysicalPreventionThisCombatChain | .addDamageFromMatching _ _ _
   | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero
   | .playedCardEntryCounter _ | .grantTappedAllyAttack _ _ _
@@ -541,12 +545,12 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
   | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .waiveWeaponAttackBaseResources _ _ | .allowBanishedPlay _ | .allowOneBanishedPlay | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _ | .replaceNextLifeGainWithLoss | .replaceNextGoldAbilityDraw | .putOnDeckBottomInsteadOfTop
-  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .unfrozenFromAura | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
+  | .cantDrawCards | .replaceNextOpposingGoldDraw | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .unfrozenFromAura | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .requireDefenseAgainstController _ | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .cantPlayColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _ | .addToFirstDamageOfNextCard _ _ | .addArcaneDamageFromSource _
-  | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
+  | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .grantInstantDiscardShield _ | .destroyFrozenArsenalOnArcaneDamage
   | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .denyPhysicalPreventionThisCombatChain | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .cantUntap | .skipHeroEndPhaseUntap | .nextWagerPower _ _ _ | .wagerTokenBonus _ => c
   | .loseKeyword kw => { c with keywords := c.keywords.filter (· != kw) }

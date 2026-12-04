@@ -452,6 +452,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   boostBanishedThisTurn : s1.boostBanishedThisTurn = s2.boostBanishedThisTurn
   /-- Same history of which players banished a card with at least six power this turn. -/
   banishedSixPowerThisTurn : s1.banishedSixPowerThisTurn = s2.banishedSixPowerThisTurn
+  /-- Successful Usurp payments are public turn history. -/
+  usurpersThisTurn : s1.usurpersThisTurn = s2.usurpersThisTurn
   /-- Six-power discards have been revealed as public discard events. -/
   discardedSixPowerThisTurn : s1.discardedSixPowerThisTurn = s2.discardedSixPowerThisTurn
   /-- Actual item destructions are public information. -/
@@ -650,6 +652,13 @@ private theorem HiddenEquiv.controlsNamedArenaObject_eq {p : PlayerId} {s1 s2 : 
   have hface : s1.printedObjectFace? = s2.printedObjectFace? := funext h.printedObjectFace_eq
   simp only [GameState.controlsNamedArenaObject, h.arenaContents_eq, hobj, hface, h.activeEffects]
 
+private theorem HiddenEquiv.lifeLessThan_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.lifeLessThan = s2.lifeLessThan := by
+  have hobjects : s1.obj? = s2.obj? := funext fun id => by simp only [GameState.obj?, h.objects]
+  funext lower higher
+  simp only [GameState.lifeLessThan, GameState.lifeOf, GameState.equalLifeCountsAsHigher,
+    h.heroLife, h.arenaContents_eq, hobjects, h.copiableObjectFace_eq, h.activeEffects] <;> rfl
+
 private theorem HiddenEquiv.propertyStaticFace_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.propertyStaticFace = s2.propertyStaticFace := by
   have hvalues : s1.propertyStaticValue = s2.propertyStaticValue := by
@@ -663,7 +672,7 @@ private theorem HiddenEquiv.propertyStaticFace_eq {p : PlayerId} {s1 s2 : GameSt
     have hface : s1.printedObjectFace? = s2.printedObjectFace? :=
       funext h.printedObjectFace_eq
     have hcopiable : s1.copiableObjectFace? = s2.copiableObjectFace? := h.copiableObjectFace_eq
-    cases value <;> simp only [GameState.propertyStaticValue, GameState.lessLifeThanEachOpponent, GameState.lifeOf,
+    cases value <;> simp only [GameState.propertyStaticValue, GameState.lessLifeThanEachOpponent, GameState.lifeOf, h.lifeLessThan_eq,
       GameState.controlledEquipmentWithName, GameState.controlledArenaFaces, h.arenaContents_eq, hcopiable,
       h.boostsOnChain, h.playerCount, hpitch, hpermanents, hobj, hface, h.activeEffects, h.heroLife,
       h.controlsNamedArenaObject_eq, h.paidPlayPitches, h.combat, h.banishedSixPowerThisTurn] <;> rfl
@@ -931,8 +940,7 @@ private theorem HiddenEquiv.characteristicsBeforeAttackKeywordDenial_eq {p : Pla
     simp only [GameState.hasActionPhaseEffect, h.phase, h.active, h.activeEffects]
   have hlife : s1.lessLifeThanOpponent = s2.lessLifeThanOpponent := by
     funext player
-    unfold GameState.lessLifeThanOpponent GameState.lifeOf
-    rw [h.playerCount, h.heroLife]
+    simp only [GameState.lessLifeThanOpponent, h.playerCount, h.lifeLessThan_eq]
   have hconditional : s1.conditionalSelfStaticEffects id = s2.conditionalSelfStaticEffects id := by
     funext obj face effects
     have hface : s1.objectFace? = s2.objectFace? := funext (fun source => (h.cardDef_face source).2)
@@ -1479,7 +1487,7 @@ private theorem HiddenEquiv.publicCardTargetChoices_eq {viewer : PlayerId} {s1 s
       cases who <;> simp only [evalPlayerRef, h.playerCount, h.active]
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
-    simp only [permanentDestructionChoices, href, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+    simp only [permanentDestructionChoices, href, h.arenaContents_eq, hobj, hface, h.characteristics_eq, h.combat]
   have hgraveyard (owner : PlayerId) : s1.zone (.player owner .graveyard) = s2.zone (.player owner .graveyard) :=
     h.visibleZones _ rfl
   have hopposingGraves :
@@ -1500,7 +1508,7 @@ private theorem HiddenEquiv.publicCardTargetChoices_eq {viewer : PlayerId} {s1 s
     simpa only [evalPlayerRef] using hpermanentChoices .controller filter
   simp only [publicCardTargetChoices, hactiveCard, hchoices, hmatching, hs, hpermanentChoices, hcontrolled,
     h.destructionCandidates_eq, h.equipmentItemOrWeaponChoices_eq, h.characteristics_eq,
-    h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq, h.frozenCardChoices_eq,
+    h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq, h.frozenCardChoices_eq, h.isFrozen_eq,
     hgraveyard p, hopposingGraves, h.faceUpArsenal p, h.attacksAboveBasePower] <;> rfl
 
 private theorem HiddenEquiv.cardPlayObjectChoices_eq {viewer : PlayerId} {s1 s2 : GameState}
@@ -1508,7 +1516,9 @@ private theorem HiddenEquiv.cardPlayObjectChoices_eq {viewer : PlayerId} {s1 s2 
     cardPlayObjectChoices s1 p card mode = cardPlayObjectChoices s2 p card mode := by
   have hliving : cardPlayLivingChoices s1 p card mode = cardPlayLivingChoices s2 p card mode := by
     simp only [cardPlayLivingChoices, h.livingTargetChoices_eq]
-  simp only [cardPlayObjectChoices, h.publicCardTargetChoices_eq, hliving, h.livingTargetChoices_eq,
+  have hpublic : publicCardTargetChoices s1 p = publicCardTargetChoices s2 p :=
+    funext (h.publicCardTargetChoices_eq p)
+  simp only [cardPlayObjectChoices, hpublic, hliving, h.livingTargetChoices_eq,
     objectTargetResourceCost, h.characteristics_eq]
 
 private theorem HiddenEquiv.constructMaterialGroups_eq {p : PlayerId} {s1 s2 : GameState}
@@ -1517,7 +1527,7 @@ private theorem HiddenEquiv.constructMaterialGroups_eq {p : PlayerId} {s1 s2 : G
   have hobj : s1.obj? = s2.obj? := funext fun id => by simp only [GameState.obj?, h.objects]
   have hface : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
   simp only [constructMaterialGroups, transformationChoices, permanentDestructionChoices,
-    h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+    h.arenaContents_eq, hobj, hface, h.characteristics_eq, h.combat]
 
 private theorem HiddenEquiv.cardPlayCanTargetObjects_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (card : CardDef) :
@@ -1567,7 +1577,8 @@ private theorem HiddenEquiv.availableAttackRecipients_eq {p : PlayerId} {s1 s2 :
       matchesPublicCombatCard] <;> rfl
   have hvalid (target : AttackTarget) (usedSource : Option ObjId) :
       validAttackRecipient s1 player target usedSource = validAttackRecipient s2 player target usedSource := by
-    cases target <;> simp only [validAttackRecipient, canAttackTargetUpf, h.config, h.turnOrder,
+    cases target <;> simp only [validAttackRecipient, isEquippedPerched, h.equippedCardIds_eq,
+      canAttackTargetUpf, h.config, h.turnOrder,
       GameState.lifeOf, h.heroLife, hgrant, AttackTarget.defendingHero, hchars,
       h.livingPermanent_eq, hspectra] <;> rfl
   have hrestriction (id : ObjId) : attackSourceTargetRestrictions s1 id = attackSourceTargetRestrictions s2 id := by
@@ -1582,7 +1593,7 @@ private theorem HiddenEquiv.attackRecipientChoices_eq {p : PlayerId} {s1 s2 : Ga
     attackRecipientChoices s1 player source = attackRecipientChoices s2 player source := by
   have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
   have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
-  simp only [attackRecipientChoices, h.availableAttackRecipients_eq, hfaces, hchars]
+  simp only [attackRecipientChoices, h.availableAttackRecipients_eq, hfaces, hchars, h.activeEffects]
 
 private theorem HiddenEquiv.hasPermittedAttackRecipient_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (player : PlayerId) (source : ObjId) :
@@ -1627,10 +1638,10 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
         matchesPublicCombatCard s1 filter id = matchesPublicCombatCard s2 filter id := by
       simp only [matchesPublicCombatCard, hobj, hface, h.characteristics_eq] <;> rfl
     simp only [canPlayFromBanished, hasBanishedPlayPermission, heroAllowsBanishedPlay, canRuneGate,
-      banishedPlayCandidates, banishedPlayWaivesResources, hmatching, h.heroTargetObject_eq,
+      banishedPlayCandidates, banishedPlayGroups, banishedPlayWaivesResources, hmatching, h.heroTargetObject_eq,
       hb, hobj, hface, h.printedObjectFace_eq, h.playerCount, hpublic,
       h.characteristics_eq, h.combat, h.activeEffects, h.controlledRunechants_eq, h.nonAttackActionsThisTurn,
-      h.banishedSixPowerThisTurn, h.boostBanishedThisTurn, GameState.opposingSoulNonempty, h.turnOrder, GameState.lifeOf, h.turn,
+      h.banishedSixPowerThisTurn, h.usurpersThisTurn, h.boostBanishedThisTurn, GameState.opposingSoulNonempty, h.turnOrder, GameState.lifeOf, h.turn,
       h.heroLife, hsoul, h.phase, h.active] <;> rfl
   have hs : s1.zone .stack = s2.zone .stack := h.visibleZones _ rfl
   have hp : s1.poolOf p = s2.poolOf p := by simp [GameState.poolOf, h.pools]
@@ -1668,11 +1679,11 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
     unfold hasPermanentPlayCost permanentDestructionChoices
-    simp only [h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+    simp only [h.arenaContents_eq, hobj, hface, h.characteristics_eq, h.combat]
   have hmixed (card : CardDef) : hasMixedPlayCost s1 p id card = hasMixedPlayCost s2 p id card := by
     have hface : s1.objectFace? = s2.objectFace? := funext fun item => (h.cardDef_face item).2
     simp only [hasMixedPlayCost, permanentDestructionChoices, hasMatchingCardInHand,
-      h.arenaContents_eq, hh, hface, GameState.obj?, h.objects, h.characteristics_eq]
+      h.arenaContents_eq, hh, hface, GameState.obj?, h.objects, h.characteristics_eq, h.combat]
   have hpower : s1.prohibitsAttackActionPower p = s2.prohibitsAttackActionPower p := by
     funext base
     simp only [GameState.prohibitsAttackActionPower, h.phase, h.active, h.activeEffects]
@@ -1728,7 +1739,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     hnonAttackLimit, isPlayerMarked, h.markedPlayers, hasSelectedBanishPlayCost, h.faceUpGraveyardContents_eq, h.visibleZones (.player p .soul) rfl,
     h.characteristics_eq,
     h.arenaContents_eq,
-    GameState.lifeOf, h.heroLife, h.turnOrder,
+    GameState.lifeOf, h.heroLife, h.turnOrder, h.lifeLessThan_eq,
     GameState.pitchedMatchingThisTurn, h.pitchedCardFacesThisTurn, hdebt, h.bloodDebtCardsPlayedThisTurn,
     GameState.obj?, h.objects] <;> rfl
 
@@ -1804,7 +1815,7 @@ private theorem HiddenEquiv.controlledPermanentCount_eq {p : PlayerId} {s1 s2 : 
   have hobj (id : ObjId) : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
   simp only [controlledPermanentCount, h.playerCount, hzone, hobj, h.characteristics_eq]
 
-set_option maxHeartbeats 2400000 in
+set_option maxHeartbeats 4800000 in
 private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : availableActivations s1 p = availableActivations s2 p := by
   have hz := h.arenaZones_eq
@@ -1841,7 +1852,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       permanentDestructionChoices s1 player filter = permanentDestructionChoices s2 player filter := by
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
-    simp only [permanentDestructionChoices, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+    simp only [permanentDestructionChoices, h.arenaContents_eq, hobj, hface, h.characteristics_eq, h.combat]
   have hbanishPermanents (source : ObjId) (filter : CardFilter) (counter : CounterKind) :
       activationBanishPermanentChoices s1 p source filter counter =
         activationBanishPermanentChoices s2 p source filter counter := by
@@ -1855,6 +1866,9 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   have htappedChoices (filter : CardFilter) (tapped : Bool) :
       activationPermanentTapChoices s1 p filter tapped = activationPermanentTapChoices s2 p filter tapped := by
     simp only [activationPermanentTapChoices, hdestruction, htaps]
+  have hmixed (filter : CardFilter) : mixedActivationMaterials s1 p filter = mixedActivationMaterials s2 p filter := by
+    have hface : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
+    simp only [mixedActivationMaterials, hh, hface, hdestruction]
   have hchain := h.visibleZones .combatChain rfl
   have hstack := h.visibleZones .stack rfl
   have hobjects : s1.obj? = s2.obj? := funext fun id => by simp [GameState.obj?, h.objects]
@@ -1874,6 +1888,9 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   have hcardTarget (filter : CardFilter) : matchingActiveAttackingCard? s1 filter =
       matchingActiveAttackingCard? s2 filter := by
     simp only [matchingActiveAttackingCard?, h.combat, hchain, hobjects, hfaces, h.characteristics_eq]
+  have hcardTargetingHero (filter : CardFilter) :
+      attackCardsTargetingHero s1 p filter = attackCardsTargetingHero s2 p filter := by
+    simp only [attackCardsTargetingHero, h.combat, hchain, hobjects, hfaces, h.characteristics_eq]
   have hcounterChoices (filter : CardFilter) (kind : CounterKind) (amount : Nat) (attacking : Bool) :
       activationCounterChoices s1 p filter kind amount attacking =
         activationCounterChoices s2 p filter kind amount attacking := by
@@ -1907,7 +1924,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       funext (h.matchesAttackOnChainOrQueue_eq id)
     simp only [matchesActivationTarget, GameState.isEquippedFaceDownEquipment,
       h.equippedCardIds_eq, hheroName, hrepeated, hfrozenAlly, hattackMatches,
-      unresolvedActiveLink?, hchain, h.combat, h.matchingActiveAttack_eq, hcardTarget,
+      unresolvedActiveLink?, hchain, h.combat, h.matchingActiveAttack_eq, hcardTarget, hcardTargetingHero,
       htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id,
       h.controlsDagger_eq, hdestruction, h.destructionCandidates_eq, h.livingTargetChoices_eq,
       hheroTarget, hbanishedTarget, hgraveTarget, htargetDefender,
@@ -1993,8 +2010,10 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       | opponentDrewCards _ =>
         simp only [activationConditionMet, evalCondition, GameState.lifeOf, h.turnOrder,
           h.drewCardThisTurn, h.heroLife] <;> rfl
-      | compareLifeToOtherHeroes _ =>
-        simp only [activationConditionMet, evalCondition, GameState.lifeOf, h.playerCount, h.heroLife] <;> rfl
+      | compareLifeToOtherHeroes ordering =>
+        cases ordering <;> simp only [activationConditionMet, evalCondition, GameState.matchesLifeOrdering,
+          GameState.lifeLessThan, GameState.lifeOf, GameState.equalLifeCountsAsHigher, h.playerCount,
+          h.heroLife, h.arenaContents_eq, hobjects, h.copiableObjectFace_eq, h.activeEffects] <;> rfl
       | crowdResponseThisTurn _ =>
         simp only [activationConditionMet, evalCondition, h.crowdResponsesThisTurn] <;> rfl
       | allyEnteredGraveyardThisTurn =>
@@ -2040,7 +2059,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   have habilities (id : ObjId) : printedAndGrantedActivations s1 id = printedAndGrantedActivations s2 id := by
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
-    simp only [printedAndGrantedActivations, h.arenaContents_eq, hobj, hface, h.characteristics_eq, h.activeEffects]
+    simp only [printedAndGrantedActivations, h.arenaContents_eq, hobj, hface,
+      h.printedObjectFace_eq, h.characteristics_eq, h.activeEffects]
   have hoptions (id : ObjId) : activationOptions s1 id = activationOptions s2 id := by
     simp only [activationOptions, habilities, h.characteristics_eq, h.activeEffects]
   have hsubcards (source : ObjId) :
@@ -2102,14 +2122,14 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have hreserved (cost : AssetCost) (filter : CardFilter) :
         canPitchForActivationHandCost s1 p cost filter = canPitchForActivationHandCost s2 p cost filter := by
       simp only [canPitchForActivationHandCost, hh, hmatched, hcanPitch]
-    simp only [hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hdiscount, hturn, hbottomArsenal, hsurcharge,
+    simp only [hmixed, hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hdiscount, hturn, hbottomArsenal, hsurcharge,
       h.controlledChainLinkCount_eq, controlledPermanentsMatching, h.destructionCandidates_eq, h.characteristics_eq,
       hdestruction, hgraveTarget, hreserved, hmatched, h.prohibitsAttacksAtPower_eq p,
       h.prohibitsActionCategory_eq p, h.hasPermittedAttackRecipient_eq, h.attackRecipientChoices_eq,
       h.combatResponseRestricted, h.opposingInstantsProhibited_eq, canActivateDefenseReaction, h.combat, hdiscardCount,
       h.visibleZones (.player p .soul) rfl,
       hhero, htaps, htappedChoices, hcounterChoices, hattackOwner, hcures, htokens, hcrank, h.cards, hsubcards, hprepared,
-      hheld, hcolorGroups, hbanishPermanents,
+      hheld, hcolorGroups, hbanishPermanents, hfaces,
       cardPlayOrActivationDiscount, nextActivationDiscount, activationSourceDiscount,
       GameState.equipmentActivationsDisabled, GameState.hasObjectRestriction, h.activeEffects] <;> rfl
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
@@ -2117,7 +2137,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   unfold availableActivations
   simp only [hz, hsources, hoptions, hplan, htargets, ha, hgrave, hgraveFilter, hh, hheroTargets,
     hbanished, hchain, h.combat, h.attacksAboveBasePower, funext hcanFlick, hsubcards, htappedChoices,
-    hcounterChoices, hbanishPermanents]
+    hcounterChoices, hbanishPermanents, hcardTargetingHero, hmixed]
 
 /-- Candidate defenders depend only on the defender’s visible zones and permissions. -/
 private theorem HiddenEquiv.defendCandidateIds_eq {p : PlayerId} {s1 s2 : GameState}
@@ -2508,7 +2528,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       heroAbilityActivatedThisTurn := rfl, extraBowActivationsUsed := rfl,
       activeEffects := rfl,
       boostsThisTurn := rfl, boostCardsPlayedThisTurn := rfl, crankedThisTurn := rfl, crankEventsThisTurn := rfl, boostsOnChain := rfl,
-      boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
+      boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl, usurpersThisTurn := rfl,
       illusionistAttackDestroyedByPhantasmThisTurn := rfl,
       tookActionThisTurn := rfl,
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, firstAttacksTargetingThisTurn := rfl, heroAttacksThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
@@ -2649,7 +2669,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       heroAbilityActivatedThisTurn := rfl, extraBowActivationsUsed := rfl,
       activeEffects := rfl,
       boostsThisTurn := rfl, boostCardsPlayedThisTurn := rfl, crankedThisTurn := rfl, crankEventsThisTurn := rfl, boostsOnChain := rfl,
-      boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
+      boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl, usurpersThisTurn := rfl,
       illusionistAttackDestroyedByPhantasmThisTurn := rfl,
       tookActionThisTurn := rfl,
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, firstAttacksTargetingThisTurn := rfl, heroAttacksThisTurn := rfl, pitchedCardFacesThisTurn := rfl,

@@ -93,6 +93,10 @@ inductive ReplacementAction where
   | boundedPrevent (maximum : Nat)
   /-- Remove up to the incoming damage amount of one kind of counter from the source. -/
   | counterPrevent (kind : CounterKind) (available : Nat)
+  /-- Remove one counter from this exact permanent to prevent one point of arcane damage. -/
+  | controlledCounterPrevent (card : ObjId) (kind : CounterKind) (available : Nat) (abilityIndex : Nat)
+  /-- Banish a soul card for one prevention and mark the equipment to be destroyed. -/
+  | soulCardPrevent (card : ObjId) (abilityIndex : Nat)
   /-- Destroy one eligible permanent per point of incoming damage. -/
   | permanentPrevent (candidates : List ObjId)
   /-- Reduce the capacity of the next prevention effect applied to physical damage. -/
@@ -183,13 +187,15 @@ structure ReplacementState where
   arcanePreventions : List (ObjId × Nat) := []
   /-- Counters that paid for prevention, committed before damage is dealt. -/
   counterRemovals : List (ObjId × CounterKind × Nat) := []
+  /-- Printed payment abilities used on this event, independent of the cards chosen to pay. -/
+  paidPreventionAbilities : List (ObjId × Nat) := []
   /-- Sources destroyed as part of Ward / Spellvoid prevention (CR 8.3.11, 8.3.21). -/
   destroyedSources : List ObjId := []
   /-- Sources banished in exchange for prevention before the damage is dealt. -/
   banishedSources : List ObjId := []
   /-- Sources whose first-damage prevention has applied to this event. -/
   firstDamagePreventions : List ObjId := []
-  /-- Sources marked to be destroyed at end of chain/turn by Quell (CR 8.3.19). -/
+  /-- Equipment marked for destruction at the end phase after paying a prevention cost. -/
   quellMarked : List ObjId := []
   /-- Remaining resource points `{r}` available to pay Arcane Barrier / Quell costs. -/
   availResources : Nat := 0
@@ -269,6 +275,16 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
     e.controller == target && decide (0 < dmg ∧ dmg ≤ maximum)
   | .counterPrevent _ available, .damage target _ dmg _ =>
     e.controller == target && st.preventionSourceAvailable e.source && decide (0 < min available dmg)
+  | .controlledCounterPrevent card kind available index, .damage target .arcane dmg _ =>
+    let spent := (st.counterRemovals.filterMap fun (id, counter, count) =>
+      if id == card && counter == kind then some count else none).sum
+    e.controller == target && st.preventionSourceAvailable e.source &&
+      st.preventionSourceAvailable card && !st.paidPreventionAbilities.contains (e.source, index) &&
+      decide (0 < dmg && spent < available)
+  | .soulCardPrevent card index, .damage target _ dmg _ =>
+    e.controller == target && st.preventionSourceAvailable e.source &&
+      st.preventionSourceAvailable card && !st.paidPreventionAbilities.contains (e.source, index) &&
+      decide (0 < dmg)
   | .permanentPrevent candidates, .damage target _ dmg _ =>
     e.controller == target && st.preventionSourceAvailable e.source &&
       decide (0 < dmg) && !(st.availablePreventionPermanents candidates).isEmpty
@@ -378,6 +394,19 @@ def performOneReplacement (st : ReplacementState) (e : ReplacementEffect) : Repl
     { adjusted with
       event := .damage target kind (remaining dmg maximum) tag
       counterRemovals := st.counterRemovals ++ [(e.source, counter, amount)] }
+  | .controlledCounterPrevent card counter _ index, .damage target kind dmg tag =>
+    let (adjusted, maximum) := stUsed.reducePrevention 1
+    { adjusted with
+      event := .damage target kind (remaining dmg maximum) tag
+      counterRemovals := st.counterRemovals ++ [(card, counter, 1)]
+      paidPreventionAbilities := (e.source, index) :: st.paidPreventionAbilities }
+  | .soulCardPrevent card index, .damage target kind dmg tag =>
+    let (adjusted, maximum) := stUsed.reducePrevention 1
+    { adjusted with
+      event := .damage target kind (remaining dmg maximum) tag
+      banishedSources := st.banishedSources ++ [card]
+      quellMarked := if st.quellMarked.contains e.source then st.quellMarked else e.source :: st.quellMarked
+      paidPreventionAbilities := (e.source, index) :: st.paidPreventionAbilities }
   | .permanentPrevent candidates, .damage target kind dmg tag =>
     let used := (st.availablePreventionPermanents candidates).take dmg
     let (adjusted, maximum) := stUsed.reducePrevention used.length

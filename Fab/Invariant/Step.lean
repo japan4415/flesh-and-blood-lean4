@@ -1938,8 +1938,9 @@ private theorem finishDamageBatch_preserves {s : GameState} {p : PlayerId}
 
 private theorem queueArenaDepartures_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) (before : GameState) (events : List Event) :
-    StepPreserves s (queueArenaDepartures before s events) :=
-  sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+    StepPreserves s (queueArenaDepartures before s events) := by
+  unfold queueArenaDepartures rememberDepartedAttackPower
+  exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
 
 private theorem queueFirstCombatDamageTriggers_preserves {s : GameState}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) (before : GameState)
