@@ -752,6 +752,14 @@ def pairedPublicTargetSpecs (targets : List TargetSpec) : Option (TargetSpec × 
     some (first, second)
   else none
 
+/-- One required living object followed by a required public card, as declared by two meld halves. -/
+def livingThenPublicTargetSpecs (targets : List TargetSpec) : Option (TargetSpec × TargetSpec) := do
+  let [first, second] := targets | none
+  let .livingCard _ := first.kind | none
+  if isPublicCardTarget second.kind && first.minCount == 1 && second.minCount == 1 &&
+      first.maxCount == some 1 && second.maxCount == some 1 then some (first, second)
+  else none
+
 /-- A required public object followed by a required hero target. -/
 def publicObjectThenHero (targets : List TargetSpec) : Bool :=
   match targets with
@@ -774,6 +782,10 @@ def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
     let earlier ← publicCardTargetChoices s p first
     let later ← publicCardTargetChoices s p second
     return earlier.filter fun id => later.any (fun other => !second.distinctFromEarlier || other != id)
+  if let some (first, second) := livingThenPublicTargetSpecs targets then
+    let later ← publicCardTargetChoices s p second
+    return (livingTargetChoices s p first).filter fun id =>
+      later.any (fun other => !second.distinctFromEarlier || other != id)
   let spec ← match targets with
     | [spec] => some spec
     | [spec, _] => if publicObjectThenHero targets then some spec else none
@@ -1876,12 +1888,18 @@ def playLivingTargetBinding (s : GameState) (info : LayerInfo) (spec : TargetSpe
   let target := info.playLivingTargets[index]?.filter (livingTargetChoices s info.controller spec).contains
   (target, target.bind fun id => s.turnOrder.find? (fun player => s.isHeroTarget player id))
 
-/-- A melded pair of living targets has no effect if neither declaration is still legal. -/
-def meldedLivingTargetsInvalid (s : GameState) (layer : ObjId) (info : LayerInfo) : Bool :=
+/-- A melded layer with two targets has no effect if neither declaration is still legal. -/
+def meldedTargetsInvalid (s : GameState) (layer : ObjId) (info : LayerInfo) : Bool :=
   (s.obj? layer).any (·.splitPlay == some .both) &&
-    ((s.cardDefOf? layer).bind (fun card => pairedLivingTargetSpecs (cardPlayTargets card info.modeIdx))).any
-      fun (right, left) => (playLivingTargetBinding s info right 0).1.isNone &&
-        (playLivingTargetBinding s info left 1).1.isNone
+    (s.cardDefOf? layer).any fun card =>
+      let targets := cardPlayTargets card info.modeIdx
+      if let some (right, left) := pairedLivingTargetSpecs targets then
+        (playLivingTargetBinding s info right 0).1.isNone &&
+          (playLivingTargetBinding s info left 1).1.isNone
+      else if let some (right, left) := livingThenPublicTargetSpecs targets then
+        (playLivingTargetBinding s info right 0).1.isNone &&
+          !(info.playObjectTarget.any ((publicCardTargetChoices s info.controller left).getD []).contains)
+      else false
 
 /-- Read the card-layer's resolution effect with its declared target bound. -/
 def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effect :=
@@ -1903,7 +1921,8 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
     else if let some (first, second) := pairedLivingTargetSpecs targets then
       (bindLivingCardTargets [playLivingTargetBinding s info first 0, playLivingTargetBinding s info second 1]
         effect).getD .nop
-    else if melded && !info.playLivingTargets.isEmpty then
+    else if melded && !info.playLivingTargets.isEmpty && targets.any (fun spec =>
+        match spec.kind with | .livingCard _ => true | _ => false) then
       match targets with
       | [spec] =>
         let (target, hero) := playLivingTargetBinding s info spec (if info.meldRightResolved then 1 else 0)
@@ -1989,7 +2008,7 @@ def resolvedLayerGoAgain (s : GameState) (layerId : ObjId) (info : LayerInfo) : 
   let watery := info.firstWateryGravePlay && grantFirstWateryGraveGoAgain s info.controller
   s.active == some info.controller && s.phase == .actionPhase &&
     (info.goAgain || acquired || watery) && layerCanGainGoAgain s layerId info.controller &&
-    !meldedLivingTargetsInvalid s layerId info
+    !meldedTargetsInvalid s layerId info
 
 /-- Collect all registered abilities that observe an actual Go Again resolution (CR 8.3.5). -/
 def goAgainResolutionTriggers (s : GameState) (p : PlayerId) : List (PendingTrigger × Bool) :=
@@ -7866,7 +7885,10 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let card := s.cardDefOf? layerId
       let targets := (card.map (cardPlayTargets · modeIdx)).getD []
       let publicPair := pairedPublicTargetSpecs targets
-      let spec := if publicPair.isSome && info.playObjectTarget.isSome then targets[1]? else targets.head?
+      let mixedPair := livingThenPublicTargetSpecs targets
+      let selectingMixedPublic := mixedPair.isSome && !info.playLivingTargets.isEmpty
+      let spec := if (publicPair.isSome && info.playObjectTarget.isSome) || selectingMixedPublic then
+          targets[1]? else targets.head?
       let event := match spec.map (·.kind) with
         | some .attackOnChainOrQueue => Event.targetedAttack layerId id
         | some (.cardDefendingAttack _) => Event.targetedDefendingCard layerId id
@@ -7890,12 +7912,17 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         else if let some (_, second) := pair.filter (fun _ => info.playLivingTargets.isEmpty) then
           let later := (livingTargetChoices s p second).filter (fun other => !second.distinctFromEarlier || other != id)
           .choosePlayObject p layerId fromArsenal modeIdx payment later
+        else if let some (_, second) := mixedPair.filter (fun _ => !selectingMixedPublic) then
+          let later := (publicCardTargetChoices s p second).getD [] |>.filter
+            (fun other => !second.distinctFromEarlier || other != id)
+          .choosePlayObject p layerId fromArsenal modeIdx payment later
         else if let some (_, second) := publicPair.filter (fun _ => info.playObjectTarget.isNone) then
           let later := (publicCardTargetChoices s p second).getD [] |>.filter
             (fun other => !second.distinctFromEarlier || other != id)
           .choosePlayObject p layerId fromArsenal modeIdx payment later
         else cardPaymentFrame s p layerId fromArsenal modeIdx payment
-      let selected := if pair.isSome then { info with playLivingTargets := info.playLivingTargets ++ [id] }
+      let selected := if pair.isSome || (mixedPair.isSome && !selectingMixedPublic) then
+          { info with playLivingTargets := info.playLivingTargets ++ [id] }
         else if publicPair.isSome && info.playObjectTarget.isSome then
           { info with secondPlayObjectTarget := some id }
         else { info with playObjectTarget := some id }
@@ -8782,7 +8809,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       else
         let info := s.layerMeta.getD topId.n
           { controller := s.active.getD ⟨0⟩ }
-        let invalidMeld := meldedLivingTargetsInvalid s topId info
+        let invalidMeld := meldedTargetsInvalid s topId info
         let activationTargetValid := info.activationTargetConditional ||
           info.activationTarget.all fun (spec, target) => match spec.kind with
             | .heroWithName name => info.heroTarget.any (fun p => s.turnOrder.contains p && heroNamed s p name)

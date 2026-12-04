@@ -781,6 +781,12 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .boostedOnChain => s.boostsOnChain.contains ctrl
   | .banishedSixPowerThisTurn => s.banishedSixPowerThisTurn.contains ctrl
   | .banishedSupertypeThisTurn supertype => s.banishedCardSupertypesThisTurn.contains (ctrl, supertype)
+  | .stackTargetResourceBelow limit =>
+    let baseCost := do
+      let target ← (s.layerMeta.get? src.n).bind (·.playObjectTarget)
+      if !(s.zone .stack).contains target then none else
+        (s.characteristics target).bind (·.baseCost.map AssetCost.resources)
+    baseCost.any fun cost => Int.ofNat cost < evalNumExpr s ctrl [] limit (some src)
   | .attacksReceivedThisTurn minimum => decide (minimum ≤ s.attackRecipientsThisTurn.count ctrl)
   | .itemDestroyedThisTurn => s.itemsDestroyedThisTurn.contains ctrl
   | .discardedSixPowerThisTurn => s.discardedSixPowerThisTurn.contains ctrl

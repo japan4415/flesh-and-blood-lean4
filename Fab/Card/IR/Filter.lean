@@ -816,6 +816,8 @@ inductive Condition where
   | banishedSixPowerThisTurn
   /-- The controller banished a card of the given supertype earlier in the current turn. -/
   | banishedSupertypeThisTurn (supertype : Supertype)
+  /-- The source's declared stack target has base resource cost strictly below this value. -/
+  | stackTargetResourceBelow (limit : NumExpr)
   /-- The controller discarded a card with at least six power this turn (CR 3.10). -/
   | discardedSixPowerThisTurn
   /-- The controller controlled an item when a rule actually destroyed it this turn. -/
