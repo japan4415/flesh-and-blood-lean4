@@ -115,6 +115,8 @@ inductive Event where
   | tokenCreated (creator recipient : PlayerId) (token : CardId)
   /-- A token became a sub-card of a newly created permanent (CR 8.5.36). -/
   | transformedToken (prior permanent : ObjId)
+  /-- An existing card transformed into the permanent under which it was put (CR 8.5.36). -/
+  | transformedCard (prior permanent : ObjId)
   /-- A Figment was awakened in place by this player. -/
   | awakened (player : PlayerId) (figment : ObjId)
   /-- A clash took place, with its winner if there was a unique greatest power (CR 8.5.45). -/

@@ -297,6 +297,8 @@ inductive Trigger where
   | onBoostBanishMatching (filter : CardFilter)
   /-- Observe a matching sub-card being put under the source. -/
   | onMatchingSubcardAttached (filter : CardFilter)
+  /-- This card transforms into or from an Evo with a different name. -/
+  | onTransformDifferentEvo
   /-- The source card becomes a new object in its owner's graveyard (CR 6.6). -/
   | onEnterGraveyard
   /-- This card entered the graveyard from a zone other than the combat chain. -/
@@ -1295,6 +1297,8 @@ inductive EquipmentOperation where
   | attachBoostBanishedCard (card : Option ObjId := none)
   /-- Draw a card if the source has at least this many matching sub-cards as the trigger resolves. -/
   | drawWithMatchingSubcards (filter : CardFilter) (minimum : Nat)
+  /-- Optionally put a matching graveyard card below the indicated number of deck cards. -/
+  | recoverCardAtDepth (filter : CardFilter) (preceding : Nat)
   /-- Remove all of the designated counters from up to one opposing object per matching equipped card. -/
   | clearCountersByEquippedCount (player : PlayerRef) (equipped targets : CardFilter) (kind : CounterKind)
   /-- Create Frostbite in exposed armor zones, under the control of their respective heroes. -/

@@ -3913,7 +3913,8 @@ def equipEvo (s : GameState) (player : PlayerId) (evo : ObjId) (slot : EquipSlot
         | some (equipped, newEvo) =>
           let installed := updateSingleObject equipped newEvo (fun card => { card with controller := player })
           some (rehostSubcards installed (evoSubcardIds installed base newBase) newEvo, newEvo,
-            [.moved base newBase baseOrigin subcards, .moved evo newEvo origin destination])
+            [.moved base newBase baseOrigin subcards, .moved evo newEvo origin destination,
+              .transformedCard base newEvo])
     else none
   | _, _, _ => none
 
@@ -6333,7 +6334,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | none => (s, [], [])
       | some (attached, events) =>
         let prevention := Effect.prim (.preventDamageOnce .controller (.const (2 * Int.ofNat selected.length)))
-        (attached, baseEvents ++ events, [.run ctrl id false env [prevention]])
+        let cardTransformations := selected.filterMap fun material =>
+          if (s.obj? material).any (·.kind.isCard) then some (Event.transformedCard material id) else none
+        (attached, baseEvents ++ events ++ cardTransformations, [.run ctrl id false env [prevention]])
   | .equipmentOperation (.useEvoBreakerMaterial reward none) =>
     let materials := (evoBreakerSubcards s src).map fun material =>
       Effect.prim (.equipmentOperation (.useEvoBreakerMaterial reward (some material)))
@@ -6357,6 +6360,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let next := if minimum ≤ matchingSubcardCount s src filter then
       [Frame.run ctrl src false env [.prim (.draw .controller (.const 1))]] else []
     (s, [], next)
+  | .equipmentOperation (.recoverCardAtDepth filter preceding) =>
+    let cards := (s.faceUpGraveyardContents ctrl).filter (matchesPublicCombatCard s filter ·)
+    let options := cards.map fun id => Effect.prim (.moveCard (.declared id) .deck (.index preceding) true)
+    (s, [], if options.isEmpty then [] else [.chooseModal ctrl src false env (.nop :: options)])
   | .equipmentOperation (.clearCountersByEquippedCount player equipped targets kind) =>
     let owner := evalPlayerRef s ctrl player
     let candidates := (equipmentItemOrWeaponChoices s).filter fun id =>
@@ -9427,6 +9434,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | increaseEvoDefense =>
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | drawWithMatchingSubcards _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | recoverCardAtDepth _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | attachBoostBanishedCard card =>
       cases card with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -10963,6 +10971,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       split <;> exact ⟨rfl, rfl, id⟩
     | increaseEvoDefense => exact ⟨rfl, rfl, id⟩
     | drawWithMatchingSubcards _ _ => exact ⟨rfl, rfl, id⟩
+    | recoverCardAtDepth _ _ => exact ⟨rfl, rfl, id⟩
     | attachBoostBanishedCard card =>
       cases card with
       | none => exact ⟨rfl, rfl, id⟩

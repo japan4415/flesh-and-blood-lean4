@@ -195,6 +195,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .equipmentOperation (.useEvoBreakerMaterial _ material) => material.isNone
   | .equipmentOperation (.attachBoostBanishedCard card) => card.isNone
   | .equipmentOperation (.drawWithMatchingSubcards _ _) => true
+  | .equipmentOperation (.recoverCardAtDepth _ _) => true
   | .equipmentOperation (.clearCountersByEquippedCount player _ _ _) => player.wfBool numSlots
   | .equipmentOperation (.createFrostbiteAt placement selected) =>
     selected.isNone && (match placement with | .eachOf player => player.wfBool numSlots | _ => true)

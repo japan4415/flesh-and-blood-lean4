@@ -1098,9 +1098,35 @@ def EVO_011 : CardDef :=
         body := .prim (.equipmentOperation (.drawWithMatchingSubcards driver 3)) } ]
     with status := .full }
 
+/-- Steel Soul gear transforms a Base and triggers when the other card is a differently named Evo. -/
+def evoSteelSoul (base : CardDef) (slot : EquipSlot) (reward : Effect) : CardDef :=
+  WTR.draftCard base [
+      .triggered .onTransformDifferentEvo false none none { body := reward } ]
+    (some { body := .prim (.equipEvo slot) })
+
+/-- Evo Steel Soul Memory increases the controller's hero's intellect this turn. -/
+def EVO_026_B : CardDef :=
+  { evoSteelSoul EVO_026_B_meta .head
+      (.grant (.hero .controller) (.addIntellect 1) .thisTurn) with status := .full }
+
+/-- Evo Steel Soul Processor gives two resources for each qualifying transformation. -/
+def EVO_027_B : CardDef :=
+  { evoSteelSoul EVO_027_B_meta .chest (.prim (.gainResource .controller (.const 2))) with status := .full }
+
+/-- Evo Steel Soul Controller optionally places a six-power attack fifth in the deck. -/
+def EVO_028_B : CardDef :=
+  let attack : CardFilter := { CardFilter.attackAction with minPower := some 6, maxPower := some 6 }
+  { evoSteelSoul EVO_028_B_meta .arms (.prim (.equipmentOperation (.recoverCardAtDepth attack 4)))
+    with status := .full }
+
+/-- Evo Steel Soul Tower gains an action point during its controller's action phase. -/
+def EVO_029_B : CardDef :=
+  { evoSteelSoul EVO_029_B_meta .legs (.prim (.gainAP .controller (.const 1))) with status := .full }
+
 /-- Behavior overrides for the generated EVO metadata. -/
 def overrides : List CardDef := [
   EVO_011,
+  EVO_026_B, EVO_027_B, EVO_028_B, EVO_029_B,
   EVO_030_R, EVO_031_R, EVO_032_R, EVO_033_R,
   EVO_245_R,
   EVO_140_Y, EVO_143_B, EVO_145_Y, EVO_146_R,
