@@ -285,8 +285,8 @@ private theorem StepPreserves.withPending {s s' : GameState}
 private theorem queueRuleEventTriggers_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) (events : List Event) (fromActionOrActivation : Bool := false)
     (before : Option GameState := none) (source : Option (PlayerId × ObjId) := none)
-    (drawFromActionCard : Bool := false) :
-    StepPreserves s (queueRuleEventTriggers s events fromActionOrActivation before source drawFromActionCard) := by
+    (drawFromActionCard : Bool := false) (destroyer : Option PlayerId := none) :
+    StepPreserves s (queueRuleEventTriggers s events fromActionOrActivation before source drawFromActionCard destroyer) := by
   unfold queueRuleEventTriggers
   exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
 
@@ -582,7 +582,7 @@ private theorem payActivationPermanents_preserves {s s' : GameState}
         have paid : StepPreserves s destroyed.1 :=
           ⟨wf, owner, GameState.RollbackOk.preserve hrb config rollback ids, ids, config⟩
         exact paid.trans
-          (queueRuleEventTriggers_preserves paid.wf paid.ownerOk paid.rollbackOk destroyed.2 (before := some s))
+          (queueRuleEventTriggers_preserves paid.wf paid.ownerOk paid.rollbackOk destroyed.2 (before := some s) (destroyer := some p))
   ·
     split at h
     · cases h
@@ -593,9 +593,9 @@ private theorem payActivationPermanents_preserves {s s' : GameState}
       have paid := destroySelectedCostPermanents_preserves hwf hok hrb hpay
       let cures := if payment.cureController.isSome then curedEvents s destroyed selected else []
       have queued : StepPreserves destroyed
-          (queueRuleEventTriggers destroyed (spent ++ cures) (before := some s)) :=
+          (queueRuleEventTriggers destroyed (spent ++ cures) (before := some s) (destroyer := some p)) :=
         queueRuleEventTriggers_preserves paid.wf paid.ownerOk paid.rollbackOk (spent ++ cures)
-          (before := some s)
+          (before := some s) (destroyer := some p)
       exact paid.trans queued
 
 set_option maxHeartbeats 1200000 in
@@ -793,7 +793,7 @@ private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
   have destroyedOk := first.trans (payActivationPermanents_preserves first.wf first.ownerOk first.rollbackOk hpay)
   have hc := destroyedOk.trans
     (payActivationPermanentBanishment_preserves destroyedOk.wf destroyedOk.ownerOk destroyedOk.rollbackOk hbanish)
-  let paid := recordPaidActivationUse s committed p payment
+  let paid := recordPaidActivationUse s committed p payment sourceEvents
   have hp : StepPreserves s paid :=
     hc.trans (sameBoard_preserves hc.wf hc.ownerOk hc.rollbackOk rfl rfl rfl rfl rfl)
   let uses := if payment.tracksTurnUsage then (payment.source, payment.index) :: paid.activatedThisTurn
@@ -1148,7 +1148,7 @@ private theorem selectedPermanentCost_preserves {s s' : GameState} {p : PlayerId
   have recorded : StepPreserves destroyed paid :=
     sameBoard_preserves gone.wf gone.ownerOk gone.rollbackOk rfl rfl rfl rfl rfl
   have queued := queueRuleEventTriggers_preserves recorded.wf recorded.ownerOk recorded.rollbackOk
-    events (before := some s)
+    events (before := some s) (destroyer := some p)
   exact gone.trans (recorded.trans (queued.trans
     (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId fromArsenal modeIdx rest)))
 
@@ -2048,7 +2048,7 @@ private theorem runEffectWithTriggers_preserves {s : GameState}
   have hClear := clearOrphanedSubcards_preserves hRun.wf hRun.ownerOk hRun.rollbackOk
   exact (hRun.trans hClear).trans (queueRuleEventTriggers_preserves hClear.wf hClear.ownerOk
     hClear.rollbackOk (ruleTriggerEventsForEffect s.phase events) (resolvingActionOrActivation s rest) (before := some s)
-    (source := some (ctrl, src)) (drawFromActionCard := actionDraw))
+    (source := some (ctrl, src)) (drawFromActionCard := actionDraw) (destroyer := todo.head?.bind (effectDestroyer ctrl)))
 
 set_option maxHeartbeats 55000000 in
 /-- One `microStep` preserves `WF`, `OwnerOk`, `RollbackOk`, `physIds`, and `config` (L2 + L4). -/

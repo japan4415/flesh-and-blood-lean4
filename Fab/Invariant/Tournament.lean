@@ -370,7 +370,7 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | some _ =>
         have h := destroySelectedCostPermanents_turn_result paid
         exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
-    | finishDestroyPermanentChoice player filter selected _ _ =>
+    | finishDestroyPermanentChoice player filter selected _ _ _ =>
       obtain ⟨ht, hm, hr⟩ := destroyManyObjs_ttr (chosenDestruction s player filter selected) s
       exact ⟨ht, hm, fun h => hr.symm.trans h⟩
     | destroyThen object _ =>
@@ -542,8 +542,9 @@ theorem timeLimitBounded_gspRun_pending {deadline : Nat} {s s1 : GameState}
 
 private theorem queueRuleEventTriggers_fields (s : GameState) (events : List Event)
     (fromActionOrActivation : Bool := false) (before : Option GameState := none)
-    (source : Option (PlayerId × ObjId) := none) (drawFromActionCard : Bool := false) :
-    let queued := queueRuleEventTriggers s events fromActionOrActivation before source drawFromActionCard
+    (source : Option (PlayerId × ObjId) := none) (drawFromActionCard : Bool := false)
+    (destroyer : Option PlayerId := none) :
+    let queued := queueRuleEventTriggers s events fromActionOrActivation before source drawFromActionCard destroyer
     queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result := by
   unfold queueRuleEventTriggers
   exact ⟨rfl, rfl, rfl⟩
@@ -822,7 +823,7 @@ private theorem payActivationPermanents_ttr {s s' : GameState} {p : PlayerId}
       · obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
         let destroyed := destroyManyObjs s [id]
         have paid := destroyManyObjs_ttr [id] s
-        have queued := queueRuleEventTriggers_fields destroyed.1 destroyed.2 (before := some s)
+        have queued := queueRuleEventTriggers_fields destroyed.1 destroyed.2 (before := some s) (destroyer := some p)
         exact ⟨queued.1.trans paid.1, queued.2.1.trans paid.2.1, queued.2.2.trans paid.2.2⟩
   ·
     split at h
@@ -833,7 +834,7 @@ private theorem payActivationPermanents_ttr {s s' : GameState} {p : PlayerId}
       obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
       have done := destroySelectedCostPermanents_ttr (s := s) (s' := destroyed) (events := spent) paid
       let recorded := spent ++ if payment.cureController.isSome then curedEvents s destroyed selected else []
-      have queued := queueRuleEventTriggers_fields destroyed recorded (before := some s)
+      have queued := queueRuleEventTriggers_fields destroyed recorded (before := some s) (destroyer := some p)
       exact ⟨queued.1.trans done.1, queued.2.1.trans done.2.1, queued.2.2.trans done.2.2⟩
 
 private theorem payActivationSingleHand_ttr {s s' : GameState} {p : PlayerId}
@@ -1005,7 +1006,7 @@ private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {laye
   obtain ⟨ht, htn, hr⟩ := payActivationSource_turn_tournament_result hsource
   obtain ⟨ht', htn', hr'⟩ := payActivationPermanents_ttr hpay
   obtain ⟨htBanish, htnBanish, hrBanish⟩ := payActivationPermanentBanishment_ttr hbanish
-  let paid := recordPaidActivationUse s committed p payment
+  let paid := recordPaidActivationUse s committed p payment sourceEvents
   let uses := if payment.tracksTurnUsage then (payment.source, payment.index) :: paid.activatedThisTurn
     else paid.activatedThisTurn
   let base := { paid with activatedThisTurn := uses }
@@ -1263,9 +1264,9 @@ private theorem selectedPermanentCost_ttr {s s' : GameState} {p : PlayerId}
     additionalCostPaid := prior.additionalCostPaid || alternative.isNone
     permanentsDestroyedForPlay := destroyedPlayCostFaces s selected events }
   let paid := { destroyed with layerMeta := destroyed.layerMeta.insert layerId.n paidInfo }
-  let queued := queueRuleEventTriggers paid events (before := some s)
+  let queued := queueRuleEventTriggers paid events (before := some s) (destroyer := some p)
   have finished := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest
-  have eventFields := queueRuleEventTriggers_fields paid events (before := some s)
+  have eventFields := queueRuleEventTriggers_fields paid events (before := some s) (destroyer := some p)
   have fields := destroySelectedCostPermanents_ttr (s' := destroyed) hpay
   exact ⟨finished.1.trans (eventFields.1.trans fields.1),
     finished.2.1.trans (eventFields.2.1.trans fields.2.1),
@@ -1417,10 +1418,11 @@ private theorem runEffectWithTriggers_preserves_timeLimit {deadline : Nat} {s : 
   let triggerEvents := ruleTriggerEventsForEffect s.phase events
   let queued := queueRuleEventTriggers cleared.1 triggerEvents (resolvingActionOrActivation s rest)
     (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw)
+    (destroyer := todo.head?.bind (effectDestroyer ctrl))
   have hi := runResolvedEffectStep_ttr s ctrl src fromArsenal env todo rest
   have hc := moveManyObjs_ttr (.player ⟨0⟩ .graveyard) .top false (orphanedSubcards ran.1) ran.1
   have hq := queueRuleEventTriggers_fields cleared.1 triggerEvents (resolvingActionOrActivation s rest)
-    (some s) (some (ctrl, src)) actionDraw
+    (some s) (some (ctrl, src)) actionDraw (todo.head?.bind (effectDestroyer ctrl))
   exact timeLimitBounded_of_eq (s' := queued) hb
     (hq.1.trans (hc.1.trans hi.1)) (hq.2.1.trans (hc.2.1.trans hi.2.1))
     (fun hr => hi.2.2 (hc.2.2.symm.trans (hq.2.2.symm.trans hr)))
