@@ -1390,6 +1390,14 @@ def ContinuousEffect.nextActivationDiscount (effect : ContinuousEffect) (p : Pla
 def nextActivationDiscount (s : GameState) (p : PlayerId) : Nat :=
   s.activeEffects.foldl (fun total effect => total + effect.nextActivationDiscount p) 0
 
+/-- Sum resource discounts for this exact source's activated abilities. -/
+def activationSourceDiscount (s : GameState) (p : PlayerId) (source : ObjId) : Nat :=
+  s.activeEffects.foldl (fun total effect =>
+    match effect.target, effect.op with
+    | .obj id, .discountActivationFromSource amount =>
+      if effect.controller == p && id == source && !effect.waitsForNextTurn then total + amount else total
+    | _, _ => total) 0
+
 /-- Apply prepared attack activation discounts for a weapon or ally (CR 5.2.2b). -/
 def preparedAttackActivationResources (s : GameState) (p : PlayerId) (source : ObjId)
     (face : Option CardFace) (base : Int) : Nat :=
@@ -3785,8 +3793,13 @@ def sourceDamageTriggers (s : GameState) (hero : Option PlayerId) (amount : Nat)
             some (Ability.triggered (.onDealDamage 1 true) false none none {
               body := .prim (.destroyFrozenArsenal (.seated recipient)) })
           else none
+    let ongoing := s.activeEffects.filterMap fun effect =>
+      match effect.target, effect.op with
+      | .obj id, .grantAttackAbility ability =>
+        if id == source && !effect.waitsForNextTurn then some ability else none
+      | _, _ => none
     let abilities := ((s.objectFace? source).map (·.abilities)).getD [] ++
-      ((link.map (·.grantedAbilities)).getD []) ++ frozenArsenalTriggers
+      ((link.map (·.grantedAbilities)).getD []) ++ frozenArsenalTriggers ++ ongoing
     (matchingCardTriggers s source chars.controller false abilities (damageRecipient := hero)
       fun trigger condition =>
         (match trigger with
@@ -6920,7 +6933,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
   let discount := cardPlayOrActivationDiscount s p
     (((s.characteristics source).map (·.supertypes)).getD [])
   let cost := { cost with resources := cost.resources - firstHeroActivationDiscount s p source -
-    discount - announcedDiscount - nextActivationDiscount s p }
+    discount - announcedDiscount - nextActivationDiscount s p - activationSourceDiscount s p source }
   let pool := s.poolOf p
   let reserved := if fromHand then some source else none
   let canPitch := if handDestination.isSome then canPitchForActivationHandCost s p cost handFilter

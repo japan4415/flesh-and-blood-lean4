@@ -698,6 +698,14 @@ def OMN_248 : CardDef :=
         body := .grant (.nextCardPlayed { subtypes := [.aura] }) (.playedCardEntryCounter holoCounter) .thisTurn }]
     with status := .full }
 
+/-- Starfield Carapace prepares one Aphrodias to fire for less and create Lightning Flow on damage. -/
+def OMN_249 : CardDef :=
+  let aphrodias : CardFilter := { nameIn := ["Aphrodias"], types := [.weapon] }
+  { WTR.draftCard OMN_249_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] none false {
+      body := .prim (.equipmentOperation (.preparePermanentDamageAbility aphrodias 1 OMN_203.id)) } ]
+    with status := .full }
+
 /-- Aphrodias can fire after an Aura enters with a holo counter under its controller. -/
 def OMN_003 : CardDef :=
   { WTR.draftCard OMN_003_meta [
@@ -1256,7 +1264,7 @@ def omnCards : List CardDef :=
   OMN_148_R,
     OMN_068_R, OMN_069_Y, OMN_070_B,
     OMN_096, OMN_213_B,
-    OMN_000_B, OMN_034_Y, OMN_038_B, OMN_039, OMN_040_B, OMN_047, OMN_048, OMN_248,
+    OMN_000_B, OMN_034_Y, OMN_038_B, OMN_039, OMN_040_B, OMN_047, OMN_048, OMN_248, OMN_249,
     OMN_115_R, OMN_116_Y, OMN_117_B, OMN_140, OMN_199_B,
   OMN_147_Y,
     OMN_137_R, OMN_138_Y, OMN_139_B, OMN_196_R, OMN_197_Y, OMN_198_B,
