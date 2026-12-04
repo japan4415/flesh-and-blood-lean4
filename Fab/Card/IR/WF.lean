@@ -662,6 +662,8 @@ def EffectDef.wfBool (ed : EffectDef) (inheritedHasX : Bool := false) : Bool :=
   ed.body.wfBool numSlots [] hasX &&
   ed.invalidActivationTargetEffect.all (·.wfBool 0 [] hasX) &&
   ed.onPayX.all (fun (_, body) => hasX && body.wfBool 0 [] true) &&
+  ed.triggerModeCount.all (fun count => !ed.modes.isEmpty && ed.targets.isEmpty &&
+    ed.modes.all (·.targets.isEmpty) && count.wfBool 0 [] false) &&
   ed.modes.all (fun m => m.wfBool hasX)
 
 /-- Static well-formedness check for an ability that may read X from its played source. -/

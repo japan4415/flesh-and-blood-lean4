@@ -2458,18 +2458,12 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
       simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact ⟨rfl, rfl, rfl⟩
     · cases h
   · -- chooseTriggerOrder
-    split at h
-    · split at h
-      · cases h
-      · dsimp only at h
-        split at h
-        · split at h
-          · cases h
-            exact ⟨rfl, rfl, rfl⟩
-          · exact stackPendingTrigger_turn_tournament_result h
-        · cases h
-          exact ⟨rfl, rfl, rfl⟩
-    · cases h
+    dsimp only at h
+    repeat' first
+      | exact stackPendingTrigger_turn_tournament_result h
+      | (cases h; exact ⟨rfl, rfl, rfl⟩)
+      | contradiction
+      | split at h
   · -- chooseTriggerMode
     split at h
     · obtain ⟨_, _, hstack⟩ := Option.bind_eq_some_iff.mp h
