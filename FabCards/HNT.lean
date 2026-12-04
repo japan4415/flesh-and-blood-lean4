@@ -254,6 +254,13 @@ def HNT_234_B : CardDef :=
 def draconicLinkDiscount (card : CardDef) (body : Option EffectDef := none) : CardDef :=
   WTR.draftCard card [.static_ none .self_ (.modifyPlayCostPerChainLink (.talent .draconic) (-1))] body
 
+/-- Blood Runs Deep flicks all currently controlled Daggers before destroying them. -/
+def HNT_057_R : CardDef :=
+  { WTR.draftCard HNT_057_R_meta [
+    .static_ none .self_ (.modifyPlayCostPerChainLink (.talent .draconic) (-1)),
+    .triggered .onAttackHero false none none {
+      body := .prim (.heroGroup (.controlledDaggersHitHero .defendingHero)) } ] with status := .full }
+
 /-- A preceding Draconic attack supplies this attack's conditional modifier. -/
 def growAfterDraconicAttack (card : CardDef) (modifier : ContinuousMod) : CardDef :=
   WTR.draftCard card [.static_ (some (.precedingAttackHasSupertype (.talent .draconic))) .self_ modifier]
@@ -1403,6 +1410,7 @@ def HNT_254_R : CardDef :=
 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  HNT_057_R,
   HNT_030_R, HNT_031_R,
   HNT_056,
   HNT_000_B, HNT_054, HNT_055, HNT_143, HNT_144, HNT_145, HNT_146, HNT_147, HNT_148,

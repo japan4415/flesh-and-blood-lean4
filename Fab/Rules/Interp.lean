@@ -5005,6 +5005,11 @@ private theorem flickDagger_ttr (s : GameState) (controller : PlayerId) (dagger 
         · exact applyDamageWithPrevention_ttr s victim .physical 1
             (some (controller, id)) (daggerFlick := some outcome)
 
+/-- Deal every Dagger's damage in order, keeping them in the arena until afterward. -/
+def orderedDaggerFlickEffects (recipient : PlayerId) (daggers : List ObjId) : List Effect :=
+  (daggers.map fun dagger => .prim (.flickDagger (.declared dagger) (.seated recipient) false .keep)) ++
+    daggers.map fun dagger => .prim (.destroy (.declared dagger))
+
 /-- Find the one living hero strictly above or below every other living hero. -/
 def uniqueLifeExtreme? (s : GameState) (highest : Bool) : Option PlayerId :=
   let living := (allPlayers s.playerCount).filter (fun player => s.lifeOf player > 0)
@@ -7078,6 +7083,19 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .heroGroup (.defeatHero player) =>
     let defeated := s.setLife (evalPlayerRef s ctrl player) 0
     (checkHeroDefeat defeated, [], [])
+  | .heroGroup (.controlledDaggersHitHero target) =>
+    let recipient := evalPlayerRef s ctrl target
+    let daggers := ((activationArenaZones s).flatMap s.zone).filter (fun id => controlsDagger s ctrl id false)
+    let frames : List Frame := match daggers with
+      | [] => []
+      | [_] => [.run ctrl src false env (orderedDaggerFlickEffects recipient daggers)]
+      | _ =>
+        let choice : DeckSearchChoice := {
+          destination := .player ctrl .weapon, reveal := false, mayFail := false,
+          shuffleAfter := false, searchesDeck := false, exactSelectionCount := some daggers.length,
+          flickDaggerOrder := some (src, recipient) }
+        [.chooseShuffleCards ctrl daggers.length daggers [] false (some choice)]
+    (s, [], frames)
   | .heroGroup (.draw includeController) =>
     (s, [], (heroEffectOrder s ctrl includeController).map fun player => effectDrawFrame ctrl src player 1)
   | .heroGroup .chooseActionCategoryNextTurn =>

@@ -487,6 +487,8 @@ structure DeckSearchChoice where
   sourceShield : Option (ObjId × PlayerId × Nat × Bool) := none
   /-- Complete a public reveal after the specified number of hand cards is chosen. -/
   revealHandChoice : Option HandRevealSelection := none
+  /-- Damage source instruction and recipient for the chosen Dagger order. -/
+  flickDaggerOrder : Option (ObjId × PlayerId) := none
   /-- Recipient of a selection's draw when it differs from the chooser. -/
   drawRecipient : Option PlayerId := none
   /-- Source and conditional rewards for a chosen hand card actually moved into soul. -/
@@ -561,7 +563,7 @@ deriving DecidableEq, Repr
 
 /-- These selections leave the chosen objects in their current zones. -/
 def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
-  choice.cycleArsenal.isSome || choice.declareHeave || choice.revealHandChoice.isSome || choice.sourceShield.isSome ||
+  choice.cycleArsenal.isSome || choice.declareHeave || choice.revealHandChoice.isSome || choice.sourceShield.isSome || choice.flickDaggerOrder.isSome ||
   choice.inspectSelected || choice.banishNameChoice.isSome || choice.discardSelection.isSome || choice.banishedAttackPower.isSome || choice.putOnTopAfterShuffle ||
     choice.reorderTop || choice.counterDistribution.isSome || choice.declarePlayTargets.isSome ||
     choice.heldCardBatch.isSome || choice.pitchDeckPrefix.isSome || choice.graveyardPitch.isSome ||

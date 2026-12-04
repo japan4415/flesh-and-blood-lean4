@@ -3474,6 +3474,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .prim (.banishNamedDeckTop (.seated p) token name)
   | .prim (.draw .defendingHero count) => .prim (.draw (.seated p) count)
   | .prim (.heroGroup (.defeatHero .defendingHero)) => .prim (.heroGroup (.defeatHero (.seated p)))
+  | .prim (.heroGroup (.controlledDaggersHitHero .defendingHero)) =>
+    .prim (.heroGroup (.controlledDaggersHitHero (.seated p)))
   | .prim (.flickDagger dagger .defendingHero offLink outcome) =>
     .prim (.flickDagger dagger (.seated p) offLink outcome)
   | .prim (.markHero .defendingHero) => .prim (.markHero (.seated p))
@@ -7520,6 +7522,8 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     if !moved then [] else
       instruction.tokenOnSelection.toList.map fun (creator, source, recipient, card) =>
         Frame.run creator source false [] [.prim (.createToken (.seated recipient) card 1)]
+  let daggerFlicks := (search.bind (·.flickDaggerOrder)).toList.map fun (source, target) =>
+    Frame.run p source false [] (orderedDaggerFlickEffects target selected.reverse)
   let revealHand := (search.bind (·.revealHandChoice)).toList.map fun choice =>
     Frame.run choice.controller choice.source false [] [
       .prim (.finishHandReveal choice.owner selected.reverse choice.followUp) ]
@@ -7798,7 +7802,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     chargedThisTurn := List.replicate charged.length p ++ entered.chargedThisTurn
     pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ inspectedOrder ++ bottomSelection ++ draw ++ arsenalReward ++ token ++ soulReward ++
       afterBanish ++ randomArsenal ++ decomposition ++ pairDamage ++ recoveryReward ++ crankEntry ++
-      view ++ searchNames ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ pitch ++
+      view ++ searchNames ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ daggerFlicks ++ sourceShield ++ pitch ++
       graveyardPitch ++ graveyardPower ++ delayedArsenal ++ nextHeldChoice ++ rest
     activeEffects := defenseEffects ++ permissions ++ bonuses ++ banishedAttackEffects ++ inspectedDefense
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length + inspectedDefense.length }
