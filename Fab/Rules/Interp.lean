@@ -124,6 +124,12 @@ def controlledPermanentsMatching (s : GameState) (ctrl : PlayerId) (filter : Car
   (destructionCandidates s filter).filter fun id =>
     (s.characteristics id).any (·.controller == ctrl)
 
+/-- Mechanologist item permanents controlled by the effect's controller with printed cost 0 or 1. -/
+def resetItemCandidates (s : GameState) (controller : PlayerId) : List ObjId :=
+  (controlledPermanentsMatching s controller { supertypes := [.class_ .mechanologist], subtypes := [.item] })
+    |>.eraseDups |>.filter fun id =>
+      (s.characteristics id).any (fun chars => chars.baseCost.any (fun cost => cost.resources ≤ 1))
+
 /-- The link of the attack declared when this reaction was played. -/
 def declaredAttackLink? (s : GameState) (source : Option ObjId) : Option ChainLink := do
   let id ← source
@@ -7101,6 +7107,38 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s, [], frames)
   | .concealPublicCards (.choose choice selected) =>
     (s, [], [publicConcealFrame s ctrl src env choice selected])
+  | .banishedCardEffect (.resetItems (.select selected)) =>
+    let candidates := resetItemCandidates s ctrl |>.filter (!selected.contains ·)
+    let maximum := s.declaredCardX src
+    let finish := Effect.prim (.banishedCardEffect (.resetItems (.banish selected)))
+    let choices := candidates.map fun id =>
+      Effect.prim (.banishedCardEffect (.resetItems (.select (selected ++ [id]))))
+    let next := if maximum ≤ selected.length then [Frame.run ctrl src false env [finish]]
+      else match choices with
+        | [] => [Frame.run ctrl src false env [finish]]
+        | [only] => [Frame.run ctrl src false env [only]]
+        | _ => [.chooseModal ctrl src false env choices]
+    (s, [], next)
+  | .banishedCardEffect (.resetItems (.banish selected)) =>
+    let (banished, events) := banishManyObjs s ctrl false selected
+    let cards := events.filterMap fun
+      | .banished _ id false _ => if (banished.obj? id).any (·.kind.isCard) then some id else none
+      | _ => none
+    let next := if cards.isEmpty then [] else
+      [Frame.run ctrl src false env [.prim (.banishedCardEffect (.resetItems (.returnCards cards)))]]
+    (banished, events, next)
+  | .banishedCardEffect (.resetItems (.returnCards remaining)) =>
+    let choices := remaining.filterMap fun id => do
+      let card ← s.obj? id
+      if s.locate id != some (.player card.owner .banished) || !card.kind.isCard then none else
+      some (Effect.seqL [
+        .prim (.putCrankPermanent id card.owner none),
+        .prim (.banishedCardEffect (.resetItems (.returnCards (remaining.erase id)))) ])
+    let next := match choices with
+      | [] => []
+      | [only] => [.run ctrl src false env [only]]
+      | _ => [.chooseModal ctrl src false env choices]
+    (s, [], next)
   | .banishedCardEffect .randomDefenderFromEachLink =>
     let links := ((s.combat.map (·.links)).getD []).reverse
     let effects := links.map fun link => Effect.prim (.banishedCardEffect (.randomDefenderFromLink link.linkId))
@@ -9736,6 +9774,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       exact banishManyObjs_inv ctrl false ((s.zone (.player (evalPlayerRef s ctrl pref) .deck)).take 1) hwf hok
     | revealAttackForPowerLoss _ =>
       exact banishManyObjs_inv ctrl false (banishedPlayFromDeckCards s ctrl .attackAction .revealThroughMatch) hwf hok
+    | resetItems stage =>
+      cases stage with
+      | select _ | returnCards _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | banish selected => exact banishManyObjs_inv ctrl false selected hwf hok
     | randomDefenderFromEachLink =>
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | randomDefenderFromLink link selected =>
@@ -11052,6 +11094,12 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banishedCardEffect instruction =>
     cases instruction with
+    | resetItems stage =>
+      cases stage with
+      | select _ | returnCards _ => exact ⟨rfl, rfl, id⟩
+      | banish selected =>
+        let h := banishManyObjs_ttr ctrl false selected s
+        exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
     | randomDefenderFromEachLink => exact ⟨rfl, rfl, id⟩
     | randomDefenderFromLink link selected =>
       have h := banishManyObjs_ttr ctrl false
