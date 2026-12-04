@@ -746,6 +746,10 @@ inductive PrivateCardMove where
   | chooseBanishNameFromHand (owner : PlayerRef) (count : Nat)
   /-- Search hand, deck, and graveyard for the chosen names, then shuffle that deck. -/
   | searchForChosenBanishNames (owner : PlayerId) (count : Nat) (names : List String)
+  /-- Optionally banish a filter-matching graveyard group face down, then load one at random. -/
+  | banishForRandomArsenal (filter : CardFilter) (count : Nat)
+  /-- Move the random card among this effect's actual face-down banishments into arsenal. -/
+  | arsenalRandomBanishment (cards : List ObjId)
 deriving DecidableEq, Repr
 
 /-- Which Disease cards a Cure effect can destroy. -/
