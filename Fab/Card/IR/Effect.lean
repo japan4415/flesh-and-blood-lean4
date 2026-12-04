@@ -2565,6 +2565,10 @@ inductive ContinuousMod where
   | attackAnyOpposingHeroOrAlly
   /-- Allow the hero's controller to play matching cards from their own banished zone. -/
   | playMatchingFromBanished (filter : CardFilter)
+  /-- Privately view the current top card of the hero's own deck. -/
+  | lookAtOwnDeckTop
+  /-- Once per turn, play a matching top card of the deck as an instant with a resource surcharge. -/
+  | playDeckTopAsInstant (filter : CardFilter) (resourceSurcharge : Nat)
   /-- Modify this card's play cost per face-up permanent of the given card ID that its player controls. -/
   | modifyPlayCostPerPermanent (card : CardId) (delta : Int)
   /-- Adjust the resource cost per matching controlled permanent (CR 5.1.7). -/

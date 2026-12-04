@@ -506,10 +506,50 @@ def wateryGravePlayCandidates (s : GameState) (p : PlayerId) : List ObjId :=
     (s.faceUpGraveyardContents p).filter (fun id => faceUpObjectHasKeyword s .wateryGrave id)
   else []
 
+/-- A hero with functional public abilities, for its controller's play permissions. -/
+def playPermissionHero? (s : GameState) (p : PlayerId) : Option ObjId :=
+  (s.heroTargetObject? p).filter fun hero =>
+    (s.obj? hero).any (!·.faceDown) &&
+      (s.characteristics hero).any (fun live => live.controller == p && !live.abilitiesLost)
+
+/-- The visible deck top, withholding a changed card until a play or resolving layer is complete. -/
+def visibleDeckTopId? (s : GameState) (p : PlayerId) : Option ObjId :=
+  let canLook := ((playPermissionHero? s p).bind s.objectFace?).any fun hero =>
+    hero.abilities.any fun
+    | .static_ none .self_ .lookAtOwnDeckTop => true
+    | _ => false
+  let deck := Zone.player p .deck
+  let resolving := s.pending.findSome? fun
+    | .finishResolve layer => s.layerMeta.get? layer.n
+    | _ => none
+  ((s.zone deck).head?).filter fun top =>
+    s.phase != .setup && canLook &&
+      (s.playRollback.all fun before => (before.zones.getD deck.key []).head? == some top) &&
+      (resolving.all fun info => info.deckTopsAtResolution.lookup p == some top)
+
+/-- A functional deck-play permission for the specified card. -/
+def deckTopPlayGrant? (s : GameState) (p : PlayerId) (id : ObjId) : Option DeckTopPlayGrant := do
+  let face ← s.objectFace? id
+  let _ ← face.cost
+  if face.xCostFactor != 0 then none else
+  let hero ← playPermissionHero? s p
+  let heroFace ← s.objectFace? hero
+  heroFace.abilities.zipIdx.findSome? fun (ability, index) =>
+    match ability with
+    | .static_ none .self_ (.playDeckTopAsInstant filter surcharge) =>
+      if cardFaceMatches filter face && !s.activatedThisTurn.contains (hero, index) then
+        some ({ source := hero, abilityIndex := index, resourceSurcharge := surcharge } : DeckTopPlayGrant)
+      else none
+    | _ => none
+
+/-- An unused permission to announce the visible top card as an instant. -/
+def deckTopInstantPlay? (s : GameState) (p : PlayerId) : Option (ObjId × DeckTopPlayGrant) :=
+  (visibleDeckTopId? s p).bind fun id => (deckTopPlayGrant? s p id).map (id, ·)
+
 /-- Card IDs that might supply plays during priority (CR 5.1.1a). -/
 def playCardCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
   s.zone (.player p .hand) ++ s.zone (.player p .arsenal) ++ banishedPlayCandidates s ++
-    wateryGravePlayCandidates s p
+    wateryGravePlayCandidates s p ++ ((deckTopInstantPlay? s p).map Prod.fst).toList
 
 /-- Whether an active permission waives the printed resource cost of this banished card. -/
 def banishedPlayWaivesResources (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
@@ -918,8 +958,9 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
   let fromArsenal := id ∈ s.zone (.player p .arsenal)
   let fromGraveyard := (s.zone (.player p .graveyard)).contains id &&
     (wateryGravePlayCandidates s p).contains id
+  let fromDeck := asInstant && (deckTopInstantPlay? s p).any (·.1 == id)
   if !opposingAnnouncementsProhibited s p && !s.isFrozen id && !(fromArsenal && s.arsenalAuraFrozen p) &&
-      (fromHand || fromArsenal || canPlayFromBanished s p id || fromGraveyard) then
+      (fromHand || fromArsenal || canPlayFromBanished s p id || fromGraveyard || fromDeck) then
     match s.baseCardDefOf? id with
     | none => false
     | some registered =>
@@ -980,7 +1021,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
           s.turnOrder.all fun hero => hero == p || s.lifeOf hero ≤ 0 || s.lifeOf p > s.lifeOf hero
         | .lowerLifeThanEachOpponent =>
           s.turnOrder.all fun hero => hero == p || s.lifeOf hero ≤ 0 || s.lifeOf p < s.lifeOf hero
-      let hasTimingPermission := printedTiming || (fromArsenal && heroAllowsArsenalInstant s p c.front) ||
+      let hasTimingPermission := fromDeck || printedTiming || (fromArsenal && heroAllowsArsenalInstant s p c.front) ||
         s.activeEffects.any (·.appliesNextInstant p c.front
           (if fromArsenal && (s.obj? id).any (!·.faceDown) then some id else none)
           ((s.combat.bind CombatChain.activeLink?).map (·.linkId)))
@@ -1444,7 +1485,9 @@ def modifiedCardPlayCost (s : GameState) (p : PlayerId) (card : CardDef)
     | some cost =>
       if card.front.hasType .action then { cost with actionPoints := max cost.actionPoints 1 }
       else cost
-  let base := Int.ofNat ((if replaceBaseResources then 0 else printed.resources) + additionalResources)
+  let deckSurcharge := (source.bind fun id =>
+    (s.layerMeta.get? id.n).bind (·.deckTopPlayGrant)).map (·.resourceSurcharge) |>.getD 0
+  let base := Int.ofNat ((if replaceBaseResources then 0 else printed.resources) + additionalResources + deckSurcharge)
   let x := declaredX * card.front.xCostFactor
   let firstDiscount := firstCardResourceDiscount s p (printed.resources + x)
   let resources := clampNonNeg
@@ -5351,6 +5394,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       fromHand := (s.layerMeta.get? layerId.n).any (·.fromHand)
       playedAsInstant := (s.layerMeta.get? layerId.n).any (·.playedAsInstant)
       instantTimingGrant := (s.layerMeta.get? layerId.n).bind (·.instantTimingGrant)
+      deckTopPlayGrant := (s.layerMeta.get? layerId.n).bind (·.deckTopPlayGrant)
       faceUpFromArsenal := (s.layerMeta.get? layerId.n).any (·.faceUpFromArsenal)
       fromBanished := (s.layerMeta.get? layerId.n).any (·.fromBanished)
       fromGraveyard
@@ -5522,7 +5566,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     nextTimestamp := queued.nextTimestamp
     triggeredThisTurn := queued.triggeredThisTurn
     playRollback := none
-    activatedThisTurn := s.activatedThisTurn ++ activation.toList
+    activatedThisTurn := s.activatedThisTurn ++ activation.toList ++
+      updatedInfo.deckTopPlayGrant.toList.map (fun grant => (grant.source, grant.abilityIndex))
     nonAttackActionsThisTurn := if nonAttack then p :: s.nonAttackActionsThisTurn else s.nonAttackActionsThisTurn
     tookActionThisTurn := if isAction && !updatedInfo.playedAsInstant then
         insertUnique p s.tookActionThisTurn else s.tookActionThisTurn
@@ -7772,8 +7817,12 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let selected := original.map fun c => { c with front := s.withOwnedHeroClasses id (c.declaredSplitFace mode) }
       let baseCost := original.bind fun card =>
         if card.splitRight.isSome then some (meldEffectiveCost card mode) else none
+      let deckGrant := if srcZone == .player p .deck then
+        ((deckTopInstantPlay? s p).filter (·.1 == id)).map Prod.snd else none
       let printedCost := match selected with
-        | some c => modifiedCardPlayCost s p c (banishedDiscount := discount) (baseCost := baseCost)
+        | some c => modifiedCardPlayCost s p c
+            (additionalResources := (deckGrant.map (·.resourceSurcharge)).getD 0)
+            (banishedDiscount := discount) (baseCost := baseCost)
             (fromBanished := fromBanished) (source := some id)
         | none => {}
       let instantSpeed := asInstant || canPlayFromBanished s p id true
@@ -7812,6 +7861,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
             fromHand
             playedAsInstant := instantSpeed
             instantTimingGrant := timingGrant
+            deckTopPlayGrant := deckGrant
             faceUpFromArsenal
             banishedResourceDiscount := if mustGate || useWaiver then 0 else discount
             waivesBaseResources := useWaiver
@@ -8987,8 +9037,12 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         let crank := if (s.cardDefOf? topId).any (·.front.hasSubtype .item) &&
             physicalCardCanCrank s topId controller then
           [Effect.may (.prim (.declareCardCrank topId)) .nop] else []
-        let layers := if invalidMeld then
-          s.layerMeta.insert topId.n { info with meldRightResolved := true } else s.layerMeta
+        let beforeResolution := s.turnOrder.filterMap fun player =>
+          ((s.zone (.player player .deck)).head?).map (player, ·)
+        let updated := { info with
+          meldRightResolved := info.meldRightResolved || invalidMeld
+          deckTopsAtResolution := beforeResolution }
+        let layers := s.layerMeta.insert topId.n updated
         some ({ s with
                   layerMeta := layers
                   pending := .run controller source info.fromArsenal [] (eff :: crank) ::

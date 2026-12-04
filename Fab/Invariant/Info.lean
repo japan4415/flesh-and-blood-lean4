@@ -7,12 +7,12 @@ public import Fab.Invariant.Step
 
 Formalizes player observation `view p s` and proves **I10** (Hidden Information Non-Interference):
 - Every player's Deck including Pitch deck-bottom return order (CR 4.4.3c) is normally
-  count-only. While searching a deck, the searching player may see its contents (CR 8.5.19).
+  count-only. Searching and permitted views of the top card reveal only their authorized cards.
 - Every opponent `q ≠ p`'s Hand, Inventory, and face-down Arsenal / Banished / Cloaked Equipment
   cards are hidden from player `p`.
 - `legalActionsFor p s` (the set of legal actions available to player `p`) depends **strictly** on
   `p`-observable information and is completely invariant under:
-  1. Arbitrary reordering or replacement of ANY player's Deck (preserving `p`'s deck length),
+  1. Reordering or replacement of a player's hidden deck cards with its visible top and deck count fixed,
   2. Arbitrary modification of any opponent `q ≠ p`'s hidden zones (`hand`, `arsenal`, `banished`,
      `inventory`, `deck`).
 -/
@@ -87,6 +87,8 @@ structure PlayerView where
   config : GameConfig
   /-- Observable projection of every valid zone in `allZones`. -/
   zones : List (Zone × VisibleZone)
+  /-- The identifying information visible only to a player allowed to see their deck top. -/
+  deckTop : Option (ObjId × CardId)
   /-- Asset pools. -/
   pools : Std.ExtTreeMap Nat AssetPool
   /-- Hero life totals. -/
@@ -163,6 +165,7 @@ def view (p : PlayerId) (s : GameState) : PlayerView :=
     | _ => []
   { config := s.config
     zones := (allZones s.playerCount).map fun z => (z, viewZone p s z)
+    deckTop := (visibleDeckTopId? s p).bind fun id => (s.cardDefOf? id).map (fun card => (id, card.id))
     pools := s.pools
     heroLife := s.heroLife
     turn := s.turn
@@ -238,6 +241,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   config : s1.config = s2.config
   /-- The same live power thresholds grant attack keywords on public chain links. -/
   keywordPowerThresholds : linkGrantsKeywordAtPower s1 = linkGrantsKeywordAtPower s2
+  /-- The card visible to this observer at the top of their own deck. -/
+  visibleDeckTop : visibleDeckTopId? s1 p = visibleDeckTopId? s2 p
   /-- Same card database. -/
   cards : s1.cards = s2.cards
   /-- Same object definitions (for all visible objects). -/
@@ -1344,6 +1349,13 @@ theorem HiddenEquiv.canPickCardMode_eq {p : PlayerId} {s1 s2 : GameState}
     cardModeColorAllowed, GameState.playedOtherColorThisTurn, h.cardColorsPlayedThisTurn,
     cardModeHasObjectTargets, h.cardPlayObjectChoices_eq]
 
+/-- Private deck-top plays agree when the observer can see the same card. -/
+theorem HiddenEquiv.deckTopInstantPlay_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : deckTopInstantPlay? s1 p = deckTopInstantPlay? s2 p := by
+  have faces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
+  simp only [deckTopInstantPlay?, h.visibleDeckTop, deckTopPlayGrant?, playPermissionHero?,
+    h.heroTargetObject_eq, GameState.obj?, h.objects, h.characteristics_eq, faces, h.activatedThisTurn]
+
 /-- Play legality for the viewing player depends only on observable information. -/
 theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : HiddenEquiv p s1 s2)
     (id : ObjId) (asInstant : Bool := false) (mode : MeldMode := .left) :
@@ -1437,7 +1449,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
     simp only [GameState.visibleControlledPermanentCount, h.playerCount, hzone, GameState.obj?, h.objects, hfaces]
   unfold canPlayCard
-  simp only [hbanished, h.wateryGravePlayCandidates_eq, h.visibleZones (.player p .graveyard) rfl,
+  simp only [hbanished, h.wateryGravePlayCandidates_eq, h.deckTopInstantPlay_eq, h.visibleZones (.player p .graveyard) rfl,
     h.isFrozen_eq id, h.arsenalAuraFrozen_eq, h.opposingAnnouncementsProhibited_eq, hname]
   rw [hh, ha, h.baseCardDef_eq id, h.withOwnedHeroClasses_eq, hs, hp, h.phase, h.active, h.combat,
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.weaponAttackersThisTurn,
@@ -1957,7 +1969,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
               have hcards : playCardCandidateIds s1 q = playCardCandidateIds s2 q := by
                 have hpublic : s1.faceUpBanishedContents = s2.faceUpBanishedContents := funext h.faceUpBanished
                 simp only [playCardCandidateIds, hh, ha, banishedPlayCandidates, h.playerCount, hpublic,
-                  h.wateryGravePlayCandidates_eq]
+                  h.wateryGravePlayCandidates_eq, h.deckTopInstantPlay_eq]
               have hwep : canAttackWithWeapon s1 q = canAttackWithWeapon s2 q :=
                 funext h.canAttackWithWeapon_eq
               have hplay :
@@ -2161,18 +2173,20 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
 
 /-- **I10 Corollary (Pitch Deck-Bottom Order Secrecy)** (CR 4.4.3c):
 Reordering a deck that the observer is not searching preserves their view and legal actions
-when public attack power, powered attack targets, and response restrictions agree. -/
+when visible information and public combat properties agree. -/
 theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List ObjId}
     (hperm : l.Perm (s.zone (.player q .deck))) (hhidden : deckSearchVisible p s (.player q .deck) = false)
     (hpower : activeAttackPower? (s.reorder (.player q .deck) l) = activeAttackPower? s)
     (hresponses : combatResponseRestricted (s.reorder (.player q .deck) l) p = combatResponseRestricted s p)
     (hthresholds : linkGrantsKeywordAtPower (s.reorder (.player q .deck) l) = linkGrantsKeywordAtPower s)
+    (htop : visibleDeckTopId? (s.reorder (.player q .deck) l) p = visibleDeckTopId? s p)
     (hboosted : attacksAboveBasePower (s.reorder (.player q .deck) l) = attacksAboveBasePower s) :
     view p (s.reorder (.player q .deck) l) = view p s ∧
     legalActionsFor p (s.reorder (.player q .deck) l) = legalActionsFor p s := by
   have hlen : l.length = (s.zone (.player q .deck)).length := hperm.length_eq
   have heq : HiddenEquiv p (s.reorder (.player q .deck) l) s :=
-    { config := rfl, keywordPowerThresholds := hthresholds, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
+    { config := rfl, keywordPowerThresholds := hthresholds, visibleDeckTop := htop,
+      cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
       attacksThisTurn := rfl, attackNamesThisTurn := rfl, attackSupertypesThisTurn := rfl, attackKeywordsThisTurn := rfl,
@@ -2268,7 +2282,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
     dsimp only
     have hdef : (s.reorder (.player q .deck) l).cardDefOf? = s.cardDefOf? :=
       funext heq.ruleCardDef_eq
-    rw [hpower, hdef, heq.pending]
+    rw [hpower, hdef, heq.pending, htop]
     congr 1
     apply List.map_congr_left
     intro z _
@@ -2299,11 +2313,13 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
     (hpower : activeAttackPower? (s.setZone (.player q .hand) l) = activeAttackPower? s)
     (hresponses : combatResponseRestricted (s.setZone (.player q .hand) l) p = combatResponseRestricted s p)
     (hthresholds : linkGrantsKeywordAtPower (s.setZone (.player q .hand) l) = linkGrantsKeywordAtPower s)
+    (htop : visibleDeckTopId? (s.setZone (.player q .hand) l) p = visibleDeckTopId? s p)
     (hboosted : attacksAboveBasePower (s.setZone (.player q .hand) l) = attacksAboveBasePower s) :
     legalActionsFor p (s.setZone (.player q .hand) l) = legalActionsFor p s := by
   apply hiddenEquiv_legalActionsFor_eq
   exact
-    { config := rfl, keywordPowerThresholds := hthresholds, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
+    { config := rfl, keywordPowerThresholds := hthresholds, visibleDeckTop := htop,
+      cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
       attacksThisTurn := rfl, attackNamesThisTurn := rfl, attackSupertypesThisTurn := rfl, attackKeywordsThisTurn := rfl,

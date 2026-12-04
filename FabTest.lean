@@ -743,3 +743,4 @@ import FabTest.EvoBreakers
 import FabTest.HyperX3
 import FabTest.EvoSteelSoul
 import FabTest.TeklovossenHeroes
+import FabTest.DashDeckHeroes

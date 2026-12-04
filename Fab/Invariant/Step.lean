@@ -152,6 +152,21 @@ theorem mem_defendCandidates_of_canDefendWith {s : GameState} {link : ChainLink}
     · assumption
     · cases h
 
+/-- A card offered through the deck-top permission is in the player's deck. -/
+theorem mem_deck_of_deckTopInstantPlay {s : GameState} {p : PlayerId} {id : ObjId}
+    (h : id ∈ ((deckTopInstantPlay? s p).map Prod.fst).toList) : id ∈ s.zone (.player p .deck) := by
+  unfold deckTopInstantPlay? at h
+  cases visible : visibleDeckTopId? s p with
+  | none => simp [visible] at h
+  | some top =>
+    cases granted : deckTopPlayGrant? s p top with
+    | none => simp [visible, granted] at h
+    | some grant =>
+      have equal : id = top := by simpa [visible, granted] using h
+      subst id
+      unfold visibleDeckTopId? at visible
+      exact List.mem_of_head? (Option.filter_eq_some_iff.mp visible).1
+
 /-- A playable card is in the set of cards considered by the priority action enumerator. -/
 theorem mem_playCardCandidateIds_of_canPlayCard {s : GameState} {p : PlayerId} {id : ObjId}
     {asInstant : Bool} {mode : MeldMode} (h : canPlayCard s p id asInstant mode = true) :
@@ -162,12 +177,18 @@ theorem mem_playCardCandidateIds_of_canPlayCard {s : GameState} {p : PlayerId} {
   · rename_i hor
     simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hor
     simp only [playCardCandidateIds, List.mem_append]
-    rcases hor.2 with ((hh | ha) | hb) | hg
-    · exact Or.inl (Or.inl (Or.inl hh))
-    · exact Or.inl (Or.inl (Or.inr ha))
+    rcases hor.2 with (((hh | ha) | hb) | hg) | hd
+    · exact Or.inl (Or.inl (Or.inl (Or.inl hh)))
+    · exact Or.inl (Or.inl (Or.inl (Or.inr ha)))
     · simp only [canPlayFromBanished, Bool.and_eq_true, List.contains_iff_mem] at hb
-      exact Or.inl (Or.inr hb.1.1)
-    · exact Or.inr (List.contains_iff_mem.mp hg.2)
+      exact Or.inl (Or.inl (Or.inr hb.1.1))
+    · exact Or.inl (Or.inr (List.contains_iff_mem.mp hg.2))
+    · right
+      cases htop : deckTopInstantPlay? s p with
+      | none => simp [htop] at hd
+      | some play =>
+        have equal : play.1 = id := by simpa [htop] using hd.2
+        simp [htop, equal]
   · cases h
 
 /-- Helper: `canPitchCard` implies `id` is in `p`'s hand. -/
@@ -3210,7 +3231,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
               exact ⟨Zone.valid_stack s.playerCount, by intro heq; cases heq⟩
             have hmem := mem_playCardCandidateIds_of_canPlayCard hcan
             simp only [playCardCandidateIds, List.mem_append] at hmem
-            rcases hmem with ((hh | ha) | hb) | hg
+            rcases hmem with (((hh | ha) | hb) | hg) | hd
             · exact fromZone q .hand hh
             · exact fromZone q .arsenal ha
             · obtain ⟨owner, _, membership⟩ := List.mem_flatMap.mp hb
@@ -3221,6 +3242,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
               · have faceUp := (List.mem_filter.mp hg).1
                 exact fromZone q .graveyard (List.mem_filter.mp faceUp).1
               · cases hg
+            · exact fromZone q .deck (mem_deck_of_deckTopInstantPlay hd)
           cases hm' : moveObj s id .stack .top false with
           | none => rw [hm'] at hm; simp at hm
           | some _ => rfl
