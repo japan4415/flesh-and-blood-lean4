@@ -1073,8 +1073,13 @@ private theorem HiddenEquiv.triggerTargetChoices_eq {p : PlayerId} {s1 s2 : Game
       h.visibleZones .combatChain rfl, h.combat, hobj, hface, h.characteristics_eq]
   have hdefender : defendingTargetChoices s1 = defendingTargetChoices s2 := by
     funext filter
+    have hpublic (id : ObjId) :
+        matchesPublicCombatCard s1 filter id (includeTokens := true) =
+          matchesPublicCombatCard s2 filter id (includeTokens := true) := by
+      simp only [matchesPublicCombatCard, GameState.obj?, h.objects, (h.cardDef_face id).2,
+        h.characteristics_eq] <;> rfl
     simp only [defendingTargetChoices, combatDefenderChoices, h.combat,
-      h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq]
+      h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq, hpublic]
   have hfreeze : freezablePermanents s1 = freezablePermanents s2 := by
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
