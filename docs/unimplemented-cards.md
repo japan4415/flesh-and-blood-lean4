@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **264 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **261 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -78,9 +78,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_048` | HVY048 | Victor Goldmane | `todo` |
 | `HVY_053` | HVY053 | Gauntlets of Iron Will | `todo` |
 | `HVY_061_R` | HVY061 | Trounce | `todo` |
-| `HVY_090` | HVY090 | Kassai of the Golden Sand | `todo` |
-| `HVY_091` | HVY091 | Kassai | `todo` |
-| `HVY_099` | HVY099 | Hood of Red Sand | `todo` |
 | `HVY_103_B` | HVY103 | Up the Ante | `todo` |
 | `HVY_136_B` | HVY136 | Talk a Big Game | `todo` |
 | `HVY_199` | HVY199 | Confront Adversity | `todo` |

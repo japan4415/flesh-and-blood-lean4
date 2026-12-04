@@ -1863,6 +1863,9 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have hdiscount : firstHeroActivationDiscount s1 p id = firstHeroActivationDiscount s2 p id := by
       simp only [firstHeroActivationDiscount, h.active, h.heroAbilityActivatedThisTurn, h.soulEntryNamesThisTurn,
         h.characteristics_eq, h.arenaContents_eq, hobjects, hfaces]
+    have hcolorGroups : activationGraveyardColorGroups s1 p = activationGraveyardColorGroups s2 p := by
+      funext colors
+      simp only [activationGraveyardColorGroups, h.faceUpGraveyardContents_eq, h.characteristics_eq]
     have hmatched : matchesActivationHandFilter s1 = matchesActivationHandFilter s2 := by
       funext filter selected
       simp only [matchesActivationHandFilter, hfaces]
@@ -1876,7 +1879,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       h.combatResponseRestricted, canActivateDefenseReaction, h.combat, hdiscardCount,
       h.visibleZones (.player p .soul) rfl,
       hhero, htaps, htappedChoices, hcounterChoices, hattackOwner, hcures, htokens, hcrank, h.cards, hsubcards, hprepared,
-      hheld,
+      hheld, hcolorGroups,
       cardPlayOrActivationDiscount, nextActivationDiscount,
       GameState.equipmentActivationsDisabled, GameState.hasObjectRestriction, h.activeEffects] <;> rfl
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=

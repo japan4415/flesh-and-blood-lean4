@@ -529,6 +529,8 @@ structure DeckSearchChoice where
   exclusiveGroups : List (List ObjId) := []
   /-- Completing the selection requires one object from each group. -/
   requiresOneFromEachGroup : Bool := false
+  /-- Disjoint groups that cap how many selected objects may come from each group. -/
+  cappedSelectionGroups : List (List ObjId × Nat) := []
   /-- Finish an optional additional play cost by revealing, preserving the cards' locations. -/
   fusion : Option FusionSelection := none
   /-- Finish an additional play cost by revealing cards with sufficient combined power. -/
@@ -607,8 +609,11 @@ def shuffleSelectionRemaining (search : Option DeckSearchChoice) (selected candi
     candidates.filter fun donor => ((limits.lookup donor).getD 0) > (id :: selected).count donor
   else if search.any (fun choice => choice.counterDistribution.any (·.mayRepeat)) then candidates else
   let groups := (search.map (·.exclusiveGroups)).getD []
+  let caps := (search.map (·.cappedSelectionGroups)).getD []
   let remaining := candidates.filter fun candidate =>
-    candidate != id && !groups.any (fun group => group.contains id && group.contains candidate)
+    candidate != id && !groups.any (fun group => group.contains id && group.contains candidate) &&
+      caps.all (fun (group, limit) =>
+        !group.contains candidate || decide ((id :: selected).countP group.contains < limit))
   if let some (capacity, slots) := search.bind (·.weaponEquipCapacity) then
     let used := ((id :: selected).map (fun weapon => (slots.lookup weapon).getD 0)).sum
     remaining.filter fun candidate => (slots.lookup candidate).any (fun hands => decide (used + hands ≤ capacity))
