@@ -707,6 +707,43 @@ def gspLoop : Nat → GameState → GameState
 def gspRun (s : GameState) : GameState :=
   gspLoop (gspMeasure s) s
 
+/-- Identify the permanent and exact new object when a GSP step performs a zone move. -/
+def gspPermanentMove (before after : GameState) : Option Event := do
+  if after.nextId != before.nextId + 1 then none else
+  let id ← (gspPermanentsToClear before).head?
+  let origin ← before.locate id
+  let moved : ObjId := ⟨before.nextId⟩
+  let destination ← after.locate moved
+  if (after.locate id).isSome then none
+  else some (.moved id moved origin destination)
+
+/-- Run the same GSP loop while preserving the exact identities created by its zone moves. -/
+def gspLoopWithMoves : Nat → GameState → GameState × List Event
+  | 0, s => (s, [])
+  | n + 1, s =>
+    match gspStep s with
+    | none => (s, [])
+    | some next =>
+      let (finished, moves) := gspLoopWithMoves n next
+      (finished, (gspPermanentMove s next).toList ++ moves)
+
+/-- Record each zone change while settling the board to its GSP fixed point. -/
+def gspRunWithMoves (s : GameState) : GameState × List Event :=
+  gspLoopWithMoves (gspMeasure s) s
+
+private theorem gspLoopWithMoves_state (n : Nat) (s : GameState) :
+    (gspLoopWithMoves n s).1 = gspLoop n s := by
+  induction n generalizing s with
+  | zero => rfl
+  | succ n ih =>
+    cases step : gspStep s with
+    | none => simp only [gspLoopWithMoves, gspLoop, step]
+    | some next => simpa only [gspLoopWithMoves, gspLoop, step] using ih next
+
+/-- Recording zone moves does not change the GSP fixed point. -/
+theorem gspRunWithMoves_state (s : GameState) : (gspRunWithMoves s).1 = gspRun s :=
+  gspLoopWithMoves_state (gspMeasure s) s
+
 /-- `gspLoop` preserves `WF`. -/
 theorem gspLoop_wf : ∀ (n : Nat) {s : GameState}, s.WF → (gspLoop n s).WF
   | 0, _, hwf => hwf

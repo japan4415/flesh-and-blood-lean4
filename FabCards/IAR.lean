@@ -648,6 +648,14 @@ def optionalAllyPayment (reward : Effect) : Effect :=
     (.ifThen inHand (.chooseOneL [destroy, discard]) destroy) discard
   .ifThen (.or_ controlled inHand) (.may choose .nop) .nop
 
+/-- Danse Macabre can give the entering Ally one attack with Go Again before its end-phase destruction. -/
+def IAR_091 : CardDef :=
+  let ally : CardFilter := { subtypes := [.ally] }
+  { WTR.draftCard IAR_091_meta [
+      .triggered (.onControlledPermanentEnters ally) false none none {
+        body := .prim (.tapCards (.supportEnteringAlly 2)) } ]
+    with status := .full }
+
 /-- Bone Barrier gains defense on the current link when its controller pays with an ally. -/
 def IAR_093_B : CardDef :=
   let bonus := Effect.grant .self_ (.addDefense (.const 2)) .thisChainLink
@@ -762,6 +770,14 @@ def IAR_084_R : CardDef :=
 def IAR_085_R : CardDef :=
   { restlessUtility IAR_085_R_meta (.prim (.recoverBanished .controller false)) with status := .full }
 
+/-- At every turn's start, Bridge survives if its controller recovers an eligible Zombie. -/
+def IAR_058_B : CardDef :=
+  let upkeep : EffectDef := {
+    body := .prim (.recoverBanished .controller true (.maintainSource { subtypes := [.zombie] })) }
+  { WTR.draftCard IAR_058_B_meta [
+      .triggered .onStartOfTurn false none none upkeep,
+      .triggered .onOpponentStartOfTurn false none none upkeep ] with status := .full }
+
 /-- Offer to recover a banished card and reward a revealed Zombie. -/
 def shadowrealm (base : CardDef) (reward : BanishedRecoveryReward) : CardDef :=
   WTR.draftCard base [] (some { body := .prim (.recoverBanished .controller true reward) })
@@ -845,6 +861,21 @@ def IAR_090 : CardDef := { WTR.draftCard IAR_090_meta [
 
 /-- Produce a Corrupted Corpse in banished, subject to normal play permission. -/
 def corruptedCorpse : Effect := .prim (.createCard .controller IAR_090.id (.const 1) .banished)
+
+/-- Both Malice heroes give one chosen Zombie graveyard play and observe controlled Zombie deaths. -/
+def malice (base : CardDef) : CardDef :=
+  let zombie : CardFilter := { subtypes := [.zombie] }
+  WTR.draftCard base [
+    .activated .action false { actionPoints := 1, resources := 1 } [{ cost := .tapSource }] none true {
+      targets := [{ kind := .cardInZone .controller .graveyard, filter := zombie }]
+      body := .prim (.prepareGraveyardPlay (.allowTarget (.slot 0))) },
+    .triggered (.onControlledAllyDeath zombie true) false none none { body := corruptedCorpse } ]
+
+/-- Malice, Domina of the Dead. -/
+def IAR_053 : CardDef := { malice IAR_053_meta with status := .full }
+
+/-- Malice, young. -/
+def IAR_054 : CardDef := { malice IAR_054_meta with status := .full }
 
 /-- Restless Outlaw creates a Corrupted Corpse when it dies. -/
 def IAR_086_R : CardDef :=
@@ -1193,7 +1224,7 @@ def overrides : List CardDef := [
   IAR_008_Y, IAR_036_B, IAR_249_R,
   IAR_004,
   IAR_171_R, IAR_172_Y, IAR_173_B,
-  IAR_056,
+  IAR_053, IAR_054, IAR_056, IAR_058_B,
   IAR_258_Y,
   IAR_108, IAR_246_B, IAR_247_Y, IAR_250_Y, IAR_255_R,
   IAR_009_Y, IAR_010_Y, IAR_035_B,
@@ -1210,7 +1241,7 @@ def overrides : List CardDef := [
   IAR_122_Y, IAR_138_R, IAR_139_Y, IAR_140_B, IAR_248_B, IAR_059_R, IAR_063_R, IAR_084_R, IAR_085_R, IAR_086_R, IAR_087_R,
   IAR_075_R, IAR_076_Y, IAR_077_B, IAR_081_B, IAR_082_R, IAR_083_Y,
   IAR_038, IAR_044_R, IAR_045_Y, IAR_046_B, IAR_121_Y, IAR_161, IAR_162, IAR_163, IAR_223,
-  IAR_093_B, IAR_094_R, IAR_095_Y, IAR_096_B, IAR_100_R, IAR_101_Y, IAR_102_B, IAR_103_R, IAR_104_Y, IAR_105_B, IAR_252_B,
+  IAR_091, IAR_093_B, IAR_094_R, IAR_095_Y, IAR_096_B, IAR_100_R, IAR_101_Y, IAR_102_B, IAR_103_R, IAR_104_Y, IAR_105_B, IAR_252_B,
   IAR_000, IAR_014_R, IAR_015_Y, IAR_016_B, IAR_017_R, IAR_018_Y, IAR_019_B,
   IAR_023_R, IAR_024_Y, IAR_025_B, IAR_026_R, IAR_027_Y, IAR_028_B, IAR_037_B, IAR_115_R, IAR_116_R,
   IAR_229_R, IAR_251_Y,

@@ -598,6 +598,7 @@ private theorem processGameStateWithDeaths_ttr (s : GameState) :
     let next := processGameStateWithDeaths s
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
   unfold processGameStateWithDeaths
+  simp only [gspRunWithMoves_state]
   let cleared := (clearOrphanedSubcards s).1
   have move := moveManyObjs_ttr (.player ⟨0⟩ .graveyard) .top false (orphanedSubcards s) s
   have fields := gspRun_turn_tournament cleared

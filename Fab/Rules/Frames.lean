@@ -2985,11 +2985,13 @@ def controlledPermanentEntryTriggers (s : GameState) (entering : ObjId) : List (
   | none => []
   | some card =>
     (installedCardTriggers s card.controller fun
-      | .onControlledPermanentEnters filter => matchesPublicCombatCard s filter entering
+      | .onControlledPermanentEnters filter => matchesPublicCombatCard s filter entering (includeTokens := true)
       | _ => false).map fun (trigger, once) =>
         let effect := match trigger.effect with
           | .prim (.moveCounterToEnteringPermanent kind none false) =>
             .prim (.moveCounterToEnteringPermanent kind (some entering))
+          | .prim (.tapCards (.supportEnteringAlly resources none)) =>
+            .prim (.tapCards (.supportEnteringAlly resources (some entering)))
           | other => other
         ({ trigger with effect }, once)
 
@@ -3110,7 +3112,7 @@ def allyDeathTriggers (before after : GameState) (events : List Event) : List (P
     if (after.locate id).any Zone.isArena || !(before.obj? id).any (fun obj => !obj.faceDown) then []
     else match before.characteristics id, before.objectFace? id with
     | some chars, some base =>
-      if chars.types.contains .hero || !chars.subtypes.contains .ally ||
+      if chars.types.contains .hero || !chars.subtypes.contains .ally || chars.life.isNone ||
           (!chars.abilitiesLost && chars.keywords.contains .incarnate) then []
       else
         let owner := chars.controller
@@ -3134,9 +3136,22 @@ def allyDeathTriggers (before after : GameState) (events : List Event) : List (P
               chain.activeLink?.any (fun link => link.attackSource == some id)
         let observed := installedCardTriggers before owner fun
           | .onControlledAttackingAllyDies => diedAttacking
-          | .onControlledAllyDeath filter => cardFaceMatches filter face
+          | .onControlledAllyDeath filter _ => cardFaceMatches filter face
           | _ => false
-        own ++ observed
+        let graveyardCard := events.findSome? fun
+          | .moved departed arrived _ (.player holder .graveyard) =>
+            if departed == id && (after.faceUpGraveyardContents holder).contains arrived then some arrived
+            else none
+          | _ => none
+        own ++ observed.map fun (pending, once) =>
+          let banishes := ((before.objectFace? pending.source).bind (·.abilities[pending.abilityIdx]?)).any fun
+            | .triggered (.onControlledAllyDeath _ true) _ _ _ _ => true
+            | _ => false
+          let effect := if banishes then
+            (graveyardCard.map fun card =>
+              Effect.seqL [.prim (.banish (.declared card) true), pending.effect]).getD pending.effect
+            else pending.effect
+          ({ pending with effect }, once)
     | _, _ => []
 
 /-- Collect live Mirage defenders of non-Illusionist six-power attacks on the chain (CR 8.3.25). -/
@@ -3239,8 +3254,10 @@ def tokenDepartureHistory (before after : GameState) (events : List Event := [])
 /-- Complete state checks and queue abilities from cards cleared during them. -/
 def processGameStateWithDeaths (s : GameState) : GameState :=
   let cleared := clearOrphanedSubcards s
-  let settled := gspRun cleared.1
-  let deaths := allyDeathTriggers s settled cleared.2 ++ cleared.2.flatMap (graveyardEntryTriggers settled none)
+  let outcome := gspRunWithMoves cleared.1
+  let settled := outcome.1
+  let events := cleared.2 ++ outcome.2
+  let deaths := allyDeathTriggers s settled events ++ events.flatMap (graveyardEntryTriggers settled none)
   let queued := queueCombatStateTriggers (queueCardTriggers settled deaths)
   { settled with
     combat := queued.combat
@@ -4313,6 +4330,18 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       else (history, triggers)
     | _ => (history, triggers)) (s.ownEffectGoldThisTurn, [])
   let prior := before.getD s
+  let tokenEntries := if events.any (fun | .tokenCreated .. => true | _ => false) then
+    let priorIds := (installedArenaZones prior).flatMap prior.zone
+    let alreadyObserved := events.filterMap fun
+      | .tokenCopyEnteredArena id => some id
+      | _ => none
+    ((installedArenaZones s).flatMap s.zone).flatMap fun id =>
+      let token := (s.obj? id).any fun object => match object.kind with
+        | .token _ => true
+        | _ => false
+      if token && !priorIds.contains id && !alreadyObserved.contains id then controlledPermanentEntryTriggers s id
+      else []
+    else []
   let itemDestructions := itemDestructionControllers prior events s.itemsDestroyedThisTurn
   let adjustedCombat := combatWithDepartingAttackLki prior s events
   let historyCombat := match source with
@@ -4511,7 +4540,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       banishedEntryPowerTriggers prior observed event ++
       (source.map (fun (_, origin) => sourceBanishTriggers prior observed origin event)).getD [] ++
       (if fromActionOrActivation then faceUpDeckMoveTriggers s event else [])))
-  let queued := queueCombatStateTriggers (queueCardTriggers queued (weaponAttackKeywordGainTriggers prior queued))
+  let queued := queueCombatStateTriggers (queueCardTriggers queued
+    (tokenEntries ++ weaponAttackKeywordGainTriggers prior queued))
   { s with
     combat := queued.combat
     layerMeta := observed.layerMeta
@@ -6493,6 +6523,10 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
   | .prim (.permitBanishedAction (.slot 0) duration rebanish suppressed) =>
     if spec.kind == .cardInZone .controller .banished then
       some (.prim (.permitBanishedAction (.declared id) duration rebanish suppressed))
+    else none
+  | .prim (.prepareGraveyardPlay (.allowTarget (.slot 0))) =>
+    if spec.kind == .cardInZone .controller .graveyard then
+      some (.prim (.prepareGraveyardPlay (.allowTarget (.declared id))))
     else none
   | .prim (.banishCardToPlay (.slot 0) duration rebanish suppressed) =>
     if spec.kind == .cardInZone .controller .graveyard then

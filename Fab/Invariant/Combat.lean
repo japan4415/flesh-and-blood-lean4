@@ -417,8 +417,9 @@ theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es 
     unfold cleared clearOrphanedSubcards
     exact moveManyObjs_wf (.player ⟨0⟩ .graveyard) .top false (orphanedSubcards s) hwf
   let settled := gspRun cleared.1
-  let deaths := queueCardTriggers settled (allyDeathTriggers s settled cleared.2 ++
-    cleared.2.flatMap (graveyardEntryTriggers settled none))
+  let events := cleared.2 ++ (gspRunWithMoves cleared.1).2
+  let deaths := queueCardTriggers settled (allyDeathTriggers s settled events ++
+    events.flatMap (graveyardEntryTriggers settled none))
   let queued := queueCombatStateTriggers deaths
   have hprocessed : processed = { settled with
     combat := queued.combat
@@ -426,11 +427,11 @@ theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es 
     triggeredThisTurn := queued.triggeredThisTurn
     nextTimestamp := queued.nextTimestamp } := by
     unfold processed processGameStateWithDeaths
-    rfl
+    simp only [gspRunWithMoves_state] <;> rfl
   have hFixed : gspStep settled = none := gspRun_fixed_point (s := cleared.1) hClear
   dsimp only [final, flush]
   rw [hprocessed]
-  exact gameStateProcess_bookkeeping_fixedPoint s settled cleared.2 rest hFixed
+  exact gameStateProcess_bookkeeping_fixedPoint s settled events rest hFixed
 
 attribute [local semireducible] gspRun clearOrphanedSubcards processGameStateWithDeaths
 

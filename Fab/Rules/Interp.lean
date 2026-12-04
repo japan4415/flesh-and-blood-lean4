@@ -4699,7 +4699,7 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
     s.activeEffects.foldr (fun effect (layer, rest) =>
       let affected := match effect.target, effect.op with
         | .nextAttackBy player, _ => player
-        | .nextWeaponAttack _, .addPower _ => info.controller
+        | .nextWeaponAttack _, .addPower _ | .nextPermanentAttack _, _ => info.controller
         | _, _ => effect.controller
       let eligible := match effect.target with
         | .nextAttackCard filter fromArsenalOnly =>
@@ -4718,10 +4718,8 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
         | .nextAttackWithCost .boost => !info.boostBanishedForPlay.isEmpty
         | .nextAttackWithCost .runeGate => paidPlay && !isProxy && info.runeGated
         | .nextWeaponAttack weapon =>
-          isWeapon && (s.obj? layerId).any fun obj =>
-            match obj.kind with
-            | .attackProxy source _ => source == weapon
-            | _ => false
+          isWeapon && damageSourceCardId s layerId == weapon
+        | .nextPermanentAttack source => isProxy && damageSourceCardId s layerId == source
         | _ => false
       if affected == info.controller && eligible && !effect.waitsForNextTurn then
         let spent := effect.afterUse?.toList ++ rest
@@ -6183,6 +6181,26 @@ def enqueueGeneratedWeaponAttack (s : GameState) (ctrl : PlayerId) (src : ObjId)
         controller := ctrl, attackRecipient := recipient, generatedAttack := true, nextAttackEffectsConsumed := true
       } (paidPlay := false)
       { queued with layerMeta := queued.layerMeta.insert layer.n info, activeEffects := effects }
+
+/-- Apply an upkeep filter only to visible matching cards. Ordinary recovery can choose any card. -/
+def banishedRecoveryEligible (s : GameState) (reward : BanishedRecoveryReward) (id : ObjId) : Bool :=
+  (s.obj? id).any (·.kind.isCard) &&
+    match reward with
+    | .maintainSource filter => (s.obj? id).any (!·.faceDown) && matchesPublicCombatCard s filter id
+    | _ => true
+
+/-- An unpaid maintenance effect destroys its predicate's source. -/
+def banishedRecoveryFailure : BanishedRecoveryReward → Option Effect
+  | .maintainSource _ => some (.prim (.destroy .self_))
+  | _ => none
+
+/-- Permit one exact eligible graveyard object to be played for the rest of this turn. -/
+def allowExactGraveyardPlay (s : GameState) (controller : PlayerId) (source : ObjId)
+    (card : Option ObjId) : GameState :=
+  let effects := (card.filter (s.faceUpGraveyardContents controller).contains).toList.map fun id =>
+    { id := s.nextTimestamp, source, controller, target := .obj id
+      op := .allowGraveyardPlay, duration := .thisTurn, timestamp := ⟨s.nextTimestamp⟩ : ContinuousEffect }
+  { s with activeEffects := s.activeEffects ++ effects, nextTimestamp := s.nextTimestamp + effects.length }
 
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
@@ -8344,35 +8362,39 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (after, events, [.run ctrl src false env [.prim follow]])
   | .recoverBanished pref optional reward =>
     let player := evalPlayerRef s ctrl pref
-    let cards := (s.zone (.player player .banished)).filter fun id =>
-      (s.obj? id).any (·.kind.isCard)
+    let cards := (s.zone (.player player .banished)).filter (banishedRecoveryEligible s reward)
     let moves := cards.map fun id => Effect.prim (.recoverSelectedBanished player id reward)
+    let failure := banishedRecoveryFailure reward
+    let decline := failure.getD .nop
     let frames := match moves with
-      | [] => []
+      | [] => failure.toList.map fun effect => .run ctrl src false env [effect]
       | [only] =>
-        if optional then [.chooseModal ctrl src false env [.nop, only] (some player)]
+        if optional then [.chooseModal ctrl src false env [decline, only] (some player)]
         else [.run ctrl src false env [only]]
-      | _ => [.chooseModal ctrl src false env (if optional then .nop :: moves else moves) (some player)]
+      | _ => [.chooseModal ctrl src false env (if optional then decline :: moves else moves) (some player)]
     (s, [], frames)
   | .recoverSelectedBanished player id reward =>
     let away := Zone.player player .banished
     let graveyard := Zone.player player .graveyard
-    if s.locate id == some away && (s.obj? id).any (·.kind.isCard) then
+    let failure := (banishedRecoveryFailure reward).toList
+    let failed := if failure.isEmpty then [] else [.run ctrl src false env failure]
+    if s.locate id == some away && banishedRecoveryEligible s reward id then
       match applyRuleMove s id away graveyard .top false with
-      | none => (s, [], [])
+      | none => (s, [], failed)
       | some (after, moved, events) =>
-        let zombie := after.locate moved == some graveyard &&
-          (after.objectFace? moved).any (·.hasSubtype .zombie)
-        let followUp : List Effect := if zombie then
-          match reward with
-          | .none => []
-          | .life amount => [.prim (.gainLife .controller (.const amount))]
-          | .power amount => [.grant (.nextAttack .any) (.addPower (.const amount)) .thisTurn]
-          | .goAgain => [.grant (.nextAttack .any) (.grantKeyword .goAgain) .thisTurn]
+        let arrived := after.locate moved == some graveyard
+        let followUp : List Effect :=
+          if !arrived then failure
+          else if (after.objectFace? moved).any (·.hasSubtype .zombie) then
+            match reward with
+            | .none | .maintainSource _ => []
+            | .life amount => [.prim (.gainLife .controller (.const amount))]
+            | .power amount => [.grant (.nextAttack .any) (.addPower (.const amount)) .thisTurn]
+            | .goAgain => [.grant (.nextAttack .any) (.grantKeyword .goAgain) .thisTurn]
           else []
         let frames := if followUp.isEmpty then [] else [.run ctrl src false env followUp]
         (after, events, frames)
-    else (s, [], [])
+    else (s, [], failed)
   | .concealPublicCards (.finish choice selected) =>
     let eligible := selectedPublicConceal s ctrl choice selected
     let rewards := choice.reward.toList.flatMap fun (filter, token) =>
@@ -8435,6 +8457,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let later := ids.map fun id =>
       Frame.run ctrl src false env [.onPlayerEndPhase .turnPlayer (.prim (.destroy (.declared id)))]
     (exposed, events, later)
+  | .tapCards (.supportEnteringAlly resources ally) =>
+    let frames := if !evalCondition s ctrl src false .sourceCanTap then [] else
+      ally.toList.map fun target =>
+        let subject := ObjRef.declared target
+        let reward := Effect.seqL [
+          .prim (.tapCards (.selected .self_ true)),
+          .grant (.nextAttackFromPermanent subject) (.grantKeyword .goAgain) .thisTurn,
+          .onPlayerEndPhase .turnPlayer (.prim (.destroy subject)) ]
+        Frame.run ctrl src false env [.mayPayResources .controller resources reward]
+    (s, [], frames)
   | .tapCards (.controlledPermanents player filter tapped) =>
     let (after, events) := changeTapStates s (permanentDestructionChoices s (evalPlayerRef s ctrl player) filter) tapped
     (after, events, [])
@@ -9612,11 +9644,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (withPermission, revealed ++ events, [])
   | .prepareGraveyardPlay instruction =>
     match instruction with
-    | .allowDiscardedInstant card =>
-      let effects := (card.filter (s.faceUpGraveyardContents ctrl).contains).toList.map fun id =>
-        { id := s.nextTimestamp, source := src, controller := ctrl, target := .obj id
-          op := .allowGraveyardPlay, duration := .thisTurn, timestamp := ⟨s.nextTimestamp⟩ : ContinuousEffect }
-      ({ s with activeEffects := s.activeEffects ++ effects, nextTimestamp := s.nextTimestamp + effects.length }, [], [])
+    | .allowDiscardedInstant card => (allowExactGraveyardPlay s ctrl src card, [], [])
+    | .allowTarget card => (allowExactGraveyardPlay s ctrl src (evalObjRef src card), [], [])
     | .asInstant filter =>
       let candidates := (s.zone (.player ctrl .graveyard)).filter (matchesPublicCombatCard s filter ·)
       let choice : DeckSearchChoice :=
@@ -11342,6 +11371,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       exact changeTapStates_inv hwf hok (evalObjRef src target).toList tapped
     | untapThenDestroyAtEnd target =>
       exact changeTapStates_inv hwf hok (evalObjRef src target).toList false
+    | supportEnteringAlly _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | controlledPermanents player filter tapped =>
       exact changeTapStates_inv hwf hok (permanentDestructionChoices s (evalPlayerRef s ctrl player) filter) tapped
     | heroesAndAllies player =>
@@ -12977,6 +13007,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | untapThenDestroyAtEnd target =>
       obtain ⟨ht, htn, hr⟩ := changeTapStates_ttr s (evalObjRef src target).toList false
       exact ⟨ht, htn, fun noneResult => hr.symm.trans noneResult⟩
+    | supportEnteringAlly _ _ => exact ⟨rfl, rfl, id⟩
     | controlledPermanents player filter tapped =>
       obtain ⟨turn, tournament, result⟩ := changeTapStates_ttr s
         (permanentDestructionChoices s (evalPlayerRef s ctrl player) filter) tapped
@@ -14040,6 +14071,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextTargetedWeaponAttack, .grantKeyword _ =>
           (weaponTarget.map EffectTarget.nextWeaponAttack).getD (.objects [])
         | .nextSourceWeaponAttack, .grantKeyword _ => .nextWeaponAttack src
+        | .nextAttackFromPermanent source, .grantKeyword _ =>
+          (evalObjRef src source).map EffectTarget.nextPermanentAttack |>.getD (.objects [])
         | .nextAttackWithWeapon weapon, .addPower _ =>
           (evalObjRef src weapon).map EffectTarget.nextWeaponAttack |>.getD (.objects [])
         | .triggerAttackSource, _ => .objects []

@@ -261,8 +261,8 @@ inductive Trigger where
   | onLeaveArena
   /-- This Ally permanent ceased to exist (CR 8.2.8a). -/
   | onDeath
-  /-- A matching Ally permanent controlled by this ability's controller died (CR 8.2.8a). -/
-  | onControlledAllyDeath (filter : CardFilter)
+  /-- A matching Ally permanent died. The resolving ability may first banish its graveyard object. -/
+  | onControlledAllyDeath (filter : CardFilter) (banishFaceDown : Bool := false)
   /-- An Ally currently attacking under the controller dies. -/
   | onControlledAttackingAllyDies
   /-- Phantasm destroys an attack action card under the controller. -/
@@ -652,6 +652,8 @@ inductive ModScope where
   | nextAttackCardFromArsenal (filter : CardFilter)
   /-- The next attack matching `f` made by controller during the duration. -/
   | nextAttack (f : CardFilter)
+  /-- The next attack sourced by the referenced permanent, regardless of its controller. -/
+  | nextAttackFromPermanent (source : ObjRef)
   /-- Modify the current attacker's next attack this turn. -/
   | nextAttackByActiveAttacker
   /-- The controller's next attack that targets a hero with the specified class. -/
@@ -899,6 +901,8 @@ inductive BanishedRecoveryReward where
   | power (amount : Int)
   /-- The next attack gains Go Again if the revealed card is a Zombie. -/
   | goAgain
+  /-- Destroy the source unless one eligible face-up card reaches the graveyard. -/
+  | maintainSource (filter : CardFilter)
 deriving DecidableEq, Repr
 
 /-- An optional play permission for a card banished from a privately viewed deck. -/
@@ -1201,6 +1205,8 @@ inductive TapInstruction where
   | selected (target : ObjRef) (tapped : Bool)
   /-- Untap the indicated permanent and destroy it at the beginning of the current turn's end phase. -/
   | untapThenDestroyAtEnd (target : ObjRef)
+  /-- Pay resources and tap the source to support a new ally's first attack and destroy it at end phase. -/
+  | supportEnteringAlly (resources : Nat) (ally : Option ObjId := none)
   /-- Tap all Heroes and Allies, optionally limited to those controlled by one player. -/
   | heroesAndAllies (controller : Option PlayerRef := none)
   /-- Set the tap state of every matching permanent controlled by the named player. -/
@@ -1534,6 +1540,8 @@ inductive GraveyardPlay where
   | choose (owner : PlayerRef) (filter : CardFilter) (duration : Duration)
   /-- Permit an eligible discarded instant to be played from its graveyard this turn. -/
   | allowDiscardedInstant (card : Option ObjId := none)
+  /-- Grant ordinary play timing to a declared face-up card in the controller's graveyard. -/
+  | allowTarget (card : ObjRef)
 deriving DecidableEq, Repr
 
 /-- Mutations and rewards that explicitly refer to the shared Treasure Island macro. -/

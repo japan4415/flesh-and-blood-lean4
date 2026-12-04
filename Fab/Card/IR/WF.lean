@@ -69,7 +69,7 @@ def Condition.wfBool (numSlots : Nat) : Condition → Bool
 /-- Check whether a `ModScope` stays within `numSlots` target slots and bound variables `env`. -/
 def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .self_ | .triggerAttackSource | .playedCard | .sourceWeaponAttacks | .nextSourceWeaponAttack => true
-  | .obj ref | .nextAttackWithWeapon ref => ref.wfBool numSlots env
+  | .obj ref | .nextAttackWithWeapon ref | .nextAttackFromPermanent ref => ref.wfBool numSlots env
   | .paidAttack _ => false
   | .targetedWeaponAttacks | .nextTargetedWeaponAttack => decide (0 < numSlots)
   | .nextCardPlayed _ | .nextAttackCardFromArsenal _ => true
@@ -264,6 +264,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .tapCards (.heroOrPermanent p _ selected) =>
     p.wfBool numSlots && selected.isNone
   | .tapCards (.selected target _) | .tapCards (.untapThenDestroyAtEnd target) => target.wfBool numSlots env
+  | .tapCards (.supportEnteringAlly _ ally) => ally.isNone
   | .tapCards (.controlledPermanents player _ _) => player.wfBool numSlots
   | .tapCards (.heroesAndAllies controller) => controller.all (PlayerRef.wfBool numSlots)
   | .destroyControlledRunechants _ | .putTopIntoArsenal => true
@@ -372,6 +373,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     | .asInstant _ => true
     | .choose player _ _ => player.wfBool numSlots
     | .allowDiscardedInstant card => card.isNone
+    | .allowTarget card => card.wfBool numSlots env
   | .loadArrowWithBonus _ => true
   | .destroy o => o.wfBool numSlots env
   | .discardHand p _ | .deckTopToGraveyard p _ _ => p.wfBool numSlots

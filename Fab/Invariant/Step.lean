@@ -1748,6 +1748,7 @@ private theorem processGameStateWithDeaths_core {s : GameState} (hwf : s.WF) (ho
   have hSettled := hClear.trans hGsp
   have hQueued : StepPreserves settled (processGameStateWithDeaths s) := by
     unfold processGameStateWithDeaths
+    simp only [gspRunWithMoves_state]
     exact sameBoard_preserves hSettled.wf hSettled.ownerOk hSettled.rollbackOk rfl rfl rfl rfl rfl
   exact hSettled.trans hQueued
 

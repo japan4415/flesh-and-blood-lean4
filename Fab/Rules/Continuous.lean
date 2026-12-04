@@ -653,6 +653,8 @@ inductive EffectTarget where
   | matchingDefenders (filter : CardFilter)
   /-- The next paid attack with the specified weapon. -/
   | nextWeaponAttack (weapon : ObjId)
+  /-- The next queued attack sourced by the specified permanent. -/
+  | nextPermanentAttack (source : ObjId)
 deriving DecidableEq, Repr
 
 /-- Whether `target` currently matches object `id` with derived characteristics `c`. -/
@@ -666,7 +668,7 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .playTrackedCard tid => tid == id
   | .objects ids => ids.contains id
   | .player _ | .cardPlaysBy _ _ _ | .nextDefendingHeroPlay _ | .weaponAttacks _ | .nextAttackCard _ _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
-  | .nextWeaponAttack _ | .nextDefend _ | .nextDefendGroup _ _ | .nextMatchingDefender _ _ | .nextDefendObject _ | .allAttacks _ | .attacksTargetingHero _
+  | .nextWeaponAttack _ | .nextPermanentAttack _ | .nextDefend _ | .nextDefendGroup _ _ | .nextMatchingDefender _ _ | .nextDefendObject _ | .allAttacks _ | .attacksTargetingHero _
   | .allFaceUpArsenalAttacks _ | .chainAttacks | .opposingAttacks _ | .nextHeroEndPhase _ _ | .nextAttackTargetingHeroClass _
   | .attackDefenders _ _ | .nextAttackWithCost _ | .attackSubtypeOrdinal _ _ | .liveAttacks _ _ => false
   | .matchingCard controller filter | .matchingControlledCard controller filter =>
