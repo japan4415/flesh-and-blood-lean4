@@ -5000,10 +5000,7 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         match criterion with
         | .attackerUsedReaction => attack.attackReactionUsed && !attack.attackLki.subtypes.contains .ally
         | .attackerDealtArcane => s.hasDealtArcaneDamage attack.attacker false
-        | .attackerAuraActivityGe minimum =>
-          let played := s.cardPlaysThisTurn.countP fun record =>
-            record.player == attack.attacker && record.subtypes.contains .aura
-          minimum ≤ played + s.auraCreationsThisTurn.count attack.attacker
+        | .attackerAuraActivityGe minimum => minimum ≤ s.auraActivityCount attack.attacker
         | .attackKeyword keyword => linkHasKeyword s attack keyword
         | .attackSupertype supertype => s.linkHasSupertype attack supertype
         | .attackColor color => attack.attack.any fun id => (s.characteristics id).any (·.color == some color)

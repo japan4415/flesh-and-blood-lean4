@@ -832,6 +832,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .colorEnteredSoulThisTurn color => s.colorsEnteredSoulThisTurn.contains (ctrl, color)
   | .allyEnteredGraveyardThisTurn => s.alliesEnteredGraveyardThisTurn.contains ctrl
   | .auraActivityThisTurn => s.auraActivityThisTurn.contains ctrl
+  | .auraActivityAtLeast minimum => decide (minimum ≤ s.auraActivityCount ctrl)
   | .controlledAuraDestroyedThisTurn =>
     s.destroyedCardsThisTurn.any fun (player, face) => player == ctrl && face.hasSubtype .aura
   | .createdObjectThisTurn card => s.objectsCreatedThisTurn.contains (ctrl, card)
@@ -2851,6 +2852,15 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
     { id := firstId + index, source, controller := p, stage := .prevention
       action, wardPitchCount, optional := match action with | .banishPrevent _ => true | _ => false }
 
+/-- Whether a live effect forbids the receiving hero from preventing arcane damage from this source. -/
+def deniesArcanePrevention (s : GameState) (target : PlayerId) (kind : DamageKind)
+    (origin : Option (PlayerId × ObjId)) : Bool :=
+  kind == .arcane && origin.any fun (lastController, source) =>
+    let controller := ((s.characteristics source).map (·.controller)).getD lastController
+    s.activeEffects.any fun effect =>
+      effect.controller == controller && effect.target == .player target &&
+        effect.op == .denyArcanePreventionFromController && !effect.waitsForNextTurn
+
 /-- Apply damage through the four-stage pipeline when there are no prevention choices
 (CR 6.4, 6.5, 7.5). -/
 def applyDamageWithPrevention (s : GameState) (target : PlayerId) (kind : DamageKind) (amt : Nat)
@@ -2861,7 +2871,9 @@ def applyDamageWithPrevention (s : GameState) (target : PlayerId) (kind : Damage
     let replacements := activeDamageReplacements s target kind origin
     let proposed : ReplacementState :=
       { event := .damage target kind amt, availResources := (s.poolOf target).resources
-        damageSource := origin, damagePreventable := preventable, positiveDamageProposed := true, daggerFlick }
+        damageSource := origin
+        damagePreventable := preventable && !deniesArcanePrevention s target kind origin
+        positiveDamageProposed := true, daggerFlick }
     settleDamage s target kind (applyReplacementPipeline [] replacements (proposed.armPreventionReductions replacements))
 
 /-- Prepare damage to each surviving living target, consuming one-shot source replacements in order. -/
@@ -3113,7 +3125,8 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
     let resist := resistEffects s p source nextAfterQuell
     let effects := replacements ++ barriers ++ spellvoid ++ quell ++ resist
     let proposed : ReplacementState :=
-      { event := .damage p kind amount, damageSource := origin, damagePreventable := preventable,
+      { event := .damage p kind amount, damageSource := origin
+        damagePreventable := preventable && !deniesArcanePrevention s p kind origin
         positiveDamageProposed := true, batch, daggerFlick }
     let damage := applyReplacementStage .standard [] effects
       (applyReplacementStage .selfOrIdentity [] effects (proposed.armPreventionReductions effects))
@@ -13131,6 +13144,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .playMatchingCardsAsInstant filter => some (.playMatchingCardsAsInstant filter)
       | .suppressAttackHitsOnHero => some .suppressAttackHitsOnHero
       | .nextRunechantDamageUnpreventable => some .nextRunechantDamageUnpreventable
+      | .denyArcanePreventionFromController => some .denyArcanePreventionFromController
       | .addDamageFromMatching amount kind attacksOnly => some (.addDamageFromMatching amount kind attacksOnly)
       | .addArcaneDamageFromMatching amount =>
         match clampNonNeg (evalNumExpr s ctrl env amount (some src)) with
@@ -13311,7 +13325,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .nextCardAsInstant _ _ _ _ | .player player, .nextCardAsInstantWithEntryCounter _ _
         | .player player, .playMatchingCardsAsInstant _
         | .player player, .nextNonAttackActionGoAgain | .player player, .suppressAttackHitsOnHero
-        | .player player, .nextRunechantDamageUnpreventable
+        | .player player, .nextRunechantDamageUnpreventable | .player player, .denyArcanePreventionFromController
         | .player player, .nextActionGoAgain | .player player, .cardTypePlayGoAgain _
         | .player player, .nextWagerPower _ _ _
         | .player player, .wagerTokenBonus _

@@ -644,7 +644,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .countsAsRunechant | .countsAsGold | .modifyPlayCostPerRunechant _ => true
   | .playableFromBanished | .playWateryGraveAfterColor _ | .firstWateryGravePlayGoAgain
   | .firstAttackActionOfSupertypePower _ _ | .firstAttackTargetingControllerPower _ | .denyNonAttackActionGoAgain
-  | .firstArcaneCardBonusFromSourceDamage | .nextRunechantDamageUnpreventable
+  | .firstArcaneCardBonusFromSourceDamage | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController
   | .denyAttackGainedGoAgain | .endPhaseDamageFromControlledPermanents _ _ => true
   | .discountFirstCardWithPositiveCost amount => decide (0 < amount)
   | .discountFirstHeroActivationAfterSoulEntry name amount => !name.isEmpty && decide (0 < amount)

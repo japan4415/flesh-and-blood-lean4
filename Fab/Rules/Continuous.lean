@@ -151,6 +151,8 @@ def DerivedChars.ofBase (o : Object) (face : CardFace) : DerivedChars :=
 inductive EffectOp where
   /-- One-use group consumed together on the controller’s next Runechant damage event. -/
   | nextRunechantDamageUnpreventable
+  /-- Deny prevention for this player's incoming arcane damage from this effect's controller. -/
+  | denyArcanePreventionFromController
   /-- Stage 1: copy all copyable characteristics of `face` (CR 6.3.2a). -/
   | copyFace (face : CardFace)
   /-- Stage 2: change controller to `p` (CR 6.3.2b). -/
@@ -414,7 +416,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .replaceNextLifeGainWithLoss
   | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
-  | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero
+  | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .skipHeroEndPhaseUntap | .suppressPhantasm => .stage6Ability
   | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .stage8ModNumeric
   | .setBasePower _ | .scaleBasePower _ _ | .halveBasePowerRoundedUp | .halveBaseDefenseRoundedUp
@@ -446,7 +448,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
   | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _
   | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
-  | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .addDamageFromMatching _ _ _
+  | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .addDamageFromMatching _ _ _
   | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero
   | .playedCardEntryCounter _ | .grantTappedAllyAttack _ _ _
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .add
@@ -501,7 +503,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
-  | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero
+  | .denyArcaneDamageIncreases | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ _ _ | .nextCardAsInstantWithEntryCounter _ _ | .playMatchingCardsAsInstant _ | .nextNonAttackActionGoAgain | .suppressAttackHitsOnHero
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .skipHeroEndPhaseUntap | .nextWagerPower _ _ _ | .wagerTokenBonus _ => c
   | .loseKeyword kw => { c with keywords := c.keywords.filter (· != kw) }
   | .suppressPhantasm => { c with keywords := c.keywords.filter (· != .phantasm) }

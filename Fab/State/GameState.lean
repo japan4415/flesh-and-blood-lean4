@@ -1977,6 +1977,11 @@ def arenaCombatEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
   let nextId := s.activeEffects.foldl (fun n effect => max n (effect.id + 1)) 0
   effects.zipIdx.map fun (effect, i) => { effect with id := nextId + i }
 
+/-- Number of aura plays and creations credited to the specified player this turn. -/
+def auraActivityCount (s : GameState) (p : PlayerId) : Nat :=
+  let plays := s.cardPlaysThisTurn.countP fun record => record.player == p && record.subtypes.contains .aura
+  plays + s.auraCreationsThisTurn.count p
+
 /-- Live continuous abilities provided by Afflictions under a player's control. -/
 def afflictionModifiers (s : GameState) (player : PlayerId) : List ContinuousMod :=
   (s.zone (.player player .permanent)).flatMap fun id =>
@@ -2372,6 +2377,9 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
   | .auraActivityThisTurn =>
     s.auraActivityThisTurn.contains base.controller && !base.types.contains .weapon &&
       ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+  | .auraActivityAtLeast minimum =>
+    decide (minimum ≤ s.auraActivityCount base.controller) &&
+      ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
   | .playedFromBanished => s.playedCardFromBanished id
   | .attackEnteredOutsideHandOrArsenal => s.attackEnteredOutsideHandOrArsenal id
   | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains base.controller
@@ -2556,6 +2564,10 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (Condition.auraActivityThisTurn, EffectOp.addPower amount)
     | .static_ (some .auraActivityThisTurn) .self_ (.grantKeyword keyword) =>
       some (Condition.auraActivityThisTurn, EffectOp.grantKeyword keyword)
+    | .static_ (some (condition@(.auraActivityAtLeast _))) .self_ (.addPower (.const amount)) =>
+      some (condition, EffectOp.addPower amount)
+    | .static_ (some (condition@(.auraActivityAtLeast _))) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .playedFromBanished) .self_ (.addPower (.const amount)) =>
       some (Condition.playedFromBanished, EffectOp.addPower amount)
     | .static_ (some .attackEnteredOutsideHandOrArsenal) .self_ (.addPower (.const amount)) =>

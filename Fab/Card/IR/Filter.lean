@@ -590,6 +590,8 @@ inductive Condition where
   | allyEnteredGraveyardThisTurn
   /-- This player has played or created an Aura in the current turn. -/
   | auraActivityThisTurn
+  /-- Count auras the controller played and auras their effects created this turn. -/
+  | auraActivityAtLeast (minimum : Nat)
   /-- An aura the controller controlled was destroyed during this turn. -/
   | controlledAuraDestroyedThisTurn
   /-- The controller created an object with this card identity in the current turn. -/

@@ -1039,9 +1039,18 @@ def EVR_086 : CardDef :=
           (.prim (.privateCardMove (.offerDrawForToken .turnPlayer EVR_195.id))) .nop } ]
     with status := .full }
 
+/-- Swarming Gloomveil gains effects for the auras its controller played or created this turn. -/
+def EVR_105_R : CardDef :=
+  { WTR.draftCard EVR_105_R_meta [
+      .static_ (some (.auraActivityAtLeast 1)) .self_ (.grantKeyword .goAgain),
+      .static_ (some (.auraActivityAtLeast 2)) .self_ (.addPower (.const 1)),
+      .triggered .onHitHero false none (some (.auraActivityAtLeast 3)) {
+        body := .grant (.player .defendingHero) .denyArcanePreventionFromController .thisTurn } ]
+    with status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
-  [
+  [EVR_105_R,
   EVR_023_B, EVR_085, EVR_086,
   EVR_167_R, EVR_168_Y, EVR_169_B,
   EVR_142_B, EVR_143_B,

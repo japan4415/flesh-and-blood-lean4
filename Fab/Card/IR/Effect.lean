@@ -2891,6 +2891,8 @@ inductive ContinuousMod where
   | firstArcaneCardBonusFromSourceDamage
   /-- The controller’s next Runechant damage event this turn cannot be prevented. -/
   | nextRunechantDamageUnpreventable
+  /-- The affected hero cannot prevent arcane damage from this modifier's controller. -/
+  | denyArcanePreventionFromController
   /-- Discount the first card with a positive cost property played each turn. -/
   | discountFirstCardWithPositiveCost (amount : Nat)
   /-- Discount the first hero ability on the owner's turn after a card with this name phrase entered their Soul. -/
