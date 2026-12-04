@@ -1569,10 +1569,16 @@ def PEN_141_R : CardDef :=
       .triggered .onAttack false none none { body := equip },
       .triggered .onHitHero false none none { body := silence } ] with status := .full }
 
+/-- Deep Recesses can banish itself face down to banish a card from each affected hero's graveyard. -/
+def PEN_190_B : CardDef :=
+  let body := Effect.may (.prim (.banishFromHeroesWithLifeLoss .graveyard true)) .nop
+  { WTR.draftCard PEN_190_B_meta [
+      .triggered .onChainClose false none (some .sourceAttackedOnThisChain) { body } ] with status := .full }
+
 /-- Logical cards introduced with Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
-  PEN_017, PEN_021_B, PEN_060, PEN_141_R, PEN_264_B,
+  PEN_017, PEN_021_B, PEN_060, PEN_141_R, PEN_190_B, PEN_264_B,
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
   PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_035_R, PEN_043, PEN_050_B, PEN_062_R, PEN_063_B, PEN_064_R, PEN_065_R, PEN_067_B, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_166_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,

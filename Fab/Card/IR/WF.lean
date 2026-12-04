@@ -158,7 +158,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishTopForAttackPower _ => true
   | .banishAttackAndDefendingCards link | .destroyHitLinkDefenders link => link.isNone
   | .banishTopAndLinkDefender hero link selected => hero.isNone && link.isNone && selected.isNone
-  | .banishFromHeroesWithLifeLoss zone => zone == .hand || zone == .arsenal || zone == .deck
+  | .banishFromHeroesWithLifeLoss zone _ =>
+    zone == .hand || zone == .arsenal || zone == .deck || zone == .graveyard
   | .chooseTokenToCreate p tokens => p.wfBool numSlots && !tokens.isEmpty
   | .createTokenForChosenOpponent _ | .equipWeaponTokens _ _ => true
   | .chooseOpposingTokens tokens _ => !tokens.isEmpty

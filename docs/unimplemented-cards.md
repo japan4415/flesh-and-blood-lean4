@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **424 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **423 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -422,7 +422,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_177_Y` | PEN177 | Herald of Victoria | `todo` |
 | `PEN_182_Y` | PEN182 | Blessing of Themis | `todo` |
 | `PEN_189_B` | PEN189 | Pound of Flesh | `todo` |
-| `PEN_190_B` | PEN190 | Deep Recesses of Existence | `todo` |
 | `PEN_218_R` | PEN218 | Doubling Season | `todo` |
 | `PEN_225_B` | PEN225 | Monolith of Galcia | `todo` |
 | `PEN_249_R` | PEN249 | Haboob | `todo` |
