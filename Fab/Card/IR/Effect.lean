@@ -361,6 +361,8 @@ inductive Trigger where
   | onAttackActionHitHeroWithSupertype (kind : Supertype)
   /-- The controlling hero was actually dealt positive damage after prevention. -/
   | onControllerDamaged
+  /-- The controller was dealt damage by an opposing hero for the first time this turn. -/
+  | onFirstOpposingHeroDamageThisTurn
   /-- The controller dealt damage or damage was dealt to their hero. -/
   | onControllerDealsOrReceivesDamage
   /-- The source's controller dealt positive damage to a hero or living permanent. -/
@@ -944,6 +946,8 @@ inductive HandRevealFollowUp where
   | discardMatchingAfterCannon (filter : CardFilter) (token : CardId)
   /-- Optionally reveal a matching card and create a token if it was revealed. -/
   | optionalTokenFromMatchingCard (filter : CardFilter) (token : CardId)
+  /-- Optionally reveal a matching card, then deal one arcane damage to the specified hero. -/
+  | optionalArcaneFromMatchingCard (filter : CardFilter) (recipient : PlayerRef)
   /-- Reveal any number of matching cards for Go Again, then power, then a card draw at successive thresholds. -/
   | attackRewards (filter : CardFilter) (power : Int)
   /-- Discard a card unless a card with power above the captured hit damage is revealed. -/

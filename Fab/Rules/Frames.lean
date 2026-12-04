@@ -3475,6 +3475,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.banishNamedDeckTop .defendingHero token name) =>
     .prim (.banishNamedDeckTop (.seated p) token name)
   | .prim (.draw .defendingHero count) => .prim (.draw (.seated p) count)
+  | .prim (.revealHandSubset owner count all (.optionalArcaneFromMatchingCard filter .defendingHero)) =>
+    .prim (.revealHandSubset owner count all (.optionalArcaneFromMatchingCard filter (.seated p)))
   | .prim (.heroGroup (.defeatHero .defendingHero)) => .prim (.heroGroup (.defeatHero (.seated p)))
   | .prim (.heroGroup (.controlledDaggersHitHero .defendingHero)) =>
     .prim (.heroGroup (.controlledDaggersHitHero (.seated p)))
@@ -3717,10 +3719,21 @@ def firstDamageDealtTriggers (before after : GameState) (player : PlayerId) (eve
     source == some player && target != player) && events.any (fun
     | .damageDealt target _ amount => target != player && decide (0 < amount)
     | _ => false)
-  installedCardTriggers after player (fun
+  let receiving := (events.filterMap fun
+    | .damageDealt target _ amount =>
+      if target != player && amount > 0 then some target else none
+    | _ => none).eraseDups
+  let firstReceived := receiving.filter fun target =>
+    !before.heroDamageThisTurn.any fun (source, recipient) =>
+      recipient == target && source.any (· != target)
+  let observers := firstReceived.flatMap fun target =>
+    (installedCardTriggers after target (· == .onFirstOpposingHeroDamageThisTurn)
+      (includeAttackingAuras := true)).map fun (trigger, once) =>
+        (trigger.bindDefendingHero player, once)
+  (installedCardTriggers after player (fun
     | .onFirstArcaneDamageThisTurn => firstArcane
     | .onFirstDamageToOpposingHeroThisTurn => firstOpposingHero
-    | _ => false) (includeAttackingAuras := true)
+    | _ => false) (includeAttackingAuras := true)) ++ observers
 
 /-- Collect each participant's triggers for one positive damage event. -/
 def damageParticipantTriggers (s : GameState) (controller target : Option PlayerId) :
