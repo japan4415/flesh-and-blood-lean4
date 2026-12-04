@@ -631,8 +631,23 @@ def MPW_068_R : CardDef :=
       .grant sword (.grantTrigger .onHitHero (some warrior) destroy) .thisTurn ] })
     with status := .full }
 
+/-- Terms of Combat strengthens the next weapon attack and rewards each defense reaction on it. -/
+def MPW_034_R : CardDef :=
+  let weapon := ModScope.nextAttack .weaponAttack
+  let reward := Effect.prim (.draw .controller (.const 1))
+  { WTR.draftCard MPW_034_R_meta [] (some { body := .seqL [
+    .grant weapon (.addPower (.const 4)) .thisTurn,
+    .grant weapon (.grantTrigger .onDefenseReactionOnAttackLink none reward) .thisTurn ] })
+    with status := .full }
+
+/-- Stand Tall gains defense for reactions played or activated by the attacking hero. -/
+def MPW_037_Y : CardDef :=
+  { WTR.draftCard MPW_037_Y_meta [
+    .triggered .onAttackerReactionWhileDefending false none none {
+      body := .grant .self_ (.addDefense (.const 2)) .thisChainLink } ] with status := .full }
+
 /-- Implemented Mastery Pack Warrior card rules. -/
-def overrides : List CardDef := [DDD_005, MPW_005, MPW_068_R,
+def overrides : List CardDef := [MPW_034_R, MPW_037_Y, DDD_005, MPW_005, MPW_068_R,
   MPW_013, MPW_046_B, MPW_047_B, MPW_144_R,
   MPW_009, MPW_063_Y,
   MPW_036_B,
