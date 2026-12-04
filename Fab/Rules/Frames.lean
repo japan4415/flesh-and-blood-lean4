@@ -630,8 +630,8 @@ def banishedPlayDiscount (s : GameState) (p : PlayerId) (id : ObjId) : Nat :=
       | _ => amount) 0
   else 0
 
-/-- Whether this effect applies to the player's next matching action card (CR 8.1.1d). -/
-def ContinuousEffect.appliesNextInstant (effect : ContinuousEffect) (p : PlayerId) (face : CardFace)
+/-- Whether this effect allows a matching card to be played as an instant, or is used up by its play. -/
+def ContinuousEffect.appliesInstantTiming (effect : ContinuousEffect) (p : PlayerId) (face : CardFace)
     (arsenalCard : Option ObjId := none) (activeLink : Option LinkId := none) (consume : Bool := false) : Bool :=
   let affected := match effect.target with
     | .player player => player == p
@@ -644,6 +644,8 @@ def ContinuousEffect.appliesNextInstant (effect : ContinuousEffect) (p : PlayerI
         (link.isNone || activeLink == link) && cardFaceMatches filter face
     | .nextCardAsInstantWithEntryCounter filter _ =>
       (face.hasType .action || consume) && cardFaceMatches filter face
+    | .playMatchingCardsAsInstant filter =>
+      !consume && face.hasType .action && cardFaceMatches filter face
     | _ => false
 
 /-- Among eligible timing permissions, select one that rewards the explicit announcement at instant speed. -/
@@ -654,7 +656,7 @@ def rewardedInstantPermission? (s : GameState) (p : PlayerId) (card : ObjId) (fa
   (s.activeEffects.find? fun effect =>
     (match effect.op with
      | .nextCardAsInstant _ _ _ true | .nextCardAsInstantWithEntryCounter _ _ => true
-     | _ => false) && effect.appliesNextInstant p face arsenal link).map (·.id)
+     | _ => false) && effect.appliesInstantTiming p face arsenal link).map (·.id)
 
 /-- Targets printed on the card or selected play-time mode (CR 5.1.4a). -/
 def cardPlayTargets (card : CardDef) (modeIdx : Option Nat) : List TargetSpec :=
@@ -1032,7 +1034,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | .lowerLifeThanEachOpponent =>
           s.turnOrder.all fun hero => hero == p || s.lifeOf hero ≤ 0 || s.lifeOf p < s.lifeOf hero
       let hasTimingPermission := fromDeck || printedTiming || (fromArsenal && heroAllowsArsenalInstant s p c.front) ||
-        s.activeEffects.any (·.appliesNextInstant p c.front
+        s.activeEffects.any (·.appliesInstantTiming p c.front
           (if fromArsenal && (s.obj? id).any (!·.faceDown) then some id else none)
           ((s.combat.bind CombatChain.activeLink?).map (·.linkId)))
       let basePower := if registered.splitRight.isSome then c.front.power
@@ -5516,7 +5518,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
   let instantTimingLink := if updatedInfo.playedAsInstant then
     (s.combat.bind CombatChain.activeLink?).map (·.linkId) else none
   let remainingEffects := remainingEffects.filterMap fun effect =>
-    if card.any (fun c => effect.appliesNextInstant p c.front
+    if card.any (fun c => effect.appliesInstantTiming p c.front
         (if fromArsenal then some layerId else none) instantTimingLink (consume := true)) then
       match effect.op with
       | .nextCardAsInstant _ (bonus + 1) _ _ =>

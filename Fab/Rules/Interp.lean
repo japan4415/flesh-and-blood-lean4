@@ -12813,6 +12813,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .denyArcaneDamageIncreases => some .denyArcaneDamageIncreases
       | .nextCardAsInstant filter bonus drawOnUse => some (.nextCardAsInstant filter bonus none drawOnUse)
       | .nextCardAsInstantWithEntryCounter filter counter => some (.nextCardAsInstantWithEntryCounter filter counter)
+      | .playMatchingCardsAsInstant filter => some (.playMatchingCardsAsInstant filter)
       | .suppressAttackHitsOnHero => some .suppressAttackHitsOnHero
       | .addDamageFromMatching amount kind attacksOnly => some (.addDamageFromMatching amount kind attacksOnly)
       | .addArcaneDamageFromMatching amount =>
@@ -12992,6 +12993,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .addTokenCreationMatching _ _
         | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _ _ _
         | .player player, .nextCardAsInstant _ _ _ _ | .player player, .nextCardAsInstantWithEntryCounter _ _
+        | .player player, .playMatchingCardsAsInstant _
         | .player player, .nextNonAttackActionGoAgain | .player player, .suppressAttackHitsOnHero
         | .player player, .nextActionGoAgain | .player player, .cardTypePlayGoAgain _
         | .player player, .nextWagerPower _ _ _
