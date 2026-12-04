@@ -147,6 +147,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     | .demandGold victim damage remaining chosen =>
       victim.wfBool numSlots && damage > 0 && remaining.isNone && chosen.isNone
     | .raidGold _ remaining gained chosen => remaining.isNone && !gained && chosen.isNone
+    | .returnControlledToHand _ => true
   | .wager attack _ => attack.wfBool numSlots env
   | .awardWager _ _ _ _ _ => false
   | .createTokensForHeroes _ (.choosing _ _) => false
@@ -198,6 +199,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     p.wfBool numSlots && selected.isNone
   | .destroyCards p _ | .destroyOneArsenal p _ _ | .banishArsenal p | .banishOneArsenal p _
   | .banishedCardEffect (.concealAll p) => p.wfBool numSlots
+  | .banishedCardEffect (.moveIntimidatedToGraveyard p) => p.wfBool numSlots
   | .chooseArsenalToTurnFaceUp p _ selected _ _ _ => p.wfBool numSlots && selected.isNone
   | .arsenalEffect (.scheduleBanishmentLoad ..) | .arsenalEffect (.loadFromBanishment ..) => false
   | .arsenalEffect (.addAim arrow) => arrow.isNone

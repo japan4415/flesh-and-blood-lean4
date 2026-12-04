@@ -127,6 +127,8 @@ def PendingTrigger.declaredEffect (t : PendingTrigger) (hero : Option PlayerId)
 inductive DelayedTriggerWatch where
   /-- Trigger once at the beginning of this phase. -/
   | phase (phase : Phase)
+  /-- Return this exact object banished by Intimidate at the start of this turn's end phase. -/
+  | intimidationReturn (turn : Nat)
   /-- Trigger once at the beginning of this hero's next end phase. -/
   | playerEndPhase (player : PlayerId)
   /-- Trigger only at this player's next start phase, even when scheduled during a start phase. -/

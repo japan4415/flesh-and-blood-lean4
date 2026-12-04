@@ -3114,7 +3114,7 @@ def intimidateHandFront (s : GameState) (ctrl target : PlayerId) : GameState × 
         { id := s1.nextTimestamp
           controller := ctrl
           source := banId
-          watch := .phase .endPhase
+          watch := .intimidationReturn s.turn
           effect := .prim (.moveCard .self_ .hand .top false) }
       ({ s1 with
           delayedTriggers := s1.delayedTriggers ++ [dt]
@@ -5303,6 +5303,13 @@ def preparePermanentControl (s : GameState) (ctrl : PlayerId) (src : ObjId)
     if candidates.contains chosen then PermanentControlPlan.change giving receiving chosen stealing success failure
     else .proceed failure
   match instruction with
+  | .returnControlledToHand filter =>
+    let options := (permanentDestructionChoices s ctrl filter).eraseDups.map fun id =>
+      Effect.prim (.moveCard (.declared id) .hand .top false)
+    match options with
+    | [] => .proceed []
+    | [only] => .proceed [run [only]]
+    | _ => modes options
   | .transfer fromPlayer toPlayer filter drawIfUnchanged chosen =>
     let giving := evalPlayerRef s ctrl fromPlayer
     let receiving := evalPlayerRef s ctrl toPlayer
@@ -7063,6 +7070,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let count := eligible.countP fun id => (s.objectFace? id).any (cardFaceMatches filter)
       if count == 0 then [] else [.run ctrl src false env [.prim (.createToken .controller token count)]]
     (concealCards s eligible, [], rewards)
+  | .banishedCardEffect (.moveIntimidatedToGraveyard pref) =>
+    let player := evalPlayerRef s ctrl pref
+    let zone := Zone.player player .banished
+    let candidates := s.delayedTriggers.filterMap fun trigger =>
+      if trigger.watch == .intimidationReturn s.turn && s.locate trigger.source == some zone &&
+          (s.obj? trigger.source).any (·.faceDown) then some trigger.source else none
+    let choice : DeckSearchChoice := {
+      destination := .player player .graveyard, reveal := false, mayFail := false,
+      shuffleAfter := false, searchesDeck := false, viewedCards := some [] }
+    (s, [], if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some choice)])
   | .banishedCardEffect (.concealAll pref) =>
     let target := evalPlayerRef s ctrl pref
     (concealCards s (s.zone (.player target .banished)), [], [])
@@ -9462,7 +9479,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       exact banishManyObjs_inv ctrl false ((s.zone (.player (evalPlayerRef s ctrl pref) .deck)).take 1) hwf hok
     | revealAttackForPowerLoss _ =>
       exact banishManyObjs_inv ctrl false (banishedPlayFromDeckCards s ctrl .attackAction .revealThroughMatch) hwf hok
-    | searchDeckForSameName _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | searchDeckForSameName _ _ | moveIntimidatedToGraveyard _ =>
+      exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | grant _ _ _ | allowZonePlay _ _ | allowCostCardsNextActionPhase _ => exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     | concealAll pref =>
@@ -10765,7 +10783,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       have preserved := banishManyObjs_ttr ctrl false
         (banishedPlayFromDeckCards s ctrl .attackAction .revealThroughMatch) s
       exact ⟨preserved.1, preserved.2.1, fun hr => preserved.2.2.symm.trans hr⟩
-    | searchDeckForSameName _ _ => exact ⟨rfl, rfl, id⟩
+    | searchDeckForSameName _ _ | moveIntimidatedToGraveyard _ => exact ⟨rfl, rfl, id⟩
     | grant _ _ _ | allowZonePlay _ _ | allowCostCardsNextActionPhase _ => exact ⟨rfl, rfl, id⟩
     | matchDeckTopInHand pref =>
       have h := banishManyObjs_ttr ctrl false ((s.zone (.player (evalPlayerRef s ctrl pref) .deck)).take 1) s

@@ -1117,6 +1117,8 @@ inductive BanishedCardEffect where
   | revealAttackForPowerLoss (missing : Int)
   /-- Banish cards and lose life until the power threshold is met or the hero is defeated. -/
   | untilPowerOrDefeat (minimum : Int)
+  /-- Put a face-down card banished by Intimidate this turn into its owner's graveyard. -/
+  | moveIntimidatedToGraveyard (player : PlayerRef)
 deriving DecidableEq, Repr
 
 /-- The deck cards that an instruction banishes and makes playable. -/
@@ -1228,7 +1230,7 @@ inductive GoldRaidReward where
   | keyword (keyword : KeywordInst)
 deriving DecidableEq, Repr
 
-/-- Choose and transfer arena objects without changing their physical identity. -/
+/-- Choose how to transfer or return arena objects. -/
 inductive PermanentControl where
   /-- The effect controller chooses a matching permanent. -/
   | transfer (previous next : PlayerRef) (filter : CardFilter)
@@ -1244,6 +1246,8 @@ inductive PermanentControl where
   /-- Take one Gold token from each player who had more Gold at the start of this instruction. -/
   | raidGold (reward : GoldRaidReward) (remaining : Option (List PlayerId) := none)
       (gained : Bool := false) (chosen : Option ObjId := none)
+  /-- Return a matching permanent the effect controller controls to its owner's hand. -/
+  | returnControlledToHand (filter : CardFilter)
 deriving DecidableEq, Repr
 
 /-- Choose a public graveyard card to banish and allow the effect's controller to play it. -/
