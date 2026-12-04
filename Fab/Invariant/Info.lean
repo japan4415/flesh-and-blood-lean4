@@ -1199,7 +1199,7 @@ private theorem HiddenEquiv.equipmentItemOrWeaponChoices_eq {p : PlayerId} {s1 s
     equipmentItemOrWeaponChoices s1 = equipmentItemOrWeaponChoices s2 := by
   have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
   have hequip : s1.equippedCardIds = s2.equippedCardIds := funext h.equippedCardIds_eq
-  simp only [equipmentItemOrWeaponChoices, hobj, h.destructionCandidates_eq, hequip,
+  simp only [equipmentItemOrWeaponChoices, arenaEquipment, h.arenaContents_eq, hobj, h.destructionCandidates_eq, hequip,
     h.visibleZones .stack rfl, h.playerCount, h.characteristics_eq]
 
 private theorem HiddenEquiv.linkAllowsDefender_eq {p : PlayerId} {s1 s2 : GameState}
@@ -1351,7 +1351,6 @@ theorem HiddenEquiv.canPickCardMode_eq {p : PlayerId} {s1 s2 : GameState}
     cardModeColorAllowed, GameState.playedOtherColorThisTurn, h.cardColorsPlayedThisTurn,
     cardModeHasObjectTargets, h.cardPlayObjectChoices_eq]
 
-/-- Play legality for the viewing player depends only on observable information. -/
 /-- Private deck-top plays agree when the observer can see the same card. -/
 theorem HiddenEquiv.deckTopInstantPlay_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : deckTopInstantPlay? s1 p = deckTopInstantPlay? s2 p := by
@@ -1359,6 +1358,7 @@ theorem HiddenEquiv.deckTopInstantPlay_eq {p : PlayerId} {s1 s2 : GameState}
   simp only [deckTopInstantPlay?, h.visibleDeckTop, deckTopPlayGrant?, playPermissionHero?,
     h.heroTargetObject_eq, GameState.obj?, h.objects, h.characteristics_eq, faces, h.activatedThisTurn]
 
+/-- Play legality for the viewing player depends only on observable information. -/
 theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : HiddenEquiv p s1 s2)
     (id : ObjId) (asInstant : Bool := false) (mode : MeldMode := .left) :
     canPlayCard s1 p id asInstant mode = canPlayCard s2 p id asInstant mode := by
