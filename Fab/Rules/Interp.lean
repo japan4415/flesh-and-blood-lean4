@@ -2692,13 +2692,21 @@ def banishDamagePreventionSources (s : GameState) (result : ReplacementState) : 
   let (after, later) := settleAllyDamagePreventions settled result.allySourcePreventions
   (after, events ++ later)
 
+/-- An optional Shatter replacement belongs to the current controller of the granted weapon ability. -/
+def weaponShatterController? (s : GameState) (effect : ContinuousEffect) : Option PlayerId :=
+  match effect.target, effect.op with
+  | .weaponAttacks weapon, .weaponDamageMayShatter => (s.characteristics weapon).map (·.controller)
+  | _, _ => none
+
 /-- Settle costs and consumed effects before making the life change of a damage event. -/
 def settleDamagePrevention (s : GameState) (result : ReplacementState) : GameState × List Event :=
   let (paid, spent) := removeCountersFromObjects (damagePreventionBoard s result) result.counterRemovals
   let (settled, destroyed) := destroyManyObjs paid result.destroyedSources
   let (banished, moved) := banishDamagePreventionSources settled result
   let (rewarded, created) := settlePreventionRewards banished result.orderedPreventionRewards
-  let actor := match result.event with
+  let shatter := s.activeEffects.findSome? fun effect =>
+    if result.usedIds.contains effect.id then weaponShatterController? s effect else none
+  let actor := shatter.orElse fun _ => match result.event with
     | .damage target .. => some target
     | _ => none
   let logged := { rewarded with
@@ -3561,11 +3569,11 @@ def weaponDamageReplacements (s : GameState) (origin : Option (PlayerId × ObjId
   match physicalDamageWeapon? s origin with
   | none => []
   | some weapon =>
-    (s.activeEffects.filterMap fun effect =>
-      if effect.target == .weaponAttacks weapon && effect.op == .weaponDamageMayShatter && !effect.waitsForNextTurn then
-        some { id := effect.id, source := effect.source, controller := effect.controller, stage := .standard
-               action := .shatterEquipment, optional := true }
-      else none)
+    s.activeEffects.filterMap fun effect => do
+      if effect.target != .weaponAttacks weapon || effect.waitsForNextTurn then none else
+      let controller ← weaponShatterController? s effect
+      some { id := effect.id, source := weapon, controller, stage := .standard
+             action := .shatterEquipment, optional := true }
 
 /-- Open a prevention choice when Arcane Barrier is available or fixed prevention competes
 with another eligible effect (CR 6.4.10, 6.5.1). -/

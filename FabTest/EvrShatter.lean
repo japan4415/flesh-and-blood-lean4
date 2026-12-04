@@ -47,7 +47,9 @@ private def result (replace : Bool) : Option Bool := do
     !actions.contains (own (.pickReplacement (some equalArmor.n))) &&
     (done.zone (.player opponent .graveyard)).any
       (fun id => (done.cardDefOf? id).any (·.id == low.id)) == replace &&
-    done.lifeOf opponent == (if replace then 20 else 18) && link.hit == !replace
+    done.lifeOf opponent == (if replace then 20 else 18) && link.hit == !replace &&
+    done.destroyedCardsByPlayerThisTurn.any (fun (player, face) => player == payer && face.name == low.front.name) == replace &&
+    !done.destroyedCardsByPlayerThisTurn.any (fun (player, face) => player == opponent && face.name == low.front.name)
 
 private def replacementChoice (selection : Option Nat) : Action := own (.pickReplacement selection)
 
@@ -120,11 +122,20 @@ private def twoDefenseGroups (replaceFirst : Bool) : Option Bool := do
     (finished.zone (.player opponent .graveyard)).any (fun id => (finished.cardDefOf? id).any (·.id == low.id)) == replaceFirst &&
     (finished.zone (.player third .graveyard)).any (fun id => (finished.cardDefOf? id).any (·.id == low.id))
 
+private def usesWeaponController : Option Bool := do
+  let (s, source) ← placeCard setup opponent .weapon weapon
+  let grant : ContinuousEffect := {
+    id := s.nextTimestamp, source, controller := payer, target := .weaponAttacks source,
+    op := .weaponDamageMayShatter, duration := .thisTurn, timestamp := ⟨s.nextTimestamp⟩ }
+  let replacements := weaponDamageReplacements { s with activeEffects := [grant] } (some (opponent, source))
+  return replacements.map (·.controller) == [opponent]
+
 #guard result true == some true
 #guard result false == some true
 #guard shatterAndCrushingImpact true == some true
 #guard shatterAndCrushingImpact false == some true
 #guard twoDefenseGroups true == some true
 #guard twoDefenseGroups false == some true
+#guard usesWeaponController == some true
 
 end FabTest.EvrShatter

@@ -281,7 +281,7 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
     st.damageSource.any (fun origin => origin.2 == card) && decide (0 < damage)
   | .raiseSmallDamage minimum, .damage _ _ damage _ =>
     st.damageSource.any (fun origin => origin.1 == e.controller) && decide (0 < damage ∧ damage < minimum)
-  | .shatterEquipment _, .damage _ .physical damage _ => decide (0 < damage)
+  | .shatterEquipment (some _), .damage _ .physical damage _ => decide (0 < damage)
   | .redirectZone watchDst _ _, .moveToZone _ _ _ dst _ => dst == watchDst
   | .replaceDrawWithLife _, .drawCard _ cnt => decide (0 < cnt)
   | .wardPrevent _, .damage target _ amt _ | .banishPrevent _, .damage target _ amt _ =>
@@ -384,9 +384,9 @@ def performOneReplacement (st : ReplacementState) (e : ReplacementEffect) : Repl
     { stUsed with event := .damage target .arcane (damage + amount) tag }
   | .raiseSmallDamage minimum, .damage target kind _ tag =>
     { stUsed with event := .damage target kind minimum tag }
-  | .shatterEquipment (some equipment), .damage target .physical _ tag =>
-    { stUsed with event := .damage target .physical 0 tag
-                  destroyedSources := st.destroyedSources ++ [equipment] }
+  | .shatterEquipment equipment, .damage target .physical amount tag =>
+    { stUsed with event := .damage target .physical (if equipment.isSome then 0 else amount) tag
+                  destroyedSources := st.destroyedSources ++ equipment.toList }
   | .redirectZone _ newDst fd, .moveToZone obj owner src _ _ =>
     { stUsed with event := .moveToZone obj owner src newDst fd }
   | .replaceDrawWithLife gain, .drawCard p _ =>

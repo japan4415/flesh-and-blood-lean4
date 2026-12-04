@@ -2883,8 +2883,8 @@ inductive DamagePreventionRule where
   | destroySelfToPreventDamage (amount : Nat)
   /-- The affected hero may banish this permanent to prevent part of one damage event. -/
   | banishSelfToPreventDamage (amount : Nat)
-  /-- Prevent this much damage per event to this permanent's controller while it remains in the arena. -/
-  | preventDamagePerEvent (amount : Nat) (kind : Option DamageKind := none)
+  /-- Prevent this much damage per event to the controller, optionally only while this card is in combat. -/
+  | preventDamagePerEvent (amount : Nat) (kind : Option DamageKind := none) (combatOnly : Bool := false)
   /-- Prevent a damage event if exactly this amount would reach the controller. -/
   | preventExactDamage (amount : Nat)
   /-- Prevent this much on the first damage event this source replaces each turn (CR 6.4.2b). -/
@@ -3554,8 +3554,9 @@ abbrev banishSelfToPreventDamage (amount : Nat) : ContinuousMod :=
   .damagePreventionRule (.banishSelfToPreventDamage amount)
 
 @[inherit_doc DamagePreventionRule.preventDamagePerEvent, match_pattern]
-abbrev preventDamagePerEvent (amount : Nat) (kind : Option DamageKind := none) : ContinuousMod :=
-  .damagePreventionRule (.preventDamagePerEvent amount kind)
+abbrev preventDamagePerEvent (amount : Nat) (kind : Option DamageKind := none)
+    (combatOnly : Bool := false) : ContinuousMod :=
+  .damagePreventionRule (.preventDamagePerEvent amount kind combatOnly)
 
 @[inherit_doc DamagePreventionRule.preventExactDamage, match_pattern]
 abbrev preventExactDamage (amount : Nat) : ContinuousMod :=

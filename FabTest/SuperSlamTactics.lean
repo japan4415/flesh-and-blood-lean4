@@ -25,8 +25,9 @@ private def attack : CardDef := {
     color := some .red
     cost := some { actionPoints := 1 } } }
 
-private def small : CardDef := {
-  attack with id := ⟨"Tactics fixture small"⟩,
+private def small : CardDef :=
+  { attack with
+    id := ⟨"Tactics fixture small"⟩
     front := { attack.front with name := "Tactics fixture small", power := some 2, color := some .blue } }
 
 private def hero : CardDef := {
@@ -48,6 +49,7 @@ private def play (s : GameState) (card : CardDef) : Option GameState := do
 private def truth (guessCorrect : Bool) : Option Bool := do
   let (s, viewed) ← placeCard board opponent .deck attack
   let (s, held) ← placeInHand s payer small
+  let (s, _) ← placeInHand s payer small
   let (s, block) ← placeInHand s opponent SUP_077_Y
   let attacked ← play s attack
   let declaring ← runActions attacked passBoth
@@ -89,12 +91,13 @@ private def battered (armed : Bool) : Option Bool := do
 private def cheap (boo discard : Bool) : Option Bool := do
   let (s, recipient) ← placeCard board opponent .hero hero
   let (s, held) ← placeInHand s opponent small
+  let (s, _) ← placeInHand s opponent small
   let (s, source) ← placeInHand s payer SUP_094_Y
   let state := { s with crowdResponsesThisTurn := if boo then [(payer, .boo)] else [] }
   let playInstant := act (.playCard source true)
   if !boo then return !(legalActions state).contains playInstant
   let waiting ← runActions state ([playInstant, act (.pickHeroTarget opponent)] ++ passBoth)
-  let chosen ← runActions waiting ([other (.pickMay discard)] ++
+  let chosen ← runActions waiting ([other (.pickMode (if discard then 1 else 0))] ++
     if discard then [other (.pickDiscardCard held)] else [])
   return (s.locate recipient).isSome &&
     chosen.lifeOf opponent == (if discard then 20 else 18) &&

@@ -6134,10 +6134,11 @@ def standardDamageSeating (s : GameState) (first : PlayerId) (effects : List Rep
 def standardDamageFrames (s : GameState) (receiver : PlayerId) (effects : List ReplacementEffect)
     (damage : ReplacementState) (attack : Option ObjId) (stage : ArcaneDamageStep) : List Frame :=
   let equipment := shatterEquipmentChoices s receiver attack damage
-  let eligible (effect : ReplacementEffect) := effect.eligible .standard damage &&
+  let eligible (effect : ReplacementEffect) :=
     match effect.action with
-    | .shatterEquipment _ => !equipment.isEmpty
-    | _ => true
+    | .shatterEquipment _ => equipment.head?.any fun id =>
+      ({ effect with action := .shatterEquipment (some id) }).eligible .standard damage
+    | _ => effect.eligible .standard damage
   match stage with
   | .startStandard =>
     let controllers := ((effects.filter eligible).map (·.controller)).eraseDups
