@@ -7148,6 +7148,26 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .heroGroup (.defeatHero player) =>
     let defeated := s.setLife (evalPlayerRef s ctrl player) 0
     (checkHeroDefeat defeated, [], [])
+  | .heroGroup (.secretNumberDeckSearch maximum remaining chosen) =>
+    let heroes := remaining.getD (heroEffectOrder s ctrl)
+    let outcome : List Event × List Frame := match heroes with
+      | player :: later =>
+        let options := (List.range maximum).map fun index =>
+          Effect.prim (.heroGroup (.secretNumberDeckSearch maximum (some later) ((player, index + 1) :: chosen)))
+        ([], if options.isEmpty then [] else [.chooseModal ctrl src false env options (some player)])
+      | [] =>
+        let choices := chosen.reverse
+        let top := choices.foldl (fun highest (_, number) => max highest number) 0
+        let winners := choices.filter (fun (_, number) => number == top)
+        let reward := match winners with
+          | [(player, number)] =>
+            [Frame.run ctrl src false env [
+              .prim (.loseLife (.seated player) (.const (Int.ofNat number))),
+              .prim (.searchDeck (.seated player) .any (some 1) .hand true none
+                (maxCost := some (.const (Int.ofNat number))))]]
+          | _ => []
+        (choices.map (fun (player, number) => Event.revealedNumber player number), reward)
+    (s, outcome.1, outcome.2)
   | .heroGroup (.controlledDaggersHitHero target) =>
     let recipient := evalPlayerRef s ctrl target
     let daggers := ((activationArenaZones s).flatMap s.zone).filter (fun id => controlsDagger s ctrl id false)
