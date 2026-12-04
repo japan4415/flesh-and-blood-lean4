@@ -465,6 +465,7 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   tournament : s1.tournament = s2.tournament
   /-- Same public history of this turn's limited activations. -/
   activatedThisTurn : s1.activatedThisTurn = s2.activatedThisTurn
+  /-- The public history of paid ability activations agrees. -/
   paidAbilityActivationsThisTurn : s1.paidAbilityActivationsThisTurn = s2.paidAbilityActivationsThisTurn
   /-- Public hero activation history agrees. -/
   heroAbilityActivatedThisTurn : s1.heroAbilityActivatedThisTurn = s2.heroAbilityActivatedThisTurn
