@@ -1620,6 +1620,17 @@ def PEN_276 : CardDef :=
         body := .grant (.player .controller) .putOnDeckBottomInsteadOfTop .thisTurn } ]
     with status := .full }
 
+/-- Temporal Wobble targets a cheap non-attack action and gives its controller an action point. -/
+def PEN_112_R : CardDef :=
+  let sigil : CardFilter := { subtypes := [.aura], nameContains := some "Sigil" }
+  { WTR.draftCard PEN_112_R_meta [] (some {
+      targets := [{ kind := .stackCardCostBelowControlled sigil,
+                    filter := { types := [.action], excludeSubtypes := [.attack] } }]
+      body := .seqL [
+        .prim (.moveCard (.slot 0) .graveyard .top false),
+        .prim (.gainAP (.ownerOfSlot 0) (.const 1)) ] })
+    with status := .full }
+
 /-- Helm of Safe Haven reveals a deck card to defend, discarding on an attack action reveal. -/
 def PEN_314 : CardDef :=
   { WTR.draftCard PEN_314_meta [
@@ -1770,7 +1781,7 @@ def penCards : List CardDef :=
     PEN_177_Y, PEN_249_R, PEN_252, PEN_275, PEN_276,
   PEN_015, PEN_017, PEN_021_B, PEN_060, PEN_078, PEN_084_R, PEN_086_B, PEN_141_R, PEN_182_Y, PEN_190_B, PEN_250_R, PEN_264_B,
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
-  PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_035_R, PEN_043, PEN_050_B, PEN_062_R, PEN_063_B, PEN_064_R, PEN_065_R, PEN_067_B, PEN_109, PEN_155, PEN_156_Y, PEN_157_Y, PEN_158_Y, PEN_189_B, PEN_314, PEN_315, PEN_166_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
+  PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_035_R, PEN_043, PEN_050_B, PEN_062_R, PEN_063_B, PEN_064_R, PEN_065_R, PEN_067_B, PEN_109, PEN_112_R, PEN_155, PEN_156_Y, PEN_157_Y, PEN_158_Y, PEN_189_B, PEN_314, PEN_315, PEN_166_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_287, PEN_288, PEN_316, PEN_317,
   PEN_226_B, PEN_227, PEN_229_B, PEN_230_B, PEN_299,

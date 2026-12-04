@@ -327,6 +327,8 @@ structure LayerInfo where
   triggerOpposingHero : Option PlayerId := none
   /-- A public object target, rechecked when the card resolves. -/
   playObjectTarget : Option ObjId := none
+  /-- Controller recorded for an independent consequence of a stack target leaving before resolution. -/
+  playStackTargetController : Option PlayerId := none
   /-- The second public object when the play requires two separate targets. -/
   secondPlayObjectTarget : Option ObjId := none
   /-- Public graveyard objects chosen when this card was announced. -/
