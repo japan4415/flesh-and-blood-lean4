@@ -1613,7 +1613,8 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
     · cases h
   · -- chooseHandToDeck handToDeckPick
     split at h
-    · split at h
+    · dsimp only at h
+      split at h
       · cases h
       · rename_i hm
         simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
@@ -2157,7 +2158,8 @@ private theorem runResolvedEffectStep_preserves {s : GameState}
     · exact pending_preserves hwf hok hrb _
     · split
       · exact pending_preserves hwf hok hrb _
-      · split
+      · dsimp only
+        split
         · exact pending_preserves hwf hok hrb _
         · split
           · exact pending_preserves hwf hok hrb _
@@ -4004,7 +4006,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
     | resolveStack | finishResolve _
     | combatStep _ _ | finishCombatClose | gameStateProcess | run _ _ _ _ _ | optStep _ _
     | endPhaseStart _ | endPhaseArsenal _ | returnPitch _ | arcaneDamage _ _ _ _ _ | payEffectResources _ | endTurnCleanup _ | endTurnFinish | flushTriggers =>
-      cases actor <;> cases kind <;> exact False.elim hlf
+      exact False.elim hlf
 
 /-- Under `WF` and `OwnerOk`, every legal action applies without failing. -/
 theorem applyAction_isSome {s : GameState} {a : Action}

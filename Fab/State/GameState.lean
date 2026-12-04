@@ -643,8 +643,8 @@ structure BoardSnapshot where
   sharpenedThisTurn : List Sharpening := []
 deriving DecidableEq, Repr
 
-/-- Complete state of a Flesh and Blood game (M2-M5 core). -/
 set_option maxRecDepth 4096 in
+/-- Complete state of a Flesh and Blood game (M2-M5 core). -/
 structure GameState where
   /-- Fixed ruleset, format, mode, and ban list (design.md §6.1). -/
   config : GameConfig

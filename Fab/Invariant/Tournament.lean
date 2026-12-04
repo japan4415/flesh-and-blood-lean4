@@ -1482,7 +1482,8 @@ private theorem runResolvedEffectStep_ttr (s : GameState) (ctrl : PlayerId) (src
     · exact ⟨rfl, rfl, id⟩
     · split
       · exact ⟨rfl, rfl, id⟩
-      · split
+      · dsimp only
+        split
         · exact ⟨rfl, rfl, id⟩
         · split
           · exact ⟨rfl, rfl, id⟩
@@ -1492,6 +1493,7 @@ private theorem runResolvedEffectStep_ttr (s : GameState) (ctrl : PlayerId) (src
   · exact interpRunStep_ttr s ctrl src fa env todo rest
 
 set_option maxHeartbeats 1000000 in
+
 private theorem runEffectWithTriggers_preserves_timeLimit {deadline : Nat} {s : GameState}
     (hb : TimeLimitBounded deadline s) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
     (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) :
@@ -2593,7 +2595,8 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
     · cases h
   · -- chooseHandToDeck handToDeckPick
     split at h
-    · split at h
+    · dsimp only at h
+      split at h
       · cases h
       · rename_i hm
         simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
