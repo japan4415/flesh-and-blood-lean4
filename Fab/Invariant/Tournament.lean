@@ -2159,8 +2159,9 @@ private theorem finishChosenDiscard_ttr (s : GameState) (p : PlayerId) (chosen :
   generalize discardManyObjs s p chosen = outcome at moved ⊢
   rcases outcome with ⟨board, events⟩
   dsimp only at moved ⊢
-  have fields := queueRuleEventTriggers_fields board events
-  generalize queueRuleEventTriggers board events = queued at fields ⊢
+  have fields := queueRuleEventTriggers_fields board events (before := some s) (source := selectionEffectSource? rest)
+  generalize queueRuleEventTriggers board events
+    (before := some s) (source := selectionEffectSource? rest) = queued at fields ⊢
   exact ⟨fields.1.trans moved.1, fields.2.1.trans moved.2.1, fields.2.2.trans moved.2.2⟩
 
 set_option maxHeartbeats 8500000 in

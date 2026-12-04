@@ -794,3 +794,4 @@ import FabTest.SpiritOfEirina
 import FabTest.VictorGoldmane
 import FabTest.AlluringInducement
 import FabTest.BloodRunsDeep
+import FabTest.NastySurprise

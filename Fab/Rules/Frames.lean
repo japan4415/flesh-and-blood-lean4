@@ -3063,14 +3063,16 @@ def queueCombatStateTriggers (s : GameState) : GameState :=
     nextTimestamp := queued.nextTimestamp }
 
 /-- Detect an entry into the graveyard using the destination object (CR 6.6). -/
-def graveyardEntryTriggers (s : GameState) : Event → List (PendingTrigger × Bool)
+def graveyardEntryTriggers (s : GameState) (effectController : Option PlayerId) :
+    Event → List (PendingTrigger × Bool)
   | .moved _ source fromZone (.player owner .graveyard) =>
     if fromZone == .player owner .graveyard then [] else
       let abilities := ((s.objectFace? source).map (·.abilities)).getD []
       if (s.characteristics source).any (fun chars => !chars.abilitiesLost) then
         matchingCardTriggers s source owner false abilities fun trigger condition =>
           (trigger == .onEnterGraveyard ||
-            (fromZone != .combatChain && trigger == .onEnterGraveyardOutsideCombat)) &&
+            (fromZone != .combatChain && trigger == .onEnterGraveyardOutsideCombat) ||
+            (trigger == .onEnterGraveyardByOpponentEffect && effectController.any (· != owner))) &&
           condition.all (evalCondition s owner source false)
       else []
   | _ => []
@@ -3092,7 +3094,7 @@ def tokenDepartureHistory (before after : GameState) (events : List Event := [])
 def processGameStateWithDeaths (s : GameState) : GameState :=
   let cleared := clearOrphanedSubcards s
   let settled := gspRun cleared.1
-  let deaths := allyDeathTriggers s settled cleared.2 ++ cleared.2.flatMap (graveyardEntryTriggers settled)
+  let deaths := allyDeathTriggers s settled cleared.2 ++ cleared.2.flatMap (graveyardEntryTriggers settled none)
   let queued := queueCombatStateTriggers (queueCardTriggers settled deaths)
   { settled with
     combat := queued.combat
@@ -3312,7 +3314,7 @@ def queueArenaDepartures (before after : GameState) (events : List Event) : Game
     delayedAuraDepartureTriggers before after events ++ (events.flatMap fun event =>
     leavingArenaTriggers before event ++ destructionEventTriggers before event ++
       controlledDestructionTriggers before after events event ++
-      graveyardEntryTriggers after event ++ graveyardAuraDepartureTriggers before event ++
+      graveyardEntryTriggers after none event ++ graveyardAuraDepartureTriggers before event ++
       wateryGraveTriggers before after event ++ emptiedCounterTriggers after event ++ chosenNameBanishTriggers after event ++
       banishedEntryPowerTriggers before after event) ++ creationTriggers)
   { after with
@@ -4308,7 +4310,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | other => if suppressed then [] else hitTriggers other
     (before.map (fun prior => leavingArenaTriggers prior event ++ destructionEventTriggers prior event ++
       controlledDestructionTriggers prior s events event)).getD [] ++
-      standard ++ graveyardEntryTriggers s event ++ graveyardAuraDepartureTriggers prior event ++
+      standard ++ graveyardEntryTriggers s (source.map Prod.fst) event ++ graveyardAuraDepartureTriggers prior event ++
       wateryGraveTriggers prior s event ++
       banishedCardTriggers s events event ++ deckBanishTriggers s event ++ chosenNameBanishTriggers s event ++
       banishedEntryPowerTriggers prior observed event ++
@@ -5256,7 +5258,7 @@ def resolvedLayerEventTriggers (s : GameState) (info : LayerInfo) (events : List
   let arenaObservers := events.flatMap fun
     | .moved _ entering .stack (.player _ .permanent) => controlledPermanentEntryTriggers s entering
     | _ => []
-  defenseReactionTriggers s info events ++ events.flatMap (graveyardEntryTriggers s) ++ arenaObservers
+  defenseReactionTriggers s info events ++ events.flatMap (graveyardEntryTriggers s none) ++ arenaObservers
 
 /-- Queue abilities from a resolving card's new zone before returning priority (CR 5.3.2, 6.6.6). -/
 def finishResolvedLayer (s : GameState) (layerId : ObjId) (info : LayerInfo)
@@ -7485,6 +7487,13 @@ def chosenCrankPermanent? (s : GameState) (search : Option DeckSearchChoice) (se
     some (recipient, id, choice.entryCounter)
   else none
 
+/-- Selections made while an effect resolves are immediately followed by that effect's
+remaining instructions (including an empty continuation). -/
+def selectionEffectSource? (rest : List Frame) : Option (PlayerId × ObjId) :=
+  match rest with
+  | .run controller source _ _ _ :: _ => some (controller, source)
+  | _ => none
+
 /-- Finish a deck selection after moving its objects and applying any entry counter. -/
 def finishShuffleSelection (s entered : GameState) (events : List Event) (p : PlayerId)
     (selected : List ObjId) (drawSame : Bool) (search : Option DeckSearchChoice)
@@ -7822,7 +7831,8 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let defenseTriggers := (defenders.flatMap (defendingCardTriggers finished defender · (defenderOrigin == .arsenal))) ++
     attackDefendedTriggers finished defenders
   let queued := queueCardTriggers finished (heaves.map Prod.fst ++ defenseTriggers ++ latePhantasm)
-  let attribution := (search.bind (·.banishingSource)).or (continuation.map fun plan => (plan.controller, plan.source))
+  let attribution := ((search.bind (·.banishingSource)).or
+    (continuation.map fun plan => (plan.controller, plan.source))).or (selectionEffectSource? rest)
   (queueRuleEventTriggers queued recorded (resolvingActionOrActivation s rest)
     (before := some s) (source := attribution), recorded)
 
@@ -8112,7 +8122,8 @@ def finishChosenDiscard (s : GameState) (p : PlayerId) (chosen : List ObjId)
       | _ => none).map fun face =>
         let effect := if cardFaceMatches plan.classify face then plan.ifMatches else plan.otherwise
         Frame.run plan.controller plan.source plan.fromArsenal plan.env [effect]
-  ({ queueRuleEventTriggers discarded events with pending := continuation.toList ++ rest }, events)
+  let queued := queueRuleEventTriggers discarded events (before := some s) (source := selectionEffectSource? rest)
+  ({ queued with pending := continuation.toList ++ rest }, events)
 
 /-- Finish all declarations for one hero as one defend event (CR 7.3.2d-e). -/
 def finishDefendDeclarations (s : GameState) (rest : List Frame) : GameState :=
