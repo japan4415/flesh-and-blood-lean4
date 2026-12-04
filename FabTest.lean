@@ -774,3 +774,4 @@ import FabTest.BondsOfAgony
 import FabTest.LongdrawHalfGlove
 import FabTest.TenThousandYearReunion
 import FabTest.MurkyWater
+import FabTest.Supercell

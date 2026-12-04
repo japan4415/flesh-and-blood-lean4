@@ -335,7 +335,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .flickDagger dagger target _ _ => dagger.wfBool numSlots env && target.wfBool numSlots
   | .permitBanishedAction target _ _ _ | .banishCardToPlay target _ _ _ => target.wfBool numSlots env
   | .banishedCardEffect (.untilPowerOrDefeat _) | .banishedCardEffect (.repeatFromEachGraveyard _ _) => true
-  | .createTokenAmount p _ n _ => p.wfBool numSlots && n.wfBool numSlots env hasX
+  | .createTokenAmount p _ n _ _ => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .chooseTokenRepeatedly tokens count => !tokens.isEmpty && count.wfBool numSlots env hasX
   | .createTokenForDefendingCards _ => true
   | .createTokenForLifeDifference _ multiplier => decide (0 < multiplier)
@@ -414,13 +414,14 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishHandThenDraw p _ _ => p.wfBool numSlots
   | .putHandPermanent p _ _ cap => p.wfBool numSlots && cap.all (·.wfBool numSlots env hasX)
   | .putPublicPermanents p _ _ _ => p.wfBool numSlots
-  | .transferCounters _ (.fromSource target accepted) => target.isNone && !accepted
-  | .transferCounters _ (.gather _) => true
-  | .transferCounters _ (.gatherFrom _ _ _) => false
+  | .instructCounters _ (.fromSource target accepted) => target.isNone && !accepted
+  | .instructCounters _ (.gather _) => true
+  | .instructCounters _ (.gatherFrom _ _ _) => false
+  | .instructCounters _ (.addToDeclared _) => hasX
   | .installBanishedEventCard card => card.isNone
   | .shuffleZone p _ _ => p.wfBool numSlots
   | .shuffleZoneIntoDeck p _ _ _ _ _ => p.wfBool numSlots
-  | .shufflePublicCards (.selectedFrom source maximum) _ =>
+  | .shufflePublicCards (.selectedFrom source maximum _) _ =>
     maximum != 0 && (source == .banished || source == .graveyard)
   | .shufflePublicCards .allControlledPermanents _ | .shufflePublicCards (.sampleGraveyard ..) _ => true
   | .revealTopToArsenalIf p _ _ => p.wfBool numSlots
@@ -669,6 +670,7 @@ def EffectDef.wfBool (ed : EffectDef) (inheritedHasX : Bool := false) : Bool :=
   let hasX := inheritedHasX || hasXCost ed.extraCosts
   ed.extraCosts.all (fun ec => match ec.cond with | none => true | some c => c.wfBool numSlots) &&
   ed.permanentsInsteadOfResources.all (fun (_, count) => decide (0 < count)) &&
+  (ed.variableControlledTargets.isNone || hasX) &&
   ed.targets.all (TargetSpec.wfBool numSlots) &&
   ed.body.wfBool numSlots [] hasX &&
   ed.invalidActivationTargetEffect.all (·.wfBool 0 [] hasX) &&

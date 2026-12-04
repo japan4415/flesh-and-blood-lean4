@@ -1790,7 +1790,32 @@ def cardPlayTargetFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromAr
   | none => pay
   | some card =>
     let targets := cardPlayTargets card modeIdx
-    if card.front.playEffect.any (·.requiresExactXObjectCost) then
+    if let some filter := card.front.playEffect.bind (·.variableControlledTargets) then
+      let eligible := (controlledCounterTargets s p filter true).erase layerId
+      let info := s.layerMeta.getD layerId.n { controller := p }
+      match info.variableResources with
+      | none =>
+        let assets := if info.waivesBaseResources then 0 else
+          printedXLimit s p card info.banishedResourceDiscount info.fromBanished (some layerId)
+        .chooseVariableResources p layerId fromArsenal modeIdx cost (min assets eligible.length) false
+          (some (List.range (eligible.length + 1)))
+      | some 0 => pay
+      | some count =>
+        let selection : DeckSearchChoice := {
+          destination := .player p .permanent
+          reveal := false
+          mayFail := false
+          shuffleAfter := false
+          searchesDeck := false
+          exactSelectionCount := some count
+          declarePlayTargets := some {
+            zone := .controlledObjects
+            layer := layerId
+            fromArsenal := fromArsenal
+            modeIndex := modeIdx
+            cost := cost } }
+        .chooseShuffleCards p count eligible [] false (some selection)
+    else if card.front.playEffect.any (·.requiresExactXObjectCost) then
       let candidates := (cardPlayObjectChoices s p card modeIdx).getD []
       let info := s.layerMeta.getD layerId.n { controller := p }
       match info.variableResources with
@@ -1913,8 +1938,8 @@ def bindLivingCardTargets (targets : List (Option ObjId × Option PlayerId)) : E
   | .prim (.amp .controller amount) => some (.prim (.amp .controller amount))
   | .prim (.createToken .controller token amount counters) =>
     some (.prim (.createToken .controller token amount counters))
-  | .prim (.createTokenAmount .controller token amount goAgainThreshold) =>
-    some (.prim (.createTokenAmount .controller token amount goAgainThreshold))
+  | .prim (.createTokenAmount .controller token amount goAgainThreshold entryCounter) =>
+    some (.prim (.createTokenAmount .controller token amount goAgainThreshold entryCounter))
   | .prim (.preventNextDamage .controller count duration kind token maximum) =>
     some (.prim (.preventNextDamage .controller count duration kind token maximum))
   | .nop => some .nop
@@ -5493,6 +5518,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       secondPlayObjectTarget := (s.layerMeta.get? layerId.n).bind (·.secondPlayObjectTarget)
       playGraveyardTargets := ((s.layerMeta.get? layerId.n).map (·.playGraveyardTargets)).getD []
       playLivingTargets := ((s.layerMeta.get? layerId.n).map (·.playLivingTargets)).getD []
+      playControlledTargets := ((s.layerMeta.get? layerId.n).map (·.playControlledTargets)).getD []
       runeGated := (s.layerMeta.get? layerId.n).any (·.runeGated)
       variableResources := (s.layerMeta.get? layerId.n).bind (·.variableResources)
       additionalCostPaid := boostPaid.isSome || (s.layerMeta.get? layerId.n).any
@@ -7414,7 +7440,8 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
       | _ => false
     if count == 0 then [] else
       [.run p source false [] [.prim (.dealDamage .arcane (.seated target) (.const (Int.ofNat count)))]]
-  let shuffle := if search.all (·.shuffleAfter) then
+  let shuffle := if search.all (fun choice => choice.shuffleAfter &&
+      (!choice.requireMoveForShuffle || !events.isEmpty)) then
     [.chanceShuffle (.player ((search.bind (·.shuffleDeckOwner)).getD p) .deck)] else []
   let searchNames := (search.bind (·.banishNameChoice)).toList.map fun (source, owner, count) =>
     let names := (selected.head?.bind entered.characteristics).map DerivedChars.allNames |>.getD []
@@ -7583,7 +7610,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let distribution := (search.bind (·.counterDistribution)).toList.flatMap fun placement =>
     selected.reverse.eraseDups.map fun id =>
       let change := match placement.transfer with
-        | some (filter, _) => .transferCounters placement.kind (.gatherFrom filter id (selected.count id))
+        | some (filter, _) => .instructCounters placement.kind (.gatherFrom filter id (selected.count id))
         | none => if placement.clearAll then Prim.removeAllCounters (.declared id) (some placement.kind)
           else .addCounter (.declared id) placement.kind (.const (Int.ofNat (placement.amount * selected.count id)))
       Frame.run p placement.source false [] [.prim change]
@@ -8588,6 +8615,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
                       let (recorded, event) := match choice.zone with
                         | .graveyard => ({ info with playGraveyardTargets := targets }, Event.targetedGraveyardCard layer)
                         | .livingArena => ({ info with playLivingTargets := targets }, Event.targetedLivingCard layer)
+                        | .controlledObjects => ({ info with playControlledTargets := targets }, Event.targetedPermanent layer)
                       some ({ s with
                         layerMeta := s.layerMeta.insert layer.n recorded, pending := next :: rest }, targets.map event)
                     | none => some (confirmShuffleCards s p selected drawSame (finishRevealSelection s selected search) rest)

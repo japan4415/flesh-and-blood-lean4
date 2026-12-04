@@ -220,6 +220,8 @@ inductive PlayTargetZone where
   | graveyard
   /-- Targets are face-up living cards in the arena. -/
   | livingArena
+  /-- Targets are controlled public objects in the arena or on the stack. -/
+  | controlledObjects
 deriving DecidableEq, Repr
 
 /-- The play waiting for public targets before asset payment. -/
@@ -433,6 +435,8 @@ structure DeckSearchChoice where
   exactSelectionCount : Option Nat := none
   /-- Whether this particular search instruction ends with a shuffle. -/
   shuffleAfter : Bool := true
+  /-- This optional shuffle only happens if at least one chosen card actually moves. -/
+  requireMoveForShuffle : Bool := false
   /-- Whose deck to shuffle when the selection is made by a different player. -/
   shuffleDeckOwner : Option PlayerId := none
   /-- Whether the actual move places the chosen cards face down. -/
@@ -565,7 +569,7 @@ def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
 def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSearchChoice) : Bool :=
   search.all fun choice =>
     if let some count := choice.exactSelectionCount then
-      selected.length == count
+      selected.length == count || (choice.mayFail && selected.isEmpty)
     else if let some fusion := choice.fusion then
       fusion.requirement.isPaidBy (fusion.selectedMaterials selected)
     else if let some payment := choice.powerReveal then

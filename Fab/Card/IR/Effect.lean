@@ -1488,14 +1488,16 @@ inductive ArcaneDamageInstruction where
   | livingObjects (amount : Nat) (targets : List ObjId := []) (first : Option ObjId := none)
 deriving DecidableEq, Repr
 
-/-- Choose and transfer counters between the resolving source and another public object. -/
-inductive CounterTransfer where
+/-- Add or transfer counters on public objects. -/
+inductive CounterInstruction where
   /-- Optionally move a counter from the resolving source to an entering permanent. -/
   | fromSource (target : Option ObjId := none) (accepted : Bool := false)
   /-- Choose any number of counters from the controller's matching objects. -/
   | gather (filter : CardFilter)
   /-- Transfer the confirmed count from this donor to the source. -/
   | gatherFrom (filter : CardFilter) (donor : ObjId) (count : Nat)
+  /-- Add the declared X counters to each still-valid target for this play. -/
+  | addToDeclared (filter : CardFilter)
 deriving DecidableEq, Repr
 
 /-- Reward after the controller successfully chooses and removes counters from a permanent. -/
@@ -1554,7 +1556,7 @@ deriving DecidableEq, Repr
 /-- Public objects to shuffle into the decks of their owners. -/
 inductive ShufflePublicScope where
   /-- Choose the given number of matching public cards, or as many as possible if fewer exist. -/
-  | selectedFrom (source : ZoneRef) (maximum : Nat := 1)
+  | selectedFrom (source : ZoneRef) (maximum : Nat := 1) (optional : Bool := false)
   /-- Move every matching permanent controlled by the effect controller. -/
   | allControlledPermanents
   /-- Sample without replacement, then return the matching cards and optionally gain life for them. -/
@@ -1811,9 +1813,9 @@ inductive Prim where
   /-- Produce card objects in a non-arena zone (CR 8.5.40). -/
   | createCard (p : PlayerRef) (card : CardId) (count : NumExpr)
       (destination : CreatedCardDestination)
-  /-- Create a number of tokens determined by a value at resolution (CR 8.5.2). -/
+  /-- Create a variable number of tokens, or one token with a variable number of entry counters. -/
   | createTokenAmount (p : PlayerRef) (tokenId : CardId) (n : NumExpr)
-      (goAgainThreshold : Option Nat := none)
+      (goAgainThreshold : Option Nat := none) (entryCounter : Option CounterKind := none)
   /-- Make one new token choice per iteration, each as a separate creation event. -/
   | chooseTokenRepeatedly (tokens : List CardId) (count : NumExpr)
   /-- Create one token under the defending hero's control per live defender on this link. -/
@@ -1981,7 +1983,7 @@ inductive Prim where
   /-- Put up to the given number of matching public, owned cards into the arena together. -/
   | putPublicPermanents (p : PlayerRef) (filter : CardFilter) (limit : Nat) (includeGraveyard : Bool := true)
   /-- Optionally move a counter from the source to the permanent that entered. -/
-  | transferCounters (kind : CounterKind) (transfer : CounterTransfer)
+  | instructCounters (kind : CounterKind) (instruction : CounterInstruction)
   /-- Put the specific card referenced by a deck-to-banish trigger into the arena. -/
   | installBanishedEventCard (card : Option ObjId := none)
   /-- If the arsenal is empty, optionally put one matching hand card into it face up
@@ -2297,7 +2299,7 @@ abbrev equipSelfFromGraveyard : Prim := .equipFromGraveyard
 /-- Describe the optional transfer from the resolving source to a new permanent. -/
 @[match_pattern] abbrev moveCounterToEnteringPermanent (kind : CounterKind)
     (target : Option ObjId := none) (accepted : Bool := false) : Prim :=
-  .transferCounters kind (.fromSource target accepted)
+  .instructCounters kind (.fromSource target accepted)
 
 /-- Describe a visibility change using the shared equipment operation. -/
 @[match_pattern] abbrev equipmentFace (step : EquipmentFaceEffect) : Prim :=
@@ -3149,8 +3151,8 @@ where
   | .createToken (.ownerOfSlot index) token count counters reward =>
     if index != slot then none else
     some (.createToken (.seated hero) token count counters reward)
-  | .createTokenAmount (.ownerOfSlot index) token amount goAgainThreshold =>
-    if index == slot then some (.createTokenAmount (.seated hero) token amount goAgainThreshold) else none
+  | .createTokenAmount (.ownerOfSlot index) token amount goAgainThreshold entryCounter =>
+    if index == slot then some (.createTokenAmount (.seated hero) token amount goAgainThreshold entryCounter) else none
   | .chooseTokenToCreate (.ownerOfSlot index) tokens =>
     if index == slot then some (.chooseTokenToCreate (.seated hero) tokens) else none
   | .arcaneDamageToMany (.runechant (.ownerOfSlot index)) =>
@@ -3267,6 +3269,8 @@ structure EffectDef where
   activationDiscountForPermanent : Option (CardFilter × Nat) := none
   /-- Choose X before a public object target whose resource cost must equal the declared X. -/
   requiresExactXObjectCost : Bool := false
+  /-- Select exactly X distinct controlled public objects that match this filter. -/
+  variableControlledTargets : Option CardFilter := none
   /-- Additional non-asset or optional costs declared at play time. -/
   extraCosts : List ExtraCostSpec := []
   /-- May put a hand card on top of the deck instead of paying this card's base resource cost (CR 5.4.4b). -/
