@@ -1103,9 +1103,22 @@ def MST_027 : CardDef :=
       .triggered (.onControlledPitch { subtypes := [.chi] }) false none none { body := .may ward .nop } ]
     with status := .full }
 
+/-- Enigma discounts the first Spectral Shield attack activation and can create a Shield with a counter. -/
+def enigma (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ none .self_ (.discountFirstNamedWeaponAttack "Spectral Shield" 1),
+    .activated .instant true { chi := 3 } [] none false {
+      body := .prim (.createToken .controller MON.MON_104.id 1 [(.plusOnePower, 1)]) } ]
+
+/-- Enigma, Ledger of Ancestry. -/
+def MST_025 : CardDef := { enigma MST_025_meta with status := .full }
+
+/-- Enigma. -/
+def MST_026 : CardDef := { enigma MST_026_meta with status := .full }
+
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
-  MST_027, MST_051_R, MST_077_B, MST_079_B, MST_190, MST_155_R, MST_156_Y, MST_157_B,
+  MST_025, MST_026, MST_027, MST_051_R, MST_077_B, MST_079_B, MST_190, MST_155_R, MST_156_Y, MST_157_B,
   MST_048, MST_066, MST_075_B, MST_160, MST_163_B, MST_191_B,
   MST_104_B, MST_109_R, MST_110_Y, MST_111_B, MST_115_R, MST_116_Y, MST_117_B,
   MST_005, MST_028, MST_029, MST_049, MST_068,

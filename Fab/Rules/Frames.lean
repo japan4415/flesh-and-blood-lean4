@@ -1248,6 +1248,9 @@ def installedWeaponAttackCostModifier (s : GameState) (p : PlayerId) (weapon : C
             running + amount else running
         | .static_ none (.allAttacks filter) (.modifyCostPerOpposingHero amount) =>
           if cardFaceMatches filter weapon then running + amount * Int.ofNat (s.opposingHeroCount p) else running
+        | .static_ none .self_ (.discountFirstNamedWeaponAttack name amount) =>
+          if weapon.names.contains name && !s.paidWeaponAttackNamesThisTurn.contains (p, name) then
+            running - Int.ofNat amount else running
         | _ => running) total
     else total) 0
 
@@ -5628,6 +5631,10 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     playRollback := none
     activatedThisTurn := s.activatedThisTurn ++ activation.toList ++
       updatedInfo.deckTopPlayGrant.toList.map (fun grant => (grant.source, grant.abilityIndex))
+    paidWeaponAttackNamesThisTurn := (proxySource.toList.flatMap fun id =>
+      ((attackActivationFace? s id).filter (·.hasType .weapon)).toList.flatMap fun weapon =>
+        weapon.names.filterMap fun name => if name.isEmpty then none else some (p, name)) ++
+      s.paidWeaponAttackNamesThisTurn
     nonAttackActionsThisTurn := if nonAttack then p :: s.nonAttackActionsThisTurn else s.nonAttackActionsThisTurn
     tookActionThisTurn := if isAction && !updatedInfo.playedAsInstant then
         insertUnique p s.tookActionThisTurn else s.tookActionThisTurn
@@ -9494,6 +9501,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       sharpenedThisTurn := []
       attacksThisTurn := []
       attackNamesThisTurn := []
+      paidWeaponAttackNamesThisTurn := []
       attacksWithWagerWinThisTurn := []
       attackSubtypesThisTurn := []
       attackSupertypesThisTurn := []

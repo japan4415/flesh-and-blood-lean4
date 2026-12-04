@@ -2584,6 +2584,8 @@ inductive ContinuousMod where
   | modifyCost (delta : Int)
   /-- Adjust the cost of matching plays or attack activations per living opposing hero. -/
   | modifyCostPerOpposingHero (delta : Int)
+  /-- Reduce the resource cost to activate the first weapon attack with this name each turn. -/
+  | discountFirstNamedWeaponAttack (name : String) (amount : Nat)
   /-- Modify the power of matching objects per living opposing hero. -/
   | addPowerPerOpposingHero (delta : Int)
   /-- Multiply the base power after effects that set a base value (CR 6.3.2g). -/
