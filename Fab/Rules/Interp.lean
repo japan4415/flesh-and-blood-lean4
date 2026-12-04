@@ -11364,7 +11364,6 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
               by change (updateSingleObject s src attach).physIds.Perm s.physIds; rw [physical],
               fields.1, fields.2⟩
           · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero | returnActivationBanishedPermanent _ =>
     | animateEquipmentAsAlly counter classType resources =>
       simp only [execPrim]
       split
@@ -11376,7 +11375,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
             change (updateSingleObject s src animate).physIds.Perm s.physIds
             rw [updateSingleObject_physIds s src (f := animate) (fun _ => rfl)], fields.1, fields.2⟩
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero =>
+    | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero | returnActivationBanishedPermanent _ =>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     | copyPermanentAsToken filter selected cranked =>
@@ -13180,7 +13179,6 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           · unfold updateSingleObject
             split <;> exact ⟨rfl, rfl, id⟩
           · exact ⟨rfl, rfl, id⟩
-    | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero | returnActivationBanishedPermanent _ => exact ⟨rfl, rfl, id⟩
     | animateEquipmentAsAlly counter classType resources =>
       simp only [execPrim]
       split
@@ -13188,7 +13186,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           (animateEquipmentObject s.turn counter classType resources)
         exact ⟨turn, tournament, fun h => result ▸ h⟩
       · exact ⟨rfl, rfl, id⟩
-    | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero => exact ⟨rfl, rfl, id⟩
+    | copyAttackFace _ _ | becomeDemiHero _ | returnToBaseHero | returnActivationBanishedPermanent _ => exact ⟨rfl, rfl, id⟩
     | copyPermanentAsToken filter selected cranked =>
       unfold execPrim copyPermanentTokenStep
       dsimp only
