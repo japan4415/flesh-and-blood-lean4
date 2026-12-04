@@ -2675,7 +2675,8 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
   · -- chooseMode pickMode
     split at h
     · split at h
-      · split at h <;>
+      · try dsimp only at h
+        split at h <;>
           (simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
            exact ⟨rfl, rfl, rfl⟩)
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h

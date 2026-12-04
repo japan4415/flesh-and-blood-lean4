@@ -4290,54 +4290,51 @@ def effectFromActionCard (s : GameState) (source : ObjId) (rest : List Frame) : 
 def actionCardTokenReduction (s : GameState) (source : ObjId) : Nat :=
   if effectFromActionCard s source s.pending then activeActionCardTokenReduction s else 0
 
-/-- An optional Frostbite replacement can apply before a competing reduction removes the event. -/
-def offerFrostbiteBeforeCancellation (s : GameState) (src : ObjId) (creator recipient : PlayerId)
-    (token : CardId) (original reduced : Nat) : Option Frame := do
-  if original == 0 || reduced != 0 || !((s.cards.find? token).any (·.front.name == "Frostbite")) then none else
-  let sources := (frostbiteCreationReplacements s recipient []).map Prod.snd
-  if sources.isEmpty then none else
-    let optional := Effect.chooseOneL (.nop :: sources) (.seated recipient)
-    some (.chooseModal creator src false [] [.nop, optional] (s.active.or (some creator)))
-
 /-- Once reductions cancel a token event, later increases cannot reactivate it. -/
 def applyTokenCountReplacements (count increase early total : Nat) : Nat :=
   if count ≤ early then 0 else count + increase - total
 
-/-- Apply each controller's token replacements before moving clockwise to the next controller. -/
-def tokenCountReplacementGroups (finish : List (CardId × Nat) → Effect) :
-    List (PlayerId × List (CardId × Nat) × Nat) → List (CardId × Nat) → Effect
-  | [], counts => finish counts
-  | (player, increases, reduce) :: rest, counts =>
-    -- Only the largest net reduction before an increase matters for reaching zero.
-    let outcomes := (List.range (reduce + 1)).map (fun early => counts.map fun (card, count) =>
-      (card, applyTokenCountReplacements count ((increases.lookup card).getD 0) early reduce))
-    let choices := outcomes.eraseDups.map (fun outcome => tokenCountReplacementGroups finish rest outcome)
+/-- Finish each controller's single-kind replacements while this token event still exists. -/
+def orderedSingleKindTokenEffects (finish : Nat → Effect) (owner : PlayerId)
+    (optional : List Effect) : List (PlayerId × Nat × Nat) → Nat → Effect
+  | [], count => finish count
+  | (player, added, reduce) :: rest, count =>
+    if count == 0 then finish 0 else
+    let outcomes := (List.range (reduce + 1)).map fun early =>
+      applyTokenCountReplacements count added early reduce
+    let ordinary := outcomes.eraseDups.map (orderedSingleKindTokenEffects finish owner optional rest)
+    let choices := (ordinary ++ (if player == owner then optional else [])).eraseDups
     match choices with
-    | [] => finish counts
+    | [] => finish count
     | [only] => only
     | _ => .chooseOneL choices (.seated player)
 
-/-- Ask the turn player which controller applies an active increase or reduction first. -/
+/-- Ask the turn player which controller applies the first active token replacement. -/
 def orderedTokenCreation (s : GameState) (source : ObjId) (creator recipient : PlayerId)
-    (token : CardId) (amount : Nat) (finish : Nat → Effect) (copied : Option CardFace := none) : Option Frame := do
+    (token : CardId) (amount : Nat) (finish : Nat → List ObjId → Effect)
+    (copied : Option CardFace := none) : Option Frame := do
   if !effectFromActionCard s source s.pending then none else
   let reducers := activeActionCardTokenReducers s
   if reducers.isEmpty then none else
   let (base, increases) := tokenCreationProposal s recipient token amount (some creator) copied
-  if increases.isEmpty then none else
-  let players := ((increases.map Prod.fst) ++ reducers).eraseDups
-  let complete (counts : List (CardId × Nat)) := finish ((counts.head?.map Prod.snd).getD 0)
+  if base == 0 then none else
+  let face := copied.orElse fun _ => (s.cards.find? token).map (·.front)
+  let replacements := if face.any (·.name == "Frostbite") then frostbiteCreationReplacements s recipient [] else []
+  if increases.isEmpty && replacements.isEmpty then none else
+  let optionalOwners := if replacements.isEmpty then [] else [recipient]
+  let players := ((increases.map Prod.fst) ++ reducers ++ optionalOwners).eraseDups
+  let complete (count : Nat) := finish count (replacements.map Prod.fst)
   let plan (first : PlayerId) :=
     let clockwise := (rotateTurnOrderFrom s.turnOrder first).filter players.contains
     let groups := ((first :: clockwise) ++ players).eraseDups.map fun player =>
       let added := ((increases.filter (·.1 == player)).map Prod.snd).sum
-      (player, [(token, added)], reducers.count player)
-    tokenCountReplacementGroups complete groups [(token, base)]
+      (player, added, reducers.count player)
+    orderedSingleKindTokenEffects complete recipient (replacements.map Prod.snd) groups base
   let options := (players.map plan).eraseDups
   match options with
   | [] => none
-  | [only] => some (.run creator source false [] [only])
-  | _ => some (.chooseModal creator source false [] options (s.active.or (some creator)))
+  | [only] => some (.run recipient source false [] [only])
+  | _ => some (.chooseModal recipient source false [] options (s.active.or (some creator)))
 
 /-- Apply creation restrictions and obtain any Crank choices before entering (CR 8.3.29, 8.5.2). -/
 def createTokenBatch (s : GameState) (src : ObjId) (creator recipient : PlayerId) (token : CardId)
@@ -4346,14 +4343,12 @@ def createTokenBatch (s : GameState) (src : ObjId) (creator recipient : PlayerId
     GameState × List Event × List Frame :=
   let original := sourceTokenCreationCount s src recipient creator token requested
   let count := original - actionCardTokenReduction s src
-  let finish (count : Nat) :=
-    let enter (cranked : Nat) := Effect.prim
-      (.finishTokenEntry creator token count cranked entryCounters reward goAgainThreshold (some recipient))
+  let finish (count : Nat) (declined : List ObjId) :=
+    let enter (cranked : Nat) := Effect.prim (.equipmentOperation
+      (.resumeTokenEntry creator token count cranked entryCounters reward goAgainThreshold none declined))
     if count == 0 || !tokenCanCrank s recipient token entryCounters then enter 0
     else Effect.chooseOneL ((List.range (count + 1)).map enter) (.seated recipient)
-  if let some choice := offerFrostbiteBeforeCancellation s src creator recipient token original count then
-    (s, [], [choice])
-  else if let some choice := orderedTokenCreation s src creator recipient token
+  if let some choice := orderedTokenCreation s src creator recipient token
       (if heroCreationForbidden s src then 0 else requested) finish then
     (s, [], [choice])
   else if count == 0 || !tokenCanCrank s recipient token entryCounters then
@@ -4397,14 +4392,13 @@ def copyPermanentTokenStep (s : GameState) (player : PlayerId) (src : ObjId) (en
     | some (token, face) =>
       let original := tokenCreationCount s player token 1 (some player) (some face)
       let count := original - actionCardTokenReduction s src
-      let finish (count : Nat) :=
+      let finish (count : Nat) (declined : List ObjId) :=
         let commit (paid : Nat) := Effect.prim (.equipmentOperation
-          (.resumeTokenEntry player token count paid [] none none (some id) []))
+          (.resumeTokenEntry player token count paid [] none none (some id) declined))
         if count == 0 || !tokenCanCrank s player token (copied := some face) then commit 0
         else Effect.chooseOneL ((List.range (count + 1)).map commit) (.seated player)
       let choice := if cranked.isSome then none else
-        (offerFrostbiteBeforeCancellation s src player player token original count).orElse fun _ =>
-          orderedTokenCreation s src player player token 1 finish (some face)
+        orderedTokenCreation s src player player token 1 finish (some face)
       if let some choice := choice then (s, [], [choice])
       else if count == 0 then (s, [], [])
       else if cranked.isNone && tokenCanCrank s player token (copied := some face) then
@@ -13261,10 +13255,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · split
+      · exact resolveTokenEntry_inv hwf hok src ctrl recipient token count 0 counters reward none
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-      · split
-        · exact resolveTokenEntry_inv hwf hok src ctrl recipient token count 0 counters reward none
-        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | createTokenAmount pref token amount goAgain entryCounter =>
     let recipient := evalPlayerRef s ctrl pref
     let amount := clampNonNeg (evalNumExpr s ctrl env amount (some src))
@@ -13276,10 +13268,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · split
+      · exact resolveTokenEntry_inv hwf hok src ctrl recipient token count 0 counters none goAgain
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-      · split
-        · exact resolveTokenEntry_inv hwf hok src ctrl recipient token count 0 counters none goAgain
-        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | privateCardMove mode =>
     cases mode with
     | revealHandAndArsenal player filter =>
@@ -15203,10 +15193,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     split
     · exact ⟨rfl, rfl, id⟩
     · split
+      · exact resolveTokenEntry_ttr s src ctrl recipient token count 0 counters reward none
       · exact ⟨rfl, rfl, id⟩
-      · split
-        · exact resolveTokenEntry_ttr s src ctrl recipient token count 0 counters reward none
-        · exact ⟨rfl, rfl, id⟩
   | createTokenAmount pref token amount goAgain entryCounter =>
     let recipient := evalPlayerRef s ctrl pref
     let amount := clampNonNeg (evalNumExpr s ctrl env amount (some src))
@@ -15218,10 +15206,9 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     split
     · exact ⟨rfl, rfl, id⟩
     · split
+      · exact resolveTokenEntry_ttr s src ctrl recipient token count 0 counters none goAgain
+      · exact resolveTokenEntry_ttr s src ctrl recipient token count 0 counters none goAgain
       · exact ⟨rfl, rfl, id⟩
-      · split
-        · exact resolveTokenEntry_ttr s src ctrl recipient token count 0 counters none goAgain
-        · exact ⟨rfl, rfl, id⟩
   | privateCardMove mode =>
     cases mode with
     | revealHandAndArsenal player filter =>

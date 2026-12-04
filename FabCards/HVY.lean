@@ -1204,21 +1204,19 @@ def HVY_103_B : CardDef :=
           body := .grant (.obj (.slot 0)) (.addPower .activeAttackWagers) .thisChainLink }] })
     with status := .full }
 
-/-- Ripple Away discards from hand and reduces tokens created by action-card effects.
-General ordering against competing token creation replacements outside wagers remains pending. -/
+/-- Ripple Away reduces each kind of token created by an action-card effect this turn. -/
 def HVY_209_B : CardDef :=
   { WTR.draftCard HVY_209_B_meta [
       .activated .instant false {} [{ cost := .discardSelf }] none false {
         body := .grant (.player .controller) .reduceTokensFromActionEffects .thisTurn } ]
-    with status := .«partial» }
+    with status := .full }
 
-/-- Gauntlets of Iron Will reduces the active attack's next positive power gain.
-Specialized live attack modifiers and ordering of competing continuous replacements remain pending. -/
+/-- Gauntlets of Iron Will reduces the active attack's next positive power gain. -/
 def HVY_053 : CardDef :=
   { WTR.draftCard HVY_053_meta [
       .triggered .onDefend false none none {
         body := .grant .self_ (.reduceNextAttackPowerGain 1) .thisChainLink } ]
-    with status := .«partial» }
+    with status := .full }
 
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [

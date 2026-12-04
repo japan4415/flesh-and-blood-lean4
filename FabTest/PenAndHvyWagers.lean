@@ -358,7 +358,7 @@ private def rippleWager (rippleFirst doubleDown : Bool) : Option Bool := do
     controlledPermanentCount resolved opponent token == (if rippleFirst then 0 else 1) &&
     controlledPermanentCount resolved opponent vigor.id == (if rippleFirst || !doubleDown then 0 else 1)
 
-private def rippleFrostbiteReplacement (rippleFirst : Bool) : Option Bool := do
+private def rippleFrostbiteReplacement (rippleFirst boost : Bool) : Option Bool := do
   let frostbite := ELE.ELE_111
   let scales := PEN.PEN_253
   let (s, source) ← placeCard (board [scales, frostbite]) payer .permanent attackCard
@@ -366,13 +366,20 @@ private def rippleFrostbiteReplacement (rippleFirst : Bool) : Option Bool := do
   let reduction : ContinuousEffect := {
     id := 10, source, controller := payer, target := .player payer,
     op := .reduceTokensFromActionEffects, timestamp := ⟨10⟩ }
-  let offer ← execute { s with activeEffects := [reduction] } source
+  let added : ContinuousEffect := {
+    id := 11, source, controller := opponent, target := .player opponent
+    op := .addTokenCreation frostbite.id 1, timestamp := ⟨11⟩ }
+  let effects := reduction :: (if boost then [added] else [])
+  let offer ← execute { s with activeEffects := effects } source
     (.prim (.createToken (.seated opponent) frostbite.id 1))
-  let ordered ← runActions offer [act (.pickMode (if rippleFirst then 0 else 1))]
+  let ordered ← runActions offer [act (.pickMode (if rippleFirst == boost then 1 else 0))]
   let resolved ← if rippleFirst then some ordered else
     runActions ordered [⟨.player opponent, .pickMode 1⟩]
+  let declined ← if rippleFirst then some ordered else
+    runActions ordered [⟨.player opponent, .pickMode 0⟩]
   return controlledPermanentCount resolved opponent frostbite.id == 0 &&
-    (resolved.locate gear).isSome == rippleFirst
+    (resolved.locate gear).isSome == rippleFirst && (declined.locate gear).isSome &&
+    controlledPermanentCount declined opponent frostbite.id == (if !rippleFirst && boost then 1 else 0)
 
 private def rippleExposed : Option Bool := do
   let card := HVY.HVY_209_B
@@ -416,7 +423,8 @@ private def rippleWagerMixedKinds : Option Bool := do
 #guard rippleExposed == some true
 #guard [false, true].all fun isAction => rippleShield isAction == some true
 #guard [false, true].all fun first => rippleShield true (some first) == some true
-#guard [false, true].all fun first => rippleFrostbiteReplacement first == some true
+#guard [false, true].all fun first =>
+  [false, true].all fun boost => rippleFrostbiteReplacement first boost == some true
 #guard [false, true].all fun first => rippleOrdinary first == some true && rippleCopy first == some true &&
     [false, true].all (fun doubleDown => rippleWager first doubleDown == some true)
 

@@ -1527,7 +1527,8 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
   · -- chooseMode pickMode
     split at h
     · split at h
-      · split at h <;>
+      · dsimp only at h
+        split at h <;>
           (simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
            exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl)
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
@@ -3833,7 +3834,11 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         cases kind with
         | pickMode idx =>
           obtain ⟨rfl, hlt, hcan⟩ := hlf
-          simp [hlt, hcan]
+          simp only [hlt, hcan, eq_self, and_self, if_true]
+          split
+          · dsimp only
+            split <;> rfl
+          · rfl
         | cancelPlay =>
           subst hlf
           simp

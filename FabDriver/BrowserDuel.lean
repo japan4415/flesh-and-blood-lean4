@@ -101,7 +101,8 @@ private def choiceColorName : ColorStrip → String
 
 private def tokenModeSummary (s : GameState) (mode : Effect) : Option String := do
   let label : Effect → Option String
-    | .prim (.finishTokenEntry _ token count cranked _ _ _ _) =>
+    | .prim (.finishTokenEntry _ token count cranked _ _ _ _)
+    | .prim (.equipmentOperation (.resumeTokenEntry _ token count cranked _ _ _ _ _)) =>
       (s.cards.find? token).map fun card =>
         let creation := s!"{card.front.name}を {count} 個作成"
         if cranked == 0 then creation else creation ++ s!"（{cranked} 個の Crank を適用）"
