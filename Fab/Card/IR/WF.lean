@@ -175,12 +175,14 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     | .returnNamedAuras owner => owner.wfBool numSlots
   | .wager attack _ opponent => attack.wfBool numSlots env && opponent.isNone
   | .awardWager _ _ _ _ _ => false
-  | .createTokensForHeroes _ (.choosing _ _) => false
+  | .createTokensForHeroes _ (.choosing _ _) | .createTokensForHeroes _ (.eachCreates _) => false
   | .createTokensForHeroes _ (.randomForOpponents otherTokens) => !otherTokens.isEmpty
   | .banishTopDeckForEachHero _ | .createTokensForHeroes _ _ | .cure _ _ => true
   | .heroGroup (.defeatHero player) | .heroGroup (.controlledDaggersHitHero player)
   | .heroGroup (.redirectNextDamageToSource player _) => player.wfBool numSlots
-  | .heroGroup (.reorderPalaceDeck _) => false
+  | .heroGroup (.reorderPalaceDeck _) | .heroGroup (.shuffleAndFlipPalaceEvent true)
+  | .heroGroup (.equipPalaceEvent true) => false
+  | .heroGroup (.raiseNextDamageTo minimum) => decide (1 < minimum)
   | .heroGroup (.exchangeHeldForDraw selected) => selected.isNone
   | .heroGroup (.secretNumberDeckSearch maximum none []) => decide (0 < maximum)
   | .heroGroup (.secretNumberDeckSearch _ _ _) => false
@@ -657,7 +659,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .giveEquipmentKeywordAtDefense _ minimum => decide (0 < minimum)
   | .nextClashRevealBonus amount reward => decide (0 < amount) && !reward.val.isEmpty
   | .drawOnEachClashWin card | .extraTurnOnLethalDamage card => !card.val.isEmpty
-  | .wagerOnHeroAttacks card _ => !card.val.isEmpty
+  | .wagerOnHeroAttacks card _ _ => !card.val.isEmpty
   | .nextWagerPower amount _ _ | .wagerTokenBonus amount => decide (0 < amount)
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .cantUntap | .forbidHeroCreation
   | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .playArsenalAsInstantOffTurn _ => true

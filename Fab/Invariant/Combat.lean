@@ -82,6 +82,7 @@ theorem battleworn_preserves_objId {s : GameState} {id : ObjId} {o : Object} {c 
     (hc : s.cardDefOf? id = some c)
     (hslot : c.equipSlot? = some slot)
     (hown : o.owner.n < s.playerCount)
+    (hshared : isPalaceEvent s id = false)
     (hnbb : (equipmentWearKeywords s id c.front.keywords).contains .bladeBreak = false)
     (hntemp : (equipmentWearKeywords s id c.front.keywords).contains .temper = false)
     (hbw : (equipmentWearKeywords s id c.front.keywords).contains .battleworn = true) :
@@ -98,7 +99,7 @@ theorem battleworn_preserves_objId {s : GameState} {id : ObjId} {o : Object} {c 
   unfold applyEquipmentWear
   rw [ho, hc]
   dsimp only
-  simp only [hslot, hnbb, hntemp, hbw, Bool.false_eq_true, ↓reduceIte]
+  simp only [hshared, hslot, hnbb, hntemp, hbw, Bool.false_eq_true, ↓reduceIte]
   let dst : Zone :=
     match slot with
     | .head => .player o.owner .head
@@ -170,6 +171,7 @@ theorem bladeBreak_destroys {s : GameState} {id : ObjId} {o : Object} {c : CardD
     (ho : s.obj? id = some o)
     (hc : s.cardDefOf? id = some c)
     (hown : o.owner.n < s.playerCount)
+    (hshared : isPalaceEvent s id = false)
     (hbb : (equipmentWearKeywords s id c.front.keywords).contains .bladeBreak = true)
     (hnoReplacement : replacesGraveyardWithDeckBottom s id = false)
     (hnoBanishment : replacesGraveyardWithBanishment s id = false)
@@ -180,7 +182,7 @@ theorem bladeBreak_destroys {s : GameState} {id : ObjId} {o : Object} {c : CardD
   rw [ho, hc]
   dsimp only
   rw [hbb]
-  simp only [↓reduceIte]
+  simp only [destroyedCardPlacement, hshared, Bool.false_eq_true, ↓reduceIte]
   have hval : (Zone.player o.owner .graveyard).Valid s.playerCount :=
     Zone.valid_player hown .graveyard
   have hnorm : Zone.normalize o.owner (.player o.owner .graveyard) = .player o.owner .graveyard := by

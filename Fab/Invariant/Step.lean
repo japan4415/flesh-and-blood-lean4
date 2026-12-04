@@ -2392,26 +2392,8 @@ private theorem runEffectWithTriggers_preserves {s : GameState}
 
 private theorem revealPalaceEvent_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) (player : PlayerId) : StepPreserves s (revealPalaceEvent s player).1 := by
-  unfold revealPalaceEvent
-  split
-  · exact StepPreserves.refl hwf hok hrb
-  · split
-    · exact StepPreserves.refl hwf hok hrb
-    · rename_i top _
-      cases hm : moveObj s top .stack .top false with
-      | none => exact StepPreserves.refl hwf hok hrb
-      | some res =>
-        obtain ⟨moved, layer⟩ := res
-        have hmove := moveObj_preserves hwf hok hrb hm
-        let update (object : Object) := { object with controller := player }
-        let ready := updateSingleObject moved layer update
-        have wf := updateSingleObject_wf hmove.wf layer update
-        have owner := updateSingleObject_ownerOk hmove.ownerOk layer (f := update) (fun _ => rfl)
-        have physical := updateSingleObject_physIds moved layer (f := update) (fun _ => rfl)
-        have preserved := updateSingleObject_meta moved layer update
-        have perm : ready.physIds.Perm moved.physIds := by rw [physical]
-        exact hmove.trans ⟨GameState.WF.congr wf rfl rfl rfl rfl, GameState.OwnerOk.congr owner rfl rfl,
-          GameState.RollbackOk.preserve hmove.rollbackOk preserved.1 preserved.2 perm, perm, preserved.1⟩
+  obtain ⟨wf, owners, physical, config, rollback⟩ := revealPalaceEvent_inv hwf hok player
+  exact ⟨wf, owners, GameState.RollbackOk.preserve hrb config rollback physical, physical, config⟩
 
 set_option maxHeartbeats 55000000 in
 /-- One `microStep` preserves `WF`, `OwnerOk`, `RollbackOk`, `physIds`, and `config` (L2 + L4). -/

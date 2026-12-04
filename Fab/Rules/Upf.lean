@@ -79,10 +79,10 @@ no other player's zones or shared zones retain eliminated players' cards (CR 10.
 def cleanupEliminatedObj (s : GameState) (p : PlayerId) (id : ObjId) : GameState :=
   match s.locate id, s.obj? id with
   | some srcZ, some o =>
-    let sharedEvent := srcZ == .eventDeck ||
-      ((srcZ == .stack || srcZ == .combatChain) && s.config.smashPalace &&
-        (s.cardDefOf? id).any (·.front.hasType .event))
-    if o.owner == p && !sharedEvent then
+    let sharedEvent := isPalaceEvent s id
+    if sharedEvent && srcZ.isArena && o.controller == p then
+      ((moveObj s id .eventDeck .bottom true).map Prod.fst).getD s
+    else if o.owner == p && srcZ != .eventDeck && !sharedEvent then
       if o.kind.phys?.isNone then
         removeNonPhysObj s id
       else if srcZ == Zone.player p .banished then
@@ -112,19 +112,26 @@ theorem cleanupEliminatedObj_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     | some o =>
       dsimp only
       split
+      · cases hm : moveObj s id .eventDeck .bottom true with
+        | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        | some result =>
+          have fields := moveObj_config_rollback hm
+          exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm,
+            moveObj_physIds hwf hm, fields.1, fields.2⟩
       · split
-        · have hm := removeNonPhysObj_meta s id
-          exact ⟨removeNonPhysObj_wf hwf id, removeNonPhysObj_ownerOk hok id,
-                 removeNonPhysObj_physIds hwf id, hm.1, hm.2⟩
         · split
-          · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-          · cases hm : moveObj s id (.player p .banished) .top true with
-            | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-            | some res =>
-              have hmeta := moveObj_config_rollback hm
-              exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm,
-                     moveObj_physIds hwf hm, hmeta.1, hmeta.2⟩
-      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+          · have hm := removeNonPhysObj_meta s id
+            exact ⟨removeNonPhysObj_wf hwf id, removeNonPhysObj_ownerOk hok id,
+                   removeNonPhysObj_physIds hwf id, hm.1, hm.2⟩
+          · split
+            · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+            · cases hm : moveObj s id (.player p .banished) .top true with
+              | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+              | some res =>
+                have hmeta := moveObj_config_rollback hm
+                exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm,
+                       moveObj_physIds hwf hm, hmeta.1, hmeta.2⟩
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
 
 /-- Clean up a list of objects belonging to eliminated player `p`. -/
 def cleanupEliminatedList (s : GameState) (p : PlayerId) : List ObjId → GameState
@@ -202,14 +209,18 @@ private theorem cleanupEliminatedObj_wf {s : GameState} (hwf : s.WF)
   split
   · dsimp only
     split
+    · cases moved : moveObj s id .eventDeck .bottom true with
+      | none => exact hwf
+      | some _ => exact moveObj_wf hwf moved
     · split
-      · exact removeNonPhysObj_wf hwf _
       · split
-        · exact hwf
+        · exact removeNonPhysObj_wf hwf _
         · split
-          · exact moveObj_wf hwf (by assumption)
           · exact hwf
-    · exact hwf
+          · split
+            · exact moveObj_wf hwf (by assumption)
+            · exact hwf
+      · exact hwf
   · exact hwf
 
 private theorem cleanupEliminatedList_wf (p : PlayerId) (ids : List ObjId) {s : GameState}
@@ -225,17 +236,21 @@ private theorem cleanupEliminatedObj_ttr (s : GameState) (p : PlayerId) (id : Ob
   split
   · dsimp only
     split
+    · cases moved : moveObj s id .eventDeck .bottom true with
+      | none => exact ⟨rfl, rfl, rfl⟩
+      | some _ => exact moveObj_ttr_core moved
     · split
-      · unfold removeNonPhysObj
-        split
-        · split <;> exact ⟨rfl, rfl, rfl⟩
-        · exact ⟨rfl, rfl, rfl⟩
       · split
-        · exact ⟨rfl, rfl, rfl⟩
-        · split
-          · exact moveObj_ttr_core (by assumption)
+        · unfold removeNonPhysObj
+          split
+          · split <;> exact ⟨rfl, rfl, rfl⟩
           · exact ⟨rfl, rfl, rfl⟩
-    · exact ⟨rfl, rfl, rfl⟩
+        · split
+          · exact ⟨rfl, rfl, rfl⟩
+          · split
+            · exact moveObj_ttr_core (by assumption)
+            · exact ⟨rfl, rfl, rfl⟩
+      · exact ⟨rfl, rfl, rfl⟩
   · exact ⟨rfl, rfl, rfl⟩
 
 private theorem cleanupEliminatedList_ttr (p : PlayerId) (ids : List ObjId) (s : GameState) :

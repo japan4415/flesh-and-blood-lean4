@@ -54,6 +54,8 @@ inductive ReplacementAction where
   | ampDamage (amount : Nat)
   /-- Stage B: increase an arcane damage event produced by one specific card (CR 6.4.8). -/
   | increaseCardArcaneDamage (card : ObjId) (amount : Nat)
+  /-- Stage B: replace this controller's next positive, smaller damage amount. -/
+  | raiseSmallDamage (minimum : Nat)
   /-- Stage B: redirect a zone move destined for `watchDst` to `newDst` with facing `faceDown`. -/
   | redirectZone (watchDst newDst : Zone) (faceDown : Bool)
   /-- Stage B: replace a draw event with gaining `gain` life instead. -/
@@ -267,6 +269,8 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
     st.damageSource.any (fun origin => origin.1 == e.controller) && decide (0 < damage)
   | .increaseCardArcaneDamage card _, .damage _ .arcane damage _ =>
     st.damageSource.any (fun origin => origin.2 == card) && decide (0 < damage)
+  | .raiseSmallDamage minimum, .damage _ _ damage _ =>
+    st.damageSource.any (fun origin => origin.1 == e.controller) && decide (0 < damage ∧ damage < minimum)
   | .redirectZone watchDst _ _, .moveToZone _ _ _ dst _ => dst == watchDst
   | .replaceDrawWithLife _, .drawCard _ cnt => decide (0 < cnt)
   | .wardPrevent _, .damage target _ amt _ | .banishPrevent _, .damage target _ amt _ =>
@@ -362,6 +366,8 @@ def performOneReplacement (st : ReplacementState) (e : ReplacementEffect) : Repl
   | .ampDamage amount, .damage target .arcane damage tag
   | .increaseCardArcaneDamage _ amount, .damage target .arcane damage tag =>
     { stUsed with event := .damage target .arcane (damage + amount) tag }
+  | .raiseSmallDamage minimum, .damage target kind _ tag =>
+    { stUsed with event := .damage target kind minimum tag }
   | .redirectZone _ newDst fd, .moveToZone obj owner src _ _ =>
     { stUsed with event := .moveToZone obj owner src newDst fd }
   | .replaceDrawWithLife gain, .drawCard p _ =>

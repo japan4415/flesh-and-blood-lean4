@@ -812,11 +812,6 @@ def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=
 def linkPowerExceedsBase (s : GameState) (link : ChainLink) : Bool :=
   linkPowerAboveBase s link (linkAttackPower s link)
 
-/-- Whether this shared event carries its own attack instruction. -/
-def isPalaceAttackEvent (s : GameState) (id : ObjId) : Bool :=
-  s.config.smashPalace && (s.cardDefOf? id).any fun card =>
-    card.front.hasType .event && card.front.playEffect.any (·.palaceAttackAllHeroes)
-
 /-- Whether a stack object represents an attack that can enter the combat chain (CR 7.1, 7.2). -/
 def isAttackLayer (s : GameState) (id : ObjId) : Bool :=
   match s.obj? id with
@@ -1512,29 +1507,32 @@ def applyEquipmentWear (s : GameState) (id : ObjId) : GameState × List Event :=
   match s.obj? id, s.cardDefOf? id with
   | some o, some c =>
     let kws := equipmentWearKeywords s id c.front.keywords
+    let holder := if isPalaceEvent s id then o.controller else o.owner
     let slotZone : Zone :=
       match c.equipSlot? with
-      | some .head => .player o.owner .head
-      | some .chest => .player o.owner .chest
-      | some .arms => .player o.owner .arms
-      | some .legs => .player o.owner .legs
-      | none => if o.demiHeroBaseLife.isSome then .player o.controller .hero else .player o.owner .weapon
+      | some .head => .player holder .head
+      | some .chest => .player holder .chest
+      | some .arms => .player holder .arms
+      | some .legs => .player holder .legs
+      | none => if o.demiHeroBaseLife.isSome then .player o.controller .hero else .player holder .weapon
+    let placement := destroyedCardPlacement s id o.owner
+    let destination := placement.1
+    let position := placement.2.1
+    let faceDown := placement.2.2
     if kws.contains .bladeBreak then
-      let graveyard := Zone.player o.owner .graveyard
-      match moveRuleObj s id graveyard .top false with
+      match moveRuleObj s id destination position faceDown with
       | some (s1, id') =>
-        let destroyed := if s1.locate id' == some graveyard then [Event.destroyed id] else []
-        (s1, ruleMoveEvents s id id' .combatChain graveyard ++ destroyed)
+        let destroyed := if s1.locate id' == some destination then [Event.destroyed id] else []
+        (s1, ruleMoveEvents s id id' .combatChain destination ++ destroyed)
       | none => (s, [])
     else if kws.contains .temper then
       let s1 := updateSingleObject s id fun obj => obj.addCounterVal .minusOneDefense 1
       let effDef := (objEffectiveDefense s1 id).getD 0
       if effDef ≤ 0 then
-        let graveyard := Zone.player o.owner .graveyard
-        match moveRuleObj s1 id graveyard .top false with
+        match moveRuleObj s1 id destination position faceDown with
         | some (s2, id') =>
-          let destroyed := if s2.locate id' == some graveyard then [Event.destroyed id] else []
-          (s2, ruleMoveEvents s1 id id' .combatChain graveyard ++ destroyed)
+          let destroyed := if s2.locate id' == some destination then [Event.destroyed id] else []
+          (s2, ruleMoveEvents s1 id id' .combatChain destination ++ destroyed)
         | none => (s1, [])
       else
         match moveRuleObj s1 id slotZone .top false with
@@ -1568,14 +1566,15 @@ theorem applyEquipmentWear_wf {s : GameState} (hwf : s.WF) (id : ObjId) :
     | none => exact hwf
     | some c =>
       dsimp only
+      let placement := destroyedCardPlacement s id o.owner
       split
-      · cases hm : moveRuleObj s id _ .top false with
+      · cases hm : moveRuleObj s id placement.1 placement.2.1 placement.2.2 with
         | none => exact hwf
         | some res => exact moveObj_wf hwf hm
       · split
         · have hwf1 := updateSingleObject_wf hwf id (fun obj => obj.addCounterVal .minusOneDefense 1)
           split
-          · cases hm : moveRuleObj _ id _ .top false with
+          · cases hm : moveRuleObj _ id placement.1 placement.2.1 placement.2.2 with
             | none => exact hwf1
             | some res => exact moveObj_wf hwf1 hm
           · cases hm : moveRuleObj _ id _ .top false with
@@ -1607,15 +1606,16 @@ theorem applyEquipmentWear_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk
     | none => exact hok
     | some c =>
       dsimp only
+      let placement := destroyedCardPlacement s id o.owner
       split
-      · cases hm : moveRuleObj s id _ .top false with
+      · cases hm : moveRuleObj s id placement.1 placement.2.1 placement.2.2 with
         | none => exact hok
         | some res => exact moveObj_ownerOk hwf hok hm
       · split
         · have hwf1 := updateSingleObject_wf hwf id (fun obj => obj.addCounterVal .minusOneDefense 1)
           have hok1 := updateSingleObject_ownerOk hok id (fun obj => Object.addCounterVal_owner obj .minusOneDefense 1)
           split
-          · cases hm : moveRuleObj _ id _ .top false with
+          · cases hm : moveRuleObj _ id placement.1 placement.2.1 placement.2.2 with
             | none => exact hok1
             | some res => exact moveObj_ownerOk hwf1 hok1 hm
           · cases hm : moveRuleObj _ id _ .top false with
@@ -1650,15 +1650,16 @@ theorem applyEquipmentWear_physIds {s : GameState} (hwf : s.WF) (id : ObjId) :
     | none => exact List.Perm.refl _
     | some c =>
       dsimp only
+      let placement := destroyedCardPlacement s id o.owner
       split
-      · cases hm : moveRuleObj s id _ .top false with
+      · cases hm : moveRuleObj s id placement.1 placement.2.1 placement.2.2 with
         | none => exact List.Perm.refl _
         | some res => exact moveObj_physIds hwf hm
       · split
         · have hwf1 := updateSingleObject_wf hwf id (fun obj => obj.addCounterVal .minusOneDefense 1)
           have hp1 := updateSingleObject_physIds s id (fun obj => Object.addCounterVal_kind obj .minusOneDefense 1)
           split
-          · cases hm : moveRuleObj _ id _ .top false with
+          · cases hm : moveRuleObj _ id placement.1 placement.2.1 placement.2.2 with
             | none => rw [hp1]
             | some res => exact (moveObj_physIds hwf1 hm).trans (by rw [hp1])
           · cases hm : moveRuleObj _ id _ .top false with
@@ -1694,14 +1695,15 @@ theorem applyEquipmentWear_meta (s : GameState) (id : ObjId) :
     | none => exact ⟨rfl, rfl⟩
     | some c =>
       dsimp only
+      let placement := destroyedCardPlacement s id o.owner
       split
-      · cases hm : moveRuleObj s id _ .top false with
+      · cases hm : moveRuleObj s id placement.1 placement.2.1 placement.2.2 with
         | none => exact ⟨rfl, rfl⟩
         | some res => exact moveObj_config_rollback hm
       · split
         · have hm1 := updateSingleObject_meta s id (fun obj => obj.addCounterVal .minusOneDefense 1)
           split
-          · cases hm : moveRuleObj _ id _ .top false with
+          · cases hm : moveRuleObj _ id placement.1 placement.2.1 placement.2.2 with
             | none => exact hm1
             | some res =>
               have h2 := moveObj_config_rollback hm

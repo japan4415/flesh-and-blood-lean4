@@ -318,12 +318,14 @@ inductive EffectOp where
   | drawOnEachClashWin (eventCard : CardId)
   /-- Attack range and lethal-damage trigger during the current turn. -/
   | extraTurnOnLethalDamage (eventCard : CardId)
+  /-- A pending or paid attack may target a nonadjacent opposing hero. -/
+  | attackAnyOpposingHero
   /-- Consume when this hero begins their queued additional turn. -/
   | scheduledExtraTurn
   /-- Pending power bonus reserved for an attack's wager event. -/
   | nextWagerPower (amount : Nat) (anyAttack : Bool) (keyword : Option KeywordInst)
   /-- Grant one wager trigger for each hero attacked by this effect's beneficiary. -/
-  | wagerOnHeroAttacks (eventCard : CardId) (prize : WagerPrize)
+  | wagerOnHeroAttacks (eventCard : CardId) (prize : WagerPrize) (createGold : Bool)
   /-- Increase each token batch created as a wager prize. -/
   | wagerTokenBonus (amount : Nat)
   /-- Grant Go Again to the next action with a matching source. -/
@@ -470,8 +472,8 @@ def EffectOp.stage : EffectOp → EffectStage
   | .cantDrawCards | .replaceNextOpposingGoldDraw | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .unfrozenFromAura | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .requireDefenseAgainstController _ | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard | .returnBanishedWhenSourceLeaves
-  | .nextClashRevealBonus _ _ | .drawOnEachClashWin _ | .extraTurnOnLethalDamage _ | .scheduledExtraTurn
-  | .wagerOnHeroAttacks _ _
+  | .nextClashRevealBonus _ _ | .drawOnEachClashWin _ | .extraTurnOnLethalDamage _ | .attackAnyOpposingHero | .scheduledExtraTurn
+  | .wagerOnHeroAttacks _ _ _
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _
   | .grantTappedAllyAttack _ _ _ | .mayAttackAdditionalHero
   | .playedCardEntryCounter _
@@ -495,8 +497,8 @@ def EffectOp.subStage : EffectOp → SubStage
   | .discountPlayAttackingInfectedHero _ _ | .discountNextAttackTargetingHeroName _ _
   | .discountNextCardPlayOrActivation _ _ | .discountNextActivation _ | .discountNextActivationSubtype _ _ | .discountActivationFromSource _ => .sub
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack | .waiveWeaponAttackBaseResources _ _ | .chosenCardName _ => .add
-  | .extraBowInstantActivation | .extraBowActivations _ | .wagerOnHeroAttacks _ _
-  | .nextClashRevealBonus _ _ | .drawOnEachClashWin _ | .extraTurnOnLethalDamage _ | .scheduledExtraTurn => .add
+  | .extraBowInstantActivation | .extraBowActivations _ | .wagerOnHeroAttacks _ _ _
+  | .nextClashRevealBonus _ _ | .drawOnEachClashWin _ | .extraTurnOnLethalDamage _ | .attackAnyOpposingHero | .scheduledExtraTurn => .add
   | .lockPower | .cantDrawCards | .replaceNextOpposingGoldDraw | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .unfrozenFromAura | .cantGainAttackActionPower
   | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _ | .replaceNextLifeGainWithLoss | .replaceNextGoldAbilityDraw | .putOnDeckBottomInsteadOfTop
   | .cantGainOwnOrReactionPower | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
@@ -563,9 +565,9 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .mayAttackAdditionalHero => c
   | .grantKeyword (.arcaneBarrier n) => { c with keywords := .arcaneBarrier n :: c.keywords }
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
-  | .wagerOnHeroAttacks _ _
+  | .wagerOnHeroAttacks _ _ _
   | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .waiveWeaponAttackBaseResources _ _ | .allowBanishedPlay _ | .allowOneBanishedPlay | .nextActivationMayTargetAnyBanished _ | .allowFaceDownBanishedPlay _ | .allowGraveyardPlay | .allowGraveyardPlayWaivesBaseResources | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
-  | .nextClashRevealBonus _ _ | .drawOnEachClashWin _ | .extraTurnOnLethalDamage _ | .scheduledExtraTurn
+  | .nextClashRevealBonus _ _ | .drawOnEachClashWin _ | .extraTurnOnLethalDamage _ | .attackAnyOpposingHero | .scheduledExtraTurn
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _ | .replaceNextLifeGainWithLoss | .replaceNextGoldAbilityDraw | .putOnDeckBottomInsteadOfTop
   | .cantDrawCards | .replaceNextOpposingGoldDraw | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .unfrozenFromAura | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks | .forbidAttackingEffectController
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .requireDefenseAgainstController _ | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays

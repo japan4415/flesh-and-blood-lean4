@@ -1592,7 +1592,7 @@ private theorem HiddenEquiv.availableAttackRecipients_eq {p : PlayerId} {s1 s2 :
     cases target <;> simp only [validAttackRecipient, isEquippedPerched, h.equippedCardIds_eq,
       canAttackTargetUpf, h.config, h.turnOrder, h.activeEffects,
       GameState.lifeOf, h.heroLife, hgrant, AttackTarget.defendingHero, hchars,
-      h.livingPermanent_eq, hspectra] <;> rfl
+      h.livingPermanent_eq, hspectra, matchesPublicCombatCard, hobj, hfaces] <;> rfl
   have hrestriction (id : ObjId) : attackSourceTargetRestrictions s1 id = attackSourceTargetRestrictions s2 id := by
     simp only [attackSourceTargetRestrictions, h.activeEffects]
   cases source <;> simp only [availableAttackRecipients, Option.map_none, Option.map_some,

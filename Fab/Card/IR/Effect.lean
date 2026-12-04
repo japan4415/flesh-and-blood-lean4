@@ -779,6 +779,8 @@ inductive WagerPrize where
   | nextEndPhaseIntellect
   /-- The winner may equip a card from their graveyard. -/
   | equipFromGraveyard
+  /-- The winner gains control of the other hero's Gold tokens. -/
+  | takeAllGold
 deriving DecidableEq, Repr
 
 /-- The ability that follows the destruction of the chosen Item (CR 8.4.12). -/
@@ -803,6 +805,8 @@ deriving DecidableEq, Repr
 inductive PrivateCardMove where
   /-- Optionally bottom an arsenal card and draw if it moves. -/
   | cycleArsenal
+  /-- Bottom an arsenal card if possible and draw if it moves. -/
+  | cycleArsenalMandatory
   /-- Optionally bottom a card from hand or arsenal and draw if it moves. -/
   | cycleHandOrArsenal
   /-- Bottom a hand card if possible and draw if it moves. -/
@@ -1876,6 +1880,12 @@ inductive HeroGroupEffect where
   | lookAndOrderPalaceDeck (count : Nat)
   /-- Put the viewed event cards back in the chosen order. -/
   | reorderPalaceDeck (order : List ObjId)
+  /-- Shuffle the shared event deck, return this event to its bottom, and flip its new top. -/
+  | shuffleAndFlipPalaceEvent (shuffled : Bool := false)
+  /-- Equip an eligible event from the stack, after its controller opts in. -/
+  | equipPalaceEvent (accepted : Bool := false)
+  /-- The next positive, smaller damage event from this hero deals at least this amount. -/
+  | raiseNextDamageTo (minimum : Nat)
   /-- Independently clash with every opposing hero clockwise from the controller. -/
   | clashWithEachOpposingHero
   /-- Take an extra turn after the current turn ends. -/
@@ -1916,6 +1926,8 @@ inductive HeroTokenRecipients where
   | chooseAny
   /-- Continue collecting choices before creating tokens for the chosen heroes. -/
   | choosing (remaining selected : List PlayerId)
+  /-- Each selected hero creates the named token under their own control. -/
+  | eachCreates (players : List PlayerId)
   /-- Give each living opponent an independent random token from the given options. -/
   | randomForOpponents (otherTokens : List CardId)
 deriving DecidableEq, Repr
@@ -3199,7 +3211,7 @@ inductive ContinuousMod where
   /-- This hero can attack any opposing hero and earns an extra turn for lethal damage. -/
   | extraTurnOnLethalDamage (eventCard : CardId)
   /-- Whenever this hero attacks a hero, wager with that recipient. -/
-  | wagerOnHeroAttacks (eventCard : CardId) (prize : WagerPrize)
+  | wagerOnHeroAttacks (eventCard : CardId) (prize : WagerPrize) (createGold : Bool := false)
   /-- The affected card loses and cannot gain Phantasm. -/
   | suppressPhantasm
   /-- The controller's first attack of the subtype each turn loses and cannot gain Phantasm. -/

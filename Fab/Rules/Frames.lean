@@ -540,12 +540,14 @@ def isEquippedPerched (s : GameState) (id : ObjId) : Bool :=
 
 /-- Recheck target identity, visibility and current controller (CR 1.4.5, 7.2.2c). -/
 def validAttackRecipient (s : GameState) (p : PlayerId) (target : AttackTarget)
-    (source : Option ObjId := none) : Bool :=
+    (source : Option ObjId := none) (attack : Option ObjId := none) : Bool :=
   let rangeGrant := s.activeEffects.any fun effect =>
-    !effect.waitsForNextTurn && effect.target == .player p &&
-      match effect.op with
-      | .extraTurnOnLethalDamage _ => true
-      | _ => false
+    !effect.waitsForNextTurn && (match effect.target, effect.op with
+      | .player player, .extraTurnOnLethalDamage _ => player == p
+      | .nextAttack filter, .attackAnyOpposingHero => effect.controller == p && attack.isNone &&
+          (filter == .any || source.any (fun id => matchesPublicCombatCard s filter id (includeTokens := true)))
+      | .playTrackedCard id, .attackAnyOpposingHero => effect.controller == p && attack == some id
+      | _, _ => false)
   let allowed (hero : PlayerId) (ally : Bool) :=
     canAttackTargetUpf s p hero || (hero != p && s.turnOrder.contains hero &&
       s.lifeOf hero > 0 && ((!ally && rangeGrant) ||
@@ -577,7 +579,7 @@ def canEnterAttackLayer (s : GameState) (attack : ObjId) (info : LayerInfo) : Bo
     | none => false
   let legal := fun target =>
     if isPalaceAttackEvent s attack then validPalaceAttackRecipient s target
-    else validAttackRecipient s info.controller target (some ((attackProxySource? s attack).getD attack))
+    else validAttackRecipient s info.controller target (some ((attackProxySource? s attack).getD attack)) (some attack)
   sourceAvailable && (if info.attackTargetsExplicit || !info.additionalAttackRecipients.isEmpty then
     (info.attackRecipient.toList ++ info.additionalAttackRecipients).any legal
   else
@@ -589,7 +591,7 @@ def normalizeLayerAttackRecipients (s : GameState) (layer : ObjId) (info : Layer
     let source := (attackProxySource? s layer).getD layer
     let legal := (info.attackRecipient.toList ++ info.additionalAttackRecipients).filter fun target =>
       if isPalaceAttackEvent s layer then validPalaceAttackRecipient s target
-      else validAttackRecipient s info.controller target (some source)
+      else validAttackRecipient s info.controller target (some source) (some layer)
     let recorded := { info with attackRecipient := legal.head?, additionalAttackRecipients := legal.drop 1 }
     { s with layerMeta := s.layerMeta.insert layer.n recorded }
 
@@ -5891,13 +5893,15 @@ def installedAttackStepTriggers (s : GameState) : List (PendingTrigger × Bool) 
   let wagers := link.attack.toList.flatMap fun attack =>
     s.activeEffects.flatMap fun effect =>
       match effect.op with
-      | .wagerOnHeroAttacks card prize =>
+      | .wagerOnHeroAttacks card prize createGold =>
         if effect.target != .player link.attacker || effect.waitsForNextTurn then [] else
         let lki : LkiSnapshot := {
           cardId := some card, name := ((s.cards.find? card).map (·.front.name)).getD "Event",
           owner := effect.controller, controller := effect.controller, types := [.event] }
         link.attackedHeroes.map fun hero =>
-          let body := Effect.prim (.wager (.declared attack) prize (some hero))
+          let wager := Effect.prim (.wager (.declared attack) prize (some hero))
+          let body := if createGold then .seqL [
+            .prim (.createTokensForHeroes ⟨"DYN_243"⟩ (.eachCreates [link.attacker, hero])), wager ] else wager
           ({ id := 0, source := effect.source, controller := effect.controller,
              sourceLki := lki, effect := body : PendingTrigger }, false)
       | _ => []
@@ -8146,6 +8150,11 @@ def ActivationPayment.counterRemoval (payment : ActivationPayment) : Option (Obj
   let own := payment.removeCounters.map (fun (kind, amount) => (payment.source, kind, amount))
   declared.or own
 
+/-- Find the destination for a card paid by placing it on the bottom or destroying it. -/
+def activationSourcePlacement (s : GameState) (payment : ActivationPayment) : Zone × Pos × Bool :=
+  if payment.bottomSource then (.player payment.owner .deck, .bottom, true)
+  else destroyedCardPlacement s payment.source payment.owner
+
 /-- Pay the cost taken from an activation's source before returning priority (CR 5.2.2b). -/
 def payActivationCostsAfterArsenal (s : GameState) (payment : ActivationPayment) :
     Option (GameState × List Event) := do
@@ -8198,9 +8207,9 @@ def payActivationCostsAfterArsenal (s : GameState) (payment : ActivationPayment)
             some (queueRuleEventTriggers paid events, events)
           else none
       else
-        let destination := Zone.player payment.owner (if payment.bottomSource then .deck else .graveyard)
-        let position := if payment.bottomSource then Pos.bottom else .top
-        let (paid, spent) ← moveRuleObj s payment.source destination position payment.bottomSource
+        let placement := activationSourcePlacement s payment
+        let destination := placement.1
+        let (paid, spent) ← moveRuleObj s payment.source destination placement.2.1 placement.2.2
         let destroyed := if !payment.bottomSource && paid.locate spent == some destination then
           [Event.destroyed payment.source] else []
         let shown := if (s.obj? payment.source).any (·.faceDown) then
@@ -11242,31 +11251,10 @@ def selectNextTurn (s : GameState) : PlayerId × List ContinuousEffect :=
     | none => (next.getD ⟨0⟩, s.activeEffects)
     | some bonus => (bonus.controller, s.activeEffects.eraseP (·.id == bonus.id))
 
-/-- Flip the shared event card as a regular public stack layer under the turn player's control. -/
-def revealPalaceEvent (s : GameState) (player : PlayerId) : GameState × List Event :=
-  if !s.config.smashPalace then (s, []) else
-  match (s.zone .eventDeck).head? with
-  | none => (s, [])
-  | some top =>
-    match moveObj s top .stack .top false with
-    | none => (s, [])
-    | some (moved, layer) =>
-      let ready := updateSingleObject moved layer (fun object => { object with controller := player })
-      let publicCard := (ready.cardDefOf? layer).toList.map
-        (fun card => Event.madePublic player layer card.id)
-      let attack := isPalaceAttackEvent ready layer
-      let targets := if attack then (heroEffectOrder ready player).map AttackTarget.hero else []
-      let info : LayerInfo := {
-        controller := player, attackTargetsExplicit := attack,
-        attackRecipient := targets.head?, additionalAttackRecipients := targets.drop 1 }
-      let combat := if attack then some ({ step := .layer } : CombatChain) else ready.combat
-      ({ ready with combat, layerMeta := ready.layerMeta.insert layer.n info },
-        Event.moved top layer .eventDeck .stack :: publicCard)
-
 /-- Event layers return face down to the bottom of their deck when their effects resolve. -/
 def resolvedPhysicalLayerDestination (s : GameState) (layer : ObjId) (owner : PlayerId)
     (receiver : Option PlayerId) : Zone × Pos × Bool :=
-  if s.config.smashPalace && (s.cardDefOf? layer).any (·.front.hasType .event) then
+  if isPalaceEvent s layer then
     (.eventDeck, .bottom, true)
   else ((receiver.map (fun player => Zone.player player .permanent)).getD (.player owner .graveyard),
     .top, false)
@@ -11668,7 +11656,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       else if !link.additionalAttackRecipients.isEmpty then
         some (startCombatDamageSequence s link atkId rest)
       else if !link.attackRecipient.all (fun target =>
-          validAttackRecipient s link.attacker target (link.attackSource.or link.attack)) then
+          validAttackRecipient s link.attacker target (link.attackSource.or link.attack) link.attack) then
         some (finishCombatDamage s atkId 0 rest, [])
       else
         match link.attackRecipient.bind AttackTarget.permanent? with

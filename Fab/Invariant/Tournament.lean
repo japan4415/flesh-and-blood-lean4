@@ -140,20 +140,21 @@ theorem applyEquipmentWear_turn_tournament_result (s : GameState) (id : ObjId) :
   unfold applyEquipmentWear
   cases s.obj? id with
   | none => exact ⟨rfl, rfl, rfl⟩
-  | some _ =>
+  | some object =>
     cases s.cardDefOf? id with
     | none => exact ⟨rfl, rfl, rfl⟩
     | some _ =>
       dsimp only
+      let placement := destroyedCardPlacement s id object.owner
       split
-      · cases hm : moveRuleObj s id _ .top false with
+      · cases hm : moveRuleObj s id placement.1 placement.2.1 placement.2.2 with
         | none => exact ⟨rfl, rfl, rfl⟩
         | some _ => exact moveObj_turn_tournament_result hm
       · split
         · have hu := updateSingleObject_turn_tournament_result s id
             (fun obj => obj.addCounterVal .minusOneDefense 1)
           split
-          · cases hm : moveRuleObj _ id _ .top false with
+          · cases hm : moveRuleObj _ id placement.1 placement.2.1 placement.2.2 with
             | none => exact hu
             | some _ =>
               have hm' := moveObj_turn_tournament_result hm
@@ -718,7 +719,7 @@ private theorem payActivationCostsAfterArsenal_ttr {s paid : GameState}
             · obtain ⟨⟨moved, spent⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
               cases h
               have fields := moveObj_turn_tournament_result hm
-              let destination := Zone.player payment.owner (if payment.bottomSource then .deck else .graveyard)
+              let destination := (activationSourcePlacement s payment).1
               let destroyed := if !payment.bottomSource && moved.locate spent == some destination then
                 [Event.destroyed payment.source] else []
               let shown := if (s.obj? payment.source).any (·.faceDown) then
@@ -1807,21 +1808,7 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     let ready := queued.setPool player ((s.poolOf player).addActionPoints 1)
     have hflip : (revealPalaceEvent ready player).1.turn = s.turn ∧
         (revealPalaceEvent ready player).1.tournament = s.tournament ∧
-        (revealPalaceEvent ready player).1.result = s.result := by
-      unfold revealPalaceEvent
-      split
-      · exact ⟨rfl, rfl, rfl⟩
-      · split
-        · exact ⟨rfl, rfl, rfl⟩
-        · rename_i top _
-          cases hm : moveObj ready top .stack .top false with
-          | none => exact ⟨rfl, rfl, rfl⟩
-          | some res =>
-            obtain ⟨moved, layer⟩ := res
-            have preserved := moveObj_turn_tournament_result hm
-            obtain ⟨turn, tournament, result⟩ := updateSingleObject_turn_tournament_result moved layer
-              (fun object => { object with controller := player })
-            exact ⟨turn.trans preserved.1, tournament.trans preserved.2.1, result.trans preserved.2.2⟩
+        (revealPalaceEvent ready player).1.result = s.result := revealPalaceEvent_ttr ready player
     exact timeLimitBounded_of_eq hb hflip.1 hflip.2.1 (fun h => hflip.2.2.symm.trans h)
   · -- playPayCost
     rename_i p layerId _ _ cost _ _

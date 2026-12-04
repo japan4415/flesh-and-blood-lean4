@@ -531,10 +531,72 @@ def SMP_030 : CardDef :=
 def SMP_031 : CardDef :=
   { WTR.draftCard SMP_031_meta [] (some { body := .prim (.heroGroup .exchangeHeldForDraw) }) with status := .full }
 
+/-- Random Events Unfold recycles itself before putting the new top event on the stack. -/
+def SMP_012 : CardDef :=
+  { WTR.draftCard SMP_012_meta [] (some {
+      body := .prim (.heroGroup .shuffleAndFlipPalaceEvent) }) with status := .full }
+
+/-- Each attack on a hero puts Gold on both sides, then wagers the opponent's Gold tokens. -/
+def SMP_013 : CardDef :=
+  let grant : Effect := .grant (.player .controller)
+    (.wagerOnHeroAttacks SMP_013_meta.id .takeAllGold true) .thisTurn
+  { WTR.draftCard SMP_013_meta [] (some { body := grant }) with status := .full }
+
+/-- Assign the common optional equip effect to a Bloodied event card. -/
+def bloodiedEvent (base : CardDef) (abilities : List Ability := []) : CardDef :=
+  { WTR.draftCard base abilities (some {
+      body := .prim (.heroGroup .equipPalaceEvent) }) with status := .full }
+
+/-- Bloodied Helm trades one arsenal card for a draw after it is destroyed. -/
+def SMP_014 : CardDef :=
+  bloodiedEvent SMP_014_meta [.activated .instant false {} [{ cost := .destroySelf }] none false {
+    body := .prim (.privateCardMove .cycleArsenalMandatory) }]
+
+/-- Bloodied Strapping discounts the next attack action card played this turn. -/
+def SMP_015 : CardDef :=
+  bloodiedEvent SMP_015_meta [.activated .action false { actionPoints := 1 }
+    [{ cost := .destroySelf }] none true {
+      body := .grant (.nextCardPlayed .attackAction) (.modifyCost (-2)) .thisTurn }]
+
+/-- Bloodied Gauntlet grants power to the next attack action card played this turn. -/
+def SMP_016 : CardDef :=
+  bloodiedEvent SMP_016_meta [.activated .action false { actionPoints := 1 }
+    [{ cost := .destroySelf }] none true {
+      body := .grant (.nextCardPlayed .attackAction) (.addPower (.const 2)) .thisTurn }]
+
+/-- Bloodied Boots is an action that grants two action points after its destruction. -/
+def SMP_017 : CardDef :=
+  bloodiedEvent SMP_017_meta [.activated .action false { actionPoints := 1 }
+    [{ cost := .destroySelf }] none false { body := .prim (.gainAP .controller (.const 2)) }]
+
+/-- Bloodied Shield occupies an available off-hand slot and breaks when used to defend. -/
+def SMP_018 : CardDef :=
+  bloodiedEvent { SMP_018_meta with front := { SMP_018_meta.front with keywords := [.bladeBreak] } }
+
+/-- Arena Medic gains three life with an empty hand, and one life otherwise. -/
+def SMP_019 : CardDef :=
+  { WTR.draftCard SMP_019_meta [] (some {
+      body := .ifThen (.zoneEmpty .controller .hand)
+        (.prim (.gainLife .controller (.const 3))) (.prim (.gainLife .controller (.const 1))) })
+    with status := .full }
+
+/-- The next attack gains power and can reach any opposing hero in Smash Palace. -/
+def SMP_020 : CardDef :=
+  { WTR.draftCard SMP_020_meta [] (some { body := .seqL [
+      .grant (.nextAttack .any) (.addPower (.const 1)) .thisTurn,
+      .grant (.nextAttack .any) .attackAnyOpposingHero .thisTurn ] }) with status := .full }
+
+/-- Crushing Impact replaces the next damage event of one to three with four.
+Controller-chosen ordering against competing standard modifiers remains pending. -/
+def SMP_021 : CardDef :=
+  { WTR.draftCard SMP_021_meta [] (some {
+      body := .prim (.heroGroup (.raiseNextDamageTo 4)) }) with status := .«partial» }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [SMP_028,
   SMP_001, SMP_003, SMP_004, SMP_005, SMP_006, SMP_007, SMP_008, SMP_009, SMP_010, SMP_011,
+  SMP_012, SMP_013, SMP_014, SMP_015, SMP_016, SMP_017, SMP_018, SMP_019, SMP_020, SMP_021,
   SMP_022, SMP_023, SMP_024, SMP_025, SMP_026, SMP_027, SMP_029, SMP_030, SMP_031,
   BDD_001, MPG_113, BDD_008_R, MPG_015_Y, MPG_017_R, MPG_022_B, MPG_028_R, MPG_032_R, MPG_034_R,
   MPG_004, MPG_018_R, MPG_020_B, MPG_027_R, MPG_030_Y,

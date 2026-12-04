@@ -1331,6 +1331,13 @@ theorem updateSingleObject_meta (s : GameState) (target : ObjId) (f : Object →
   unfold updateSingleObject
   cases s.objects[target.n]? <;> exact ⟨rfl, rfl⟩
 
+/-- Changing an object's controller preserves the turn, tournament, and result. -/
+private theorem updatePalaceController_ttr (s : GameState) (id : ObjId) (player : PlayerId) :
+    let after := updateSingleObject s id (fun object => { object with controller := player })
+    after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result := by
+  unfold updateSingleObject
+  cases s.objects[id.n]? <;> exact ⟨rfl, rfl, rfl⟩
+
 /-- Face-up permanent candidates controlled by the player and already tapped. -/
 def untapChoices (s : GameState) (player : PlayerId) (filter : CardFilter) : List ObjId :=
   (permanentDestructionChoices s player filter).filter fun id =>
@@ -2144,17 +2151,26 @@ def playerDestructionHistory (before after : GameState) (events : List Event)
     events.filterMap fun event => (destroyedArenaCard? before event).map (fun (_, face) => (player, face))) ++
     after.destroyedCardsByPlayerThisTurn
 
+/-- Check whether the physical card belongs to Smash Palace's shared event deck. -/
+def isPalaceEvent (s : GameState) (id : ObjId) : Bool :=
+  s.config.smashPalace && (s.cardDefOf? id).any (·.front.hasType .event)
+
+/-- Destroyed shared events return face down to the bottom of the event deck. -/
+def destroyedCardPlacement (s : GameState) (id : ObjId) (owner : PlayerId) : Zone × Pos × Bool :=
+  if isPalaceEvent s id then (.eventDeck, .bottom, true) else (.player owner .graveyard, .top, false)
+
 /-- Destroy one object and report the event if the destruction occurred (CR 8.5.4). -/
 def destroyObject (s : GameState) (id : ObjId) : GameState × List Event :=
   match s.locate id, s.obj? id with
   | some srcZ, some o =>
     if !o.kind.isCard then (removeNonPhysObj s id, [.destroyed id])
     else
-      let graveyard := Zone.player o.owner .graveyard
-      match moveRuleObj s id graveyard .top false with
+      let placement := destroyedCardPlacement s id o.owner
+      let destination := placement.1
+      match moveRuleObj s id destination placement.2.1 placement.2.2 with
       | some (moved, newId) =>
-        let events := ruleMoveEvents s id newId srcZ graveyard
-        (moved, events ++ (if moved.locate newId == some graveyard then [.destroyed id] else []))
+        let events := ruleMoveEvents s id newId srcZ destination
+        (moved, events ++ (if moved.locate newId == some destination then [.destroyed id] else []))
       | none => (s, [])
   | _, _ => (s, [])
 
@@ -2261,7 +2277,8 @@ theorem destroyManyObjs_inv :
           · have hm := removeNonPhysObj_meta s id
             exact ⟨removeNonPhysObj_wf hwf id, removeNonPhysObj_ownerOk hok id,
                    removeNonPhysObj_physIds hwf id, hm.1, hm.2⟩
-          · cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
+          · let placement := destroyedCardPlacement s id o.owner
+            cases hm : moveRuleObj s id placement.1 placement.2.1 placement.2.2 with
             | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
             | some _ =>
               have hmeta := moveObj_config_rollback hm
@@ -2299,7 +2316,8 @@ theorem destroyManyObjs_ttr :
               cases s.obj? id with
               | none => exact ⟨rfl, rfl, rfl⟩
               | some _ => dsimp only; split <;> exact ⟨rfl, rfl, rfl⟩
-          · cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
+          · let placement := destroyedCardPlacement s id o.owner
+            cases hm : moveRuleObj s id placement.1 placement.2.1 placement.2.2 with
             | none => exact ⟨rfl, rfl, rfl⟩
             | some _ => exact moveObj_ttr_core hm
     have h2 := destroyManyObjs_ttr rest p1.1
@@ -2331,6 +2349,13 @@ def ampReplacements (s : GameState) (controller : PlayerId) : List ReplacementEf
   s.activeReplacements.filter fun effect =>
     effect.controller == controller && match effect.action with
       | .ampDamage _ => true
+      | _ => false
+
+/-- One-shot replacements that raise smaller damage events produced by this hero. -/
+def outgoingMinimumDamageReplacements (s : GameState) (controller : PlayerId) : List ReplacementEffect :=
+  s.activeReplacements.filter fun effect =>
+    effect.controller == controller && match effect.action with
+      | .raiseSmallDamage _ => true
       | _ => false
 
 /-- Card-bound replacements are available afresh for each damage event from that layer. -/
@@ -2381,7 +2406,7 @@ def sourceArcaneIncreasesDenied (s : GameState) (source : ObjId) : Bool :=
 /-- Replacement actions excluded when the source's arcane damage cannot be increased. -/
 def ReplacementAction.increasesDamage : ReplacementAction → Bool
   | .modifyDamage delta => decide (0 < delta)
-  | .ampDamage _ | .increaseCardArcaneDamage _ _ => true
+  | .ampDamage _ | .increaseCardArcaneDamage _ _ | .raiseSmallDamage _ => true
   | _ => false
 
 /-- Construct the event-specific replacements supplied by turn effects or active attacks. -/
@@ -2445,11 +2470,22 @@ def ampDamageToLiving (s : GameState) (controller : PlayerId) (source : ObjId)
     replacement.onlyDamageSource == some card && replacement.stage == .standard &&
       replacement.onlyMatchingDamageSource.all (matchesDamageCard s source)
   let effects := withMatchingDamageReplacements s kind origin
-    (ampReplacements s controller ++ sourceArcaneDamageReplacements s ++ oneShot)
+    (ampReplacements s controller ++ outgoingMinimumDamageReplacements s controller ++
+      sourceArcaneDamageReplacements s ++ oneShot)
   let proposed : ReplacementState := {
     event := .damage targetController kind amount, damageSource := origin
     damagePreventable := !deniesCombatPhysicalPrevention s kind && !deniesSourceDamagePrevention s origin }
   applyReplacementStage .standard [] effects (proposed.armPreventionReductions s.activeReplacements)
+
+/-- Choose which target receives a shared one-shot damage replacement first. -/
+def damageBatchHasSharedReplacement (s : GameState) (controller : PlayerId) (source : ObjId)
+    (kind : DamageKind) (amount : Nat) : Bool :=
+  amount != 0 && !(kind == .arcane && sourceArcaneIncreasesDenied s source) &&
+    ((kind == .arcane && !(ampReplacements s controller).isEmpty) ||
+      (outgoingMinimumDamageReplacements s controller).any fun effect =>
+        match effect.action with
+        | .raiseSmallDamage minimum => decide (amount < minimum)
+        | _ => false)
 
 /-- The first applicable counter shield printed on the damaged living object. -/
 def livingCounterPrevention (s : GameState) (target : ObjId) (amount : Nat) :
@@ -4812,6 +4848,10 @@ def wagerPrizeEffect (s : GameState) (winner other : PlayerId) : WagerPrize → 
     if choices.isEmpty then .nop
     else .chooseOneL
       (.nop :: choices.map fun id => .prim (.equipFromGraveyard (.declared id)))
+  | .takeAllGold =>
+    let gold : CardFilter := { CardFilter.gold with types := [.token] }
+    .seqL ((transferablePermanents s other gold).map fun id =>
+      .prim (.permanentControl (.transfer (.seated other) (.seated winner) gold false (some id))))
 
 /-- Check whether this exact public object is still an awakenable Figment controlled by this hero. -/
 def canAwakenFigment (s : GameState) (player : PlayerId) (id : ObjId) : Bool :=
@@ -5378,6 +5418,8 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
           (layer, { effect with target := .playTrackedCard layerId } :: rest)
         | .halveBasePowerRoundedUp =>
           (layer, { effect with target := .playTrackedCard layerId } :: rest)
+        | .attackAnyOpposingHero =>
+          (layer, { effect with target := .playTrackedCard layerId } :: spent)
         | .grantAttackAbility (.static_ (some (.attackMatchesAtStart filter)) .self_ (.addPower (.const bonus))) =>
           if cardFaceMatches filter face then
             (layer.addAttackPower (powerDelta bonus) (effect.isOwnOrReaction layerId), spent)
@@ -6828,7 +6870,7 @@ def mixedArcaneDamagePlan (s : GameState) (ctrl : PlayerId) (src : ObjId)
         livingRemaining := allies.map (·, damage) }
     match first with
     | none =>
-      if allies.isEmpty || (ampReplacements s ctrl).isEmpty || sourceArcaneIncreasesDenied s src then
+      if allies.isEmpty || !damageBatchHasSharedReplacement s ctrl src .arcane damage then
         (s.activeReplacements, nextDamageBatchFrame s batch)
       else
         let choices := (ArcaneDamageFirst.hero :: allies.map ArcaneDamageFirst.ally).map fun recipient =>
@@ -6854,8 +6896,8 @@ def livingArcaneDamagePlan (s : GameState) (ctrl : PlayerId) (src : ObjId)
   let heroes := ordered.filterMap fun id => (heroOf id).map (·, damage)
   let living := ordered.filterMap fun id => if (livingPermanent? s id).isSome then some (id, damage) else none
   let batch : DamageBatch := { controller := ctrl, source := src, remaining := heroes, livingRemaining := living }
-  let amp := !(ampReplacements s ctrl).isEmpty && !sourceArcaneIncreasesDenied s src
-  let orderMatters := amp || heroes.countP (fun (player, n) => hasDamageReplacement s player .arcane n (some ctrl)) > 1
+  let shared := damageBatchHasSharedReplacement s ctrl src .arcane damage
+  let orderMatters := shared || heroes.countP (fun (player, n) => hasDamageReplacement s player .arcane n (some ctrl)) > 1
   if damage == 0 then (s.activeReplacements, { batch with livingRemaining := [] }, [])
   else if first.isNone && ordered.length > 1 && orderMatters then
     let choices := ordered.map fun id => Effect.prim (.arcaneDamageToMany (.livingObjects amount targets (some id)))
@@ -6874,8 +6916,8 @@ def opposingDamageBatchFrames (s : GameState) (ctrl : PlayerId) (src : ObjId)
   let remaining := (heroEffectOrder s ctrl includeController).map (·, damage)
   let canReplace := remaining.countP fun (player, power) =>
     hasDamageReplacement s player kind power (some ctrl)
-  let sharedAmp := kind == .arcane && !(ampReplacements s ctrl).isEmpty
-  if remaining.length > 1 && (sharedAmp || canReplace > 1) then
+  let shared := damageBatchHasSharedReplacement s ctrl src kind damage
+  if remaining.length > 1 && (shared || canReplace > 1) then
     [.chooseDamageOrder (s.active.getD ctrl) ctrl src remaining kind]
   else nextDamageBatchFrame s { controller := ctrl, source := src, remaining, kind }
 
@@ -7252,6 +7294,174 @@ def executeClash (s : GameState) (ctrl : PlayerId) (src : ObjId) (opposing : Pla
 
 set_option maxHeartbeats 1000000
 
+/-- Whether this shared event carries its own attack instruction. -/
+def isPalaceAttackEvent (s : GameState) (id : ObjId) : Bool :=
+  s.config.smashPalace && (s.cardDefOf? id).any fun card =>
+    card.front.hasType .event && card.front.playEffect.any (·.palaceAttackAllHeroes)
+
+/-- Flip the shared event card as a regular public stack layer under the turn player's control. -/
+def revealPalaceEvent (s : GameState) (player : PlayerId) : GameState × List Event :=
+  if !s.config.smashPalace then (s, []) else
+  match (s.zone .eventDeck).head? with
+  | none => (s, [])
+  | some top =>
+    match moveObj s top .stack .top false with
+    | none => (s, [])
+    | some (moved, layer) =>
+      let ready := updateSingleObject moved layer (fun object => { object with controller := player })
+      let publicCard := (ready.cardDefOf? layer).toList.map
+        (fun card => Event.madePublic player layer card.id)
+      let attack := isPalaceAttackEvent ready layer
+      let targets := if attack then (heroEffectOrder ready player).map AttackTarget.hero else []
+      let info : LayerInfo := {
+        controller := player, attackTargetsExplicit := attack,
+        attackRecipient := targets.head?, additionalAttackRecipients := targets.drop 1 }
+      let combat := if attack then some ({ step := .layer } : CombatChain) else ready.combat
+      ({ ready with combat, layerMeta := ready.layerMeta.insert layer.n info },
+        Event.moved top layer .eventDeck .stack :: publicCard)
+
+
+/-- Flipping a shared event moves a physical card without changing its owner. -/
+theorem revealPalaceEvent_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (player : PlayerId) :
+    let after := (revealPalaceEvent s player).1
+    after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧ after.config = s.config ∧
+      after.playRollback = s.playRollback := by
+  unfold revealPalaceEvent
+  dsimp only
+  split
+  · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  · split
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · rename_i top _
+      cases moved : moveObj s top .stack .top false with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some result =>
+        obtain ⟨board, layer⟩ := result
+        let control := fun object : Object => { object with controller := player }
+        have wf := updateSingleObject_wf (moveObj_wf hwf moved) layer control
+        have owners := updateSingleObject_ownerOk (moveObj_ownerOk hwf hok moved) layer (f := control) (fun _ => rfl)
+        have ids := updateSingleObject_physIds board layer (f := control) (fun _ => rfl)
+        have fields := updateSingleObject_meta board layer control
+        have moveFields := moveObj_config_rollback moved
+        exact ⟨GameState.WF.congr wf rfl rfl rfl rfl, GameState.OwnerOk.congr owners rfl rfl,
+          by change (updateSingleObject board layer control).physIds.Perm s.physIds
+             rw [ids]; exact moveObj_physIds hwf moved,
+          fields.1.trans moveFields.1, fields.2.trans moveFields.2⟩
+
+/-- The shared event flip leaves the turn, tournament, and result untouched. -/
+theorem revealPalaceEvent_ttr (s : GameState) (player : PlayerId) :
+    let after := (revealPalaceEvent s player).1
+    after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result := by
+  unfold revealPalaceEvent
+  dsimp only
+  split
+  · exact ⟨rfl, rfl, rfl⟩
+  · split
+    · exact ⟨rfl, rfl, rfl⟩
+    · rename_i top _
+      cases moved : moveObj s top .stack .top false with
+      | none => exact ⟨rfl, rfl, rfl⟩
+      | some result =>
+        obtain ⟨board, layer⟩ := result
+        obtain ⟨turn, tournament, outcome⟩ := moveObj_ttr_core moved
+        obtain ⟨keptTurn, keptTournament, keptOutcome⟩ := updatePalaceController_ttr board layer player
+        exact ⟨keptTurn.trans turn, keptTournament.trans tournament, keptOutcome.trans outcome⟩
+
+/-- Recycle the resolving shared event before looking for its replacement on top. -/
+def finishPalaceEventShuffle (s : GameState) (player : PlayerId) (source : ObjId) : GameState × List Event :=
+  match moveRuleObj s source .eventDeck .bottom true with
+  | none => revealPalaceEvent s player
+  | some (board, returned) =>
+    let flipped := revealPalaceEvent board player
+    (flipped.1, ruleMoveEvents s source returned .stack .eventDeck ++ flipped.2)
+
+/-- Recycling and flipping shared events preserves the physical board invariants. -/
+theorem finishPalaceEventShuffle_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (player : PlayerId) (source : ObjId) :
+    let after := (finishPalaceEventShuffle s player source).1
+    after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧ after.config = s.config ∧
+      after.playRollback = s.playRollback := by
+  unfold finishPalaceEventShuffle
+  cases moved : moveRuleObj s source .eventDeck .bottom true with
+  | none => exact revealPalaceEvent_inv hwf hok player
+  | some result =>
+    obtain ⟨board, returned⟩ := result
+    obtain ⟨wf, owners, ids, config, rollback⟩ :=
+      revealPalaceEvent_inv (moveObj_wf hwf moved) (moveObj_ownerOk hwf hok moved) player
+    let fields := moveObj_config_rollback moved
+    exact ⟨wf, owners, ids.trans (moveObj_physIds hwf moved), config.trans fields.1, rollback.trans fields.2⟩
+
+/-- Recycling and flipping shared events preserves turn and tournament metadata. -/
+theorem finishPalaceEventShuffle_ttr (s : GameState) (player : PlayerId) (source : ObjId) :
+    let after := (finishPalaceEventShuffle s player source).1
+    after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result := by
+  unfold finishPalaceEventShuffle
+  cases moved : moveRuleObj s source .eventDeck .bottom true with
+  | none => exact revealPalaceEvent_ttr s player
+  | some result =>
+    obtain ⟨board, returned⟩ := result
+    obtain ⟨turn, tournament, outcome⟩ := revealPalaceEvent_ttr board player
+    obtain ⟨movedTurn, movedTournament, movedOutcome⟩ := moveObj_ttr_core moved
+    exact ⟨turn.trans movedTurn, tournament.trans movedTournament, outcome.trans movedOutcome⟩
+
+/-- Find the open printed slot for a currently resolving shared equipment card. -/
+def palaceEquipmentDestination? (s : GameState) (player : PlayerId) (source : ObjId) : Option Zone := do
+  if !isPalaceEvent s source || !(s.zone .stack).contains source then none else
+    let card ← s.cardDefOf? source
+    match card.equipSlot? with
+    | some slot =>
+      let kind := inventoryEquipmentZoneKind (some slot)
+      if equipmentFitsSlot s player source kind then some (.player player kind) else none
+    | none =>
+      let offHand := (equippedSlotEntries s player).any fun (id, slot) =>
+        slot == .weapon && (s.cardDefOf? id).any CardDef.isOffHand
+      if card.isOffHand && !offHand && equipmentFitsSlot s player source .weapon then
+        some (.player player .weapon) else none
+
+/-- Put the resolving physical event into its chosen open equipment zone. -/
+def equipPalaceEvent (s : GameState) (player : PlayerId) (source : ObjId) (destination : Zone) :
+    GameState × List Event :=
+  match moveRuleObj s source destination .top false with
+  | none => (s, [])
+  | some (board, installed) =>
+    let ready := updateSingleObject board installed (fun object => { object with controller := player })
+    (ready, ruleMoveEvents s source installed .stack destination)
+
+/-- A successful event equip changes control while preserving physical and owner invariants. -/
+theorem equipPalaceEvent_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (player : PlayerId) (source : ObjId) (destination : Zone) :
+    let after := (equipPalaceEvent s player source destination).1
+    after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧ after.config = s.config ∧
+      after.playRollback = s.playRollback := by
+  unfold equipPalaceEvent
+  cases moved : moveRuleObj s source destination .top false with
+  | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | some result =>
+    obtain ⟨board, installed⟩ := result
+    let control := fun object : Object => { object with controller := player }
+    have wf := updateSingleObject_wf (moveObj_wf hwf moved) installed control
+    have owners := updateSingleObject_ownerOk (moveObj_ownerOk hwf hok moved) installed (f := control) (fun _ => rfl)
+    have ids := updateSingleObject_physIds board installed (f := control) (fun _ => rfl)
+    have fields := updateSingleObject_meta board installed control
+    have moveFields := moveObj_config_rollback moved
+    exact ⟨wf, owners,
+      by change (updateSingleObject board installed control).physIds.Perm s.physIds
+         rw [ids]; exact moveObj_physIds hwf moved,
+      fields.1.trans moveFields.1, fields.2.trans moveFields.2⟩
+
+/-- Event equipment entry preserves the current turn and tournament state. -/
+theorem equipPalaceEvent_ttr (s : GameState) (player : PlayerId) (source : ObjId) (destination : Zone) :
+    let after := (equipPalaceEvent s player source destination).1
+    after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result := by
+  unfold equipPalaceEvent
+  cases moved : moveRuleObj s source destination .top false with
+  | none => exact ⟨rfl, rfl, rfl⟩
+  | some result =>
+    obtain ⟨board, installed⟩ := result
+    obtain ⟨turn, tournament, outcome⟩ := moveObj_ttr_core moved
+    obtain ⟨keptTurn, keptTournament, keptOutcome⟩ := updatePalaceController_ttr board installed player
+    exact ⟨keptTurn.trans turn, keptTournament.trans tournament, keptOutcome.trans outcome⟩
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -7431,7 +7641,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let batch : DamageBatch := { controller := ctrl, source := src, remaining }
     let frames :=
       if amount == 0 then []
-      else if p != q && (!(ampReplacements s ctrl).isEmpty ||
+      else if p != q && (damageBatchHasSharedReplacement s ctrl src .arcane (damage amount) ||
           (hasDamageReplacement s p .arcane (damage amount) (some ctrl) &&
             hasDamageReplacement s q .arcane (damage amount) (some ctrl))) then
         [.chooseDamageOrder (s.active.getD ctrl) ctrl src remaining]
@@ -8519,6 +8729,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | .chooseAny =>
         [.run ctrl src false env [.prim (.createTokensForHeroes token (.choosing (heroEffectOrder s ctrl) []))]]
       | .choosing [] selected => createFor selected.reverse
+      | .eachCreates players =>
+        (players.filter (playerStillAlive s)).map fun player =>
+          .run player src false env [.prim (.createToken .controller token 1)]
       | .choosing (hero :: rest) selected =>
         let nextChoice (players : List PlayerId) := Effect.prim (.createTokensForHeroes token (.choosing rest players))
         [.chooseModal ctrl src false env [nextChoice (hero :: selected), nextChoice selected]]
@@ -8619,6 +8832,27 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s, [], if viewed.isEmpty then [] else [.chooseShuffleCards ctrl viewed.length viewed [] false (some choice)])
   | .heroGroup (.reorderPalaceDeck order) =>
     (s.reorder .eventDeck (deckPrefixOrder (s.zone .eventDeck) order), [], [])
+  | .heroGroup (.shuffleAndFlipPalaceEvent shuffled) =>
+    if shuffled then
+      let flipped := finishPalaceEventShuffle s ctrl src
+      (flipped.1, flipped.2, [])
+    else (s, [], [.chanceShuffle .eventDeck,
+      .run ctrl src false env [.prim (.heroGroup (.shuffleAndFlipPalaceEvent true))]])
+  | .heroGroup (.equipPalaceEvent accepted) =>
+    match palaceEquipmentDestination? s ctrl src with
+    | none => (s, [], [])
+    | some destination =>
+      if accepted then
+        let equipped := equipPalaceEvent s ctrl src destination
+        (equipped.1, equipped.2, [])
+      else
+        let equip := Effect.prim (.heroGroup (.equipPalaceEvent true))
+        (s, [], [.chooseMay ctrl src false env equip .nop])
+  | .heroGroup (.raiseNextDamageTo minimum) =>
+    let replacement : ReplacementEffect := {
+      id := s.nextTimestamp, source := src, controller := ctrl, stage := .standard
+      action := .raiseSmallDamage minimum }
+    ({ s with activeReplacements := s.activeReplacements ++ [replacement], nextTimestamp := s.nextTimestamp + 1 }, [], [])
   | .heroGroup .clashWithEachOpposingHero =>
     let clashes := (heroEffectOrder s ctrl false).map fun player =>
       Effect.prim (.clash (.seated player) .noAward)
@@ -8669,7 +8903,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       player != ctrl && decide (0 < s.lifeOf player)
     let choices := opponents.map fun recipient =>
       let opposing := Effect.prim (.createToken (.seated recipient) token 1)
-      if shared then .seqL [.prim (.createToken .controller token 1), opposing] else opposing
+      if shared then .prim (.createTokensForHeroes token (.eachCreates [ctrl, recipient])) else opposing
     let pending := match choices with
       | [] => []
       | [choice] => [.run ctrl src false env [choice]]
@@ -9044,12 +9278,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | .chooseBanishNameFromHand _ _ | .searchForChosenBanishNames _ _ _
       | .banishForRandomArsenal _ _ | .arsenalRandomBanishment _ | .revealRandomHandsByColor ..
       | .revealHandAndArsenal _ _ => []
-      | .cycleArsenal | .recoverArsenal => arsenal
+      | .cycleArsenal | .cycleArsenalMandatory | .recoverArsenal => arsenal
     let recover := mode == .recoverArsenal
     let destination := if recover then ZoneKind.hand else .deck
     let choice : DeckSearchChoice :=
-      { destination := .player ctrl destination, reveal := false, mayFail := !recover && mode != .cycleHand,
+      { destination := .player ctrl destination, reveal := false,
+        mayFail := !recover && mode != .cycleHand && mode != .cycleArsenalMandatory,
         shuffleAfter := false, searchesDeck := false, drawOnSelection := if recover then 0 else 1
+        drawSource := if mode == .cycleArsenalMandatory then some (ctrl, src) else none
         bottomSelection := if recover then none else some (.moveToBottom 1) }
     let frames : List Frame := if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some choice)]
     (s, [], frames)
@@ -11618,11 +11854,26 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | scheduleExtraTurn =>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
         List.Perm.refl _, rfl, rfl⟩
+    | raiseNextDamageTo _ =>
+      exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+        List.Perm.refl _, rfl, rfl⟩
     | reorderPalaceDeck order =>
       let valid := Zone.valid_eventDeck s.playerCount
       have perm := deckPrefixOrder_perm (s.zone .eventDeck) order
       exact ⟨GameState.wf_reorder hwf valid perm, GameState.ownerOk_reorder hok perm,
         GameState.physIds_reorder valid perm, rfl, rfl⟩
+    | shuffleAndFlipPalaceEvent shuffled =>
+      cases shuffled
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · exact finishPalaceEventShuffle_inv hwf hok ctrl src
+    | equipPalaceEvent accepted =>
+      unfold execPrim
+      cases palaceEquipmentDestination? s ctrl src with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some destination =>
+        cases accepted
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · exact equipPalaceEvent_inv hwf hok ctrl src destination
     | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | banishFromHeroesWithLifeLoss _ banishSourceFaceDown =>
     cases banishSourceFaceDown
@@ -13568,6 +13819,20 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | banishHandForPower minimum remaining losses selected =>
       exact banishHandForPowerStep_ttr s ctrl src env minimum
         (remaining.getD (heroEffectOrder s ctrl)) losses selected
+    | shuffleAndFlipPalaceEvent shuffled =>
+      cases shuffled
+      · exact ⟨rfl, rfl, id⟩
+      · obtain ⟨turn, tournament, outcome⟩ := finishPalaceEventShuffle_ttr s ctrl src
+        exact ⟨turn, tournament, fun result => outcome ▸ result⟩
+    | equipPalaceEvent accepted =>
+      unfold execPrim
+      cases palaceEquipmentDestination? s ctrl src with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some destination =>
+        cases accepted
+        · exact ⟨rfl, rfl, id⟩
+        · obtain ⟨turn, tournament, outcome⟩ := equipPalaceEvent_ttr s ctrl src destination
+          exact ⟨turn, tournament, fun result => outcome ▸ result⟩
     | _ => exact ⟨rfl, rfl, id⟩
   | banishFromHeroesWithLifeLoss _ banishSourceFaceDown =>
     cases banishSourceFaceDown
@@ -15481,7 +15746,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .nextClashRevealBonus amount reward => some (.nextClashRevealBonus amount reward)
       | .drawOnEachClashWin card => some (.drawOnEachClashWin card)
       | .extraTurnOnLethalDamage card => some (.extraTurnOnLethalDamage card)
-      | .wagerOnHeroAttacks card prize => some (.wagerOnHeroAttacks card prize)
+      | .wagerOnHeroAttacks card prize createGold => some (.wagerOnHeroAttacks card prize createGold)
+      | .attackAnyOpposingHero =>
+        match scope with | .nextAttack _ => some .attackAnyOpposingHero | _ => none
       | .wagerTokenBonus amount =>
         match scope with
         | .player _ => some (.wagerTokenBonus amount)
@@ -15595,6 +15862,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextAttackWithCost kind, .addPower _
         | .nextAttackWithCost kind, .grantKeyword _ => .nextAttackWithCost kind
         | .nextAttack filter, .addPower _
+        | .nextAttack filter, .attackAnyOpposingHero
         | .nextAttack filter, .grantKeyword _
         | .nextAttack filter, .grantAttackAbility _
         | .nextAttack filter, .addSupertype _
@@ -15678,7 +15946,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .nextWagerPower _ _ _
         | .player player, .nextClashRevealBonus _ _
         | .player player, .drawOnEachClashWin _ | .player player, .extraTurnOnLethalDamage _
-        | .player player, .wagerTokenBonus _ | .player player, .wagerOnHeroAttacks _ _
+        | .player player, .wagerTokenBonus _ | .player player, .wagerOnHeroAttacks _ _ _
         | .player player, .nextMatchingActionGoAgain _ | .player player, .addPowerAgainstHeroTalent _ _
         | .player player, .addPowerAgainstMarkedHero _
         | .player player, .nextPlayedCardSupertype _
