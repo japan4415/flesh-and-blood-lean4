@@ -6511,6 +6511,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
   | some .anyWeaponAttackedThisTurn => !s.weaponAttackersThisTurn.isEmpty
   | some .anyAttackFragmentedThisTurn => !s.attacksFragmentedThisTurn.isEmpty
   | some .holoAuraEnteredThisTurn => s.holoAuraEnteredThisTurn.contains p
+  | some (.controlsAttackWithSupertype supertype) => s.controlsAttackWithSupertype p supertype
   | some (.heroNamed moniker) => heroNamed s p moniker
   | some .controllerSharpenedSword => s.hasSharpenedSword p
   | some .instantEnteredGraveyardThisTurn => s.instantsEnteredGraveyardThisTurn.contains p

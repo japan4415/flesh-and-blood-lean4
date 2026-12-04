@@ -805,6 +805,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .anyWeaponAttackedThisTurn => !s.weaponAttackersThisTurn.isEmpty
   | .anyAttackFragmentedThisTurn => !s.attacksFragmentedThisTurn.isEmpty
   | .holoAuraEnteredThisTurn => s.holoAuraEnteredThisTurn.contains ctrl
+  | .controlsAttackWithSupertype supertype => s.controlsAttackWithSupertype ctrl supertype
   | .playedInstantCardOnLink defending => s.playedInstantCardOnLink src ctrl defending
   | .defendingWeaponAttack =>
     match s.combat.bind CombatChain.activeLink? with

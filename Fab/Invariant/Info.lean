@@ -1582,6 +1582,15 @@ theorem HiddenEquiv.weaponAttackCandidateIds_eq {p : PlayerId} {s1 s2 : GameStat
   rw [h.combat, h.visibleZones (.player p .weapon) rfl, h.visibleZones .combatChain rfl,
     h.active, h.arenaContents_eq, h.auraWeaponGrant_eq, funext h.characteristics_eq]
 
+private theorem HiddenEquiv.controlsAttackWithSupertype_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.controlsAttackWithSupertype = s2.controlsAttackWithSupertype := by
+  funext player supertype
+  have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
+  have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+  simp only [GameState.controlsAttackWithSupertype, GameState.linkHasSupertype, GameState.liveChainLinkChars,
+    GameState.attackScopedSupertypes, GameState.chainAttackSupertypes, h.combat, hobj, hface,
+    h.activeEffects, h.visibleZones .combatChain rfl, h.characteristics_eq]
+
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canAttackWithWeapon s p wid`. -/
 theorem HiddenEquiv.canAttackWithWeapon_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (wid : ObjId) :
@@ -1602,7 +1611,7 @@ theorem HiddenEquiv.canAttackWithWeapon_eq {p : PlayerId} {s1 s2 : GameState}
       h.playedFromBanishmentThisTurn, h.prohibitsAttacksAtPower_eq p, h.prohibitsActionCategory_eq p]
   rw [h.characteristics_eq, hdisabled, h.isFrozen_eq wid]
   simp only [GameState.rolledDieResult, GameState.lifeOf, h.heroLife, h.dieResultsThisTurn,
-    h.countMatchingEquippedCards_eq, h.crankedThisTurn,
+    h.countMatchingEquippedCards_eq, h.crankedThisTurn, h.controlsAttackWithSupertype_eq,
     h.visibleZones (.player p .hand) (by simp [Zone.isSecretTo])] <;> rfl
 
 private theorem HiddenEquiv.canDeclareWeaponAttack_eq {p : PlayerId} {s1 s2 : GameState}
@@ -1837,6 +1846,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       | crankedThisTurn => simp only [activationConditionMet, h.crankedThisTurn]
       | anyAttackFragmentedThisTurn => simp only [activationConditionMet, h.attacksFragmentedThisTurn]
       | holoAuraEnteredThisTurn => simp only [activationConditionMet, h.holoAuraEnteredThisTurn]
+      | controlsAttackWithSupertype => simp only [activationConditionMet, h.controlsAttackWithSupertype_eq]
       | zoneCountGe player zone filter count =>
         cases player <;> cases zone <;> simp only [activationConditionMet, countMatchingInZone,
           zoneOfRef, h.visibleZones (.player p .pitch) rfl, hfaces] <;> rfl
