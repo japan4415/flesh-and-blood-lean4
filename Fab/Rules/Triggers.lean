@@ -143,6 +143,8 @@ inductive DelayedTriggerWatch where
   | combatLinkResolves (link : LinkId)
   /-- Repeats when the controller resolves Go Again in the registration turn. -/
   | goAgainThisTurn (turn : Nat) (livingTarget : TargetSpec)
+  /-- The selected opponent's end phase and their attacks against the arena source's controller. -/
+  | arenaOpponent (opponent : PlayerId) (onTargeted : Effect)
   /-- The next positive arcane damage this effect’s controller deals to a hero this turn. -/
   | nextHeroArcaneDamageThisTurn (turn : Nat) (token : CardId)
   /-- The next positive arcane damage this effect's controller deals this turn. -/

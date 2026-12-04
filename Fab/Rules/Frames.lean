@@ -5203,6 +5203,25 @@ def bindNextPlayedCardCharacteristics (s : GameState) (p : PlayerId) (layer : Ob
       else effect
     | _, _ => effect
 
+/-- The current controller of a functional arena ability tracking a chosen opponent. -/
+def arenaOpponentWatcherController (s : GameState) (source : ObjId) : Option PlayerId := do
+  if !(s.locate source).any Zone.isArena || !(s.obj? source).any (!·.faceDown) then none else
+  let chars ← s.characteristics source
+  if chars.abilitiesLost then none else some chars.controller
+
+/-- Queue observers of the attack's declared target before the attack resolves (CR 6.6.6). -/
+def arenaOpponentAttackTriggers (s : GameState) (attacker : PlayerId) (target : AttackTarget) :
+    List (PendingTrigger × Bool) :=
+  s.delayedTriggers.filterMap fun trigger => do
+    let .arenaOpponent opponent onTargeted := trigger.watch | none
+    if attacker != opponent then none else
+    let controller ← arenaOpponentWatcherController s trigger.source
+    if target.defendingHero s != some controller then none else
+    some ({
+      id := trigger.id, source := trigger.source, controller
+      sourceLki := captureLki s trigger.source controller, effect := onTargeted : PendingTrigger
+    }, false)
+
 /-- Finalize a paid layer, then stack triggers queued during play and return priority (CR 5.1.10, 6.6.6). -/
 def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
     (modeIdx : Option Nat) (rest : List Frame) (discarded : Option CardFace := none)
@@ -5412,8 +5431,10 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     if !isCard then none else
       let withEffects := { s with activeEffects := effects }
       ((withEffects.characteristics layerId).bind (·.power)).map (· + updatedInfo.attackPowerBonus)
+  let attackTargetTriggers := if isAttack then
+    (attackRecipientForPayment? s p layerId).toList.flatMap (arenaOpponentAttackTriggers s p) else []
   let queued := queueCardTriggers s
-    (newTriggers.map (·, false) ++
+    (newTriggers.map (·, false) ++ attackTargetTriggers ++
       installedCardPlayTriggers s layerId p dealsArcane current.supertypesPlayedThisTurn playedPower ++ delayed ++
       reactionTriggers ++ opposingAttackReactionTriggers s p attackReaction ++ costTriggers ++ fusionTriggers)
   let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
@@ -8342,7 +8363,15 @@ def beginEndPhase (s : GameState) (tp : PlayerId) (rest : List Frame)
           }, false)
         else none
     | _ => []
-  let scheduled := installedCardTriggers phaseState tp (· == .onStartOfEndPhase) ++ grantedDamage ++
+  let arenaOpponentTriggers := phaseState.delayedTriggers.filterMap fun trigger => do
+    let .arenaOpponent opponent _ := trigger.watch | none
+    if opponent != tp then none else
+    let controller ← arenaOpponentWatcherController phaseState trigger.source
+    some ({
+      id := trigger.id, source := trigger.source, controller
+      sourceLki := captureLki phaseState trigger.source controller, effect := trigger.effect : PendingTrigger
+    }, false)
+  let scheduled := installedCardTriggers phaseState tp (· == .onStartOfEndPhase) ++ grantedDamage ++ arenaOpponentTriggers ++
     (phaseState.turnOrder.flatMap fun controller => installedCardTriggers phaseState controller (· == .onEachEndPhase)) ++
     pitchThresholdEndPhaseTriggers phaseState ++ decayTriggers phaseState tp ++ lifeLoss
   let queued := queueCardTriggers phaseState scheduled
@@ -9141,6 +9170,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       delayedTriggers := s.delayedTriggers.filter fun trigger =>
         match trigger.watch with
         | .attackActionHitsThisChain | .combatLinkResolves _ => false
+        | .arenaOpponent _ _ => (s.locate trigger.source).any Zone.isArena
         | .boostThisTurn turn | .nextAttackActionHitThisTurn turn | .suppressNextAttackActionHitThisTurn turn
         | .attackHitThisTurn turn _
         | .heroDamagedByAttackThisTurn turn | .weaponAttackThisTurn turn | .attackMarkedHeroThisTurn turn _

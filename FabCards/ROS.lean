@@ -1152,8 +1152,19 @@ def ROS_247_B : CardDef :=
         .prim (.shuffleZone .controller .deck) ] })
     with status := .full }
 
+/-- Truce watches the chosen opponent's end phase and attacks against its controller's side. -/
+def ROS_219_B : CardDef :=
+  let destroy := Effect.prim (.destroy .self_)
+  let endPhase := Effect.seqL [
+    destroy, .prim (.gainLife .controller (.const 3)), .prim (.gainLife (.ownerOfSlot 0) (.const 3)) ]
+  let targeted := Effect.seqL [destroy, .prim (.draw .controller (.const 1))]
+  { WTR.draftCard ROS_219_B_meta [
+      .triggered .onEnterArena false none none { body := .chooseArenaOpponent endPhase targeted } ]
+    with status := .full }
+
 /-- Behavior overrides for the generated ROS metadata. -/
 def overrides : List CardDef := [
+  ROS_219_B,
   ROS_247_B,
   ROS_010_Y, ROS_011_Y, ROS_023_Y,
   ROS_075_R,
