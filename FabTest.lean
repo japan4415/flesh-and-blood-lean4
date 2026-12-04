@@ -755,3 +755,4 @@ import FabTest.EvoMagneto
 import FabTest.JudgeJuryExecutioner
 import FabTest.CoerciveTendency
 import FabTest.EverfestMerchants
+import FabTest.ToothAndClaw
