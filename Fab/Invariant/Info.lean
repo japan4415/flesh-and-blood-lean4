@@ -1324,7 +1324,6 @@ private theorem HiddenEquiv.wateryGravePlayCandidates_eq {p : PlayerId} {s1 s2 :
     hface, h.characteristics_eq, h.colorsEnteredGraveyardThisTurn,
     h.faceUpGraveyardContents_eq, faceUpObjectHasKeyword]
 
-set_option maxHeartbeats 800000 in
 private theorem HiddenEquiv.cardPlayObjectChoices_eq {viewer : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv viewer s1 s2) (p : PlayerId) (card : CardDef) (mode : Option Nat) :
     cardPlayObjectChoices s1 p card mode = cardPlayObjectChoices s2 p card mode := by
@@ -1369,7 +1368,7 @@ private theorem HiddenEquiv.cardPlayObjectChoices_eq {viewer : PlayerId} {s1 s2 
     simp only [publicCardTargetChoices, hactiveCard, hchoices, hmatching, hs, hpermanentChoices,
       h.destructionCandidates_eq, h.equipmentItemOrWeaponChoices_eq, h.characteristics_eq,
       h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq,
-      hgraveyard p, hopposingGraves, h.faceUpArsenal p] <;> rfl
+      hgraveyard p, hopposingGraves, h.faceUpArsenal p, h.attacksAboveBasePower] <;> rfl
   simp only [cardPlayObjectChoices, hsingle, hliving, h.livingTargetChoices_eq,
     objectTargetResourceCost, h.characteristics_eq]
 
