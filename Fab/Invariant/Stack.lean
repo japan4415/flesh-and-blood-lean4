@@ -117,12 +117,99 @@ set_option maxHeartbeats 1800000 in
 private theorem characteristics_after_setPool (s : GameState) (p : PlayerId) (pool : AssetPool)
     (id : ObjId) : (s.setPool p pool).characteristics id = s.characteristics id := by
   have hcore : (s.setPool p pool).characteristicsBeforeAttackKeywordDenial id =
-      s.characteristicsBeforeAttackKeywordDenial id := rfl
+      s.characteristicsBeforeAttackKeywordDenial id := by
+    have same_obj : (s.setPool p pool).obj? = s.obj? := rfl
+    have same_declaredCardDefOf : (s.setPool p pool).declaredCardDefOf? = s.declaredCardDefOf? := rfl
+    have same_copiedObjectFace : (s.setPool p pool).copiedObjectFace? = s.copiedObjectFace? := rfl
+    have same_withPublicFaceUpTalents : (s.setPool p pool).withPublicFaceUpTalents = s.withPublicFaceUpTalents := rfl
+    have same_withModularSubtype : (s.setPool p pool).withModularSubtype = s.withModularSubtype := rfl
+    have same_withOwnedBasePropertyLoss : (s.setPool p pool).withOwnedBasePropertyLoss = s.withOwnedBasePropertyLoss := rfl
+    have same_propertyStaticFace : (s.setPool p pool).propertyStaticFace = s.propertyStaticFace := rfl
+    have same_materialKeywords : (s.setPool p pool).materialKeywords = s.materialKeywords := rfl
+    have same_ownedCardHeroClassGrants : (s.setPool p pool).ownedCardHeroClassGrants = s.ownedCardHeroClassGrants := rfl
+    have same_installedOwnedCardEffects : (s.setPool p pool).installedOwnedCardEffects = s.installedOwnedCardEffects := rfl
+    have same_isAttackDamageSource : (s.setPool p pool).isAttackDamageSource = s.isAttackDamageSource := rfl
+    have same_isSourceAttacking : (s.setPool p pool).isSourceAttacking = s.isSourceAttacking := rfl
+    have same_isSourceDefending : (s.setPool p pool).isSourceDefending = s.isSourceDefending := rfl
+    have same_defendingDefenseRestrictions :
+        (s.setPool p pool).defendingDefenseRestrictions = s.defendingDefenseRestrictions := rfl
+    have same_suppressesOwnedNonEquipmentAbilities :
+        (s.setPool p pool).suppressesOwnedNonEquipmentAbilities = s.suppressesOwnedNonEquipmentAbilities := rfl
+    have same_nonAttackActionGoAgainDenied :
+        (s.setPool p pool).nonAttackActionGoAgainDenied = s.nonAttackActionGoAgainDenied := rfl
+    have same_arenaCombatEffects : (s.setPool p pool).arenaCombatEffects = s.arenaCombatEffects := rfl
+    have same_boundPermanentPowerEffects : (s.setPool p pool).boundPermanentPowerEffects = s.boundPermanentPowerEffects := rfl
+    have same_otherAttackBasePowerEffects : (s.setPool p pool).otherAttackBasePowerEffects = s.otherAttackBasePowerEffects := rfl
+    have same_physicalMaterialEffects : (s.setPool p pool).physicalMaterialEffects = s.physicalMaterialEffects := rfl
+    have same_conditionalSelfStaticEffects : (s.setPool p pool).conditionalSelfStaticEffects = s.conditionalSelfStaticEffects := rfl
+    have same_chainAttackSupertypes : (s.setPool p pool).chainAttackSupertypes = s.chainAttackSupertypes := rfl
+    have same_losesOwnedNames : (s.setPool p pool).losesOwnedNames = s.losesOwnedNames := rfl
+    have same_installedEquipmentDefenseKeywords : (s.setPool p pool).installedEquipmentDefenseKeywords = s.installedEquipmentDefenseKeywords := rfl
+    have same_ownedEndPhaseKeywordLosses : (s.setPool p pool).ownedEndPhaseKeywordLosses = s.ownedEndPhaseKeywordLosses := rfl
+    have same_ownedCardGoAgainDenied : (s.setPool p pool).ownedCardGoAgainDenied = s.ownedCardGoAgainDenied := rfl
+    have same_hasActionPhaseEffect : (s.setPool p pool).hasActionPhaseEffect = s.hasActionPhaseEffect := rfl
+    have same_zone : (s.setPool p pool).zone = s.zone := rfl
+    have same_activeEffects : (s.setPool p pool).activeEffects = s.activeEffects := rfl
+    have same_phase : (s.setPool p pool).phase = s.phase := rfl
+    have same_turn : (s.setPool p pool).turn = s.turn := rfl
+    have same_combat : (s.setPool p pool).combat = s.combat := rfl
+    have same_active : (s.setPool p pool).active = s.active := rfl
+    have same_config : (s.setPool p pool).config = s.config := rfl
+    have same_defendingDefenseRestrictions :
+        (s.setPool p pool).defendingDefenseRestrictions = s.defendingDefenseRestrictions := rfl
+    have same_suppressesOwnedNonEquipmentAbilities :
+        (s.setPool p pool).suppressesOwnedNonEquipmentAbilities = s.suppressesOwnedNonEquipmentAbilities := rfl
+    have same_nonAttackActionGoAgainDenied :
+        (s.setPool p pool).nonAttackActionGoAgainDenied = s.nonAttackActionGoAgainDenied := rfl
+    have same_arena : activationArenaZones (s.setPool p pool) = activationArenaZones s := rfl
+    unfold GameState.characteristicsBeforeAttackKeywordDenial
+    simp only [same_obj, same_declaredCardDefOf, same_copiedObjectFace,
+      same_withPublicFaceUpTalents, same_withModularSubtype, same_withOwnedBasePropertyLoss,
+      same_propertyStaticFace, same_materialKeywords, same_ownedCardHeroClassGrants,
+      same_installedOwnedCardEffects, same_isAttackDamageSource, same_isSourceAttacking,
+      same_isSourceDefending, same_arenaCombatEffects, same_boundPermanentPowerEffects,
+      same_otherAttackBasePowerEffects, same_physicalMaterialEffects, same_conditionalSelfStaticEffects,
+      same_chainAttackSupertypes, same_losesOwnedNames, same_installedEquipmentDefenseKeywords,
+      same_ownedEndPhaseKeywordLosses, same_ownedCardGoAgainDenied, same_hasActionPhaseEffect,
+      same_zone, same_activeEffects, same_phase,
+      same_turn, same_combat, same_active,
+      same_config, same_defendingDefenseRestrictions, same_suppressesOwnedNonEquipmentAbilities, same_arena, same_nonAttackActionGoAgainDenied]
   have hcombat : (s.setPool p pool).combat = s.combat := rfl
   have hdenied : (s.setPool p pool).attackKeywordDenied = s.attackKeywordDenied := rfl
   unfold GameState.characteristics
   rw [hcore, hcombat, hdenied, show (s.setPool p pool).attackObjectKeywordDenials id =
     s.attackObjectKeywordDenials id from rfl]
+
+private theorem matchingHandBanishChoices_after_setPool (s : GameState) (p : PlayerId) (pool : AssetPool)
+    (filter : CardFilter) :
+    matchingHandBanishChoices (s.setPool p pool) p filter = matchingHandBanishChoices s p filter := by
+  have zones : (s.setPool p pool).zone = s.zone := rfl
+  have faces : (s.setPool p pool).objectFace? = s.objectFace? := rfl
+  have chars : (s.setPool p pool).characteristics = s.characteristics :=
+    funext (characteristics_after_setPool s p pool)
+  simp only [matchingHandBanishChoices, GameState.objectFaceWithLivePower?, zones, faces, chars]
+
+private theorem banishPaymentCandidates_after_setPool (s : GameState) (p : PlayerId) (pool : AssetPool)
+    (selection : BanishPlaySelection) :
+    banishPaymentCandidates (s.setPool p pool) p selection = banishPaymentCandidates s p selection := by
+  have zones : (s.setPool p pool).zone = s.zone := rfl
+  have objects : (s.setPool p pool).obj? = s.obj? := rfl
+  have faces : (s.setPool p pool).objectFace? = s.objectFace? := rfl
+  have defs : (s.setPool p pool).cardDefOf? = s.cardDefOf? := rfl
+  have chars : (s.setPool p pool).characteristics = s.characteristics :=
+    funext (characteristics_after_setPool s p pool)
+  have grave : (s.setPool p pool).faceUpGraveyardContents p = s.faceUpGraveyardContents p := by
+    simp only [GameState.faceUpGraveyardContents, zones, objects]
+  have variableChoices (filter : CardFilter) :
+      variableGraveyardBanishChoices (s.setPool p pool) p filter =
+        variableGraveyardBanishChoices s p filter := by
+    unfold variableGraveyardBanishChoices
+    rw [grave]
+    apply congrArg (fun test => (s.faceUpGraveyardContents p).filter test)
+    funext id
+    simp only [matchesPublicCombatCard, objects, faces, chars, Bool.false_eq_true, ↓reduceIte]
+  simp only [banishPaymentCandidates, defs, variableChoices, grave,
+    matchingHandBanishChoices_after_setPool, zones, objects, chars]
 
 set_option maxHeartbeats 700000 in
 private theorem noCardSelection_after_setPool {s : GameState} {p : PlayerId}
@@ -155,12 +242,7 @@ private theorem noCardSelection_after_setPool {s : GameState} {p : PlayerId}
         · cases hmatch : (s.cardDefOf? layerId).bind matchingHandBanishPlayCost? with
           | some matched =>
             obtain ⟨filter, returns⟩ := matched
-            have hmatching : matchingHandBanishChoices (s.setPool p pool) p filter =
-                matchingHandBanishChoices s p filter := by
-              have faces : (s.setPool p pool).objectFace? = s.objectFace? := funext (fun _ => rfl)
-              have chars : (s.setPool p pool).characteristics = s.characteristics :=
-                funext (characteristics_after_setPool s p pool)
-              simp only [matchingHandBanishChoices, GameState.objectFaceWithLivePower?, hzone, faces, chars]
+            have hmatching := matchingHandBanishChoices_after_setPool s p pool filter
             by_cases hempty : matchingHandBanishChoices s p filter = []
             · simp [hwhole, hmatching, hempty]
             · simp [hfuse, hpower, hhand, hwhole, hmatch, hempty] at h
@@ -175,17 +257,8 @@ private theorem noCardSelection_after_setPool {s : GameState} {p : PlayerId}
               | none =>
                 have hand : (s.setPool p pool).zone (.player p .hand) = s.zone (.player p .hand) := rfl
                 have faces : (s.setPool p pool).objectFace? = s.objectFace? := funext (fun _ => rfl)
-                have defs : (s.setPool p pool).cardDefOf? = s.cardDefOf? := funext (fun _ => rfl)
-                have zones : (s.setPool p pool).zone = s.zone := rfl
-                have objects : (s.setPool p pool).obj? = s.obj? := rfl
-                have chars : (s.setPool p pool).characteristics = s.characteristics :=
-                  funext (characteristics_after_setPool s p pool)
-                have candidates (selection : BanishPlaySelection) :
-                    banishPaymentCandidates (s.setPool p pool) p selection = banishPaymentCandidates s p selection := by
-                  simp only [banishPaymentCandidates, variableGraveyardBanishChoices, matchesPublicCombatCard,
-                    GameState.faceUpGraveyardContents, zones, objects, chars, faces, defs] <;> rfl
                 simp only [hfuse, hpower, hhand, hwhole, hmatch, ite_eq_right hvariable, hbanish, hand, faces,
-                  banishPaymentFrame?, candidates] at h ⊢
+                  banishPaymentFrame?, banishPaymentCandidates_after_setPool] at h ⊢
                 exact h
 
 private theorem usurpPaymentFrame_after_setPool (s : GameState) (p : PlayerId) (pool : AssetPool)
@@ -467,6 +540,7 @@ theorem cancelPlay_restores_exact {s0 s : GameState} {p : PlayerId} {layerId : O
     (hrb : s.playRollback = some s0.snapshot)
     (h0rb : s0.playRollback = none)
     (hcfg : s.config = s0.config) (hcards : s.cards = s0.cards)
+    (hstarting : s.startingWeaponZones = s0.startingWeaponZones)
     (hturn : s.turn = s0.turn) (hact : s.active = s0.active)
     (hord : s.turnOrder = s0.turnOrder) (hph : s.phase = s0.phase)
     (hres : s.result = s0.result) (htourn : s.tournament = s0.tournament) :
@@ -476,7 +550,7 @@ theorem cancelPlay_restores_exact {s0 s : GameState} {p : PlayerId} {layerId : O
   simp only [↓reduceIte, rollbackPlay, hrb, Option.some.injEq, Prod.mk.injEq, and_true]
   cases s; cases s0
   simp only [GameState.restore, GameState.snapshot] at *
-  subst h0rb hcfg hcards hturn hact hord hph hres htourn
+  subst h0rb hcfg hcards hstarting hturn hact hord hph hres htourn
   rfl
 
 /-- **Automatic Rollback Exactness**: when `playPayCost` cannot pay and cannot pitch, it rolls back
@@ -490,6 +564,7 @@ theorem playPayCost_unpayable_restores_exact {s0 s : GameState} {p : PlayerId} {
     (hrb : s.playRollback = some s0.snapshot)
     (h0rb : s0.playRollback = none)
     (hcfg : s.config = s0.config) (hcards : s.cards = s0.cards)
+    (hstarting : s.startingWeaponZones = s0.startingWeaponZones)
     (hturn : s.turn = s0.turn) (hact : s.active = s0.active)
     (hord : s.turnOrder = s0.turnOrder) (hph : s.phase = s0.phase)
     (hres : s.result = s0.result) (htourn : s.tournament = s0.tournament) :
@@ -502,7 +577,7 @@ theorem playPayCost_unpayable_restores_exact {s0 s : GameState} {p : PlayerId} {
     and_true]
   cases s; cases s0
   simp only [GameState.restore, GameState.snapshot] at *
-  subst h0rb hcfg hcards hturn hact hord hph hres htourn
+  subst h0rb hcfg hcards hstarting hturn hact hord hph hres htourn
   rfl
 
 /-- **I5** (Progress on M4 decision frames): every new M4 decision frame on an ongoing state has a
