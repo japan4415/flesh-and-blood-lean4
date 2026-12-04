@@ -1312,33 +1312,60 @@ private theorem useDieReroll_preserves {s : GameState} (hwf : s.WF) (hok : s.Own
     (destroyManyObjs s [source]).2 (before := some s) (source := some (controller, source))
   exact removed.trans (queued.trans (pending_preserves queued.wf queued.ownerOk queued.rollbackOk _))
 
+private theorem continueAfterResolvedPitch_preserves (s pitched : GameState) (p : PlayerId) (id : ObjId)
+    (resume : PitchReplacementResume) (rest : List Frame)
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) :
+    StepPreserves s (continueAfterResolvedPitch s pitched p id resume rest) := by
+  cases resume <;> exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+
 private theorem finishPitchWithReplacement_preserves {s s' : GameState} {p : PlayerId} {card : ObjId}
     {resume : PitchReplacementResume} {rest : List Frame} {first : Option ObjId} {events : List Event}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
     (h : finishPitchWithReplacement s p card resume rest first = some (s', events)) : StepPreserves s s' := by
   unfold finishPitchWithReplacement at h
   cases hpitch : pitchOne s p card resume.origin first with
-  | none => simp [hpitch] at h
+  | none =>
+    rw [hpitch] at h
+    cases h
   | some value =>
     obtain ⟨pitched, id, es⟩ := value
+    rw [hpitch] at h
     have hmeta := pitchOne_config_rollback hpitch
     have hperm := pitchOne_physIds hwf hpitch
-    cases resume <;> simp only [hpitch, Option.bind, Option.some.injEq, Prod.mk.injEq] at h
-    all_goals
-      obtain ⟨rfl, -⟩ := h
-      exact ⟨GameState.WF.congr (pitchOne_wf hwf hpitch) rfl rfl rfl rfl,
-        GameState.OwnerOk.congr (pitchOne_ownerOk hwf hok hpitch) rfl rfl,
+    have paid : StepPreserves s pitched :=
+      ⟨pitchOne_wf hwf hpitch, pitchOne_ownerOk hwf hok hpitch,
         GameState.RollbackOk.preserve hrb hmeta.1 hmeta.2 hperm, hperm, hmeta.1⟩
+    let fromEffect := match resume with
+      | .effect plan => some (plan.controller, plan.source)
+      | _ => none
+    let fromAction := fromEffect.isSome && resolvingActionOrActivation s rest
+    let observed := queueRuleEventTriggers pitched es fromAction (before := some s) (source := fromEffect)
+    have seen : StepPreserves pitched observed :=
+      queueRuleEventTriggers_preserves paid.wf paid.ownerOk paid.rollbackOk es fromAction
+        (before := some s) (source := fromEffect)
+    let queued := if fromEffect.isSome then observed else queuePitchTriggers observed p id
+    have resumed : StepPreserves observed queued := by
+      unfold queued
+      split
+      · exact StepPreserves.refl seen.wf seen.ownerOk seen.rollbackOk
+      · exact queueCardTriggers_preserves seen.wf seen.ownerOk seen.rollbackOk (pitchEventTriggers observed p id)
+    have stable := paid.trans (seen.trans resumed)
+    have result : (continueAfterResolvedPitch queued pitched p id resume rest, es) = (s', events) :=
+      Option.some.inj h
+    have updated : continueAfterResolvedPitch queued pitched p id resume rest = s' := congrArg Prod.fst result
+    rw [← updated]
+    exact stable.trans (continueAfterResolvedPitch_preserves _ _ _ _ _ _ stable.wf stable.ownerOk stable.rollbackOk)
 
 private theorem startHandPitch_preserves {s s' : GameState} {p : PlayerId} {card : ObjId}
     {resume : PitchReplacementResume} {rest : List Frame} {events : List Event}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
     (h : startHandPitch s p card resume rest = some (s', events)) : StepPreserves s s' := by
-  unfold startHandPitch at h
-  split at h
-  · cases h
+  by_cases multiple : 1 < (orderedPitchResourceSources s p card).length
+  · rw [startHandPitch, ite_eq_left multiple] at h
+    cases h
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
-  · exact finishPitchWithReplacement_preserves hwf hok hrb h
+  · rw [startHandPitch, ite_eq_right multiple] at h
+    exact finishPitchWithReplacement_preserves hwf hok hrb h
 
 private theorem startHandPitch_isSome (s : GameState) (p : PlayerId) (card : ObjId)
     (resume : PitchReplacementResume) (rest : List Frame)
@@ -1347,16 +1374,19 @@ private theorem startHandPitch_isSome (s : GameState) (p : PlayerId) (card : Obj
   have hmem := mem_hand_of_canPitchCard hcard
   have hpitch : (pitchOne s p card).isSome = true :=
     pitchOne_isSome hwf hok (player_lt_of_mem_zone hwf hmem) hcard
-  unfold startHandPitch
-  split
-  · rfl
-  · unfold finishPitchWithReplacement
+  by_cases multiple : 1 < (orderedPitchResourceSources s p card).length
+  · rw [startHandPitch, ite_eq_left multiple]
+    rfl
+  · rw [startHandPitch, ite_eq_right multiple]
+    unfold finishPitchWithReplacement
     rw [hand]
-    cases h : pitchOne s p card with
-    | none => simp [h] at hpitch
+    cases chosen : pitchOne s p card with
+    | none =>
+      rw [chosen] at hpitch
+      cases hpitch
     | some result =>
       obtain ⟨state, id, events⟩ := result
-      cases resume <;> simp [h]
+      rfl
 
 private theorem settlePitchWithReplacement_preserves (s : GameState) (p : PlayerId) (card : ObjId)
     (resume : PitchReplacementResume) (rest : List Frame) (first : ObjId)

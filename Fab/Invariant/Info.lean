@@ -2662,7 +2662,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
   have hlen : l.length = (s.zone (.player q .deck)).length := hperm.length_eq
   have heq : HiddenEquiv p (s.reorder (.player q .deck) l) s :=
     { config := rfl, keywordPowerThresholds := hthresholds, visibleDeckTop := htop, declaredPlayX := by intro; rfl,
-      cards := rfl, startingWeaponZones := rfl, objects := rfl, pools := rfl, heroLife := rfl,
+      declaredPlayModes := by intro; rfl, cards := rfl, startingWeaponZones := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
       attacksThisTurn := rfl, attackNamesThisTurn := rfl, attackSupertypesThisTurn := rfl, attackKeywordsThisTurn := rfl,
@@ -2804,7 +2804,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
   apply hiddenEquiv_legalActionsFor_eq
   exact
     { config := rfl, keywordPowerThresholds := hthresholds, visibleDeckTop := htop, declaredPlayX := by intro; rfl,
-      cards := rfl, startingWeaponZones := rfl, objects := rfl, pools := rfl, heroLife := rfl,
+      declaredPlayModes := by intro; rfl, cards := rfl, startingWeaponZones := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
       attacksThisTurn := rfl, attackNamesThisTurn := rfl, attackSupertypesThisTurn := rfl, attackKeywordsThisTurn := rfl,

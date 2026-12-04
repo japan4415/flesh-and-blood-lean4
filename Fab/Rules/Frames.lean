@@ -10633,31 +10633,38 @@ def placeSourceEquipmentDefense (s : GameState) (ctrl : PlayerId) (source : ObjI
       let defended := recordEquipmentDefense moved source id chain link origin defender
       ({ defended with pending := next }, events)
 
-/-- Resume the payment or resolving effect after the chosen replacement. -/
-def finishPitchWithReplacement (s : GameState) (p : PlayerId) (card : ObjId) (resume : PitchReplacementResume)
-    (rest : List Frame) (first : Option ObjId) : Option (GameState × List Event) := do
-  let (pitched, id, events) ← pitchOne s p card resume.origin first
-  let fromEffect := match resume with
-    | .effect plan => some (plan.controller, plan.source)
-    | _ => none
-  let fromAction := fromEffect.isSome && resolvingActionOrActivation s rest
-  let observed := queueRuleEventTriggers pitched events fromAction (before := some s) (source := fromEffect)
-  let queued := if fromEffect.isSome then observed else queuePitchTriggers observed p id
+/-- Resume a paid pitch's continuation after its resource and trigger events are recorded. -/
+def continueAfterResolvedPitch (s pitched : GameState) (p : PlayerId) (id : ObjId)
+    (resume : PitchReplacementResume) (rest : List Frame) : GameState :=
   match resume with
-  | .prevention => some ({ queued with pending := rest }, events)
+  | .prevention => { s with pending := rest }
   | .play layer fromArsenal mode cost =>
-    let info := queued.layerMeta.getD layer.n { controller := p }
-    let paid := { info with pitchedForPlay := info.pitchedForPlay ++ (queued.objectFace? id).toList }
-    some ({ queued with
-      layerMeta := queued.layerMeta.insert layer.n paid
-      pending := .playPayCost p layer fromArsenal mode cost :: rest }, events)
+    let info := s.layerMeta.getD layer.n { controller := p }
+    let paid := { info with pitchedForPlay := info.pitchedForPlay ++ (s.objectFace? id).toList }
+    { s with
+      layerMeta := s.layerMeta.insert layer.n paid
+      pending := .playPayCost p layer fromArsenal mode cost :: rest }
   | .effect plan =>
     let face := if plan.origin == .hand then pitched.pitchedCardFacesThisTurn.head?.map Prod.snd
       else pitched.objectFace? id
     let reward := plan.reward.toList.filterMap fun (filter, effect) =>
       if face.any (cardFaceMatches filter) then some effect else none
     let next := Frame.run plan.controller plan.source plan.fromArsenal plan.env (plan.onSuccess :: reward)
-    some ({ queued with pending := next :: rest }, events)
+    { s with pending := next :: rest }
+
+/-- Resume the payment or resolving effect after the chosen replacement. -/
+def finishPitchWithReplacement (s : GameState) (p : PlayerId) (card : ObjId) (resume : PitchReplacementResume)
+    (rest : List Frame) (first : Option ObjId) : Option (GameState × List Event) :=
+  match pitchOne s p card resume.origin first with
+  | none => none
+  | some (pitched, id, events) =>
+    let fromEffect := match resume with
+      | .effect plan => some (plan.controller, plan.source)
+      | _ => none
+    let fromAction := fromEffect.isSome && resolvingActionOrActivation s rest
+    let observed := queueRuleEventTriggers pitched events fromAction (before := some s) (source := fromEffect)
+    let queued := if fromEffect.isSome then observed else queuePitchTriggers observed p id
+    some (continueAfterResolvedPitch queued pitched p id resume rest, events)
 
 /-- Hold a pitch until the payer has ordered any competing resource replacements. -/
 def startHandPitch (s : GameState) (p : PlayerId) (card : ObjId) (resume : PitchReplacementResume)

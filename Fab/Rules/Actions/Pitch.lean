@@ -73,8 +73,11 @@ def orderedPitchResourceSources (s : GameState) (p : PlayerId) (id : ObjId) : Li
 
 /-- The yield and any Talisman used by one completed pitch replacement. -/
 structure PitchResourceOutcome where
+  /-- Resources added to the pitching player's pool. -/
   resources : Nat
+  /-- Chi added to the pitching player's pool. -/
   chi : Nat
+  /-- The Talisman spent to replace this pitch, if one applied. -/
   destroyedSource : Option ObjId
 
 /-- Resolve the replacements with the observed first choice, preserving the default for single choices. -/

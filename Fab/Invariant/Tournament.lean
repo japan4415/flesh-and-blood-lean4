@@ -2587,30 +2587,59 @@ private theorem finishChosenDiscard_ttr (s : GameState) (p : PlayerId) (chosen :
     (before := some s) (source := selectionEffectSource? rest) = queued at fields ⊢
   exact ⟨fields.1.trans moved.1, fields.2.1.trans moved.2.1, fields.2.2.trans moved.2.2⟩
 
+private theorem continueAfterResolvedPitch_fields (s pitched : GameState) (p : PlayerId) (id : ObjId)
+    (resume : PitchReplacementResume) (rest : List Frame) :
+    let after := continueAfterResolvedPitch s pitched p id resume rest
+    after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result := by
+  cases resume <;> exact ⟨rfl, rfl, rfl⟩
+
 private theorem finishPitchWithReplacement_ttr {s s' : GameState} {p : PlayerId} {card : ObjId}
     {resume : PitchReplacementResume} {rest : List Frame} {first : Option ObjId} {events : List Event}
     (h : finishPitchWithReplacement s p card resume rest first = some (s', events)) :
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
   unfold finishPitchWithReplacement at h
   cases hpitch : pitchOne s p card resume.origin first with
-  | none => simp [hpitch] at h
+  | none =>
+    rw [hpitch] at h
+    cases h
   | some value =>
     obtain ⟨pitched, id, es⟩ := value
-    have fields := pitchOne_ttr hpitch
-    cases resume <;> simp only [hpitch, Option.bind, Option.some.injEq, Prod.mk.injEq] at h
-    all_goals
-      obtain ⟨rfl, -⟩ := h
-      exact fields
+    rw [hpitch] at h
+    let fromEffect := match resume with
+      | .effect plan => some (plan.controller, plan.source)
+      | _ => none
+    let fromAction := fromEffect.isSome && resolvingActionOrActivation s rest
+    let observed := queueRuleEventTriggers pitched es fromAction (before := some s) (source := fromEffect)
+    let queued := if fromEffect.isSome then observed else queuePitchTriggers observed p id
+    have resumed : queued.turn = observed.turn ∧
+        queued.tournament = observed.tournament ∧ queued.result = observed.result := by
+      unfold queued
+      split
+      · exact ⟨rfl, rfl, rfl⟩
+      · exact queueCardTriggers_fields observed (pitchEventTriggers observed p id)
+    obtain ⟨pt, ptn, pr⟩ := pitchOne_ttr hpitch
+    obtain ⟨ot, otn, ores⟩ := queueRuleEventTriggers_fields pitched es fromAction
+      (before := some s) (source := fromEffect)
+    have finished : queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result :=
+      ⟨resumed.1.trans (ot.trans pt),
+      resumed.2.1.trans (otn.trans ptn), resumed.2.2.trans (ores.trans pr)⟩
+    have result : (continueAfterResolvedPitch queued pitched p id resume rest, es) = (s', events) :=
+      Option.some.inj h
+    have updated : continueAfterResolvedPitch queued pitched p id resume rest = s' := congrArg Prod.fst result
+    rw [← updated]
+    obtain ⟨turn, tournament, status⟩ := continueAfterResolvedPitch_fields queued pitched p id resume rest
+    exact ⟨turn.trans finished.1, tournament.trans finished.2.1, status.trans finished.2.2⟩
 
 private theorem startHandPitch_ttr {s s' : GameState} {p : PlayerId} {card : ObjId}
     {resume : PitchReplacementResume} {rest : List Frame} {events : List Event}
     (h : startHandPitch s p card resume rest = some (s', events)) :
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
-  unfold startHandPitch at h
-  split at h
-  · cases h
+  by_cases multiple : 1 < (orderedPitchResourceSources s p card).length
+  · rw [startHandPitch, ite_eq_left multiple] at h
+    cases h
     exact ⟨rfl, rfl, rfl⟩
-  · exact finishPitchWithReplacement_ttr h
+  · rw [startHandPitch, ite_eq_right multiple] at h
+    exact finishPitchWithReplacement_ttr h
 
 private theorem settlePitchWithReplacement_ttr (s : GameState) (p : PlayerId) (card : ObjId)
     (resume : PitchReplacementResume) (rest : List Frame) (first : ObjId) :
