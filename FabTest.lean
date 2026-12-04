@@ -815,3 +815,4 @@ import FabTest.BravoStarOfTheShow
 import FabTest.SettleTheBill
 import FabTest.InducePanic
 import FabTest.SnapFingers
+import FabTest.AnaphylacticShock

@@ -2403,6 +2403,15 @@ def damageSourceCardId (s : GameState) (id : ObjId) : ObjId :=
   | some (.attackProxy source _) | some (.layer source _ _ _) => source
   | _ => id
 
+/-- Record damage only when the actual source is a public hero or ally (CR 8.5.3a). -/
+def livingDamageSource? (s : GameState) (source : ObjId) : Option ObjId := do
+  let card := damageSourceCardId s source
+  let chars ← s.characteristics card
+  if s.isHeroTarget chars.controller card ||
+      (chars.subtypes.contains .ally && (livingPermanent? s card).isSome) then
+    some card
+  else none
+
 /-- Actual damage this player dealt with Daggers on the currently open combat chain. -/
 def daggerDamageDealtOnChain (s : GameState) (controller : PlayerId) : Nat :=
   ((s.combat.bind fun chain => chain.daggerDamage.find? (·.1 == controller)).map Prod.snd).getD 0
@@ -2440,6 +2449,10 @@ def applyResolvedDamage (s : GameState) (target : PlayerId) (kind : DamageKind)
     arcaneDamageThisTurn := history
     nonArcaneDamageThisTurn := recordNonArcaneDamage s kind amount (origin.map Prod.fst)
     heroDamageThisTurn := dealt
+    livingSourcesDamagingHeroesThisTurn :=
+      if amount == 0 then s.livingSourcesDamagingHeroesThisTurn else
+      ((origin.bind fun (_, src) => livingDamageSource? s src).map fun card =>
+        insertUnique (card, target) s.livingSourcesDamagingHeroesThisTurn).getD s.livingSourcesDamagingHeroesThisTurn
     physicalDamageParticipantsThisTurn := physicalDamageParticipants s kind amount (origin.map Prod.fst) (some target) }
 
 /-- Creating tokens preserves the turn, tournament, and game result. -/
@@ -2950,11 +2963,16 @@ def applyDamageBatchLosses (s : GameState) (batch : DamageBatch) : GameState :=
     else s.physicalDamageParticipantsThisTurn
   let dealt := damage.foldl (fun seen (target, _) =>
     insertUnique (some batch.controller, target) seen) s.heroDamageThisTurn
+  let sources := match livingDamageSource? s batch.source with
+    | none => s.livingSourcesDamagingHeroesThisTurn
+    | some card => damage.foldl (fun seen (target, _) => insertUnique (card, target) seen)
+        s.livingSourcesDamagingHeroesThisTurn
   let total := (damage.map Prod.snd).sum
   { s with
     combat := combatWithDaggerDamage s (some (batch.controller, batch.source)) total
     heroLife := life, arcaneDamageThisTurn := arcane, nonArcaneDamageThisTurn := nonArcane
-    physicalDamageParticipantsThisTurn := physical, heroDamageThisTurn := dealt }
+    physicalDamageParticipantsThisTurn := physical, heroDamageThisTurn := dealt
+    livingSourcesDamagingHeroesThisTurn := sources }
 
 /-- Commit life changes and shield payments from the living targets of one damage batch. -/
 def applyLivingDamageLosses (batch : DamageBatch) (s : GameState) :
@@ -6145,6 +6163,23 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))
     let s1 := checkHeroDefeat (s.loseLife target amt)
     (s1, if amt == 0 then [] else [.lifeLost target amt], [])
+  | .lifeLossEffect (.opposingLivingDamageSources amount) =>
+    let sources := s.livingSourcesDamagingHeroesThisTurn.filterMap fun (card, target) =>
+      if target == ctrl then some card else none
+    let allies := sources.filterMap fun card => do
+      let (owner, _) ← livingPermanent? s card
+      if (s.characteristics card).any (·.subtypes.contains .ally) then some (owner, card) else none
+    let losses := (heroEffectOrder s ctrl false).flatMap fun opponent =>
+      let hero := if (s.heroTargetObject? opponent).any sources.contains then
+        [Effect.prim (.loseLife (.seated opponent) (.const (Int.ofNat amount)))] else []
+      hero ++ (allies.filterMap fun (owner, card) =>
+        if owner == opponent then some (Effect.prim (.lifeLossEffect (.livingCard card amount))) else none)
+    (s, [], if losses.isEmpty then [] else [.run ctrl src false env losses, .gameStateProcess])
+  | .lifeLossEffect (.livingCard card amount) =>
+    match livingPermanent? s card with
+    | some (_, life) => (updateSingleObject s card (settleLivingDamage life amount none),
+        [.livingCardLostLife card amount], [])
+    | none => (s, [], [])
   | .copyHeroUntilNextTurn target =>
     let face := (evalObjRef src target).bind fun hero =>
       if s.turnOrder.any (fun player => s.isHeroTarget player hero) then s.copiableObjectFace? hero
@@ -10241,6 +10276,24 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
            GameState.OwnerOk.congr hok rfl rfl,
            List.Perm.refl _, rfl, rfl⟩
+  | lifeLossEffect instruction =>
+    cases instruction with
+    | opposingLivingDamageSources => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | livingCard card amount =>
+      unfold execPrim
+      dsimp only
+      cases found : livingPermanent? s card with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some result =>
+        obtain ⟨_, life⟩ := result
+        dsimp only [found]
+        let reduce := settleLivingDamage life amount none
+        have fields := updateSingleObject_meta s card reduce
+        have phys := updateSingleObject_physIds s card (f := reduce) (by intro object; simp [reduce])
+        exact ⟨updateSingleObject_wf hwf card reduce,
+          updateSingleObject_ownerOk hok card (f := reduce) (by intro object; simp [reduce]),
+          by change (updateSingleObject s card reduce).physIds.Perm s.physIds; rw [phys],
+          fields.1, fields.2⟩
   | loseLife pref n =>
     unfold execPrim; dsimp only
     let s1 := s.loseLife (evalPlayerRef s ctrl pref)
@@ -11975,6 +12028,19 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | openBoosters name =>
     cases name <;> unfold execPrim <;> dsimp only <;> split <;> exact ⟨rfl, rfl, id⟩
+  | lifeLossEffect instruction =>
+    cases instruction with
+    | opposingLivingDamageSources => exact ⟨rfl, rfl, id⟩
+    | livingCard card amount =>
+      unfold execPrim
+      dsimp only
+      cases found : livingPermanent? s card with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some result =>
+        obtain ⟨_, life⟩ := result
+        dsimp only [found]
+        unfold updateSingleObject
+        split <;> exact ⟨rfl, rfl, id⟩
   | loseLife _ _ =>
     exact checkHeroDefeat_ttr_core _
   | dealDamage kind pref n =>
