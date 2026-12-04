@@ -748,6 +748,15 @@ def quickstrikeDamage (base : CardDef) (power : Int) (event : Trigger) (reward :
       body := .prim (.dealDamage .arcane .defendingHero (.const 1)) },
     .triggered event true none none { body := reward } ])
 
+/-- Snap Fingers lets one controlled Lightning attack action on the active link deal arcane damage. -/
+def OMN_050 : CardDef :=
+  let source : TargetSpec := {
+    kind := .activeControlledAttackAction, filter := { supertypes := [.talent .lightning] } }
+  { WTR.draftCard OMN_050_meta [
+    .activated .instant false { resources := 1 } [{ cost := .destroySelf }] none false {
+      targets := [source]
+      body := .prim (.arcaneDamageToMany (.fromActiveAttackAction (.slot 0) 1)) } ] with status := .full }
+
 /-- Tempestuous Kiss makes the damaged hero discard one card. -/
 def OMN_051_R : CardDef :=
   { quickstrikeDamage OMN_051_R_meta 1 (.onDealDamage 1 true)
@@ -1202,7 +1211,7 @@ def omnCards : List CardDef :=
   OMN_091_R, OMN_092_R, OMN_093_R,
   OMN_245_R, OMN_246_Y,
   OMN_244_Y,
-  OMN_051_R, OMN_053_Y, OMN_054_Y, OMN_055_Y, OMN_071_R, OMN_072_Y, OMN_073_B, OMN_074_R, OMN_075_Y, OMN_076_B,
+  OMN_050, OMN_051_R, OMN_053_Y, OMN_054_Y, OMN_055_Y, OMN_071_R, OMN_072_Y, OMN_073_B, OMN_074_R, OMN_075_Y, OMN_076_B,
   OMN_127_R, OMN_128_Y, OMN_129_B, OMN_130_Y, OMN_131_Y, OMN_132_Y,
   OMN_236_B, OMN_239_Y, OMN_240_Y,
   OMN_005_B, OMN_006_R, OMN_012_R, OMN_013_Y, OMN_014_B, OMN_027_R, OMN_028_Y, OMN_029_B, OMN_030_R, OMN_031_Y, OMN_032_B,

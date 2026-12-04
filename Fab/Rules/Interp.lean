@@ -358,6 +358,13 @@ def matchingActiveAttackingCard? (s : GameState) (filter : CardFilter) : Option 
       name := chars.name, splitNames := chars.names, keywords, types := chars.types,
       subtypes := chars.subtypes, supertypes := chars.supertypes } then some id else none
 
+/-- Return the unresolved link to which the current attacking and defending cards belong. -/
+def unresolvedActiveLink? (s : GameState) : Option ChainLink :=
+  s.combat.bind fun chain =>
+    match chain.step with
+    | .attack | .defend | .reaction | .damage => chain.activeLink?
+    | _ => none
+
 /-- Report the transition to zero counters on a public arena object (CR 6.6.5c). -/
 def counterRemovalEvents (s : GameState) (source : ObjId) (kind : CounterKind) (amount : Nat) :
     List Event :=
@@ -6235,6 +6242,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let frames := (s.heroTargetObject? ctrl).toList.map fun hero =>
       Frame.run ctrl hero false env [.prim (.dealDamageToLiving .arcane target (.const (Int.ofNat amount)))]
     (s, [], frames)
+  | .arcaneDamageToMany (.fromActiveAttackAction source amount) =>
+    let frames := (evalObjRef src source).toList.flatMap fun card =>
+      (unresolvedActiveLink? s).toList.filterMap fun link =>
+        if (s.zone .combatChain).contains card && (link.attack == some card || link.defending.contains card) then
+          some (Frame.run ctrl card false env
+            [.prim (.dealDamage .arcane (.seated link.defender) (.const (Int.ofNat amount)))])
+        else none
+    (s, [], frames)
   | .arcaneDamageToMany (.pair first second amount) =>
     let p := evalPlayerRef s ctrl first
     let q := evalPlayerRef s ctrl second
@@ -10245,7 +10260,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         (some (ctrl, src))
   | arcaneDamageToMany instruction =>
     cases instruction with
-    | fromHero | fromHeroToLiving | pair => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | fromHero | fromHeroToLiving | fromActiveAttackAction | pair => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | afterDestroyingDeclaredAuras =>
       unfold execPrim
       dsimp only

@@ -3768,7 +3768,8 @@ def PendingTrigger.bindDefendingHero (trigger : PendingTrigger) (p : PlayerId) :
 /-- Collect damage triggers from the source, preserving the recipient when it was a hero. -/
 def sourceDamageTriggers (s : GameState) (hero : Option PlayerId) (amount : Nat) (source : ObjId)
     (kind : DamageKind := .physical) : List (PendingTrigger × Bool) :=
-  if !(s.locate source).any (fun zone => zone == .stack || (activationArenaZones s).contains zone) ||
+  if s.isSourceDefending source ||
+      !(s.locate source).any (fun zone => zone == .stack || (activationArenaZones s).contains zone) ||
       !(s.obj? source).any (fun obj => !obj.faceDown) then [] else
   match s.characteristics source with
   | some chars =>
@@ -6204,6 +6205,9 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
       | _, _ => false
   match spec.kind with
   | .activeAttackingCard => matchingActiveAttackingCard? s spec.filter == some id
+  | .activeControlledAttackAction =>
+    (s.zone .combatChain).contains id && matchesFace .action (some .attack) (some p) &&
+      (unresolvedActiveLink? s).any fun link => link.attack == some id || link.defending.contains id
   | .attackTargetingHeroName name =>
     (s.combat.bind CombatChain.activeLink?).any fun link =>
       link.targetsHero && heroNamed s link.defender name &&
@@ -6387,6 +6391,10 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
       | .modifyMatchingDefendersDefense _ _ => spec.kind == .weaponAttack && duration == .thisChainLink
       | _ => false
     if supported then some (.grant (.paidAttack id) mod duration) else none
+  | .prim (.arcaneDamageToMany (.fromActiveAttackAction (.slot 0) amount)) =>
+    if spec.kind == .activeControlledAttackAction then
+      some (.prim (.arcaneDamageToMany (.fromActiveAttackAction (.declared id) amount)))
+    else none
   | .prim (.substituteAttack (.slot 0) none) =>
     if spec.kind == .activeAttackingCard then some (.prim (.substituteAttack (.declared id))) else none
   | .prim (.sharpen (.slot 0)) =>
@@ -7378,7 +7386,7 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | .cardInZone .controller .banished => [.targetedBanishedAction layerId id]
       | .cardInZone .controller .graveyard => [.targetedGraveyardCard layerId id]
       | .cardDefendingSource _ | .cardDefendingAttack _ => [.targetedDefendingCard layerId id]
-      | .activeAttackingCard => [.targetedCombatCard layerId id]
+      | .activeAttackingCard | .activeControlledAttackAction => [.targetedCombatCard layerId id]
       | _ => [.targetedAttack layerId id]))
 
 /-- The scope of a deck-search play permission (CR 5.1.1a). -/

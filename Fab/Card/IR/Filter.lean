@@ -275,6 +275,8 @@ inductive TargetKind where
   | attackAboveBasePower
   /-- The attacking card on the active link, including a weapon used as an attack-source (CR 7.2.2b). -/
   | activeAttackingCard
+  /-- An attack action card the announcing player controls on the active link. -/
+  | activeControlledAttackAction
   /-- A weapon permanent controlled by a player. -/
   | weapon (p : PlayerRef)
   /-- A public Dagger controlled by the specified player, optionally off the active link. -/
