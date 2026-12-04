@@ -1061,14 +1061,16 @@ private theorem selectedCounterCost_preserves {s s' : GameState} {p : PlayerId}
     (h : paySelectedPlayCounters s p layerId fromArsenal modeIdx selected rest filter kind count = some (s', events)) :
     StepPreserves s s' := by
   unfold paySelectedPlayCounters at h
+  dsimp only at h
   split at h
   · cases h
   · cases h
     let removals := selected.eraseDups.map fun donor => (donor, kind, selected.count donor)
     let paid := removeCountersFromObjects s removals
     obtain ⟨hw, ho, hp, hc, hr⟩ := removeCountersFromObjects_inv hwf hok removals
+    have permutation := List.Perm.of_eq hp
     have stable : StepPreserves s paid.1 :=
-      ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
+      ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr permutation, permutation, hc⟩
     have queued := queueRuleEventTriggers_preserves hw ho stable.rollbackOk paid.2 (before := some s)
     exact stable.trans (queued.trans (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId
       fromArsenal modeIdx rest))
@@ -3464,7 +3466,11 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
       have hpitch := pitchOne_isSome hwf hok (player_lt_of_mem_zone hwf hm) hcard
       split <;> simp_all
     | chooseOptionalPlayCost p _ _ _ _ _ =>
-      cases actor <;> cases kind <;> simp_all
+      cases actor <;> cases kind <;> try exact False.elim hlf
+      all_goals
+        have same : _ = p := hlf
+        subst same
+        simp only [eq_self, ite_true, Option.isSome_some]
     | chooseVariableResources p _ _ _ _ _ _ _ =>
       cases actor <;> cases kind <;> simp at hlf ⊢
       all_goals first | exact hlf.symm | obtain ⟨rfl, h⟩ := hlf; simp [h]
