@@ -943,6 +943,12 @@ def OMN_229_Y : CardDef :=
   { WTR.draftCard OMN_229_Y_meta [
     .static_ (some .intimidatedOpponentThisTurn) .self_ (.modifyCost (-3)) ] with status := .full }
 
+/-- Settle the Bill can load an arrow with increased power and an arsenal-destroying hit. -/
+def OMN_237_R : CardDef :=
+  { WTR.draftCard OMN_237_R_meta [] (some {
+    body := .prim (.arsenalEffect (.loadHandFaceUp { subtypes := [.arrow] } (.powerAndDestroyArsenalOnHit 3))) })
+    with status := .full }
+
 /-- A paid Cannon activation lets this Harpoon take a red action card from the hero it hits. -/
 def OMN_241_B : CardDef :=
   let redAction : CardFilter := { types := [.action], color := some .red }
@@ -1182,7 +1188,7 @@ def omnCards : List CardDef :=
     OMN_159_R, OMN_190_R, OMN_191_Y, OMN_192_B,
     OMN_088_R, OMN_089_Y, OMN_090_B,
     OMN_065_R, OMN_066_Y, OMN_067_B, OMN_112_R, OMN_113_Y, OMN_114_B,
-    OMN_152_R, OMN_153_R, OMN_154_R, OMN_241_B,
+    OMN_152_R, OMN_153_R, OMN_154_R, OMN_237_R, OMN_241_B,
   OMN_216_R, OMN_217_B, OMN_218_Y, OMN_229_Y,
   OMN_036_B, OMN_037_B,
   OMN_098_R, OMN_151_R, OMN_231_R, OMN_232_B, OMN_233_B, OMN_234_B, OMN_235_R,

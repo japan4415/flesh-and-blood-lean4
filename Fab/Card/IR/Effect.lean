@@ -1087,6 +1087,8 @@ inductive ArsenalEntryBonus where
   | power (amount : Int)
   /-- Grant a keyword to the loaded card. -/
   | keyword (keyword : KeywordInst)
+  /-- Increase power and grant an on-hit ability that destroys a card in the defending hero's arsenal. -/
+  | powerAndDestroyArsenalOnHit (amount : Int)
 deriving DecidableEq, Repr
 
 /-- Instructions that load one card for each hero and count actual arsenal entries. -/
@@ -1109,6 +1111,8 @@ inductive ArsenalEffect where
   | loadFromHandOrDeck
   /-- The controller may put a card from hand face down into their arsenal. -/
   | loadHandFaceDown
+  /-- Optionally load one matching card from hand face up and grant its entry bonus. -/
+  | loadHandFaceUp (filter : CardFilter) (bonus : ArsenalEntryBonus)
   /-- Put an aim counter on the face-up arrow identified by the loading event. -/
   | addAim (arrow : Option ObjId := none)
   /-- Load the top card of the controller's deck face up if there is an empty arsenal. -/
