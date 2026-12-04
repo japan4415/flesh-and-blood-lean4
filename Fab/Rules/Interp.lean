@@ -8391,8 +8391,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     | none =>
       let (moved, events) := moveManyObjs s cards (.player ctrl .permanent) .top false
       (moved, events, [])
-  | .shuffleZone pref ref =>
-    (s, [], ((zoneOfRef (evalPlayerRef s ctrl pref) ref).map Frame.chanceShuffle).toList)
+  | .shuffleZone pref ref prefixLength =>
+    let shuffle : Option Frame := (zoneOfRef (evalPlayerRef s ctrl pref) ref).bind fun zone =>
+      match prefixLength with
+      | none => some (.chanceShuffle zone)
+      | some count =>
+        if 1 < min count (s.zone zone).length then some (.chanceShufflePrefix zone count) else none
+    (s, [], shuffle.toList)
   | .shuffleZoneIntoDeck pref srcRef f maxCount drawSame distinctNames =>
     let target := evalPlayerRef s ctrl pref
     match zoneOfRef target srcRef with
@@ -9893,7 +9898,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · exact moveManyObjs_inv (.player ctrl .permanent) .top false (banishedEventCard s ctrl card) hwf hok
-  | shuffleZone _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | shuffleZone _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | shufflePublicCards scope filter =>
     cases scope with
     | oneFrom _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -11182,7 +11187,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · exact ⟨rfl, rfl, id⟩
     · have h := moveManyObjs_ttr (.player ctrl .permanent) .top false (banishedEventCard s ctrl card) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
-  | shuffleZone _ _ => exact ⟨rfl, rfl, id⟩
+  | shuffleZone _ _ _ => exact ⟨rfl, rfl, id⟩
   | shufflePublicCards scope filter =>
     cases scope with
     | oneFrom _ => exact ⟨rfl, rfl, id⟩

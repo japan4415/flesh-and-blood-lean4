@@ -690,6 +690,7 @@ import FabTest.PermanentInterment
 import FabTest.KayoBruteHeroes
 import FabTest.IarAttackAbilities
 import FabTest.ConsumingBlasmophet
+import FabTest.CastBones
 
 /-!
 # FabTest

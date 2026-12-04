@@ -37,6 +37,16 @@ def HVY_001 : CardDef := { kayo HVY_001_meta with status := .full }
 /-- Kayo, the young hero. -/
 def HVY_002 : CardDef := { kayo HVY_002_meta with status := .full }
 
+/-- Cast Bones reveals up to six cards and randomizes only that part of the deck. -/
+def HVY_014_R : CardDef :=
+  let matchCount : VarId := ⟨0⟩
+  let sixMight : Condition := .controlledPermanentCountGe { types := [.token], nameIn := ["Might"] } 6
+  let effect := Effect.bindRevealTopCount .controller 6 WTR.power6Filter matchCount (.seqL [
+    .prim (.createTokenAmount .controller TCC.TCC_105.id (.varVal matchCount)),
+    .prim (.shuffleZone .controller .deck (some 6)),
+    .ifThen sixMight (.prim (.createToken .controller HVY_240.id 1)) .nop ])
+  { WTR.draftCard HVY_014_R_meta [] (some { body := effect }) with status := .full }
+
 /-- Smashback Alehorn creates Agility and Might. -/
 def HVY_044_B : CardDef := { tokenPair HVY_044_B_meta HVY_240.id TCC.TCC_105.id with status := .full }
 
@@ -990,7 +1000,7 @@ def HVY_095 : CardDef :=
 
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  HVY_001, HVY_002,
+  HVY_001, HVY_002, HVY_014_R,
   HVY_060_B, HVY_212_Y, HVY_252_B, HVY_253_Y,
   HVY_058_R, HVY_104_R, HVY_213_R, HVY_214_Y, HVY_215_B,
   HVY_195,

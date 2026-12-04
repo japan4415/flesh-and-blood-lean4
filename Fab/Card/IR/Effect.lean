@@ -1800,7 +1800,7 @@ inductive Prim where
   /-- Load an arrow face up, then let its controller grant either +1 power or the keyword. -/
   | loadArrowWithBonus (keyword : KeywordInst)
   /-- Randomize the order of a player's zone using a chance decision (CR 8.5.20). -/
-  | shuffleZone (p : PlayerRef) (z : ZoneRef)
+  | shuffleZone (p : PlayerRef) (z : ZoneRef) (prefixLength : Option Nat := none)
   /-- Player `p` chooses up to `maxCount` cards matching `f` from `src` to shuffle into their deck.
   If `drawSame`, they then draw that many cards (Remembrance, Hope Merchant's Hood). -/
   | shuffleZoneIntoDeck (p : PlayerRef) (src : ZoneRef) (f : CardFilter)

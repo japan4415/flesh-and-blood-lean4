@@ -370,7 +370,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .putPublicPermanents p _ _ _ => p.wfBool numSlots
   | .moveCounterToEnteringPermanent _ target accepted => target.isNone && !accepted
   | .installBanishedEventCard card => card.isNone
-  | .shuffleZone p _ => p.wfBool numSlots
+  | .shuffleZone p _ _ => p.wfBool numSlots
   | .shuffleZoneIntoDeck p _ _ _ _ _ => p.wfBool numSlots
   | .shufflePublicCards (.oneFrom source) _ => source == .banished || source == .graveyard
   | .shufflePublicCards .allControlledPermanents _ | .shufflePublicCards (.sampleGraveyard ..) _ => true

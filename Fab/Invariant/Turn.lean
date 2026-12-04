@@ -222,8 +222,10 @@ theorem progress_turn_decisions {s : GameState}
     (∀ rest, s.pending = .chanceFirstPlayer :: rest →
       ∃ a, Legal s a ∧ a.actor = .chance) ∧
     (∀ z rest, s.pending = .chanceShuffle z :: rest → z.Valid s.playerCount →
+      ∃ a, Legal s a ∧ a.actor = .chance) ∧
+    (∀ z count rest, s.pending = .chanceShufflePrefix z count :: rest → z.Valid s.playerCount →
       ∃ a, Legal s a ∧ a.actor = .chance) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p n rest hp
     refine ⟨⟨.player p, .pass⟩, ?_, by simp⟩
     rw [legalActions_iff]
@@ -245,6 +247,9 @@ theorem progress_turn_decisions {s : GameState}
       ⟨hres, Or.inl (by simp [LegalFrame, hp, hplayers])⟩, rfl⟩
   · intro z rest hp hz
     exact ⟨⟨.chance, .shuffleOrder (s.zone z)⟩,
+      ⟨hres, Or.inl (by simp [LegalFrame, hp, hz, List.Perm.refl])⟩, rfl⟩
+  · intro z count rest hp hz
+    exact ⟨⟨.chance, .shuffleOrder ((s.zone z).take count)⟩,
       ⟨hres, Or.inl (by simp [LegalFrame, hp, hz, List.Perm.refl])⟩, rfl⟩
 
 end Fab
