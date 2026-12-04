@@ -130,6 +130,11 @@ def resetItemCandidates (s : GameState) (controller : PlayerId) : List ObjId :=
     |>.eraseDups |>.filter fun id =>
       (s.characteristics id).any (fun chars => chars.baseCost.any (fun cost => cost.resources ≤ 1))
 
+/-- Hand cards matching the resolution effect's pitch restriction. -/
+def handPitchEffectChoices (s : GameState) (ctrl : PlayerId) (filter : CardFilter) : List ObjId :=
+  (s.zone (.player ctrl .hand)).filter fun id =>
+    canPitchCard s ctrl id && (s.revealedObjectFace? id).any (cardFaceMatches filter)
+
 /-- The link of the attack declared when this reaction was played. -/
 def declaredAttackLink? (s : GameState) (source : Option ObjId) : Option ChainLink := do
   let id ← source
@@ -7133,6 +7138,31 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s, [], frames)
   | .concealPublicCards (.choose choice selected) =>
     (s, [], [publicConcealFrame s ctrl src env choice selected])
+  | .banishedCardEffect (.pitchOrBanishHand filter count stage) =>
+    let proceed (next : PitchOrBanishHandStage) := Effect.prim (.banishedCardEffect (.pitchOrBanishHand filter count next))
+    let run (next : PitchOrBanishHandStage) := Frame.run ctrl src false env [proceed next]
+    match stage with
+    | .offer =>
+      let choices := handPitchEffectChoices s ctrl filter
+      let next := if choices.length < count then run .banish
+        else Frame.chooseModal ctrl src false env [proceed .select, proceed .banish]
+      (s, [], [next])
+    | .select selected =>
+      let choices := (handPitchEffectChoices s ctrl filter).filter (!selected.contains ·)
+      let options := choices.map fun id => proceed (.select (selected ++ [id]))
+      let next := if selected.length == count then [run (.pitch selected)] else match options with
+        | [] => [run .banish]
+        | [only] => [.run ctrl src false env [only]]
+        | _ => [.chooseModal ctrl src false env options]
+      (s, [], next)
+    | .pitch [] => (s, [], [])
+    | .pitch (id :: remaining) =>
+      match pitchOne s ctrl id with
+      | some (pitched, _, events) => (pitched, events, [run (.pitch remaining)])
+      | none => (s, [], [run (.pitch remaining)])
+    | .banish =>
+      let (banished, events) := banishManyObjs s ctrl false (s.zone (.player ctrl .hand))
+      (banished, events, [])
   | .banishedCardEffect (.resetItems (.select selected)) =>
     let candidates := resetItemCandidates s ctrl |>.filter (!selected.contains ·)
     let maximum := s.declaredCardX src
@@ -9808,6 +9838,25 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       exact banishManyObjs_inv ctrl false ((s.zone (.player (evalPlayerRef s ctrl pref) .deck)).take 1) hwf hok
     | revealAttackForPowerLoss _ =>
       exact banishManyObjs_inv ctrl false (banishedPlayFromDeckCards s ctrl .attackAction .revealThroughMatch) hwf hok
+    | pitchOrBanishHand _ _ stage =>
+      cases stage with
+      | offer | select _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | banish => exact banishManyObjs_inv ctrl false (s.zone (.player ctrl .hand)) hwf hok
+      | pitch remaining =>
+        cases remaining with
+        | nil => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        | cons id rest =>
+          cases hp : pitchOne s ctrl id with
+          | none => simpa only [execPrim, hp] using
+              (show s.WF ∧ s.OwnerOk ∧ s.physIds.Perm s.physIds ∧ s.config = s.config ∧
+                  s.playRollback = s.playRollback from ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩)
+          | some pitched =>
+            obtain ⟨after, moved, events⟩ := pitched
+            have fields := pitchOne_config_rollback hp
+            simpa only [execPrim, hp] using
+              (show after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧ after.config = s.config ∧
+                  after.playRollback = s.playRollback from
+                ⟨pitchOne_wf hwf hp, pitchOne_ownerOk hwf hok hp, pitchOne_physIds hwf hp, fields.1, fields.2⟩)
     | resetItems stage =>
       cases stage with
       | select _ | returnCards _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -11132,6 +11181,24 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banishedCardEffect instruction =>
     cases instruction with
+    | pitchOrBanishHand _ _ stage =>
+      cases stage with
+      | offer | select _ => exact ⟨rfl, rfl, id⟩
+      | banish =>
+        let h := banishManyObjs_ttr ctrl false (s.zone (.player ctrl .hand)) s
+        exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
+      | pitch remaining =>
+        cases remaining with
+        | nil => exact ⟨rfl, rfl, id⟩
+        | cons id rest =>
+          unfold execPrim
+          dsimp only
+          cases hp : pitchOne s ctrl id with
+          | none => exact ⟨rfl, rfl, fun h => h⟩
+          | some pitched =>
+            obtain ⟨after, moved, events⟩ := pitched
+            obtain ⟨ht, htn, hr⟩ := pitchOne_ttr hp
+            exact ⟨ht, htn, fun h => hr.symm.trans h⟩
     | resetItems stage =>
       cases stage with
       | select _ | returnCards _ => exact ⟨rfl, rfl, id⟩

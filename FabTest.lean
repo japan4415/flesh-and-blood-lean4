@@ -736,3 +736,4 @@ import FabTest.PlanForTheWorst
 import FabTest.Truce
 import FabTest.SystemReset
 import FabTest.MeganeticLockwave
+import FabTest.TomeOfImperialFlame

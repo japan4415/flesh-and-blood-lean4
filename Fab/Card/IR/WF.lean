@@ -240,6 +240,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .concealCloakedEquipment count => count.wfBool numSlots env hasX
   | .recoverBanished _ _ _ => true
   | .banishedCardEffect .randomDefenderFromEachLink => true
+  | .banishedCardEffect (.pitchOrBanishHand _ count .offer) => decide (0 < count)
+  | .banishedCardEffect (.pitchOrBanishHand _ _ _) => false
   | .banishedCardEffect (.resetItems (.select selected)) => hasX && selected.isEmpty
   | .banishedCardEffect (.resetItems (.banish _)) | .banishedCardEffect (.resetItems (.returnCards _)) => false
   | .banishedCardEffect (.randomDefenderFromLink _ _) => false

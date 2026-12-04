@@ -1153,8 +1153,22 @@ inductive ItemResetStage where
   | returnCards (remaining : List ObjId)
 deriving DecidableEq, Repr
 
+/-- Progress through an optional pitch during resolution and its alternative instruction. -/
+inductive PitchOrBanishHandStage where
+  /-- Offer the choice to pitch when enough cards qualify. -/
+  | offer
+  /-- Choose cards before any of them are pitched. -/
+  | select (selected : List ObjId := [])
+  /-- Pitch the approved selection in order. -/
+  | pitch (remaining : List ObjId)
+  /-- Banish all remaining cards from the controller's hand. -/
+  | banish
+deriving DecidableEq, Repr
+
 /-- Instructions that banish cards or modify cards already in banishment. -/
 inductive BanishedCardEffect where
+  /-- The controller may pitch the indicated number of matching cards, otherwise banish their hand. -/
+  | pitchOrBanishHand (filter : CardFilter) (count : Nat) (stage : PitchOrBanishHandStage := .offer)
   /-- Banish the declared X cost-0 or cost-1 controlled Mechanologist items and return the cards. -/
   | resetItems (stage : ItemResetStage := .select)
   /-- Banish a declared opposing Aura until the source leaves the arena. -/

@@ -3936,7 +3936,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       installedCardTriggers observed player (· == .onCrowdResponse response) (includeDefendingEquipment := true)
     | .pitched p id _ _ =>
       if events.any (fun
-        | .moved _ newId (.player _ .deck) (.player owner .pitch) => owner == p && newId == id
+        | .moved _ newId (.player _ origin) (.player owner .pitch) =>
+          owner == p && newId == id && (origin == .deck || source.isSome)
         | _ => false) then pitchEventTriggers observed p id else []
     | .dieRolled p result => installedCardTriggers s p fun
       | .onDieResult minimum maximum => decide (minimum ≤ result ∧ result ≤ maximum)
