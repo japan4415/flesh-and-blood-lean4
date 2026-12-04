@@ -51,15 +51,34 @@ private def trigger (invalidate : Bool) : Option Bool := do
   let link ← watching.combat.bind CombatChain.activeLink?
   let irrelevant := recordCombatStatGain watching watching [.damageDealt payer .arcane 1, .damageDealt opponent .arcane 0]
   let hit ← runActions watching passBoth
-  let resolved ← resolveSingleTrigger hit
+  let resolved ← if invalidate then some hit else resolveSingleTrigger hit
   let again := recordCombatStatGain resolved resolved [.damageDealt opponent .arcane 1]
   return reaction.wfBool && !(legalActions unbuffed).contains (act (.playCard trick)) &&
     !(legalActions (pump ninja ninjaAttack)).contains (act (.playCard ninjaTrick)) &&
     linkHasKeyword watching link .goAgain == !invalidate &&
-    irrelevant.delayedTriggers.any (fun t => t.watch == .heroDamageThisTurn .firstOpposing watching.turn) &&
+    (irrelevant.delayedTriggers.any (fun t => t.watch == .heroDamageThisTurn .firstOpposing watching.turn)) ==
+      !invalidate &&
     !(hit.delayedTriggers.any (fun t => t.watch == .heroDamageThisTurn .firstOpposing hit.turn)) &&
-    controlledPermanentCount resolved payer agility.id == 1 && again.pendingTriggers.isEmpty
+    controlledPermanentCount resolved payer agility.id == (if invalidate then 0 else 1) &&
+    again.pendingTriggers.isEmpty
 
+private def cannotReactToAllyAttack : Option Bool := do
+  let ally : CardDef := {
+    id := ⟨"Shift Warrior Ally"⟩, front := {
+      name := "Shift Warrior Ally", types := [.action], subtypes := [.ally],
+      supertypes := [.class_ .warrior], power := some 3, life := some 3,
+      abilities := [.activated .action false { actionPoints := 1 } [] none false { body := .prim .allyAttack }] } }
+  let (s, source) ← placeCard (board ally) payer .permanent ally
+  let (s, trick) ← placeInHand s payer reaction
+  let attacking ← runActions s (act (.activateAbility source 0) :: passBoth ++ passBoth)
+  let link ← attacking.combat.bind CombatChain.activeLink?
+  let layer ← link.attack
+  let reacting ← runActions attacking (⟨.player opponent, .defendDone⟩ :: passBoth)
+  let buffed := pump reacting (link.attackSource.getD source)
+  return (attacksAboveBasePower buffed).contains layer &&
+    !(legalActions buffed).contains (act (.playCard trick))
+
+#guard cannotReactToAllyAttack == some true
 #guard trigger false == some true
 #guard trigger true == some true
 
