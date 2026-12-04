@@ -112,7 +112,7 @@ theorem transcendCard_yields_back_face {s s' : GameState} {id id' : ObjId} {es :
               · split at hm
                 · simp only [Option.some.injEq, Prod.mk.injEq] at hm
                   obtain ⟨rfl, rfl⟩ := hm
-                  simp [GameState.obj?, Object.resetOnZoneChange, Zone.normalize, Zone.isArena,
+                  simp [GameState.recordHoloAuraEntry, GameState.obj?, Object.resetOnZoneChange, Zone.normalize, Zone.isArena,
                     ZoneKind.isArena, Object.withEntryCounters, hnot, hfigment]
                 · simp only [Option.some.injEq, Prod.mk.injEq] at hm
                   obtain ⟨rfl, rfl⟩ := hm
