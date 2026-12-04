@@ -3422,6 +3422,7 @@ def DelayedTrigger.matchesFlickedDaggerHit (trigger : DelayedTrigger) (s : GameS
     turn == s.turn && watch.includeFlickedDaggers && weaponMatches &&
       (!watch.controllerOnly || trigger.controller == controller) &&
       watch.defenderTalent.all (s.heroHasTalent target) &&
+      (!watch.markedHeroOnly || isPlayerMarked s target) &&
       matchesPublicCombatCard s watch.filter dagger false true
   | _ => false
 
@@ -4090,6 +4091,7 @@ def delayedAttackHitTriggers (s : GameState) (link : ChainLink) :
           | .exact weapon => link.attackSource == some weapon
         if turn == s.turn && weaponMatches && (!watch.hitsHero || link.targetsHero) &&
             watch.defenderTalent.all (fun talent => link.targetsHero && s.heroHasTalent link.defender talent) &&
+            (!watch.markedHeroOnly || (link.targetsHero && isPlayerMarked s link.defender)) &&
             (!watch.controllerOnly || trigger.controller == link.attacker) && matchesAttack watch.filter
         then some watch.once else none
       | _ => none

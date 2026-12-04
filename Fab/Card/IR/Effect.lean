@@ -103,6 +103,8 @@ structure DelayedAttackHit where
   hitsHero : Bool := false
   /-- When present, the hit hero must have this talent. -/
   defenderTalent : Option Talent := none
+  /-- The hit hero must have been Marked when hit. -/
+  markedHeroOnly : Bool := false
   /-- Only the attacker's own delayed effect observes the hit when enabled. -/
   controllerOnly : Bool := true
   /-- Consume this effect on the first matching hit. -/
@@ -2325,6 +2327,8 @@ inductive ContinuousMod where
   | grantKeywordAboveBasePower (keyword : KeywordInst)
   /-- Grant Go Again while this attack's live power reaches the threshold. -/
   | goAgainAtPower (minimum : Nat)
+  /-- Give the matching attack Go Again only while its power exceeds a multiple of its base. -/
+  | goAgainAboveBaseMultiple (multiple : Nat)
   /-- Give this object a power bonus if it reaches the threshold before this bonus. -/
   | addPowerAtThreshold (minimum : Nat) (amount : Int)
   /-- While attacking above its live base power before this bonus, give this attack more power. -/

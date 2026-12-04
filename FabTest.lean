@@ -666,6 +666,7 @@ import FabTest.AttackThresholds
 import FabTest.ShieldBeaterAndRuneSnare
 import FabTest.BlessingOfThemis
 import FabTest.FarflightLongbow
+import FabTest.HuntedWeaponSupport
 
 /-!
 # FabTest
