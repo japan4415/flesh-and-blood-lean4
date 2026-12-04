@@ -695,7 +695,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .allowAdditionalDeckCopies _ | .deckCardsMustBeColor _ | .allowAnyHeroSpecialization
   | .onlyActionDefenders _ | .capDefenderBasePowerByChainLinks | .minimumDefenderCostByChainLinks
   | .minimumAttackDefenderCostByEquipped _
-  | .allowAttackActionDefendFromArsenal | .mayDefendSelfFromArsenal | .mustBeAttackTarget | .unequipOnAttack => true
+  | .allowAttackActionDefendFromArsenal | .mayDefendSelfFromArsenal _ | .mustBeAttackTarget | .unequipOnAttack => true
   | .suppressEquipmentWearAtAttackPower _ => true
   | .equalLifeCountsAsHigher | .replaceFirstOpposingLifeGain _ => true
   | .destroySelfToPreventDamage amount | .banishSelfToPreventDamage amount

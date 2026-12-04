@@ -63,8 +63,8 @@ private def switcheroo (installerWins : Bool) : Option Bool := do
     controlledPermanentCount waiting winner prize.id == (if installerWins then 0 else 1) &&
     controlledPermanentCount finished winner prize.id == 1 &&
     (after.any (fun
-      | .moved old new (.player from .hand) (.player to .graveyard) =>
-        old == first && from == opponent && to == opponent && after.contains (.discarded opponent new)
+      | .moved old new (.player fromOwner .hand) (.player intoOwner .graveyard) =>
+        old == first && fromOwner == opponent && intoOwner == opponent && after.contains (.discarded opponent new)
       | _ => false) == installerWins) &&
     next.contains (.revealed opponent opposing SUP_093_B.id) &&
     normal.clashesWonThisTurn.length == 2

@@ -12590,6 +12590,9 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       try dsimp only
       split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
         List.Perm.refl _, rfl, rfl⟩
+    | settleAttackPowerReplacement .. | settleContinuousAttackPowerReplacement .. =>
+      exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+        List.Perm.refl _, rfl, rfl⟩
     | defeatHero player =>
       let defeated := s.setLife (evalPlayerRef s ctrl player) 0
       have hw : defeated.WF := GameState.WF.congr hwf rfl rfl rfl rfl
