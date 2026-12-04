@@ -1276,11 +1276,12 @@ private theorem runEffectWithTriggers_preserves_timeLimit {deadline : Nat} {s : 
   let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
   let cleared := clearOrphanedSubcards ran.1
   let events := if cleared.2.isEmpty then ran.2 else ran.2 ++ cleared.2
-  let queued := queueRuleEventTriggers cleared.1 events (resolvingActionOrActivation s rest)
+  let triggerEvents := ruleTriggerEventsForEffect s.phase events
+  let queued := queueRuleEventTriggers cleared.1 triggerEvents (resolvingActionOrActivation s rest)
     (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw)
   have hi := runResolvedEffectStep_ttr s ctrl src fromArsenal env todo rest
   have hc := moveManyObjs_ttr (.player ⟨0⟩ .graveyard) .top false (orphanedSubcards ran.1) ran.1
-  have hq := queueRuleEventTriggers_fields cleared.1 events (resolvingActionOrActivation s rest)
+  have hq := queueRuleEventTriggers_fields cleared.1 triggerEvents (resolvingActionOrActivation s rest)
     (some s) (some (ctrl, src)) actionDraw
   exact timeLimitBounded_of_eq (s' := queued) hb
     (hq.1.trans (hc.1.trans hi.1)) (hq.2.1.trans (hc.2.1.trans hi.2.1))

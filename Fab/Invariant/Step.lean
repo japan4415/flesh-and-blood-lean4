@@ -1871,7 +1871,7 @@ private theorem runEffectWithTriggers_preserves {s : GameState}
   let events := if cleared.2.isEmpty then ran.2 else ran.2 ++ cleared.2
   have hClear := clearOrphanedSubcards_preserves hRun.wf hRun.ownerOk hRun.rollbackOk
   exact (hRun.trans hClear).trans (queueRuleEventTriggers_preserves hClear.wf hClear.ownerOk
-    hClear.rollbackOk events (resolvingActionOrActivation s rest) (before := some s)
+    hClear.rollbackOk (ruleTriggerEventsForEffect s.phase events) (resolvingActionOrActivation s rest) (before := some s)
     (source := some (ctrl, src)) (drawFromActionCard := actionDraw))
 
 set_option maxHeartbeats 10500000 in

@@ -8416,6 +8416,12 @@ def runResolvedEffectStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromA
           ({ defended with pending := next }, events)
   | _ => interpRunStep s ctrl src fromArsenal env todo rest
 
+/-- Setting aside a starting graveyard card is part of setup, before game triggers can fire. -/
+def ruleTriggerEventsForEffect (phase : Phase) (events : List Event) : List Event :=
+  events.filter fun
+    | .moved _ _ (.player _ .inventory) (.player _ .graveyard) => phase != .setup
+    | _ => true
+
 /-- Run one effect step and record the rule events produced by that step. -/
 def runEffectWithTriggers (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
     (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) : GameState × List Event :=
@@ -8423,9 +8429,7 @@ def runEffectWithTriggers (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromA
   let cleared := clearOrphanedSubcards ran.1
   let events := if cleared.2.isEmpty then ran.2 else ran.2 ++ cleared.2
   let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
-  let triggerEvents := events.filter fun
-    | .moved _ _ (.player _ .inventory) (.player _ .graveyard) => s.phase != .setup
-    | _ => true
+  let triggerEvents := ruleTriggerEventsForEffect s.phase events
   (queueRuleEventTriggers cleared.1 triggerEvents (resolvingActionOrActivation s rest)
     (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw), events)
 
