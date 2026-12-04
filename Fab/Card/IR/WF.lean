@@ -130,6 +130,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     match effect with
     | .compareAttackPower p _ power => p.wfBool numSlots && power.isNone
     | .grantCombatStats hero _ _ _ => hero.wfBool numSlots
+    | .defendMatchingAndDiscard _ link => link.isNone
     | .grantDefenseOrBottom _ amount => decide (0 < amount)
     | .keepOrBottom p _ => p.wfBool numSlots
     | .banishFromHandOnMatch owner _ => owner.wfBool numSlots
@@ -651,7 +652,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _
   | .loseOwnedBaseProperty _ | .loseOwnedNames
   | .freezeOpposingArsenals
-  | .halveBasePowerRoundedUp | .denyAttackKeyword _ | .putOnDeckBottomInsteadOfGraveyard | .removeSelfInsteadOfGraveyard => true
+  | .halveBasePowerRoundedUp | .denyAttackKeyword _ | .putOnDeckBottomInsteadOfGraveyard | .putOnDeckBottomInsteadOfTop | .removeSelfInsteadOfGraveyard => true
   | .reduceOpposingActionPhaseDraw amount => 0 < amount
   | .banishInsteadOfActionPhaseDraw | .createTokensInsteadOfActionPhaseDraw _ | .replaceNextGoldAbilityDraw => true
   | .discountPlayAttackingInfectedHero _ amount | .discountNextAttackTargetingHeroName _ amount

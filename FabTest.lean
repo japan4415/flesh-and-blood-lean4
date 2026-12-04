@@ -837,3 +837,5 @@ import FabTest.DynasticDiadem
 import FabTest.BubbaLubba
 import FabTest.PoundOfFlesh
 import FabTest.MyrkhellirHelm
+import FabTest.TopsyTurvy
+import FabTest.HelmOfSafeHaven

@@ -1405,9 +1405,22 @@ private theorem runResolvedEffectStep_ttr (s : GameState) (ctrl : PlayerId) (src
         · rename_i hplace
           obtain ⟨ht, htn, hr⟩ := placeEquipmentDefender_fields hplace
           exact ⟨ht, htn, fun ongoing => hr.symm.trans ongoing⟩
+  · split
+    · exact ⟨rfl, rfl, id⟩
+    · split
+      · exact ⟨rfl, rfl, id⟩
+      · dsimp only
+        split
+        · exact ⟨rfl, rfl, id⟩
+        · split
+          · exact ⟨rfl, rfl, id⟩
+          · rename_i hplace
+            obtain ⟨ht, htn, hr⟩ := placeEquipmentDefender_fields hplace
+            exact ⟨ht, htn, fun ongoing => hr.symm.trans ongoing⟩
   · exact interpRunStep_ttr s ctrl src fa env todo rest
 
 set_option maxHeartbeats 1000000 in
+
 private theorem runEffectWithTriggers_preserves_timeLimit {deadline : Nat} {s : GameState}
     (hb : TimeLimitBounded deadline s) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
     (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) :
@@ -1994,7 +2007,7 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
     exact ⟨rfl, rfl, rfl⟩
   | putOnDeck position arsenalCost =>
     unfold paySelectedHandCardCost at h
-    cases hm : moveObj s id (.player p .deck) position false with
+    cases hm : moveObj s id (.player p .deck) (deckInsertionPosition s (.player p .deck) position) false with
     | none => simp [hm] at h
     | some outcome =>
       rcases outcome with ⟨moved, newId⟩
@@ -2482,7 +2495,8 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
     · cases h
   · -- chooseHandToDeck handToDeckPick
     split at h
-    · split at h
+    · dsimp only at h
+      split at h
       · cases h
       · rename_i hm
         simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h

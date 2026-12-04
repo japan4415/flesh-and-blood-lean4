@@ -6692,6 +6692,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     else (s, declared, [])
   | .revealDeckTop effect =>
     match effect with
+    | .defendMatchingAndDiscard _ _ => (s, [], [])
     | .takeFirstMatchThenShuffle filter =>
       let selected := banishedPlayFromDeckCards s ctrl filter .revealThroughMatch
       let reveals := revealThroughDeckSelection s ctrl selected
@@ -9365,7 +9366,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .putChosenDeckCardOnTop pref id =>
     let deck := Zone.player (evalPlayerRef s ctrl pref) .deck
     if deck.Valid s.playerCount then
-      (s.reorder deck (optDeckOrder (s.zone deck) 0 id true), [], [])
+      (s.reorder deck (optDeckOrder (s.zone deck) 0 id (!deckTopMovesToBottom s)), [], [])
     else (s, [], [])
   | .lookAtDeckTop who mode =>
     let owner := evalPlayerRef s ctrl who
@@ -9381,7 +9382,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         { destination := deck, reveal := false, mayFail := false, shuffleAfter := false
           exactSelectionCount := some viewed.length, searchesDeck := false, viewedCards := some viewed
           topSelection := some viewed.length, reorderTop := true }
-      let look := if viewed.length < 2 then acknowledgePrivateCards ctrl viewed
+      let look := if viewed.length < 2 then
+          let place := if deckTopMovesToBottom s then viewed.map (fun card =>
+            Frame.run ctrl src false env [.prim (.putChosenDeckCardOnTop (.seated owner) card)]) else []
+          acknowledgePrivateCards ctrl viewed ++ place
         else [.chooseShuffleCards ctrl viewed.length viewed [] false (some choice)]
       let reward : Effect := .grant (.liveAttacks attacks) (.grantKeyword .goAgain) .thisCombatChain
       let previous := s.completedContractsThisTurn.count ctrl
@@ -9911,11 +9915,17 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let choice : DeckSearchChoice :=
       { destination := deck, reveal := false, mayFail := false, shuffleAfter := false,
         searchesDeck := false, topSelection := some viewed.length, reorderTop := true }
-    (s, [], if viewed.length < 2 then [] else [.chooseShuffleCards player viewed.length viewed [] false (some choice)])
+    (s, [], match viewed with
+      | [] => []
+      | [only] =>
+        if deckTopMovesToBottom s then
+          [.run ctrl src false env [.prim (.putChosenDeckCardOnTop (.seated player) only)]]
+        else []
+      | _ => [.chooseShuffleCards player viewed.length viewed [] false (some choice)])
   | .reorderDeckPrefix pref order =>
     let deck := Zone.player (evalPlayerRef s ctrl pref) .deck
     if deck.Valid s.playerCount then
-      (s.reorder deck (deckPrefixOrder (s.zone deck) order), [], [])
+      (s.reorder deck (deckPrefixOrder (s.zone deck) order (deckTopMovesToBottom s)), [], [])
     else (s, [], [])
   | .banishTopForInstantIf pref filter =>
     let player := evalPlayerRef s ctrl pref
@@ -10472,6 +10482,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       exact banishManyObjs_inv ctrl false (banishMatchingDeckTop s (evalPlayerRef s ctrl pref) name) hwf hok
   | revealDeckTop effect =>
     cases effect with
+    | defendMatchingAndDiscard _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | takeFirstMatchThenShuffle filter =>
       exact moveManyObjs_inv (.player ctrl .hand) .top false
         (banishedPlayFromDeckCards s ctrl filter .revealThroughMatch) hwf hok
@@ -11800,6 +11811,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     split
     · rename_i valid
       have perm := deckPrefixOrder_perm (s.zone (.player (evalPlayerRef s ctrl pref) .deck)) order
+        (deckTopMovesToBottom s)
       exact ⟨GameState.wf_reorder hwf valid perm, GameState.ownerOk_reorder hok perm,
         GameState.physIds_reorder valid perm, rfl, rfl⟩
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -11833,7 +11845,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     unfold execPrim; dsimp only
     split
     · rename_i valid
-      have perm := optDeckOrder_perm (s.zone (.player (evalPlayerRef s ctrl pref) .deck)) 0 id true
+      have perm := optDeckOrder_perm (s.zone (.player (evalPlayerRef s ctrl pref) .deck)) 0 id
+        (!deckTopMovesToBottom s)
       exact ⟨GameState.wf_reorder hwf valid perm, GameState.ownerOk_reorder hok perm,
         GameState.physIds_reorder valid perm, rfl, rfl⟩
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -12304,6 +12317,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | revealDeckTop effect =>
     cases effect with
+    | defendMatchingAndDiscard _ _ => exact ⟨rfl, rfl, id⟩
     | takeFirstMatchThenShuffle filter =>
       have moved := moveManyObjs_ttr (.player ctrl .hand) .top false
         (banishedPlayFromDeckCards s ctrl filter .revealThroughMatch) s
@@ -14024,6 +14038,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .denyArcanePreventionFromController => some .denyArcanePreventionFromController
       | .denyPhysicalPreventionThisCombatChain => some .denyPhysicalPreventionThisCombatChain
       | .replaceNextGoldAbilityDraw => some .replaceNextGoldAbilityDraw
+      | .putOnDeckBottomInsteadOfTop => some .putOnDeckBottomInsteadOfTop
       | .addDamageFromMatching amount kind attacksOnly => some (.addDamageFromMatching amount kind attacksOnly)
       | .addArcaneDamageFromMatching amount =>
         match clampNonNeg (evalNumExpr s ctrl env amount (some src)) with
@@ -14208,6 +14223,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .nextNonAttackActionGoAgain | .player player, .suppressAttackHitsOnHero
         | .player player, .nextRunechantDamageUnpreventable | .player player, .denyArcanePreventionFromController
         | .player player, .denyPhysicalPreventionThisCombatChain | .player player, .replaceNextGoldAbilityDraw
+        | .player player, .putOnDeckBottomInsteadOfTop
         | .player player, .combatParticipantPower _ _ _
         | .player player, .nextActionGoAgain | .player player, .cardTypePlayGoAgain _
         | .player player, .nextWagerPower _ _ _
