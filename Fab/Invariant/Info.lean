@@ -1500,7 +1500,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     unfold cardWeaponTargetChoices
     simp only [href, hs, h.arenaContents_eq, hobj, hface, h.characteristics_eq, h.controlsDagger_eq,
       h.sharpenedThisTurn, GameState.attacksWithWeaponThisTurn, h.weaponSourcesAttackedThisTurn,
-      h.weaponAttacksThisTurn, h.availableAttackRecipients_eq]
+      h.weaponAttacksThisTurn, h.availableAttackRecipients_eq] <;> rfl
   have hdiscard (card : CardDef) :
       hasSingleDiscardPlayCost s1 p id card = hasSingleDiscardPlayCost s2 p id card := by
     have hface : s1.objectFace? = s2.objectFace? := funext fun candidate => (h.cardDef_face candidate).2
