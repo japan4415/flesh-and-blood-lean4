@@ -326,8 +326,8 @@ def weaponAttackHasGoAgain (s : GameState) (link : ChainLink) : Bool :=
     return (weaponStaticModifiers s source chars).contains (.grantKeyword .goAgain)
   hasGoAgain.getD false || (sourceWeaponAttackModifiers s link).contains (.grantKeyword .goAgain)
 
-/-- Check conditional Go Again on attack cards based on their defenders or preceding links. -/
-def linkDefenseConditionalGoAgain (s : GameState) (link : ChainLink) : Bool :=
+/-- Check Go Again granted by an attack card's live conditions other than power comparisons. -/
+def linkStateConditionalGoAgain (s : GameState) (link : ChainLink) : Bool :=
   link.attack.any fun attack =>
     (s.obj? attack).any (fun obj => !obj.faceDown) &&
       (s.characteristics attack).any (fun chars => !chars.abilitiesLost) &&
@@ -344,6 +344,8 @@ def linkDefenseConditionalGoAgain (s : GameState) (link : ChainLink) : Bool :=
             ({ name := "", splitNames := s.linkAttackNames prior } : CardFace).containsNameWords word
         | .static_ (some .attackingHeroWithSoul) .self_ (.grantKeyword .goAgain) =>
           link.targetsHero && !(s.zone (.player link.defender .soul)).isEmpty
+        | .static_ (some .auraActivityThisTurn) .self_ (.grantKeyword .goAgain) =>
+          s.auraActivityThisTurn.contains link.attacker
         | _ => false
 
 /-- The printed abilities of a face-up attack card currently on the combat chain. -/
@@ -459,7 +461,7 @@ def linkHasKeywordBeforePowerComparison (s : GameState) (link : ChainLink) (kw :
     (liveAttackGrantedKeywords s link).contains kw ||
     objectKeyword || inheritedKeyword || linkBoostConditionalKeyword s link kw || linkPitchConditionalKeyword s link kw ||
     (if kw = .goAgain then
-      weaponAttackHasGoAgain s link || linkDefenseConditionalGoAgain s link ||
+      weaponAttackHasGoAgain s link || linkStateConditionalGoAgain s link ||
         attackSourceGrantsGoAgain s link || firstKeywordAttackHasGoAgain s link ||
         (link.firstWateryGravePlay && grantFirstWateryGraveGoAgain s link.attacker) ||
         (link.conditionalGoAgainAtEntry && live.isNone)

@@ -723,3 +723,5 @@ import FabTest.NoFear
 import FabTest.BloodDrippingFrenzy
 
 import FabTest.CycloneRoundhouse
+
+import FabTest.MachinationsOfDominion
