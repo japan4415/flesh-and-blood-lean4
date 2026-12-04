@@ -6125,6 +6125,10 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
     match spec.kind with
     | .cardDefendingAttack _ => some (.grant (.obj (.declared id)) modifier .thisTurn)
     | _ => none
+  | .prim (.destroyCards player (.replaceFromHand (.slot 0) filter)) =>
+    match spec.kind with
+    | .permanent _ | .anyPermanent => some (.prim (.destroyCards player (.replaceFromHand (.declared id) filter)))
+    | _ => none
   | .prim (.destroyFrozenAlly (.slot 0)) =>
     if spec.kind == .frozenAlly then some (.prim (.destroyFrozenAlly (.declared id))) else none
   | .prim (.addCounter (.slot 0) kind amount) =>
@@ -6254,6 +6258,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
   | some (.playedColorThisTurn color) => evalCondition s p source false (.playedColorThisTurn color)
   | some (.playedSupertypeThisTurn supertype) => s.supertypesPlayedThisTurn.contains (p, supertype)
   | some .opposingTurn => evalCondition s p source false .opposingTurn
+  | some .controllerActionPhase => evalCondition s p source false .controllerActionPhase
   | some condition@(.compareLifeToOtherHeroes _) => evalCondition s p source false condition
   | some condition@(.crowdResponseThisTurn _) => evalCondition s p source false condition
   | some .nonAttackActionPlayedThisTurn => s.nonAttackActionsThisTurn.contains p

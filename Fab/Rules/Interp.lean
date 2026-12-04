@@ -564,6 +564,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     (s.combat.bind CombatChain.activeLink?).any (fun link =>
       link.attacker == ctrl && decide (minimum ≤ link.attackReactionCount))
   | .opposingTurn => s.active.any (· != ctrl)
+  | .controllerActionPhase => s.phase == .actionPhase && s.active == some ctrl
   | .lessLifeThanOpponent => s.lessLifeThanOpponent ctrl
   | .lessLifeThanEachOpponent => s.lessLifeThanEachOpponent ctrl
   | .lessGoldThanOpponent => s.lessGoldThanOpponent ctrl
@@ -1410,7 +1411,8 @@ def cardDestructionChoices (s : GameState) (p : PlayerId) : CardDestruction → 
     else []
   | .allyAtCost _ _ | .frozenArsenalOrPermanent | .weakenEquipment _ _ _ | .banDestroyedAuraNames _ | .destroyAuraOfHeroClass _ _
   | .eachHeroChooses _ | .eachHeroDestroys .. | .chooseHeroes .. | .collectPermanents .. => []
-  | .repeatAuraDestruction _ _ | .chooseCostBoundedAuraAndTokens _ _ | .ownedAuraForHit _ => []
+  | .repeatAuraDestruction _ _ | .chooseCostBoundedAuraAndTokens _ _ | .ownedAuraForHit _
+  | .replaceFromHand _ _ => []
 
 /-- The source can change its visibility only while it is the same graveyard object (CR 8.3.41). -/
 def wateryGraveObject (s : GameState) (owner : PlayerId) (source : ObjId) : List ObjId :=
@@ -8060,6 +8062,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let done := Effect.prim (.destroyItemsForDamage pref chosen true)
       let options := remaining.map fun id => Effect.prim (.destroyItemsForDamage pref (chosen ++ [id]))
       (s, [], [.chooseModal ctrl src false env (done :: options)])
+  | .destroyCards player (.replaceFromHand target filter) =>
+    let replace := (evalObjRef src target).toList.map fun id =>
+      let cost := ((s.characteristics id).bind (·.cost)).map (·.resources) |>.getD 0
+      let reward := Effect.prim (.putHandPermanent player filter none (some (.const (Int.ofNat cost))))
+      Frame.run ctrl src false env [.destroyThen (.declared id) reward]
+    (s, [], replace)
   | .destroyCards player (.repeatAuraDestruction limit repeatCost) =>
     let maximum := clampNonNeg (evalNumExpr s ctrl env limit (some src))
     let aura : CardFilter := { subtypes := [.aura], maxCost := some maximum }
@@ -10813,7 +10821,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases selection with
     | frozenArsenalOrPermanent | weakenEquipment _ _ _ | eachHeroChooses _ | eachHeroDestroys _ _
     | chooseHeroes _ _ _ | collectPermanents _ _ _ _ _ _ | repeatAuraDestruction _ _
-    | chooseCostBoundedAuraAndTokens _ _ | ownedAuraForHit _ =>
+    | chooseCostBoundedAuraAndTokens _ _ | ownedAuraForHit _ | replaceFromHand _ _ =>
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | destroyAuraOfHeroClass class_ selected =>
       cases selected with
@@ -12409,7 +12417,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases selection with
     | frozenArsenalOrPermanent | weakenEquipment _ _ _ | eachHeroChooses _ | eachHeroDestroys _ _
     | chooseHeroes _ _ _ | collectPermanents _ _ _ _ _ _ | repeatAuraDestruction _ _
-    | chooseCostBoundedAuraAndTokens _ _ | ownedAuraForHit _ =>
+    | chooseCostBoundedAuraAndTokens _ _ | ownedAuraForHit _ | replaceFromHand _ _ =>
       exact ⟨rfl, rfl, id⟩
     | destroyAuraOfHeroClass class_ selected =>
       cases selected with

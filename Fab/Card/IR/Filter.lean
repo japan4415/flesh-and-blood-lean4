@@ -720,6 +720,8 @@ inductive Condition where
   | crowdResponseThisTurn (response : CrowdResponse)
   /-- An opposing hero is the current turn player. -/
   | opposingTurn
+  /-- It is the controller's own action phase. -/
+  | controllerActionPhase
   /-- A weapon controlled by controller has hit this turn (Braveforge Bracers). -/
   | weaponHitThisTurn
   /-- A weapon of this subtype has hit at any point during this turn. -/
