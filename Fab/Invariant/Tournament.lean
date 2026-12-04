@@ -1187,6 +1187,7 @@ private theorem selectedCounterCost_ttr {s s' : GameState} {p : PlayerId}
     (h : paySelectedPlayCounters s p layerId fromArsenal modeIdx selected rest filter kind count = some (s', events)) :
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
   unfold paySelectedPlayCounters at h
+  dsimp only at h
   split at h
   · cases h
   · cases h
