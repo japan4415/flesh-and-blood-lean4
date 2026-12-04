@@ -553,12 +553,15 @@ private theorem returnLinkedBanished_fields (s : GameState) (effect : Continuous
     returned.turn = s.turn ∧ returned.tournament = s.tournament ∧ returned.result = s.result := by
   unfold returnLinkedBanished
   split
-  · split
-    · dsimp only
+  · rename_i id _
+    split
+    · rename_i owner _
+      dsimp only
       split
       · rename_i moved newId hm
         have hmove := moveObj_turn_tournament_result hm
-        have hqueue := queueRuleEventTriggers_fields moved _ (before := some s)
+        have hqueue := queueRuleEventTriggers_fields moved
+          (ruleMoveEvents s id newId (.player owner .banished) (.player owner .permanent)) (before := some s)
         exact ⟨hqueue.1.trans hmove.1, hqueue.2.1.trans hmove.2.1, hqueue.2.2.trans hmove.2.2⟩
       · exact ⟨rfl, rfl, rfl⟩
     · exact ⟨rfl, rfl, rfl⟩
