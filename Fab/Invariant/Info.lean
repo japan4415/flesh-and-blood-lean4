@@ -1527,7 +1527,7 @@ private theorem HiddenEquiv.constructMaterialGroups_eq {p : PlayerId} {s1 s2 : G
   have hobj : s1.obj? = s2.obj? := funext fun id => by simp only [GameState.obj?, h.objects]
   have hface : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
   simp only [constructMaterialGroups, transformationChoices, permanentDestructionChoices,
-    h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+    h.arenaContents_eq, hobj, hface, h.characteristics_eq, h.combat]
 
 private theorem HiddenEquiv.cardPlayCanTargetObjects_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (card : CardDef) :
@@ -1593,7 +1593,7 @@ private theorem HiddenEquiv.attackRecipientChoices_eq {p : PlayerId} {s1 s2 : Ga
     attackRecipientChoices s1 player source = attackRecipientChoices s2 player source := by
   have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
   have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
-  simp only [attackRecipientChoices, h.availableAttackRecipients_eq, hfaces, hchars]
+  simp only [attackRecipientChoices, h.availableAttackRecipients_eq, hfaces, hchars, h.activeEffects]
 
 private theorem HiddenEquiv.hasPermittedAttackRecipient_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (player : PlayerId) (source : ObjId) :
@@ -1683,7 +1683,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   have hmixed (card : CardDef) : hasMixedPlayCost s1 p id card = hasMixedPlayCost s2 p id card := by
     have hface : s1.objectFace? = s2.objectFace? := funext fun item => (h.cardDef_face item).2
     simp only [hasMixedPlayCost, permanentDestructionChoices, hasMatchingCardInHand,
-      h.arenaContents_eq, hh, hface, GameState.obj?, h.objects, h.characteristics_eq]
+      h.arenaContents_eq, hh, hface, GameState.obj?, h.objects, h.characteristics_eq, h.combat]
   have hpower : s1.prohibitsAttackActionPower p = s2.prohibitsAttackActionPower p := by
     funext base
     simp only [GameState.prohibitsAttackActionPower, h.phase, h.active, h.activeEffects]
@@ -1815,7 +1815,7 @@ private theorem HiddenEquiv.controlledPermanentCount_eq {p : PlayerId} {s1 s2 : 
   have hobj (id : ObjId) : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
   simp only [controlledPermanentCount, h.playerCount, hzone, hobj, h.characteristics_eq]
 
-set_option maxHeartbeats 2400000 in
+set_option maxHeartbeats 4800000 in
 private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : availableActivations s1 p = availableActivations s2 p := by
   have hz := h.arenaZones_eq
@@ -2122,7 +2122,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have hreserved (cost : AssetCost) (filter : CardFilter) :
         canPitchForActivationHandCost s1 p cost filter = canPitchForActivationHandCost s2 p cost filter := by
       simp only [canPitchForActivationHandCost, hh, hmatched, hcanPitch]
-    simp only [hmixed, hh, hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hdiscount, hturn, hbottomArsenal, hsurcharge,
+    simp only [hmixed, hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hdiscount, hturn, hbottomArsenal, hsurcharge,
       h.controlledChainLinkCount_eq, controlledPermanentsMatching, h.destructionCandidates_eq, h.characteristics_eq,
       hdestruction, hgraveTarget, hreserved, hmatched, h.prohibitsAttacksAtPower_eq p,
       h.prohibitsActionCategory_eq p, h.hasPermittedAttackRecipient_eq, h.attackRecipientChoices_eq,
