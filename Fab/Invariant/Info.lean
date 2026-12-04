@@ -979,6 +979,7 @@ private theorem HiddenEquiv.matchesAttackOnChainOrQueue_eq {p : PlayerId} {s1 s2
   have hisAttack : isAttackLayer s1 id = isAttackLayer s2 id := by
     simp only [isAttackLayer, hobjects, (h.cardDef_face id).1]
   simp only [matchesAttackOnChainOrQueue, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl,
+    GameState.attackScopedSupertypes, GameState.chainAttackSupertypes, h.activeEffects,
     h.combat, hisAttack, hobjects, hfaces, h.characteristics_eq,
     h.attackObjectKeywordDenials_eq]
 

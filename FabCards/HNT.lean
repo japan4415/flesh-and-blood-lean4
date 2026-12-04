@@ -1257,6 +1257,16 @@ def HNT_168 : CardDef :=
       .triggered (.onControlledWeaponHitMatching { subtypes := [.dagger] }) false none none { body } ]
     with status := .full }
 
+/-- Dragonscaler Flight Path grants a Draconic attack Go Again and another use of its weapon or ally. -/
+def HNT_143 : CardDef :=
+  { WTR.draftCard HNT_143_meta [
+    .activated .instant false { resources := 3 } [{ cost := .destroySelf }] none false {
+      targets := [{ kind := .attackOnChainOrQueue, filter := { supertypes := [.talent .draconic] } }]
+      activationDiscountPerChainLink := some (.talent .draconic, 1)
+      body := .seqL [
+        .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink,
+        .grant (.obj (.slot 0)) .additionalWeaponAttack .thisTurn ] } ] with status := .full }
+
 /-- Vow of Vengeance marks a living Arakni hero after sacrificing the equipment. -/
 def HNT_144 : CardDef :=
   { WTR.draftCard HNT_144_meta [
@@ -1346,7 +1356,7 @@ def HNT_254_R : CardDef :=
 def overrides : List CardDef := [
   HNT_030_R, HNT_031_R,
   HNT_056,
-  HNT_000_B, HNT_144, HNT_145, HNT_146, HNT_147, HNT_148,
+  HNT_000_B, HNT_143, HNT_144, HNT_145, HNT_146, HNT_147, HNT_148,
   HNT_098, HNT_099, HNT_115, HNT_168,
   HNT_261,
   HNT_051_R,

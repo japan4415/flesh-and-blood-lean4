@@ -11791,6 +11791,12 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           if (s.locate src).any (fun | .player _ .arsenal => true | _ => false) then .playTrackedCard src else .obj src
         | .obj .currentAttack, .allowWeaponAttack =>
           (((s.combat.bind CombatChain.activeLink?).bind (·.attackSource)).map EffectTarget.obj).getD (.objects [])
+        | .paidAttack id, .allowWeaponAttack =>
+          match (s.obj? id).map Object.kind with
+          | some (.attackProxy source _) =>
+            if (s.characteristics source).any (fun live => live.types.contains .weapon || live.subtypes.contains .ally)
+            then .obj source else .objects []
+          | _ => .objects []
         | .paidAttack id, .allowSecondWeaponAttack =>
           match (s.obj? id).map Object.kind with
           | some (ObjectKind.attackProxy weapon _) => .obj weapon

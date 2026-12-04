@@ -678,6 +678,7 @@ import FabTest.CourageousCrossing
 import FabTest.ShatterSorcery
 import FabTest.RansackAndRaze
 import FabTest.FaiStartingPhoenix
+import FabTest.DragonscalerFlightPath
 
 /-!
 # FabTest

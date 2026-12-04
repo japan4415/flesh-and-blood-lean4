@@ -67,6 +67,8 @@ structure ActivationPayment where
   tracksTurnUsage : Bool
   /-- Grant timestamp and original ability index for an additional bow activation. -/
   extraBowUse : Option (Nat × Nat) := none
+  /-- This declaration spends one grant for an additional attack with the source. -/
+  spendsAdditionalAttack : Bool := false
   /-- Counters removed from the source as an additional cost. -/
   removeCounters : Option (CounterKind × Nat) := none
   /-- The payer, declared object, filter, counters, and whether the object must be attacking. -/
