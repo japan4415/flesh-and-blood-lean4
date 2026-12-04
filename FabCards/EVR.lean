@@ -799,6 +799,18 @@ def EVR_158_B : CardDef :=
     extraCosts := [{ cost := .destroyAnyPermanents [equipment, item], optional := true }]
     body := .prim (.createTokenAmount .controller EVR_195.id .permanentsDestroyedForPlay) }) with status := .full }
 
+/-- Knick Knack searches once plus one time for each complete group of destroyed treasure. -/
+def EVR_159_R : CardDef :=
+  let groups : List (CardFilter × Nat) :=
+    [({ nameIn := ["Copper"] }, 4), ({ nameIn := ["Silver"] }, 2), (.gold, 1)]
+  let treasure := groups.map fun (filter, _) => ({ filter } : PermanentCostFilter)
+  let deckFilter : CardFilter := { anyNameContains := ["Amulet", "Potion", "Talisman"] }
+  let searches := NumExpr.destroyedPermanentGroupsForPlay groups 1
+  { WTR.draftCard EVR_159_R_meta [] (some {
+    extraCosts := [{ cost := .destroyAnyPermanents treasure, optional := true }]
+    body := .prim (.searchDeck .controller deckFilter (some 1) .arena false none (repetitions := some searches)) })
+    with status := .full }
+
 /-- Crown of Reflection can replace a destroyed Illusionist Aura with a cheaper one from hand. -/
 def EVR_137 : CardDef :=
   let aura : CardFilter := { subtypes := [.aura], supertypes := [.class_ .illusionist] }
@@ -1079,7 +1091,7 @@ def EVR_105_R : CardDef :=
 
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
-  [EVR_105_R, EVR_124_B, EVR_137, EVR_158_B, EVR_179_Y,
+  [EVR_105_R, EVR_124_B, EVR_137, EVR_158_B, EVR_159_R, EVR_179_Y,
   EVR_023_B, EVR_085, EVR_086,
   EVR_167_R, EVR_168_Y, EVR_169_B,
   EVR_142_B, EVR_143_B,

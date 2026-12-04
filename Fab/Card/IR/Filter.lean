@@ -187,6 +187,8 @@ structure CardFilter where
   runechantObject : Bool := false
   /-- Match a case-insensitive phrase of whole words in a printed or alternate card name (CR 2.7.5). -/
   nameContains : Option String := none
+  /-- When provided, at least one of these whole-word name phrases must match. -/
+  anyNameContains : List String := []
   /-- Minimum printed or effective resource cost (inclusive). -/
   minCost : Option Nat := none
   /-- Maximum printed or effective resource cost (inclusive). -/
@@ -462,6 +464,8 @@ inductive NumExpr where
   | scrapCountTimes (factor : Nat)
   /-- The number of permanents actually destroyed to pay for this play. -/
   | permanentsDestroyedForPlay
+  /-- Add one for each completed group of matching permanents destroyed during play payment. -/
+  | destroyedPermanentGroupsForPlay (groups : List (CardFilter × Nat)) (base : Nat)
   /-- Cards matching the filter that were charged to pay for this play. -/
   | chargedForPlayCount (filter : CardFilter)
   /-- Number of non-attack action cards the indicated player paid to play this turn. -/
