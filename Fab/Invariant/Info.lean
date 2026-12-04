@@ -1272,7 +1272,7 @@ private theorem HiddenEquiv.linkAllowsDefender_eq {p : PlayerId} {s1 s2 : GameSt
   have hobject : s1.obj? id = s2.obj? id := by simp only [GameState.obj?, h.objects]
   simp only [linkAllowsDefender, linkBasePower, matchesPublicCombatCard, hobject, (h.cardDef_face id).2,
     GameState.publicObjectsShareCardName, h.faceUpBanished, h.activeAttackPrintedAbilities_eq,
-    h.combat, hchars, hnames, h.countMatchingEquippedCards_eq] <;> rfl
+    h.combat, hchars, hnames, h.countMatchingEquippedCards_eq, h.destroyedCardsByPlayerThisTurn] <;> rfl
 
 private theorem HiddenEquiv.activeAttackForbidsHandDefense_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) :
