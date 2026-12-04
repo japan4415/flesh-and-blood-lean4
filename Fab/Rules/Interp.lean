@@ -2622,21 +2622,28 @@ def destroyFlickedDagger (s : GameState) (dagger : ObjId) (outcome : DaggerFlick
     GameState × List Event :=
   if outcome == .keep then (s, []) else destroyManyObjs s [dagger]
 
-/-- Draw only when the flick dealt damage and the printed effect rewards the hit. -/
-def drawForFlick (s : GameState) (controller : PlayerId) (amount : Nat) (outcome : DaggerFlickOutcome) :
-    GameState × List Event :=
-  if outcome == .drawAndDestroy && amount > 0 && s.result.isNone then drawOne s controller else (s, [])
+/-- Draw and destroy through ordinary effect frames so the draw can be replaced. -/
+def flickDrawRewardFrames (s : GameState) (outcome : Option DaggerFlickOutcome)
+    (events : List Event) : List Frame :=
+  if outcome != some .drawAndDestroy || s.result.isSome then [] else
+  events.filterMap fun
+    | .flickedDaggerHit controller _ dagger =>
+      some (.run controller dagger false [] [
+        .prim (.draw .controller (.const 1)), .prim (.destroy (.declared dagger)) ])
+    | _ => none
 
 /-- Finish a flick after prevention has established the actual damage. -/
 def finishFlickDamage (s : GameState) (controller victim : PlayerId) (dagger : ObjId)
     (amount : Nat) (outcome : DaggerFlickOutcome) : GameState × List Event :=
   let recorded := recordFlickHit s controller victim dagger amount
-  let drawn := drawForFlick recorded controller amount outcome
-  let destroyed := destroyFlickedDagger drawn.1 dagger outcome
   let hits := if amount = 0 then [] else
     let attack := (recorded.combat.bind CombatChain.activeLink?).bind (·.attack)
     .flickedDaggerHit controller victim dagger :: attack.toList.map (.heroHitOnLink controller victim)
-  (destroyed.1, hits ++ drawn.2 ++ destroyed.2)
+  if outcome == .drawAndDestroy && amount > 0 && recorded.result.isNone then
+    (recorded, hits)
+  else
+    let destroyed := destroyFlickedDagger recorded dagger outcome
+    (destroyed.1, hits ++ destroyed.2)
 
 /-- Commit actual damage, including the hit and destruction effects of a flicked dagger. -/
 def settleDamage (s : GameState) (target : PlayerId) (kind : DamageKind) (result : ReplacementState) :
@@ -2666,26 +2673,6 @@ private theorem destroyFlickedDagger_ttr (s : GameState) (dagger : ObjId) (outco
   · exact ⟨rfl, rfl, rfl⟩
   · exact destroyManyObjs_ttr [dagger] s
 
-private theorem drawForFlick_inv {s : GameState} (controller : PlayerId) (amount : Nat)
-    (outcome : DaggerFlickOutcome) (hwf : s.WF) (hok : s.OwnerOk) :
-    let next := (drawForFlick s controller amount outcome).1
-    next.WF ∧ next.OwnerOk ∧ next.physIds.Perm s.physIds ∧ next.config = s.config ∧
-      next.playRollback = s.playRollback := by
-  unfold drawForFlick
-  split
-  · have fields := drawOne_meta s controller
-    exact ⟨drawOne_wf hwf, drawOne_ownerOk hwf hok, drawOne_physIds hwf, fields.1, fields.2⟩
-  · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-
-private theorem drawForFlick_ttr (s : GameState) (controller : PlayerId) (amount : Nat)
-    (outcome : DaggerFlickOutcome) :
-    let next := (drawForFlick s controller amount outcome).1
-    next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
-  unfold drawForFlick
-  split
-  · exact drawOne_turn_tournament_result s controller
-  · exact ⟨rfl, rfl, rfl⟩
-
 /-- Settling damage and the dagger's follow-up preserves structural invariants. -/
 theorem settleDamage_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (p : PlayerId)
     (kind : DamageKind) (damage : ReplacementState) :
@@ -2710,11 +2697,14 @@ theorem settleDamage_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (p : Pla
       simp only [settleDamage, mode, origin]
       let amount := remainingDamage damage.event
       let recorded := recordFlickHit settled controller p dagger amount
-      let drawn := (drawForFlick recorded controller amount outcome).1
-      obtain ⟨dw, do', dp, dc, dr⟩ := drawForFlick_inv controller amount outcome
-        (s := recorded) (GameState.WF.congr hw rfl rfl rfl rfl) (GameState.OwnerOk.congr ho rfl rfl)
-      obtain ⟨fw, fo, fp, fc, fr⟩ := destroyFlickedDagger_inv (s := drawn) dagger outcome dw do'
-      exact ⟨fw, fo, fp.trans (dp.trans hp), fc.trans (dc.trans hc), fr.trans (dr.trans hr)⟩
+      have rwf : recorded.WF := GameState.WF.congr hw rfl rfl rfl rfl
+      have rowner : recorded.OwnerOk := GameState.OwnerOk.congr ho rfl rfl
+      unfold finishFlickDamage
+      dsimp only
+      split
+      · exact ⟨rwf, rowner, hp, hc, hr⟩
+      · obtain ⟨fw, fo, fp, fc, fr⟩ := destroyFlickedDagger_inv (s := recorded) dagger outcome rwf rowner
+        exact ⟨fw, fo, fp.trans hp, fc.trans hc, fr.trans hr⟩
 
 /-- Damage and its attached flick effect preserve turn and tournament state. -/
 theorem settleDamage_ttr (s : GameState) (p : PlayerId) (kind : DamageKind) (damage : ReplacementState) :
@@ -2737,10 +2727,12 @@ theorem settleDamage_ttr (s : GameState) (p : PlayerId) (kind : DamageKind) (dam
       simp only [settleDamage, mode, origin]
       let amount := remainingDamage damage.event
       let recorded := recordFlickHit settled controller p dagger amount
-      let drawn := (drawForFlick recorded controller amount outcome).1
-      obtain ⟨dt, dn, dr⟩ := drawForFlick_ttr recorded controller amount outcome
-      obtain ⟨ft, fn, fr⟩ := destroyFlickedDagger_ttr drawn dagger outcome
-      exact ⟨ft.trans (dt.trans ht), fn.trans (dn.trans htn), fun empty => hr (dr.symm.trans (fr.symm.trans empty))⟩
+      unfold finishFlickDamage
+      dsimp only
+      split
+      · exact ⟨ht, htn, hr⟩
+      · obtain ⟨ft, fn, fr⟩ := destroyFlickedDagger_ttr recorded dagger outcome
+        exact ⟨ft.trans ht, fn.trans htn, fun empty => hr (fr.symm.trans empty)⟩
 
 /-- Printed prevention from public permanents controlled by the affected player. -/
 def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind := .physical)
@@ -4659,7 +4651,7 @@ def flickDagger (s : GameState) (controller : PlayerId) (dagger : Option ObjId) 
         | some frame => (s, [], [frame])
         | none =>
           let dealt := applyDamageWithPrevention s victim .physical 1 origin (daggerFlick := some outcome)
-          (dealt.1, dealt.2, [])
+          (dealt.1, dealt.2, flickDrawRewardFrames dealt.1 (some outcome) dealt.2)
 
 private theorem flickDagger_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (controller : PlayerId) (dagger : Option ObjId) (target : Option PlayerId) (offLink : Bool)
@@ -4873,6 +4865,8 @@ inductive ActionPhaseDrawReplacement where
   | destroyAndReduce (amount : Nat)
   /-- Banish the cards and allow the recipient to play them for this turn. -/
   | banishAndAllowPlay
+  /-- Instead of drawing, the recipient creates the same number of these tokens. -/
+  | createTokens (token : CardId)
 
 /-- Find functional sources that can replace this particular draw. -/
 def actionPhaseDrawReplacements (s : GameState) (request : DrawReplacementRequest) :
@@ -4889,6 +4883,7 @@ def actionPhaseDrawReplacements (s : GameState) (request : DrawReplacementReques
           some (source, .destroyAndReduce amount)
         else none
       | .static_ none .self_ .banishInsteadOfActionPhaseDraw => some (source, .banishAndAllowPlay)
+      | .static_ none .self_ (.createTokensInsteadOfActionPhaseDraw token) => some (source, .createTokens token)
       | _ => none
 
 /-- Apply one replacement or perform the resulting draw as a single event. -/
@@ -4901,6 +4896,9 @@ def finishDrawEffect (s : GameState) (controller : PlayerId) (source : ObjId)
   | some (_, .banishAndAllowPlay) =>
     let banish := Effect.prim (.banishTopWithPlayPermission .any .thisTurn (.topCount request.count))
     (s, [], [.run request.recipient source false [] [banish]])
+  | some (replacer, .createTokens token) =>
+    let create := Effect.prim (.createToken .controller token request.count)
+    (s, [], [.run request.recipient replacer false [] [create]])
   | some (replacer, .destroyAndReduce amount) =>
     let (destroyed, events) := destroyManyObjs s [replacer]
     let updated := { request with count := request.count - amount, applied := replacer :: request.applied, chosen := none }
@@ -4925,6 +4923,7 @@ private theorem finishDrawEffect_inv (controller : PlayerId) (source : ObjId) (r
   dsimp only
   split
   · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   · exact destroyManyObjs_inv _ hwf hok
   · split
     · exact drawEffectCards_inv request.recipient request.count hwf hok
@@ -4938,6 +4937,7 @@ private theorem finishDrawEffect_ttr (s : GameState) (controller : PlayerId) (so
   unfold finishDrawEffect
   dsimp only
   split
+  · exact ⟨rfl, rfl, rfl⟩
   · exact ⟨rfl, rfl, rfl⟩
   · exact destroyManyObjs_ttr _ s
   · split
