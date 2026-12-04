@@ -5676,10 +5676,10 @@ private theorem finishDrawEffect_inv (controller : PlayerId) (source : ObjId) (r
   unfold finishDrawEffect
   dsimp only
   split
-  · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
-      List.Perm.refl _, rfl, rfl⟩
   · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   · split
+    · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+        List.Perm.refl _, rfl, rfl⟩
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · exact destroyManyObjs_inv _ hwf hok
@@ -5697,6 +5697,7 @@ private theorem finishDrawEffect_ttr (s : GameState) (controller : PlayerId) (so
   split
   · exact ⟨rfl, rfl, rfl⟩
   · split
+    · exact ⟨rfl, rfl, rfl⟩
     · exact ⟨rfl, rfl, rfl⟩
     · exact ⟨rfl, rfl, rfl⟩
     · exact destroyManyObjs_ttr _ s
