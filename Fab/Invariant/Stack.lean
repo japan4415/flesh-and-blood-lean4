@@ -32,26 +32,26 @@ theorem priority_pass_rotates {s : GameState} {p : PlayerId} {passCount : Nat} {
   rw [hp]
   simp [hlt]
 
-/-- **I16** (all-pass resolves stack): when all players pass consecutively and the stack is
-non-empty, `resolveStack` is scheduled to resolve the top layer (CR 1.11, 5.3). -/
+/-- **I16** (all-pass resolves stack): when all players pass consecutively and a layer can
+resolve, `resolveStack` is scheduled to resolve the top eligible layer (CR 1.11, 5.3). -/
 theorem priority_all_passed_resolves_stack {s : GameState} {p : PlayerId} {passCount : Nat}
     {rest : List Frame} {topId : ObjId} {below : List ObjId}
     (hp : s.pending = .priority p passCount :: rest)
     (hge : ¬ (passCount + 1 < s.turnOrder.length))
-    (hstack : s.zone .stack = topId :: below) :
+    (hstack : resolvableStack s = topId :: below) :
     applyFrame s ⟨.player p, .pass⟩ =
       some ({ s with pending := .resolveStack :: rest }, []) := by
   unfold applyFrame
   rw [hp]
   simp [hge, hstack]
 
-/-- **I16** (all-pass ends Action Phase): when all players pass consecutively and the stack is
-empty, priority pops and control advances to `rest` (End Phase) (CR 4.3.3). -/
+/-- **I16** (all-pass ends Action Phase): when all players pass consecutively and no stack layer
+can resolve, priority pops and control advances to `rest` (End Phase) (CR 4.3.3). -/
 theorem priority_all_passed_ends_action_phase {s : GameState} {p : PlayerId} {passCount : Nat}
     {rest : List Frame}
     (hp : s.pending = .priority p passCount :: rest)
     (hge : ¬ (passCount + 1 < s.turnOrder.length))
-    (hemp : s.zone .stack = []) :
+    (hemp : resolvableStack s = []) :
     applyFrame s ⟨.player p, .pass⟩ =
       some ({ s with pending := rest }, []) := by
   unfold applyFrame
@@ -297,11 +297,11 @@ theorem playPayCost_retains_priority {s : GameState} {p : PlayerId} {layerId : O
       exact hacc.2
 
 /-- **I9** (Stack LIFO resolution): `resolveStack` resolves a non-attack head layer `topId` of
-`s.zone .stack` before any layer beneath it (CR 5.3). -/
+the resolvable stack before any eligible layer beneath it (CR 5.3). -/
 theorem resolveStack_lifo {s : GameState} {topId : ObjId} {below : List ObjId}
     {rest : List Frame}
     (hp : s.pending = .resolveStack :: rest)
-    (hstack : s.zone .stack = topId :: below)
+    (hstack : resolvableStack s = topId :: below)
     (hna : isAttackLayer s topId = false) :
     let info := s.layerMeta.getD topId.n { controller := s.active.getD ⟨0⟩ }
     let (controller, source) := info.triggerDamageOrigin.getD
@@ -328,7 +328,7 @@ private theorem afterPermanentEntry_pending (s : GameState) (triggers : List Pen
         .flushTriggers :: afterLayerResolution (afterPermanentEntry s triggers rest) :: rest := by
   let queued := triggers.zipIdx.map fun (trigger, index) => { trigger with id := s.nextTimestamp + index }
   by_cases hempty : (s.pendingTriggers ++ queued).isEmpty = true <;>
-    simp [afterPermanentEntry, afterLayerResolution, resolvesWithoutPriority, queued, hempty]
+    simp [afterPermanentEntry, afterLayerResolution, resolvesWithoutPriority, generatedAttackReady, GameState.zone, queued, hempty]
 
 private theorem resolvedLayerContinuation_pending (s finished : GameState)
     (info : LayerInfo) (rest : List Frame)
