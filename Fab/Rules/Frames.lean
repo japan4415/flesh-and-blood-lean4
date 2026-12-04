@@ -4462,6 +4462,7 @@ def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigge
       (damageRecipient := some link.defender) fun trigger cond =>
         let matchesEvent := match trigger with
           | .onHit => link.hit
+          | .onHitAlly => link.hit && link.attackRecipient.any (fun | .ally _ => true | _ => false)
           | .onHitHero | .onHitHeroCheckPower => link.hit && link.targetsHero
           | .onHitHeroAtPower minimum => link.hit && link.targetsHero && minimum ≤ linkAttackPower s link
           | .onHitAboveBasePower heroOnly =>
@@ -4486,6 +4487,11 @@ def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigge
         let restriction := Effect.grant (.player (.seated link.defender))
           (.prohibitAttacksBasePowerLE link.damageDealt) .untilEndOfNextTurn
         { trigger with effect := restriction }
+      | .prim (.attackHitReward .destroyHitAlly) =>
+        let effect := match link.attackRecipient with
+          | some (.ally id) => .prim (.destroy (.declared id))
+          | _ => .nop
+        { trigger with effect }
       | .prim (.attackHitReward (.damageAllAllies _)) =>
         { trigger with effect := .prim (.attackHitReward (.damageAllAllies (some (link.defender, link.damageDealt)))) }
       | .prim (.attackHitReward .banishTopDeck) =>

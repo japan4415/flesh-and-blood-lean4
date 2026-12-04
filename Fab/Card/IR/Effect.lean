@@ -181,6 +181,8 @@ inductive Trigger where
   | onHit
   /-- When this hits a hero specifically (CR 7.5). -/
   | onHitHero
+  /-- The attack dealt damage to an Ally. -/
+  | onHitAlly
   /-- While above base power, this has a hit trigger, optionally limited to heroes (CR 7.5). -/
   | onHitAboveBasePower (heroOnly : Bool)
   /-- This hits a hero with at least the specified live power. -/
@@ -1189,6 +1191,8 @@ inductive AttackHitReward where
   | damageAnotherAlly (hit : Option (PlayerId × Option ObjId × Nat) := none)
   /-- Deal the actual hit damage simultaneously to all Allies controlled by the hit hero. -/
   | damageAllAllies (hit : Option (PlayerId × Nat) := none)
+  /-- Destroy the Ally hit by this attack (bound when the triggered layer is created). -/
+  | destroyHitAlly
   /-- Destroy equipment with a -1 defense counter controlled by this hero. -/
   | destroyEquipmentWithDefenseCounter (player : PlayerRef) (all : Bool := false)
   /-- Optionally destroy the source together with one equipment defending on the combat chain. -/
