@@ -5714,6 +5714,22 @@ def preparePermanentControl (s : GameState) (ctrl : PlayerId) (src : ObjId)
       .proceed []
     else if (s.zone .stack).contains id then .changeStack giving ctrl id
     else .change giving ctrl id false [] []
+  | .takeAuraTokenUntilEnd previous chosen =>
+    let giving := evalPlayerRef s ctrl previous
+    let candidates := transferCandidates s giving ctrl { types := [.token], subtypes := [.aura] }
+    match chosen, candidates with
+    | some id, _ => select giving ctrl candidates id [] []
+    | none, [] => .proceed []
+    | none, [id] => .change giving ctrl id false [] []
+    | none, _ =>
+      let choice : DeckSearchChoice := {
+        destination := .player giving .permanent, reveal := false, mayFail := false,
+        shuffleAfter := false, searchesDeck := false, exactSelectionCount := some 1,
+        borrowAuraFrom := some (src, giving) }
+      .proceed [.chooseShuffleCards ctrl 1 candidates [] false (some choice)]
+  | .returnBorrowedPermanent owner borrower target =>
+    if (transferCandidates s borrower owner .any).contains target then .change borrower owner target false [] []
+    else .proceed []
   | .returnControlledToHand filter =>
     let options := (permanentDestructionChoices s ctrl filter).eraseDups.map fun id =>
       Effect.prim (.moveCard (.declared id) .hand .top false)
@@ -7263,7 +7279,20 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         let history := if stealing && (transferablePermanents s giving gold).contains id then
             insertUnique receiving transferred.stoleGoldThisTurn
           else transferred.stoleGoldThisTurn
-        ({ transferred with stoleGoldThisTurn := history }, [.changedControl current giving receiving], success)
+        let scheduled := match instruction with
+          | .takeAuraTokenUntilEnd _ _ =>
+            registerDelayedEffect transferred ctrl src .finishTurnControl
+              (.prim (.permanentControl (.returnBorrowedPermanent giving receiving current)))
+          | .returnBorrowedPermanent _ _ _ => transferred
+          | _ => { transferred with delayedTriggers := transferred.delayedTriggers.filter fun trigger =>
+              match trigger.watch, trigger.effect with
+              | .finishTurnControl, .prim (.permanentControl (.returnBorrowedPermanent _ _ target)) =>
+                target != current
+              | _, _ => true }
+        ({ transferred with
+          stoleGoldThisTurn := history
+          delayedTriggers := scheduled.delayedTriggers
+          nextTimestamp := scheduled.nextTimestamp }, [.changedControl current giving receiving], success)
   | .destroy oref =>
     match evalObjRef src oref with
     | none => (s, [], [])

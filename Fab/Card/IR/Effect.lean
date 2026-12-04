@@ -1458,6 +1458,10 @@ deriving DecidableEq, Repr
 inductive PermanentControl where
   /-- Gain control of an exact low-cost item in the arena or on the stack. -/
   | gainLowCostItem (previous : PlayerRef) (target : ObjId)
+  /-- Take an Aura token controlled by the specified hero until the turn finishes. -/
+  | takeAuraTokenUntilEnd (previous : PlayerRef) (chosen : Option ObjId := none)
+  /-- Restore the previous controller of this borrowed permanent. -/
+  | returnBorrowedPermanent (owner borrower : PlayerId) (target : ObjId)
   /-- The effect controller chooses a matching permanent. -/
   | transfer (previous next : PlayerRef) (filter : CardFilter)
       (drawIfUnchanged : Bool) (chosen : Option ObjId)

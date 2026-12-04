@@ -3597,6 +3597,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.permanentControl (.transfer previous next filter draw chosen)) =>
     let bind (player : PlayerRef) := if player == .defendingHero then PlayerRef.seated p else player
     .prim (.transferPermanent (bind previous) (bind next) filter draw chosen)
+  | .prim (.permanentControl (.takeAuraTokenUntilEnd .defendingHero chosen)) =>
+    .prim (.permanentControl (.takeAuraTokenUntilEnd (.seated p) chosen))
   | .prim (.permanentControl (.stealGold .defendingHero fallback chosen damage)) =>
     .prim (.permanentControl (.stealGold (.seated p) fallback chosen damage))
   | .prim (.permanentControl (.demandGold .defendingHero damage remaining chosen)) =>
@@ -7550,6 +7552,9 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     if !moved then [] else
       instruction.tokenOnSelection.toList.map fun (creator, source, recipient, card) =>
         Frame.run creator source false [] [.prim (.createToken (.seated recipient) card 1)]
+  let borrowAura := (search.bind (·.borrowAuraFrom)).toList.flatMap fun (source, previous) =>
+    selected.head?.toList.map fun id =>
+      Frame.run p source false [] [.prim (.permanentControl (.takeAuraTokenUntilEnd (.seated previous) (some id)))]
   let daggerFlicks := (search.bind (·.flickDaggerOrder)).toList.map fun (source, target) =>
     Frame.run p source false [] (orderedDaggerFlickEffects target selected.reverse)
   let revealHand := (search.bind (·.revealHandChoice)).toList.map fun choice =>
@@ -7830,7 +7835,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     chargedThisTurn := List.replicate charged.length p ++ entered.chargedThisTurn
     pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ inspectedOrder ++ bottomSelection ++ draw ++ arsenalReward ++ token ++ soulReward ++
       afterBanish ++ randomArsenal ++ decomposition ++ pairDamage ++ recoveryReward ++ crankEntry ++
-      view ++ searchNames ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ daggerFlicks ++ sourceShield ++ pitch ++
+      view ++ searchNames ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ daggerFlicks ++ borrowAura ++ sourceShield ++ pitch ++
       graveyardPitch ++ graveyardPower ++ delayedArsenal ++ nextHeldChoice ++ rest
     activeEffects := defenseEffects ++ permissions ++ bonuses ++ banishedAttackEffects ++ inspectedDefense
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length + inspectedDefense.length }
@@ -9926,7 +9931,10 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     let draws := endPhaseDrawFrames s2 tp
     some ({ s2 with pending := draws ++ [.endTurnFinish] ++ rest }, [])
   | .endTurnFinish :: rest =>
-    some ({ s.finishTurnEffects with pending := rest }, [])
+    let (returns, remaining) := s.delayedTriggers.partition (·.watch == .finishTurnControl)
+    let frames := returns.reverse.map fun trigger =>
+      Frame.run trigger.controller trigger.source false [] [trigger.effect]
+    some ({ s.finishTurnEffects with delayedTriggers := remaining, pending := frames ++ rest }, [])
   | .flushTriggers :: rest =>
     let triggers := s.pendingTriggers.filter fun t => !(t.targetChoices s).isEmpty
     if triggers.isEmpty then

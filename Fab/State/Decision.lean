@@ -489,6 +489,8 @@ structure DeckSearchChoice where
   revealHandChoice : Option HandRevealSelection := none
   /-- Damage source instruction and recipient for the chosen Dagger order. -/
   flickDaggerOrder : Option (ObjId × PlayerId) := none
+  /-- Source and current controller of the Aura token to borrow. -/
+  borrowAuraFrom : Option (ObjId × PlayerId) := none
   /-- Recipient of a selection's draw when it differs from the chooser. -/
   drawRecipient : Option PlayerId := none
   /-- Source and conditional rewards for a chosen hand card actually moved into soul. -/
@@ -566,7 +568,7 @@ def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
   choice.cycleArsenal.isSome || choice.declareHeave || choice.revealHandChoice.isSome || choice.sourceShield.isSome || choice.flickDaggerOrder.isSome ||
   choice.inspectSelected || choice.banishNameChoice.isSome || choice.discardSelection.isSome || choice.banishedAttackPower.isSome || choice.putOnTopAfterShuffle ||
     choice.reorderTop || choice.counterDistribution.isSome || choice.declarePlayTargets.isSome ||
-    choice.heldCardBatch.isSome || choice.pitchDeckPrefix.isSome || choice.graveyardPitch.isSome ||
+    choice.heldCardBatch.isSome || choice.pitchDeckPrefix.isSome || choice.graveyardPitch.isSome || choice.borrowAuraFrom.isSome ||
     match choice.bottomSelection with
     | some (.order _) | some (.viewedTop _) => true
     | _ => false
