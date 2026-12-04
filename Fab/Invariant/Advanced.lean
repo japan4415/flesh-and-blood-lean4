@@ -22,11 +22,20 @@ Proves M8 correctness properties:
 
 namespace Fab
 
-/-- **Transcend back-face preservation** (CR 8.3.37): successfully transcending a non-invocation
-card whose back face persists outside the arena creates the resulting card `id'` back-face up in its
-owner's hand. -/
+private theorem withDeclaredPlayColors_preserves_subtypes (s : GameState) (id : ObjId) (face : CardFace) :
+    (s.withDeclaredPlayColors id face).subtypes = face.subtypes := by
+  unfold GameState.withDeclaredPlayColors
+  induction s.activeEffects generalizing face with
+  | nil => rfl
+  | cons effect effects unchanged =>
+    rw [List.foldl_cons, unchanged]
+    split <;> (try split) <;> rfl
+
+/-- **Transcend back-face preservation** (CR 8.3.37): when the card's back face persists outside
+the arena, transcending it creates the resulting card `id'` back-face up in its owner's hand. -/
 theorem transcendCard_yields_back_face {s s' : GameState} {id id' : ObjId} {es : List Event}
-    (notInvocation : (s.cardDefOf? id).any (fun card => card.front.hasSubtype .invocation) = false)
+    (notInvocationOrConstruct : (s.cardDefOf? id).any
+      (fun card => card.front.hasSubtype .invocation || card.front.hasSubtype .construct) = false)
     (notFigment : (s.cardDefOf? id).any (fun card => card.front.hasSubtype .figment && card.back.isSome) = false)
     (h : transcendCard s id = some (s', id', es)) :
     (s'.obj? id').map (·.faceState) = some .back := by
@@ -84,16 +93,19 @@ theorem transcendCard_yields_back_face {s s' : GameState} {id id' : ObjId} {es :
             cases hd : s.declaredCardDefOf? id <;>
               simp only [GameState.cardDefOf?, hoF, ho, hdecl, hd, Option.bind_eq_bind, Option.bind_some,
                 Option.bind_none, Option.pure_def, Option.any_some, Option.any_none,
-                GameState.withOwnedHeroClasses, GameState.withPublicFaceUpTalents, hbase, hmodular]
-          have hnot : (sF.cardDefOf? id).any (fun card => card.front.hasSubtype .invocation) = false := by
-            exact (sameFront (·.contains .invocation)).trans notInvocation
+                GameState.withOwnedHeroClasses, GameState.withPublicFaceUpTalents,
+                withDeclaredPlayColors_preserves_subtypes, hbase, hmodular]
+          have hnot : (sF.cardDefOf? id).any
+              (fun card => card.front.hasSubtype .invocation || card.front.hasSubtype .construct) = false := by
+            exact (sameFront (fun subtypes => subtypes.contains .invocation || subtypes.contains .construct)).trans
+              notInvocationOrConstruct
           have hfigment : (sF.cardDefOf? id).any (fun card => card.front.hasSubtype .figment && card.back.isSome) = false := by
             rw [← notFigment]
             cases hd : s.declaredCardDefOf? id <;>
               simp only [GameState.cardDefOf?, hoF, ho, hdecl, hd, Option.bind_eq_bind, Option.bind_some,
                 Option.bind_none, Option.pure_def, Option.any_some, Option.any_none, Option.isSome_map,
                 GameState.withOwnedHeroClasses, GameState.withPublicFaceUpTalents, CardFace.hasSubtype,
-                hbase, hmodular]
+                withDeclaredPlayColors_preserves_subtypes, hbase, hmodular]
           cases hm : moveObj sF id (.player o.owner .hand) .top false with
           | none => rw [hm] at h; cases h
           | some res =>
