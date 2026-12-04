@@ -275,7 +275,8 @@ private theorem returnLinkedBanished_preserves {s : GameState} (hwf : s.WF) (hok
   unfold returnLinkedBanished
   split
   · split
-    · split
+    · dsimp only
+      split
       · rename_i moved newId hm
         have preserved := moveObj_preserves hwf hok hrb hm
         exact preserved.trans (queueRuleEventTriggers_preserves preserved.wf preserved.ownerOk
@@ -287,7 +288,7 @@ private theorem returnLinkedBanished_preserves {s : GameState} (hwf : s.WF) (hok
 private theorem returnLinkedBanishments_preserves : ∀ (effects : List ContinuousEffect) {s : GameState},
     s.WF → s.OwnerOk → s.RollbackOk → StepPreserves s (returnLinkedBanishments s effects).1
   | [], _, hwf, hok, hrb => StepPreserves.refl hwf hok hrb
-  | effect :: rest, s, hwf, hok, hrb =>
+  | effect :: rest, _, hwf, hok, hrb =>
     let preserved := returnLinkedBanished_preserves hwf hok hrb effect
     preserved.trans (returnLinkedBanishments_preserves rest preserved.wf preserved.ownerOk preserved.rollbackOk)
 
