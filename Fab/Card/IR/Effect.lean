@@ -2759,6 +2759,34 @@ inductive DefenseDeclarationRule where
   | nonBlockDefenseLimit (maximum : Nat)
 deriving DecidableEq, Repr
 
+/-- Restrictions on announcing cards, attacks, and activated abilities. -/
+inductive AnnouncementRestriction where
+  /-- The defending hero cannot use instants or defense reactions unless a defender matches this power. -/
+  | forbidResponsesUnlessDefendedByEqualPower
+  /-- Opponents cannot play cards or activate abilities during this source's controller's turn. -/
+  | prohibitOpposingAnnouncementsOnYourTurn
+  /-- Opponents cannot play instant cards or activate instant abilities while this card attacks or is on the stack. -/
+  | prohibitOpposingInstantsWhileAttackingOrOnStack
+  /-- Prohibit playing defense reactions sharing a name with a card in the player's graveyard. -/
+  | cantPlayGraveyardNamedDefenseReaction
+  /-- No hero may play a defense reaction card while this effect is active. -/
+  | forbidDefenseReactionCardPlays
+  /-- The affected player cannot play cards from their banished zone. -/
+  | cantPlayFromBanished
+  /-- The affected player cannot play attack action cards with this much base power or less. -/
+  | prohibitAttackActionBasePowerLE (limit : Int)
+  /-- Prohibit initiating attacks whose base power is absent or no higher than this limit. -/
+  | prohibitAttacksBasePowerLE (limit : Nat)
+  /-- Opponents of the specified player cannot initiate a weapon attack. -/
+  | forbidOpponentWeaponAttacks
+  /-- The affected weapon cannot be used to declare an attack on this effect's controller. -/
+  | forbidAttackingEffectController
+  /-- Defense reactions cannot be played to this card's attack link. -/
+  | forbidDefenseReactionsOnAttack
+  /-- Defense reaction cards cannot be played from the indicated zone on this attack. -/
+  | forbidDefenseReactionsFrom (origin : DefenseReactionOrigin)
+deriving DecidableEq, Repr
+
 mutual
 
 /-- Deeply embedded discrete effect syntax (CR 1.7, 6.0). -/
@@ -2896,34 +2924,6 @@ inductive DieBranchList where
   | nil
   /-- If rolled value is in `[lo, hi]` (inclusive), execute `body`. -/
   | cons (lo hi : Nat) (body : Effect) (tail : DieBranchList)
-deriving DecidableEq, Repr
-
-/-- Restrictions on announcing cards, attacks, and activated abilities. -/
-inductive AnnouncementRestriction where
-  /-- The defending hero cannot use instants or defense reactions unless a defender matches this power. -/
-  | forbidResponsesUnlessDefendedByEqualPower
-  /-- Opponents cannot play cards or activate abilities during this source's controller's turn. -/
-  | prohibitOpposingAnnouncementsOnYourTurn
-  /-- Opponents cannot play instant cards or activate instant abilities while this card attacks or is on the stack. -/
-  | prohibitOpposingInstantsWhileAttackingOrOnStack
-  /-- Prohibit playing defense reactions sharing a name with a card in the player's graveyard. -/
-  | cantPlayGraveyardNamedDefenseReaction
-  /-- No hero may play a defense reaction card while this effect is active. -/
-  | forbidDefenseReactionCardPlays
-  /-- The affected player cannot play cards from their banished zone. -/
-  | cantPlayFromBanished
-  /-- The affected player cannot play attack action cards with this much base power or less. -/
-  | prohibitAttackActionBasePowerLE (limit : Int)
-  /-- Prohibit initiating attacks whose base power is absent or no higher than this limit. -/
-  | prohibitAttacksBasePowerLE (limit : Nat)
-  /-- Opponents of the specified player cannot initiate a weapon attack. -/
-  | forbidOpponentWeaponAttacks
-  /-- The affected weapon cannot be used to declare an attack on this effect's controller. -/
-  | forbidAttackingEffectController
-  /-- Defense reactions cannot be played to this card's attack link. -/
-  | forbidDefenseReactionsOnAttack
-  /-- Defense reaction cards cannot be played from the indicated zone on this attack. -/
-  | forbidDefenseReactionsFrom (origin : DefenseReactionOrigin)
 deriving DecidableEq, Repr
 
 /-- Continuous modification applied by static abilities or `Effect.grant` (CR 6.2-6.3). -/
