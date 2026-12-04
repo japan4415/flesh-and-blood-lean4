@@ -556,6 +556,10 @@ inductive Condition where
   | activeDefenderMarked
   /-- The active attack's attacking hero is marked. -/
   | activeAttackerMarked
+  /-- A marked opposing hero exists when this effect resolves. -/
+  | opponentMarked
+  /-- A marked hero is attacking, excluding attacks made with an ally. -/
+  | markedHeroAttacking
   /-- The controller has attacked the specified hero this turn, even on a closed chain link. -/
   | attackedHeroThisTurn (hero : PlayerRef)
   /-- The defending hero on the active link has the given current hero name. -/
@@ -902,6 +906,8 @@ inductive Condition where
   | targetAttackOrdinal (attack : ObjRef) (ordinal : Nat)
   /-- The targeted attack currently has Go Again. -/
   | targetAttackHasGoAgain (attack : ObjRef)
+  /-- The declared attack currently has the specified keyword. -/
+  | targetAttackHasKeyword (attack : ObjRef) (keyword : KeywordInst)
   /-- The declared attack is attacking a hero who is currently marked. -/
   | targetAttackAttacksMarkedHero (attack : ObjRef)
   /-- The source card was played using Rune Gate (CR 8.3.27a). -/

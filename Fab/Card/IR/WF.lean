@@ -58,7 +58,8 @@ def Condition.wfBool (numSlots : Nat) : Condition → Bool
   | .zoneEmpty p _ => p.wfBool numSlots
   | .handCountLess first second => first.wfBool numSlots && second.wfBool numSlots
   | .targetWeaponCounterGe _ _ | .targetAttackDefendedBy _ => decide (0 < numSlots)
-  | .targetAttackOrdinal attack _ | .targetAttackHasGoAgain attack | .targetAttackAttacksMarkedHero attack =>
+  | .targetAttackOrdinal attack _ | .targetAttackHasGoAgain attack | .targetAttackHasKeyword attack _
+  | .targetAttackAttacksMarkedHero attack =>
     attack.wfBool numSlots []
   | .and_ a b => a.wfBool numSlots && b.wfBool numSlots
   | .or_ a b => a.wfBool numSlots && b.wfBool numSlots
@@ -272,7 +273,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .concealPublicCards (.finish _ _) => false
   | .concealCloakedEquipment count => count.wfBool numSlots env hasX
   | .recoverBanished _ _ _ => true
-  | .banishedCardEffect .randomDefenderFromEachLink => true
+  | .banishedCardEffect .randomDefenderFromEachLink
+  | .banishedCardEffect (.banishDeckCardFaceDownForPlay _) => true
   | .banishedCardEffect (.pitchOrBanishHand _ count .offer) => decide (0 < count)
   | .banishedCardEffect (.pitchOrBanishHand _ _ _) => false
   | .banishedCardEffect (.resetItems (.select selected)) => hasX && selected.isEmpty
@@ -317,6 +319,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .transform (.chooseTokens _ _ _) | .copyFirstDestroyedDiseasesThisTurn => true
   | .transform (.selectedToken _ _ _ _) | .transform (.copyAttackFace _ (some _)) => false
   | .transform (.copyAttackFace target none) => target.wfBool numSlots env
+  | .transform (.becomeDemiHero _) | .transform .returnToBaseHero => true
   | .transform (.invocation _ target) | .transform (.targetedToken _ _ target _)
   | .transform (.awaken target) => target.wfBool numSlots env
   | .createToken p _ _ _ _
