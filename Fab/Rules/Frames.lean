@@ -1527,11 +1527,15 @@ def revealPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArs
 
 /-- Offer the next payable alternative before moving to ordinary asset payment. -/
 def permanentResourcePaymentFrame (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
-    (modeIdx : Option Nat) (cost adjusted : AssetCost) : List (CardFilter × Nat) → Frame
-  | [] => .playPayCost p layerId fromArsenal modeIdx cost
+    (modeIdx : Option Nat) (cost adjusted : AssetCost) (discardAlternative : Option CardFilter) :
+    List (CardFilter × Nat) → Frame
+  | [] =>
+    match discardAlternative with
+    | some filter => .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.discardInsteadOfResources adjusted filter)
+    | none => .playPayCost p layerId fromArsenal modeIdx cost
   | (filter, count) :: remaining =>
     .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost
-      (.permanentsInsteadOfResources adjusted filter count remaining)
+      (.permanentsInsteadOfResources adjusted filter count remaining discardAlternative)
 
 /-- Declare supported variable or additional costs before asset payment (CR 5.1.3, 5.1.6). -/
 def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
@@ -1560,6 +1564,14 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
     min (printed + granted) (s.zone (.player p .deck)).length
   let permanentAlternatives := ((playEffect.map (·.permanentsInsteadOfResources)).getD []).filter
     fun (filter, count) => decide (0 < count ∧ count ≤ (permanentDestructionChoices s p filter).length)
+  let withoutBase := (card.map fun definition =>
+    modifiedCardPlayCost s p definition (banishedDiscount := discount) (replaceBaseResources := true)
+      (fromBanished := info.fromBanished) (source := some layerId)).getD cost
+  let adjusted := { withoutBase with actionPoints := cost.actionPoints }
+  let discardAlternative := (playEffect.bind (·.discardInsteadOfResources)).filter fun filter =>
+    (s.zone (.player p .hand)).any fun id =>
+      (s.objectFace? id).any (cardFaceMatches filter) &&
+      ((s.poolOf p).canPay adjusted || canPitchForCost s p adjusted (some id))
   if let some alternate := info.banishedWaiverAlternative then
     .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.waiveBanishedResources alternate)
   else if let some alternate := info.runeGateAlternative then
@@ -1572,32 +1584,16 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
       hasMatchingCardInHand s p { minPower := some 6 } then
     .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.discardFromHand { minPower := some 6 })
   else if !info.runeGated && !info.waivesBaseResources && !permanentAlternatives.isEmpty then
-    let alternate := (card.map fun definition =>
-      modifiedCardPlayCost s p definition (banishedDiscount := discount) (replaceBaseResources := true)
-        (fromBanished := info.fromBanished) (source := some layerId)).getD cost
-    permanentResourcePaymentFrame p layerId fromArsenal modeIdx cost
-      { alternate with actionPoints := cost.actionPoints } permanentAlternatives
+    permanentResourcePaymentFrame p layerId fromArsenal modeIdx cost adjusted discardAlternative permanentAlternatives
   else if !info.waivesBaseResources &&
       playEffect.any (fun effect => effect.handCardInsteadOfResources || effect.banishHandInsteadOfResources) &&
       !(s.zone (.player p .hand)).isEmpty then
-    let alternate := (card.map fun definition =>
-      modifiedCardPlayCost s p definition (banishedDiscount := discount) (replaceBaseResources := true)
-        (fromBanished := info.fromBanished) (source := some layerId)).getD cost
-    let adjusted := { alternate with actionPoints := cost.actionPoints }
     let choice := if playEffect.any (·.banishHandInsteadOfResources) then
       OptionalPlayCost.banishHandInsteadOfResources adjusted
       else .handCardInsteadOfResources adjusted
     .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost choice
-  else if let some filter := (playEffect.bind (·.discardInsteadOfResources)).filter (fun _ => !info.waivesBaseResources) then
-    let alternate := (card.map fun definition =>
-      modifiedCardPlayCost s p definition (banishedDiscount := discount) (replaceBaseResources := true)
-        (fromBanished := info.fromBanished) (source := some layerId)).getD cost
-    let adjusted := { alternate with actionPoints := cost.actionPoints }
-    let eligible := (s.zone (.player p .hand)).any fun id =>
-      (s.objectFace? id).any (cardFaceMatches filter) &&
-        ((s.poolOf p).canPay adjusted || canPitchForCost s p adjusted (some id))
-    if eligible then .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.discardInsteadOfResources adjusted filter)
-    else .playPayCost p layerId fromArsenal modeIdx cost
+  else if let some filter := discardAlternative.filter (fun _ => !info.waivesBaseResources) then
+    .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.discardInsteadOfResources adjusted filter)
   else match playEffect with
   | some { extraCosts := [{ cost := .chargeHandCard, optional := true, cond := none }], .. } =>
     if (s.zone (.player p .hand)).isEmpty then .playPayCost p layerId fromArsenal modeIdx cost
@@ -5246,6 +5242,10 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       additionalCostPaid := boostPaid.isSome || (s.layerMeta.get? layerId.n).any
         (fun info => info.payAdditionalResources || info.additionalCostPaid ||
           info.variableResources.isSome || (revealedHandCost && info.optionalRevealCost.isSome))
+      resourceAlternativePaid := (s.layerMeta.get? layerId.n).any fun info =>
+        info.permanentResourceAlternative.isSome ||
+          ((card.bind (·.front.playEffect)).bind (·.discardInsteadOfResources)).any
+            (fun filter => info.optionalDiscardCost == some filter)
       cardsScrapped := ((s.layerMeta.get? layerId.n).map (·.cardsScrapped)).getD 0
       fusedTalents := singleFusion.map (· :: []) |>.getD
         (((s.layerMeta.get? layerId.n).map (·.fusedTalents)).getD [])
@@ -7868,7 +7868,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         | .boost _ | .charge | .revealFromHand _ | .revealHandPower _ _ | .fusion _ | .discardFromHand _ | .banishFromHand _
         | .putHandCardOnDeckTop => cost
         | .handCardInsteadOfResources adjusted | .banishHandInsteadOfResources adjusted | .runeGate adjusted
-        | .permanentsInsteadOfResources adjusted _ _ _ | .waiveBanishedResources adjusted
+        | .permanentsInsteadOfResources adjusted _ _ _ _ | .waiveBanishedResources adjusted
         | .discardInsteadOfResources adjusted _ =>
           if accept then adjusted else cost
       let declared := match extra with
@@ -7885,7 +7885,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         | .fusion requirement => { info with fusionRequirement := if accept then some requirement else none }
         | .handCardInsteadOfResources _ => { info with payHandCardInsteadOfResources := accept }
         | .banishHandInsteadOfResources _ => { info with payHandBanishInsteadOfResources := accept }
-        | .permanentsInsteadOfResources _ filter count _ =>
+        | .permanentsInsteadOfResources _ filter count _ _ =>
           { info with permanentResourceAlternative := if accept then some (filter, count) else none }
         | .waiveBanishedResources _ =>
           { info with
@@ -7901,11 +7901,11 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let next := match extra with
         | .runeGate _ | .waiveBanishedResources _ =>
           cardPaymentFrame recorded p layerId fromArsenal modeIdx total
-        | .permanentsInsteadOfResources adjusted filter count remaining =>
+        | .permanentsInsteadOfResources adjusted filter count remaining discardAlternative =>
           if accept then
             .choosePermanentCost p layerId fromArsenal modeIdx total count
               (permanentDestructionChoices recorded p filter) []
-          else permanentResourcePaymentFrame p layerId fromArsenal modeIdx cost adjusted remaining
+          else permanentResourcePaymentFrame p layerId fromArsenal modeIdx cost adjusted discardAlternative remaining
         | .boost (remaining + 2) =>
           .chooseOptionalPlayCost p layerId fromArsenal modeIdx total (.boost (remaining + 1))
         | .boost _ => cardPaymentFrame recorded p layerId fromArsenal modeIdx total (offerBoost := false)

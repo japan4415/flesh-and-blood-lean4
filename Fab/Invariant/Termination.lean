@@ -34,7 +34,7 @@ def effectSize : Effect → Nat
   | .seq es => 1 + effectListSize es
   | .ifThen _ t e => 1 + max (effectSize t) (effectSize e)
   | .may b d => 1 + effectSize b + effectSize d
-  | .chooseOne ms _ => 1 + effectListSize ms
+  | .chooseOne ms _ | .randomOne ms => 1 + effectListSize ms
   | .rollDie6 _ _ c => 1 + effectSize c
   | .bindRevealTopCount _ _ _ _ c | .bindBanishTopCount _ _ _ _ c _ | .bindNumber _ _ c
   | .bindRevealTopPitch _ _ c _ => 1 + effectSize c
@@ -128,7 +128,7 @@ theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : Ob
   | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | custom _ _ =>
     refine ⟨_, [], more, rfl, rfl, ?_⟩
     simp [todoSize, effectSize] <;> omega
-  | prim _ | pitchGraveyardCard _ _ | defendWithSourceEquipment _ | may _ _ | chooseOne _ _ | rollDie6 _ _ _
+  | prim _ | pitchGraveyardCard _ _ | defendWithSourceEquipment _ | may _ _ | chooseOne _ _ | randomOne _ | rollDie6 _ _ _
   | bindRevealTopCount _ _ _ _ _
   | bindBanishTopCount _ _ _ _ _ _ | bindNumber _ _ _ | bindRevealTopPitch _ _ _ _ | discardTopOfHand _ _ _ _ | discardChosen _ _ _ _ _
   | banishChosen _ _ _ _ _ _ _ _ | decompose _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _
