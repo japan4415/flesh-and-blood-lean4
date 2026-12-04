@@ -974,13 +974,16 @@ def attackableWithSpectra (s : GameState) (id : ObjId) : Bool :=
     (s.obj? id).any (fun obj => !obj.faceDown) &&
     (s.characteristics id).any (fun card => card.keywords.contains .spectra)
 
-/-- Check a live arena grant that lets a matching attack target nonadjacent heroes. -/
-def attackMayTargetAnyOpposingHero (s : GameState) (p : PlayerId) (source : ObjId) : Bool :=
+/-- Check a live arena grant that lets a matching attack target a nonadjacent hero or ally. -/
+def attackMayTargetAnyOpposingHero (s : GameState) (p : PlayerId) (source : ObjId)
+    (ally : Bool := false) : Bool :=
   (((installedArenaZones s).flatMap s.zone) ++ s.equippedCardIds p).eraseDups.any fun provider =>
     (s.obj? provider).any (!·.faceDown) &&
       (s.characteristics provider).any (fun chars => chars.controller == p && !chars.abilitiesLost) &&
       (s.objectFace? provider).any (fun face => face.abilities.any fun
         | .static_ none (.allAttacks filter) .attackAnyOpposingHero =>
+          !ally && matchesPublicCombatCard s filter source (includeTokens := true)
+        | .static_ none (.allAttacks filter) .attackAnyOpposingHeroOrAlly =>
           matchesPublicCombatCard s filter source (includeTokens := true)
         | _ => false)
 
@@ -994,15 +997,18 @@ def attackProxySource? (s : GameState) (layer : ObjId) : Option ObjId := do
 /-- Recheck target identity, visibility and current controller (CR 1.4.5, 7.2.2c). -/
 def validAttackRecipient (s : GameState) (p : PlayerId) (target : AttackTarget)
     (source : Option ObjId := none) : Bool :=
+  let allowed (hero : PlayerId) (ally : Bool) :=
+    canAttackTargetUpf s p hero || (hero != p && s.turnOrder.contains hero &&
+      s.lifeOf hero > 0 && source.any (fun card => attackMayTargetAnyOpposingHero s p card ally))
   match target with
-  | .hero hero => s.lifeOf hero > 0 &&
-    (canAttackTargetUpf s p hero || (hero != p && s.turnOrder.contains hero &&
-      source.any (attackMayTargetAnyOpposingHero s p)))
+  | .hero hero => s.lifeOf hero > 0 && allowed hero false
   | .ally id =>
-    (AttackTarget.defendingHero s target).any (canAttackTargetUpf s p) && (livingPermanent? s id).isSome
+    (AttackTarget.defendingHero s target).any (fun hero => allowed hero true) && (livingPermanent? s id).isSome
   | .spectra id =>
-    (AttackTarget.defendingHero s target).any (canAttackTargetUpf s p) &&
-      (attackableWithSpectra s id || (livingPermanent? s id).isSome)
+    let living := (livingPermanent? s id).isSome
+    (AttackTarget.defendingHero s target).any (fun hero =>
+      canAttackTargetUpf s p hero || (living && allowed hero true)) &&
+      (attackableWithSpectra s id || living)
 
 /-- A proxy's source must still be available when a paid attack enters the chain (CR 1.4.3c, 7.2.2c). -/
 def canEnterAttackLayer (s : GameState) (attack : ObjId) (info : LayerInfo) : Bool :=
@@ -1014,7 +1020,7 @@ def canEnterAttackLayer (s : GameState) (attack : ObjId) (info : LayerInfo) : Bo
     | some _ => true
     | none => false
   sourceAvailable && info.attackRecipient.all (fun target =>
-    validAttackRecipient s info.controller target (attackProxySource? s attack))
+    validAttackRecipient s info.controller target (some ((attackProxySource? s attack).getD attack)))
 
 /-- A proxy cannot outlive its physical source on the same chain (CR 1.4.3c, 7.7.2c). -/
 def linkAttackExists (s : GameState) (link : ChainLink) : Bool :=
@@ -1042,7 +1048,7 @@ def attackRecipientChoices (s : GameState) (p : PlayerId) (source : Option ObjId
 def attackRecipientFrames (s : GameState) (p : PlayerId) (layer : ObjId) (next : Frame)
     (rest : List Frame) : List Frame :=
   if isAttackLayer s layer then
-    let candidates := attackRecipientChoices s p (attackProxySource? s layer)
+    let candidates := attackRecipientChoices s p (some ((attackProxySource? s layer).getD layer))
     match candidates with
     | [] => next :: rest
     | [.hero hero] =>
@@ -1365,7 +1371,7 @@ def modifiedCardPlayCost (s : GameState) (p : PlayerId) (card : CardDef)
 /-- The chosen attack recipient, or the only eligible hero when no choice is needed. -/
 def attackRecipientForPayment? (s : GameState) (p : PlayerId) (layer : ObjId) : Option AttackTarget :=
   ((s.layerMeta.get? layer.n).bind (·.attackRecipient)).orElse fun _ =>
-    match attackRecipientChoices s p (attackProxySource? s layer) with
+    match attackRecipientChoices s p (some ((attackProxySource? s layer).getD layer)) with
     | [.hero hero] => some (.hero hero)
     | _ => none
 
@@ -8596,7 +8602,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       let amount := linkDamageBeforePrevention s link
       if !linkAttackExists s link then
         some (closeWithInvalidAttack s atkId rest)
-      else if !link.attackRecipient.all (fun target => validAttackRecipient s link.attacker target link.attackSource) then
+      else if !link.attackRecipient.all (fun target =>
+          validAttackRecipient s link.attacker target (link.attackSource.or link.attack)) then
         some (finishCombatDamage s atkId 0 rest, [])
       else
         match link.attackRecipient.bind AttackTarget.permanent? with

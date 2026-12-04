@@ -2391,6 +2391,8 @@ inductive ContinuousMod where
   | multiplyBasePower (factor : Nat)
   /-- Let matching attacks target any opposing hero, bypassing multiplayer adjacency. -/
   | attackAnyOpposingHero
+  /-- Let matching attacks target any opposing hero or ally, bypassing multiplayer adjacency. -/
+  | attackAnyOpposingHeroOrAlly
   /-- Allow the hero's controller to play matching cards from their own banished zone. -/
   | playMatchingFromBanished (filter : CardFilter)
   /-- Modify this card's play cost per face-up permanent of the given card ID that its player controls. -/
