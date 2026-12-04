@@ -16,8 +16,14 @@ private def cards : List CardDef :=
 
 private def attack : CardDef := {
   id := ⟨"Tactics fixture attack"⟩,
-  front := { name := "Tactics fixture attack", types := [.action], subtypes := [.attack],
-    power := some 6, defense := some 3, color := some .red, cost := some { actionPoints := 1 } } }
+  front := {
+    name := "Tactics fixture attack"
+    types := [.action]
+    subtypes := [.attack]
+    power := some 6
+    defense := some 3
+    color := some .red
+    cost := some { actionPoints := 1 } } }
 
 private def small : CardDef := {
   attack with id := ⟨"Tactics fixture small"⟩,

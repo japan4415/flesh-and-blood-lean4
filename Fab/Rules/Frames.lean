@@ -2943,6 +2943,19 @@ def afterLayerResolution (s : GameState) : Frame :=
   else if (s.zone .stack).isEmpty && s.combat.any (·.step == .layer) then .combatStep .close ⟨0⟩
   else .priority (s.active.getD ⟨0⟩) 0
 
+/-- A neutral Palace attack can eliminate its turn player while other players remain. -/
+def palaceCombatTurnPlayerDefeated (s : GameState) : Bool :=
+  (s.combat.bind CombatChain.activeLink?).any ChainLink.isPalaceEventAttack &&
+    s.active.any (fun player => !playerStillAlive s player)
+
+/-- Start a neutral attack's remaining priority with the next living seat when its turn player died. -/
+def palaceCombatPriorityPlayer (s : GameState) : PlayerId :=
+  let turnPlayer := s.active.getD ⟨0⟩
+  if palaceCombatTurnPlayerDefeated s then
+    ((clockwiseFrom s.playerCount turnPlayer).find? (fun player =>
+      s.turnOrder.contains player && playerStillAlive s player)).getD turnPlayer
+  else turnPlayer
+
 /-- The source of a resolving ability layer, or the resolving card itself. -/
 def resolvingSource (s : GameState) (layer : ObjId) : ObjId :=
   match (s.obj? layer).map Object.kind with
@@ -4228,8 +4241,6 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .grant (.firstActionNextTurn (.seated p)) mod dur
   | .unlessPayResources .defendingHero amount declined =>
     .unlessPayResources (.seated p) amount (declined.bindDefendingHero p)
-  | .mayPayResources .defendingHero amount paid =>
-    .mayPayResources (.seated p) amount (paid.bindDefendingHero p)
   | .prim (.permanentControl (.transfer previous next filter draw chosen)) =>
     let bind (player : PlayerRef) := if player == .defendingHero then PlayerRef.seated p else player
     .prim (.transferPermanent (bind previous) (bind next) filter draw chosen)
@@ -5598,7 +5609,7 @@ def finishCombatDamageSequence (s : GameState) (attack : ObjId)
         pendingWagers := [] }) with step := .damage }
     pending := .gameStateProcess :: observed.pending ++
       (if observed.pendingTriggers.isEmpty && observed.pending.isEmpty then [] else [.flushTriggers]) ++
-      [.priority (s.active.getD ⟨0⟩) 0, .combatStep .resolution attack] ++ rest }
+      [.priority (palaceCombatPriorityPlayer s) 0, .combatStep .resolution attack] ++ rest }
 
 /-- Finish one attacking card's ordered packets without a GSP between the attack targets. -/
 def continueCombatDamageSequence (s : GameState) (controller : PlayerId) (attack : ObjId)
@@ -8002,7 +8013,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       target.filter (activationSubcardChoices s source).contains else none
     let shuffleSource := extra == [{ cost := .putSelfOnDeckBottom true }]
     let bottomSource := (extra == [{ cost := .putSelfOnDeckBottom }] || shuffleSource) &&
-      origin.isArena && obj.kind.isCard && (s.baseCardDefOf? source).any CardDef.isDeckCard
+      (origin.isArena || (origin == .player p .graveyard && !shuffleSource)) &&
+      obj.kind.isCard && (s.baseCardDefOf? source).any CardDef.isDeckCard
     let removeCounters := match extra with
       | [{ cost := .removeCounters kind n, optional := false, cond := none }] => some (kind, n)
       | _ => none
@@ -11145,7 +11157,8 @@ def finishCombatClose (s : GameState) (rest : List Frame) : GameState × List Ev
   let settled := processGameStateWithDeaths (queueArenaDepartures s closed events)
   let player := settled.active.getD ⟨0⟩
   let flush := if settled.pendingTriggers.isEmpty then [] else [.flushTriggers]
-  ({ settled with pending := flush ++ (.priority player 0 :: rest) }, events)
+  let next := if palaceCombatTurnPlayerDefeated s then rest else .priority player 0 :: rest
+  ({ settled with pending := flush ++ next }, events)
 
 /-- Collect printed and granted abilities of the live cards on the resolving link (CR 7.6.2). -/
 def combatLinkResolutionTriggers (s : GameState) (link : ChainLink) : List (PendingTrigger × Bool) :=
@@ -11833,8 +11846,9 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
                   delayedTriggers := queued.delayedTriggers
                   triggeredThisTurn := queued.triggeredThisTurn
                   nextTimestamp := queued.nextTimestamp
-                  pending := flush ++ (.gameStateProcess :: afterLayerResolution queued ::
-                    .combatStep .close atkId :: rest) }, [])
+                  pending := flush ++ (.gameStateProcess ::
+                    (if palaceCombatTurnPlayerDefeated queued then .priority (palaceCombatPriorityPlayer queued) 0
+                     else afterLayerResolution queued) :: .combatStep .close atkId :: rest) }, [])
       | none =>
         some ({ s with
                   combat := some { cc with step := .resolution }
@@ -12023,7 +12037,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     if triggers.isEmpty then
       some ({ s with pendingTriggers := [], pending := rest }, [])
     else
-      let tp := s.active.getD ⟨0⟩
+      let tp := palaceCombatPriorityPlayer s
       some ({ s with pendingTriggers := triggers, pending := .chooseTriggerStart tp :: rest }, [])
   | _ => none
 

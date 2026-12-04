@@ -887,3 +887,8 @@ import FabTest.SmashPalaceEvents
 import FabTest.SmashPalaceHeroes
 import FabTest.SmashPalaceMoreEvents
 import FabTest.SmashPalaceNextEvents
+import FabTest.SuperSlamCharms
+import FabTest.SuperSlamClashes
+import FabTest.SuperSlamFinalCards
+import FabTest.SuperSlamHeroes
+import FabTest.SuperSlamTactics

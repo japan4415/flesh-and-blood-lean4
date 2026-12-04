@@ -83,10 +83,15 @@ private def wager : Option Bool := do
   return link.pendingWagers.length == 1 && (link.pendingWagers.head?).any (·.opposing == opponent) &&
     controlledPermanentCount paid payer gold == 2 && controlledPermanentCount paid opponent gold == 0
 
-private def settleTwoWagers (s : GameState) : Option GameState := do
+private def withEvents (s : GameState) (actions : List Action) : Option (GameState × List Event) :=
+  actions.foldlM (fun (current, history) action => do
+    let (next, events) ← (step 64 current action).toOption
+    pure (next, history ++ events)) (s, [])
+
+private def settleTwoWagers (s : GameState) : Option (GameState × List Event) := do
   let [first, second] := s.pendingTriggers | none
   let circles := passes s.turnOrder
-  runActions s ([act (.pickTriggerStart payer), act (.pickTrigger first.id), act (.pickTrigger second.id)] ++
+  withEvents s ([act (.pickTriggerStart payer), act (.pickTrigger first.id), act (.pickTrigger second.id)] ++
     circles ++ circles)
 
 private def wagerPerTarget : Option Bool := do
@@ -115,23 +120,26 @@ private def wagerPerTarget : Option Bool := do
   let ready ← resolveEvent s card
   let announced ← runActions ready ([act (.playCard source), act (.pickShuffleCard (some firstHero)),
     act (.pickShuffleCard (some secondHero)), act (.pickShuffleCard none)] ++ circles)
-  let wagered ← settleTwoWagers announced
+  let (wagered, _) ← settleTwoWagers announced
   let link ← wagered.combat.bind CombatChain.activeLink?
   let defending ← runActions wagered circles
   let damage ← runActions defending ([act (.defendCard firstBlock) opponent,
     act (.defendCard secondBlock) opponent, act .defendDone opponent, act .defendDone third] ++ circles ++ circles)
-  let settled ← settleTwoWagers damage
+  let (settled, awards) ← settleTwoWagers damage
   return (link.pendingWagers.map (·.opposing)).all (seats.drop 1).contains &&
     link.pendingWagers.length == 2 && damage.lifeOf opponent == 20 && damage.lifeOf third == 14 &&
     controlledPermanentCount settled payer gold == 2 && controlledPermanentCount settled opponent gold == 2 &&
-    controlledPermanentCount settled third gold == 0
+    controlledPermanentCount settled third gold == 0 &&
+    awards.countP (· == .tokenCreated payer payer gold) == 2 &&
+    awards.countP (· == .tokenCreated opponent opponent gold) == 2
 
 private def purse : Option Bool := do
   let card := MPG.SMP_025
   let choosing ← resolveEvent (board card [payer, opponent, third]) card
-  let settled ← runActions choosing [act (.pickMode 1)]
+  let (settled, awards) ← withEvents choosing [act (.pickMode 1)]
   return controlledPermanentCount settled payer gold == 1 &&
-    controlledPermanentCount settled third gold == 1 && controlledPermanentCount settled opponent gold == 0
+    controlledPermanentCount settled third gold == 1 && controlledPermanentCount settled opponent gold == 0 &&
+    awards.contains (.tokenCreated payer payer gold) && awards.contains (.tokenCreated third third gold)
 
 private def crowdIre (hit : Bool) : Option Bool := do
   let card := MPG.SMP_026
