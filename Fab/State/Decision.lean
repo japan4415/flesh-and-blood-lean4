@@ -425,6 +425,8 @@ structure DeckSearchChoice where
   reveal : Bool
   /-- Whether the player may finish without selecting a card. -/
   mayFail : Bool
+  /-- Exact number of cards required by a public selection. -/
+  exactSelectionCount : Option Nat := none
   /-- Whether this particular search instruction ends with a shuffle. -/
   shuffleAfter : Bool := true
   /-- Whether the actual move places the chosen cards face down. -/
@@ -550,7 +552,9 @@ def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
 /-- Order choices require every card; searches may fail if their completion instructions permit it. -/
 def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSearchChoice) : Bool :=
   search.all fun choice =>
-    if let some fusion := choice.fusion then
+    if let some count := choice.exactSelectionCount then
+      selected.length == count
+    else if let some fusion := choice.fusion then
       fusion.requirement.isPaidBy (fusion.selectedMaterials selected)
     else if let some payment := choice.powerReveal then
       decide (payment.minimum ≤ payment.powerOf selected)

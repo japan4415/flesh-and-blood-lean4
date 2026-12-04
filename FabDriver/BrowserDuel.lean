@@ -138,6 +138,25 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
         ("mode", none, (s.objectFace? id).map (·.name) |>.getD (toString (idx + 1)))
       | some (.prim (.equipmentOperation (.putSourceUnderEvo (some id)))) =>
         ("mode", none, (s.objectFace? id).map (·.name) |>.getD (toString (idx + 1)))
+      | some (.prim (.equipmentOperation (.chooseEvoBreakerMaterials _ selected))) =>
+        let id := selected.getLast?
+        let kind := match id.bind s.locate, (id.bind s.obj?).map (·.kind) with
+          | some .stack, _ => " on the stack"
+          | _, some (.token _) => " token"
+          | _, _ => ""
+        ("mode", none, "Add Hyper Driver" ++ kind)
+      | some (.prim (.equipmentOperation (.equipEvoBreaker _ selected))) =>
+        ("mode", none, "Equip with " ++ toString selected.length ++ " Hyper Drivers")
+      | some (.prim (.equipmentOperation (.useEvoBreakerMaterial _ (some (.physical id))))) =>
+        ("mode", none, (s.objectFace? id).map (·.name) |>.getD (toString (idx + 1)))
+      | some (.prim (.equipmentOperation (.useEvoBreakerMaterial _ (some (.token _))))) =>
+        ("mode", none, "Hyper Driver token")
+      | some .nop =>
+        if modes.any (fun | .prim (.equipmentOperation (.equipEvoBreaker _ _)) => true | _ => false) then
+          ("mode", none, "Skip transformation")
+        else if modes.any (fun | .prim (.equipmentOperation (.useEvoBreakerMaterial _ _)) => true | _ => false) then
+          ("mode", none, "Keep the materials")
+        else ("mode", none, toString (idx + 1))
       | _ => ("mode", none, toString (idx + 1))
     | _ => ("mode", none, toString (idx + 1))
   | .pickHeroTarget p => ("heroTarget", none, toString p.n)
