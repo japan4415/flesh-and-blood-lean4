@@ -179,6 +179,8 @@ inductive EffectOp where
   | grantKeyword (kw : KeywordInst)
   /-- Stage 6: grant an ability to the next matching attack (CR 6.3.2f). -/
   | grantAttackAbility (ability : Ability)
+  /-- Grant a tap-to-attack activation to matching allies of the player target. -/
+  | grantTappedAllyAttack (filter : CardFilter) (resources : Nat) (goAgain : Bool)
   /-- Stage 6: grant a hero the ability to add its classes to its controller's owned cards. -/
   | grantOwnedCardHeroClass
   /-- Stage 6: allow one extra activation of the affected weapon's attack ability (CR 5.2.3c). -/
@@ -391,6 +393,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _
+  | .grantTappedAllyAttack _ _ _
   | .playedCardEntryCounter _
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .replaceNextLifeGainWithLoss
@@ -430,7 +433,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
   | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _
   | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
-  | .playedCardEntryCounter _
+  | .playedCardEntryCounter _ | .grantTappedAllyAttack _ _ _
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .add
   | .loseKeyword _ | .suppressPhantasm | .loseAllAbilities | .subPower _ | .subDefense _ | .subCostRes _
   | .loseOwnedBaseProperty _ => .sub
@@ -472,7 +475,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .setSubtypes sts => { c with subtypes := sts }
   | .addSupertype st => { c with supertypes := insertUnique st c.supertypes }
   | .addSupertypes supertypes => { c with supertypes := supertypes.foldl (fun kinds kind => insertUnique kind kinds) c.supertypes }
-  | .nextPlayedCardSupertype _ | .playedCardEntryCounter _ => c
+  | .nextPlayedCardSupertype _ | .playedCardEntryCounter _ | .grantTappedAllyAttack _ _ _ => c
   | .grantKeyword (.arcaneBarrier n) => { c with keywords := .arcaneBarrier n :: c.keywords }
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
   | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources

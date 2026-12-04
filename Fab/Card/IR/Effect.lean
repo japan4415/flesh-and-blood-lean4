@@ -2347,6 +2347,8 @@ inductive ContinuousMod where
   | materialPower (amount : Int)
   /-- Give a matching ally a once-per-turn attack ability with the specified resource cost. -/
   | grantAllyAttack (filter : CardFilter) (resources : Nat)
+  /-- Controlled matching allies can pay the specified resources and tap to attack. -/
+  | grantTappedAllyAttack (filter : CardFilter) (resources : Nat) (goAgain : Bool)
   /-- While the attack has the given keyword, increase its live power. -/
   | addPowerWithKeyword (keyword : KeywordInst) (amount : Int)
   /-- Gain Go Again unless a defending card's power equals or exceeds this attack's. -/

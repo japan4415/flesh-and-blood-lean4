@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **380 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **378 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -453,8 +453,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `IAR_107` | IAR107 | Viserai, Between Worlds | `todo` |
 | `IAR_159` | IAR159 | Baalghor, Omen of the End | `todo` |
 | `IAR_221` | IAR221 | Blasmophet, the Insatiable Hunger | `todo` |
-| `IAR_008_Y` | IAR008 | Consuming Appetite | `todo` |
-| `IAR_036_B` | IAR036 | Consuming Command | `todo` |
 | `IAR_039_Y` | IAR039 | Apex Buster | `todo` |
 | `IAR_057_Y` | IAR057 | Forsaken Strike | `todo` |
 | `IAR_058_B` | IAR058 | Bridge of Damnation | `todo` |

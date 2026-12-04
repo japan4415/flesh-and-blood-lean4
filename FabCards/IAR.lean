@@ -1043,6 +1043,21 @@ def consumingAttack (base : CardDef) (bonus : ContinuousMod) : CardDef :=
   { imported with front := { imported.front with
       playRequirement := some (.controlsNamedArenaObject blasmophetNames) } }
 
+/-- Give controlled Blasmophet tokens a tap-to-attack ability for this turn. -/
+def blasmophetAttackGrant : Effect :=
+  let filter : CardFilter := { types := [.token], subtypes := [.ally], nameIn := ["Blasmophet, the Insatiable Hunger"] }
+  .grant (.player .controller) (.grantTappedAllyAttack filter 0 true) .thisTurn
+
+/-- Consuming Appetite can be banished from hand to grant Blasmophet attacks. -/
+def IAR_008_Y : CardDef :=
+  { WTR.draftCard IAR_008_Y_meta [
+      .activated .instant false { resources := 1 } [{ cost := .banishSelfFromHand }] none false {
+        body := blasmophetAttackGrant } ] with status := .full }
+
+/-- Consuming Command grants Blasmophet attacks on resolution. -/
+def IAR_036_B : CardDef :=
+  { WTR.draftCard IAR_036_B_meta [] (some { body := blasmophetAttackGrant }) with status := .full }
+
 /-- Consuming Lash can instead be banished from hand to give the next attack Go Again. -/
 def IAR_009_Y : CardDef := { consumingAttack IAR_009_Y_meta (.grantKeyword .goAgain) with status := .full }
 
@@ -1139,6 +1154,7 @@ def IAR_250_Y : CardDef :=
 
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
+  IAR_008_Y, IAR_036_B,
   IAR_004,
   IAR_171_R, IAR_172_Y, IAR_173_B,
   IAR_056,
