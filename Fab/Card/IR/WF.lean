@@ -293,6 +293,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .arcaneDamageToMany (.fromHero target amount) => target.wfBool numSlots && decide (amount > 0)
   | .arcaneDamageToMany (.fromHeroToLiving target amount) =>
     target.wfBool numSlots env && decide (amount > 0)
+  | .arcaneDamageToMany (.fromActiveAttackAction source amount) =>
+    source.wfBool numSlots env && decide (amount > 0)
   | .arcaneDamageToMany (.pair p q _) => p.wfBool numSlots && q.wfBool numSlots
   | .arcaneDamageToMany (.opponents _ _) | .revealSelfInArsenal => true
   | .arcaneDamageToMany (.chosenOpponent amount) => decide (amount > 0)
