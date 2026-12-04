@@ -459,6 +459,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .controlledNamedCardsGe name minimum => decide (minimum ≤ s.controlledNamedCardCount ctrl name)
   | .controlledPermanentCountGe filter minimum =>
     decide (minimum ≤ s.visibleControlledPermanentCount ctrl filter)
+  | .controlledArenaObjectCountGe filter minimum =>
+    decide (minimum ≤ (controlledPermanentsMatching s ctrl filter).length)
   | .defendingHeroControlsPermanent filter =>
     (s.combat.bind CombatChain.activeLink?).any fun link =>
       !(permanentDestructionChoices s link.defender filter).isEmpty
@@ -12810,6 +12812,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .nextArcaneCardDestroysFrozenArsenal => some .nextArcaneCardDestroysFrozenArsenal
       | .denyArcaneDamageIncreases => some .denyArcaneDamageIncreases
       | .nextCardAsInstant filter bonus drawOnUse => some (.nextCardAsInstant filter bonus none drawOnUse)
+      | .nextCardAsInstantWithEntryCounter filter counter => some (.nextCardAsInstantWithEntryCounter filter counter)
       | .addDamageFromMatching amount kind attacksOnly => some (.addDamageFromMatching amount kind attacksOnly)
       | .addArcaneDamageFromMatching amount =>
         match clampNonNeg (evalNumExpr s ctrl env amount (some src)) with
@@ -12985,7 +12988,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .nextArcaneCardDestroysFrozenArsenal
         | .player player, .addTokenCreationMatching _ _
         | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _ _ _
-        | .player player, .nextCardAsInstant _ _ _ _ | .player player, .nextNonAttackActionGoAgain
+        | .player player, .nextCardAsInstant _ _ _ _ | .player player, .nextCardAsInstantWithEntryCounter _ _
+        | .player player, .nextNonAttackActionGoAgain
         | .player player, .nextActionGoAgain | .player player, .cardTypePlayGoAgain _
         | .player player, .nextWagerPower _ _ _
         | .player player, .wagerTokenBonus _

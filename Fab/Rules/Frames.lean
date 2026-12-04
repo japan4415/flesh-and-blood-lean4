@@ -642,6 +642,8 @@ def ContinuousEffect.appliesNextInstant (effect : ContinuousEffect) (p : PlayerI
     | .nextCardAsInstant filter _ link drawOnUse =>
       (face.hasType .action || (consume && drawOnUse)) &&
         (link.isNone || activeLink == link) && cardFaceMatches filter face
+    | .nextCardAsInstantWithEntryCounter filter _ =>
+      (face.hasType .action || consume) && cardFaceMatches filter face
     | _ => false
 
 /-- Among eligible timing permissions, select one that rewards the explicit announcement at instant speed. -/
@@ -650,8 +652,9 @@ def rewardedInstantPermission? (s : GameState) (p : PlayerId) (card : ObjId) (fa
     then some card else none
   let link := (s.combat.bind CombatChain.activeLink?).map (·.linkId)
   (s.activeEffects.find? fun effect =>
-    (match effect.op with | .nextCardAsInstant _ _ _ true => true | _ => false) &&
-      effect.appliesNextInstant p face arsenal link).map (·.id)
+    (match effect.op with
+     | .nextCardAsInstant _ _ _ true | .nextCardAsInstantWithEntryCounter _ _ => true
+     | _ => false) && effect.appliesNextInstant p face arsenal link).map (·.id)
 
 /-- Targets printed on the card or selected play-time mode (CR 5.1.4a). -/
 def cardPlayTargets (card : CardDef) (modeIdx : Option Nat) : List TargetSpec :=
@@ -5503,6 +5506,10 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       | .nextCardAsInstant _ (bonus + 1) _ _ =>
         if dealsArcane then
           some { effect with target := .obj layerId, op := .addArcaneDamageFromSource (bonus + 1) }
+        else none
+      | .nextCardAsInstantWithEntryCounter _ counter =>
+        if updatedInfo.instantTimingGrant == some effect.id then
+          some { effect with target := .playTrackedCard layerId, op := .playedCardEntryCounter counter }
         else none
       | _ => none
     else some effect

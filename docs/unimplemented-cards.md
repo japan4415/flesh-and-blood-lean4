@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **304 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **301 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -122,9 +122,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_130` | MST130 | Cosmo, Scroll of Ancestral Tapestry | `todo` |
 | `MST_131_R` | MST131 | 10,000 Year Reunion | `todo` |
 | `MST_133_Y` | MST133 | Restless Coalescence | `todo` |
-| `MST_155_R` | MST155 | Vengeful Apparition | `todo` |
-| `MST_156_Y` | MST156 | Vengeful Apparition | `todo` |
-| `MST_157_B` | MST157 | Vengeful Apparition | `todo` |
 | `MST_162_Y` | MST162 | Maul | `todo` |
 | `MST_190` | MST190 | Stonewall Gauntlet | `todo` |
 | `MST_226_B` | MST226 | Visit the Golden Anvil | `todo` |
