@@ -455,16 +455,25 @@ private theorem payActivationSource_preserves {s paid : GameState}
   have before := payActivationTaps_preserves payment.tapTargets hwf hok hrb ht
   exact before.trans (payActivationSourceCosts_preserves before.wf before.ownerOk before.rollbackOk hs)
 
-set_option maxHeartbeats 600000 in
+set_option maxHeartbeats 1800000 in
 private theorem finishPaidPlay_preserves_board {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame)
     (discarded : Option CardFace := none) (revealedHandCost : Bool := false) (discardEvents : List Event := [])
     (boostPaid : Option Bool := none) (boostBanished : List CardFace := []) :
     StepPreserves s (finishPaidPlay s p layerId fromArsenal modeIdx rest discarded boostPaid boostBanished
       (revealedHandCost := revealedHandCost) (discardEvents := discardEvents)) := by
-  unfold finishPaidPlay
-  exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
-    GameState.RollbackOk.of_none rfl, List.Perm.refl s.physIds, rfl⟩
+  let paid := finishPaidPlay s p layerId fromArsenal modeIdx rest discarded boostPaid boostBanished
+    (revealedHandCost := revealedHandCost) (discardEvents := discardEvents)
+  change StepPreserves s paid
+  have hconfig : paid.config = s.config := rfl
+  have hobjects : paid.objects = s.objects := rfl
+  have hzones : paid.zones = s.zones := rfl
+  have hnext : paid.nextId = s.nextId := rfl
+  have hphys : paid.physIds = s.physIds := by
+    simp only [GameState.physIds, GameState.zoneIds, GameState.playerCount, GameState.zone,
+      GameState.obj?, hconfig, hzones, hobjects]
+  exact ⟨GameState.WF.congr hwf hconfig hobjects hzones hnext, GameState.OwnerOk.congr hok hobjects hzones,
+    GameState.RollbackOk.of_none rfl, by simpa only [hphys] using List.Perm.refl s.physIds, hconfig⟩
 
 set_option maxHeartbeats 800000 in
 private theorem finishBoostedPlay_preserves {s s' : GameState} {p : PlayerId} {layerId : ObjId}
