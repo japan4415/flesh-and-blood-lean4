@@ -292,6 +292,7 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   attackCardDefendersThisTurn : s1.attackCardDefendersThisTurn = s2.attackCardDefendersThisTurn
   /-- The same public objects defended this turn. -/
   defendedThisTurn : s1.defendedThisTurn = s2.defendedThisTurn
+  /-- Same public attacks that actually Fragmented during the turn. -/
   attacksFragmentedThisTurn : s1.attacksFragmentedThisTurn = s2.attacksFragmentedThisTurn
   /-- Same optional reveal requirement for each declared layer. -/
   optionalRevealForPlay : s1.optionalRevealForPlay = s2.optionalRevealForPlay
