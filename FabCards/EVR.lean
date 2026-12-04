@@ -791,6 +791,14 @@ def EVR_177_B : CardDef :=
       targets := [{ kind := .heroWithRepeatedCardPlay }]
       body := .prim (.discardChoice (.ownerOfSlot 0) .any (.const 2)) } ] with status := .full }
 
+/-- Cash Out creates one Silver for each permanent destroyed as its optional additional cost. -/
+def EVR_158_B : CardDef :=
+  let equipment : PermanentCostFilter := { filter := { anyTypes := [.weapon, .equipment] } }
+  let item : PermanentCostFilter := { filter := { subtypes := [.item] }, requiresCardObject := true }
+  { WTR.draftCard EVR_158_B_meta [] (some {
+    extraCosts := [{ cost := .destroyAnyPermanents [equipment, item], optional := true }]
+    body := .prim (.createTokenAmount .controller EVR_195.id .permanentsDestroyedForPlay) }) with status := .full }
+
 /-- Crown of Reflection can replace a destroyed Illusionist Aura with a cheaper one from hand. -/
 def EVR_137 : CardDef :=
   let aura : CardFilter := { subtypes := [.aura], supertypes := [.class_ .illusionist] }
@@ -1071,7 +1079,7 @@ def EVR_105_R : CardDef :=
 
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
-  [EVR_105_R, EVR_124_B, EVR_137, EVR_179_Y,
+  [EVR_105_R, EVR_124_B, EVR_137, EVR_158_B, EVR_179_Y,
   EVR_023_B, EVR_085, EVR_086,
   EVR_167_R, EVR_168_Y, EVR_169_B,
   EVR_142_B, EVR_143_B,

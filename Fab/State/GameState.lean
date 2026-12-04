@@ -217,6 +217,8 @@ structure LayerInfo where
   graveyardCost : Option ObjId := none
   /-- Permanents declared for a mandatory additional cost on this play (CR 5.1.5). -/
   permanentCost : Option (List ObjId) := none
+  /-- Permanents actually destroyed to pay for this card. -/
+  permanentsDestroyedForPlay : List CardFace := []
   /-- Whether the optional additional cost has actually been paid (CR 5.1.9). -/
   additionalCostPaid : Bool := false
   /-- Number of Scrap costs actually paid for this play. -/

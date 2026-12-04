@@ -930,6 +930,20 @@ def optionalPermanentPlayCost? (card : CardDef) : Option (CardFilter × Nat) :=
     some (filter, count + 1)
   | _ => none
 
+/-- The optional selection of any matching permanent, confirmed before payment. -/
+def anyPermanentPlayCost? (card : CardDef) : Option (List PermanentCostFilter) :=
+  match card.front.playEffect with
+  | some { extraCosts := [{ cost := .destroyAnyPermanents filters, optional := true, cond := none }], .. } =>
+    some filters
+  | _ => none
+
+/-- Union of the eligible controlled permanents in an optional cost. -/
+def optionalPermanentCostChoices (s : GameState) (p : PlayerId)
+    (filters : List PermanentCostFilter) : List ObjId :=
+  (filters.flatMap fun selection =>
+    (controlledPermanentsMatching s p selection.filter).filter fun id =>
+      !selection.requiresCardObject || (s.obj? id).any (·.kind.isCard)).eraseDups
+
 /-- A supported mandatory payment that destroys a number of matching controlled permanents. -/
 def singlePermanentPlayCost? (card : CardDef) (declaredX : Nat := 0) : Option (CardFilter × Nat) :=
   match card.front.playEffect with
@@ -1769,6 +1783,14 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
   | some { extraCosts := [{ cost := .destroyPermanent filter (count + 1), optional := false, cond := none }], .. } =>
     let candidates := permanentDestructionChoices s p filter
     .choosePermanentCost p layerId fromArsenal modeIdx cost (count + 1) candidates []
+  | some { extraCosts := [{ cost := .destroyAnyPermanents filters, optional := true, cond := none }], .. } =>
+    let candidates := optionalPermanentCostChoices s p filters
+    if candidates.isEmpty then .playPayCost p layerId fromArsenal modeIdx cost else
+    let selection : DeckSearchChoice := {
+      destination := .player p .graveyard, reveal := false, mayFail := true, shuffleAfter := false,
+      searchesDeck := false, declarePlayTargets := some {
+        zone := .additionalPermanentCost, layer := layerId, fromArsenal, modeIndex := modeIdx, cost } }
+    .chooseShuffleCards p candidates.length candidates [] false (some selection)
   | some { extraCosts := [{ cost := .destroyVariablePermanents filter, optional := false, cond := none }], .. } =>
     let count := info.variableResources.getD 0
     if count == 0 then .playPayCost p layerId fromArsenal modeIdx cost
@@ -5555,6 +5577,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
         info.permanentResourceAlternative.isSome || info.counterResourceAlternative.isSome ||
           ((card.bind (·.front.playEffect)).bind (·.discardInsteadOfResources)).any
             (fun filter => info.optionalDiscardCost == some filter)
+      permanentsDestroyedForPlay := ((s.layerMeta.get? layerId.n).map (·.permanentsDestroyedForPlay)).getD []
       cardsScrapped := ((s.layerMeta.get? layerId.n).map (·.cardsScrapped)).getD 0
       fusedTalents := singleFusion.map (· :: []) |>.getD
         (((s.layerMeta.get? layerId.n).map (·.fusedTalents)).getD [])
@@ -8674,13 +8697,18 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
                       let layer := choice.layer
                       let info := s.layerMeta.getD layer.n { controller := p }
                       let targets := selected.reverse
-                      let next := cardPaymentFrame s p layer choice.fromArsenal choice.modeIndex choice.cost
-                      let (recorded, event) := match choice.zone with
-                        | .graveyard => ({ info with playGraveyardTargets := targets }, Event.targetedGraveyardCard layer)
-                        | .livingArena => ({ info with playLivingTargets := targets }, Event.targetedLivingCard layer)
-                        | .controlledObjects => ({ info with playControlledTargets := targets }, Event.targetedPermanent layer)
+                      let next := if choice.zone == .additionalPermanentCost
+                        then Frame.playPayCost p layer choice.fromArsenal choice.modeIndex choice.cost
+                        else cardPaymentFrame s p layer choice.fromArsenal choice.modeIndex choice.cost
+                      let (recorded, events) : LayerInfo × List Event := match choice.zone with
+                        | .graveyard => ({ info with playGraveyardTargets := targets }, targets.map (.targetedGraveyardCard layer))
+                        | .livingArena => ({ info with playLivingTargets := targets }, targets.map (.targetedLivingCard layer))
+                        | .controlledObjects =>
+                          ({ info with playControlledTargets := targets }, targets.map (.targetedPermanent layer))
+                        | .additionalPermanentCost =>
+                          ({ info with permanentCost := if targets.isEmpty then none else some targets }, [])
                       some ({ s with
-                        layerMeta := s.layerMeta.insert layer.n recorded, pending := next :: rest }, targets.map event)
+                        layerMeta := s.layerMeta.insert layer.n recorded, pending := next :: rest }, events)
                     | none => some (confirmShuffleCards s p selected drawSame (finishRevealSelection s selected search) rest)
         else none
     else none
@@ -8909,6 +8937,27 @@ def paySelectedPlayCounters (s : GameState) (p : PlayerId) (layerId : ObjId) (fr
     let queued := queueRuleEventTriggers paid events (before := some s)
     some (finishPaidPlay queued p layerId fromArsenal modeIdx rest, events)
 
+/-- Check an optional set of permanents selected before paying for this play. -/
+def declaredPermanentPlayCost? (s : GameState) (p : PlayerId) (card : CardDef) (layer : ObjId)
+    (selected : List ObjId) : Option (CardFilter × Nat) :=
+  match anyPermanentPlayCost? card with
+  | none => (singlePermanentPlayCost? card (s.declaredCardX layer)).or (optionalPermanentPlayCost? card)
+  | some filters =>
+    if selected.all (optionalPermanentCostChoices s p filters).contains then some (.any, selected.length)
+    else none
+
+/-- Keep the relevant live card properties of the permanents destroyed by one play payment. -/
+def destroyedPlayCostFaces (s : GameState) (selected : List ObjId) (events : List Event) : List CardFace :=
+  selected.filterMap fun id => do
+    if !events.contains (.destroyed id) then none else
+    let face ← s.objectFace? id
+    let live ← s.characteristics id
+    return { face with
+      name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes,
+      supertypes := live.supertypes, color := live.color, keywords := live.keywords,
+      cost := live.cost, power := live.power, defense := live.defense,
+      abilities := if live.abilitiesLost then [] else face.abilities }
+
 /-- Settle a declared play-cost selection, preserving the distinction between additional and alternative costs. -/
 def paySelectedPlayPermanents (s : GameState) (p : PlayerId) (layerId : ObjId)
     (fromArsenal : Bool) (modeIdx : Option Nat) (selected : List ObjId) (rest : List Frame) :
@@ -8918,12 +8967,14 @@ def paySelectedPlayPermanents (s : GameState) (p : PlayerId) (layerId : ObjId)
   else
   let card ← s.cardDefOf? layerId
   let alternative := (s.layerMeta.get? layerId.n).bind (·.permanentResourceAlternative)
-  let (filter, count) ← alternative.or
-    ((singlePermanentPlayCost? card (s.declaredCardX layerId)).or (optionalPermanentPlayCost? card))
+  let (filter, count) ← alternative.or (declaredPermanentPlayCost? s p card layerId selected)
   let (destroyed, events) ← destroySelectedCostPermanents s p filter count selected
     (allowReplaced := alternative.isSome)
   let prior := destroyed.layerMeta.getD layerId.n { controller := p }
-  let paidInfo := { prior with additionalCostPaid := prior.additionalCostPaid || alternative.isNone }
+  let paidInfo := {
+    prior with
+    additionalCostPaid := prior.additionalCostPaid || alternative.isNone
+    permanentsDestroyedForPlay := destroyedPlayCostFaces s selected events }
   let paid := { destroyed with layerMeta := destroyed.layerMeta.insert layerId.n paidInfo }
   let queued := queueRuleEventTriggers paid events (before := some s)
   some (finishPaidPlay queued p layerId fromArsenal modeIdx rest, events)

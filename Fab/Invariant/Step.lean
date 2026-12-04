@@ -1090,7 +1090,10 @@ private theorem selectedPermanentCost_preserves {s s' : GameState} {p : PlayerId
   cases h
   let alternative := (s.layerMeta.get? layerId.n).bind (·.permanentResourceAlternative)
   let prior := destroyed.layerMeta.getD layerId.n { controller := p }
-  let paidInfo := { prior with additionalCostPaid := prior.additionalCostPaid || alternative.isNone }
+  let paidInfo := {
+    prior with
+    additionalCostPaid := prior.additionalCostPaid || alternative.isNone
+    permanentsDestroyedForPlay := destroyedPlayCostFaces s selected events }
   let paid := { destroyed with layerMeta := destroyed.layerMeta.insert layerId.n paidInfo }
   have gone := destroySelectedCostPermanents_preserves hwf hok hrb hpay
   have recorded : StepPreserves destroyed paid :=

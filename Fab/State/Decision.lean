@@ -214,7 +214,7 @@ def FusionRequirement.canComplete (requirement : FusionRequirement) (selected : 
       requirement.canComplete (candidate :: selected) rest || requirement.canComplete selected rest
 termination_by candidates.length
 
-/-- Public zones supported by an optional multi-target card declaration. -/
+/-- How to record public objects chosen as part of a card play. -/
 inductive PlayTargetZone where
   /-- Targets are public cards in the chosen graveyard. -/
   | graveyard
@@ -222,9 +222,11 @@ inductive PlayTargetZone where
   | livingArena
   /-- Targets are controlled public objects in the arena or on the stack. -/
   | controlledObjects
+  /-- Chosen permanents are reserved for the additional destruction cost. -/
+  | additionalPermanentCost
 deriving DecidableEq, Repr
 
-/-- The play waiting for public targets before asset payment. -/
+/-- A play waiting for a public object selection before asset payment. -/
 structure PlayTargetDeclaration where
   /-- The target category determines how the confirmed objects are recorded. -/
   zone : PlayTargetZone := .graveyard
