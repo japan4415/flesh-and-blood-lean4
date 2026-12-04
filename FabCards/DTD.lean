@@ -1157,7 +1157,7 @@ def DTD_080_Y : CardDef :=
       { label := some "Draw on hit", targets := target, body := hit (.prim (.draw .controller (.const 1))) },
       { label := some "Go Again on hit", targets := target,
         body := hit (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) } ] }
-  { DTD_080_Y_meta with front := { DTD_080_Y_meta.front with playEffect := some play }, status := .partial }
+  { DTD_080_Y_meta with front := { DTD_080_Y_meta.front with playEffect := some play }, status := .full }
 
 /-- Morlock Hill offers to banish Minerva Themis when the next remaining damage would be lethal. -/
 def DTD_209_B : CardDef :=

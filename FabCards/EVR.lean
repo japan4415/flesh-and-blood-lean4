@@ -327,7 +327,7 @@ def EVR_138_R : CardDef :=
   { WTR.draftCard EVR_138_R_meta [
     .static_ none .self_ (.definePower (.maximumMatchingChainBaseStat illusionist .power)),
     .static_ none .self_ (.defineDefense (.maximumMatchingChainBaseStat illusionist .defense)) ]
-    (some { replicateChainAbilities := some illusionist }) with status := .partial }
+    (some { replicateChainAbilities := some illusionist }) with status := .full }
 
 /-- Miraging Metamorph creates a token copy of a controlled Aura when destroyed. -/
 def EVR_139_R : CardDef :=
@@ -764,7 +764,7 @@ def EVR_055_Y : CardDef :=
   let front := { EVR_055_Y_meta.front with
     keywords := .goAgain :: EVR_055_Y_meta.front.keywords
     playEffect := some play }
-  { EVR_055_Y_meta with front, status := .partial }
+  { EVR_055_Y_meta with front, status := .full }
 
 /-- Shatter gives the targeted two-handed weapon an optional equipment destruction replacement. -/
 def EVR_054_Y : CardDef :=

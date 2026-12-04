@@ -17,6 +17,7 @@ private def donor (name : String) (power defense : Int) (abilities : List Abilit
 
 private def largePower := donor "High base power" 7 3 [
   .triggered .onPlay false none none { body := .prim (.gainLife .controller (.const 100)) },
+  .triggered .onDefend false none none { body := .prim (.gainLife .controller (.const 100)) },
   .triggered .onAttack false none none { body := .prim (.gainLife .controller (.const 1)) } ]
 private def largeDefense := donor "High base defense" 4 5
 private def attack := WTR.WTR_159_R
@@ -71,6 +72,8 @@ private def gainsAbilitiesWhenDefending : Option Bool := do
   let face ← defended.objectFace? copied
   return live.basePower == some (7 : Int) && live.baseDefense == some (5 : Int) &&
     face.abilities.any (fun | .triggered .onAttack _ _ _ _ => true | _ => false) &&
+    face.abilities.any (fun | .triggered .onDefend _ _ _ _ => true | _ => false) &&
+    defended.pendingTriggers.isEmpty && (defended.zone .stack).isEmpty &&
     defended.lifeOf opponent == 20
 
 private def resolvesCopiedTextWithoutRepayingTheDonor : Option Bool := do
