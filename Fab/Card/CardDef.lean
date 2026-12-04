@@ -84,6 +84,8 @@ inductive PlayRequirement where
   | pitchedMatchingThisTurn (filter : CardFilter)
   /-- At least one currently defending card on the active link must match this filter. -/
   | activeLinkDefender (filter : CardFilter)
+  /-- The active attack is performed by the hero, including their weapon attacks. -/
+  | activeHeroAttack
   /-- The player has already made a wager on the active chain link. -/
   | wageredOnActiveLink
   /-- The announcing player must be unmarked. -/
