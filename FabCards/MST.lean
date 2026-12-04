@@ -1045,9 +1045,30 @@ def MST_051_R : CardDef :=
         body := .prim (.revealHandSubset .controller 0 false (.attackRewards tiger 1)) } ]
     with status := .full }
 
+/-- Offer one instant-speed aura play when this Apparition leaves and no Illusionist aura remains. -/
+def vengefulApparition (base : CardDef) (maximum : Nat) : CardDef :=
+  let illusionistAura : CardFilter := { subtypes := [.aura], supertypes := [.class_ .illusionist] }
+  let eligible : CardFilter := { subtypes := [.aura], maxCost := some maximum }
+  let timing := Effect.grant (.player .controller) (.nextCardAsInstantWithEntryCounter eligible .plusOnePower) .thisTurn
+  WTR.draftCard base [
+    .triggered .onLeaveArena false none (some .sourceInstalledPermanent) {
+      body := .ifThen (.controlledArenaObjectCountGe illusionistAura 1) .nop timing } ]
+
+/-- Vengeful Apparition, red. -/
+def MST_155_R : CardDef :=
+  { vengefulApparition MST_155_R_meta 2 with status := .full }
+
+/-- Vengeful Apparition, yellow. -/
+def MST_156_Y : CardDef :=
+  { vengefulApparition MST_156_Y_meta 1 with status := .full }
+
+/-- Vengeful Apparition, blue. -/
+def MST_157_B : CardDef :=
+  { vengefulApparition MST_157_B_meta 0 with status := .full }
+
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
-  MST_051_R,
+  MST_051_R, MST_155_R, MST_156_Y, MST_157_B,
   MST_048, MST_066, MST_075_B, MST_160, MST_163_B, MST_191_B,
   MST_104_B, MST_109_R, MST_110_Y, MST_111_B, MST_115_R, MST_116_Y, MST_117_B,
   MST_005, MST_028, MST_029, MST_049, MST_068,
