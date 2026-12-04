@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **191 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **189 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -225,12 +225,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_083_R` | PEN083 | Tiger Trap | `todo` |
 | `PEN_085_R` | PEN085 | Rainbow Goo Trap | `todo` |
 | `PEN_111_Y` | PEN111 | Glyph Destruction Nodes | `todo` |
-| `PEN_121_Y` | PEN121 | Embody Greatness | `todo` |
 | `PEN_127_R` | PEN127 | Lunar Mirage | `todo` |
 | `PEN_143_R` | PEN143 | Mist Hunter | `todo` |
 | `PEN_169_R` | PEN169 | Cheating Scoundrel | `todo` |
 | `PEN_218_R` | PEN218 | Doubling Season | `todo` |
-| `PEN_225_B` | PEN225 | Monolith of Galcia | `todo` |
 | `PEN_251_R` | PEN251 | Smoldering Steel | `todo` |
 | `PEN_298_Y` | PEN298 | Walk in My Shoes | `todo` |
 

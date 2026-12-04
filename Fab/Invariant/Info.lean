@@ -1400,10 +1400,11 @@ private theorem HiddenEquiv.cardPlayObjectChoices_eq {viewer : PlayerId} {s1 s2 
         permanentDestructionChoices s1 p filter = permanentDestructionChoices s2 p filter := by
       simpa only [evalPlayerRef] using hpermanentChoices .controller filter
     simp only [publicCardTargetChoices, hactiveCard, hchoices, hmatching, hs, hpermanentChoices, hcontrolled,
-      h.destructionCandidates_eq, h.equipmentItemOrWeaponChoices_eq, h.characteristics_eq,
+      h.destructionCandidates_eq, h.equipmentItemOrWeaponChoices_eq, h.isFrozen_eq, h.characteristics_eq,
       h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq,
       hgraveyard p, hopposingGraves, h.faceUpArsenal p, h.attacksAboveBasePower] <;> rfl
-  simp only [cardPlayObjectChoices, hsingle, hliving, h.livingTargetChoices_eq,
+  have hpublic : publicCardTargetChoices s1 p = publicCardTargetChoices s2 p := funext hsingle
+  simp only [cardPlayObjectChoices, hpublic, hliving, h.livingTargetChoices_eq,
     objectTargetResourceCost, h.characteristics_eq]
 
 private theorem HiddenEquiv.cardPlayCanTargetObjects_eq {p : PlayerId} {s1 s2 : GameState}

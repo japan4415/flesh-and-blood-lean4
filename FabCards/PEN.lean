@@ -1620,6 +1620,37 @@ def PEN_276 : CardDef :=
         body := .grant (.player .controller) .putOnDeckBottomInsteadOfTop .thisTurn } ]
     with status := .full }
 
+/-- Embody Greatness temporarily copies a Classic Constructed Living Legend and keeps base life. -/
+def PEN_121_Y : CardDef :=
+  -- https://fabtcg.com/living-legend/ lists the available names for games with no configured list.
+  let known := [
+    "Arakni, Marionette", "Aurora, Shooting Star", "Azalea, Ace in the Hole",
+    "Bravo, Star of the Show", "Briar, Warden of Thorns", "Chane, Bound by Shadow",
+    "Cindra, Dracai of Retribution", "Dash I/O", "Dash, Inventor Extraordinaire",
+    "Dromai, Ash Artist", "Enigma, Ledger of Ancestry", "Fai, Rising Rebellion",
+    "Florian, Rotwood Harbinger", "Iyslander, Stormbind", "Kayo, Armed and Dangerous",
+    "Kano, Dracai of Aether", "Kassai of the Golden Sand", "Lexi, Livewire",
+    "Nuu, Alluring Desire", "Oldhim, Grandfather of Eternity", "Oscilio, Constella Intelligence",
+    "Prism, Awakener of Sol", "Prism, Sculptor of Arc Light", "Verdance, Thorn of the Rose",
+    "Victor Goldmane, High and Mighty", "Viserai, Rune Blood", "Zen, Tamer of Purpose" ]
+  { WTR.draftCard PEN_121_Y_meta [] (some {
+      body := .prim (.transform (.becomeLivingLegendHero known)) }) with status := .full }
+
+/-- Monolith of Galcia declares any nonempty subset of its four frozen targets. -/
+def PEN_225_B : CardDef :=
+  let categories : List (String × CardFilter) := [
+    ("Ally", { subtypes := [.ally] }),
+    ("Aura", { subtypes := [.aura] }),
+    ("Equipment", { types := [.equipment] }),
+    ("Item", { subtypes := [.item] }) ]
+  let combinations := categories.foldr (fun category remaining =>
+    remaining ++ remaining.map (category :: ·)) [[]]
+  let modes : List ModeSpec := (combinations.filter (!·.isEmpty)).map fun selected =>
+    { label := some ("Destroy frozen " ++ String.intercalate ", " (selected.map Prod.fst))
+      targets := selected.map fun (_, filter) => { kind := .frozenPermanent, filter }
+      body := .seqL (selected.zipIdx.map fun (_, index) => .prim (.destroy (.slot index))) }
+  { WTR.draftCard PEN_225_B_meta [] (some { modes }) with status := .full }
+
 /-- Temporal Wobble targets a cheap non-attack action and gives its controller an action point. -/
 def PEN_112_R : CardDef :=
   let sigil : CardFilter := { subtypes := [.aura], nameContains := some "Sigil" }
@@ -1781,7 +1812,7 @@ def penCards : List CardDef :=
     PEN_177_Y, PEN_249_R, PEN_252, PEN_275, PEN_276,
   PEN_015, PEN_017, PEN_021_B, PEN_060, PEN_078, PEN_084_R, PEN_086_B, PEN_141_R, PEN_182_Y, PEN_190_B, PEN_250_R, PEN_264_B,
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
-  PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_035_R, PEN_043, PEN_050_B, PEN_062_R, PEN_063_B, PEN_064_R, PEN_065_R, PEN_067_B, PEN_109, PEN_112_R, PEN_155, PEN_156_Y, PEN_157_Y, PEN_158_Y, PEN_189_B, PEN_314, PEN_315, PEN_166_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
+  PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_035_R, PEN_043, PEN_050_B, PEN_062_R, PEN_063_B, PEN_064_R, PEN_065_R, PEN_067_B, PEN_109, PEN_112_R, PEN_121_Y, PEN_155, PEN_156_Y, PEN_157_Y, PEN_158_Y, PEN_189_B, PEN_225_B, PEN_314, PEN_315, PEN_166_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_287, PEN_288, PEN_316, PEN_317,
   PEN_226_B, PEN_227, PEN_229_B, PEN_230_B, PEN_299,

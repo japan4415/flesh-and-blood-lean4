@@ -840,3 +840,5 @@ import FabTest.MyrkhellirHelm
 import FabTest.TopsyTurvy
 import FabTest.HelmOfSafeHaven
 import FabTest.TemporalWobble
+import FabTest.MonolithOfGalcia
+import FabTest.EmbodyGreatness
