@@ -1290,7 +1290,14 @@ private theorem finishLivingDamagePrevention_ttr (s : GameState) (p : PlayerId) 
       exact ⟨ht.trans (fields.1.trans settled.1), htn.trans (fields.2.1.trans settled.2.1),
         fun hn => settled.2.2.symm.trans (fields.2.2.symm.trans (hr hn))⟩
 
-set_option maxHeartbeats 1500000 in
+private theorem redirectedCombatDamage_fields (settled prior : GameState) (events : List Event)
+    (damage : ReplacementState) :
+    let next := redirectedCombatDamage settled prior events damage
+    next.turn = settled.turn ∧ next.tournament = settled.tournament ∧ next.result = settled.result := by
+  unfold redirectedCombatDamage queueRuleEventTriggers
+  exact ⟨rfl, rfl, rfl⟩
+
+set_option maxHeartbeats 4000000 in
 private theorem finishArcaneDamage_ttr (s : GameState) (p : PlayerId)
     (effects : List ReplacementEffect) (damage : ReplacementState) (rest : List Frame)
     (attack : Option ObjId) :
@@ -1313,13 +1320,19 @@ private theorem finishArcaneDamage_ttr (s : GameState) (p : PlayerId)
       cases attack with
       | none => exact ⟨ht, htn, hr⟩
       | some id =>
-        split
-        · let redirected := redirectedCombatDamage settled s events result
+        dsimp only
+        by_cases differentRecipient : (s.combat.bind CombatChain.activeLink?).any (·.defender != p) = true
+        · simp only [ite_eq_left differentRecipient]
+          let redirected := redirectedCombatDamage settled s events result
+          let finished := finishCombatDamage redirected id 0 rest
+          change finished.turn = s.turn ∧ finished.tournament = s.tournament ∧
+            (finished.result = none → s.result = none)
+          have hredirect := redirectedCombatDamage_fields settled s events result
           obtain ⟨ft, ftn, fr⟩ := finishCombatDamage_ttr redirected id 0 rest
-          obtain ⟨qt, qtn, qr⟩ := queueRuleEventTriggers_fields settled events
-            (before := some s) (source := result.damageSource)
-          exact ⟨ft.trans (qt.trans ht), ftn.trans (qtn.trans htn), fun hn => hr (qr.symm.trans (fr hn))⟩
-        · let departures := queueArenaDepartures s settled events
+          exact ⟨ft.trans (hredirect.1.trans ht), ftn.trans (hredirect.2.1.trans htn),
+            fun hn => hr (hredirect.2.2.symm.trans (fr hn))⟩
+        · simp only [ite_eq_right differentRecipient]
+          let departures := queueArenaDepartures s settled events
           let firstDamage := result.damageSource.toList.flatMap fun (player, _) =>
             firstDamageDealtTriggers s settled player events
           let queued := queueFirstCombatDamageTriggers s departures firstDamage
@@ -2438,9 +2451,7 @@ private theorem finishQueuedDefenseTriggers_turn_tournament_result (s : GameStat
   | none => exact ⟨rfl, rfl, rfl⟩
   | some trigger =>
     cases h : stackPendingTrigger s trigger.controller trigger none none [] [] rest with
-    | none =>
-      simp only [h, Option.map, Option.getD]
-      exact ⟨rfl, rfl, rfl⟩
+    | none => simp [h]
     | some result =>
       rcases result with ⟨next, events⟩
       simp only [h, Option.map, Option.getD]
@@ -2867,7 +2878,7 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
       | split at h
   · -- chooseTriggerMode pickMode
     split at h
-    · dsimp only at h
+    · try dsimp only at h
       split at h
       · cases h
         exact ⟨rfl, rfl, rfl⟩

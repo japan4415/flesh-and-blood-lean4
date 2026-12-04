@@ -6774,8 +6774,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
         player := p, object := layerId, names := chars.allNames, types := chars.types, subtypes := chars.subtypes
         supertypes := chars.supertypes, baseResourceCost := printed + x
         basePower := chars.basePower
-          keywords := if chars.abilitiesLost then [] else chars.keywords
-          arcaneEffect := dealsArcane })) ++
+        keywords := if chars.abilitiesLost then [] else chars.keywords
+        arcaneEffect := dealsArcane })) ++
       s.cardPlaysThisTurn
     pending := flush ++ (.priority p 0 :: rest) }
 
