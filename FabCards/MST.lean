@@ -709,7 +709,7 @@ def MST_227_B : CardDef :=
   let driver : CardFilter := { nameIn := ["Hyper Driver"], subtypes := [.item] }
   let mechanoid : CardFilter := { nameIn := ["Construct Nitro Mechanoid"] }
   { WTR.draftCard MST_227_B_meta [] (some {
-      variableControlledTargets := some driver
+      variablePlayTargets := some (.controlled driver)
       body := .seqL [
         .prim (.instructCounters .steam (.addToDeclared driver)),
         .prim (.createTokenAmount .controller EVO.EVO_234.id .xValue (entryCounter := some .steam)),

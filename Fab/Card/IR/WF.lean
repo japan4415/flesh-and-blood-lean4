@@ -283,6 +283,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .arcaneDamageToMany (.opponents _ _) | .revealSelfInArsenal => true
   | .arcaneDamageToMany (.chosenOpponent amount) => decide (amount > 0)
   | .arcaneDamageToMany (.declaredHeroAndAllies amount first) => decide (amount > 0) && first.isNone
+  | .arcaneDamageToMany .afterDestroyingDeclaredAuras => hasX && decide (numSlots == 1)
   | .arcaneDamageToMany (.livingObjects amount targets first) =>
     decide (amount > 0 && numSlots = 1) && targets.isEmpty && first.isNone
   | .dealDamageToLiving _ target amount _ => target.wfBool numSlots env && amount.wfBool numSlots env hasX
@@ -671,7 +672,7 @@ def EffectDef.wfBool (ed : EffectDef) (inheritedHasX : Bool := false) : Bool :=
   let hasX := inheritedHasX || hasXCost ed.extraCosts
   ed.extraCosts.all (fun ec => match ec.cond with | none => true | some c => c.wfBool numSlots) &&
   ed.permanentsInsteadOfResources.all (fun (_, count) => decide (0 < count)) &&
-  (ed.variableControlledTargets.isNone || hasX) &&
+  (ed.variablePlayTargets.isNone || hasX) &&
   ed.targets.all (TargetSpec.wfBool numSlots) &&
   ed.body.wfBool numSlots [] hasX &&
   ed.invalidActivationTargetEffect.all (·.wfBool 0 [] hasX) &&

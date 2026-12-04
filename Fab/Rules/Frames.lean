@@ -1786,7 +1786,10 @@ def cardPlayHeroChoices (s : GameState) (p : PlayerId) (layerId : ObjId)
     (modeIdx : Option Nat) : List PlayerId :=
   let targets := ((s.cardDefOf? layerId).map (cardPlayTargets · modeIdx)).getD []
   if targets == [{ kind := .opposingHero }] then s.turnOrder.filter (· != p)
-  else if (heroAndLivingPlaySpec? targets).isSome then s.turnOrder.filter (fun hero => s.lifeOf hero > 0)
+  else if (heroAndLivingPlaySpec? targets).isSome ||
+      ((s.cardDefOf? layerId).bind (·.front.playEffect) |>.bind (·.variablePlayTargets)) ==
+        some .zeroCostAurasOfTargetHero then
+    s.turnOrder.filter (fun hero => s.lifeOf hero > 0)
   else s.turnOrder
 
 /-- Select target declaration or cost payment after any required mode has been chosen (CR 5.1.4a). -/
@@ -1804,31 +1807,36 @@ def cardPlayTargetFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromAr
   | none => pay
   | some card =>
     let targets := cardPlayTargets card modeIdx
-    if let some filter := card.front.playEffect.bind (·.variableControlledTargets) then
-      let eligible := (controlledCounterTargets s p filter true).erase layerId
+    if let some group := card.front.playEffect.bind (·.variablePlayTargets) then
       let info := s.layerMeta.getD layerId.n { controller := p }
-      match info.variableResources with
-      | none =>
-        let assets := if info.waivesBaseResources then 0 else
-          printedXLimit s p card info.banishedResourceDiscount info.fromBanished (some layerId)
-        .chooseVariableResources p layerId fromArsenal modeIdx cost (min assets eligible.length) false
-          (some (List.range (eligible.length + 1)))
-      | some 0 => pay
-      | some count =>
-        let selection : DeckSearchChoice := {
-          destination := .player p .permanent
-          reveal := false
-          mayFail := false
-          shuffleAfter := false
-          searchesDeck := false
-          exactSelectionCount := some count
-          declarePlayTargets := some {
-            zone := .controlledObjects
-            layer := layerId
-            fromArsenal := fromArsenal
-            modeIndex := modeIdx
-            cost := cost } }
-        .chooseShuffleCards p count eligible [] false (some selection)
+      if group == .zeroCostAurasOfTargetHero && info.heroTarget.isNone then
+        .choosePlayHero p layerId fromArsenal modeIdx cost
+      else
+        let eligible := match group with
+          | .controlled filter => (controlledCounterTargets s p filter true).erase layerId
+          | .zeroCostAurasOfTargetHero => (info.heroTarget.map (zeroCostAuraTargets s)).getD []
+        match info.variableResources with
+        | none =>
+          let assets := if info.waivesBaseResources then 0 else
+            printedXLimit s p card info.banishedResourceDiscount info.fromBanished (some layerId)
+          .chooseVariableResources p layerId fromArsenal modeIdx cost (min assets eligible.length) false
+            (some (List.range (eligible.length + 1)))
+        | some 0 => pay
+        | some count =>
+          let selection : DeckSearchChoice := {
+            destination := .player p .permanent
+            reveal := false
+            mayFail := false
+            shuffleAfter := false
+            searchesDeck := false
+            exactSelectionCount := some count
+            declarePlayTargets := some {
+              zone := .controlledObjects
+              layer := layerId
+              fromArsenal := fromArsenal
+              modeIndex := modeIdx
+              cost := cost } }
+          .chooseShuffleCards p count eligible [] false (some selection)
     else if card.front.playEffect.any (·.requiresExactXObjectCost) then
       let candidates := (cardPlayObjectChoices s p card modeIdx).getD []
       let info := s.layerMeta.getD layerId.n { controller := p }
@@ -8313,7 +8321,10 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         else { info with secondHeroTarget := some hero }
       let recorded := { s with layerMeta := s.layerMeta.insert layerId.n declared }
       let next : Frame := if needSecond then .choosePlayHero p layerId fromArsenal modeIdx cost
-        else if (heroAndLivingPlaySpec? targets).isSome then cardPlayTargetFrame recorded p layerId fromArsenal modeIdx cost
+        else if (heroAndLivingPlaySpec? targets).isSome ||
+            ((s.cardDefOf? layerId).bind (·.front.playEffect) |>.bind (·.variablePlayTargets)) ==
+              some .zeroCostAurasOfTargetHero then
+          cardPlayTargetFrame recorded p layerId fromArsenal modeIdx cost
         else cardPaymentFrame s p layerId fromArsenal modeIdx cost
       some ({ recorded with pending := next :: rest },
         [.targetedHero layerId hero])
