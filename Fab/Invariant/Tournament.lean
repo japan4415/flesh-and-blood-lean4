@@ -351,7 +351,7 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | discardChosen _ _ _ _ _
     | banishChosen _ _ _ _ _ _ _ _ | decompose _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
-    | onContractCompletedThisTurn _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ | onCombatClose _
+    | onContractCompletedThisTurn _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ | onCombatClose _ | onGoAgainThisTurn _ _
     | onAttackActionHitsThisChain _ | onHeroDamagedByAttackThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _
     | onPlayerEndPhase _ _
     | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onNextArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | heave _ _ | defendWithSourceEquipment _ =>
@@ -1618,7 +1618,9 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
                 obtain ⟨ct, cn, cr⟩ := settleCardCrank_ttr res.1 info.controller res.2 payCrank
                 exact ⟨ct.trans mt, cn.trans mn, cr.trans mr⟩
       · exact ⟨rfl, rfl, rfl⟩
-    let queued := queueCardTriggers p2.1 (weaponAttackKeywordGainTriggers s p2.1)
+    let goAgain := if resolvedLayerGoAgain s layerId info && (!isDefReact || joinsDefense) then
+      goAgainResolutionTriggers s info.controller else []
+    let queued := queueCardTriggers p2.1 (goAgain ++ weaponAttackKeywordGainTriggers s p2.1)
     have hq : queued.turn = p2.1.turn ∧ queued.tournament = p2.1.tournament ∧
         queued.result = p2.1.result := ⟨rfl, rfl, rfl⟩
     obtain ⟨ht, htn, hr⟩ := finishResolvedLayer_ttr queued layerId info p2.2 rest

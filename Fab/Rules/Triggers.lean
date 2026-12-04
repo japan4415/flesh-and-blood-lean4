@@ -141,6 +141,8 @@ inductive DelayedTriggerWatch where
   | combatClose
   /-- Trigger once when this exact active chain link becomes resolved (CR 7.6.2). -/
   | combatLinkResolves (link : LinkId)
+  /-- Repeats when the controller resolves Go Again in the registration turn. -/
+  | goAgainThisTurn (turn : Nat) (livingTarget : TargetSpec)
   /-- The next positive arcane damage this effect’s controller deals to a hero this turn. -/
   | nextHeroArcaneDamageThisTurn (turn : Nat) (token : CardId)
   /-- The next positive arcane damage this effect's controller deals this turn. -/

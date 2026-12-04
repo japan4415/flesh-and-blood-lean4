@@ -1117,8 +1117,17 @@ def ROS_075_R : CardDef :=
       body := .may (.grant (.player .controller) (.nextCardAsInstant nonAttack) .thisChainLink) .nop }]
     with status := .full }
 
+/-- Arc Lightning observes every Go Again resolution this turn, including its own. -/
+def ROS_010_Y : CardDef :=
+  { WTR.draftCard ROS_010_Y_meta [] (some {
+      body := .seqL [
+        .onGoAgainThisTurn (arcaneToLiving 1) { kind := .livingCard },
+        .grant (.nextCardPlayed { types := [.action] }) (.grantKeyword .goAgain) .thisTurn ] })
+    with status := .full }
+
 /-- Behavior overrides for the generated ROS metadata. -/
 def overrides : List CardDef := [
+  ROS_010_Y,
   ROS_075_R,
   ROS_015, ROS_021,
   ROS_115,
