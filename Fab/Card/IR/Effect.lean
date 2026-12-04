@@ -800,6 +800,10 @@ inductive ClashAward where
   | sourceDefenseOnWin (defense : Nat)
   /-- The initiator destroys the opposing top card on a win or loses weapon power on a loss. -/
   | grindstone
+  /-- Bottom both revealed cards, then clash a second time for the named tokens. -/
+  | repeatAfterBottom (rewards : List CardId)
+  /-- Award the tokens only when this winner also won the preceding clash. -/
+  | winBoth (firstWinner : Option PlayerId) (rewards : List CardId)
 deriving DecidableEq, Repr
 
 /-- Public zones that can supply cards to turn face down. -/

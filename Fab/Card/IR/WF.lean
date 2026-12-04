@@ -178,6 +178,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .createTokenForChosenOpponent _ | .equipWeaponTokens _ _ => true
   | .chooseOpposingTokens tokens _ => !tokens.isEmpty
   | .chooseOpposingTokensStep _ _ _ _ | .selectCure _ _ | .finishCure _ _ _ => false
+  | .clash _ (.winBoth _ _) _ => false
   | .clash opposing _ _ => opposing.wfBool numSlots
   | .draw p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .finishDraw _ => false

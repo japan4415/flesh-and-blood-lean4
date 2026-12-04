@@ -1133,6 +1133,11 @@ def HVY_099 : CardDef :=
       body := .grant (.obj (.slot 0)) (.grantTrigger .onHit none (.prim (.draw .controller (.const 1)))) .thisChainLink } ]
     with status := .full }
 
+/-- Trounce bottoms both reveals and rewards the hero who wins both clashes. -/
+def HVY_061_R : CardDef :=
+  { defendAndClash HVY_061_R_meta (.repeatAfterBottom [DYN.DYN_243.id, TCC.TCC_105.id, TCC.TCC_107.id])
+    with status := .full }
+
 /-- Luminaris grants Go Again independently to the first Herald played and first Angel attack. -/
 def HVY_254 : CardDef :=
   { WTR.draftCard HVY_254_meta [
@@ -1141,7 +1146,7 @@ def HVY_254 : CardDef :=
 
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  HVY_254, HVY_090, HVY_091, HVY_099,
+  HVY_061_R, HVY_254, HVY_090, HVY_091, HVY_099,
   HVY_102_Y,
   HVY_012_Y, HVY_059_Y, HVY_105_Y, HVY_208_R, HVY_245, HVY_246_B, HVY_248_B, HVY_249_R, HVY_250_B, HVY_251_R,
   HVY_001, HVY_002, HVY_014_R, HVY_016_R,

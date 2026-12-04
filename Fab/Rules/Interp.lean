@@ -3729,6 +3729,10 @@ def clashResolution (s : GameState) (ctrl opposing : PlayerId) (src : ObjId) (aw
         | .grindstone =>
           (ctrl, if player == ctrl then [.prim (.destroyCards (.seated opposing) (.deckTop 1))]
             else [.prim (.addCounter .self_ .minusOnePower (.const 1))])
+        | .repeatAfterBottom _ => (ctrl, [])
+        | .winBoth earlier rewards =>
+          (player, if earlier == some player then rewards.map (fun token => .prim (.createToken .controller token 1))
+            else [])
       if effects.isEmpty then [] else [Frame.run resolver src false [] effects]
     let winningCard := winner.bind fun player =>
       ((s.zone (.player player .deck)).head?).map (.clashWonWith player (otherHero player))
@@ -3739,8 +3743,16 @@ def clashResolution (s : GameState) (ctrl opposing : PlayerId) (src : ObjId) (aw
     let bottom := revealers.filterMap fun player =>
       ((s.zone (.player player .deck)).head?).map fun id =>
         Frame.run player src false [] [.may (.prim (.putChosenDeckCardsOnBottom .controller [id])) .nop]
+    let repeats := match award with
+      | .repeatAfterBottom rewards =>
+        let bottomBoth := [ctrl, opposing].flatMap fun player =>
+          ((s.zone (.player player .deck)).head?).toList.map fun id =>
+            Effect.prim (.putChosenDeckCardsOnBottom (.seated player) [id])
+        let next := Effect.prim (.clash (.seated opposing) (.winBoth winner rewards))
+        [.run ctrl src false [] (bottomBoth ++ [next])]
+      | _ => []
     (first.toList ++ second.toList ++ [.clashed ctrl opposing winner] ++ winningCard.toList,
-      continuation ++ bottom)
+      continuation ++ bottom ++ repeats)
 
 /-- Prepare an arsenal placement using the instructed hand filter. -/
 def handArsenalFrames (s : GameState) (player : PlayerId) (source : ObjId)
