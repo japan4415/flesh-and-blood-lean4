@@ -9,6 +9,14 @@ namespace FabCards.MPW
 
 open Fab FabCards.MPW.Meta
 
+/-- Zenith Blade's first attack has Go Again while the blade has been sharpened this turn. -/
+def MPW_005 : CardDef :=
+  let sharpenedFirst := Condition.and_ (.sourceWeaponAttackCount 1) .attackSourceSharpened
+  { WTR.draftCard MPW_005_meta [
+      WTR.weaponAttackAbility 1,
+      .static_ (some sharpenedFirst) .sourceWeaponAttacks (.grantKeyword .goAgain) ]
+    with status := .full }
+
 /-- Dealer's Grip can boost an attack with an established wager. -/
 def MPW_019 : CardDef :=
   { WTR.draftCard MPW_019_meta [.activated .attackReaction false { resources := 2 }
@@ -624,7 +632,7 @@ def MPW_068_R : CardDef :=
     with status := .full }
 
 /-- Implemented Mastery Pack Warrior card rules. -/
-def overrides : List CardDef := [DDD_005, MPW_068_R,
+def overrides : List CardDef := [DDD_005, MPW_005, MPW_068_R,
   MPW_013, MPW_046_B, MPW_047_B, MPW_144_R,
   MPW_009, MPW_063_Y,
   MPW_036_B,

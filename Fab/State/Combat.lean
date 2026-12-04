@@ -94,6 +94,8 @@ structure ChainLink where
   priorAttackSupertypes : List Supertype := []
   /-- Attackers and keywords already seen on this turn's attacks before this link. -/
   priorAttackKeywords : List (PlayerId × KeywordInst) := []
+  /-- Earlier attacks with this exact weapon during this turn. -/
+  priorSourceWeaponAttacks : Nat := 0
   /-- Value of X declared when playing this attack action card. -/
   declaredX : Nat := 0
   /-- Attacking player. -/

@@ -294,9 +294,14 @@ def sourceWeaponAttackModifiers (s : GameState) (link : ChainLink) : List Contin
     let face ← s.objectFace? id
     if weapon.faceDown || chars.abilitiesLost || !chars.types.contains .weapon ||
         !(link.attack.any (s.zone .combatChain).contains) then return []
-    let applies : Condition → Bool
+    let rec applies : Condition → Bool
       | .pitchedForCurrentPlay filter => link.pitchedForPlay.any (cardFaceMatches filter)
       | .playedSupertypeOnLink supertype => link.playedCardSupertypes.contains (chars.controller, supertype)
+      | .sourceWeaponAttackCount count => link.priorSourceWeaponAttacks + 1 == count
+      | .attackSourceSharpened => s.sharpenedThisTurn.any (·.target == id)
+      | .and_ first second => applies first && applies second
+      | .or_ first second => applies first || applies second
+      | .not_ condition => !applies condition
       | other => evalCondition s chars.controller id false other
     return face.abilities.filterMap fun
       | .static_ condition .sourceWeaponAttacks modifier => if condition.all applies then some modifier else none
@@ -1910,6 +1915,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       priorAttackSupertypes := s.attackSupertypesThisTurn.filterMap fun (player, supertype) =>
         if player == attacker then some supertype else none
       priorAttackKeywords := s.attackKeywordsThisTurn
+      priorSourceWeaponAttacks := (srcWeapon?.map s.weaponSourcesAttackedThisTurn.count).getD 0
       declaredX := attackInfo.variableResources.getD 0
       attacker := attacker
       defender := defender
