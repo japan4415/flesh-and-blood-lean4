@@ -232,6 +232,18 @@ def MST_128_Y : CardDef := { pickToPieces MST_128_Y_meta with status := .full }
 /-- Pick to Pieces, blue. -/
 def MST_129_B : CardDef := { pickToPieces MST_129_B_meta with status := .full }
 
+/-- Shadowrealm Horror scales with the high-power cards paid to play it. -/
+def MST_236_R : CardDef :=
+  let strong : CardFilter := { minPower := some 6 }
+  { WTR.draftCard MST_236_R_meta [
+      .static_ (some (.banishedForPlayMatches strong 1)) .self_ (.addPower (.const 1)),
+      .static_ (some (.banishedForPlayMatches strong 2)) .self_ (.grantKeyword .goAgain) ]
+    (some {
+      extraCosts := [{ cost := .banishRandom 3 }]
+      orderRandomBanishCost := true
+      playOnePaidBanishment := some (strong, 3) })
+    with status := .full }
+
 /-- Aim strengthens Murky Water, and its hit may load one of three newly banished traps. -/
 def MST_233_R : CardDef :=
   let aimed := Condition.not_ (.sourceCounterLt .aim 1)
@@ -1288,7 +1300,7 @@ def overrides : List CardDef := [
   MST_173_R, MST_174_Y, MST_175_B, MST_176_R, MST_177_Y, MST_178_B,
   MST_050, MST_057_R, MST_058_Y, MST_059_B,
   MST_060_R, MST_061_Y, MST_062_B, MST_063_R, MST_064_Y, MST_065_B,
-  MST_233_R, MST_234_R,
+  MST_233_R, MST_234_R, MST_236_R,
   MST_127_R, MST_128_Y, MST_129_B,
   MST_197_R, MST_198_R, MST_199_R, MST_203_R, MST_204_Y, MST_205_B,
   MST_143_R, MST_144_Y, MST_145_B, MST_146_R, MST_147_Y, MST_148_B,

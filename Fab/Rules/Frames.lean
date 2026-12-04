@@ -587,7 +587,7 @@ def heroAllowsBanishedPlay (s : GameState) (p : PlayerId) (card : ObjId) : Bool 
 
 /-- A face-up banished card needs an applicable origin permission (CR 5.1.1a). -/
 def hasBanishedPlayPermission (s : GameState) (p : PlayerId) (id : ObjId)
-    (asInstant : Bool := false) (includeWaiver : Bool := true) : Bool :=
+    (asInstant : Bool := false) (includeWaiver : Bool := true) (includeGroup : Bool := true) : Bool :=
   let printed := !asInstant && (s.zone (.player p .banished)).contains id &&
     (s.characteristics id).any (fun chars => !chars.abilitiesLost) &&
     (s.objectFace? id).any fun face =>
@@ -609,6 +609,7 @@ def hasBanishedPlayPermission (s : GameState) (p : PlayerId) (id : ObjId)
     effect.controller == p && effect.target == .obj id && !effect.waitsForNextTurn &&
       match effect.op with
       | .allowBanishedPlayAsInstant _ => true
+      | .allowOneBanishedPlay => !asInstant && includeGroup
       | .allowDiscountedBanishedPlay _ => !asInstant
       | .allowBanishedPlayInActionPhase => !asInstant && s.phase == .actionPhase && s.active == some p
       | .allowBanishedPlay attack =>
@@ -5509,6 +5510,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       firstWateryGravePlay
       paidChainLink := ((s.combat.bind CombatChain.activeLink?).map (·.linkId.n)).getD 0
       modeIdx := modeIdx
+      banishedPlayGroup := (s.layerMeta.get? layerId.n).bind (·.banishedPlayGroup)
       heroTarget := (s.layerMeta.get? layerId.n).bind (·.heroTarget)
       secondHeroTarget := (s.layerMeta.get? layerId.n).bind (·.secondHeroTarget)
       attackRecipient := (s.layerMeta.get? layerId.n).bind (·.attackRecipient)
@@ -5589,6 +5591,10 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     else remainingEffects
   let remainingEffects := if isAction then effectsAfterPayingAction remainingEffects p
     else remainingEffects
+  let remainingEffects := if (s.layerMeta.get? layerId.n).any (·.waivesBaseResources) || updatedInfo.runeGated
+    then remainingEffects
+    else remainingEffects.filter fun effect =>
+      effect.op != .allowOneBanishedPlay || updatedInfo.banishedPlayGroup != some effect.source || effect.controller != p
   let activation := paidWeaponActivation? s layerId
   let effects := match activation with
     | some (weapon, index) =>
@@ -5673,15 +5679,25 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     (newTriggers.map (·, false) ++ attackTargetTriggers ++
       installedCardPlayTriggers s layerId p dealsArcane current.supertypesPlayedThisTurn playedPower ++ delayed ++
       reactionTriggers ++ opposingAttackReactionTriggers s p attackReaction ++ costTriggers ++ fusionTriggers ++ timingDraw)
+  let permissions := (card.bind (·.front.playEffect)).toList.flatMap fun definition =>
+    definition.playOnePaidBanishment.toList.flatMap fun (filter, minimum) =>
+      if (s.characteristics layerId).any (·.abilitiesLost) ||
+          (updatedInfo.effectCostBanished.countP (cardFaceMatches filter)) < minimum then []
+      else
+        let eligible := updatedInfo.effectCostBanishedIds.filter (s.faceUpBanishedContents p).contains
+        eligible.zipIdx.map fun (id, index) =>
+          let timestamp := queued.nextTimestamp + index
+          { id := timestamp, source := layerId, controller := p, target := .obj id,
+            op := .allowOneBanishedPlay, duration := .thisTurn, timestamp := ⟨timestamp⟩ : ContinuousEffect }
   let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
   let color := (s.obj? layerId).bind fun obj =>
     if obj.kind.isCard then (s.objectFace? layerId).bind (·.color) else none
   { s with
     combat := combatAfterPayment s p attackReaction reaction instant isCard
-    activeEffects := effects
+    activeEffects := effects ++ permissions
     pendingTriggers := queued.pendingTriggers
     delayedTriggers := waiting
-    nextTimestamp := queued.nextTimestamp
+    nextTimestamp := queued.nextTimestamp + permissions.length
     triggeredThisTurn := queued.triggeredThisTurn
     playRollback := none
     activatedThisTurn := s.activatedThisTurn ++ activation.toList ++
@@ -8104,6 +8120,12 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
             (fromBanished := fromBanished) (source := some id)
         | none => {}
       let instantSpeed := asInstant || canPlayFromBanished s p id true
+      let banishedPlayGroup := if !fromBanished || instantSpeed ||
+          hasBanishedPlayPermission s p id (includeWaiver := false) (includeGroup := false)
+        then none
+        else (s.activeEffects.find? fun effect =>
+          effect.controller == p && effect.target == .obj id && effect.op == .allowOneBanishedPlay &&
+            !effect.waitsForNextTurn).map (·.source)
       let timingGrant := if asInstant then selected.bind fun card =>
         rewardedInstantPermission? s p id card.front else none
       let timed (value : AssetCost) : AssetCost :=
@@ -8135,6 +8157,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           else moved.layerMeta.insert layerId.n {
             controller := p
             fromBanished
+            banishedPlayGroup
             fromGraveyard
             fromHand
             playedAsInstant := instantSpeed
@@ -9273,10 +9296,24 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     some (finishPaidPlay (queueRuleEventTriggers paid events) p layerId fromArsenal modeIdx rest discarded
       (discardEvents := events), events)
   | .payRandomBanish p layerId fromArsenal modeIdx count fromHand :: rest =>
-    let (paid, events) := banishManyObjs s p false ((randomBanishCostCards s p fromHand).take count)
-    let recorded := recordBanishPayment paid p layerId events
-    let queued := queueRuleEventTriggers recorded events (before := some s)
-    some (finishPaidPlay queued p layerId fromArsenal modeIdx rest, events)
+    let candidates := (randomBanishCostCards s p fromHand).take count
+    let chooseOrder := (s.cardDefOf? layerId).any (fun card => card.front.playEffect.any (·.orderRandomBanishCost))
+    if chooseOrder && 1 < count then
+      let source := if fromHand then ZoneKind.hand else .graveyard
+      let payment : BanishPlaySelection := ⟨layerId, fromArsenal, modeIdx, count, count, source, false⟩
+      let selection : DeckSearchChoice := {
+        destination := .player p .banished
+        reveal := false
+        mayFail := false
+        shuffleAfter := false
+        searchesDeck := false
+        banishPayment := some payment }
+      some ({ s with pending := .chooseShuffleCards p count candidates [] false (some selection) :: rest }, [])
+    else
+      let (paid, events) := banishManyObjs s p false candidates
+      let recorded := recordBanishPayment paid p layerId events
+      let queued := queueRuleEventTriggers recorded events (before := some s)
+      some (finishPaidPlay queued p layerId fromArsenal modeIdx rest, events)
   | .resolveStack :: rest =>
     match s.zone .stack with
     | topId :: _ =>

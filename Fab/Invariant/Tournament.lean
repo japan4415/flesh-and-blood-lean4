@@ -1580,21 +1580,24 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     let ids := (randomBanishCostCards s p fromHand).take count
     have hinv := banishManyObjs_ttr p false ids s
     dsimp only at h
-    generalize banishManyObjs s p false ids = paid at h hinv
-    rcases paid with ⟨paidState, events⟩
-    let recorded := recordBanishPayment paidState p layerId events
-    let queued := queueRuleEventTriggers recorded events (before := some s)
-    have heq : finishPaidPlay queued p layerId fromArsenal modeIdx rest = s' :=
-      congrArg Prod.fst (Option.some.inj h)
-    rw [← heq]
-    have hturn : recorded.turn = s.turn := hinv.1
-    have htournament : recorded.tournament = s.tournament := hinv.2.1
-    have hresult : recorded.result = s.result := hinv.2.2
-    have hq := queueRuleEventTriggers_fields recorded events (before := some s)
-    have hf := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest
-    exact timeLimitBounded_of_eq hb (hf.1.trans (hq.1.trans hturn))
-      (hf.2.1.trans (hq.2.1.trans htournament))
-      (fun hr => (hf.2.2.trans (hq.2.2.trans hresult)) ▸ hr)
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+      exact timeLimitBounded_of_eq hb rfl rfl id
+    · generalize banishManyObjs s p false ids = paid at h hinv
+      rcases paid with ⟨paidState, events⟩
+      let recorded := recordBanishPayment paidState p layerId events
+      let queued := queueRuleEventTriggers recorded events (before := some s)
+      have heq : finishPaidPlay queued p layerId fromArsenal modeIdx rest = s' :=
+        congrArg Prod.fst (Option.some.inj h)
+      rw [← heq]
+      have hturn : recorded.turn = s.turn := hinv.1
+      have htournament : recorded.tournament = s.tournament := hinv.2.1
+      have hresult : recorded.result = s.result := hinv.2.2
+      have hq := queueRuleEventTriggers_fields recorded events (before := some s)
+      have hf := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest
+      exact timeLimitBounded_of_eq hb (hf.1.trans (hq.1.trans hturn))
+        (hf.2.1.trans (hq.2.1.trans htournament))
+        (fun hr => (hf.2.2.trans (hq.2.2.trans hresult)) ▸ hr)
   · -- resolveStack
     split at h
     · split at h <;>

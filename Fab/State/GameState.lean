@@ -149,6 +149,8 @@ structure LayerInfo where
   faceUpFromArsenal : Bool := false
   /-- Whether the card was announced from a public banished zone (CR 5.1.1a). -/
   fromBanished : Bool := false
+  /-- Source grouping one-use permissions for the announced card's banished play. -/
+  banishedPlayGroup : Option ObjId := none
   /-- Whether this card was played from a graveyard. -/
   fromGraveyard : Bool := false
   /-- This was the player's first Watery Grave play from the graveyard this turn. -/

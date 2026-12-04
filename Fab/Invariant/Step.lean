@@ -2167,20 +2167,23 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
     let ids := (randomBanishCostCards s p fromHand).take count
     have hinv := banishManyObjs_inv p false ids hwf hok
     dsimp only at h
-    generalize banishManyObjs s p false ids = paid at h hinv
-    rcases paid with ⟨paidState, events⟩
-    have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
-    rw [← heq]
-    obtain ⟨hwf1, hok1, hp1, hc1, hr1⟩ := hinv
-    have hPaid : StepPreserves s paidState :=
-      ⟨hwf1, hok1, GameState.RollbackOk.preserve hrb hc1 hr1 hp1, hp1, hc1⟩
-    let recorded := recordBanishPayment paidState p layerId events
-    have hRecorded : StepPreserves paidState recorded :=
-      sameBoard_preserves hPaid.wf hPaid.ownerOk hPaid.rollbackOk rfl rfl rfl rfl rfl
-    have hQueued := queueRuleEventTriggers_preserves hRecorded.wf hRecorded.ownerOk hRecorded.rollbackOk
-      events (before := some s)
-    exact hPaid.trans (hRecorded.trans (hQueued.trans
-      (finishPaidPlay_preserves_board hQueued.wf hQueued.ownerOk p layerId fromArsenal modeIdx rest)))
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+      exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+    · generalize banishManyObjs s p false ids = paid at h hinv
+      rcases paid with ⟨paidState, events⟩
+      have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
+      rw [← heq]
+      obtain ⟨hwf1, hok1, hp1, hc1, hr1⟩ := hinv
+      have hPaid : StepPreserves s paidState :=
+        ⟨hwf1, hok1, GameState.RollbackOk.preserve hrb hc1 hr1 hp1, hp1, hc1⟩
+      let recorded := recordBanishPayment paidState p layerId events
+      have hRecorded : StepPreserves paidState recorded :=
+        sameBoard_preserves hPaid.wf hPaid.ownerOk hPaid.rollbackOk rfl rfl rfl rfl rfl
+      have hQueued := queueRuleEventTriggers_preserves hRecorded.wf hRecorded.ownerOk hRecorded.rollbackOk
+        events (before := some s)
+      exact hPaid.trans (hRecorded.trans (hQueued.trans
+        (finishPaidPlay_preserves_board hQueued.wf hQueued.ownerOk p layerId fromArsenal modeIdx rest)))
   · -- resolveStack
     split at h
     · split at h <;>
@@ -3853,7 +3856,10 @@ theorem microStep_isSome {s : GameState} {f : Frame} {rest : List Frame}
   | playPayCost _ _ _ _ _ =>
     dsimp only
     repeat' first | rfl | split
-  | arcaneDamage _ _ _ _ _ | payRandomDiscard _ _ _ _ _ | payRandomBanish _ _ _ _ _ _ | payEffectResources _ => rfl
+  | arcaneDamage _ _ _ _ _ | payRandomDiscard _ _ _ _ _ | payEffectResources _ => rfl
+  | payRandomBanish _ _ _ _ _ _ =>
+    dsimp only
+    split <;> rfl
   | resolveStack =>
     dsimp only
     split
