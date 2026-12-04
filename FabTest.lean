@@ -830,3 +830,4 @@ import FabTest.AstralStrike
 import FabTest.AdversityEquipment
 import FabTest.DragonsOfLegend
 import FabTest.DeathmatchArena
+import FabTest.GravenGaslight
