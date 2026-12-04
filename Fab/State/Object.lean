@@ -90,6 +90,8 @@ structure Object where
   demiHeroBaseLife : Option Int := none
   /-- Non-physical sub-cards carried by this permanent, in attachment order (CR 3.0.14). -/
   tokenMaterials : List CardId := []
+  /-- The immutable copiable face inherited by this token at creation. -/
+  copiedTokenFace : Option CardFace := none
   /-- Public top-card that contains this physical sub-card, if any (CR 3.0.14). -/
   subCardOf : Option ObjId := none
   /-- Timestamp when this object instance was created (CR 6.3.3). -/

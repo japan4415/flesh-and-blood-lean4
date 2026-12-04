@@ -322,6 +322,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .openBoosters _ => true
   | .transform (.chooseTokens _ _ _) | .copyFirstDestroyedDiseasesThisTurn => true
   | .transform (.selectedToken _ _ _ _) | .transform (.copyAttackFace _ (some _)) => false
+  | .transform (.copyPermanentAsToken _ selected cranked) => selected.isNone && cranked.isNone
   | .transform (.copyAttackFace target none) => target.wfBool numSlots env
   | .transform (.becomeDemiHero _) | .transform .returnToBaseHero => true
   | .transform (.invocation _ target) | .transform (.targetedToken _ _ target _)

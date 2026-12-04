@@ -321,6 +321,12 @@ def EVR_135_Y : CardDef := { timekeepersWhim EVR_135_Y_meta 4 with status := .fu
 /-- Timekeeper's Whim, blue. -/
 def EVR_136_B : CardDef := { timekeepersWhim EVR_136_B_meta 3 with status := .full }
 
+/-- Miraging Metamorph creates a token copy of a controlled Aura when destroyed. -/
+def EVR_139_R : CardDef :=
+  { WTR.draftCard EVR_139_R_meta [
+    .triggered .onDestroy false none none {
+      body := .prim (.transform (.copyPermanentAsToken { subtypes := [.aura] })) } ] with status := .full }
+
 /-- Create a Spectral Shield when a Phantasmal Haze is destroyed. -/
 def phantasmalHaze (base : CardDef) : CardDef :=
   WTR.draftCard base [
@@ -1128,7 +1134,7 @@ def overrides : List CardDef :=
   EVR_066_R,EVR_067_Y,EVR_068_B,EVR_164_R,EVR_165_Y,EVR_166_B,EVR_170_R,EVR_171_Y,EVR_172_B,
   EVR_076_R, EVR_077_Y, EVR_078_B, EVR_079_R, EVR_080_Y, EVR_081_B,
   EVR_103, EVR_107_R, EVR_108_Y, EVR_109_B, EVR_131_R, EVR_132_Y, EVR_133_B,
-  EVR_134_R, EVR_135_Y, EVR_136_B, EVR_182_B, EVR_183_B,
+  EVR_134_R, EVR_135_Y, EVR_136_B, EVR_139_R, EVR_182_B, EVR_183_B,
   EVR_082_R, EVR_083_Y, EVR_084_B,
   EVR_147_R, EVR_148_Y, EVR_149_B,
   EVR_125_R, EVR_126_Y, EVR_127_B,

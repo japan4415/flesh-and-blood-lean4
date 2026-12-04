@@ -1005,7 +1005,10 @@ def obj? (s : GameState) (id : ObjId) : Option Object :=
 def baseCardDefOf? (s : GameState) (id : ObjId) : Option CardDef := do
   let obj ← s.obj? id
   let card ← obj.kind.cardId?
-  s.cards.find? card
+  let original ← s.cards.find? card
+  return match obj.copiedTokenFace with
+  | some copied => { original with front := copied, back := none, splitRight := none }
+  | none => original
 
 /-- Select the declared face of a split card before applying class grants (CR 9.2.2, 9.2.3). -/
 def declaredCardDefOf? (s : GameState) (id : ObjId) : Option CardDef := do

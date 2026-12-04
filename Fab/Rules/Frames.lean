@@ -4384,6 +4384,13 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
         differentEvoTransformationTriggers prior s id host
     | .transformedCard id host =>
       differentEvoTransformationTriggers prior s id host
+    | .tokenCopyEnteredArena id =>
+      let observed := controlledPermanentEntryTriggers s id
+      observed ++ (s.characteristics id).toList.flatMap fun chars =>
+        if chars.abilitiesLost || !(s.obj? id).any (!·.faceDown) then [] else
+          let abilities := ((s.objectFace? id).map (·.abilities)).getD []
+          matchingCardTriggers s id chars.controller false abilities fun trigger condition =>
+            trigger == .onEnterArena && condition.all (evalCondition s chars.controller id false)
     | .moved _ id origin (.player _ .permanent) =>
       match if origin.isArena then none else s.characteristics id with
       | some chars =>
