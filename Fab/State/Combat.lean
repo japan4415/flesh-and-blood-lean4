@@ -162,6 +162,8 @@ structure ChainLink where
   grantedPowerAbilities : List (Ability × Bool) := []
   /-- Defending card and equipment `ObjId`s on `Zone.combatChain` defending this link. -/
   defending : List ObjId := []
+  /-- Defenders added by an effect before ordinary defense is declared. -/
+  earlierDefenders : List ObjId := []
   /-- A restriction on hand defense at the start of the declaration, before any card becomes defending. -/
   handDefenseForbiddenAtDeclaration : Bool := false
   /-- Number of cards that have defended from hand on this link, for Reprise (CR 8.3.8). -/
@@ -233,6 +235,7 @@ def ChainLink.addDefender (link : ChainLink) (id : ObjId) (fromHand isAction : B
 def ChainLink.removeDefender (link : ChainLink) (id : ObjId) (isAction : Bool) : ChainLink :=
   { link with
     defending := link.defending.filter (· != id)
+    earlierDefenders := link.earlierDefenders.filter (· != id)
     defendingFromHand := link.defendingFromHand.filter (· != id)
     defendingEquipmentOrigins := link.defendingEquipmentOrigins.filter (·.1 != id)
     defendedActionCount := link.defendedActionCount - (if isAction then 1 else 0) }

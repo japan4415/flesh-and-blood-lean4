@@ -7962,6 +7962,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       optionalFilter.all (fun filter => (s.objectFace? id).any (cardFaceMatches filter)) &&
         minimumPower.all (fun minimum =>
           (s.characteristics id).any (fun card => card.power.any (fun power => minimum ≤ power)))
+    let (count, followUp) := match followUp with
+      | .defendActionAfterBoost none =>
+        let paidBoosts := s.boostsOnChain.count ctrl
+        (paidBoosts, HandRevealFollowUp.defendActionAfterBoost (some paidBoosts))
+      | _ => (count, followUp)
     let quantity := if allOffTurn && s.active.any (· != ctrl) then candidates.length
       else min count candidates.length
     let inspect := match followUp with
@@ -8012,6 +8017,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | .discardMatchingAfterCannon filter token =>
         (cards.head?.filter fun (_, card) => cardFaceMatches filter card.front.withFaceUpTalents).toList.map fun (id, _) =>
           Frame.run ctrl src false env [.prim (.discardInspectedCard owner id false (some token))]
+      | .defendActionAfterBoost maximum =>
+        let eligible := (cards.map Prod.fst).filter fun id =>
+          (s.characteristics id).any fun live =>
+            live.types.contains .action && live.defense.any fun defense =>
+              maximum.any (fun limit => decide (defense ≤ Int.ofNat limit))
+        let selection : DeckSearchChoice := {
+          destination := .combatChain, defendingSource := some .hand, defendingPlayer := some owner
+          reveal := false, mayFail := false, shuffleAfter := false, searchesDeck := false
+          viewedCards := some (cards.map Prod.fst), topSelection := some 1 }
+        if eligible.isEmpty then [] else [.chooseShuffleCards ctrl 1 eligible [] false (some selection)]
     (s, events, next)
   | .revealHand pref =>
     (s, handRevealEvents s (evalPlayerRef s ctrl pref), [])

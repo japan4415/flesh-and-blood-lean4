@@ -415,6 +415,8 @@ structure DeckSearchChoice where
   destination : Zone
   /-- Original zone for cards added to the combat chain as defenders by an effect. -/
   defendingSource : Option ZoneKind := none
+  /-- The defending hero when a different player chooses which card is added by the effect. -/
+  defendingPlayer : Option PlayerId := none
   /-- Whether to reveal the chosen cards before moving them. -/
   reveal : Bool
   /-- Whether the player may finish without selecting a card. -/
