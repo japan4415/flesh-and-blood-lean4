@@ -670,6 +670,13 @@ def MST_231_B : CardDef :=
     body := .grant (.nextCardPlayed .attackAction) (.grantKeyword .boost) .thisTurn
     }] (some { body := .prim (.equipEvo .legs) }) with status := .full }
 
+/-- Spend X Gold and equip up to X eligible weapons or equipment from inventory. -/
+def MST_226_B : CardDef :=
+  { WTR.draftCard MST_226_B_meta [] (some {
+      extraCosts := [{ cost := .destroyVariablePermanents .gold }]
+      body := .prim (.equipmentOperation (.equipFromInventory none none)) })
+    with status := .full }
+
 /-- Supercell targets one Hyper Driver per resource and creates a token with the same steam count. -/
 def MST_227_B : CardDef :=
   let driver : CardFilter := { nameIn := ["Hyper Driver"], subtypes := [.item] }
@@ -1261,7 +1268,7 @@ def overrides : List CardDef := [
   MST_046, MST_047,
   MST_112_R, MST_113_Y, MST_114_B,
   MST_235_R,
-  MST_227_B, MST_228_B, MST_229_B, MST_230_B, MST_231_B, MST_232, MST_237_R,
+  MST_226_B, MST_227_B, MST_228_B, MST_229_B, MST_230_B, MST_231_B, MST_232, MST_237_R,
   MST_200_R, MST_201_Y, MST_202_B,
   MST_091_B,
 

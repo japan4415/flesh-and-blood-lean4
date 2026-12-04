@@ -1329,6 +1329,8 @@ inductive EquipmentOperation where
   | requireDefender (player : PlayerId) (equipment : ObjId)
   /-- Equip a Base with Proto in its name to an empty slot from the controller's inventory. -/
   | equipProto (selected : Option ObjId := none)
+  /-- Equip up to the declared number of cards from inventory in their legal slots. -/
+  | equipFromInventory (remaining : Option Nat := none) (selected : Option (ObjId × Option EquipSlot) := none)
   /-- Give each currently controlled Evo permanent +1 defense this turn. -/
   | increaseEvoDefense
   /-- Put the resolving physical source under a controlled Evo permanent. -/

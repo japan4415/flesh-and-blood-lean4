@@ -134,6 +134,15 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
       | some (.prim (.banishedCardEffect (.pitchOrBanishHand _ _ (.select selected)))) =>
         let name := selected.getLast?.bind s.objectFace? |>.map (·.name)
         ("mode", none, name.getD (toString (idx + 1)))
+      | some (.prim (.equipmentOperation (.equipFromInventory _ (some (id, slot))))) =>
+        let name := (s.cardDefOf? id).map (·.front.name) |>.getD ""
+        let position := match slot with
+          | some .head => "頭"
+          | some .chest => "胴"
+          | some .arms => "腕"
+          | some .legs => "脚"
+          | none => "武器"
+        ("mode", none, name ++ "（" ++ position ++ "）")
       | some (.prim (.equipmentOperation (.equipProto (some id)))) =>
         ("mode", none, (s.objectFace? id).map (·.name) |>.getD (toString (idx + 1)))
       | some (.prim (.equipmentOperation (.putSourceUnderEvo (some id)))) =>
@@ -152,7 +161,9 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
       | some (.prim (.equipmentOperation (.destroyEvoMaterial _ (some (.token _))))) =>
         ("mode", none, "Hyper Driver token")
       | some .nop =>
-        if modes.any (fun | .prim (.equipmentOperation (.equipEvoBreaker _ _)) => true | _ => false) then
+        if modes.any (fun | .prim (.equipmentOperation (.equipFromInventory _ _)) => true | _ => false) then
+          ("mode", none, "装備を終える")
+        else if modes.any (fun | .prim (.equipmentOperation (.equipEvoBreaker _ _)) => true | _ => false) then
           ("mode", none, "Skip transformation")
         else if modes.any (fun | .prim (.equipmentOperation (.destroyEvoMaterial _ _)) => true | _ => false) then
           ("mode", none, "Keep the materials")
