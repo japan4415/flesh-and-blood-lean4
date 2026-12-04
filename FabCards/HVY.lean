@@ -1061,9 +1061,19 @@ def HVY_012_Y : CardDef :=
       body := .prim (.arsenalEffect (.banishUntilLinkMisses .defendingHero)) }]
     with status := .full }
 
+/-- Graven Call can be equipped from its graveyard for two Silver and attacks with Go Again. -/
+def HVY_245 : CardDef :=
+  let silver : CardFilter := { nameIn := ["Silver"] }
+  { WTR.draftCard HVY_245_meta [
+    .activated .action true { actionPoints := 1, resources := 2 } [] none true {
+      body := .prim .weaponAttack },
+    .activated .instant false {} [{ cost := .destroyPermanent silver 2 }] (some .sourceInGraveyard) false {
+      body := .prim (.equipmentOperation (.restoreGraveyardWeapon .plusOnePower)) } ]
+    with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  HVY_012_Y, HVY_059_Y, HVY_105_Y, HVY_208_R, HVY_250_B, HVY_251_R,
+  HVY_012_Y, HVY_059_Y, HVY_105_Y, HVY_208_R, HVY_245, HVY_250_B, HVY_251_R,
   HVY_001, HVY_002, HVY_014_R, HVY_016_R,
   HVY_060_B, HVY_212_Y, HVY_252_B, HVY_253_Y,
   HVY_058_R, HVY_104_R, HVY_213_R, HVY_214_Y, HVY_215_B,

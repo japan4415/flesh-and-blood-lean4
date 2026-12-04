@@ -1706,6 +1706,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       | sourceDefending =>
         simp only [activationConditionMet, GameState.isSourceDefending, h.visibleZones .combatChain rfl, h.combat]
       | sourceInBanished => simp only [activationConditionMet, hbanished]
+      | sourceInGraveyard => simp only [activationConditionMet, hgrave]
       | sourceEquippedFaceDown =>
         simp only [activationConditionMet, h.equippedCardIds_eq, GameState.obj?, h.objects]
       | playedColorThisTurn color => simp only [activationConditionMet, evalCondition, h.cardColorsPlayedThisTurn]
@@ -1778,7 +1779,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have hp : s1.poolOf p = s2.poolOf p := by simp [GameState.poolOf, h.pools]
     unfold activationPlan?
     rw [h.opposingAnnouncementsProhibited_eq, hz]
-    simp only [List.find?_cons, hh, hbanished, hfind]
+    simp only [List.find?_cons, hh, hbanished, hgrave, hfind]
     rw [ho, h.isFrozen_eq id, h.characteristics_eq, hoptions id, (h.cardDef_face id).2,
       h.baseCardDef_eq id, hp, h.playerCount,
       h.phase, h.active, h.combat, h.visibleZones .stack rfl, h.activatedThisTurn,

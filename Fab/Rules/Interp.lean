@@ -570,6 +570,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .faceUpArsenalCardMatches filter =>
     (s.zone (.player ctrl .arsenal)).any (matchesPublicArsenalFilter s filter)
   | .sourceInBanished => (s.zone (.player ctrl .banished)).contains src
+  | .sourceInGraveyard => (s.zone (.player ctrl .graveyard)).contains src
   | .sourceDefenseAtLeast minimum =>
     (s.characteristics src).any fun chars =>
       chars.defense.any (fun defense => decide (Int.ofNat minimum ≤ defense))
@@ -6488,6 +6489,19 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       { id := s.nextTimestamp, source := src, controller := ctrl, stage := .prevention
         action := .reduceNextPhysicalPrevention 1 }
     ({ s with activeReplacements := s.activeReplacements ++ [modifier], nextTimestamp := s.nextTimestamp + 1 }, [], [])
+  | .equipmentOperation (.restoreGraveyardWeapon counter) =>
+    let origin := Zone.player ctrl .graveyard
+    let destination := Zone.player ctrl .weapon
+    let fits := (s.objectFace? src).any fun face =>
+      face.hasType .weapon && (if face.hasSubtype .twoHanded then 2 else 1) ≤ emptyWeaponZones s ctrl
+    if !(s.zone origin).contains src || !fits then (s, [], []) else
+      match moveRuleObj s src destination .top false with
+      | none => (s, [], [])
+      | some (moved, id) =>
+        let equipped := if moved.locate id == some destination then
+          updateSingleObject moved id (·.addCounterVal counter 1)
+          else moved
+        (equipped, ruleMoveEvents s src id origin destination, [])
   | .equipmentOperation (.clearCountersByEquippedCount player equipped targets kind) =>
     let owner := evalPlayerRef s ctrl player
     let candidates := (equipmentItemOrWeaponChoices s).filter fun id =>
@@ -9601,6 +9615,26 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | reduceNextPhysicalPrevention =>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
         List.Perm.refl _, rfl, rfl⟩
+    | restoreGraveyardWeapon counter =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · rename_i moved id hmove
+          have hw := moveObj_wf hwf hmove
+          have ho := moveObj_ownerOk hwf hok hmove
+          have identity := moveObj_physIds hwf hmove
+          have fields := moveObj_config_rollback hmove
+          split
+          · let add (object : Object) := object.addCounterVal counter 1
+            have updated := updateSingleObject_meta moved id add
+            have same := updateSingleObject_physIds moved id (f := add) (fun o => o.addCounterVal_kind counter 1)
+            exact ⟨updateSingleObject_wf hw id add,
+              updateSingleObject_ownerOk ho id (f := add) (fun o => o.addCounterVal_owner counter 1),
+              (List.Perm.of_eq same).trans identity, updated.1.trans fields.1, updated.2.trans fields.2⟩
+          · exact ⟨hw, ho, identity, fields.1, fields.2⟩
     | recoverCardAtDepth _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | formMechropotent weapon =>
       cases weapon with
@@ -11218,6 +11252,20 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       split <;> exact ⟨rfl, rfl, id⟩
     | increaseEvoDefense => exact ⟨rfl, rfl, id⟩
     | drawWithMatchingSubcards _ _ | reduceNextPhysicalPrevention => exact ⟨rfl, rfl, id⟩
+    | restoreGraveyardWeapon counter =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · split
+        · exact ⟨rfl, rfl, id⟩
+        · rename_i moved id hmove
+          have fields := moveObj_ttr_core hmove
+          split
+          · have changeFields := updateTransformationObject_ttr moved id (·.addCounterVal counter 1)
+            exact ⟨changeFields.1.trans fields.1, changeFields.2.1.trans fields.2.1,
+              fun h => (changeFields.2.2.trans fields.2.2) ▸ h⟩
+          · exact ⟨fields.1, fields.2.1, fun h => fields.2.2 ▸ h⟩
     | recoverCardAtDepth _ _ => exact ⟨rfl, rfl, id⟩
     | formMechropotent weapon =>
       cases weapon with

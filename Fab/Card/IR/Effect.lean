@@ -1309,6 +1309,8 @@ inductive EquipmentOperation where
   | formMechropotent (weapon : Option ObjId := none)
   /-- The next prevention effect this turn has one less capacity against physical damage. -/
   | reduceNextPhysicalPrevention
+  /-- Equip the exact source from the graveyard and put a counter on it. -/
+  | restoreGraveyardWeapon (counter : CounterKind)
   /-- Remove all of the designated counters from up to one opposing object per matching equipped card. -/
   | clearCountersByEquippedCount (player : PlayerRef) (equipped targets : CardFilter) (kind : CounterKind)
   /-- Create Frostbite in exposed armor zones, under the control of their respective heroes. -/
