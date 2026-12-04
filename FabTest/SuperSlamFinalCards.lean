@@ -89,9 +89,9 @@ private def tranquilDomain : Option Bool := do
     (done.zone (.player payer .permanent)).contains source
 
 private def lightUpAttack : Option Bool := do
-  let (s, _) ← placeCard board opponent .hero hero
+  let (s, target) ← placeCard board opponent .hero hero
   let (s, held) ← placeInHand s payer SUP_264_R
-  let done ← runActions s (act (.playCard held) :: act (.pickHeroTarget opponent) :: passBoth)
+  let done ← runActions s (act (.playCard held) :: act (.pickObjectTarget target) :: passBoth)
   return done.lifeOf opponent == 14
 
 private def lightUpShield : Option Bool := do
@@ -100,22 +100,30 @@ private def lightUpShield : Option Bool := do
   let (s, held) ← placeInHand s payer SUP_264_R
   let (s, earth) ← placeInHand s payer SUP_263_Y
   let started ← runActions s [act (.activateAbility held 0 (some targeted))]
-  let paid ← if (legalActions started).contains (act (.pickHandCostCard earth)) then
-    runActions started [act (.pickHandCostCard earth)] else some started
+  let paid ← selectOne started earth
   let shielded ← runActions paid passBoth
   let bolt := Effect.prim (.dealDamage .arcane (.seated payer) (.const 4))
   let otherSource ← runEffect shielded opponent untargeted [bolt]
-  let prevented ← runEffect otherSource opponent targeted [bolt]
+  let generic := Effect.prim (.dealDamage .generic (.seated payer) (.const 2))
+  let otherKind ← runEffect otherSource opponent targeted [generic]
+  let prevented ← runEffect otherKind opponent targeted [bolt]
   let spent ← runEffect prevented opponent targeted [bolt]
   return (shielded.zone (.player payer .graveyard)).length == 2 &&
-    otherSource.lifeOf payer == 16 && prevented.lifeOf payer == 16 && spent.lifeOf payer == 14
+    otherSource.lifeOf payer == 16 && otherKind.lifeOf payer == 14 &&
+    prevented.lifeOf payer == 14 && spent.lifeOf payer == 12
 
 private def beacon : Option Bool := do
   let (s, _) ← placeCard board opponent .hero hero
   let (s, held) ← placeInHand s payer SUP_266_Y
-  let s := { s with combat := some { step := .resolution, soulBanishments := [(payer, ⟨80⟩), (opponent, ⟨81⟩),
-    (payer, ⟨82⟩), (payer, ⟨83⟩)] } }
-  let declared ← play s held
+  let (s, first) ← placeCard s payer .soul attack
+  let (s, second) ← placeCard s payer .soul attack
+  let (s, third) ← placeCard s payer .soul attack
+  let (s, another) ← placeCard s opponent .soul attack
+  let s := { s with combat := some { step := .resolution } }
+  let banish (id : ObjId) := Effect.prim (.banish (.declared id) false)
+  let otherBanish ← runEffect s opponent another [banish another]
+  let beforeAttack ← runEffect otherBanish payer held ([first, second, third].map banish)
+  let declared ← play beforeAttack held
   let [trigger] := declared.pendingTriggers | none
   let choice ← runActions declared [act (.pickTriggerStart payer), act (.pickTrigger trigger.id)]
   let .chooseTriggerMode _ _ chosen :: _ := choice.pending | none
@@ -128,8 +136,7 @@ private def gallow : Option Bool := do
   let (s, ally) ← placeCard board payer .permanent SUP_267_Y
   let (s, discard) ← placeInHand s payer SUP_267_Y
   let started ← runActions s [act (.activateAbility ally 1)]
-  let paid ← if (legalActions started).contains (act (.pickHandCostCard discard)) then
-    runActions started [act (.pickHandCostCard discard)] else some started
+  let paid ← selectOne started discard
   let done ← runActions paid passBoth
   return (done.obj? ally).any (·.tapped) && (done.zone (.player payer .graveyard)).length == 1 &&
     done.activeEffects.any fun effect => effect.controller == payer &&
@@ -162,12 +169,17 @@ private def painfulPassage (mode : Nat) : Option Bool := do
     !(done.activeEffects.any (·.target == .playTrackedCard untouched))
 
 private def tremor : Option Bool := do
-  let body ← MPG.SMP_032.front.playEffect
-  let resolved ← runEffect board payer ⟨0⟩ [body.body]
+  let s := { board with config := { format := .upf, mode := .upf 2, smashPalace := true }
+    phase := .startPhase, pending := [] }
+  let s ← addPalaceEvents s 100 [MPG.SMP_032.id]
+  let (opened, _) ← (advance 64 { s with pending := [.actionPhaseStart payer] } []).toOption
+  let resolved ← runActions opened passBoth
+  let eventReturned := (resolved.zone .eventDeck).any fun id =>
+    (resolved.cardDefOf? id).any (·.id == MPG.SMP_032.id) && (resolved.obj? id).any (·.faceDown)
   let done ← runEffect resolved opponent ⟨0⟩ [
     .prim (.createToken .controller SUP_241.id 2),
     .prim (.createToken .controller TCC.TCC_107.id 1) ]
-  return controlledPermanentCount done payer DYN.DYN_243.id == 2 &&
+  return eventReturned && controlledPermanentCount done payer DYN.DYN_243.id == 2 &&
     controlledPermanentCount done opponent SUP_241.id == 3 &&
     controlledPermanentCount done opponent TCC.TCC_107.id == 2
 

@@ -8623,7 +8623,7 @@ def activationPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (cos
       some (.deck, activationHeldCardChoices s p, count)
     else payment.discardHandCost.map fun (filter, count) =>
       (.graveyard, (s.zone (.player p .hand)).filter fun id =>
-        (s.objectFace? id).any (cardFaceMatches filter), count)
+        id != payment.source && (s.objectFace? id).any (cardFaceMatches filter), count)
   if let some (destination, candidates, count) := cardCost then
       let selection : DeckSearchChoice :=
         { destination := .player p destination, reveal := false, mayFail := false
@@ -11761,7 +11761,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       else if !link.additionalAttackRecipients.isEmpty then
         some (startCombatDamageSequence s link atkId rest)
       else if !link.attackRecipient.all (fun target =>
-          validAttackRecipient s link.attacker target (link.attackSource.or link.attack) link.attack link.attack) then
+          validAttackRecipient s link.attacker target (link.attackSource.or link.attack) link.attack) then
         some (finishCombatDamage s atkId 0 rest, [])
       else
         match link.attackRecipient.bind AttackTarget.permanent? with
