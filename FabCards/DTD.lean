@@ -1106,8 +1106,16 @@ def DTD_229_Y : CardDef :=
 def DTD_201_R : CardDef :=
   { WTR.draftCard DTD_201_R_meta [.static_ none .self_ .fixedCombatValues] with status := .full }
 
+/-- Alluring Inducement copies a chosen revealed attack and shares Eloquence through Unity. -/
+def DTD_215_Y : CardDef :=
+  let unity := WTR.defendTogether DTD_215_Y_meta [{ fromHand := true }]
+    (.prim (.createTokensForHeroes DTD_233.id .chooseAny))
+  let copy := Ability.triggered .onAttack false none none {
+    body := .prim (.revealHandSubset .defendingHero 0 false .copyRevealedAttack) }
+  { unity with front := { unity.front with abilities := unity.front.abilities ++ [copy] }, status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
-def overrides : List CardDef := [DTD_201_R, DTD_047, DTD_208_Y, DTD_229_Y, DTD_230_B, DTD_170_B,
+def overrides : List CardDef := [DTD_215_Y, DTD_201_R, DTD_047, DTD_208_Y, DTD_229_Y, DTD_230_B, DTD_170_B,
   DTD_051_R, DTD_052_R, DTD_079_Y, DTD_110_B, DTD_111_B, DTD_202_B, DTD_203_Y, DTD_205, DTD_196_B, DTD_197_B, DTD_198_Y, DTD_216, DTD_231_B,
   DTD_107_B, DTD_108_Y,
   DTD_219_R,

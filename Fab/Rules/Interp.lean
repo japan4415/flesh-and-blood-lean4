@@ -8985,7 +8985,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         minimumPower.all (fun minimum =>
           (s.characteristics id).any (fun card => card.power.any (fun power => minimum ≤ power)))
     let (count, followUp) := match followUp with
-      | .attackRewards _ _ => (candidates.length, followUp)
+      | .attackRewards _ _ | .copyRevealedAttack => (candidates.length, followUp)
       | .defendActionAfterBoost =>
         let paidBoosts := s.boostsOnChain.count ctrl
         (paidBoosts, HandRevealFollowUp.defendRevealedAction paidBoosts)
@@ -9060,8 +9060,29 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           reveal := false, mayFail := false, shuffleAfter := false, searchesDeck := false
           viewedCards := some (cards.map Prod.fst), topSelection := some 1 }
         if eligible.isEmpty then [] else [.chooseShuffleCards ctrl 1 eligible [] false (some selection)]
-      | .defendActionAfterBoost | .defendActionBelowEquippedCount _ | .defendActionOrDiscard => []
-    (s, events, next)
+      | .copyRevealedAttack =>
+        let eligible := (cards.map Prod.fst).filter fun id =>
+          (s.printedObjectFace? id).any (cardFaceMatches .attackAction)
+        let selection : DeckSearchChoice := {
+          destination := .player owner .hand, reveal := false, mayFail := true,
+          shuffleAfter := false, searchesDeck := false, viewedCards := some (cards.map Prod.fst),
+          revealHandChoice := some ⟨1, owner, ctrl, src, .copyChosenAttack⟩ }
+        if eligible.isEmpty then [] else [.chooseShuffleCards ctrl 1 eligible [] false (some selection)]
+      | .defendActionAfterBoost | .defendActionBelowEquippedCount _
+      | .defendActionOrDiscard | .copyChosenAttack => []
+    let copyFace := if followUp == .copyChosenAttack && s.isSourceAttacking src then
+      (cards.head?.bind fun (id, _) => s.printedObjectFace? id).filter (cardFaceMatches .attackAction)
+      else none
+    let copies : List ContinuousEffect := copyFace.toList.map fun face => {
+      id := s.nextTimestamp
+      source := src
+      controller := ctrl
+      target := .obj src
+      op := .copyFace face
+      duration := .whileSourceInArena
+      timestamp := ⟨s.nextTimestamp⟩ }
+    ({ s with activeEffects := s.activeEffects ++ copies, nextTimestamp := s.nextTimestamp + copies.length },
+      if followUp == .copyChosenAttack then [] else events, next)
   | .revealHand pref =>
     (s, handRevealEvents s (evalPlayerRef s ctrl pref), [])
   | .revealOpposingHands =>
