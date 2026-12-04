@@ -141,7 +141,8 @@ private def crowdIre (hit : Bool) : Option Bool := do
       runActions ready (act (.playCard strike) :: passBoth ++ passBoth ++
         [act .defendDone opponent] ++ passBoth ++ passBoth)
   let (ending, _) ← (advance 64 { after with pending := [.endPhaseStart payer] } []).toOption
-  let settled ← resolveSingleTrigger ending
+  let [trigger] := ending.pendingTriggers | none
+  let settled ← runActions ending [act (.pickTriggerStart payer), act (.pickTrigger trigger.id)]
   return settled.lifeOf payer == (if hit then 20 else 18) &&
     after.heroesHitByPlayerThisTurn.contains payer == hit
 

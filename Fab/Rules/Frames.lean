@@ -7874,10 +7874,11 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         nativeExhausted && s.extraBowActivationsUsed.countP (fun (id, recorded, _) =>
           id == source && recorded == grant.id) < maximum
     let limit := if extraUse.isSome then none else nativeLimit
+    let fromFaceDownArsenal := condition.any (activationRequiresCondition .sourceInFaceDownArsenal)
     if (origin == .player p .banished) != condition.any (activationRequiresCondition .sourceInBanished) ||
         (origin == .player p .graveyard) != condition.any (activationRequiresCondition .sourceInGraveyard) ||
         (origin == .player p .arsenal) != (condition.any (activationRequiresCondition .sourceInFaceUpArsenal) ||
-          condition.any (activationRequiresCondition .sourceInFaceDownArsenal)) then none else
+          fromFaceDownArsenal) then none else
     let isTap (entry : ExtraCostSpec) : Bool := match entry.cost with
       | .tapSource | .tapHero | .setPermanentTapped .. => true
       | _ => false
