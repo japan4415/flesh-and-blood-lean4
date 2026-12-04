@@ -307,7 +307,12 @@ private theorem gameStateProcess_bookkeeping_fixedPoint (before t : GameState)
     pending := pending }
   change gspStep ready = none
   have hcd : (checkHeroDefeat ready).result = (checkHeroDefeat t).result := by
-    have hlp : livingPlayers ready = livingPlayers t := rfl
+    have samePlayers (combat : Option CombatChain) :
+        livingPlayers { ready with combat := combat.map (fun chain =>
+          { chain with mirageDefenders := mirage, defendedThresholds := thresholds }) } =
+        livingPlayers { t with combat } := by
+      cases combat <;> rfl
+    have hlp : livingPlayers ready = livingPlayers t := samePlayers t.combat
     have hresult : ready.result = t.result := rfl
     unfold checkHeroDefeat
     rw [hresult, hlp]
