@@ -1341,6 +1341,7 @@ private theorem selectedPermanentCost_ttr {s s' : GameState} {p : PlayerId}
       obtain ⟨hqt, hqtn, hqr⟩ := queueRuleEventTriggers_fields paid tapped.2 (before := some s)
       obtain ⟨hft, hftn, hfr⟩ := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest
       exact ⟨hft.trans (hqt.trans ht), hftn.trans (hqtn.trans htn), hfr.trans (hqr.trans hr)⟩
+  split at h
   · exact mixedPlayCost_ttr h
   obtain ⟨⟨filter, count⟩, _, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨destroyed, spentEvents⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
