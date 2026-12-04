@@ -1362,7 +1362,7 @@ def cardDestructionChoices (s : GameState) (p : PlayerId) : CardDestruction → 
     else []
   | .allyAtCost _ _ | .frozenArsenalOrPermanent | .weakenEquipment _ _ _ | .banDestroyedAuraNames _ | .destroyAuraOfHeroClass _ _
   | .eachHeroChooses _ | .eachHeroDestroys .. | .chooseHeroes .. | .collectPermanents .. => []
-  | .repeatAuraDestruction _ _ => []
+  | .repeatAuraDestruction _ _ | .ownedAuraForHit _ => []
 
 /-- The source can change its visibility only while it is the same graveyard object (CR 8.3.41). -/
 def wateryGraveObject (s : GameState) (owner : PlayerId) (source : ObjId) : List ObjId :=
@@ -2627,7 +2627,7 @@ def flickDrawRewardFrames (s : GameState) (outcome : Option DaggerFlickOutcome)
     (events : List Event) : List Frame :=
   if outcome != some .drawAndDestroy || s.result.isSome then [] else
   events.filterMap fun
-    | .flickedDaggerHit controller _ dagger =>
+    | .flickedDaggerHit controller _ dagger _ =>
       some (.run controller dagger false [] [
         .prim (.draw .controller (.const 1)), .prim (.destroy (.declared dagger)) ])
     | _ => none
@@ -2638,7 +2638,7 @@ def finishFlickDamage (s : GameState) (controller victim : PlayerId) (dagger : O
   let recorded := recordFlickHit s controller victim dagger amount
   let hits := if amount = 0 then [] else
     let attack := (recorded.combat.bind CombatChain.activeLink?).bind (·.attack)
-    .flickedDaggerHit controller victim dagger :: attack.toList.map (.heroHitOnLink controller victim)
+    .flickedDaggerHit controller victim dagger amount :: attack.toList.map (.heroHitOnLink controller victim)
   if outcome == .drawAndDestroy && amount > 0 && recorded.result.isNone then
     (recorded, hits)
   else
@@ -7320,6 +7320,20 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let frozen := s.frozenArsenalCards target ++ (permanentDestructionChoices s target .any).filter s.isFrozen
     let effects := frozen.map fun id => Effect.prim (.destroy (.declared id))
     (s, [], if effects.isEmpty then [] else [.chooseModal ctrl src false env (.nop :: effects)])
+  | .destroyCards pref (.ownedAuraForHit dealt) =>
+    let owner := evalPlayerRef s ctrl pref
+    let candidates := (((installedArenaZones s).flatMap s.zone) ++ installedAurasOnChain s).eraseDups
+    let choices := dealt.toList.flatMap fun limit =>
+      candidates.filterMap fun id =>
+        if (s.obj? id).any (fun obj => obj.owner == owner && obj.kind.isCard && !obj.faceDown) &&
+            (s.characteristics id).any (fun face =>
+              face.subtypes.contains .aura && face.baseCost.any (fun cost => cost.resources ≤ limit)) then
+          some (.prim (.destroy (.declared id)))
+        else none
+    (s, [], match choices with
+      | [] => []
+      | [only] => [.run ctrl src false env [only]]
+      | _ => [.chooseModal ctrl src false env choices])
   | .destroyCards _ (.destroyAuraOfHeroClass class_ selected) =>
     let choices := classAuraDestructionChoices s class_
     match selected with
@@ -9730,7 +9744,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | destroyCards pref selection =>
     cases selection with
     | frozenArsenalOrPermanent | weakenEquipment _ _ _ | eachHeroChooses _ | eachHeroDestroys _ _
-    | chooseHeroes _ _ _ | collectPermanents _ _ _ _ _ _ | repeatAuraDestruction _ _ =>
+    | chooseHeroes _ _ _ | collectPermanents _ _ _ _ _ _ | repeatAuraDestruction _ _ | ownedAuraForHit _ =>
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | destroyAuraOfHeroClass class_ selected =>
       cases selected with
@@ -11052,7 +11066,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
     cases selection with
     | frozenArsenalOrPermanent | weakenEquipment _ _ _ | eachHeroChooses _ | eachHeroDestroys _ _
-    | chooseHeroes _ _ _ | collectPermanents _ _ _ _ _ _ | repeatAuraDestruction _ _ =>
+    | chooseHeroes _ _ _ | collectPermanents _ _ _ _ _ _ | repeatAuraDestruction _ _ | ownedAuraForHit _ =>
       exact ⟨rfl, rfl, id⟩
     | destroyAuraOfHeroClass class_ selected =>
       cases selected with
