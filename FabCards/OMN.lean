@@ -1162,10 +1162,22 @@ def OMN_215_Y : CardDef :=
     .triggered .onAttackHero false none none {
       body := .prim (.permanentControl (.takeAuraTokenUntilEnd .defendingHero)) } ] with status := .full }
 
+/-- Beckon Steel grants the sword an on-hit Sharpen and a possible generated attack. -/
+def OMN_238_B : CardDef :=
+  let swordAttack : CardFilter := {
+    isWeaponAttack := true, subtypes := [.sword], requiresOnCombatChain := true }
+  let afterHit := Effect.seqL [
+    .prim (.sharpen (.slot 0)),
+    .ifThen (.targetWeaponCounterGe .plusOnePower 3) (.prim (.arenaAttack .sword)) .nop ]
+  { WTR.draftCard OMN_238_B_meta [] (some {
+      targets := [{ kind := .attackOnChainOrQueue, filter := swordAttack }]
+      body := .grant (.obj (.slot 0)) (.grantTrigger .onHit none afterHit) .thisChainLink }) with
+    status := .full }
+
 /-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
-  OMN_052_B, OMN_215_Y, OMN_228_B,
+  OMN_052_B, OMN_215_Y, OMN_228_B, OMN_238_B,
   OMN_141, OMN_146_R, OMN_204, OMN_099_Y, OMN_124_R, OMN_125_Y, OMN_126_B, OMN_134_R, OMN_135_R, OMN_136_R, OMN_149_R, OMN_201_B, OMN_227, OMN_242, OMN_243_R, OMN_250,
     OMN_159_R, OMN_190_R, OMN_191_Y, OMN_192_B,
     OMN_088_R, OMN_089_Y, OMN_090_B,

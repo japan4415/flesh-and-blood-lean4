@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **229 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **228 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -274,7 +274,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_195_B` | OMN195 | Chromatic Refinement | `todo` |
 | `OMN_214_R` | OMN214 | Step Between | `todo` |
 | `OMN_237_R` | OMN237 | Settle the Bill | `todo` |
-| `OMN_238_B` | OMN238 | Beckon Steel | `todo` |
 | `OMN_246_Y` | OMN246 | Induce Panic | `todo` |
 
 ## IAR

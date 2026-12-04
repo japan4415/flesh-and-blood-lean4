@@ -304,8 +304,9 @@ theorem resolveStack_lifo {s : GameState} {topId : ObjId} {below : List ObjId}
     (hstack : resolvableStack s = topId :: below)
     (hna : isAttackLayer s topId = false) :
     let info := s.layerMeta.getD topId.n { controller := s.active.getD ⟨0⟩ }
-    let (controller, source) := info.triggerDamageOrigin.getD
+    let (controller, origin) := info.triggerDamageOrigin.getD
       (info.triggerModalBeneficiary.getD info.controller, resolvingSource s topId)
+    let source := if (info.triggerEffect.bind generatedWeaponTrigger?).isSome then topId else origin
     ∃ eff continuation,
       microStep s = some ({ s with
         layerMeta := s.layerMeta.insert topId.n { info with

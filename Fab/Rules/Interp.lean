@@ -6020,7 +6020,6 @@ def demiHeroCopy? (s : GameState) (ctrl : PlayerId) (card : CardId) : Option (Ob
 /-- A resolving card with a declared weapon can generate an attack without activating it. -/
 def generatedWeaponAttackPlan? (s : GameState) (ctrl : PlayerId) (src : ObjId) (subtype : Subtype) :
     Option (ObjId × Option AttackTarget) := do
-  if !(s.obj? src).any (·.kind.isCard) then none else
   let info ← s.layerMeta.get? src.n
   let weapon ← info.weaponTarget
   let chars ← s.characteristics weapon

@@ -1275,16 +1275,20 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
   else
     false
 
-/-- Add target selection for a declared attack source when the hero has a genuine choice. -/
-def attackRecipientFramesForSource (s : GameState) (p : PlayerId) (layer source : ObjId)
-    (next : Frame) (rest : List Frame) : List Frame :=
+/-- Ask for a recipient when the attacking player has a genuine choice. -/
+def attackRecipientPromptForSource (s : GameState) (p : PlayerId) (layer source : ObjId) : Option Frame :=
   let candidates := attackRecipientChoices s p (some source)
   match candidates with
-  | [] => next :: rest
+  | [] => none
   | [.hero hero] =>
-    if hero == evalPlayerRef s p .opposingHero then next :: rest
-    else .chooseAttackRecipient p layer candidates :: next :: rest
-  | _ => .chooseAttackRecipient p layer candidates :: next :: rest
+    if hero == evalPlayerRef s p .opposingHero then none
+    else some (.chooseAttackRecipient p layer candidates)
+  | _ => some (.chooseAttackRecipient p layer candidates)
+
+/-- Add target selection for a declared attack source before its costs are paid. -/
+def attackRecipientFramesForSource (s : GameState) (p : PlayerId) (layer source : ObjId)
+    (next : Frame) (rest : List Frame) : List Frame :=
+  (attackRecipientPromptForSource s p layer source).toList ++ (next :: rest)
 
 /-- Add target selection before a regular attack pays its costs. -/
 def attackRecipientFrames (s : GameState) (p : PlayerId) (layer : ObjId) (next : Frame)
@@ -8083,6 +8087,13 @@ def orderedTriggerModes : Nat → List Effect → List (List Effect)
     available.zipIdx.flatMap fun (mode, index) =>
       (orderedTriggerModes count (available.eraseIdx index)).map (mode :: ·)
 
+/-- Identify a triggered layer with a conditional instruction to attack with the sharpened weapon. -/
+def generatedWeaponTrigger? : Effect → Option Subtype
+  | .seq (.cons (.prim (.sharpen (.slot 0)))
+      (.cons (.ifThen (.targetWeaponCounterGe .plusOnePower _) (.prim (.arenaAttack subtype)) .nop) .nil)) =>
+    some subtype
+  | _ => none
+
 /-- Add a triggered layer with its declared targets, then continue trigger ordering (CR 6.6.6). -/
 def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
     (hero : Option PlayerId) (equipment : Option ObjId) (graveyard : List ObjId)
@@ -8109,10 +8120,17 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
   else if trig.effect.needsHeroObjectDeclaration then
     (hero.bind s.heroTargetObject?).map (fun target => Effect.prim (.copyHeroUntilNextTurn (.declared target)))
   else some (trig.declaredEffect hero equipment)
+  let generatedSource := (generatedWeaponTrigger? trig.effect).bind fun subtype => do
+    let link ← s.combat.bind fun chain => chain.links.find? (·.attack == some trig.source)
+    let weapon ← link.attackSource
+    if (s.characteristics weapon).any (fun chars => chars.types.contains .weapon &&
+        chars.subtypes.contains subtype && chars.controller == p) &&
+        !(availableAttackRecipients s p (some weapon)).isEmpty then some weapon else none
   let info : LayerInfo :=
     { controller := p
       fromArsenal := trig.fromArsenal
       heroTarget := hero
+      weaponTarget := generatedSource
       triggerEffect := some (match living with
         | some (target, _) => (bindLivingCardTarget (some target) (activationHeroTarget? s target) trig.effect).getD .nop
         | none => if livingTargets.isSome then trig.effect else declared.getD .nop)
@@ -8150,7 +8168,8 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
       else (equipment.map (.targetedEquipment lid)).toList
   let events := (hero.map (.targetedHero lid)).toList ++ objectEvent ++ graveyard.map (.targetedGraveyardCard lid) ++
     (selectedAttack.map (fun (_, target) => Event.targetedAttack lid target)).toList
-  some ({ s2 with pending := nextTriggerFrame s2 (p :: rem) ++ rest }, events)
+  let recipient := generatedSource.bind (attackRecipientPromptForSource s2 p lid)
+  some ({ s2 with pending := recipient.toList ++ nextTriggerFrame s2 (p :: rem) ++ rest }, events)
 
 /-- Recheck each declared graveyard target and shuffle only if some remain (CR 1.8.9, 5.3.4b). -/
 def withGraveyardTargetShuffle (s : GameState) (info : LayerInfo) (effect : Effect) : Effect :=
@@ -9757,8 +9776,9 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
               .prim (.putGraveyardCardOnDeck player filter bottom optional bonus (some (.resolvedPower power)) reveal)
             | some teff => withGraveyardTargetShuffle s info teff
             | none => cardLayerEffect s topId info
-        let (controller, source) := info.triggerDamageOrigin.getD
+        let (controller, origin) := info.triggerDamageOrigin.getD
           (info.triggerModalBeneficiary.getD info.controller, resolvingSource s topId)
+        let source := if (info.triggerEffect.bind generatedWeaponTrigger?).isSome then topId else origin
         let crank := if (s.cardDefOf? topId).any (·.front.hasSubtype .item) &&
             physicalCardCanCrank s topId controller then
           [Effect.may (.prim (.declareCardCrank topId)) .nop] else []
