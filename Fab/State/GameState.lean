@@ -981,7 +981,7 @@ def GameState.attackControllerDamagedDefendingHero (s : GameState) (attack : Obj
 
 /-- List of every valid zone in an `n`-player game (CR 3.0). -/
 def allZones (n : Nat) : List Zone :=
-  Zone.combatChain :: Zone.stack ::
+  Zone.combatChain :: Zone.stack :: Zone.eventDeck ::
     (List.range n).flatMap (fun i => ZoneKind.all.map (Zone.player ⟨i⟩))
 
 /-- Whether `z` is a valid zone in an `n`-player game. -/
@@ -995,8 +995,9 @@ instance Zone.decidableValid (n : Nat) (z : Zone) : Decidable (z.Valid n) := by
 /-- Every zone appears once in `allZones n`. -/
 theorem allZones_nodup (n : Nat) : (allZones n).Nodup := by
   unfold allZones
-  rw [List.nodup_cons, List.nodup_cons]
-  refine ⟨?_, ?_, ?_⟩
+  rw [List.nodup_cons, List.nodup_cons, List.nodup_cons]
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · simp
   · simp
   · simp
   · show List.Pairwise (· ≠ ·) _
@@ -1021,7 +1022,7 @@ theorem Zone.valid_player {n : Nat} {p : PlayerId} (h : p.n < n) (k : ZoneKind) 
     (Zone.player p k).Valid n := by
   unfold Zone.Valid allZones
   simp only [List.mem_cons, List.mem_flatMap, List.mem_range, List.mem_map]
-  right; right
+  right; right; right
   exact ⟨p.n, h, k, ZoneKind.mem_all k, rfl⟩
 
 /-- The shared Combat Chain zone is valid. -/
@@ -1030,6 +1031,10 @@ theorem Zone.valid_combatChain (n : Nat) : Zone.combatChain.Valid n := by
 
 /-- The shared Stack zone is valid. -/
 theorem Zone.valid_stack (n : Nat) : Zone.stack.Valid n := by
+  simp [Zone.Valid, allZones]
+
+/-- The event deck is a shared zone independently of the current event contents. -/
+theorem Zone.valid_eventDeck (n : Nat) : Zone.eventDeck.Valid n := by
   simp [Zone.Valid, allZones]
 
 namespace GameState

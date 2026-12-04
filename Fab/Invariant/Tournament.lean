@@ -1744,8 +1744,29 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact timeLimitBounded_of_eq hb rfl rfl id
   · -- actionPhaseStart
+    rename_i player _ _
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-    exact timeLimitBounded_of_eq hb rfl rfl id
+    let begun := { s.startActionPhaseEffects player with phase := .actionPhase }
+    let queued := queueCardTriggers begun (installedCardTriggers begun player (· == .onStartOfActionPhase))
+    let ready := queued.setPool player ((s.poolOf player).addActionPoints 1)
+    have hflip : (revealPalaceEvent ready player).1.turn = s.turn ∧
+        (revealPalaceEvent ready player).1.tournament = s.tournament ∧
+        (revealPalaceEvent ready player).1.result = s.result := by
+      unfold revealPalaceEvent
+      split
+      · exact ⟨rfl, rfl, rfl⟩
+      · split
+        · exact ⟨rfl, rfl, rfl⟩
+        · rename_i top _
+          cases hm : moveObj ready top .stack .top false with
+          | none => exact ⟨rfl, rfl, rfl⟩
+          | some res =>
+            obtain ⟨moved, layer⟩ := res
+            have preserved := moveObj_turn_tournament_result hm
+            obtain ⟨turn, tournament, result⟩ := updateSingleObject_turn_tournament_result moved layer
+              (fun object => { object with controller := player })
+            exact ⟨turn.trans preserved.1, tournament.trans preserved.2.1, result.trans preserved.2.2⟩
+    exact timeLimitBounded_of_eq hb hflip.1 hflip.2.1 (fun h => hflip.2.2.symm.trans h)
   · -- playPayCost
     rename_i p layerId _ _ cost _ _
     dsimp only at h
@@ -1941,12 +1962,11 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
             | .layer _ _ _ _ => (removeNonPhysObj s1 layerId, [])
             | _ =>
               let receiver := resolvedPermanentController s1 layerId info
-              let dst := (receiver.map (fun player => Zone.player player .permanent)).getD
-                (.player o.owner .graveyard)
-              match moveRuleObj s1 layerId dst .top false with
+              let placement := resolvedPhysicalLayerDestination s1 layerId o.owner receiver
+              match moveRuleObj s1 layerId placement.1 placement.2.1 placement.2.2 with
               | some (sMoved, id') =>
                 let (entered, crankEvents) := settleCardCrank sMoved info.controller id' (receiver.isSome && info.crankOnEntry)
-                (entered, ruleMoveEvents s1 layerId id' .stack dst ++ crankEvents)
+                (entered, ruleMoveEvents s1 layerId id' .stack placement.1 ++ crankEvents)
               | none => (s1, [])
           | none => (s1, [])
       else (s1, [])
@@ -1967,7 +1987,7 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
             | layer _ _ _ _ => exact removeNonPhysObj_turn_tournament_result s1 layerId
             | card _ _ | createdCard _ | token _ | attackProxy _ _ =>
               dsimp only
-              cases hm : moveRuleObj s1 layerId _ .top false with
+              cases hm : moveRuleObj s1 layerId _ _ _ with
               | none => exact ⟨rfl, rfl, rfl⟩
               | some res =>
                 obtain ⟨mt, mn, mr⟩ := moveObj_turn_tournament_result hm

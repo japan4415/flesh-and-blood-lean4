@@ -54,7 +54,7 @@ theorem permanentGspZone_isArena {players : Nat} {z : Zone}
     (h : z ∈ permanentGspZones players) : z.isArena = true := by
   have condition := (List.mem_filter.mp h).2
   cases z with
-  | stack => cases condition
+  | stack | eventDeck => cases condition
   | combatChain => rfl
   | player p kind =>
     cases kind <;> first | rfl | cases condition

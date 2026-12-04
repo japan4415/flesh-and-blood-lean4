@@ -820,7 +820,7 @@ theorem moveObj_ownerOk {s s' : GameState} {id id' : ObjId} {dst : Zone} {pos : 
       have hnorm : Zone.normalize o0.owner dst = Zone.player p k := hzd.symm ▸ hd.symm
       cases dst with
       | combatChain => simp [Zone.normalize] at hnorm
-      | stack => simp [Zone.normalize] at hnorm
+      | stack | eventDeck => simp [Zone.normalize] at hnorm
       | player q l =>
         simp only [Zone.normalize] at hnorm
         split at hnorm
@@ -928,7 +928,7 @@ theorem moveObj_arena_preserves {s s' : GameState} {id id' : ObjId} {src dst : Z
     have hnorm : Zone.normalize o.owner dst = dst := by
       cases dst with
       | combatChain => rfl
-      | stack => simp [Zone.isArena] at hdst
+      | stack | eventDeck => simp [Zone.isArena] at hdst
       | player q k =>
         simp only [Zone.isArena] at hdst
         simp [Zone.normalize, hdst]

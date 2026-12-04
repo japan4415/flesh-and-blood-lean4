@@ -50,7 +50,7 @@ def setupPermanentAllowed (s : GameState) (p : PlayerId) (card : CardDef) : Bool
 
 /-- Whether another card can be selected for the starting deck (CR 4.1.4). -/
 def loadoutDeckHasRoom (s : GameState) (p : PlayerId) : Bool :=
-  match s.config.format.spec.deckSize with
+  match s.config.startingDeckSize with
   | .exact maxSize =>
     (s.zone (.player p .deck)).length + (s.zone (.player p .permanent)).length < maxSize
   | .atLeast _ => true
@@ -102,7 +102,7 @@ def loadoutCanAddDeck (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
 configured format (CR 4.1.4). -/
 def loadoutCanFinish (s : GameState) (p : PlayerId) : Bool :=
   let deckSize := (s.zone (.player p .deck)).length + (s.zone (.player p .permanent)).length
-  decide (s.config.format.spec.deckSize.Satisfied deckSize)
+  decide (s.config.startingDeckSize.Satisfied deckSize)
 
 /-- Effective hero intellect of player `p`, defaulting to 4 if absent (CR 2.4, 4.1.6). -/
 def GameState.intellectOf (s : GameState) (p : PlayerId) : Nat :=
@@ -9612,7 +9612,9 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
     if p = chooser then
       let order := clockwiseFrom s.playerCount first
       let loadouts := order.map Frame.chooseLoadout
-      let shuffles := order.map fun q => Frame.chanceShuffle (.player q .deck)
+      let palaceShuffle := if s.config.smashPalace && !(s.zone .eventDeck).isEmpty then
+        [Frame.chanceShuffle .eventDeck] else []
+      let shuffles := (order.map fun q => Frame.chanceShuffle (.player q .deck)) ++ palaceShuffle
       some ({ s with
                 turnOrder := order
                 active := some first
@@ -10924,6 +10926,29 @@ def startOfOwnReactionStepTriggers (s : GameState) (attack : ObjId) : List (Pend
       trigger == .onStartOfOwnReactionStep && cond.all (evalCondition s chars.controller attack link.playedFromArsenal))
   triggers.getD []
 
+/-- Flip the shared event card as a regular public stack layer under the turn player's control. -/
+def revealPalaceEvent (s : GameState) (player : PlayerId) : GameState × List Event :=
+  if !s.config.smashPalace then (s, []) else
+  match (s.zone .eventDeck).head? with
+  | none => (s, [])
+  | some top =>
+    match moveObj s top .stack .top false with
+    | none => (s, [])
+    | some (moved, layer) =>
+      let ready := updateSingleObject moved layer (fun object => { object with controller := player })
+      let publicCard := (ready.cardDefOf? layer).toList.map
+        (fun card => Event.madePublic player layer card.id)
+      ({ ready with layerMeta := ready.layerMeta.insert layer.n { controller := player } },
+        Event.moved top layer .eventDeck .stack :: publicCard)
+
+/-- Event layers return face down to the bottom of their deck when their effects resolve. -/
+def resolvedPhysicalLayerDestination (s : GameState) (layer : ObjId) (owner : PlayerId)
+    (receiver : Option PlayerId) : Zone × Pos × Bool :=
+  if s.config.smashPalace && (s.cardDefOf? layer).any (·.front.hasType .event) then
+    (.eventDeck, .bottom, true)
+  else ((receiver.map (fun player => Zone.player player .permanent)).getD (.player owner .graveyard),
+    .top, false)
+
 /-- Advance a single automatic work frame on top of `s.pending` (non-recursive: design.md §6.1). -/
 def microStep (s : GameState) : Option (GameState × List Event) :=
   match s.pending with
@@ -11001,8 +11026,9 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         ({ trigger with effect := (trigger.effect.bindHeroTarget tp).getD trigger.effect }, once)
     let queued := queueCardTriggers s1 (installedCardTriggers s1 tp (· == .onStartOfActionPhase) ++ every)
     let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
-    some ({ queued.setPool tp ((s.poolOf tp).addActionPoints 1) with
-      pending := flush ++ (.priority tp 0 :: rest) }, [])
+    let ready := queued.setPool tp ((s.poolOf tp).addActionPoints 1)
+    let flipped := revealPalaceEvent ready tp
+    some ({ flipped.1 with pending := flush ++ (.priority tp 0 :: rest) }, flipped.2)
   | .playPayCost p layerId fromArsenal modeIdx cost :: rest =>
     let payable := attackRecipientPaymentCost s p layerId cost
     match spendAssetCost s p payable with
@@ -11237,12 +11263,11 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
             | .layer _ _ _ _ => (removeNonPhysObj s1 layerId, [])
             | _ =>
               let receiver := resolvedPermanentController s1 layerId info
-              let dst := (receiver.map (fun player => Zone.player player .permanent)).getD
-                (.player o.owner .graveyard)
-              match moveRuleObj s1 layerId dst .top false with
+              let placement := resolvedPhysicalLayerDestination s1 layerId o.owner receiver
+              match moveRuleObj s1 layerId placement.1 placement.2.1 placement.2.2 with
               | some (sMoved, id') =>
                 let (entered, crankEvents) := settleCardCrank sMoved info.controller id' (receiver.isSome && info.crankOnEntry)
-                (entered, ruleMoveEvents s1 layerId id' .stack dst ++ crankEvents)
+                (entered, ruleMoveEvents s1 layerId id' .stack placement.1 ++ crankEvents)
               | none => (s1, [])
           | none => (s1, [])
       else

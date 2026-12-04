@@ -63,12 +63,18 @@ structure GameConfig where
   silverAgeEligible : List (String × Option Nat) := []
   /-- Product used for a limited event, including Blitz preconstructed decks (TRP A.7). -/
   limitedSet : Option SetCode := none
+  /-- Run the multiplayer Smash Palace setup and event deck. -/
+  smashPalace : Bool := false
 deriving DecidableEq, Repr
 
 /-- Omens of the Third Age draft and sealed games share the Omens of Arcana macro. -/
 def GameConfig.usesOmensOfArcana (config : GameConfig) : Bool :=
   config.limitedSet == some ⟨"OMN"⟩ && (config.format == .draft || config.format == .sealed)
 
+
+/-- The starting deck rule takes the casual Smash Palace card pool into account. -/
+def GameConfig.startingDeckSize (config : GameConfig) : DeckSizeRule :=
+  if config.smashPalace then .atLeast 30 else config.format.spec.deckSize
 
 /-- Standard 1v1 Classic Constructed configuration. -/
 def GameConfig.ccDuel (ruleSet : RuleSet := .coreOnly) (banList : FormatBanList := .empty) :
