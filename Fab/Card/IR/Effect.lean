@@ -293,6 +293,10 @@ inductive Trigger where
   | onBoostAttack
   /-- The source card is banished to pay another card's Boost cost (CR 8.3.9). -/
   | onBanishedForBoost
+  /-- Observe the controller banishing a matching card to pay a Boost cost. -/
+  | onBoostBanishMatching (filter : CardFilter)
+  /-- Observe a matching sub-card being put under the source. -/
+  | onMatchingSubcardAttached (filter : CardFilter)
   /-- The source card becomes a new object in its owner's graveyard (CR 6.6). -/
   | onEnterGraveyard
   /-- This card entered the graveyard from a zone other than the combat chain. -/
@@ -1287,6 +1291,10 @@ inductive EquipmentOperation where
   | equipEvoBreaker (slot : EquipSlot) (selected : List ObjId)
   /-- Optionally destroy a material under this Evo Breaker to receive its Boost reward. -/
   | useEvoBreakerMaterial (reward : EvoBreakerReward) (material : Option EvoBreakerMaterial := none)
+  /-- Put the exact card banished for a Boost cost under the source permanent. -/
+  | attachBoostBanishedCard (card : Option ObjId := none)
+  /-- Draw a card if the source has at least this many matching sub-cards as the trigger resolves. -/
+  | drawWithMatchingSubcards (filter : CardFilter) (minimum : Nat)
   /-- Remove all of the designated counters from up to one opposing object per matching equipped card. -/
   | clearCountersByEquippedCount (player : PlayerRef) (equipped targets : CardFilter) (kind : CounterKind)
   /-- Create Frostbite in exposed armor zones, under the control of their respective heroes. -/

@@ -740,3 +740,4 @@ import FabTest.TomeOfImperialFlame
 import FabTest.Fabricate
 import FabTest.Moonshot
 import FabTest.EvoBreakers
+import FabTest.HyperX3

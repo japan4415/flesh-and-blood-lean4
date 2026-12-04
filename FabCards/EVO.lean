@@ -1088,8 +1088,19 @@ def EVO_032_R : CardDef :=
 def EVO_033_R : CardDef :=
   { evoBreaker EVO_033_R_meta .legs .onBoost .quicken with status := .full }
 
+/-- Hyper-X3 collects the exact Drivers banished for Boost and checks its materials on resolution. -/
+def EVO_011 : CardDef :=
+  let driver : CardFilter := { nameIn := ["Hyper Driver"] }
+  { WTR.draftCard EVO_011_meta [
+      .triggered (.onBoostBanishMatching driver) false none none {
+        body := .prim (.equipmentOperation .attachBoostBanishedCard) },
+      .triggered (.onMatchingSubcardAttached driver) true none none {
+        body := .prim (.equipmentOperation (.drawWithMatchingSubcards driver 3)) } ]
+    with status := .full }
+
 /-- Behavior overrides for the generated EVO metadata. -/
 def overrides : List CardDef := [
+  EVO_011,
   EVO_030_R, EVO_031_R, EVO_032_R, EVO_033_R,
   EVO_245_R,
   EVO_140_Y, EVO_143_B, EVO_145_Y, EVO_146_R,
