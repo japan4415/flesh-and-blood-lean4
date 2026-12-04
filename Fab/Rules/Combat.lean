@@ -1951,11 +1951,14 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
     match moveObj s1 layerId .combatChain .top false with
     | some (sa, aid) => (sa, aid, [Event.moved layerId aid .stack .combatChain])
     | none => (s1, layerId, [])
-  let announcedInfo := s.layerMeta.getD layerId.n { controller := attacker }
+  let info := s.layerMeta.getD layerId.n { controller := attacker }
+  let (announcedInfo, attackEffects) := if srcWeapon?.isSome && !info.nextAttackEffectsConsumed && !esAtk.isEmpty then
+    consumeNextAttackEffects s layerId info (paidPlay := false)
+    else (info, s2.activeEffects)
   let (attackInfo, currentEffects) :=
     if !esAtk.isEmpty && recipient.all (fun | .hero _ => true | _ => false) then
-      consumeHeroTargetedAttackPower s2 attacker defender atkId announcedInfo
-    else (announcedInfo, s2.activeEffects)
+      consumeHeroTargetedAttackPower { s2 with activeEffects := attackEffects } attacker defender atkId announcedInfo
+    else (announcedInfo, attackEffects)
   let attackState : GameState := { s2 with
     activeEffects := currentEffects.map fun effect =>
       let followed := effect.followPlayedCard layerId atkId

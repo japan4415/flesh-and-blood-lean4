@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **359 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **356 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -443,9 +443,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `IAR_067_B` | IAR067 | Mark of Pathstone | `todo` |
 | `IAR_068_B` | IAR068 | Mark of Ushering | `todo` |
 | `IAR_092_R` | IAR092 | Tome of Necrosis | `todo` |
-| `IAR_094_R` | IAR094 | Skeletal Puppetry | `todo` |
-| `IAR_095_Y` | IAR095 | Skeletal Puppetry | `todo` |
-| `IAR_096_B` | IAR096 | Skeletal Puppetry | `todo` |
 | `IAR_097_R` | IAR097 | Corpse Cover | `todo` |
 | `IAR_098_Y` | IAR098 | Corpse Cover | `todo` |
 | `IAR_099_B` | IAR099 | Corpse Cover | `todo` |

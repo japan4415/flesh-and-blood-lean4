@@ -1588,6 +1588,16 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
       OptionalPlayCost.banishHandInsteadOfResources adjusted
       else .handCardInsteadOfResources adjusted
     .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost choice
+  else if let some filter := (playEffect.bind (·.discardInsteadOfResources)).filter (fun _ => !info.waivesBaseResources) then
+    let alternate := (card.map fun definition =>
+      modifiedCardPlayCost s p definition (banishedDiscount := discount) (replaceBaseResources := true)
+        (fromBanished := info.fromBanished) (source := some layerId)).getD cost
+    let adjusted := { alternate with actionPoints := cost.actionPoints }
+    let eligible := (s.zone (.player p .hand)).any fun id =>
+      (s.objectFace? id).any (cardFaceMatches filter) &&
+        ((s.poolOf p).canPay adjusted || canPitchForCost s p adjusted (some id))
+    if eligible then .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.discardInsteadOfResources adjusted filter)
+    else .playPayCost p layerId fromArsenal modeIdx cost
   else match playEffect with
   | some { extraCosts := [{ cost := .chargeHandCard, optional := true, cond := none }], .. } =>
     if (s.zone (.player p .hand)).isEmpty then .playPayCost p layerId fromArsenal modeIdx cost
@@ -5259,7 +5269,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
           else paidWeaponAttackAbilities s layerId)
       attackPowerAbilities := ((s.layerMeta.get? layerId.n).map (·.attackPowerAbilities)).getD []
       goAgain := hasGoAgain }
-  let (updatedInfo, remainingEffects) := consumeNextAttackEffects s layerId info
+  let (updatedInfo, remainingEffects) := consumeNextAttackEffects s layerId { info with nextAttackEffectsConsumed := true }
   let usedNamedDiscounts := (namedHeroAttackDiscounts s p layerId).map Prod.fst
   let remainingEffects := remainingEffects.filter fun effect =>
     !usedNamedDiscounts.contains effect.id &&
@@ -7858,7 +7868,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         | .boost _ | .charge | .revealFromHand _ | .revealHandPower _ _ | .fusion _ | .discardFromHand _ | .banishFromHand _
         | .putHandCardOnDeckTop => cost
         | .handCardInsteadOfResources adjusted | .banishHandInsteadOfResources adjusted | .runeGate adjusted
-        | .permanentsInsteadOfResources adjusted _ _ _ | .waiveBanishedResources adjusted =>
+        | .permanentsInsteadOfResources adjusted _ _ _ | .waiveBanishedResources adjusted
+        | .discardInsteadOfResources adjusted _ =>
           if accept then adjusted else cost
       let declared := match extra with
         | .resources _ => { info with payAdditionalResources := accept }
@@ -7867,7 +7878,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         | .revealFromHand filter => { info with optionalRevealCost := if accept then some filter else none }
         | .revealHandPower filter minimum =>
           { info with optionalPowerRevealCost := if accept then some (filter, minimum) else none }
-        | .discardFromHand filter => { info with optionalDiscardCost := if accept then some filter else none }
+        | .discardFromHand filter | .discardInsteadOfResources _ filter =>
+          { info with optionalDiscardCost := if accept then some filter else none }
         | .banishFromHand filter => { info with optionalBanishCost := if accept then some filter else none }
         | .putHandCardOnDeckTop => { info with payTopDeckAdditionalCost := accept }
         | .fusion requirement => { info with fusionRequirement := if accept then some requirement else none }

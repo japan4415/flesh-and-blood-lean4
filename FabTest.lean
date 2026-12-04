@@ -713,3 +713,5 @@ import FabTest.TranquilPassing
 import FabTest.StandingOrder
 
 import FabTest.Featherfoot
+
+import FabTest.SkeletalPuppetry

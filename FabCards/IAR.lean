@@ -1162,6 +1162,24 @@ def IAR_255_R : CardDef :=
       .prim (.sharpenControlled dagger), .onAttackHitThisTurn hit mark ] })
     with status := .full }
 
+/-- Skeletal Puppetry trades either resources or an Ally for a bonus to the next Ally attack. -/
+def skeletalPuppetry (base : CardDef) (power : Int) : CardDef :=
+  let ally : CardFilter := { subtypes := [.ally] }
+  WTR.draftCard base [] (some {
+    discardInsteadOfResources := some ally
+    body := .seqL [
+      .grant (.nextAttack ally) (.addPower (.const power)) .thisTurn,
+      .grant (.nextAttack ally) (.grantKeyword .goAgain) .thisTurn ] })
+
+/-- Red Skeletal Puppetry. -/
+def IAR_094_R : CardDef := { skeletalPuppetry IAR_094_R_meta 3 with status := .full }
+
+/-- Yellow Skeletal Puppetry. -/
+def IAR_095_Y : CardDef := { skeletalPuppetry IAR_095_Y_meta 2 with status := .full }
+
+/-- Blue Skeletal Puppetry. -/
+def IAR_096_B : CardDef := { skeletalPuppetry IAR_096_B_meta 1 with status := .full }
+
 /-- Sigil of the Muse replaces action-phase draws and leaves a Ponder on its controller's next turn. -/
 def IAR_249_R : CardDef :=
   { WTR.draftCard IAR_249_R_meta [
@@ -1192,7 +1210,7 @@ def overrides : List CardDef := [
   IAR_122_Y, IAR_138_R, IAR_139_Y, IAR_140_B, IAR_248_B, IAR_059_R, IAR_063_R, IAR_084_R, IAR_085_R, IAR_086_R, IAR_087_R,
   IAR_075_R, IAR_076_Y, IAR_077_B, IAR_081_B, IAR_082_R, IAR_083_Y,
   IAR_038, IAR_044_R, IAR_045_Y, IAR_046_B, IAR_121_Y, IAR_161, IAR_162, IAR_163, IAR_223,
-  IAR_093_B, IAR_100_R, IAR_101_Y, IAR_102_B, IAR_103_R, IAR_104_Y, IAR_105_B, IAR_252_B,
+  IAR_093_B, IAR_094_R, IAR_095_Y, IAR_096_B, IAR_100_R, IAR_101_Y, IAR_102_B, IAR_103_R, IAR_104_Y, IAR_105_B, IAR_252_B,
   IAR_000, IAR_014_R, IAR_015_Y, IAR_016_B, IAR_017_R, IAR_018_Y, IAR_019_B,
   IAR_023_R, IAR_024_Y, IAR_025_B, IAR_026_R, IAR_027_Y, IAR_028_B, IAR_037_B, IAR_115_R, IAR_116_R,
   IAR_229_R, IAR_251_Y,
