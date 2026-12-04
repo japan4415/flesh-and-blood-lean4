@@ -475,6 +475,112 @@ def attackReactionCanTarget (s : GameState) (p : PlayerId) (card : CardDef) : Bo
   if modeCount = 0 then hasRequiredAttackTarget s p card none
   else (List.range modeCount).any fun idx => hasRequiredAttackTarget s p card (some idx)
 
+/-- Whether a face-up arena permanent can be attacked through Spectra (CR 8.3.14a). -/
+def attackableWithSpectra (s : GameState) (id : ObjId) : Bool :=
+  ((s.zone .combatChain).contains id ||
+      (allPlayers s.playerCount).any (fun player => (s.zone (.player player .permanent)).contains id)) &&
+    (s.obj? id).any (fun obj => !obj.faceDown) &&
+    (s.characteristics id).any (fun card => card.keywords.contains .spectra)
+
+/-- Check a live arena grant that lets a matching attack target a nonadjacent hero or ally. -/
+def attackMayTargetAnyOpposingHero (s : GameState) (p : PlayerId) (source : ObjId)
+    (ally : Bool := false) : Bool :=
+  (((installedArenaZones s).flatMap s.zone) ++ s.equippedCardIds p).eraseDups.any fun provider =>
+    (s.obj? provider).any (!·.faceDown) &&
+      (s.characteristics provider).any (fun chars => chars.controller == p && !chars.abilitiesLost) &&
+      (s.objectFace? provider).any (fun face => face.abilities.any fun
+        | .static_ none (.allAttacks filter) .attackAnyOpposingHero =>
+          !ally && matchesPublicCombatCard s filter source (includeTokens := true)
+        | .static_ none (.allAttacks filter) .attackAnyOpposingHeroOrAlly =>
+          matchesPublicCombatCard s filter source (includeTokens := true)
+        | _ => false)
+
+/-- Find the arena object represented by a paid attack activation. -/
+def attackProxySource? (s : GameState) (layer : ObjId) : Option ObjId := do
+  let object ← s.obj? layer
+  match object.kind with
+  | .attackProxy source _ => some source
+  | _ => none
+
+/-- Recheck target identity, visibility and current controller (CR 1.4.5, 7.2.2c). -/
+def validAttackRecipient (s : GameState) (p : PlayerId) (target : AttackTarget)
+    (source : Option ObjId := none) : Bool :=
+  let allowed (hero : PlayerId) (ally : Bool) :=
+    canAttackTargetUpf s p hero || (hero != p && s.turnOrder.contains hero &&
+      s.lifeOf hero > 0 && source.any (fun card => attackMayTargetAnyOpposingHero s p card ally))
+  match target with
+  | .hero hero => s.lifeOf hero > 0 && allowed hero false
+  | .ally id =>
+    (AttackTarget.defendingHero s target).any (fun hero => allowed hero true) && (livingPermanent? s id).isSome
+  | .spectra id =>
+    let living := (livingPermanent? s id).isSome
+    (AttackTarget.defendingHero s target).any (fun hero =>
+      canAttackTargetUpf s p hero || (living && allowed hero true)) &&
+      (attackableWithSpectra s id || living)
+
+/-- A proxy's source must still be available when a paid attack enters the chain (CR 1.4.3c, 7.2.2c). -/
+def canEnterAttackLayer (s : GameState) (attack : ObjId) (info : LayerInfo) : Bool :=
+  let sourceAvailable := match (s.obj? attack).map (·.kind) with
+    | some (.attackProxy source _) =>
+      (attackSourceEntryZone s info.controller source).isSome ||
+        ((s.zone .combatChain).contains source &&
+          (s.characteristics source).any (fun chars => chars.controller == info.controller))
+    | some _ => true
+    | none => false
+  sourceAvailable && info.attackRecipient.all (fun target =>
+    validAttackRecipient s info.controller target (some ((attackProxySource? s attack).getD attack)))
+
+/-- A proxy cannot outlive its physical source on the same chain (CR 1.4.3c, 7.7.2c). -/
+def linkAttackExists (s : GameState) (link : ChainLink) : Bool :=
+  let stillLinked := (s.zone .combatChain).contains
+  link.attack.any stillLinked && link.attackSource.all stillLinked
+
+/-- Restrictions associated with the physical source when declaring an attack (CR 1.4.5a). -/
+def attackSourceTargetRestrictions (s : GameState) (source : ObjId) : List PlayerId :=
+  s.activeEffects.filterMap fun effect =>
+    if effect.op == .forbidAttackingEffectController && effect.target == .obj source &&
+        !effect.waitsForNextTurn then some effect.controller else none
+
+/-- Public candidates for declaring a new attack, excluding prohibited hero targets. -/
+def availableAttackRecipients (s : GameState) (p : PlayerId) (source : Option ObjId) : List AttackTarget :=
+  let heroes := s.turnOrder.map AttackTarget.hero
+  let arena := (s.turnOrder.flatMap fun player => s.zone (.player player .permanent)) ++ s.zone .combatChain
+  let objects := arena.map fun id => if attackableWithSpectra s id then .spectra id else .ally id
+  let prohibited := (source.map (attackSourceTargetRestrictions s)).getD []
+  (heroes ++ objects).eraseDups.filter fun target =>
+    validAttackRecipient s p target source &&
+      (match target with | .hero hero => !prohibited.contains hero | _ => true)
+
+/-- Public candidates for the attack's target declaration, respecting mandatory targets (CR 1.4.5a). -/
+def attackRecipientChoices (s : GameState) (p : PlayerId) (source : Option ObjId := none) : List AttackTarget :=
+  let candidates := availableAttackRecipients s p source
+  let required := candidates.filter fun candidate =>
+    match candidate with
+    | .hero _ => false
+    | .ally id | .spectra id =>
+      (s.characteristics id).any (fun chars => !chars.abilitiesLost) &&
+        (s.objectFace? id).any fun face =>
+          face.abilities.any fun
+            | .static_ none .self_ .mustBeAttackTarget => true
+            | _ => false
+  if required.isEmpty then candidates else required
+
+/-- A restricted source may still attack an eligible ally, Spectra permanent or other hero. -/
+def hasPermittedAttackRecipient (s : GameState) (p : PlayerId) (source : ObjId) : Bool :=
+  (attackSourceTargetRestrictions s source).isEmpty ||
+    !(availableAttackRecipients s p (some source)).isEmpty
+
+/-- A weapon attack needs a legal recipient in addition to the normal activation conditions. -/
+def canDeclareWeaponAttack (s : GameState) (p : PlayerId) (source : ObjId) : Bool :=
+  canAttackWithWeapon s p source && hasPermittedAttackRecipient s p source
+
+/-- Read a non-attack card's instructions to attack with its declared arena weapon. -/
+def cardWeaponAttackSubtype? (card : CardDef) : Option Subtype :=
+  card.front.playEffect.bind fun effect =>
+    match effect.body with
+    | .prim (.arenaAttack subtype) => some subtype
+    | _ => none
+
 /-- Public weapon or Dagger objects matching the card's single declared target (CR 1.8.5). -/
 def cardWeaponTargetChoices (s : GameState) (p : PlayerId) (card : CardDef) : Option (List ObjId) := do
   let effect ← card.front.playEffect
@@ -497,7 +603,12 @@ def cardWeaponTargetChoices (s : GameState) (p : PlayerId) (card : CardDef) : Op
             let matchesKind := if spec.kind == .anyDagger then
               chars.subtypes.contains .dagger && (s.obj? id).any (·.kind.cardId?.isSome)
               else chars.types.contains .weapon
-            controller.all (· == chars.controller) && matchesKind &&
+            let eligibleAttack := (cardWeaponAttackSubtype? card).all fun subtype =>
+              chars.subtypes.contains subtype &&
+                s.sharpenedThisTurn.any (·.target == id) &&
+                decide (0 < s.attacksWithWeaponThisTurn p id) &&
+                !(availableAttackRecipients s p (some id)).isEmpty
+            controller.all (· == chars.controller) && matchesKind && eligibleAttack &&
               cardFaceMatches spec.filter { face with
                 name := chars.name, splitNames := chars.names,
                 types := chars.types, subtypes := chars.subtypes, keywords := chars.keywords,
@@ -1118,7 +1229,8 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         let chainOk :=
           match s.combat with
           | none => true
-          | some cc => cc.step == .resolution && c.front.hasSubtype .attack
+          | some cc => cc.step == .resolution &&
+            (c.front.hasSubtype .attack || (cardWeaponAttackSubtype? c).isSome)
         s.phase == .actionPhase &&
         s.active == some p &&
         (s.zone .stack).isEmpty &&
@@ -1150,116 +1262,22 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
   else
     false
 
-/-- Whether a face-up arena permanent can be attacked through Spectra (CR 8.3.14a). -/
-def attackableWithSpectra (s : GameState) (id : ObjId) : Bool :=
-  ((s.zone .combatChain).contains id ||
-      (allPlayers s.playerCount).any (fun player => (s.zone (.player player .permanent)).contains id)) &&
-    (s.obj? id).any (fun obj => !obj.faceDown) &&
-    (s.characteristics id).any (fun card => card.keywords.contains .spectra)
+/-- Add target selection for a declared attack source when the hero has a genuine choice. -/
+def attackRecipientFramesForSource (s : GameState) (p : PlayerId) (layer source : ObjId)
+    (next : Frame) (rest : List Frame) : List Frame :=
+  let candidates := attackRecipientChoices s p (some source)
+  match candidates with
+  | [] => next :: rest
+  | [.hero hero] =>
+    if hero == evalPlayerRef s p .opposingHero then next :: rest
+    else .chooseAttackRecipient p layer candidates :: next :: rest
+  | _ => .chooseAttackRecipient p layer candidates :: next :: rest
 
-/-- Check a live arena grant that lets a matching attack target a nonadjacent hero or ally. -/
-def attackMayTargetAnyOpposingHero (s : GameState) (p : PlayerId) (source : ObjId)
-    (ally : Bool := false) : Bool :=
-  (((installedArenaZones s).flatMap s.zone) ++ s.equippedCardIds p).eraseDups.any fun provider =>
-    (s.obj? provider).any (!·.faceDown) &&
-      (s.characteristics provider).any (fun chars => chars.controller == p && !chars.abilitiesLost) &&
-      (s.objectFace? provider).any (fun face => face.abilities.any fun
-        | .static_ none (.allAttacks filter) .attackAnyOpposingHero =>
-          !ally && matchesPublicCombatCard s filter source (includeTokens := true)
-        | .static_ none (.allAttacks filter) .attackAnyOpposingHeroOrAlly =>
-          matchesPublicCombatCard s filter source (includeTokens := true)
-        | _ => false)
-
-/-- Find the arena object represented by a paid attack activation. -/
-def attackProxySource? (s : GameState) (layer : ObjId) : Option ObjId := do
-  let object ← s.obj? layer
-  match object.kind with
-  | .attackProxy source _ => some source
-  | _ => none
-
-/-- Recheck target identity, visibility and current controller (CR 1.4.5, 7.2.2c). -/
-def validAttackRecipient (s : GameState) (p : PlayerId) (target : AttackTarget)
-    (source : Option ObjId := none) : Bool :=
-  let allowed (hero : PlayerId) (ally : Bool) :=
-    canAttackTargetUpf s p hero || (hero != p && s.turnOrder.contains hero &&
-      s.lifeOf hero > 0 && source.any (fun card => attackMayTargetAnyOpposingHero s p card ally))
-  match target with
-  | .hero hero => s.lifeOf hero > 0 && allowed hero false
-  | .ally id =>
-    (AttackTarget.defendingHero s target).any (fun hero => allowed hero true) && (livingPermanent? s id).isSome
-  | .spectra id =>
-    let living := (livingPermanent? s id).isSome
-    (AttackTarget.defendingHero s target).any (fun hero =>
-      canAttackTargetUpf s p hero || (living && allowed hero true)) &&
-      (attackableWithSpectra s id || living)
-
-/-- A proxy's source must still be available when a paid attack enters the chain (CR 1.4.3c, 7.2.2c). -/
-def canEnterAttackLayer (s : GameState) (attack : ObjId) (info : LayerInfo) : Bool :=
-  let sourceAvailable := match (s.obj? attack).map (·.kind) with
-    | some (.attackProxy source _) =>
-      (attackSourceEntryZone s info.controller source).isSome ||
-        ((s.zone .combatChain).contains source &&
-          (s.characteristics source).any (fun chars => chars.controller == info.controller))
-    | some _ => true
-    | none => false
-  sourceAvailable && info.attackRecipient.all (fun target =>
-    validAttackRecipient s info.controller target (some ((attackProxySource? s attack).getD attack)))
-
-/-- A proxy cannot outlive its physical source on the same chain (CR 1.4.3c, 7.7.2c). -/
-def linkAttackExists (s : GameState) (link : ChainLink) : Bool :=
-  let stillLinked := (s.zone .combatChain).contains
-  link.attack.any stillLinked && link.attackSource.all stillLinked
-
-/-- Restrictions associated with the physical source when declaring an attack (CR 1.4.5a). -/
-def attackSourceTargetRestrictions (s : GameState) (source : ObjId) : List PlayerId :=
-  s.activeEffects.filterMap fun effect =>
-    if effect.op == .forbidAttackingEffectController && effect.target == .obj source &&
-        !effect.waitsForNextTurn then some effect.controller else none
-
-/-- Public candidates for declaring a new attack, excluding prohibited hero targets. -/
-def availableAttackRecipients (s : GameState) (p : PlayerId) (source : Option ObjId) : List AttackTarget :=
-  let heroes := s.turnOrder.map AttackTarget.hero
-  let arena := (s.turnOrder.flatMap fun player => s.zone (.player player .permanent)) ++ s.zone .combatChain
-  let objects := arena.map fun id => if attackableWithSpectra s id then .spectra id else .ally id
-  let prohibited := (source.map (attackSourceTargetRestrictions s)).getD []
-  (heroes ++ objects).eraseDups.filter fun target =>
-    validAttackRecipient s p target source &&
-      (match target with | .hero hero => !prohibited.contains hero | _ => true)
-
-/-- Public candidates for the attack's target declaration, respecting mandatory targets (CR 1.4.5a). -/
-def attackRecipientChoices (s : GameState) (p : PlayerId) (source : Option ObjId := none) : List AttackTarget :=
-  let candidates := availableAttackRecipients s p source
-  let required := candidates.filter fun candidate =>
-    match candidate with
-    | .hero _ => false
-    | .ally id | .spectra id =>
-      (s.characteristics id).any (fun chars => !chars.abilitiesLost) &&
-        (s.objectFace? id).any fun face =>
-          face.abilities.any fun
-            | .static_ none .self_ .mustBeAttackTarget => true
-            | _ => false
-  if required.isEmpty then candidates else required
-
-/-- A restricted source may still attack an eligible ally, Spectra permanent or other hero. -/
-def hasPermittedAttackRecipient (s : GameState) (p : PlayerId) (source : ObjId) : Bool :=
-  (attackSourceTargetRestrictions s source).isEmpty ||
-    !(availableAttackRecipients s p (some source)).isEmpty
-
-/-- A weapon attack needs a legal recipient in addition to the normal activation conditions. -/
-def canDeclareWeaponAttack (s : GameState) (p : PlayerId) (source : ObjId) : Bool :=
-  canAttackWithWeapon s p source && hasPermittedAttackRecipient s p source
-
-/-- Add target selection before payment only when the attacker has a genuine choice. -/
+/-- Add target selection before a regular attack pays its costs. -/
 def attackRecipientFrames (s : GameState) (p : PlayerId) (layer : ObjId) (next : Frame)
     (rest : List Frame) : List Frame :=
   if isAttackLayer s layer then
-    let candidates := attackRecipientChoices s p (some ((attackProxySource? s layer).getD layer))
-    match candidates with
-    | [] => next :: rest
-    | [.hero hero] =>
-      if hero == evalPlayerRef s p .opposingHero then next :: rest
-      else .chooseAttackRecipient p layer candidates :: next :: rest
-    | _ => .chooseAttackRecipient p layer candidates :: next :: rest
+    attackRecipientFramesForSource s p layer ((attackProxySource? s layer).getD layer) next rest
   else next :: rest
 
 /-- Strip a trailing `.combatStep .close _` frame when chaining a new attack during Resolution
@@ -1604,8 +1622,12 @@ def modifiedCardPlayCost (s : GameState) (p : PlayerId) (card : CardDef)
 
 /-- The chosen attack recipient, or the only eligible hero when no choice is needed. -/
 def attackRecipientForPayment? (s : GameState) (p : PlayerId) (layer : ObjId) : Option AttackTarget :=
-  ((s.layerMeta.get? layer.n).bind (·.attackRecipient)).orElse fun _ =>
-    match attackRecipientChoices s p (some ((attackProxySource? s layer).getD layer)) with
+  let info := s.layerMeta.get? layer.n
+  (info.bind (·.attackRecipient)).orElse fun _ =>
+    let target := if ((s.cardDefOf? layer).bind cardWeaponAttackSubtype?).isSome then info.bind (·.weaponTarget)
+      else none
+    let source := (attackProxySource? s layer).or target |>.getD layer
+    match attackRecipientChoices s p (some source) with
     | [.hero hero] => some (.hero hero)
     | _ => none
 
@@ -2462,9 +2484,20 @@ def phaseResolvesWithoutPriority (phase : Phase) : Bool :=
 def resolvesWithoutPriority (s : GameState) : Bool :=
   phaseResolvesWithoutPriority s.phase || s.combat.any (·.step == .close)
 
+/-- A proxy created by an effect waits for the current link to reach its Resolution Step. -/
+def resolvableStack (s : GameState) : List ObjId :=
+  (s.zone .stack).filter fun id =>
+    !(s.layerMeta.get? id.n).any (·.generatedAttack) || s.combat.all (·.step == .resolution)
+
+/-- A waiting attack starts immediately when its previous link and ordinary layers have resolved. -/
+def generatedAttackReady (s : GameState) : Bool :=
+  s.combat.all (·.step == .resolution) && !(s.zone .stack).isEmpty &&
+    (s.zone .stack).all (fun id => (s.layerMeta.get? id.n).any (·.generatedAttack))
+
 /-- Continue resolving remaining layers in an automatic phase or step. -/
 def afterLayerResolution (s : GameState) : Frame :=
-  if resolvesWithoutPriority s then .resolveStack else .priority (s.active.getD ⟨0⟩) 0
+  if resolvesWithoutPriority s || generatedAttackReady s then .resolveStack
+  else .priority (s.active.getD ⟨0⟩) 0
 
 /-- The source of a resolving ability layer, or the resolving card itself. -/
 def resolvingSource (s : GameState) (layer : ObjId) : ObjId :=
@@ -8331,7 +8364,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       if nextPass < s.turnOrder.length then
         let nextP := nextInOrder s.turnOrder p
         some ({ s with pending := .priority nextP nextPass :: rest }, [])
-      else if (s.zone .stack).isEmpty then
+      else if (resolvableStack s).isEmpty then
         some ({ s with pending := rest }, [])
       else
         some ({ s with pending := .resolveStack :: rest }, [])
@@ -8378,7 +8411,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let cost := if mustGate || useWaiver then gatedCost.getD (timed printedCost) else timed printedCost
       let modes := match selected with | some c => cardModeCount c | none => 0
       let isAtkCard := match selected with
-        | some c => c.front.hasType .action && c.front.hasSubtype .attack
+        | some c => c.front.hasType .action &&
+          (c.front.hasSubtype .attack || (cardWeaponAttackSubtype? c).isSome)
         | none => false
       let rest' := if isAtkCard then dropPendingClose rest else rest
       match moveObj s id .stack .top false with
@@ -8569,10 +8603,12 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let info := s.layerMeta.getD layerId.n { controller := p }
       let event := if (s.characteristics id).any (·.types.contains .weapon) then
         Event.targetedWeapon layerId id else Event.targetedCombatCard layerId id
-      some ({ s with
-        layerMeta := s.layerMeta.insert layerId.n { info with weaponTarget := some id }
-        pending := cardPaymentFrame s p layerId fromArsenal modeIdx cost :: rest },
-        [event])
+      let declared := { s with layerMeta := s.layerMeta.insert layerId.n { info with weaponTarget := some id } }
+      let pay := cardPaymentFrame s p layerId fromArsenal modeIdx cost
+      let pending := if ((s.cardDefOf? layerId).bind cardWeaponAttackSubtype?).isSome then
+        attackRecipientFramesForSource declared p layerId id pay rest
+      else pay :: rest
+      some ({ declared with pending }, [event])
     else none
   | .choosePlayWeapon p _ _ _ _ _ :: rest, .player q, .cancelPlay =>
     if p = q then some (rollbackPlay s rest, []) else none
@@ -9204,8 +9240,9 @@ def isCombatLayerToClear (s : GameState) (id : ObjId) : Bool :=
   match (s.obj? id).map Object.kind with
   | some (.layer _ _ _ _) =>
     (s.layerMeta.get? id.n).any (fun info => info.isAttackReactionActivation || info.isDefenseReactionActivation)
-  | _ => isAttackLayer s id || (s.objectFace? id).any fun face =>
-      face.hasType .attackReaction || face.hasType .defenseReaction
+  | _ => isAttackLayer s id || ((s.cardDefOf? id).bind cardWeaponAttackSubtype?).isSome ||
+      (s.objectFace? id).any fun face =>
+        face.hasType .attackReaction || face.hasType .defenseReaction
 
 /-- Clear a pending combat layer and record the actual destination of any physical card. -/
 def clearCombatStackLayer (s : GameState) (id : ObjId) : GameState × List Event :=
@@ -9600,10 +9637,11 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       let queued := queueRuleEventTriggers recorded events (before := some s)
       some (finishPaidPlay queued p layerId fromArsenal modeIdx rest, events)
   | .resolveStack :: rest =>
-    match s.zone .stack with
+    match resolvableStack s with
     | topId :: _ =>
       if isAttackLayer s topId then
-        some ({ s with pending := .combatStep .attack topId :: rest }, [])
+        let next := if (s.layerMeta.get? topId.n).any (·.generatedAttack) then dropPendingClose rest else rest
+        some ({ s with pending := .combatStep .attack topId :: next }, [])
       else
         let info := s.layerMeta.getD topId.n
           { controller := s.active.getD ⟨0⟩ }
@@ -9870,7 +9908,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
                   delayedTriggers := queued.delayedTriggers
                   triggeredThisTurn := queued.triggeredThisTurn
                   nextTimestamp := queued.nextTimestamp
-                  pending := flush ++ (.gameStateProcess :: .priority tp 0 :: .combatStep .close atkId :: rest) }, [])
+                  pending := flush ++ (.gameStateProcess :: afterLayerResolution queued ::
+                    .combatStep .close atkId :: rest) }, [])
       | none =>
         some ({ s with
                   combat := some { cc with step := .resolution }

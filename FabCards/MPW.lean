@@ -701,8 +701,14 @@ def MPW_018 : CardDef :=
         body := .grant (.player .controller) (.waiveWeaponAttackBaseResources 2 .sword) .thisTurn } ] with
     status := .full }
 
+/-- And Again creates a weapon attack independently of the sword's activated ability. -/
+def MPW_028_B : CardDef :=
+  { WTR.draftCard MPW_028_B_meta [] (some {
+      targets := [{ kind := .weapon .controller, filter := { subtypes := [.sword] } }]
+      body := .prim (.arenaAttack .sword) }) with status := .full }
+
 /-- Implemented Mastery Pack Warrior card rules. -/
-def overrides : List CardDef := [MPW_018, MPW_007, MPW_027_R, MPW_066_B, MPW_075_B, DDD_011_Y, MPW_034_R, MPW_037_Y, MPW_038_B, DDD_005, MPW_005, MPW_068_R,
+def overrides : List CardDef := [MPW_028_B, MPW_018, MPW_007, MPW_027_R, MPW_066_B, MPW_075_B, DDD_011_Y, MPW_034_R, MPW_037_Y, MPW_038_B, DDD_005, MPW_005, MPW_068_R,
   MPW_013, MPW_046_B, MPW_047_B, MPW_144_R,
   MPW_009, MPW_063_Y,
   MPW_036_B,
