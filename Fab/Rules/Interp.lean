@@ -6342,13 +6342,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let players := (rotateTurnOrderFrom s.turnOrder ctrl).filter fun player => decide (0 < s.lifeOf player)
     let effects := players.map fun player => Effect.prim (.banishTopDeck (.seated player) count false)
     (s, [], [.run ctrl src false [] effects])
-  | .banishFromHeroesWithLifeLoss zone =>
-    let active := s.active.getD ctrl
-    let players := (rotateTurnOrderFrom s.turnOrder active).filter s.heroesWithLifeLossThisTurn.contains
+  | .banishFromHeroesWithLifeLoss zone banishSourceFaceDown =>
+    let origin := if banishSourceFaceDown then ctrl else s.active.getD ctrl
+    let players := (rotateTurnOrderFrom s.turnOrder origin).filter s.heroesWithLifeLossThisTurn.contains
     let effects := players.map fun player =>
       if zone == .deck then Effect.prim (.banishTopDeck (.seated player) 1 false)
       else .banishChosen (.seated player) zone false .any .nop .nop
-    (s, [], [.run ctrl src false env effects])
+    if !banishSourceFaceDown then (s, [], [.run ctrl src false env effects]) else
+      let (paid, events) := banishManyObjs s ctrl true [src]
+      let banished := events.any fun | .banished _ _ true _ => true | _ => false
+      (paid, events, if banished then [.run ctrl src false env effects] else [])
   | .createTokensForHeroes token recipients =>
     let createFor (players : List PlayerId) : List Frame :=
       [.run ctrl src false [] (players.map fun player => .prim (.createToken (.seated player) token 1))]
@@ -8583,7 +8586,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .weaponAttack | .arenaAttack _ =>
     (s, [], [])
 
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 1200000 in
 /-- **L4** (bundled preservation for `execPrim`): every primitive preserves `WF`, `OwnerOk`,
 `physIds` (I1), `config`, and `playRollback`. -/
 theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : PlayerId)
@@ -8678,13 +8681,17 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | heroGroup effect =>
     cases effect <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | banishFromHeroesWithLifeLoss _ banishSourceFaceDown =>
+    cases banishSourceFaceDown
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · exact banishManyObjs_inv ctrl true [src] hwf hok
   | reactionPhantasm id => exact destroyByPhantasm_inv hwf hok id
   | opt _ _ | optValue _ _ | weaponAttack | arenaAttack _ | closeCombatChain
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | createTokenForDefendingCards _
   | eachHeroCreatesToken _ | chooseTokenRepeatedly _ _
   | ampAmount _ _ | chooseTokenToCreate _ _ | retrieveWeapon _ _ _
   | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
-  | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokensForHeroes _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ _ =>
+  | banishTopDeckForEachHero _ | createTokensForHeroes _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | destroySelfAtEndPhase | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
@@ -10110,6 +10117,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           · exact ⟨rfl, rfl, fun h => h⟩
     | _ => exact ⟨rfl, rfl, fun h => h⟩
   | heroGroup effect => cases effect <;> exact ⟨rfl, rfl, id⟩
+  | banishFromHeroesWithLifeLoss _ banishSourceFaceDown =>
+    cases banishSourceFaceDown
+    · exact ⟨rfl, rfl, id⟩
+    · have h := banishManyObjs_ttr ctrl true [src] s
+      exact ⟨h.1, h.2.1, fun result => h.2.2 ▸ result⟩
   | reactionPhantasm id =>
     obtain ⟨ht, hc, hr⟩ := destroyByPhantasm_ttr s id
     exact ⟨ht, hc, fun h => hr.symm.trans h⟩
@@ -10118,7 +10130,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
   | eachHeroCreatesToken _ | chooseTokenRepeatedly _ _
   | chooseTokenToCreate _ _ | retrieveWeapon _ _ _ | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
-  | closeCombatChain | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokensForHeroes _ _
+  | closeCombatChain | banishTopDeckForEachHero _ | createTokensForHeroes _ _
   | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ _ =>
     exact ⟨rfl, rfl, id⟩
   | lifeGainEffect instruction =>

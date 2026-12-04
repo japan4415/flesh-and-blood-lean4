@@ -1853,7 +1853,7 @@ inductive Prim where
   /-- Banish the top cards of each living hero's deck in turn order (CR 1.9.2c, 8.5.9). -/
   | banishTopDeckForEachHero (count : Nat)
   /-- Each living hero who lost life this turn banishes one card from the indicated zone. -/
-  | banishFromHeroesWithLifeLoss (zone : ZoneRef)
+  | banishFromHeroesWithLifeLoss (zone : ZoneRef) (banishSourceFaceDown : Bool := false)
   /-- Banish up to `n` cards matching `f` from player `p`'s graveyard (MON: Levia / Shadow Brute) (CR 3.3). -/
   | banishFromGraveyard (p : PlayerRef) (f : CardFilter) (n : Nat)
   /-- Move every arsenal card, and optionally the hand, to the deck bottom in the player's chosen order. -/

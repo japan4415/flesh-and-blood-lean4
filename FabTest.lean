@@ -659,6 +659,7 @@ import FabTest.ImperialSealOfCommand
 import FabTest.Brainstorm
 import FabTest.PhantasmDestruction
 import FabTest.RoilingFissure
+import FabTest.DeepRecesses
 
 /-!
 # FabTest
