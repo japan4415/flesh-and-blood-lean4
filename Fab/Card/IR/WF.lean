@@ -654,7 +654,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
     decide (0 < amount)
   | .preventOwnDamageWithCounter _ amount => decide (0 < amount)
   | .removeCountersToPreventDamage _ | .preventArcaneWithControlledCounter _ _
-  | .preventWithSoulAndDestroyAtEnd | .replaceFrostbiteCreationByDestroyingSelf | .destroyRunechantsToPreventDamage
+  | .preventWithSoulAndDestroyAtEnd | .replaceFrostbiteCreationByDestroyingSelf | .replaceFrostbiteCreationByBanishFromGraveyard | .destroyRunechantsToPreventDamage
   | .entersWithTurnBoostCounters _ | .entersWithPitchCounter _ _ | .entersWithPlayPitchCounters _ _ _
   | .entersWithBanishedPlayCounter _ => true
   | .addToNextArcaneCard amount _ _ => amount.wfBool numSlots env hasX

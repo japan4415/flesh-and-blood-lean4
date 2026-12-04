@@ -1737,6 +1737,16 @@ def PEN_315 : CardDef :=
     .static_ (some (.controlledGoldGe 1)) .self_ (.addDefense (.const 1)),
     .activated .action false { actionPoints := 1, resources := 2 } [{ cost := .destroySelf }] none true {
       body := .grant (.player .controller) .replaceNextGoldAbilityDraw .thisTurn } ] with status := .full }
+/-- Smoldering Steel augments a Dagger hit or replaces a Frostbite event from the graveyard. -/
+def PEN_251_R : CardDef :=
+  let attack : ModScope := .obj (.slot 0)
+  let hit := Effect.prim (.dealDamage .generic .defendingHero (.const 1))
+  { WTR.draftCard PEN_251_R_meta [.static_ none .self_ .replaceFrostbiteCreationByBanishFromGraveyard]
+    (some {
+      targets := [{ kind := .anyAttack, filter := { subtypes := [.dagger] } }]
+      body := .seqL [
+        .grant attack (.addPower (.const 1)) .thisChainLink,
+        .grant attack (.grantTrigger .onHitHero none hit) .thisChainLink ] }) with status := .full }
 
 /-- Rend Flesh lets every sword hit on a hero spend a power counter for life loss this turn. -/
 def PEN_050_B : CardDef :=
@@ -1940,7 +1950,7 @@ def penCards : List CardDef :=
   let overrides := [
     PEN_177_Y, PEN_249_R, PEN_252, PEN_275, PEN_276,
   PEN_020_R, PEN_032, PEN_034_R, PEN_040_R, PEN_041_Y, PEN_042_B, PEN_058, PEN_083_R, PEN_085_R, PEN_095, PEN_122, PEN_151, PEN_180, PEN_191, PEN_239, PEN_253, PEN_300,
-  PEN_015, PEN_017, PEN_021_B, PEN_060, PEN_078, PEN_079, PEN_080, PEN_081, PEN_084_R, PEN_086_B, PEN_141_R, PEN_182_Y, PEN_190_B, PEN_250_R, PEN_264_B,
+  PEN_015, PEN_017, PEN_021_B, PEN_060, PEN_078, PEN_079, PEN_080, PEN_081, PEN_084_R, PEN_086_B, PEN_141_R, PEN_182_Y, PEN_190_B, PEN_250_R, PEN_251_R, PEN_264_B,
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
   PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_035_R, PEN_043, PEN_050_B, PEN_062_R, PEN_063_B, PEN_064_R, PEN_065_R, PEN_067_B, PEN_109, PEN_112_R, PEN_121_Y, PEN_155, PEN_156_Y, PEN_157_Y, PEN_158_Y, PEN_189_B, PEN_225_B, PEN_314, PEN_315, PEN_166_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,

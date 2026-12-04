@@ -3910,12 +3910,19 @@ private theorem returnBanishedTapped_ttr (s : GameState) (source : ObjId) (count
 /-- Live optional replacements of this hero's pending Frostbite creation. -/
 def frostbiteCreationReplacements (s : GameState) (player : PlayerId) (declined : List ObjId) :
     List (ObjId × Effect) :=
-  ((activationArenaZones s).flatMap s.zone).eraseDups.filterMap fun id =>
+  let installed := ((activationArenaZones s).flatMap s.zone).eraseDups.filterMap fun id =>
     if !declined.contains id && (s.obj? id).any (!·.faceDown) &&
         (s.installedStaticModifiers id).any (fun (controller, _, scope, modifier) =>
           controller == player && scope == .self_ && modifier == .replaceFrostbiteCreationByDestroyingSelf) then
-      some (id, .prim (.destroy (.declared id)))
+      some (id, Effect.prim (.destroy (.declared id)))
     else none
+  let graveyard := (s.faceUpGraveyardContents player).filterMap fun id =>
+    if !declined.contains id && (s.obj? id).any (·.kind.isCard) &&
+        (s.objectFace? id).any (fun face => face.abilities.contains
+          (.static_ none .self_ .replaceFrostbiteCreationByBanishFromGraveyard)) then
+      some (id, Effect.prim (.banish (.declared id) false))
+    else none
+  installed ++ graveyard
 
 /-- Offer Frostbite replacement once per installed source before committing the whole token batch. -/
 def resolveTokenEntry (s : GameState) (src : ObjId) (creator recipient : PlayerId) (token : CardId)

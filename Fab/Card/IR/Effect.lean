@@ -3080,6 +3080,8 @@ inductive ContinuousMod where
   | preventWithSoulAndDestroyAtEnd
   /-- The controller may destroy this source instead of creating a batch of Frostbite tokens. -/
   | replaceFrostbiteCreationByDestroyingSelf
+  /-- From the graveyard, optionally banish the source instead of creating Frostbite tokens. -/
+  | replaceFrostbiteCreationByBanishFromGraveyard
   /-- Remove one counter to prevent this amount of damage to this living permanent. -/
   | preventOwnDamageWithCounter (kind : CounterKind) (amount : Nat)
   /-- Destroy controlled Runechants to prevent one damage per Runechant destroyed. -/

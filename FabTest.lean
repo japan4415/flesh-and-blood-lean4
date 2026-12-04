@@ -870,3 +870,4 @@ import FabTest.IarBloodsongGloomblade
 import FabTest.IarNecromancerAndRunebladeNext
 
 import FabTest.IarNextDecisionLabels
+import FabTest.SmolderingSteel

@@ -2004,7 +2004,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       | compareLifeToOtherHeroes ordering =>
         cases ordering <;> simp only [activationConditionMet, evalCondition, GameState.matchesLifeOrdering,
           GameState.lifeLessThan, GameState.lifeOf, GameState.equalLifeCountsAsHigher, h.playerCount,
-          h.heroLife, h.arenaContents_eq, hobjects, h.copiableObjectFace_eq, h.activeEffects]
+          h.heroLife, h.arenaContents_eq, hobjects, h.copiableObjectFace_eq, h.activeEffects] <;> rfl
       | crowdResponseThisTurn _ =>
         simp only [activationConditionMet, evalCondition, h.crowdResponsesThisTurn] <;> rfl
       | allyEnteredGraveyardThisTurn =>

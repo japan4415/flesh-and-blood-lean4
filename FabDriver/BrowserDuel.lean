@@ -143,6 +143,16 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
         ("mode", some card, "手札から追放する")
       | some (.prim (.destroy (.declared id))) =>
         ("destroySelect", some id, "")
+      | some (.prim (.equipmentOperation (.resumeTokenEntry ..)))
+        | some (.prim (.equipmentOperation (.resumeExposedFrostbite ..))) =>
+        ("mode", none, "Frostbiteを生成する")
+      | some (.prim (.banish (.declared id) false)) =>
+        if modes.any (fun
+          | .prim (.equipmentOperation (.resumeTokenEntry ..))
+            | .prim (.equipmentOperation (.resumeExposedFrostbite ..)) => true
+          | _ => false) then
+          ("mode", some id, "追放してFrostbiteの生成を置き換える")
+        else ("mode", none, toString (idx + 1))
       | some (.prim (.returnChosenDefendingCard id _ _)) =>
         ("returnDefender", some id, "")
       | some (.prim (.randomHandMove _ _ (.guessNamedCard _ (.declareName name)) _)) =>
