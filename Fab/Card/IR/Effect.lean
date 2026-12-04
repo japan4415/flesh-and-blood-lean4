@@ -1405,6 +1405,9 @@ inductive CardDestruction where
   | deckTop (count : Nat)
   /-- Destroy every controlled permanent that matches the filter. -/
   | permanents (filter : CardFilter)
+  /-- Destroy all matching permanents and strengthen the specified attack per successful destruction. -/
+  | permanentsForAttack (filter : CardFilter) (powerPerDestroyed : Nat) (defeatOnMiss : Option PlayerRef)
+      (link : Option LinkId := none)
   /-- Destroy a declared Ally and create tokens for its controller based on its current cost. -/
   | allyAtCost (target : ObjRef) (token : CardId)
   /-- Destroy the target, then the player may put a matching card of no greater cost from hand into the arena. -/
@@ -2496,8 +2499,8 @@ inductive Effect where
   | onBoostThisTurn (body : Effect)
   /-- When the controller next banishes a matching card as a Boost cost, put it into the arena. -/
   | installNextBoostBanishThisTurn (filter : CardFilter)
-  /-- Repeat after each actual weapon attack declared by the controller this turn. -/
-  | onWeaponAttackThisTurn (body : Effect)
+  /-- Run after the first or each matching weapon attack when it enters the chain this turn. -/
+  | onWeaponAttackThisTurn (body : Effect) (filter : CardFilter := .any) (once : Bool := false)
   /-- Observe the controller's next or every attack targeting a marked hero this turn. -/
   | onAttackMarkedHeroThisTurn (once : Bool) (body : Effect)
   /-- Delay the effect until an attack with the specified characteristics hits this turn. -/

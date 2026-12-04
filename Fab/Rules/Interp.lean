@@ -1418,7 +1418,7 @@ def classAuraDestructionChoices (s : GameState) (class_ : ClassType) : List ObjI
 def cardDestructionChoices (s : GameState) (p : PlayerId) : CardDestruction → List ObjId
   | .arsenal _ => s.zone (.player p .arsenal)
   | .deckTop count => (s.zone (.player p .deck)).take count
-  | .permanents filter => permanentDestructionChoices s p filter
+  | .permanents filter | .permanentsForAttack filter _ _ _ => permanentDestructionChoices s p filter
   | .allyAtCost (.declared id) _ =>
     if (livingPermanent? s id).isSome && (s.characteristics id).any (·.subtypes.contains .ally) then [id]
     else []
@@ -8307,7 +8307,20 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let target := evalPlayerRef s ctrl pref
     let candidates := cardDestructionChoices s target selection
     let (s1, events) := destroyManyObjs s candidates
+    let link : Option ChainLink := match selection with
+      | .permanentsForAttack _ _ _ id =>
+        id.bind fun key => s1.combat.bind fun chain => chain.links.find? (·.linkId == key)
+      | _ => none
+    let scheduled := match selection, link with
+      | .permanentsForAttack _ _ (some defeated) _, some current =>
+        registerDelayedEffect s1 ctrl src (.combatLinkResolves current.linkId)
+          (.prim (.heroGroup (.defeatHero (.seated (evalPlayerRef s ctrl defeated))))) (onlyIfLinkMissed := true)
+      | _, _ => s1
     let reward := match selection with
+      | .permanentsForAttack _ amount _ _ =>
+        let power := amount * events.countP (fun | .destroyed _ => true | _ => false)
+        ((link.bind (·.attack)).filter (fun _ => power > 0)).toList.map fun attack =>
+          .run ctrl src false env [.grant (.paidAttack attack) (.addPower (.const (Int.ofNat power))) .thisChainLink]
       | .arsenal (some token) =>
         let count := events.countP fun | .destroyed _ => true | _ => false
         if count == 0 then [] else [.run ctrl src false env [.prim (.createToken .controller token count)]]
@@ -8317,7 +8330,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           if cost == 0 then [] else
             [.run ally.controller src false env [.prim (.createToken .controller token cost)]]
       | _ => []
-    (s1, events, reward)
+    ({ s1 with delayedTriggers := scheduled.delayedTriggers, nextTimestamp := scheduled.nextTimestamp }, events, reward)
   | .arsenalEffect (.bottomEachArsenal token) =>
     let effects := (heroEffectOrder s (s.active.getD ctrl)).flatMap fun player =>
       Effect.prim (.putHeldCardsOnDeckBottom (.seated player)) ::
@@ -10989,6 +11002,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         let tokens := permanentDestructionChoices s (evalPlayerRef s ctrl pref) { types := [.token], subtypes := [.aura] }
         obtain ⟨hw, ho, hp, hc, hr⟩ := destroyManyObjs_inv (tokens.filter (· == id)) hwf hok
         exact ⟨GameState.WF.congr hw rfl rfl rfl rfl, GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
+    | permanentsForAttack filter _ _ _ =>
+      obtain ⟨hw, ho, hp, hc, hr⟩ :=
+        destroyManyObjs_inv (permanentDestructionChoices s (evalPlayerRef s ctrl pref) filter) hwf hok
+      exact ⟨GameState.WF.congr hw rfl rfl rfl rfl, GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
     | _ => exact destroyManyObjs_inv (cardDestructionChoices s (evalPlayerRef s ctrl pref) _) hwf hok
   | banishArsenal pref =>
     exact banishManyObjs_inv ctrl false (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) hwf hok
@@ -12589,6 +12606,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | arsenal token => exact preserved (.arsenal token)
     | deckTop count => exact preserved (.deckTop count)
     | permanents filter => exact preserved (.permanents filter)
+    | permanentsForAttack filter amount defeat link => exact preserved (.permanentsForAttack filter amount defeat link)
     | allyAtCost target token => exact preserved (.allyAtCost target token)
   | banishArsenal pref =>
     have h := banishManyObjs_ttr ctrl false (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) s
@@ -13906,8 +13924,8 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .onPlayerEndPhase player body :: more =>
     let registered := registerDelayedEffect s ctrl src (.playerEndPhase (evalPlayerRef s ctrl player)) body
     ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
-  | .onWeaponAttackThisTurn body :: more =>
-    let registered := registerDelayedEffect s ctrl src (.weaponAttackThisTurn s.turn) body
+  | .onWeaponAttackThisTurn body filter once :: more =>
+    let registered := registerDelayedEffect s ctrl src (.weaponAttackThisTurn s.turn filter once) body
     ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
   | .onAttackMarkedHeroThisTurn once body :: more =>
     let registered := registerDelayedEffect s ctrl src (.attackMarkedHeroThisTurn s.turn once) body
@@ -14125,7 +14143,7 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     | nop | seq _ | randomOne _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _ | onGoAgainThisTurn _ _ | chooseArenaOpponent _ _ _ | onAttackActionHitsThisChain _ | onHeroDamageThisTurn _ _ | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onNextArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | onPlayerEndPhase _ _
-    | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
+    | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ _ _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact GameState.WF.congr hwf rfl rfl rfl rfl
@@ -14176,7 +14194,7 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | nop | seq _ | randomOne _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _ | onGoAgainThisTurn _ _ | chooseArenaOpponent _ _ _ | onAttackActionHitsThisChain _ | onHeroDamageThisTurn _ _ | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onNextArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | onPlayerEndPhase _ _
-    | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
+    | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ _ _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact GameState.OwnerOk.congr hok rfl rfl
@@ -14228,7 +14246,7 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | nop | seq _ | randomOne _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _ | onGoAgainThisTurn _ _ | chooseArenaOpponent _ _ _ | onAttackActionHitsThisChain _ | onHeroDamageThisTurn _ _ | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onNextArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | onPlayerEndPhase _ _
-    | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
+    | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ _ _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact List.Perm.refl _
@@ -14281,7 +14299,7 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
     | nop | seq _ | randomOne _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _ | onGoAgainThisTurn _ _ | chooseArenaOpponent _ _ _ | onAttackActionHitsThisChain _ | onHeroDamageThisTurn _ _ | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onNextArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | onPlayerEndPhase _ _
-    | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
+    | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ _ _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact ⟨rfl, rfl⟩

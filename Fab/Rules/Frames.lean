@@ -3962,23 +3962,31 @@ def compoundRevealTriggers (s : GameState) (events : List Event) : List (Pending
       triggers.map fun (trigger, once) => ({ trigger with modalBeneficiary := some player }, once)
 
 /-- Observe successful weapon attack declarations, after costs and stack resolution. -/
-def declaredWeaponAttackTriggers (s : GameState) : List (PendingTrigger × Bool) := Id.run do
-  let some link := s.combat.bind CombatChain.activeLink? | return []
-  let some weapon := link.attackSource | return []
-  if !(s.characteristics weapon).any (·.types.contains .weapon) then return []
-  let pending := s.delayedTriggers.filterMap fun trigger =>
-    if trigger.controller == link.attacker && trigger.watch == .weaponAttackThisTurn s.turn then
-      some ({ id := trigger.id
-              source := trigger.source
-              controller := trigger.controller
-              sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
-              effect := trigger.effect.bindTriggerAttackSource weapon : PendingTrigger }, false)
-    else none
+def declaredWeaponAttackTriggers (s : GameState) : List (PendingTrigger × Bool) × List Nat := Id.run do
+  let some link := s.combat.bind CombatChain.activeLink? | return ([], [])
+  let some weapon := link.attackSource | return ([], [])
+  if !(s.characteristics weapon).any (·.types.contains .weapon) then return ([], [])
+  let delayed := s.delayedTriggers.filterMap fun trigger =>
+    match trigger.watch with
+    | .weaponAttackThisTurn turn filter once =>
+      if trigger.controller == link.attacker && turn == s.turn &&
+          (filter == .any || matchesDamageCard s weapon filter) then
+        let effect := match trigger.effect with
+          | .prim (.destroyCards player (.permanentsForAttack kind amount defeat _)) =>
+            Effect.prim (.destroyCards player (.permanentsForAttack kind amount defeat (some link.linkId)))
+          | body => body.bindTriggerAttackSource weapon
+        let pending : PendingTrigger := {
+          id := trigger.id, source := trigger.source, controller := trigger.controller
+          sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller), effect }
+        some (pending, if once then some trigger.id else none)
+      else none
+    | _ => none
   let printed := installedCardTriggers s link.attacker (includeAttackingAuras := true) fun
     | .onWeaponAttack filter => matchesDamageCard s weapon filter
     | _ => false
-  return pending ++ printed.map fun (trigger, once) =>
+  let bound := printed.map fun (trigger, once) =>
     ({ trigger with effect := trigger.effect.bindTriggerAttackSource weapon }, once)
+  return (delayed.map (fun (trigger, _) => (trigger, false)) ++ bound, delayed.filterMap Prod.snd)
 
 /-- Queue delayed attack effects when the hero was marked as the attack was declared (CR 6.6.5b). -/
 def markedHeroAttackTriggers (s : GameState) : List (PendingTrigger × Bool) × List Nat := Id.run do
@@ -9713,9 +9721,10 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       let eff := cardLayerEffect s layerId info
       let (entered, atkId, es) := enterAttackStep s layerId info.controller
       let marked := markedHeroAttackTriggers entered
-      let waiting := { entered with delayedTriggers := entered.delayedTriggers.filter (!marked.2.contains ·.id) }
-      let s1 := queueCardTriggers waiting
-        (declaredWeaponAttackTriggers entered ++ weaponAttackKeywordGainTriggers s entered ++ marked.1)
+      let weapons := declaredWeaponAttackTriggers entered
+      let fired := marked.2 ++ weapons.2
+      let waiting := { entered with delayedTriggers := entered.delayedTriggers.filter (!fired.contains ·.id) }
+      let s1 := queueCardTriggers waiting (weapons.1 ++ weaponAttackKeywordGainTriggers s entered ++ marked.1)
       let tp := s1.active.getD ⟨0⟩
       let effFrames :=
         if eff == .nop then [] else [.run info.controller atkId info.fromArsenal [] [eff]]
@@ -9917,7 +9926,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         | .arenaOpponent _ _ => (s.locate trigger.source).any Zone.isArena
         | .boostThisTurn turn | .nextAttackActionHitThisTurn turn | .suppressNextAttackActionHitThisTurn turn
         | .attackHitThisTurn turn _
-        | .heroDamageThisTurn _ turn | .weaponAttackThisTurn turn | .attackMarkedHeroThisTurn turn _
+        | .heroDamageThisTurn _ turn | .weaponAttackThisTurn turn _ _ | .attackMarkedHeroThisTurn turn _
         | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _ | .matchingCardThisTurn turn _
         | .nextInstantCardThisLink turn _ _
         | .nextTalentFusionThisTurn turn _ | .nextHeroArcaneDamageThisTurn turn _
