@@ -1991,6 +1991,19 @@ def resolvedLayerGoAgain (s : GameState) (layerId : ObjId) (info : LayerInfo) : 
     (info.goAgain || acquired || watery) && layerCanGainGoAgain s layerId info.controller &&
     !meldedLivingTargetsInvalid s layerId info
 
+/-- Collect all registered abilities that observe an actual Go Again resolution (CR 8.3.5). -/
+def goAgainResolutionTriggers (s : GameState) (p : PlayerId) : List (PendingTrigger × Bool) :=
+  s.delayedTriggers.filterMap fun trigger =>
+    match trigger.watch with
+    | .goAgainThisTurn turn target =>
+      if trigger.controller != p || turn != s.turn then none else
+      some ({
+        id := trigger.id, source := trigger.source, controller := p
+        sourceLki := trigger.sourceLki.getD (captureLki s trigger.source p)
+        effect := trigger.effect, livingTarget := some target : PendingTrigger
+      }, false)
+    | _ => none
+
 /-- Recheck whether a defense reaction can become a defender when it resolves (CR 5.3.2b). -/
 def canResolveDefenseReaction (s : GameState) (layerId : ObjId) (info : LayerInfo) : Bool :=
   let isBlock := (s.characteristics layerId).any (·.types.contains .block)
@@ -8852,8 +8865,9 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     else
     let isDefReact := isDefenseReactionLayer s layerId
     let joinsDefense := isDefReact && canResolveDefenseReaction s layerId info
+    let grantGoAgain := resolvedLayerGoAgain s layerId info && (!isDefReact || joinsDefense)
     let s1 :=
-      if resolvedLayerGoAgain s layerId info && (!isDefReact || joinsDefense) then
+      if grantGoAgain then
         s.setPool info.controller ((s.poolOf info.controller).addActionPoints 1)
       else
         s
@@ -8887,7 +8901,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
           | none => (s1, [])
       else
         (s1, [])
-    let queued := queueCardTriggers s2 (weaponAttackKeywordGainTriggers s s2)
+    let goAgain := if grantGoAgain then goAgainResolutionTriggers s info.controller else []
+    let queued := queueCardTriggers s2 (goAgain ++ weaponAttackKeywordGainTriggers s s2)
     some (finishResolvedLayer queued layerId info es rest, es)
   | .combatStep .layer _ :: rest =>
     some ({ s with pending := rest }, [])
@@ -8996,7 +9011,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     | some cc =>
       match cc.activeLink? with
       | some link =>
-        let grantGA := linkHasKeyword s link .goAgain && !link.goAgainGranted
+        let grantGA := s.active == some link.attacker && s.phase == .actionPhase &&
+          linkHasKeyword s link .goAgain && !link.goAgainGranted
         let cc' := { cc with step := .resolution }.updateActiveLink fun l =>
           { l with goAgainGranted := l.goAgainGranted || grantGA }
         let s1 := { s with combat := some cc' }
@@ -9014,7 +9030,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
             effect := trigger.effect }
           (pending, false)
         let triggers := if cc.step == .resolution then [] else combatLinkResolutionTriggers s link
-        let queued := queueCardTriggers { s2 with delayedTriggers := waiting } (triggers ++ delayed)
+        let goAgain := if grantGA then goAgainResolutionTriggers s link.attacker else []
+        let queued := queueCardTriggers { s2 with delayedTriggers := waiting } (goAgain ++ triggers ++ delayed)
         let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
         some ({ s2 with
                   pendingTriggers := queued.pendingTriggers
@@ -9102,7 +9119,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         | .heroDamagedByAttackThisTurn turn | .weaponAttackThisTurn turn | .attackMarkedHeroThisTurn turn _
         | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _ | .nextInstantCardThisLink turn _ _
         | .nextTalentFusionThisTurn turn _ | .nextHeroArcaneDamageThisTurn turn _
-        | .nextArcaneDamageThisTurn turn | .arenaAuraDepartureThisTurn turn _
+        | .nextArcaneDamageThisTurn turn | .goAgainThisTurn turn _ | .arenaAuraDepartureThisTurn turn _
         | .randomDiscardForRevealThisTurn turn _ | .nextBoostBanishThisTurn turn _
         | .contractCompletedThisTurn turn _ | .firstDiseaseDestructionThisTurn turn => turn != s.turn
         | .actionCardThroughNextTurn hero created | .activatedAbilityThroughNextTurn hero created =>

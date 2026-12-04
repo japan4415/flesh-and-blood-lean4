@@ -2296,6 +2296,8 @@ inductive Effect where
   | onPlayerEndPhase (player : PlayerRef) (body : Effect)
   /-- Generate a delayed trigger for the next combat-chain Close Step (CR 6.6.3a). -/
   | onCombatClose (body : Effect)
+  /-- Trigger whenever the controller gains an action point from Go Again this turn. -/
+  | onGoAgainThisTurn (body : Effect) (livingTarget : TargetSpec)
   /-- Trigger once after the controller next plays an action card meeting the base cost threshold. -/
   | onNextActionCardThisTurn (minCost : Nat) (body : Effect)
   /-- Trigger once when the controller next plays an instant card on this link. -/

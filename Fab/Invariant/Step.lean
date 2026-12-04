@@ -2193,7 +2193,9 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
                 obtain ⟨w, o, p, c, r⟩ := crank
                 exact moved.trans ⟨w, o, GameState.RollbackOk.preserve moved.rollbackOk c r p, p, c⟩
       · exact StepPreserves.refl hp1.wf hp1.ownerOk hp1.rollbackOk
-    let queued := queueCardTriggers p2.1 (weaponAttackKeywordGainTriggers s p2.1)
+    let goAgain := if resolvedLayerGoAgain s layerId info && (!isDefReact || joinsDefense) then
+      goAgainResolutionTriggers s info.controller else []
+    let queued := queueCardTriggers p2.1 (goAgain ++ weaponAttackKeywordGainTriggers s p2.1)
     have hq : StepPreserves p2.1 queued :=
       sameBoard_preserves hp2.wf hp2.ownerOk hp2.rollbackOk rfl rfl rfl rfl rfl
     exact hp1.trans (hp2.trans (hq.trans
