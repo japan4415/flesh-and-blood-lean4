@@ -441,6 +441,8 @@ structure DeckSearchChoice where
   playableDuration : Option Duration := none
   /-- Only selected cards matching this filter receive the play permission. -/
   playableFilter : CardFilter := .any
+  /-- Source and the exact number to banish before putting a random one into arsenal. -/
+  randomArsenalAfterBanish : Option (ObjId × Nat) := none
   /-- Player credited with the selection effect's banishment, if specified. -/
   banishingPlayer : Option PlayerId := none
   /-- Controller and source to credit for resolving a chosen banishment. -/
@@ -572,6 +574,8 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
       selected.length == count
     else if let some payment := choice.banishPayment then
       payment.accepts selected.length
+    else if let some (_, count) := choice.randomArsenalAfterBanish then
+      (choice.mayFail && selected.isEmpty) || selected.length == count
     else if let some plan := choice.decomposing then
       selected.isEmpty || (selected.length == 3 && plan.canComplete selected [])
     else if let some reveal := choice.revealHandChoice then

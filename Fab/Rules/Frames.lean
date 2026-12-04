@@ -7483,6 +7483,14 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     | .moved _ id _ (.player owner .banished) => some (owner, id)
     | _ => none
   let banished := movedToBanished.map Prod.snd
+  let randomArsenal := (search.bind (·.randomArsenalAfterBanish)).toList.flatMap fun (source, count) =>
+    let zone := Zone.player p .banished
+    let cards := movedToBanished.filterMap fun (owner, id) =>
+      if owner == p && (entered.obj? id).any (·.faceDown) then some id else none
+    if cards.length != count || count == 0 then []
+    else
+      let random := if count > 1 then [Frame.chanceShufflePrefix zone count] else []
+      random ++ [.run p source false [] [.prim (.privateCardMove (.arsenalRandomBanishment cards))]]
   let playable := banished.filter fun id =>
     search.all (fun choice => (entered.objectFace? id).any (cardFaceMatches choice.playableFilter))
   let rebanishing := search.any (·.rebanishOnGraveyard)
@@ -7633,7 +7641,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     attackCardDefendersThisTurn := actionDefenders
     chargedThisTurn := List.replicate charged.length p ++ entered.chargedThisTurn
     pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ inspectedOrder ++ bottomSelection ++ draw ++ arsenalReward ++ token ++ soulReward ++
-      afterBanish ++ decomposition ++ pairDamage ++ recoveryReward ++ crankEntry ++
+      afterBanish ++ randomArsenal ++ decomposition ++ pairDamage ++ recoveryReward ++ crankEntry ++
       view ++ searchNames ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ pitch ++
       graveyardPitch ++ graveyardPower ++ delayedArsenal ++ nextHeldChoice ++ rest
     activeEffects := defenseEffects ++ permissions ++ bonuses ++ banishedAttackEffects ++ inspectedDefense
@@ -7641,7 +7649,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let recorded := if stageStartingGraveyard then [] else
     revealed ++ heaves.map Prod.snd ++ events ++ charged.map (.charged p) ++
     movedToBanished.map (fun (owner, id) =>
-    .banished owner id false credit)
+    .banished owner id ((entered.obj? id).any (·.faceDown)) credit)
   let latePhantasm : List (PendingTrigger × Bool) := Id.run do
     let some chain := finished.combat | return []
     let some link := chain.activeLink? | return []

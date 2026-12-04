@@ -231,6 +231,17 @@ def MST_128_Y : CardDef := { pickToPieces MST_128_Y_meta with status := .full }
 /-- Pick to Pieces, blue. -/
 def MST_129_B : CardDef := { pickToPieces MST_129_B_meta with status := .full }
 
+/-- Aim strengthens Murky Water, and its hit may load one of three newly banished traps. -/
+def MST_233_R : CardDef :=
+  let aimed := Condition.not_ (.sourceCounterLt .aim 1)
+  let trap : CardFilter := { subtypes := [.trap], minCost := some 0 }
+  { WTR.draftCard MST_233_R_meta [
+      .static_ (some aimed) .self_ (.addPower (.const 1)),
+      .static_ (some aimed) .self_ (.grantKeyword .dominate),
+      .triggered .onHit false none none {
+        body := .prim (.privateCardMove (.banishForRandomArsenal trap 3)) }]
+    with status := .full }
+
 /-- Kindle amplifies the controller's next arcane event and draws if their hand is empty. -/
 def MST_234_R : CardDef :=
   { WTR.draftCard MST_234_R_meta [] (some { body := .seqL [
@@ -1257,7 +1268,7 @@ def overrides : List CardDef := [
   MST_173_R, MST_174_Y, MST_175_B, MST_176_R, MST_177_Y, MST_178_B,
   MST_050, MST_057_R, MST_058_Y, MST_059_B,
   MST_060_R, MST_061_Y, MST_062_B, MST_063_R, MST_064_Y, MST_065_B,
-  MST_234_R,
+  MST_233_R, MST_234_R,
   MST_127_R, MST_128_Y, MST_129_B,
   MST_197_R, MST_198_R, MST_199_R, MST_203_R, MST_204_Y, MST_205_B,
   MST_143_R, MST_144_Y, MST_145_B, MST_146_R, MST_147_Y, MST_148_B,

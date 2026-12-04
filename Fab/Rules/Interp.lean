@@ -7283,13 +7283,36 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let next := if copies.isEmpty then acknowledgePrivateCards ctrl visible ++ [.chanceShuffle deck]
       else [.chooseShuffleCards ctrl (min count copies.length) copies [] false (some selection)]
     (s, [], next)
+  | .privateCardMove (.banishForRandomArsenal filter count) =>
+    let origin := s.faceUpGraveyardContents ctrl
+    let candidates := origin.filter (matchesPublicCombatCard s filter)
+    let choice : DeckSearchChoice := {
+      destination := .player ctrl .banished
+      reveal := false
+      mayFail := true
+      shuffleAfter := false
+      searchesDeck := false
+      moveFaceDown := true
+      banishingSource := some (ctrl, src)
+      banishingPlayer := some ctrl
+      randomArsenalAfterBanish := some (src, count) }
+    let next := if count == 0 || candidates.length < count then []
+      else [.chooseShuffleCards ctrl count candidates [] false (some choice)]
+    (s, [], next)
+  | .privateCardMove (.arsenalRandomBanishment cards) =>
+    let chosen := (s.zone (.player ctrl .banished)).find? fun id =>
+      cards.contains id && (s.obj? id).any (·.faceDown)
+    let next := if !s.hasArsenalSpace ctrl then [] else chosen.toList.map fun id =>
+      Frame.run ctrl src false env [.prim (.moveCard (.declared id) .arsenal .top true)]
+    (s, [], next)
   | .privateCardMove mode =>
     let arsenal := s.zone (.player ctrl .arsenal)
     let candidates := match mode with
       | .cycleHand => s.zone (.player ctrl .hand)
       | .cycleHandOrArsenal => s.zone (.player ctrl .hand) ++ arsenal
       | .cycleOtherHeroes _ | .offerHandCycle _ _ | .offerDrawForToken _ _ | .inspectForDefender _
-      | .chooseBanishNameFromHand _ _ | .searchForChosenBanishNames _ _ _ => []
+      | .chooseBanishNameFromHand _ _ | .searchForChosenBanishNames _ _ _
+      | .banishForRandomArsenal _ _ | .arsenalRandomBanishment _ => []
       | .cycleArsenal | .recoverArsenal => arsenal
     let recover := mode == .recoverArsenal
     let destination := if recover then ZoneKind.hand else .deck

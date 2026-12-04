@@ -327,6 +327,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .privateCardMove (.inspectForDefender (.deckTop count _)) => decide (0 < count)
   | .privateCardMove (.chooseBanishNameFromHand owner count) => owner.wfBool numSlots && decide (0 < count)
   | .privateCardMove (.searchForChosenBanishNames _ _ _) => false
+  | .privateCardMove (.banishForRandomArsenal _ count) => decide (0 < count)
+  | .privateCardMove (.arsenalRandomBanishment _) => false
   | .privateCardMove _ => true
   | .payUsurp _ => false
   | .substituteAttack attack paid => attack.wfBool numSlots env && paid.isNone
