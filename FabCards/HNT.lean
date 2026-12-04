@@ -803,6 +803,23 @@ def retrieveDagger : Effect := .prim (.retrieveWeapon { subtypes := [.dagger] })
 def nextDaggerPower (power : Int) : Effect :=
   .grant (.nextAttack { CardFilter.weaponAttack with subtypes := [.dagger] }) (.addPower (.const power)) .thisTurn
 
+/-- Starting Point requires a paid card play or activation earlier in the current Reaction Step. -/
+def HNT_196 : CardDef :=
+  { WTR.draftCard HNT_196_meta [
+      .activated .attackReaction false {} [{ cost := .destroySelf }] (some .announcedInCurrentReactionStep) false {
+        targets := [{ kind := .attackOnChainOrQueue }]
+        body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink }]
+    with status := .full }
+
+/-- Obsidian Fire Vein checks the played supertypes of this attack's exact link. -/
+def HNT_100 : CardDef :=
+  let played := some (Condition.playedSupertypeOnLink (.talent .draconic))
+  { WTR.draftCard HNT_100_meta [
+      WTR.weaponAttackAbility 1,
+      .static_ played .sourceWeaponAttacks (.addPower (.const 1)),
+      .static_ played .sourceWeaponAttacks (.grantKeyword .goAgain) ]
+    with status := .full }
+
 /-- Savor Bloodshed observes both combat hits and dagger flicks against Marked heroes. -/
 def HNT_198_R : CardDef :=
   let watch : DelayedAttackHit := {
@@ -1376,7 +1393,8 @@ def overrides : List CardDef := [
   HNT_128_R, HNT_129_Y, HNT_130_B, HNT_166_R, HNT_169, HNT_170, HNT_171, HNT_172,
   HNT_173, HNT_174_R, HNT_175_B, HNT_224_R, HNT_225_R,
   HNT_105_R, HNT_126_R, HNT_197_Y, HNT_211_R, HNT_212_Y, HNT_213_B, HNT_237_B,
-  HNT_058_R, HNT_073_B, HNT_101_R, HNT_118_Y, HNT_198_R, HNT_228_R, HNT_247, HNT_248_B, HNT_252, HNT_253_Y, HNT_254_R]
+  HNT_058_R, HNT_073_B, HNT_100, HNT_101_R, HNT_118_Y, HNT_196, HNT_198_R, HNT_228_R, HNT_247, HNT_248_B,
+  HNT_252, HNT_253_Y, HNT_254_R]
 
 /-- Logical cards first printed in The Hunted and its launch decks. -/
 def hntCards : List CardDef :=

@@ -550,6 +550,10 @@ inductive Condition where
   | controlledChainLinksGe (supertype : Supertype) (minimum : Nat)
   /-- The controller has made at least this many attacks this turn. -/
   | controlledAttacksGe (minimum : Nat)
+  /-- The controller already played a card or activated an ability in this link's Reaction Step. -/
+  | announcedInCurrentReactionStep
+  /-- The controller played a card with this supertype during this chain link. -/
+  | playedSupertypeOnLink (supertype : Supertype)
   /-- The controller has hit with a weapon of this subtype on the open combat chain. -/
   | hitWithWeaponThisChain (subtype : Subtype)
   /-- At least one of the controller's Contracts was completed on this turn. -/

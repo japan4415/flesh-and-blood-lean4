@@ -296,6 +296,7 @@ def sourceWeaponAttackModifiers (s : GameState) (link : ChainLink) : List Contin
         !(link.attack.any (s.zone .combatChain).contains) then return []
     let applies : Condition → Bool
       | .pitchedForCurrentPlay filter => link.pitchedForPlay.any (cardFaceMatches filter)
+      | .playedSupertypeOnLink supertype => link.playedCardSupertypes.contains (chars.controller, supertype)
       | other => evalCondition s chars.controller id false other
     return face.abilities.filterMap fun
       | .static_ condition .sourceWeaponAttacks modifier => if condition.all applies then some modifier else none
@@ -1914,6 +1915,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       defender := defender
       attackRecipient := recipient
       attack := some atkId
+      playedCardSupertypes := attackInfo.attackLayerCardSupertypes
       attackSource := srcWeapon?
       attackSourceOrigin := srcWeapon?.bind fun source =>
         (attackSourceEntryZone s0 attacker source).or

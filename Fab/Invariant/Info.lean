@@ -1623,6 +1623,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       | playedColorThisTurn color => simp only [activationConditionMet, evalCondition, h.cardColorsPlayedThisTurn]
       | playedCardTypeThisTurn kind => simp only [activationConditionMet, evalCondition, h.cardPlaysThisTurn]
       | chainHitsAtLeast _ => simp only [activationConditionMet, evalCondition, h.combat]
+      | announcedInCurrentReactionStep => simp only [activationConditionMet, evalCondition, h.combat]
       | playedSupertypeThisTurn supertype => simp only [activationConditionMet, h.supertypesPlayedThisTurn]
       | publicBanishedSupertypeCountGe supertype minimum =>
         simp only [activationConditionMet, h.publicBanishedSupertypeCount_eq]
