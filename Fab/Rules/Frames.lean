@@ -3464,6 +3464,7 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.banishNamedDeckTop .defendingHero token name) =>
     .prim (.banishNamedDeckTop (.seated p) token name)
   | .prim (.draw .defendingHero count) => .prim (.draw (.seated p) count)
+  | .prim (.heroGroup (.defeatHero .defendingHero)) => .prim (.heroGroup (.defeatHero (.seated p)))
   | .prim (.flickDagger dagger .defendingHero offLink outcome) =>
     .prim (.flickDagger dagger (.seated p) offLink outcome)
   | .prim (.markHero .defendingHero) => .prim (.markHero (.seated p))

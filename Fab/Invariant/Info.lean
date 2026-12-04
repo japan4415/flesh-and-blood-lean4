@@ -1060,7 +1060,7 @@ private theorem HiddenEquiv.nameRestricted_eq {p : PlayerId} {s1 s2 : GameState}
   have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
   have hgrave : s1.graveyardSharesCardName = s2.graveyardSharesCardName := by
     funext player names
-    simp only [GameState.graveyardSharesCardName, GameState.faceUpGraveyardContents,
+    simp only [GameState.graveyardSharesCardName, GameState.publicObjectsShareCardName, GameState.faceUpGraveyardContents,
       h.visibleZones (.player player .graveyard) rfl, GameState.obj?, h.objects, h.characteristics_eq]
   delta GameState.isCardNameRestricted
   rw [h.activeEffects, h.arenaContents_eq, h.characteristics_eq id, ho, h.baseCardDef_eq id, hgrave, h.losesOwnedNames_eq]
@@ -1258,7 +1258,8 @@ private theorem HiddenEquiv.linkAllowsDefender_eq {p : PlayerId} {s1 s2 : GameSt
     simp only [GameState.linkAttackNames, hchars]
   have hobject : s1.obj? id = s2.obj? id := by simp only [GameState.obj?, h.objects]
   simp only [linkAllowsDefender, linkBasePower, matchesPublicCombatCard, hobject, (h.cardDef_face id).2,
-    h.activeAttackPrintedAbilities_eq, h.combat, hchars, hnames, h.countMatchingEquippedCards_eq] <;> rfl
+    GameState.publicObjectsShareCardName, h.faceUpBanished, h.activeAttackPrintedAbilities_eq,
+    h.combat, hchars, hnames, h.countMatchingEquippedCards_eq] <;> rfl
 
 private theorem HiddenEquiv.activeAttackForbidsHandDefense_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) :

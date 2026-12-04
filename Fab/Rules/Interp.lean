@@ -7049,6 +7049,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .eachHeroCreatesToken token =>
     (s, [], (heroEffectOrder s ctrl).map fun player =>
       .run player src false [] [.prim (.createToken .controller token 1)])
+  | .heroGroup (.defeatHero player) =>
+    let defeated := s.setLife (evalPlayerRef s ctrl player) 0
+    (checkHeroDefeat defeated, [], [])
   | .heroGroup (.draw includeController) =>
     (s, [], (heroEffectOrder s ctrl includeController).map fun player => effectDrawFrame ctrl src player 1)
   | .heroGroup .chooseActionCategoryNextTurn =>
@@ -9760,7 +9763,18 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | heroGroup effect =>
-    cases effect <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    cases effect with
+    | defeatHero player =>
+      let defeated := s.setLife (evalPlayerRef s ctrl player) 0
+      have hw : defeated.WF := GameState.WF.congr hwf rfl rfl rfl rfl
+      have ho : defeated.OwnerOk := GameState.OwnerOk.congr hok rfl rfl
+      have fields := checkHeroDefeat_config_rollback defeated
+      exact ⟨checkHeroDefeat_wf hw, checkHeroDefeat_ownerOk ho,
+        by
+          change (checkHeroDefeat defeated).physIds.Perm s.physIds
+          rw [checkHeroDefeat_physIds]
+          exact List.Perm.refl _, fields.1, fields.2⟩
+    | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | banishFromHeroesWithLifeLoss _ banishSourceFaceDown =>
     cases banishSourceFaceDown
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -11494,7 +11508,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
             exact ⟨ht, hm, fun h => hr.symm.trans h⟩
           · exact ⟨rfl, rfl, fun h => h⟩
     | _ => exact ⟨rfl, rfl, fun h => h⟩
-  | heroGroup effect => cases effect <;> exact ⟨rfl, rfl, id⟩
+  | heroGroup effect =>
+    cases effect with
+    | defeatHero player => exact checkHeroDefeat_ttr_core (s.setLife (evalPlayerRef s ctrl player) 0)
+    | _ => exact ⟨rfl, rfl, id⟩
   | banishFromHeroesWithLifeLoss _ banishSourceFaceDown =>
     cases banishSourceFaceDown
     · exact ⟨rfl, rfl, id⟩

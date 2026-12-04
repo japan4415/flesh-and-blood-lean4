@@ -3064,11 +3064,15 @@ def linkAttackNames (s : GameState) (link : ChainLink) : List String :=
     else link.attackLki.names).filter (!·.isEmpty)
   (((link.attackSource.or link.attack).bind s.characteristics).map DerivedChars.allNames).getD fallback
 
+/-- Whether one of the public cards shares a nonempty name with the given names. -/
+def publicObjectsShareCardName (s : GameState) (cards : List ObjId) (names : List String) : Bool :=
+  let names := (names.filter (!·.isEmpty)).map String.toLower
+  cards.any fun id =>
+    (s.characteristics id).any fun chars => chars.allNames.any (fun name => names.contains name.toLower)
+
 /-- Whether any public card in a graveyard shares one of these nonempty names. -/
 def graveyardSharesCardName (s : GameState) (player : PlayerId) (names : List String) : Bool :=
-  let names := (names.filter (!·.isEmpty)).map String.toLower
-  (s.faceUpGraveyardContents player).any fun id =>
-    (s.characteristics id).any fun chars => chars.allNames.any (fun name => names.contains name.toLower)
+  s.publicObjectsShareCardName (s.faceUpGraveyardContents player) names
 
 /-- Whether a current effect forbids using the indicated card by name (CR 2.7.5, 6.2.2a). -/
 def isCardNameRestricted (s : GameState) (id : ObjId) (declaration : Option MeldMode := none)
