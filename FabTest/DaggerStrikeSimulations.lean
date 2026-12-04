@@ -200,10 +200,10 @@ private def perforate (targetAttackAction : Bool) : Option Bool := do
   let choosing ← runActions ready [act (.playCard id)]
   let choices := legalActions choosing
   let selected := if targetAttackAction then daggerCard else first
-  let done ← runActions choosing (act (.pickWeaponTarget selected) :: passBoth)
-  let offered := choices.contains (act (.pickWeaponTarget first)) &&
-    choices.contains (act (.pickWeaponTarget second)) && !choices.contains (act (.pickWeaponTarget other)) &&
-    choices.contains (act (.pickWeaponTarget daggerCard))
+  let done ← runActions choosing (act (.pickObjectTarget selected) :: passBoth)
+  let offered := choices.contains (act (.pickObjectTarget first)) &&
+    choices.contains (act (.pickObjectTarget second)) && !choices.contains (act (.pickObjectTarget other)) &&
+    choices.contains (act (.pickObjectTarget daggerCard))
   let drew := (done.zone (.player payer .hand)).any (fun id => (done.cardDefOf? id).any (·.id == starter.id))
   if targetAttackAction then return offered && drew && nextWeaponAttackResourceCost done payer first 2 == 2
   let prior ← runActions done (passBoth ++ passBoth)
@@ -217,7 +217,8 @@ private def perforate (targetAttackAction : Bool) : Option Bool := do
   return offered && drew &&
     nextWeaponAttackResourceCost done payer first 2 == 1 &&
     nextWeaponAttackResourceCost done payer second 2 == 2 &&
-    (prior.poolOf payer).resources - (spent.poolOf payer).resources == 2 &&
+    (prior.poolOf payer).resources - (firstAttack.poolOf payer).resources == 1 &&
+    (secondChance.poolOf payer).resources - (secondAttack.poolOf payer).resources == 1 &&
     canAttackWithWeapon secondChance payer first && !canAttackWithWeapon spent payer first
 
 #guard [false, true].all fun targeting => perforate targeting == some true

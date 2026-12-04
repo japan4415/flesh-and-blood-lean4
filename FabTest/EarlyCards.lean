@@ -2880,7 +2880,7 @@ meta def stormStridersScenario : Option Bool := do
     | _ => none
   let offResolved ← earlySteps offReady (instant first :: earlyPass)
   let hasTiming (s : GameState) := s.activeEffects.any (fun effect =>
-    effect.appliesNextInstant p wizard.front)
+    effect.appliesInstantTiming p wizard.front)
   pure (!canPlayCard ready p first true && !(legalActions ready).contains (instant first) &&
     canPlayCard primed p first && canPlayCard primed p first true &&
     (legalActions primed).contains (ordinary first) && (legalActions primed).contains (instant first) &&
@@ -3252,7 +3252,7 @@ meta def stirTheAetherwindsScenario (name : String) (bonus : Nat) : Option Bool 
   let cast (s : GameState) (instant : Bool) :=
     earlySteps s ([⟨.player p, .playCard flame instant⟩, ⟨.player p, .pickHeroTarget q⟩] ++ earlyPass)
   let waiting (s : GameState) :=
-    s.activeEffects.any (fun effect => effect.appliesNextInstant p plainWizard.front)
+    s.activeEffects.any (fun effect => effect.appliesInstantTiming p plainWizard.front)
   let primed ← play ready wind
   let throughOther ← play primed other
   let faster ← cast throughOther true

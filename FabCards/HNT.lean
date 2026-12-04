@@ -1059,7 +1059,7 @@ def HNT_197_Y : CardDef :=
       targets := [{ kind := .anyDagger }]
       body := .seqL [
         .grant (.obj (.slot 0)) .additionalWeaponAttack .thisTurn,
-        .grant .targetedWeaponAttacks (.modifyCost (-1)) .thisTurn,
+        .grant (.attacksWithWeapon (.slot 0)) (.modifyCost (-1)) .thisTurn,
         .prim (.draw .controller (.const 1)) ] }) with status := .full }
 
 /-- Wrath of Retribution lowers its own play cost and improves controlled Daggers for the chain. -/
