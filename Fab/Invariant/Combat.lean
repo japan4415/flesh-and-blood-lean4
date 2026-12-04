@@ -34,7 +34,7 @@ theorem combatStep_chain_order :
 /-- **I11** (Go Again via LKI at Resolution Step) (CR 3.5.4b, 7.6.2): even when `link.attack = none`
 (for example, after *Endless Arrow* or *Hurricane Technique* left the combat chain), if
 `link.attackLki` had `Go Again`, it is allowed, and `goAgainGranted = false`, Resolution Step grants the attacker
-exact +1 AP. -/
+exact +1 AP during their action phase. -/
 theorem resolutionStep_grants_goAgain_lki {s s' : GameState} {atkId : ObjId} {rest : List Frame}
     {cc : CombatChain} {link : ChainLink} {older : List ChainLink} {es : List Event}
     (hp : s.pending = .combatStep .resolution atkId :: rest)
@@ -44,6 +44,8 @@ theorem resolutionStep_grants_goAgain_lki {s s' : GameState} {atkId : ObjId} {re
     (habsent : link.attack.bind s.characteristics = none)
     (hallowed : attackCannotGainGoAgain s link = false)
     (hnot : link.goAgainGranted = false)
+    (hturn : s.active = some link.attacker)
+    (hphase : s.phase = .actionPhase)
     (hm : microStep s = some (s', es)) :
     (s'.poolOf link.attacker).actionPoints = (s.poolOf link.attacker).actionPoints + 1 := by
   have hhas : linkHasKeyword s link .goAgain = true := by
@@ -55,8 +57,8 @@ theorem resolutionStep_grants_goAgain_lki {s s' : GameState} {atkId : ObjId} {re
   rw [hp] at hm
   dsimp only at hm
   rw [hcc] at hm
-  simp only [CombatChain.activeLink?, hlinks, List.head?_cons, hhas, hnot, Bool.not_false,
-    Bool.and_self, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at hm
+  simp only [CombatChain.activeLink?, hlinks, List.head?_cons, hhas, hnot, hturn, hphase, Bool.not_false,
+    beq_self_eq_true, Bool.true_and, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at hm
   obtain ⟨rfl, -⟩ := hm
   simp only [GameState.poolOf, GameState.setPool, Std.ExtTreeMap.getD_insert_self,
     AssetPool.addActionPoints]
