@@ -1049,8 +1049,20 @@ def DTD_047 : CardDef :=
       .triggered .onDefend false none none { body := .prim (.putHandCardIntoSoul true { countsAsCharge := true }) },
       .static_ (some .chargedThisTurn) .self_ (.preventFirstDamageEachTurn 1 true) ] with status := .full }
 
+/-- Chorus of Ironsong strengthens Dawnblade's damage and shares Courage through Unity. -/
+def DTD_208_Y : CardDef :=
+  let dawnblade : CardFilter := { nameIn := ["Dawnblade", "Dawnblade, Resplendent"] }
+  let effect : EffectDef := {
+    targets := [{ kind := .anyWeapon, filter := dawnblade }]
+    body := .seqL [
+      .grant .targetedWeaponAttacks (.addPower (.const 1)) .thisTurn,
+      .grant .targetedWeaponAttacks .forbidDamagePrevention .thisTurn ] }
+  let card := WTR.defendTogether DTD_208_Y_meta [{ fromHand := true }]
+    (.prim (.createTokensForHeroes DTD_232.id .chooseAny))
+  { card with front := { card.front with playEffect := some effect }, status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
-def overrides : List CardDef := [DTD_047, DTD_230_B, DTD_170_B,
+def overrides : List CardDef := [DTD_047, DTD_208_Y, DTD_230_B, DTD_170_B,
   DTD_051_R, DTD_052_R, DTD_079_Y, DTD_110_B, DTD_202_B, DTD_203_Y, DTD_205, DTD_196_B, DTD_197_B, DTD_198_Y, DTD_216, DTD_231_B,
   DTD_107_B, DTD_108_Y,
   DTD_219_R,

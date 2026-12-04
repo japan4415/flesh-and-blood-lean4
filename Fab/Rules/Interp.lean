@@ -11718,6 +11718,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .cantGainOwnOrReactionPower => some .cantGainOwnOrReactionPower
       | .cantGainPower => some .cantGainAttackActionPower
       | .forbidOpponentWeaponAttacks => some .forbidOpponentWeaponAttacks
+      | .forbidDamagePrevention =>
+        if scope == .targetedWeaponAttacks then
+          some (.grantAttackAbility (.static_ none .self_ .forbidDamagePrevention))
+        else none
       | .addPowerWithKeyword keyword amount =>
         match scope with
         | .nextAttacks _ _ => some (.grantAttackAbility (.static_ none .self_ (.addPowerWithKeyword keyword amount)))

@@ -473,6 +473,7 @@ def cardWeaponTargetChoices (s : GameState) (p : PlayerId) (card : CardDef) : Op
               else chars.types.contains .weapon
             controller.all (· == chars.controller) && matchesKind &&
               cardFaceMatches spec.filter { face with
+                name := chars.name, splitNames := chars.names,
                 types := chars.types, subtypes := chars.subtypes, keywords := chars.keywords,
                 cost := chars.baseCost }
           | _, _ => false)
