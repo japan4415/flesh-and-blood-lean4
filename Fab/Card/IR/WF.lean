@@ -204,6 +204,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .destroyCards p (.chooseHeroes _ _ selected) => p.wfBool numSlots && selected.isEmpty
   | .destroyCards p (.eachHeroDestroys _ count) => p.wfBool numSlots && count.wfBool numSlots env hasX
   | .destroyCards p (.repeatAuraDestruction limit _) => p.wfBool numSlots && limit.wfBool numSlots env hasX
+  | .destroyCards p (.chooseCostBoundedAuraAndTokens limit selected) =>
+    selected.isEmpty && p.wfBool numSlots && limit.wfBool numSlots env hasX
   | .destroyCards _ (.collectPermanents ..) => false
   | .destroyCards p (.banDestroyedAuraNames selected) | .destroyCards p (.destroyAuraOfHeroClass _ selected) =>
     p.wfBool numSlots && selected.isNone

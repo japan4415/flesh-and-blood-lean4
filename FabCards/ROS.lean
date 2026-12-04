@@ -901,6 +901,11 @@ def meldWithShock (base : CardDef) (left : Effect) (targets : List TargetSpec :=
     front := { base.front with playEffect := some { targets, body := left } }
     splitRight := base.splitRight.map fun face => { face with playEffect := some shock } }
 
+/-- Vaporize chooses an Aura card and Aura tokens using actual opposing-hero arcane damage. -/
+def ROS_011_Y : CardDef :=
+  let destroy := Effect.prim (.destroyCards .controller (.chooseCostBoundedAuraAndTokens .arcaneDamageToOpposingHeroes))
+  { meldWithShock ROS_011_Y_meta destroy with status := .full }
+
 /-- Comet Storm and Shock each deal damage to their own chosen living target. -/
 def ROS_024_R : CardDef :=
   { meldWithShock ROS_024_R_meta (arcaneToLiving 5) [{ kind := .livingCard }] with status := .full }
@@ -1127,7 +1132,7 @@ def ROS_010_Y : CardDef :=
 
 /-- Behavior overrides for the generated ROS metadata. -/
 def overrides : List CardDef := [
-  ROS_010_Y,
+  ROS_010_Y, ROS_011_Y,
   ROS_075_R,
   ROS_015, ROS_021,
   ROS_115,
