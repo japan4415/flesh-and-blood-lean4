@@ -1001,6 +1001,16 @@ def OMN_229_Y : CardDef :=
   { WTR.draftCard OMN_229_Y_meta [
     .static_ (some .intimidatedOpponentThisTurn) .self_ (.modifyCost (-3)) ] with status := .full }
 
+/-- Step Between prevents opposing instants and can deny physical damage prevention on its chain. -/
+def OMN_214_R : CardDef :=
+  { WTR.draftCard OMN_214_R_meta [
+    .static_ none .self_ .prohibitOpposingInstantsWhileAttackingOrOnStack,
+    .activated .instant false { resources := 1 } [{ cost := .tapHero }] (some .sourceAttacking) false {
+      body := .seqL [
+        .grant .self_ (.addPower (.const 1)) .thisCombatChain,
+        .grant (.player .controller) .denyPhysicalPreventionThisCombatChain .thisCombatChain ] } ]
+    with status := .full }
+
 /-- Settle the Bill can load an arrow with increased power and an arsenal-destroying hit. -/
 def OMN_237_R : CardDef :=
   { WTR.draftCard OMN_237_R_meta [] (some {
@@ -1249,7 +1259,7 @@ def OMN_238_B : CardDef :=
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
   OMN_052_B, OMN_215_Y, OMN_228_B, OMN_238_B,
-  OMN_141, OMN_146_R, OMN_204, OMN_099_Y, OMN_124_R, OMN_125_Y, OMN_126_B, OMN_134_R, OMN_135_R, OMN_136_R, OMN_149_R, OMN_201_B, OMN_227, OMN_242, OMN_243_R, OMN_250,
+  OMN_141, OMN_146_R, OMN_204, OMN_214_R, OMN_099_Y, OMN_124_R, OMN_125_Y, OMN_126_B, OMN_134_R, OMN_135_R, OMN_136_R, OMN_149_R, OMN_201_B, OMN_227, OMN_242, OMN_243_R, OMN_250,
     OMN_159_R, OMN_190_R, OMN_191_Y, OMN_192_B,
     OMN_088_R, OMN_089_Y, OMN_090_B,
     OMN_065_R, OMN_066_Y, OMN_067_B, OMN_112_R, OMN_113_Y, OMN_114_B,

@@ -631,7 +631,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .grantKeywordAtPower _ _
   | .goAgainAboveBaseMultiple _
   | .addSupertype _ | .addPowerBelowChainCount _ _
-  | .forbidResponsesUnlessDefendedByEqualPower | .prohibitOpposingAnnouncementsOnYourTurn => true
+  | .forbidResponsesUnlessDefendedByEqualPower | .prohibitOpposingAnnouncementsOnYourTurn
+  | .prohibitOpposingInstantsWhileAttackingOrOnStack => true
   | .grantTrigger _ cond body targets =>
     let slots := if targets.isEmpty then numSlots else targets.length
     targets.all (TargetSpec.wfBool slots) &&
@@ -672,7 +673,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .playableFromBanished | .playWateryGraveAfterColor _ | .firstWateryGravePlayGoAgain
   | .firstAttackActionOfSupertypePower _ _ | .firstAttackTargetingControllerPower _ | .fixedCombatValues
   | .firstNamedAttackCardGoAgain _ _ | .firstAttackSubtypeGoAgain _ _ | .denyNonAttackActionGoAgain
-  | .firstArcaneCardBonusFromSourceDamage | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController
+  | .firstArcaneCardBonusFromSourceDamage | .nextRunechantDamageUnpreventable | .denyArcanePreventionFromController | .denyPhysicalPreventionThisCombatChain
   | .denyAttackGainedGoAgain | .endPhaseDamageFromControlledPermanents _ _ => true
   | .discountFirstCardWithPositiveCost amount => decide (0 < amount)
   | .discountFirstHeroActivationAfterSoulEntry name amount => !name.isEmpty && decide (0 < amount)

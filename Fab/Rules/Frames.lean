@@ -1125,6 +1125,17 @@ def opposingAnnouncementsProhibited (s : GameState) (p : PlayerId) : Bool :=
         | .static_ none .self_ .prohibitOpposingAnnouncementsOnYourTurn => true
         | _ => false
 
+/-- A functional public attack can stop opposing instant cards and native instant abilities. -/
+def opposingInstantsProhibited (s : GameState) (p : PlayerId) : Bool :=
+  let stack := s.zone .stack
+  (stack ++ s.zone .combatChain).any fun id =>
+    (stack.contains id || s.isSourceAttacking id) &&
+      (s.obj? id).any (!·.faceDown) &&
+      (s.characteristics id).any (fun chars => chars.controller != p && !chars.abilitiesLost) &&
+      (s.objectFace? id).any fun face => face.abilities.any fun
+        | .static_ none .self_ .prohibitOpposingInstantsWhileAttackingOrOnStack => true
+        | _ => false
+
 /-- Whether player `p` may announce playing card `id` from an allowed zone while holding priority
 (CR 5.1.1, 4.3, 3.2.2, 7.1, 7.4, 7.6).
 - Instants: playable anytime on priority.
@@ -1229,6 +1240,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
           !attackReactionCanTarget s p c ||
           !arrowAllowed || (arsenalRequired && !fromArsenal) || restrictedPower || restrictedCost ||
           prohibitedDefenseReaction || restrictedResponse || restrictedActionCards || restrictedSupertype ||
+          (c.front.hasType .instant && opposingInstantsProhibited s p) ||
           !cardPlayCanTargetObjects s p c ||
           (cardWeaponTargetChoices s p c).any List.isEmpty ||
           (asInstant && !hasTimingPermission) then
@@ -6760,7 +6772,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         s.phase == .actionPhase && s.active == some p &&
           (s.combat.isNone || (arenaAttack.isSome && canContinue)) &&
           (s.zone .stack).isEmpty && s.canTakeAction p
-      | .instant => !combatResponseRestricted s p
+      | .instant => !combatResponseRestricted s p &&
+          (nativeSpeed != .instant || !opposingInstantsProhibited s p)
       | .attackReaction =>
         s.combat.any fun cc => cc.step == .reaction && cc.activeLink?.any (fun link => link.attacker == p)
       | .defenseReaction => canActivateDefenseReaction s p && !combatResponseRestricted s p

@@ -2356,12 +2356,19 @@ def withMatchingDamageReplacements (s : GameState) (kind : DamageKind)
       { id := firstId + index, source := id, controller, stage := .standard,
         action := .modifyDamage (Int.ofNat amount), optional := false }
 
+/-- The chain-wide physical damage prevention prohibition is active only during combat. -/
+def deniesCombatPhysicalPrevention (s : GameState) (kind : DamageKind) : Bool :=
+  kind == .physical && s.combat.isSome && s.activeEffects.any fun effect =>
+    effect.op == .denyPhysicalPreventionThisCombatChain && effect.duration == .thisCombatChain
+
 /-- Apply source-side replacements to an event whose target is a living arena card. -/
 def ampDamageToLiving (s : GameState) (controller : PlayerId) (source : ObjId)
     (targetController : PlayerId) (kind : DamageKind) (amount : Nat) : ReplacementState :=
   let origin := some (controller, source)
   let effects := withMatchingDamageReplacements s kind origin (ampReplacements s controller ++ sourceArcaneDamageReplacements s)
-  let proposed : ReplacementState := { event := .damage targetController kind amount, damageSource := origin }
+  let proposed : ReplacementState := {
+    event := .damage targetController kind amount, damageSource := origin
+    damagePreventable := !deniesCombatPhysicalPrevention s kind }
   applyReplacementStage .standard [] effects (proposed.armPreventionReductions s.activeReplacements)
 
 /-- The first applicable counter shield printed on the damaged living object. -/
@@ -2931,7 +2938,7 @@ def applyDamageWithPrevention (s : GameState) (target : PlayerId) (kind : Damage
     let proposed : ReplacementState :=
       { event := .damage target kind amt, availResources := (s.poolOf target).resources
         damageSource := origin
-        damagePreventable := preventable && !deniesArcanePrevention s target kind origin
+        damagePreventable := preventable && !deniesCombatPhysicalPrevention s kind && !deniesArcanePrevention s target kind origin
         positiveDamageProposed := true, daggerFlick }
     settleDamage s target kind (applyReplacementPipeline [] replacements (proposed.armPreventionReductions replacements))
 
@@ -2946,7 +2953,7 @@ def prepareLivingDamage (s : GameState) (batch : DamageBatch) :
       let damage := ampDamageToLiving { s with activeReplacements := replacements }
         batch.controller batch.source controller batch.kind amount
       let proposed := remainingDamage damage.event
-      let shield := livingCounterPrevention s target proposed
+      let shield := if damage.damagePreventable then livingCounterPrevention s target proposed else none
       let (adjusted, maximum) := damage.reducePrevention (min proposed ((shield.map Prod.snd).getD 0))
       let result : PreparedLivingDamage :=
         { target, controller, amount := proposed - maximum, shield := shield.map Prod.fst }
@@ -3190,7 +3197,7 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
     let effects := replacements ++ barriers ++ spellvoid ++ quell ++ resist
     let proposed : ReplacementState :=
       { event := .damage p kind amount, damageSource := origin
-        damagePreventable := preventable && !deniesArcanePrevention s p kind origin
+        damagePreventable := preventable && !deniesCombatPhysicalPrevention s kind && !deniesArcanePrevention s p kind origin
         positiveDamageProposed := true, batch, daggerFlick }
     let damage := applyReplacementStage .standard [] effects
       (applyReplacementStage .selfOrIdentity [] effects (proposed.armPreventionReductions effects))
@@ -6269,8 +6276,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       if amount == 0 then (s, [], []) else
         let damage := ampDamageToLiving s ctrl src controller kind amount
         let before := remainingDamage damage.event
-        let shield := livingCounterPrevention s id before
-        let (adjusted, maximum) := { damage with damagePreventable := preventable }.reducePrevention
+        let canPrevent := preventable && damage.damagePreventable
+        let shield := if canPrevent then livingCounterPrevention s id before else none
+        let (adjusted, maximum) := { damage with damagePreventable := canPrevent }.reducePrevention
           (min before ((shield.map Prod.snd).getD 0))
         let amount := if preventable then before - maximum else before
         let hit := updateSingleObject s id (settleLivingDamage life amount (shield.map Prod.fst))
@@ -10426,8 +10434,9 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       · let base := modifiedDamageAmount s src kind (clampNonNeg (evalNumExpr s ctrl env n (some src)))
         let damage := ampDamageToLiving s ctrl src owner kind base
         let before := remainingDamage damage.event
-        let shield := livingCounterPrevention s id before
-        let maximum := ({ damage with damagePreventable := preventable }.reducePrevention
+        let canPrevent := preventable && damage.damagePreventable
+        let shield := if canPrevent then livingCounterPrevention s id before else none
+        let maximum := ({ damage with damagePreventable := canPrevent }.reducePrevention
           (min before ((shield.map Prod.snd).getD 0))).2
         let amount := if preventable then before - maximum else before
         let hurt := settleLivingDamage life amount (shield.map Prod.fst)
@@ -13756,6 +13765,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .suppressAttackHitsOnHero => some .suppressAttackHitsOnHero
       | .nextRunechantDamageUnpreventable => some .nextRunechantDamageUnpreventable
       | .denyArcanePreventionFromController => some .denyArcanePreventionFromController
+      | .denyPhysicalPreventionThisCombatChain => some .denyPhysicalPreventionThisCombatChain
       | .addDamageFromMatching amount kind attacksOnly => some (.addDamageFromMatching amount kind attacksOnly)
       | .addArcaneDamageFromMatching amount =>
         match clampNonNeg (evalNumExpr s ctrl env amount (some src)) with
@@ -13938,6 +13948,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .playMatchingCardsAsInstant _
         | .player player, .nextNonAttackActionGoAgain | .player player, .suppressAttackHitsOnHero
         | .player player, .nextRunechantDamageUnpreventable | .player player, .denyArcanePreventionFromController
+        | .player player, .denyPhysicalPreventionThisCombatChain
         | .player player, .nextActionGoAgain | .player player, .cardTypePlayGoAgain _
         | .player player, .nextWagerPower _ _ _
         | .player player, .wagerTokenBonus _
