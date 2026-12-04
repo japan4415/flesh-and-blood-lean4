@@ -766,3 +766,4 @@ import FabTest.EnigmaNewMoon
 import FabTest.FlailOfAgony
 import FabTest.VynnsetHeroes
 import FabTest.ShiftingWinds
+import FabTest.MistveilForcedDefenders

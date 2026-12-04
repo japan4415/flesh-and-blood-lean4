@@ -7205,12 +7205,30 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       .prim (.draw (.seated chooser) (.const 1)),
       .prim (.createTokenAmount .controller token (.drawsSince previous)) ]
     (s, [], [.chooseModal ctrl src false env [.nop, yes] (some chooser)])
+  | .privateCardMove (.inspectForDefender inspection) =>
+    let link := s.combat.bind CombatChain.activeLink?
+    let next := match link.filter (fun attack => attack.targetsHero && attack.attacker == ctrl) with
+      | none => []
+      | some attack =>
+        let owner := attack.defender
+        let (zone, cards, filter, draw) := match inspection with
+          | .hand filter => (ZoneKind.hand, s.zone (.player owner .hand), filter, 1)
+          | .deckTop count _ => (.deck, (s.zone (.player owner .deck)).take count, CardFilter.any, 0)
+        let choices := cards.filter fun id => (s.objectFace? id).any (cardFaceMatches filter)
+        let options : DeckSearchChoice := {
+          destination := .combatChain, reveal := false, mayFail := false
+          shuffleAfter := false, searchesDeck := false, viewedCards := some cards
+          defendingSource := some zone, defendingPlayer := some owner, defenderInspection := some (src, inspection)
+          drawOnSelection := draw, drawSource := some (ctrl, src) }
+        if choices.isEmpty then acknowledgePrivateCards ctrl cards
+        else [.chooseShuffleCards ctrl 1 choices [] false (some options)]
+    (s, [], next)
   | .privateCardMove mode =>
     let arsenal := s.zone (.player ctrl .arsenal)
     let candidates := match mode with
       | .cycleHand => s.zone (.player ctrl .hand)
       | .cycleHandOrArsenal => s.zone (.player ctrl .hand) ++ arsenal
-      | .cycleOtherHeroes _ | .offerHandCycle _ _ | .offerDrawForToken _ _ => []
+      | .cycleOtherHeroes _ | .offerHandCycle _ _ | .offerDrawForToken _ _ | .inspectForDefender _ => []
       | .cycleArsenal | .recoverArsenal => arsenal
     let recover := mode == .recoverArsenal
     let destination := if recover then ZoneKind.hand else .deck

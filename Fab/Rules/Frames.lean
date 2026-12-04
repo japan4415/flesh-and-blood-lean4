@@ -7377,7 +7377,10 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
         let owner := match choice.destination with
           | .player owner .deck => owner
           | _ => p
-        [.run p ⟨0⟩ false [] [.prim (.reorderDeckPrefix (.seated owner) selected.reverse)]]
+        let effects := if choice.reorderSelectedOnTop then
+          selected.map fun id => Effect.prim (.putChosenDeckCardOnTop (.seated owner) id)
+        else [.prim (.reorderDeckPrefix (.seated owner) selected.reverse)]
+        [.run p ⟨0⟩ false [] effects]
       else match choice.sameNameDeck with
         | none => []
         | some (owner, _) =>
@@ -7389,6 +7392,22 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
                 searchesDeck := false, topSelection := some remaining.length, reorderTop := true }
             [.chooseShuffleCards p remaining.length remaining [] false (some order)]
     | none => []
+  let inspectedOrder := search.toList.flatMap fun choice =>
+    match choice.defenderInspection, choice.defendingPlayer with
+    | some (source, .deckTop ..), some owner =>
+      let deck := Zone.player owner .deck
+      let remaining := (choice.viewedCards.getD []).filter fun id =>
+        !(selected.contains id) && (entered.zone deck).contains id
+      match remaining with
+      | [] => []
+      | [only] => [.run p source false [] [.prim (.putChosenDeckCardOnTop (.seated owner) only)]]
+      | _ =>
+        let order : DeckSearchChoice := {
+          destination := deck, reveal := false, mayFail := false, shuffleAfter := false, searchesDeck := false
+          viewedCards := some remaining, topSelection := some remaining.length
+          reorderTop := true, reorderSelectedOnTop := true }
+        [.chooseShuffleCards p remaining.length remaining [] false (some order)]
+    | _, _ => []
   let bottomSelection := match search.bind (·.bottomSelection) with
     | some (.lookedAt viewed) =>
       let remaining := viewed.filter fun id =>
@@ -7533,6 +7552,23 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     else added
   let individualDefense := (defenders.head?.map (nextDefendEffects entered defender ·)).getD entered.activeEffects
   let defenseEffects := nextDefendGroupEffects entered defender defenders individualDefense
+  let inspectedDefense := (search.bind (·.defenderInspection)).toList.flatMap fun (source, inspection) =>
+    match inspection with
+    | .hand _ => []
+    | .deckTop _ color =>
+      defenders.filterMap fun id => do
+        let chars ← entered.characteristics id
+        if chars.color == some color then
+          let effect : ContinuousEffect := {
+            id := entered.nextTimestamp
+            source := source
+            controller := p
+            target := .obj id
+            op := .setBaseDefense 0
+            duration := .thisCombatChain
+            timestamp := ⟨entered.nextTimestamp⟩ }
+          some effect
+        else none
   let stageStartingGraveyard := search.any (·.stageStartingGraveyard)
   let startingGraveyardCards := if !stageStartingGraveyard then entered.startingGraveyardCards else
     entered.startingGraveyardCards ++ events.filterMap fun
@@ -7546,12 +7582,12 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     startingGraveyardCards
     attackCardDefendersThisTurn := actionDefenders
     chargedThisTurn := List.replicate charged.length p ++ entered.chargedThisTurn
-    pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ arsenalReward ++ token ++ soulReward ++
+    pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ inspectedOrder ++ bottomSelection ++ draw ++ arsenalReward ++ token ++ soulReward ++
       afterBanish ++ decomposition ++ pairDamage ++ recoveryReward ++ crankEntry ++
       view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ pitch ++
       graveyardPitch ++ graveyardPower ++ delayedArsenal ++ nextHeldChoice ++ rest
-    activeEffects := defenseEffects ++ permissions ++ bonuses ++ banishedAttackEffects
-    nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length }
+    activeEffects := defenseEffects ++ permissions ++ bonuses ++ banishedAttackEffects ++ inspectedDefense
+    nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length + inspectedDefense.length }
   let recorded := if stageStartingGraveyard then [] else
     revealed ++ heaves.map Prod.snd ++ events ++ charged.map (.charged p) ++
     movedToBanished.map (fun (owner, id) =>
@@ -7588,10 +7624,11 @@ def allowedShuffleMovers (s : GameState) (player : PlayerId) (search : Option De
         (s.zone (.player defender origin)).contains id &&
           !s.isCardNameRestricted id (forPlay := true) (announcing := some defender) &&
           linkAllowsDefender s link id && (s.characteristics id).any (fun card =>
-            card.defense.isSome &&
+            (card.defense.isSome || search.any (·.defenderInspection.isSome)) &&
+              !s.hasObjectRestriction id .preventDefending &&
+              (!card.types.contains .equipment || !linkForbidsEquipment s link) &&
               (card.types.contains .block || linkCanAddNonBlockDefense s link) &&
               (origin == .deck || ((forced || canActivateDefenseReaction s defender) &&
-                !s.hasObjectRestriction id .preventDefending &&
                 canLinkTakeDefenseReaction s link defender (origin == .hand) (card.types.contains .block))) &&
               (!card.types.contains .action || !linkHasKeyword s link .overpower || link.defendedActionCount == 0))
     | none => []

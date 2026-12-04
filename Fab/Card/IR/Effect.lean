@@ -712,6 +712,14 @@ inductive GalvanizeReward where
   | defenseAndGold (bonus : Int) (gold : CardId) (repeats : Bool)
 deriving DecidableEq, Repr
 
+/-- Private zone inspected by an attack reaction that adds a defender. -/
+inductive DefenderInspection where
+  /-- Choose a matching hand card and draw if it becomes a defender. -/
+  | hand (filter : CardFilter)
+  /-- Choose a card from a deck prefix, set its base defense to zero on the given color, and order the rest. -/
+  | deckTop (count : Nat) (zeroDefenseColor : ColorStrip)
+deriving DecidableEq, Repr
+
 /-- Move a controller's own private card through the ordinary selection frame. -/
 inductive PrivateCardMove where
   /-- Optionally bottom an arsenal card and draw if it moves. -/
@@ -728,6 +736,8 @@ inductive PrivateCardMove where
   | offerHandCycle (player : PlayerId) (token : CardId)
   /-- Let another hero decide whether to draw, rewarding the effect controller for the draw. -/
   | offerDrawForToken (player : PlayerRef) (token : CardId)
+  /-- Look at the active defending hero’s cards and add the chosen card as a defender. -/
+  | inspectForDefender (choice : DefenderInspection)
 deriving DecidableEq, Repr
 
 /-- Which Disease cards a Cure effect can destroy. -/

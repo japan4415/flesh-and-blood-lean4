@@ -419,6 +419,8 @@ structure DeckSearchChoice where
   defendingSource : Option ZoneKind := none
   /-- The defending hero when a different player chooses which card is added by the effect. -/
   defendingPlayer : Option PlayerId := none
+  /-- Source and rules for a privately inspected defender chosen by an attack reaction. -/
+  defenderInspection : Option (ObjId × DefenderInspection) := none
   /-- Open hands and the hand requirement of each selectable weapon. -/
   weaponEquipCapacity : Option (Nat × List (ObjId × Nat)) := none
   /-- Whether to reveal the chosen cards before moving them. -/
@@ -505,6 +507,8 @@ structure DeckSearchChoice where
   topSelection : Option Nat := none
   /-- Keep the selected deck prefix in place and reorder it after selection. -/
   reorderTop : Bool := false
+  /-- Also move the selected order ahead of any unselected card left in the inspected prefix. -/
+  reorderSelectedOnTop : Bool := false
   /-- The looked-at deck's owner and groups of cards that share all their names (CR 9.2.2c). -/
   sameNameDeck : Option (PlayerId × List (List ObjId)) := none
   /-- At most one object per group may be selected. -/
