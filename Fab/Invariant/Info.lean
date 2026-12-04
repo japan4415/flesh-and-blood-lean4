@@ -1073,6 +1073,13 @@ private theorem HiddenEquiv.triggerTargetChoices_eq {p : PlayerId} {s1 s2 : Game
     have hequip : s1.equippedCardIds = s2.equippedCardIds := funext h.equippedCardIds_eq
     simp only [freezablePermanents, destructionCandidates, h.installedArenaContents_eq, h.playerCount,
       hequip, h.visibleZones .combatChain rfl, h.combat, hobj, hface, h.characteristics_eq]
+  have hpermanent : triggerPermanentChoices s1 = triggerPermanentChoices s2 := by
+    funext filter
+    have hobj : s1.obj? = s2.obj? := funext (fun id => by simp only [GameState.obj?, h.objects])
+    have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+    simp only [triggerPermanentChoices, destructionCandidates, h.installedArenaContents_eq,
+      matchesPublicCombatCard, h.visibleZones .combatChain rfl, h.combat, hobj, hface, h.characteristics_eq,
+      Bool.false_eq_true, ite_false]
   unfold PendingTrigger.targetChoices
   split
   · simp only [h.visibleZones .stack rfl, h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq] <;> rfl
@@ -1082,7 +1089,9 @@ private theorem HiddenEquiv.triggerTargetChoices_eq {p : PlayerId} {s1 s2 : Game
       · simp only [h.arenaContents_eq, h.controlsDagger_eq, h.turnOrder, h.heroTargetObject_eq]
       · split
         · rw [hfreeze]
-        · simp only [haura, h.arenaContents_eq, htarget, h.livingTargetChoices_eq, h.turnOrder, h.heroTargetObject_eq]
+        · split
+          · rw [hpermanent]
+          · simp only [haura, h.arenaContents_eq, htarget, h.livingTargetChoices_eq, h.turnOrder, h.heroTargetObject_eq]
 
 private theorem HiddenEquiv.triggerTargetDeclarations_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (t : PendingTrigger) :

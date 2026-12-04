@@ -54,6 +54,8 @@ structure PendingTrigger where
   equipmentTarget : Option (Option PlayerId × Option CounterKind) := none
   /-- Aura declaration rules and the required controller, if restricted. -/
   auraTarget : Option (Option PlayerId × TargetSpec) := none
+  /-- Declared target of a triggered effect that can affect any permanent. -/
+  permanentTarget : Option CardFilter := none
   /-- Declaration rules for zero or one public living target. -/
   livingTarget : Option TargetSpec := none
   /-- Whether the trigger must choose one opposing hero. -/
