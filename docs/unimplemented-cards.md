@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **68 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **65 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -27,7 +27,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `AOL_005` | AOL005 | Prizeworn Gauntlet | `todo` |
 | `AOL_006` | AOL006 | Prizeworn Pathfinders | `todo` |
 | `APR_003` | APR003 | Halo of Lumina Light | `todo` |
-| `APS_003` | APS003 | Moment Maker | `todo` |
 | `ARR_003` | ARR003 | Echo Casque | `todo` |
 | `ARR_004` | ARR004 | Torc of Vim | `todo` |
 | `ARR_006` | ARR006 | Trampling Trackers | `todo` |
@@ -51,9 +50,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `AOL_014_R` | AOL014 | Heads Up | `todo` |
 | `AOL_026_B` | AOL026 | Odds on Favorite | `todo` |
 | `AOL_028_B` | AOL028 | Visit the Prize Room | `todo` |
-| `APS_008_R` | APS008 | Boulder Drop | `todo` |
 | `APS_019_B` | APS019 | Standing Ovation | `todo` |
-| `APS_024_B` | APS024 | Superstar | `todo` |
 | `ARR_021_Y` | ARR021 | Smell Fear | `todo` |
 | `ARR_028_B` | ARR028 | Smell Fear | `todo` |
 | `ASR_025_B` | ASR025 | Vengeance Never Rests | `todo` |
