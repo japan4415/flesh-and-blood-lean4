@@ -44,8 +44,17 @@ def AHA_023_B : CardDef :=
       (.prim (.dealDamage .generic .defendingHero (.const 1)))) .thisTurn
   { MPW.sharpenSword AHA_023_B_meta 3 reward with status := .full }
 
+/-- Anticipating Gaze trades a sword's power counter for a card. -/
+def AHA_003 : CardDef :=
+  { WTR.draftCard AHA_003_meta [
+      .triggered (.onControlledWeaponHitMatching { subtypes := [.sword] }) false none none {
+        body := .prim (.choosePermanentCounterRemoval .controller .plusOnePower
+          { subtypes := [.sword] } (optional := true) (count := .const 1)
+          (equippedOnly := true) (reward := some (.destroySourceThenDraw 1))) } ]
+    with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [AHA_006, AHA_011_R, AHA_016_Y, AHA_023_B]
+def overrides : List CardDef := [AHA_003, AHA_006, AHA_011_R, AHA_016_Y, AHA_023_B]
 
 /-- Logical cards first printed in Armory Deck Origins - Hala. -/
 def ahaCards : List CardDef :=
