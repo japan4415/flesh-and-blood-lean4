@@ -1,8 +1,10 @@
 module
 
+import FabCards.ARD.AAZ
 import FabCards.DYN
 import FabCards.OUT
 import FabTest.CruSimulationFixtures
+meta import FabCards.ARD.AAZ
 meta import FabCards.DYN
 meta import FabCards.OUT
 meta import FabTest.CruSimulationFixtures
@@ -28,6 +30,21 @@ private def board (cards : List CardDef := []) : GameState :=
 private def act (kind : ActionKind) : Action := ⟨.player payer, kind⟩
 private def aim (state : GameState) (id : ObjId) : Nat :=
   ((state.obj? id).map (·.counterCount .aim)).getD 0
+
+private def sharpShooters := FabCards.ARD.AAZ.AAZ_006
+
+private def loadArrowWithAim : Option Bool := do
+  let (s, shooters) ← placeCard (board [sharpShooters]) payer .permanent sharpShooters
+  let (s, arrowId) ← placeInHand s payer arrow
+  let activated ← runActions s (act (.activateAbility shooters 0) :: passBoth)
+  let (chosen, _) ← (step 64 activated (act (.pickShuffleCard (some arrowId)))).toOption
+  let (confirmed, _) ← (step 64 chosen (act (.pickShuffleCard none))).toOption
+  let (done, _) ← (step 64 confirmed ⟨.player payer, .pass⟩).toOption
+  let arsenal := done.zone (.player payer .arsenal)
+  return arsenal.length == 1 && aim done (arsenal.head?.getD ⟨0⟩) == 1 &&
+    (done.zone (.player payer .permanent)).isEmpty
+
+#guard loadArrowWithAim == some true
 
 private def verifyQuiverLoadout (quiverFirst : Bool) : Option Bool := do
   let s := { board with pending := [.chooseLoadout payer] }

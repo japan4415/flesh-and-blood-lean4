@@ -483,6 +483,8 @@ structure DeckSearchChoice where
   shuffleDeckOwner : Option PlayerId := none
   /-- Whether the actual move places the chosen cards face down. -/
   moveFaceDown : Bool := false
+  /-- Put an aim counter on each arrow that entered the arsenal through this selection. -/
+  loadedArrowAim : Bool := false
   /-- Permission granted to the selected card if it is moved to banished. -/
   playableDuration : Option Duration := none
   /-- Only selected cards matching this filter receive the play permission. -/
