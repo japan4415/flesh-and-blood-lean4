@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **122 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **117 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -45,10 +45,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ARR_003` | ARR003 | Echo Casque | `todo` |
 | `ARR_004` | ARR004 | Torc of Vim | `todo` |
 | `ARR_006` | ARR006 | Trampling Trackers | `todo` |
-| `ASB_003` | ASB003 | Helm of Halo's Grace | `todo` |
-| `ASB_004` | ASB004 | Solar Plexus | `todo` |
-| `ASB_005` | ASB005 | Bracers of Bellona's Grace | `todo` |
-| `ASB_006` | ASB006 | Warpath of Winged Grace | `todo` |
 | `ASR_001` | ASR001 | Ira, Scarlet Revenger | `todo` |
 | `ASR_003` | ASR003 | Iris of the Blossom | `todo` |
 | `ASR_004` | ASR004 | Robe of Autumn's Fall | `todo` |
@@ -92,7 +88,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ARR_021_Y` | ARR021 | Smell Fear | `todo` |
 | `ARR_022_B` | ARR022 | Alpha Instinct | `todo` |
 | `ARR_028_B` | ARR028 | Smell Fear | `todo` |
-| `ASB_025_Y` | ASB025 | Saving Grace | `todo` |
 | `ASR_008_R` | ASR008 | Enact Vengeance | `todo` |
 | `ASR_012_R` | ASR012 | Seek Vengeance | `todo` |
 | `ASR_020_B` | ASR020 | Bittering Thorns | `todo` |
