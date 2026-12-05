@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **100 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **98 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -115,8 +115,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `JDG_024` | JDG024 | Brutus, Summa Rudis | `todo` |
 | `JDG_025` | JDG025 | Proclamation of Combat | `todo` |
 | `JDG_030` | JDG030 | Brush of Heavenly Rites | `todo` |
-| `JDG_038` | JDG038 | Magrar | `todo` |
-| `JDG_060` | JDG060 | Popped Collar Polo | `todo` |
 | `JDG_062` | JDG062 | The Librarian, Magister of History | `todo` |
 | `LGS_099_Y` | LGS099 | Shitty Xmas Present | `todo` |
 | `LGS_355_B` | LGS355 | Spirit of Christmas | `todo` |
