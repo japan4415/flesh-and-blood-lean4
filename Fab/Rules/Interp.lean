@@ -547,6 +547,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .heroLostLifeThisTurn => !s.lifeLostThisTurn.isEmpty
   | .pitchedForCurrentPlay filter => (s.pitchedForCard src).any (cardFaceMatches filter)
   | .intimidatedOpponentThisTurn => s.intimidatedOpponentsThisTurn.contains ctrl
+  | .intimidationsThisTurn minimum =>
+    decide (minimum ≤ s.intimidatedOpponentsThisTurn.count ctrl)
   | .handCountLess first second =>
     decide ((s.zone (.player (evalPlayerRef s ctrl first) .hand)).length <
       (s.zone (.player (evalPlayerRef s ctrl second) .hand)).length)
@@ -3670,7 +3672,7 @@ def hasDamageReplacement (s : GameState) (target : PlayerId) (kind : DamageKind)
 /-- Banish the first card in a hand and schedule its return at the beginning of the end phase. -/
 def intimidateHandFront (s : GameState) (ctrl target : PlayerId) : GameState × List Event × List Frame :=
   let history := if ctrl == target then s.intimidatedOpponentsThisTurn
-    else insertUnique ctrl s.intimidatedOpponentsThisTurn
+    else ctrl :: s.intimidatedOpponentsThisTurn
   match s.zone (.player target .hand) with
   | [] => ({ s with intimidatedOpponentsThisTurn := history }, [], [])
   | cid :: _ =>

@@ -22,6 +22,21 @@ def beatChestWithoutChest : Condition :=
   .and_ .beatenChestThisTurn
     (.not_ (.zoneCountGe .controller .equipment { types := [.equipment], subtypes := [.chest] } 1))
 
+/-- Smell Fear intimidates after a Beat Chest and empowers the next Brute attack. -/
+def smellFear (base : CardDef) : CardDef :=
+  WTR.draftCard base [] (some {
+      body := .seqL [
+        .ifThen .beatenChestThisTurn (.prim (.intimidate .defendingHero)) .nop,
+        .grant (.nextAttack { supertypes := [.class_ .brute] })
+          (.grantTrigger .onAttack (some (.intimidationsThisTurn 2))
+            (.grant .self_ (.addPower (.const 3)) .thisChainLink)) .thisTurn ] })
+
+/-- Smell Fear, yellow. -/
+def ARR_021_Y : CardDef := { smellFear ARR_021_Y_meta with status := .full }
+
+/-- Smell Fear, blue. -/
+def ARR_028_B : CardDef := { smellFear ARR_028_B_meta with status := .full }
+
 /-- Echo Casque pays a resource to replace itself with a card after a Beat Chest. -/
 def ARR_003 : CardDef :=
   { WTR.draftCard ARR_003_meta [
@@ -75,7 +90,7 @@ def ARR_022_B : CardDef :=
     with status := .full }
 
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [ARR_003, ARR_004, ARR_006, ARR_008_R, ARR_009_R, ARR_017_Y, ARR_022_B]
+def overrides : List CardDef := [ARR_003, ARR_004, ARR_006, ARR_008_R, ARR_009_R, ARR_017_Y, ARR_021_Y, ARR_022_B, ARR_028_B]
 
 /-- Logical cards first printed in Armory Deck - Rhinar. -/
 def arrCards : List CardDef :=
