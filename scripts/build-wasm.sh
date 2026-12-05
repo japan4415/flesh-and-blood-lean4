@@ -58,12 +58,21 @@ fi
 PATH="$archive_path" LEAN_CC="$(command -v emcc)" LEAN_AR="$(command -v emar)" \
   lake -f "$lean_build/lakefile.toml" build Init:static Std:static --no-cache --fail-fast
 
-lake build Fab FabCards FabDriver +FabWasm:c --wfail
-ir=.lake/build/ir
-sources=("$ir/Fab.c" "$ir/FabCards.c" "$ir/FabDriver.c" "$ir/FabWasm.c")
+lean_sources=(Fab.lean FabCards.lean FabDriver.lean FabWasm.lean)
 while IFS= read -r -d '' source; do
-  sources+=("$ir/${source%.lean}.c")
+  lean_sources+=("$source")
 done < <(find Fab FabCards FabDriver -name '*.lean' -print0)
+
+# Request C for every source passed to Emscripten, including modules outside the
+# import closure of the root libraries and executable.
+targets=()
+sources=()
+for source in "${lean_sources[@]}"; do
+  module=${source%.lean}
+  targets+=("+${module//\//.}:c")
+  sources+=(".lake/build/ir/$module.c")
+done
+lake build "${targets[@]}" --wfail
 
 mkdir -p "$output"
 emcc -O2 -pthread -fwasm-exceptions -ffunction-sections -fdata-sections \
