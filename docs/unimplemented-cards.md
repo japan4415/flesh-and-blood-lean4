@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **76 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **68 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -31,9 +31,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ARR_003` | ARR003 | Echo Casque | `todo` |
 | `ARR_004` | ARR004 | Torc of Vim | `todo` |
 | `ARR_006` | ARR006 | Trampling Trackers | `todo` |
-| `ASR_001` | ASR001 | Ira, Scarlet Revenger | `todo` |
-| `ASR_003` | ASR003 | Iris of the Blossom | `todo` |
-| `ASR_004` | ASR004 | Robe of Autumn's Fall | `todo` |
 | `ASR_005` | ASR005 | Okana Scar Wraps | `todo` |
 | `AST_003` | AST003 | Cap of Quick Thinking | `todo` |
 | `AST_004` | AST004 | Shock Frock | `todo` |
@@ -59,12 +56,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `APS_024_B` | APS024 | Superstar | `todo` |
 | `ARR_021_Y` | ARR021 | Smell Fear | `todo` |
 | `ARR_028_B` | ARR028 | Smell Fear | `todo` |
-| `ASR_008_R` | ASR008 | Enact Vengeance | `todo` |
-| `ASR_012_R` | ASR012 | Seek Vengeance | `todo` |
-| `ASR_020_B` | ASR020 | Bittering Thorns | `todo` |
-| `ASR_022_B` | ASR022 | Seek Vengeance | `todo` |
 | `ASR_025_B` | ASR025 | Vengeance Never Rests | `todo` |
-| `ASR_026_B` | ASR026 | Legacy of Ikaru | `todo` |
 | `AST_013_R` | AST013 | Skyzyk | `todo` |
 | `AST_015_R` | AST015 | Spark Spray | `todo` |
 | `AST_023_Y` | AST023 | Skyward Serenade | `todo` |
