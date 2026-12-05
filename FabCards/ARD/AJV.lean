@@ -55,8 +55,17 @@ def AJV_018_B : CardDef :=
           .grant (.nextAttack .any) (.grantKeyword .dominate) .thisTurn ] } ]
     with status := .full }
 
+/-- Channel Mount Isen drains each hero based on the Frostbites in their equipment zones. -/
+def AJV_017_B : CardDef :=
+  let frostbite : CardFilter := { nameIn := ["Frostbite"] }
+  let drain : Effect := .prim (.loseLife .turnPlayer (.equippedCount .turnPlayer frostbite))
+  { WTR.draftCard AJV_017_B_meta [
+      .triggered .onStartOfTurn false none none { body := drain },
+      .triggered .onOpponentStartOfTurn false none none { body := drain } ]
+    with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [AJV_004, AJV_005, AJV_006, AJV_007, AJV_018_B]
+def overrides : List CardDef := [AJV_004, AJV_005, AJV_006, AJV_007, AJV_017_B, AJV_018_B]
 
 /-- Logical cards first printed in Armory Deck Origins - Jarl Vetreiði. -/
 def ajvCards : List CardDef :=
