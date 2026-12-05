@@ -1575,10 +1575,12 @@ inductive EquipmentOperation where
   | destroySourceIfAttackMissed
   /-- Grant Ward for the declared resource amount and schedule the source's destruction. -/
   | wardForDeclaredX (amount : Option Nat := none)
+  /-- The resolving player creates tokens as instructed by another player's effect. -/
+  | createTokenFromEffect (controller : PlayerId) (token : CardId) (count : Nat)
   /-- Resume a single pending token creation after its recipient declines a replacement. -/
   | resumeTokenEntry (creator : PlayerId) (token : CardId) (count cranked : Nat)
       (counters : List (CounterKind × Nat)) (reward : Option TokenCounterReward) (goAgain : Option Nat)
-      (copiedFrom : Option ObjId) (declined : List ObjId)
+      (copiedFrom : Option ObjId) (declined : List ObjId) (effectController : Option PlayerId := none)
   /-- Resume the creation of Frostbite in the selected exposed armor slots. -/
   | resumeExposedFrostbite (creator : PlayerId) (slots : List (PlayerId × EquipSlot)) (declined : List ObjId)
       (countAdjusted : Bool := false) (reductionsRemaining : Nat := 0)

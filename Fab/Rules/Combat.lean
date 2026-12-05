@@ -395,30 +395,33 @@ def liveAttackEffectApplies (s : GameState) (link : ChainLink) (effect : Continu
 /-- Installed static modifiers matching this exact live attack, keyed by printed ability. -/
 def installedFilteredAttackModifierEntries (s : GameState) (link : ChainLink) :
     List (ContinuousPowerGainKey × ContinuousMod) :=
-  let owner := liveAttackController s link
+  let attackController := liveAttackController s link
   ((activationArenaZones s).flatMap s.zone).flatMap fun source =>
     let ongoing := (s.installedStaticModifierEntries source).filterMap fun
       | (controller, key, .allAttacks filter, modifier@(.addPower _))
       | (controller, key, .allAttacks filter, modifier@(.goAgainAboveBaseMultiple _)) =>
-        if owner == controller && liveAttackMatchesFilter s link filter then some (key, modifier) else none
+        if attackController == controller && liveAttackMatchesFilter s link filter then some (key, modifier) else none
       | _ => none
     let conditional := match s.obj? source with
-      | some object =>
-        if !object.faceDown &&
-            (s.characteristics source).any (fun chars => chars.controller == owner && !chars.abilitiesLost) then
+      | some object => (s.characteristics source).toList.flatMap fun chars =>
+        if !object.faceDown && !chars.abilitiesLost then
           (((s.objectFace? source).map (·.abilities)).getD []).zipIdx.filterMap fun (ability, index) =>
             match ability with
             | .static_ (some .attackingMarkedHero) (.allAttacks filter) modifier@(.addPower _) =>
-              if link.attackedHeroes.any (isPlayerMarked s) && liveAttackMatchesFilter s link filter then
+              if chars.controller == attackController && link.attackedHeroes.any (isPlayerMarked s) &&
+                  liveAttackMatchesFilter s link filter then
                 some ((source, object.timestamp, 2 * index + 1), modifier)
               else none
             | .static_ (some (.defendingHeroControlsPermanent permanent)) (.allAttacks filter) modifier@(.addPower _) =>
-              if link.attackedHeroes.any (fun hero => !(permanentDestructionChoices s hero permanent).isEmpty) &&
+              if chars.controller == attackController &&
+                  link.attackedHeroes.any (fun hero => !(permanentDestructionChoices s hero permanent).isEmpty) &&
                   liveAttackMatchesFilter s link filter then
                 some ((source, object.timestamp, 2 * index + 1), modifier)
               else none
             | .static_ (some .playedFromBanished) (.allAttacks filter) modifier@(.addPower _) =>
-              if link.playedFromBanished && link.attackLki.owner == owner && liveAttackMatchesFilter s link filter then
+              -- A banished card is in its owner's zone, even when another player plays it.
+              if link.playedFromBanished && link.attackLki.owner == chars.controller &&
+                  liveAttackMatchesFilter s link filter then
                 some ((source, object.timestamp, 2 * index + 1), modifier)
               else none
             | _ => none

@@ -12082,18 +12082,26 @@ def effectDestroyer (controller : PlayerId) : Effect → Option PlayerId
   | .prim (.payCounterMaintenance (.destroyControlled ..)) => some controller
   | _ => none
 
+/-- Preserve the controller of an instruction that makes another player create a token. -/
+def effectSourceController (performer : PlayerId) : Effect → PlayerId
+  | .prim (.equipmentOperation (.createTokenFromEffect controller _ _))
+  | .prim (.equipmentOperation (.resumeTokenEntry _ _ _ _ _ _ _ _ _ (some controller))) => controller
+  | _ => performer
+
 /-- Run one effect step and record the rule events produced by that step. -/
 def runEffectWithTriggers (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
     (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) : GameState × List Event :=
   let resolved := resolveCombatEffectConditions s ctrl src todo
   let ran := runResolvedEffectStep s ctrl src fromArsenal env resolved rest
   let destroyer := resolved.head?.bind (effectDestroyer ctrl)
+  let effectController := (resolved.head?.map (effectSourceController ctrl)).getD ctrl
   let cleared := clearOrphanedSubcards ran.1
   let events := if cleared.2.isEmpty then ran.2 else ran.2 ++ cleared.2
   let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
   let triggerEvents := ruleTriggerEventsForEffect s.phase events
   (queueRuleEventTriggers cleared.1 triggerEvents (resolvingActionOrActivation s rest)
-    (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw) (destroyer := destroyer), events)
+    (before := some s) (source := some (effectController, src))
+    (drawFromActionCard := actionDraw) (destroyer := destroyer), events)
 
 /-- Before shuffling, privately set aside a card from the presented deck (CR 4.1.6b). -/
 def startingGraveyardFrames (s : GameState) : List Frame :=

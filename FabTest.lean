@@ -709,12 +709,6 @@ import FabTest.SigilOfTheMuse
 import FabTest.HackToReality
 import FabTest.NervesOfSteel
 
-/-!
-# FabTest
-
-Test driver for `lake test`. Tests are checked at build time (`#guard`, `example ... := by decide`).
--/
-
 import FabTest.TranquilPassing
 
 import FabTest.StandingOrder
@@ -909,3 +903,9 @@ import FabTest.SuperSlamFinalCards
 import FabTest.SuperSlamHeroes
 import FabTest.SuperSlamTactics
 import FabTest.TerAttackPowerGains
+
+/-!
+# FabTest
+
+Test driver for `lake test`. Tests are checked at build time (`#guard`, `example ... := by decide`).
+-/

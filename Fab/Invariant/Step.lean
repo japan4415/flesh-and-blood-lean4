@@ -2581,6 +2581,7 @@ private theorem runEffectWithTriggers_preserves {s : GameState}
     StepPreserves s (runEffectWithTriggers s ctrl src fromArsenal env todo rest).1 := by
   let todo := resolveCombatEffectConditions s ctrl src todo
   let ran := runResolvedEffectStep s ctrl src fromArsenal env todo rest
+  let effectController := (todo.head?.map (effectSourceController ctrl)).getD ctrl
   let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
   have hRun := runResolvedEffectStep_preserves hwf hok hrb ctrl src fromArsenal env todo rest
   let cleared := clearOrphanedSubcards ran.1
@@ -2588,7 +2589,8 @@ private theorem runEffectWithTriggers_preserves {s : GameState}
   have hClear := clearOrphanedSubcards_preserves hRun.wf hRun.ownerOk hRun.rollbackOk
   exact (hRun.trans hClear).trans (queueRuleEventTriggers_preserves hClear.wf hClear.ownerOk
     hClear.rollbackOk (ruleTriggerEventsForEffect s.phase events) (resolvingActionOrActivation s rest) (before := some s)
-    (source := some (ctrl, src)) (drawFromActionCard := actionDraw) (destroyer := todo.head?.bind (effectDestroyer ctrl)))
+    (source := some (effectController, src)) (drawFromActionCard := actionDraw)
+    (destroyer := todo.head?.bind (effectDestroyer ctrl)))
 
 private theorem revealPalaceEvent_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) (player : PlayerId) : StepPreserves s (revealPalaceEvent s player).1 := by

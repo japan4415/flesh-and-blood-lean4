@@ -1855,17 +1855,18 @@ private theorem runEffectWithTriggers_preserves_timeLimit {deadline : Nat} {s : 
     TimeLimitBounded deadline (runEffectWithTriggers s ctrl src fromArsenal env todo rest).1 := by
   let todo := resolveCombatEffectConditions s ctrl src todo
   let ran := runResolvedEffectStep s ctrl src fromArsenal env todo rest
+  let effectController := (todo.head?.map (effectSourceController ctrl)).getD ctrl
   let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
   let cleared := clearOrphanedSubcards ran.1
   let events := if cleared.2.isEmpty then ran.2 else ran.2 ++ cleared.2
   let triggerEvents := ruleTriggerEventsForEffect s.phase events
   let queued := queueRuleEventTriggers cleared.1 triggerEvents (resolvingActionOrActivation s rest)
-    (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw)
+    (before := some s) (source := some (effectController, src)) (drawFromActionCard := actionDraw)
     (destroyer := todo.head?.bind (effectDestroyer ctrl))
   have hi := runResolvedEffectStep_ttr s ctrl src fromArsenal env todo rest
   have hc := moveManyObjs_ttr (.player ⟨0⟩ .graveyard) .top false (orphanedSubcards ran.1) ran.1
   have hq := queueRuleEventTriggers_fields cleared.1 triggerEvents (resolvingActionOrActivation s rest)
-    (some s) (some (ctrl, src)) actionDraw (todo.head?.bind (effectDestroyer ctrl))
+    (some s) (some (effectController, src)) actionDraw (todo.head?.bind (effectDestroyer ctrl))
   exact timeLimitBounded_of_eq (s' := queued) hb
     (hq.1.trans (hc.1.trans hi.1)) (hq.2.1.trans (hc.2.1.trans hi.2.1))
     (fun hr => hi.2.2 (hc.2.2.symm.trans (hq.2.2.symm.trans hr)))

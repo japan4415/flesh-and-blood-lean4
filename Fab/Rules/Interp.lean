@@ -3608,8 +3608,10 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
         | .wardPrevent _ | .counterPrevent _ _
         | .shieldPrevent _ (some _) => true
         | _ => effect.rewardToken.isSome
-      let needsChoice := candidates.any fun effect =>
+      let needsPreventionFrame := candidates.any fun effect =>
         match effect.action with
+        -- Redirection must collect prevention effects for the new recipient.
+        | .redirectDamageToHero .. => true
         | .banishPrevent _ | .spellvoidPrevent _ | .spellvoidByEquipmentNamePrevent _
         | .quellPrevent _ | .resistPrevent _
         | .permanentPrevent _ | .controlledCounterPrevent .. | .soulCardPrevent ..
@@ -3626,7 +3628,8 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
       let barriers := effects.any fun effect => match effect.action with
         | .arcaneBarrierPrevent _ | .variableArcaneBarrierPrevent => true
         | _ => false
-      if batch.isSome || barriers || needsChoice || rewardOrder || expiresOnLethal || (preventionDependsOnOrder && candidates.length > 1) then
+      if batch.isSome || barriers || needsPreventionFrame || rewardOrder || expiresOnLethal ||
+          (preventionDependsOnOrder && candidates.length > 1) then
         some (.arcaneDamage p effects damage .offer attack)
       else none
 
@@ -4233,7 +4236,8 @@ def frostbiteCreationReplacements (s : GameState) (player : PlayerId) (declined 
 def resolveTokenEntry (s : GameState) (src : ObjId) (creator recipient : PlayerId) (token : CardId)
     (count cranked : Nat) (entryCounters : List (CounterKind × Nat) := [])
     (reward : Option TokenCounterReward := none) (goAgainThreshold : Option Nat := none)
-    (copiedFrom : Option ObjId := none) (declined : List ObjId := []) :
+    (copiedFrom : Option ObjId := none) (declined : List ObjId := [])
+    (effectController : Option PlayerId := none) :
     GameState × List Event × List Frame :=
   let copied := copiedFrom.bind s.copiableObjectFace?
   let face := copied.orElse fun _ => (s.cards.find? token).map (·.front)
@@ -4244,15 +4248,18 @@ def resolveTokenEntry (s : GameState) (src : ObjId) (creator recipient : PlayerI
   else
     let passed := replacements.map Prod.fst ++ declined
     let resume := Effect.prim (.equipmentOperation (.resumeTokenEntry creator token count cranked
-      entryCounters reward goAgainThreshold copiedFrom passed))
+      entryCounters reward goAgainThreshold copiedFrom passed effectController))
     (s, [], [.chooseModal recipient src false [] (resume :: replacements.map Prod.snd)])
 
 /-- Resolving a token creation replacement either offers a choice or adds only nonphysical cards. -/
 theorem resolveTokenEntry_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (src : ObjId) (creator recipient : PlayerId) (token : CardId) (count cranked : Nat)
     (counters : List (CounterKind × Nat)) (reward : Option TokenCounterReward) (goAgain : Option Nat)
-    (copiedFrom : Option ObjId := none) (declined : List ObjId := []) :
-    let after := (resolveTokenEntry s src creator recipient token count cranked counters reward goAgain copiedFrom declined).1
+    (copiedFrom : Option ObjId := none) (declined : List ObjId := [])
+    (effectController : Option PlayerId := none) :
+    let after :=
+      (resolveTokenEntry s src creator recipient token count cranked counters reward goAgain
+        copiedFrom declined effectController).1
     after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧ after.config = s.config ∧
       after.playRollback = s.playRollback := by
   let copied := copiedFrom.bind s.copiableObjectFace?
@@ -4275,8 +4282,11 @@ theorem resolveTokenEntry_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
 /-- A token creation replacement preserves the turn, tournament, and result fields. -/
 theorem resolveTokenEntry_ttr (s : GameState) (src : ObjId) (creator recipient : PlayerId) (token : CardId)
     (count cranked : Nat) (counters : List (CounterKind × Nat)) (reward : Option TokenCounterReward)
-    (goAgain : Option Nat) (copiedFrom : Option ObjId := none) (declined : List ObjId := []) :
-    let after := (resolveTokenEntry s src creator recipient token count cranked counters reward goAgain copiedFrom declined).1
+    (goAgain : Option Nat) (copiedFrom : Option ObjId := none) (declined : List ObjId := [])
+    (effectController : Option PlayerId := none) :
+    let after :=
+      (resolveTokenEntry s src creator recipient token count cranked counters reward goAgain
+        copiedFrom declined effectController).1
     after.turn = s.turn ∧ after.tournament = s.tournament ∧ (after.result = none → s.result = none) := by
   have fields := createTokens_ttr recipient token count s cranked .permanent counters
     (owner := some creator) (copied := copiedFrom.bind s.copiableObjectFace?)
@@ -4351,13 +4361,16 @@ def orderedTokenCreation (s : GameState) (source : ObjId) (creator recipient : P
 /-- Apply creation restrictions and obtain any Crank choices before entering (CR 8.3.29, 8.5.2). -/
 def createTokenBatch (s : GameState) (src : ObjId) (creator recipient : PlayerId) (token : CardId)
     (requested : Nat) (entryCounters : List (CounterKind × Nat) := [])
-    (reward : Option TokenCounterReward := none) (goAgainThreshold : Option Nat := none) :
+    (reward : Option TokenCounterReward := none) (goAgainThreshold : Option Nat := none)
+    (effectController : Option PlayerId := none) :
     GameState × List Event × List Frame :=
   let original := sourceTokenCreationCount s src recipient creator token requested
   let count := original - actionCardTokenReduction s src
+  let resume (count cranked : Nat) (declined : List ObjId) := Effect.prim (.equipmentOperation
+    (.resumeTokenEntry creator token count cranked entryCounters reward goAgainThreshold none declined
+      effectController))
   let finish (count : Nat) (declined : List ObjId) :=
-    let enter (cranked : Nat) := Effect.prim (.equipmentOperation
-      (.resumeTokenEntry creator token count cranked entryCounters reward goAgainThreshold none declined))
+    let enter (cranked : Nat) := resume count cranked declined
     if count == 0 || !tokenCanCrank s recipient token entryCounters then enter 0
     else Effect.chooseOneL ((List.range (count + 1)).map enter) (.seated recipient)
   if let some choice := orderedTokenCreation s src creator recipient token
@@ -4365,9 +4378,11 @@ def createTokenBatch (s : GameState) (src : ObjId) (creator recipient : PlayerId
     (s, [], [choice])
   else if count == 0 || !tokenCanCrank s recipient token entryCounters then
     resolveTokenEntry s src creator recipient token count 0 entryCounters reward goAgainThreshold
+      (effectController := effectController)
   else
     let choices := (List.range (count + 1)).map fun cranked =>
-      Effect.prim (.finishTokenEntry creator token count cranked entryCounters reward goAgainThreshold)
+      if effectController.isSome then resume count cranked []
+      else Effect.prim (.finishTokenEntry creator token count cranked entryCounters reward goAgainThreshold)
     (s, [], [.chooseModal recipient src false [] choices])
 
 /-- Capture a permanent's copiable face without its counters, current life, or later modifications. -/
@@ -4589,7 +4604,7 @@ def clashResolution (s : GameState) (ctrl opposing : PlayerId) (src : ObjId) (aw
       let continuation := winner.toList.flatMap fun player =>
         let (resolver, effects) : PlayerId × List Effect := match award with
           | .noAward => (ctrl, [])
-          | .winnerToken token => (player, [.prim (.createToken .controller token 1)])
+          | .winnerToken token => (player, [.prim (.equipmentOperation (.createTokenFromEffect ctrl token 1))])
           | .loserDiscards => (player, [.prim (.discardChoice (.seated (otherHero player)) .any (.const 1))])
           | .destroyLosersAura =>
             (player, [.destroyPermanentChoice .controller { subtypes := [.aura] } false .nop .nop
@@ -4617,7 +4632,8 @@ def clashResolution (s : GameState) (ctrl opposing : PlayerId) (src : ObjId) (aw
               else [.prim (.addCounter .self_ .minusOnePower (.const 1))])
           | .repeatAfterBottom _ => (ctrl, [])
           | .winBoth earlier rewards =>
-            (player, if earlier == some player then rewards.map (fun token => .prim (.createToken .controller token 1))
+            (player, if earlier == some player then
+              rewards.map (fun token => .prim (.equipmentOperation (.createTokenFromEffect ctrl token 1)))
               else [])
         if effects.isEmpty then [] else [Frame.run resolver src false [] effects]
       let winningCard := winner.bind fun player =>
@@ -5061,12 +5077,14 @@ def wagerPrizeEffect (s : GameState) (source : ObjId) (ctrl winner other : Playe
     let proposals := original.map fun (card, count) => (card, tokenCreationProposalEntries s winner card count (some winner))
     if repeaters.isEmpty || (addition.isEmpty && proposals.all (fun (_, _, increases) => increases.isEmpty)) then
       let increase := (addition.map (·.2.2)).sum
-      .seqL (original.map fun (card, count) => .prim (.createToken (.seated winner) card (count + increase)))
+      .seqL (original.map fun (card, count) =>
+        .prim (.equipmentOperation (.createTokenFromEffect ctrl card (count + increase))))
     else
       let counts := proposals.map fun (card, count, _) => (card, count)
       let finish (settled : List (CardId × Nat)) :=
         Effect.seqL (settled.map fun (card, count) =>
-          let commit (cranked : Nat) := Effect.prim (.finishTokenEntry winner card count cranked (recipient := some winner))
+          let commit (cranked : Nat) := Effect.prim (.equipmentOperation
+            (.resumeTokenEntry winner card count cranked [] none none none [] (some ctrl)))
           if count == 0 || !tokenCanCrank s winner card then commit 0
           else Effect.chooseOneL ((List.range (count + 1)).map commit) (.seated winner))
       let additions : List (PlayerId × ContinuousPowerGainKey × CardId × Nat) :=
@@ -8901,8 +8919,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | modes => [.chooseModal ctrl src false env modes]
     ({ s with activeEffects := s.activeEffects ++ effects, nextTimestamp := s.nextTimestamp + effects.length },
       [], choices)
-  | .equipmentOperation (.resumeTokenEntry creator token count cranked counters reward goAgain copiedFrom declined) =>
-    resolveTokenEntry s src creator ctrl token count cranked counters reward goAgain copiedFrom declined
+  | .equipmentOperation (.createTokenFromEffect controller token count) =>
+    createTokenBatch s src ctrl ctrl token count (effectController := some controller)
+  | .equipmentOperation (.resumeTokenEntry creator token count cranked counters reward goAgain copiedFrom declined
+      effectController) =>
+    resolveTokenEntry s src creator ctrl token count cranked counters reward goAgain copiedFrom declined effectController
   | .equipmentOperation (.wardForDeclaredX amount) =>
     let effects := amount.toList.flatMap fun ward =>
       [Effect.grant .self_ (.grantKeyword (.ward ward)) .thisTurn, .prim .destroySelfAtEndPhase]
@@ -9582,8 +9603,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         let reward := match winners with
           | [(player, number)] =>
             [Frame.run ctrl src false env [
-              .prim (.loseLife (.seated player) (.const (Int.ofNat number))),
-              .prim (.searchDeck (.seated player) .any (some 1) .hand true none
+              .prim (.loseLife (.seated player) (.const (Int.ofNat number)))],
+             Frame.run player src false env [
+              .prim (.searchDeck .controller .any (some 1) .hand true none
                 (maxCost := some (.const (Int.ofNat number))))]]
           | _ => []
         (choices.map (fun (player, number) => Event.revealedNumber player number), reward)
@@ -12949,8 +12971,19 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
             moveObj_physIds hwf hmove, fields.1, fields.2⟩
   | equipmentOperation operation =>
     cases operation with
-    | resumeTokenEntry creator token count cranked counters reward goAgain copiedFrom declined =>
-      exact resolveTokenEntry_inv hwf hok src creator ctrl token count cranked counters reward goAgain copiedFrom declined
+    | createTokenFromEffect effectController token requested =>
+      let count := sourceTokenCreationCount s src ctrl ctrl token requested - actionCardTokenReduction s src
+      unfold execPrim createTokenBatch
+      dsimp only
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · split
+        · exact resolveTokenEntry_inv hwf hok src ctrl ctrl token count 0 [] none none
+            (effectController := some effectController)
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | resumeTokenEntry creator token count cranked counters reward goAgain copiedFrom declined effectController =>
+      exact resolveTokenEntry_inv hwf hok src creator ctrl token count cranked counters reward goAgain
+        copiedFrom declined effectController
     | resumeExposedFrostbite creator slots declined adjusted remaining =>
       exact resolveExposedFrostbite_inv creator src slots hwf hok declined adjusted remaining
     | returnAllyUntilEndAndDiscard selected =>
@@ -14952,8 +14985,19 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           exact ⟨fields.1, fields.2.1, fun hr => fields.2.2 ▸ hr⟩
   | equipmentOperation operation =>
     cases operation with
-    | resumeTokenEntry creator token count cranked counters reward goAgain copiedFrom declined =>
-      exact resolveTokenEntry_ttr s src creator ctrl token count cranked counters reward goAgain copiedFrom declined
+    | createTokenFromEffect effectController token requested =>
+      let count := sourceTokenCreationCount s src ctrl ctrl token requested - actionCardTokenReduction s src
+      unfold execPrim createTokenBatch
+      dsimp only
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · split
+        · exact resolveTokenEntry_ttr s src ctrl ctrl token count 0 [] none none
+            (effectController := some effectController)
+        · exact ⟨rfl, rfl, id⟩
+    | resumeTokenEntry creator token count cranked counters reward goAgain copiedFrom declined effectController =>
+      exact resolveTokenEntry_ttr s src creator ctrl token count cranked counters reward goAgain
+        copiedFrom declined effectController
     | resumeExposedFrostbite creator slots declined adjusted remaining =>
       have fields := resolveExposedFrostbite_ttr creator src s slots declined adjusted remaining
       exact ⟨fields.1, fields.2.1, fun result => fields.2.2 ▸ result⟩

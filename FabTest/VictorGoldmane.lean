@@ -81,9 +81,41 @@ private def opposedPrizeDoesNotDraw : Option Bool := do
   return controlledPermanentCount s opponent gold.id == 1 &&
     !s.ownEffectGoldThisTurn.contains opponent && s.pendingTriggers.isEmpty
 
+private def wagerGoldDraws (hit : Bool) : Option Bool := do
+  let wager := HVY.HVY_218_B
+  let act (kind : ActionKind) : Action := ⟨.player payer, kind⟩
+  let defense : CardDef := {
+    id := ⟨"Victor wager defense"⟩
+    front := { name := "Victor wager defense", types := [.action], defense := some 6 } }
+  let s ← board young
+  let s := { s with cards := ⟨wager :: defense :: s.cards.cards⟩ }
+  let s := s.setPool payer { resources := 3, actionPoints := 1 }
+  let winner := if hit then payer else opponent
+  let (s, _) ← placeCard s winner .deck mid
+  let (s, source) ← placeInHand s payer wager
+  let (s, block) ← placeInHand s opponent defense
+  let played ← runActions s (act (.playCard source) :: passBoth)
+  let offer ← resolveSingleTrigger played
+  let defending ← runActions offer (act (.pickMay true) :: passBoth)
+  let blocks := if hit then [] else [⟨.player opponent, .defendCard block⟩]
+  let damaged ← runActions defending (blocks ++ [⟨.player opponent, .defendDone⟩] ++ passBoth ++ passBoth)
+  let [award] := damaged.pendingTriggers | none
+  let stacked ← runActions damaged ([act (.pickTriggerStart payer), act (.pickTrigger award.id), act .pass])
+  let (awarded, events) ← (step 64 stacked ⟨.player opponent, .pass⟩).toOption
+  let [token] := awarded.zone (.player winner .permanent) | none
+  let object ← awarded.obj? token
+  let finished ← if hit then resolveSingleTrigger awarded else some awarded
+  return award.controller == payer && events.contains (.tokenCreated winner winner gold.id) &&
+    object.owner == winner && object.controller == winner &&
+    awarded.ownEffectGoldThisTurn.contains winner == hit &&
+    awarded.pendingTriggers.length == (if hit then 1 else 0) &&
+    (finished.zone (.player winner .hand)).length == (if hit then 1 else 0)
+
 #guard ownsGoldDraw adult == some true
 #guard ownsGoldDraw young == some true
 #guard [true, false].all fun tied => [true, false].all fun yes => replacesClash tied yes == some true
 #guard opposedPrizeDoesNotDraw == some true
+#guard wagerGoldDraws true == some true
+#guard wagerGoldDraws false == some true
 
 end FabTest.VictorGoldmane

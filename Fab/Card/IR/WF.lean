@@ -220,7 +220,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .equipmentOperation (.returnAllyUntilEndAndDiscard selected) => selected.isNone
   | .equipmentOperation .destroySourceIfAttackMissed => true
   | .equipmentOperation (.wardForDeclaredX amount) => hasX && amount.isNone
-  | .equipmentOperation (.resumeTokenEntry ..) | .equipmentOperation (.resumeExposedFrostbite ..) => false
+  | .equipmentOperation (.createTokenFromEffect ..) | .equipmentOperation (.resumeTokenEntry ..)
+  | .equipmentOperation (.resumeExposedFrostbite ..) => false
   | .equipmentOperation (.preparePermanentDamageAbility _ _ _ chosen) => chosen.isNone
   | .equipmentOperation (.takeEquippedEquipment player selected) => player.wfBool numSlots && selected.isNone
   | .equipmentOperation (.chooseRequiredDefender player selected) =>
