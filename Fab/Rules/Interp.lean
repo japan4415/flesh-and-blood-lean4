@@ -508,6 +508,10 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .always => true
   | .controllerLifeEq life => s.lifeOf ctrl == life
   | .attackMatchesAtStart filter => (s.objectFace? src).any (cardFaceMatches filter)
+  | .sourceHasKeyword _ => false
+  | .aurasLeftArenaThisTurn keyword minimum =>
+    decide (minimum ≤ (s.destroyedCardsThisTurn.countP fun (player, face) =>
+      player == ctrl && face.hasSubtype .aura && face.keywords.contains keyword))
   | .attackWagered =>
     ((s.combat.bind CombatChain.activeLink?).map (·.pendingWagers.length)).getD 0 > 0
   | .declaredDefenseAtMost target limit =>
@@ -1021,12 +1025,14 @@ def CreatedCardDestination.zone (destination : CreatedCardDestination) (owner : 
   match destination with
   | .hand => .player owner .hand
   | .banished _ _ => .player owner .banished
+  | .deckTop => .player owner .deck
 
 /-- Grant the created card its printed play permission and power modifiers (CR 8.5.40c). -/
 def finishCreatedCard (s : GameState) (owner : PlayerId) (source id : ObjId)
     (destination : CreatedCardDestination) : GameState :=
   match destination with
   | .hand => s
+  | .deckTop => s
   | .banished permission power =>
     let first := s.nextTimestamp
     let base (target : EffectTarget) (op : EffectOp) : ContinuousEffect :=

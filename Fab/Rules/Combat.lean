@@ -759,6 +759,8 @@ def linkConditionalPowerChanges (s : GameState) (link : ChainLink) (powerGrantsG
         | .static_ none .self_ (.addPowerIfOnlyAttackerEquippedMatching filter amount) =>
           if link.targetsHero && 0 < s.countMatchingEquippedCards link.attacker filter &&
               s.countMatchingEquippedCards link.defender filter == 0 then some (key, adjust amount) else none
+        | .static_ (some (.sourceHasKeyword keyword)) .self_ (.addPower (.const amount)) =>
+          if linkHasKeywordBeforePowerComparison s link keyword then some (key, adjust amount) else none
         | .static_ (some (.pitchedForCurrentPlay filter)) .self_ (.addPower (.const amount)) =>
           if link.pitchedForPlay.any (cardFaceMatches filter) then some (key, adjust amount) else none
         | .static_ (some (.defendedByMatching filter)) .self_ (.addPower (.const amount)) =>

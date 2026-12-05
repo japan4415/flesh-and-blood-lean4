@@ -978,6 +978,10 @@ inductive Condition where
   | targetAttackHasGoAgain (attack : ObjRef)
   /-- The declared attack currently has the specified keyword. -/
   | targetAttackHasKeyword (attack : ObjRef) (keyword : KeywordInst)
+  /-- The source card currently has the specified keyword, printed or granted. -/
+  | sourceHasKeyword (keyword : KeywordInst)
+  /-- At least this many matching auras left the arena this turn. -/
+  | aurasLeftArenaThisTurn (keyword : KeywordInst) (minimum : Nat)
   /-- The active attack has at least one wager established. -/
   | attackWagered
   /-- The declared attack is attacking a hero who is currently marked. -/
