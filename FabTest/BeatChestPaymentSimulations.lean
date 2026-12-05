@@ -95,4 +95,33 @@ private def bellow (card : CardDef) (prior : Bool) (amount : Nat) : Option Bool 
 #guard [(HVY.HVY_041_R,3), (HVY.HVY_042_Y,2), (HVY.HVY_043_B,1)].all fun (card, base) =>
   bellow card false base == some true && bellow card true (base + 2) == some true
 
+private def beatChestTrigger : CardDef :=
+  { id := ⟨"beat-chest-fixture-on-beat-chest"⟩
+    front := {
+      name := "Fixture beat-chest trigger", types := [.token], subtypes := [.item]
+      abilities := [.triggered .onBeatChest false none none {
+        body := .prim (.createToken .controller TCC.TCC_105.id 1) }] } }
+
+private def resolveAllFuel (state : GameState) : Nat → Option GameState
+  | 0 => none
+  | fuel + 1 =>
+    match state.pendingTriggers with
+    | [] => some state
+    | trigger :: _ =>
+      match runActions state ([⟨.player payer, .pickTriggerStart payer⟩,
+        ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth) with
+      | none => none
+      | some next => resolveAllFuel next fuel
+
+private def triggersOnBeatChest (pay : Bool) : Option Bool := do
+  let card := HVY.HVY_026_R
+  let (ready, source) ← placeInHand (board [card, beatChestTrigger]) payer card
+  let (ready, _) ← placeCard ready payer .permanent beatChestTrigger
+  let (ready, discard) ← placeInHand ready payer hefty
+  let paid ← runActions ready ([play source, choose pay] ++ if pay then [spendHand discard] else [])
+  let resolved ← resolveAllFuel paid 8
+  return controlledPermanentCount resolved payer TCC.TCC_105.id == (if pay then 1 else 0)
+
+#guard triggersOnBeatChest true == some true && triggersOnBeatChest false == some true
+
 end FabTest.BeatChestPaymentSimulations

@@ -1108,7 +1108,7 @@ private theorem finishRepeatedChargePayment_preserves {s : GameState} (hwf : s.W
       exact hPaid.trans (hRecorded.trans (hQueued.trans
         (finishPaidPlay_preserves_board hQueued.wf hQueued.ownerOk p layer fromArsenal mode rest)))
 
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 4000000 in
 private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
     {layerId id : ObjId} {fromArsenal : Bool} {modeIdx : Option Nat}
     {cost : HandCardCost} {rest : List Frame} {es : List Event}
@@ -1168,11 +1168,13 @@ private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
     let recorded := recordBeatChestPayment s discarded.1 p layerId discarded.2
     have recordedOk : StepPreserves discarded.1 recorded :=
       sameBoard_preserves moved.wf moved.ownerOk moved.rollbackOk rfl rfl rfl rfl rfl
+    let events := if beatChestCompleted s p layerId discarded.2
+      then discarded.2 ++ [Event.beatChest p] else discarded.2
     have queued := queueRuleEventTriggers_preserves recordedOk.wf recordedOk.ownerOk recordedOk.rollbackOk
-      discarded.2 (before := some s)
+      events (before := some s)
     exact moved.trans (recordedOk.trans (queued.trans
       (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId fromArsenal modeIdx rest (s.objectFaceWithLivePower? id)
-        (discardEvents := discarded.2))))
+        (discardEvents := events))))
   | banish _ =>
     unfold paySelectedHandCardCost at h
     dsimp only at h

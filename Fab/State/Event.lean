@@ -49,6 +49,8 @@ inductive Event where
   | opted (player : PlayerId) (top bottom : Nat)
   /-- A player paid a boost cost, regardless of the class of the banished card (CR 8.3.9). -/
   | boosted (player : PlayerId)
+  /-- A player paid a Beat Chest cost by discarding a card with enough power (CR 8.3.33). -/
+  | beatChest (player : PlayerId)
   /-- Final result of a roll, after rerolls and ignores (CR 8.5.18, 8.5.33). -/
   | dieRolled (player : PlayerId) (result : Nat)
   /-- The crowd gave this hero the indicated response (CR 8.5.57). -/
