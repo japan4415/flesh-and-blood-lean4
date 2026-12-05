@@ -219,6 +219,8 @@ inductive Trigger where
   | onWagerWin
   /-- The controller paid a Beat Chest cost (CR 8.3.33). -/
   | onBeatChest
+  /-- The controller gained control of an opponent's Gold token. -/
+  | onStealGold
   /-- A controlled attack declares a wager. -/
   | onControlledAttackWagers
   /-- When this attack deals at least 4 damage to a hero (CR 8.4.2). -/
@@ -1827,6 +1829,8 @@ deriving DecidableEq, Repr
 inductive CounterRemovalReward where
   /-- Give the controller this many resources. -/
   | resources (amount : Nat)
+  /-- Destroy the source, then draw this many cards. -/
+  | destroySourceThenDraw (count : Nat)
   /-- Increase the source's defense for the active chain link while it is defending. -/
   | defenseThisLink (amount : Nat)
 deriving DecidableEq, Repr
@@ -1953,6 +1957,8 @@ inductive HeroGroupEffect where
   | redirectNextDamageToSource (target : PlayerRef) (prevent : Nat)
   /-- Each eligible hero draws one card. -/
   | draw (includeController : Bool)
+  /-- Each eligible hero draws up to their hero's Intellect (CR 4.4.3f). -/
+  | refillHand (includeController : Bool)
   /-- Each eligible hero gains one life. -/
   | gainLife (includeController : Bool)
   /-- Each hero chooses their permitted action category for their next turn. -/
@@ -1977,6 +1983,8 @@ inductive HeroGroupEffect where
   | scheduleExtraTurn
   /-- Snapshot life totals and have each strictly higher-life hero discard once. -/
   | discardAtHigherLife
+  /-- Each living hero with more life than the controller loses this much life. -/
+  | loseLifeAtHigherLife (amount : Nat)
   /-- Have a chosen opponent draw, then reduce their attacks against the controller. -/
   | chooseOpponentDrawAndPower (power : Int)
   /-- Have heroes exchange cards from hand or arsenal with the top of their own deck. -/

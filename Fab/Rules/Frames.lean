@@ -5356,6 +5356,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | .attackWonFirstWager player _ => installedCardTriggers s player (· == .onControlledAttackFirstWagerWin)
     | .wagerWon winner _ => installedCardTriggers s winner (· == .onWagerWin)
     | .beatChest player => installedCardTriggers s player (· == .onBeatChest)
+    | .stoleGold player => installedCardTriggers s player (· == .onStealGold)
     | .wagered player attack =>
       let controller := ((s.combat.bind CombatChain.activeLink?).bind fun link =>
         (link.attackSource.or link.attack).bind s.characteristics).map (·.controller) |>.getD player
