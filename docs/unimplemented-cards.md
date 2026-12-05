@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **125 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **122 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -33,8 +33,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `AJV_005` | AJV005 | Tectonic Crust | `todo` |
 | `AJV_006` | AJV006 | Gauntlets of the Boreal Domain | `todo` |
 | `AJV_007` | AJV007 | Root-Bound Trunks | `todo` |
-| `AKO_004` | AKO004 | Savage Sash | `todo` |
-| `AKO_005` | AKO005 | Hide Tanner | `todo` |
 | `AMX_003` | AMX003 | Breaker Helm Protos | `todo` |
 | `AMX_004` | AMX004 | Puffer Jacket | `todo` |
 | `AMX_005` | AMX005 | Fist Pump | `todo` |
@@ -77,7 +75,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `AJV_018_B` | AJV018 | Crumble to Eternity | `todo` |
 | `AJV_020_B` | AJV020 | Frozen to Death | `todo` |
 | `AKO_013_R` | AKO013 | Strength Rules All | `todo` |
-| `AKO_024_B` | AKO024 | Run Roughshod | `todo` |
 | `AMX_018_R` | AMX018 | Twintek Charging Station | `todo` |
 | `AMX_022_Y` | AMX022 | Construct Bank Breaker | `todo` |
 | `AMX_026_B` | AMX026 | Clamp Press | `todo` |
