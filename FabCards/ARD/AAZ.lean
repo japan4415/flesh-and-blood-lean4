@@ -41,8 +41,17 @@ def AAZ_024_Y : CardDef :=
         .grant (.nextAttack { subtypes := [.arrow] }) (.addPower (.const 3)) .thisTurn,
         .prim (.arsenalEffect .turnFaceUp) ] }) with status := .full }
 
+/-- Flight Path grants Go Again to an aim-bearing arrow attack. -/
+def AAZ_007 : CardDef :=
+  { WTR.draftCard AAZ_007_meta [
+      .activated .attackReaction false {} [{ cost := .destroySelf }] none false {
+        targets := [{ kind := .attackOnChainOrQueue, filter := { subtypes := [.arrow] } }]
+        body := .ifThen (.targetCounterGe (.slot 0) .aim 1)
+          (.grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink) .nop } ]
+    with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [AAZ_004, AAZ_005, AAZ_024_Y]
+def overrides : List CardDef := [AAZ_004, AAZ_005, AAZ_007, AAZ_024_Y]
 
 /-- Logical cards first printed in Armory Deck - Azalea. -/
 def aazCards : List CardDef :=
