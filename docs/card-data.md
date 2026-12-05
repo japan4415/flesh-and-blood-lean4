@@ -177,6 +177,31 @@ def WTR_217_B : CardDef := { WTR_217_B.meta with front := { WTR_217_B.meta.front
 
 ---
 
+### Armory Deck 16 製品・Smash Palace - Chorus of Steel・プロモ
+
+ブースター以外を初出とする論理カードを、製品ごとの収録番号から取り込む。
+
+- **Armory Deck 16 製品**（`AKO`〜`AOL`、2024-05-03〜2026-08-07）: `FabCards/ARD.lean` と
+  `FabCards/ARD/Meta.lean`。各製品の未再録カードは 97 種。`AMX022` は
+  Construct Bank Breaker と Bank Breaker の両面を 1 つの `CardDef.back` として持つ。
+- **Smash Palace - Chorus of Steel**（`SPW`）: `FabCards/SPW.lean` と `FabCards/SPW/Meta.lean` の 4 種。
+- **構築フォーマット対応プロモ**（`FAB` / `HER` / `LGS` 初出）: `FabCards/PRM.lean` の 25 種。
+  ジャッジ・社交用プロモも同じモジュールで扱う。
+- 累積カタログは `FabCards/ThroughArmory.lean` の `throughArmoryDB` が
+  `throughMpaDB` に追加する。識別子の接頭辞は製品コード（`AKO`〜`AOL`、`SPW`、
+  `FAB`、`HER`、`JDG`、`LGS`）で検査する。
+
+収録データは `the-fab-cube/flesh-and-blood-cards` のチェックアウトから再生成する。
+
+```bash
+uv run --no-project scripts/normalize_armory.py <the-fab-cube-checkout>
+```
+
+`data/normalized/ard_cards.json` などの `printing_ids` は製品内の収録番号を保持し、
+`reprint_of` は既存の論理カード識別子を参照する。未実装カードの一覧は
+[coverage.md](coverage.md) と [unimplemented-cards.md](unimplemented-cards.md) に反映される。
+[issue #1159](https://github.com/japan4415/flesh-and-blood-lean4/issues/1159)
+
 ## 7. モデルにとって難しいカード（先に設計で考慮しておくもの）
 
 M3b の先行検証と M5〜M8 の設計で必ず検証対象に含める代表的な難関カード群：

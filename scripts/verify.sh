@@ -72,6 +72,12 @@ uv run --no-project scripts/gen_lean.py --check --in data/normalized/iar_cards.j
 
 uv run --no-project scripts/gen_lean.py --check --in data/normalized/mpa_cards.json --out FabCards/MPA/Meta.lean
 
+uv run --no-project scripts/gen_lean.py --check --in data/normalized/ard_cards.json --out FabCards/ARD/Meta.lean
+
+uv run --no-project scripts/gen_lean.py --check --in data/normalized/spw_cards.json --out FabCards/SPW/Meta.lean
+
+uv run --no-project scripts/gen_lean.py --check --in data/normalized/prm_cards.json --out FabCards/PRM/Meta.lean
+
 uv run --no-project scripts/coverage.py --check
 
 step "5/5 rule citations"

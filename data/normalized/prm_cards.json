@@ -1,0 +1,990 @@
+{
+  "source_repo": "the-fab-cube/flesh-and-blood-cards",
+  "source_commit": "cd479c9876a97bed142e4963ce7f84e747f3c976",
+  "set_code": "PRM",
+  "card_count": 25,
+  "printing_count": 33,
+  "cards": [
+    {
+      "card_id": "FAB_094",
+      "unique_id": "mgrmPqRmdHfMbptFfDcbC",
+      "primary_print_id": "FAB094",
+      "name": "Hummingbird, Call of Adventure",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "lute",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "FAB"
+      ],
+      "all_print_sets": [
+        "FAB"
+      ],
+      "type_text": "Bard Weapon - Lute (2H)",
+      "text_hash": "5ec618435145",
+      "printing_ids": [
+        "FAB094"
+      ]
+    },
+    {
+      "card_id": "FAB_165",
+      "unique_id": "HRTwtGRhPJkpHT8fN9DGp",
+      "primary_print_id": "FAB165",
+      "name": "Diamond",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "FAB"
+      ],
+      "all_print_sets": [
+        "FAB"
+      ],
+      "type_text": "Generic Token - Item",
+      "text_hash": "44f53413b903",
+      "printing_ids": [
+        "FAB165"
+      ]
+    },
+    {
+      "card_id": "HER_100",
+      "unique_id": "czfMfgfthg6qKLtKBMQjD",
+      "primary_print_id": "HER100",
+      "name": "Squizzy & Floof",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "merchant"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "HER"
+      ],
+      "all_print_sets": [
+        "HER"
+      ],
+      "type_text": "Merchant Hero - Young",
+      "text_hash": "753ce78f4cb2",
+      "printing_ids": [
+        "HER100",
+        "HER101"
+      ]
+    },
+    {
+      "card_id": "HER_117",
+      "unique_id": "hJdWJJWrBzNBBFz9BCJDw",
+      "primary_print_id": "HER117",
+      "name": "Blaze, Firemind",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 17,
+      "keywords": [],
+      "sets": [
+        "HER"
+      ],
+      "all_print_sets": [
+        "HER",
+        "SBZ"
+      ],
+      "type_text": "Wizard Hero - Young",
+      "text_hash": "b7feb419f4af",
+      "printing_ids": [
+        "HER117",
+        "HER118"
+      ]
+    },
+    {
+      "card_id": "JDG_000",
+      "unique_id": "QGjhRDwJdHr68gtkNqCWm",
+      "primary_print_id": "JDG000",
+      "name": "Intellect Penalty",
+      "supertypes": [],
+      "types": [
+        "macro"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "JDG"
+      ],
+      "all_print_sets": [
+        "JDG"
+      ],
+      "type_text": "Macro",
+      "text_hash": "a8e5ebf151e5",
+      "printing_ids": [
+        "JDG000"
+      ]
+    },
+    {
+      "card_id": "JDG_001",
+      "unique_id": "FtGCjcNCNGg9MkDMwtKCN",
+      "primary_print_id": "JDG001",
+      "name": "Taipanis, Dracai of Judgement",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "draconic"
+        },
+        {
+          "kind": "class_",
+          "val": "adjudicator"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "JDG"
+      ],
+      "all_print_sets": [
+        "JDG"
+      ],
+      "type_text": "Draconic Adjudicator Hero",
+      "text_hash": "9e9e8be1c205",
+      "printing_ids": [
+        "JDG001",
+        "JDG002"
+      ]
+    },
+    {
+      "card_id": "JDG_003",
+      "unique_id": "nPNcp7BDrghp6dLPfHnNp",
+      "primary_print_id": "JDG003",
+      "name": "Proclamation of Requisition",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "adjudicator"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "offHand"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "JDG"
+      ],
+      "all_print_sets": [
+        "JDG"
+      ],
+      "type_text": "Adjudicator Equipment - Off-Hand",
+      "text_hash": "af9b7ae7231f",
+      "printing_ids": [
+        "JDG003",
+        "JDG004"
+      ]
+    },
+    {
+      "card_id": "JDG_005",
+      "unique_id": "tpgGtDJmWntFC6QcdhhgW",
+      "primary_print_id": "JDG005",
+      "name": "Gavel of Natural Order",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "adjudicator"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "hammer",
+        "oneHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 2,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "pairs"
+        }
+      ],
+      "sets": [
+        "JDG"
+      ],
+      "all_print_sets": [
+        "JDG"
+      ],
+      "type_text": "Adjudicator Weapon - Hammer (1H)",
+      "text_hash": "1baddc038c16",
+      "printing_ids": [
+        "JDG005"
+      ]
+    },
+    {
+      "card_id": "JDG_006",
+      "unique_id": "DbqmMdc6Mw9jGpPQBcwRd",
+      "primary_print_id": "JDG006",
+      "name": "Theryon, Magister of Justice",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "light"
+        },
+        {
+          "kind": "class_",
+          "val": "adjudicator"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "JDG"
+      ],
+      "all_print_sets": [
+        "JDG"
+      ],
+      "type_text": "Light Adjudicator Hero",
+      "text_hash": "12d99c1d1fb3",
+      "printing_ids": [
+        "JDG006",
+        "JDG008"
+      ]
+    },
+    {
+      "card_id": "JDG_009",
+      "unique_id": "wQcpct8M6ddWK6BkKMMgC",
+      "primary_print_id": "JDG009",
+      "name": "Proclamation of Abundance",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "adjudicator"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "offHand"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "JDG"
+      ],
+      "all_print_sets": [
+        "JDG"
+      ],
+      "type_text": "Adjudicator Equipment - Off-Hand",
+      "text_hash": "1ce3ac07ebef",
+      "printing_ids": [
+        "JDG009",
+        "JDG010"
+      ]
+    },
+    {
+      "card_id": "JDG_019",
+      "unique_id": "7tzgdpf9qnJbqRp6PTNj7",
+      "primary_print_id": "JDG019",
+      "name": "Proclamation of Production",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "adjudicator"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "offHand"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "JDG"
+      ],
+      "all_print_sets": [
+        "JDG"
+      ],
+      "type_text": "Adjudicator Equipment - Off-Hand",
+      "text_hash": "e215bb2e9dbc",
+      "printing_ids": [
+        "JDG019"
+      ]
+    },
+    {
+      "card_id": "JDG_024",
+      "unique_id": "Dh8tPtFJwkqg8jbGTjNWQ",
+      "primary_print_id": "JDG024",
+      "name": "Brutus, Summa Rudis",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "adjudicator"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "JDG"
+      ],
+      "all_print_sets": [
+        "JDG"
+      ],
+      "type_text": "Adjudicator Hero",
+      "text_hash": "b9b9606f3ce3",
+      "printing_ids": [
+        "JDG024"
+      ]
+    },
+    {
+      "card_id": "JDG_025",
+      "unique_id": "LwtRft6CKgLFgbDKrwTJn",
+      "primary_print_id": "JDG025",
+      "name": "Proclamation of Combat",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "adjudicator"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "offHand"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "JDG"
+      ],
+      "all_print_sets": [
+        "JDG"
+      ],
+      "type_text": "Adjudicator Equipment - Off-Hand",
+      "text_hash": "06a610276dda",
+      "printing_ids": [
+        "JDG025"
+      ]
+    },
+    {
+      "card_id": "JDG_030",
+      "unique_id": "DFPwWqL9PCzLTKJjDzJzJ",
+      "primary_print_id": "JDG030",
+      "name": "Brush of Heavenly Rites",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "adjudicator"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "brush",
+        "oneHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "JDG"
+      ],
+      "all_print_sets": [
+        "JDG"
+      ],
+      "type_text": "Adjudicator Weapon - Brush (1H)",
+      "text_hash": "b21c1d106d9c",
+      "printing_ids": [
+        "JDG030"
+      ]
+    },
+    {
+      "card_id": "JDG_038",
+      "unique_id": "W8qgQqqTzWMFFcCCzTLGg",
+      "primary_print_id": "JDG038",
+      "name": "Magrar",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "merchant"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "offHand"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "specialization",
+          "arg": "Genis"
+        }
+      ],
+      "sets": [
+        "JDG"
+      ],
+      "all_print_sets": [
+        "JDG"
+      ],
+      "type_text": "Merchant Equipment - Off-Hand",
+      "text_hash": "931f5a680f01",
+      "printing_ids": [
+        "JDG038"
+      ]
+    },
+    {
+      "card_id": "JDG_060",
+      "unique_id": "KLrGzkPn8QfB6cqNqcN8m",
+      "primary_print_id": "JDG060",
+      "name": "Popped Collar Polo",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "JDG"
+      ],
+      "all_print_sets": [
+        "JDG",
+        "LSS"
+      ],
+      "type_text": "Generic Equipment - Chest",
+      "text_hash": "f137fa1ce8c6",
+      "printing_ids": [
+        "JDG060",
+        "JDG061"
+      ]
+    },
+    {
+      "card_id": "JDG_062",
+      "unique_id": "MkgbKjT77G7hCnBdpdqKH",
+      "primary_print_id": "JDG062",
+      "name": "The Librarian, Magister of History",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "light"
+        },
+        {
+          "kind": "class_",
+          "val": "adjudicator"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "JDG"
+      ],
+      "all_print_sets": [
+        "JDG"
+      ],
+      "type_text": "Light Adjudicator Hero",
+      "text_hash": "218d2d2fb6c0",
+      "printing_ids": [
+        "JDG062"
+      ]
+    },
+    {
+      "card_id": "LGS_099_Y",
+      "unique_id": "WDJgQgDCwjbKRTJ8BTz8C",
+      "primary_print_id": "LGS099",
+      "name": "Shitty Xmas Present",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "LGS"
+      ],
+      "all_print_sets": [
+        "LGS"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "2edd62bcc789",
+      "printing_ids": [
+        "LGS099"
+      ]
+    },
+    {
+      "card_id": "LGS_176_R",
+      "unique_id": "MqhJWhp7gnBLjtMwzwmm8",
+      "primary_print_id": "LGS176",
+      "name": "Jack-o'-lantern",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "shadow"
+        },
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "LGS"
+      ],
+      "all_print_sets": [
+        "LGS"
+      ],
+      "type_text": "Shadow Runeblade Action",
+      "text_hash": "46a8546e8435",
+      "printing_ids": [
+        "LGS176"
+      ]
+    },
+    {
+      "card_id": "LGS_177_Y",
+      "unique_id": "KmMWLT6fF88QdfKTJ9GFf",
+      "primary_print_id": "LGS177",
+      "name": "Jack-o'-lantern",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "shadow"
+        },
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "LGS"
+      ],
+      "all_print_sets": [
+        "LGS"
+      ],
+      "type_text": "Shadow Runeblade Action",
+      "text_hash": "09b53b37e0a6",
+      "printing_ids": [
+        "LGS177"
+      ]
+    },
+    {
+      "card_id": "LGS_178_B",
+      "unique_id": "b9tmpTgLPfDhD6qDJ7FwD",
+      "primary_print_id": "LGS178",
+      "name": "Jack-o'-lantern",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "shadow"
+        },
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "LGS"
+      ],
+      "all_print_sets": [
+        "LGS"
+      ],
+      "type_text": "Shadow Runeblade Action",
+      "text_hash": "0aa7182d20dc",
+      "printing_ids": [
+        "LGS178"
+      ]
+    },
+    {
+      "card_id": "LGS_355_B",
+      "unique_id": "bQ8GJhJQwBd9JRFkcJQqG",
+      "primary_print_id": "LGS355",
+      "name": "Spirit of Christmas",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "LGS"
+      ],
+      "all_print_sets": [
+        "LGS"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "9747e23a0db8",
+      "printing_ids": [
+        "LGS355"
+      ]
+    },
+    {
+      "card_id": "LGS_360_Y",
+      "unique_id": "FzFpckchjNncjDCnzQ7Tp",
+      "primary_print_id": "LGS360",
+      "name": "Cracker Bauble",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "resource"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "LGS"
+      ],
+      "all_print_sets": [
+        "LGS"
+      ],
+      "type_text": "Generic Resource",
+      "text_hash": "1f1e65da3a00",
+      "printing_ids": [
+        "LGS360"
+      ]
+    },
+    {
+      "card_id": "LGS_361_B",
+      "unique_id": "KRf9kpGR6rQKwWCdwJL8b",
+      "primary_print_id": "LGS361",
+      "name": "Gesture of Goodwill",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": null,
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "protect"
+        }
+      ],
+      "sets": [
+        "LGS"
+      ],
+      "all_print_sets": [
+        "LGS"
+      ],
+      "type_text": "Generic Block",
+      "text_hash": "af59a0567995",
+      "printing_ids": [
+        "LGS361"
+      ]
+    },
+    {
+      "card_id": "LGS_387_R",
+      "unique_id": "t79k8WMTmQBDnk6DcqzP8",
+      "primary_print_id": "LGS387",
+      "name": "Batter to a Pulp",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 6
+      },
+      "power": 10,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "LGS"
+      ],
+      "all_print_sets": [
+        "LGS"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "1f2ac68c2b74",
+      "printing_ids": [
+        "LGS387",
+        "LGS388"
+      ]
+    }
+  ]
+}

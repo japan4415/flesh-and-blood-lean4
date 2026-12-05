@@ -125,10 +125,12 @@ SUBTYPE_MAP = {
     "2H": "twoHanded",
     "Wrench": "wrench",
     "Young": "young",
+    "Brush": "brush",
     "Cannon": "cannon",
     "Cog": "cog",
     "High Seas": "highSeas",
     "Log": "log",
+    "Lute": "lute",
     "Omens of the Third Age": "omensOfTheThirdAge",
     "Zombie": "zombie",
 }
@@ -186,6 +188,8 @@ ADDITIONAL_KEYWORDS = {
     "Decay": "decay",
     "Incarnate": "incarnate",
     "Unique": "unique",
+    "Heavy": "heavy",
+    "Pairs": "pairs",
 }
 
 

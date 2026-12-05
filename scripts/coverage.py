@@ -161,7 +161,8 @@ def main() -> int:
     sources = [
         (pathlib.Path(f"data/normalized/{code.lower()}_cards.json"), pathlib.Path(f"FabCards/{code}.lean"))
         for code in ("WTR", "ARC", "CRU", "MON", "ELE", "EVR", "RVD", "UPR", "DYN", "OUT", "DTD", "TCC", "EVO", "HVY", "MST", "FST", "ROS", "HNT",
-                     "SEA", "MPG", "SUP", "PEN", "OMN", "MPW", "IAR", "MPA")
+                     "SEA", "MPG", "SUP", "PEN", "OMN", "MPW", "IAR", "MPA",
+                     "ARD", "SPW", "PRM")
     ]
     single_set = args.data is not None or args.lean is not None
     if single_set:
