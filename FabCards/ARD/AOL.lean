@@ -53,8 +53,27 @@ def AOL_006 : CardDef :=
           (.prim (.removeCounter .self_ .minusOneDefense (.const 1))) } ]
     with status := .full }
 
+/-- Heads Up strengthens the next sword attack and makes it dominate once wagered. -/
+def AOL_014_R : CardDef :=
+  let scope : ModScope := .nextAttack { subtypes := [.sword] }
+  let dominate : Effect :=
+    .ifThen .attackWagered (.grant .self_ (.grantKeyword .dominate) .thisChainLink) .nop
+  { WTR.draftCard AOL_014_R_meta [] (some {
+      body := .seqL [
+        .grant scope (.addPower (.const 3)) .thisTurn,
+        .grant scope (.grantTrigger .onAttack none dominate) .thisTurn ] }) with status := .full }
+
+/-- Odds on Favorite sets up a wager whose winner searches a card onto their deck top. -/
+def AOL_026_B : CardDef :=
+  let scope : ModScope := .nextAttack { subtypes := [.sword] }
+  let prize : WagerPrize := .searchDeckToTop
+  { WTR.draftCard AOL_026_B_meta [] (some {
+      body := .grant scope (.grantTrigger .onAttack none
+        (.prim (.wager .currentAttack prize))) .thisTurn }) with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [AOL_004, AOL_005, AOL_006, AOL_010_R, AOL_023_B]
+def overrides : List CardDef :=
+  [AOL_004, AOL_005, AOL_006, AOL_010_R, AOL_014_R, AOL_023_B, AOL_026_B]
 
 /-- Logical cards first printed in Armory Deck - Olympia. -/
 def aolCards : List CardDef :=
