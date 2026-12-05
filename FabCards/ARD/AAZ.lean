@@ -1,6 +1,7 @@
 module
 
 public import FabCards.ARD.Meta
+public import FabCards.WTR
 
 /-!
 # Armory Deck - Azalea (`AAZ`)
@@ -14,8 +15,34 @@ namespace FabCards.ARD.AAZ
 
 open Fab FabCards.ARD.Meta
 
+/-- Target Totalizer rewards each aimed arrow hit for the rest of the turn. -/
+def AAZ_004 : CardDef :=
+  let aimed := Condition.not_ (.sourceCounterLt .aim 1)
+  { WTR.draftCard AAZ_004_meta [
+      .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none true {
+        body := .grant (.allAttacks { subtypes := [.arrow] })
+          (.grantTrigger .onHitHero (some aimed) (.prim (.draw .controller (.const 1)))) .thisTurn } ]
+    with status := .full }
+
+/-- Hidden Agenda pays with a face-down arrow and destroys itself at the end phase. -/
+def AAZ_005 : CardDef :=
+  { WTR.draftCard AAZ_005_meta [
+      .activated .instant false {} [{ cost := .turnMatchingArsenalFaceUp { subtypes := [.arrow] } }]
+        none false {
+        body := .seqL [
+          .prim (.gainResource .controller (.const 1)),
+          .prim .destroySelfAtEndPhase ] } ]
+    with status := .full }
+
+/-- Line It Up strengthens the next arrow and can mark a face-down arrow. -/
+def AAZ_024_Y : CardDef :=
+  { WTR.draftCard AAZ_024_Y_meta [] (some {
+      body := .seqL [
+        .grant (.nextAttack { subtypes := [.arrow] }) (.addPower (.const 3)) .thisTurn,
+        .prim (.arsenalEffect .turnFaceUp) ] }) with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := []
+def overrides : List CardDef := [AAZ_004, AAZ_005, AAZ_024_Y]
 
 /-- Logical cards first printed in Armory Deck - Azalea. -/
 def aazCards : List CardDef :=
