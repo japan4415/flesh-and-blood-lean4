@@ -33,6 +33,13 @@ def JDG_060 : CardDef :=
         body := .prim (.gainResource .controller (.const 1)) } ]
     with status := .full }
 
+/-- Proclamation of Combat restricts all heroes to attack and weapon actions. -/
+def JDG_025 : CardDef :=
+  { WTR.draftCard JDG_025_meta [
+      .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none false {
+        body := .grant .allHeroes (.allowActionCategory .attackAndWeaponOnly) .untilStartOfNextTurn } ]
+    with status := .full }
+
 /-- Proclamation of Abundance refills each hero's hand up to their Intellect. -/
 def JDG_009 : CardDef :=
   { WTR.draftCard JDG_009_meta [
@@ -49,7 +56,7 @@ def JDG_030 : CardDef :=
     with status := .full }
 
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [JDG_009, JDG_030, JDG_038, JDG_060]
+def overrides : List CardDef := [JDG_009, JDG_025, JDG_030, JDG_038, JDG_060]
 
 /-- Logical cards first printed in JDG judge promos. -/
 def jdgCards : List CardDef :=
