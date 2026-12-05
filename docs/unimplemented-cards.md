@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **117 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **111 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -24,10 +24,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `AHA_003` | AHA003 | Anticipating Gaze | `todo` |
 | `AHA_005` | AHA005 | Reverent Rerebrace | `todo` |
 | `AHA_006` | AHA006 | Silverstride Dodgers | `todo` |
-| `AIO_003` | AIO003 | Heavy Industry Surveillance | `todo` |
-| `AIO_004` | AIO004 | Heavy Industry Power Plant | `todo` |
-| `AIO_005` | AIO005 | Heavy Industry Ram Stop | `todo` |
-| `AIO_006` | AIO006 | Heavy Industry Gear Shift | `todo` |
 | `AJV_002` | AJV002 | Summit, the Unforgiving | `todo` |
 | `AJV_004` | AJV004 | Ollin Ice Cap | `todo` |
 | `AJV_005` | AJV005 | Tectonic Crust | `todo` |
@@ -64,8 +60,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `AHA_011_R` | AHA011 | Brimming Blade | `todo` |
 | `AHA_016_Y` | AHA016 | Flurry Foot Dance | `todo` |
 | `AHA_023_B` | AHA023 | Indefensibly Honed | `todo` |
-| `AIO_009_R` | AIO009 | Fast and Furious | `todo` |
-| `AIO_026_B` | AIO026 | Cerebellum Processor | `todo` |
 | `AJV_013_R` | AJV013 | Unforgetting Unforgiving | `todo` |
 | `AJV_017_B` | AJV017 | Channel Mount Isen | `todo` |
 | `AJV_018_B` | AJV018 | Crumble to Eternity | `todo` |
