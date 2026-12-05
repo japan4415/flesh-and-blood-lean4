@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 const rooms = new Map();
 const leaseMs = 120_000;
-const capacity = { draft: 8, "silver-age": 2 };
+const capacity = { draft: 8, "silver-age": 2, "classic-constructed": 2 };
 
 function reply(response, status, body) {
   response.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));

@@ -2,13 +2,15 @@ import { createDuelBoard, decodeDuel } from "./duel.js";
 import { createFabraryImporter, fabraryDeckId } from "./fabrary.mjs";
 import { loadWasm } from "./wasm.js";
 
-export function createSilverAgePlay({ session, connected, lock, send }) {
-  const lobby = document.querySelector("#silver-lobby");
-  const input = document.querySelector("#silver-deck");
-  const register = document.querySelector("#silver-register");
-  const start = document.querySelector("#silver-start");
-  const feedback = document.querySelector("#silver-feedback");
-  const ready = document.querySelector("#silver-ready");
+export function createConstructedPlay({
+  session, connected, lock, send, roomPath, format, minDeck, maxPool, exactDeck,
+}) {
+  const lobby = document.querySelector("#constructed-lobby");
+  const input = document.querySelector("#constructed-deck");
+  const register = document.querySelector("#constructed-register");
+  const start = document.querySelector("#constructed-start");
+  const feedback = document.querySelector("#constructed-feedback");
+  const ready = document.querySelector("#constructed-ready");
   let catalog;
   let wasm;
   let ownDeck;
@@ -27,11 +29,11 @@ export function createSilverAgePlay({ session, connected, lock, send }) {
   const host = () => session()?.seat === 1;
   const peer = () => connected()[0];
   const call = (name, result, types = [], args = []) =>
-    wasm.ccall(`fab_web_silver_${name}`, result, types, args);
+    wasm.ccall(`fab_web_constructed_${name}`, result, types, args);
 
   const board = createDuelBoard(({ index }) => {
     if (!view || !peer() || waiting) return;
-    const message = { kind: "silver-move", revision: view.revision, index };
+    const message = { kind: "constructed-move", revision: view.revision, index };
     if (host()) {
       if (!move(0, message)) board.reject();
     } else {
@@ -39,11 +41,11 @@ export function createSilverAgePlay({ session, connected, lock, send }) {
       if (!waiting) board.reject();
       refresh();
     }
-  }, { standalone: true });
+  }, { standalone: true, minDeck, exactDeck });
 
   let loadingCatalog;
   function getCatalog() {
-    loadingCatalog ??= fetch("/silver-age/cards.json").then(async (response) => {
+    loadingCatalog ??= fetch(`${roomPath}/cards.json`).then(async (response) => {
       if (!response.ok) throw new Error("カードカタログの読み込みに失敗しました。");
       catalog = (await response.json()).cards;
       board.setCatalog(catalog);
@@ -75,7 +77,7 @@ export function createSilverAgePlay({ session, connected, lock, send }) {
       if (other) {
         if (host()) sync(other);
         else {
-          send(other, { kind: "silver-sync" });
+          send(other, { kind: "constructed-sync" });
           void getCatalog().catch(() => {});
         }
       }
@@ -96,7 +98,7 @@ export function createSilverAgePlay({ session, connected, lock, send }) {
 
   function packet(seat) {
     const state = call("view", "string", ["number"], [seat - 1]);
-    return { kind: "silver-view", revision, seat, side: String(seat - 1), opponent: 3 - seat,
+    return { kind: "constructed-view", revision, seat, side: String(seat - 1), opponent: 3 - seat,
       round: 1, rounds: 1, heroes: [], board: state };
   }
 
@@ -108,7 +110,7 @@ export function createSilverAgePlay({ session, connected, lock, send }) {
 
   function sync(other) {
     if (started) publish();
-    else send(other, { kind: "silver-lobby", hero: guestDeck?.id === other.id
+    else send(other, { kind: "constructed-lobby", hero: guestDeck?.id === other.id
       ? guestDeck.deck.split(" ")[0] : null });
   }
 
@@ -122,9 +124,10 @@ export function createSilverAgePlay({ session, connected, lock, send }) {
     return true;
   }
 
+  const encoding = new RegExp(`^(?:[A-Z0-9_]+ ){${minDeck},${maxPool}}[A-Z0-9_]+$`);
   const validEncoding = (deck) => typeof deck === "string" &&
-    /^(?:[A-Z0-9_]+ ){40,55}[A-Z0-9_]+$/.test(deck);
-  const validate = (deck) => call("validate", "string", ["string"], [deck]);
+    encoding.test(deck);
+  const validate = (deck) => call("validate", "string", ["number", "string"], [format, deck]);
 
   register.addEventListener("click", async () => {
     const current = session();
@@ -136,11 +139,11 @@ export function createSilverAgePlay({ session, connected, lock, send }) {
     try {
       const text = input.value.trim();
       if (!text) throw new Error("Fabraryのカードリストまたは共有URLを入力してください。");
-      const importer = createFabraryImporter(await getCatalog());
+      const importer = createFabraryImporter(await getCatalog(), maxPool);
       const id = fabraryDeckId(text);
       let deck;
       if (id) {
-        const response = await fetch(`/silver-age/fabrary/${id}`);
+        const response = await fetch(`${roomPath}/fabrary/${id}`);
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error);
         deck = importer.fromApi(payload);
@@ -156,7 +159,7 @@ export function createSilverAgePlay({ session, connected, lock, send }) {
         ownDeck = deck;
         registeredHero = deck.split(" ")[0];
         feedback.textContent = "デッキを登録しました。";
-      } else if (send(peer(), { kind: "silver-register", attempt, deck })) {
+      } else if (send(peer(), { kind: "constructed-register", attempt, deck })) {
         pendingDeck = deck;
         return;
       } else {
@@ -180,7 +183,7 @@ export function createSilverAgePlay({ session, connected, lock, send }) {
     refresh();
     try {
       const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-      if (!call("start", "number", ["string", "string", "number"], [ownDeck, guestDeck.deck, seed])) {
+      if (!call("start", "number", ["number", "string", "string", "number"], [format, ownDeck, guestDeck.deck, seed])) {
         throw new Error("対戦を開始できませんでした。デッキの登録を確認してください。");
       }
       await lock(current, [opponent]);
@@ -221,15 +224,15 @@ export function createSilverAgePlay({ session, connected, lock, send }) {
     async receive(other, message) {
       if (peer() !== other) return;
       if (host()) {
-        if (message.kind === "silver-sync") sync(other);
-        if (message.kind === "silver-move" && !move(1, message)) {
-          send(other, { kind: "silver-rejected", revision: message.revision });
+        if (message.kind === "constructed-sync") sync(other);
+        if (message.kind === "constructed-move" && !move(1, message)) {
+          send(other, { kind: "constructed-rejected", revision: message.revision });
         }
-        if (message.kind !== "silver-register" || started || starting ||
+        if (message.kind !== "constructed-register" || started || starting ||
             !Number.isSafeInteger(message.attempt)) return;
-        const verdict = (reason) => send(other, { kind: "silver-registered", attempt: message.attempt, reason });
+        const verdict = (reason) => send(other, { kind: "constructed-registered", attempt: message.attempt, reason });
         if (!validEncoding(message.deck)) {
-          verdict("デッキに入れられるカードを40枚以上登録してください。");
+          verdict(`デッキに入れられるカードを${minDeck}枚以上登録してください。`);
           return;
         }
         try {
@@ -243,7 +246,7 @@ export function createSilverAgePlay({ session, connected, lock, send }) {
         }
         refresh();
       } else if (other.seat === 1) {
-        if (message.kind === "silver-view" && message.seat === 2 &&
+        if (message.kind === "constructed-view" && message.seat === 2 &&
             (!view || message.revision >= view.revision)) {
           const next = decodeDuel(message);
           if (!next?.board) return;
@@ -251,16 +254,16 @@ export function createSilverAgePlay({ session, connected, lock, send }) {
           started = true;
           waiting = false;
           registering = false;
-        } else if (message.kind === "silver-registered" && registering &&
+        } else if (message.kind === "constructed-registered" && registering &&
             message.attempt === registration && typeof message.reason === "string") {
           registering = false;
           feedback.textContent = message.reason || "デッキを登録しました。";
           if (!message.reason) registeredHero = pendingDeck?.split(" ")[0];
           pendingDeck = undefined;
-        } else if (message.kind === "silver-lobby" && !started &&
+        } else if (message.kind === "constructed-lobby" && !started &&
             (message.hero === null || typeof message.hero === "string")) {
           registeredHero = message.hero;
-        } else if (message.kind === "silver-rejected" && waiting && message.revision === view?.revision) {
+        } else if (message.kind === "constructed-rejected" && waiting && message.revision === view?.revision) {
           waiting = false;
           board.reject();
         }

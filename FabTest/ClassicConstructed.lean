@@ -1,0 +1,56 @@
+module
+
+import FabDriver.BrowserConstructed
+meta import FabDriver.BrowserConstructed
+
+open Fab FabDriver
+
+private def mainCards : List String :=
+  ["WTR_048_R", "WTR_050_B", "WTR_051_R", "WTR_052_Y", "WTR_053_B", "WTR_054_R", "WTR_056_B",
+   "WTR_057_R", "WTR_059_B", "WTR_060_R", "WTR_062_B", "WTR_063_R", "WTR_064_Y", "WTR_065_B",
+   "WTR_066_R", "WTR_068_B", "WTR_167_R", "WTR_178_B", "WTR_191_R", "WTR_208_B"].flatMap
+    (List.replicate 3)
+
+private def registered (hero : String := "WTR_038") (extra : List String := []) : String :=
+  String.intercalate " " ([hero, "WTR_040", "WTR_150"] ++ mainCards ++ extra)
+
+#guard browserConstructedValidate 1 (registered) == ""
+#guard browserConstructedValidate 0 (registered) != ""
+#guard browserConstructedValidate 1 (registered "WTR_039") == "成人ヒーローを指定してください。"
+#guard (browserConstructedValidate 1 (registered "ARC_113")).startsWith "Living Legend"
+#guard (browserConstructedValidate 1 (registered (extra := ["ARC_040"]))).startsWith "Classic Constructedの禁止"
+#guard (browserConstructedValidate 1 (registered (extra := ["WTR_160_Y"]))).startsWith "Classic Constructedの禁止"
+#guard (browserConstructedValidate 1 (registered (extra := ["MST_066"]))).startsWith "Classic Constructedの禁止"
+#guard browserConstructedValidate 1 (registered (extra := ["WTR_048_R"])) == "同じ名前・ピッチのカードは3枚までです。"
+#guard browserConstructedValidate 1 (registered (extra := List.replicate 19 "WTR_224_Y")) ==
+  "ヒーローとは別に、カードプールは80枚までです。"
+#guard browserConstructedValidate 1 (String.intercalate " " ("WTR_038" :: mainCards.drop 1)) ==
+  "デッキに入れられるカードを60枚以上登録してください。"
+
+private def act (duel : BrowserDuel) (seat : Nat) (accept : ActionKind → Bool) :
+    Option BrowserDuel := do
+  let actions := legalActionsFor ⟨seat⟩ duel.game
+  let index ← actions.findIdx? (accept ∘ Action.kind)
+  browserConstructedMove duel (UInt32.ofNat seat) (UInt32.ofNat index)
+
+private def fill (duel : BrowserDuel) (seat : Nat) : Option BrowserDuel :=
+  let count := (legalActionsFor ⟨seat⟩ duel.game).length
+  browserConstructedMove duel (UInt32.ofNat seat) (UInt32.ofNat count)
+
+private def duelSmoke : Option Bool := do
+  let deck := registered (extra := ["WTR_215_R"])
+  let duel ← browserConstructedStart 1 deck deck 123
+  let chosen ← act duel 0 (· == .pickFirstPlayer ⟨0⟩) <|> act duel 1 (· == .pickFirstPlayer ⟨0⟩)
+  let first ← fill chosen 0
+  let firstSize := (first.game.zone (.player ⟨0⟩ .deck)).length
+  let first ← act first 0 (fun | .loadoutToDeck _ => true | _ => false)
+  let first ← act first 0 (· == .loadoutDone)
+  let second ← fill first 1
+  let game ← act second 1 (· == .loadoutDone)
+  return firstSize == 60 && game.game.config.format == .classicConstructed &&
+    game.game.lifeOf ⟨0⟩ == 40 && game.game.lifeOf ⟨1⟩ == 40 &&
+    (game.game.zone (.player ⟨0⟩ .deck)).length == 57 &&
+    (game.game.zone (.player ⟨1⟩ .deck)).length == 56 &&
+    ((browserConstructedView game 1).splitOn "\n").contains "z\topponent.hand\t4\t"
+
+#guard duelSmoke == some true

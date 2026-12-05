@@ -1,8 +1,13 @@
 import { createDraftPlay } from "./draft-play.js";
-import { createSilverAgePlay } from "./silver-age.js";
+import { createConstructedPlay } from "./constructed.js";
 
-const silverAge = location.pathname === "/silver-age";
-const roomPath = silverAge ? "/silver-age" : "/draft";
+const formats = new Map([
+  ["/silver-age", { format: 0, minDeck: 40, maxPool: 55, exactDeck: true }],
+  ["/classic-constructed", { format: 1, minDeck: 60, maxPool: 80 }],
+]);
+const constructed = formats.get(location.pathname);
+const roomPath = constructed ? location.pathname : "/draft";
+const channelLabel = constructed ? roomPath.slice(1) : "draft-test";
 
 const enter = document.querySelector("#enter");
 const reconnect = document.querySelector("#reconnect");
@@ -14,7 +19,7 @@ const status = document.querySelector("#draft-status");
 const count = document.querySelector("#connection-count");
 const table = document.querySelector("#connections");
 const invitedRoom = new URL(location.href).searchParams.get("room");
-const savedSeat = `${silverAge ? "silver-age" : "draft"}-seat:${invitedRoom}`;
+const savedSeat = `${roomPath.slice(1)}-seat:${invitedRoom}`;
 const batchSize = 10;
 const connectTimeout = 20_000;
 const links = new Map();
@@ -39,7 +44,9 @@ async function signal(message, keepalive = false) {
 
 const ready = (link) => link?.pc.connectionState === "connected" && link.channel?.readyState === "open";
 const connected = () => [...links.values()].filter(ready);
-const play = (silverAge ? createSilverAgePlay : createDraftPlay)({
+const play = (constructed ? createConstructedPlay : createDraftPlay)({
+  ...constructed,
+  roomPath,
   session: () => session,
   connected,
   lock: (room, peers) => signal({ ...room, action: "lock", peers: peers.map((peer) => peer.id) }),
@@ -56,7 +63,7 @@ const play = (silverAge ? createSilverAgePlay : createDraftPlay)({
 
 function render() {
   const host = session?.seat !== undefined ? session.seat === 1 : !invitedRoom;
-  const seats = host ? (silverAge ? [2] : [2, 3, 4, 5, 6, 7, 8]) : [1];
+  const seats = host ? (constructed ? [2] : [2, 3, 4, 5, 6, 7, 8]) : [1];
   const active = connected().length;
   reconnect.hidden = !session || host || active > 0;
   reconnect.disabled = reconnecting;
@@ -89,11 +96,11 @@ function receive(link, data) {
   let message;
   try { message = JSON.parse(data); } catch { return; }
   if (typeof message?.kind !== "string") return;
-  if (message.kind.startsWith(silverAge ? "silver-" : "draft-")) {
+  if (message.kind.startsWith(constructed ? "constructed-" : "draft-")) {
     play.receive(link, message);
     return;
   }
-  if (silverAge || !Number.isSafeInteger(message.run) || !Number.isSafeInteger(message.number) ||
+  if (constructed || !Number.isSafeInteger(message.run) || !Number.isSafeInteger(message.number) ||
       message.number < 1 || message.number > batchSize) return;
   if (message.kind === "ping") {
     if (message.number === 1 && message.run > link.incomingRun) {
@@ -155,7 +162,7 @@ function createLink({ id, seat, generation }) {
     connectionChanged(link);
   });
   pc.addEventListener("datachannel", ({ channel }) => {
-    if (link.channel || channel.label !== (silverAge ? "silver-age" : "draft-test")) channel.close();
+    if (link.channel || channel.label !== channelLabel) channel.close();
     else attachChannel(link, channel);
   });
   render();
@@ -197,7 +204,7 @@ async function handleEvent(event, current) {
   try {
     if (event.kind === "joined") {
       const link = createLink(event);
-      attachChannel(link, link.pc.createDataChannel(silverAge ? "silver-age" : "draft-test", { ordered: true }));
+      attachChannel(link, link.pc.createDataChannel(channelLabel, { ordered: true }));
       await publishDescription(link, current);
     } else if (event.kind === "description") {
       const existing = links.get(event.id);
@@ -289,8 +296,8 @@ enter.addEventListener("click", async () => {
   enter.disabled = true;
   status.textContent = "ルームに接続中…";
   try {
-    if (silverAge) {
-      const response = await fetch("/silver-age/ice");
+    if (constructed) {
+      const response = await fetch(`${roomPath}/ice`);
       if (!response.ok) throw new Error("WebRTC設定の読み込みに失敗しました。");
       iceServers = await response.json();
     }

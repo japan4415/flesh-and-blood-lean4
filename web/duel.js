@@ -83,7 +83,7 @@ function node(tag, label, className) {
   return element;
 }
 
-export function createDuelBoard(submit, { standalone = false } = {}) {
+export function createDuelBoard(submit, { standalone = false, minDeck = 30, exactDeck = false } = {}) {
   const panel = document.querySelector("#duel");
   const status = document.querySelector("#duel-status");
   const seats = document.querySelector("#duel-seats");
@@ -142,7 +142,7 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
 
   function actionButton(move, withCard = false) {
     let label = actionLabels[move.action];
-    if (standalone && move.action === "fill") label = "40枚まで自動で入れる";
+    if (move.action === "fill" && minDeck !== 30) label = `${minDeck}枚まで自動で入れる`;
     if (move.action === "confirm" && current.board.zones.inspection) label = "確認しました";
     let detail = move.detail === "-" ? "" : move.detail;
     if (move.action === "nameCard") {
@@ -492,8 +492,7 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
     } else if (board.phase === "setup") {
       summary = board.acting !== side() ? "相手の準備を待っています。"
         : board.actions.some(({ action }) => action === "first") ? "先攻を選んでください。"
-        : standalone ? "装備を選び、40枚のデッキを確定してください。"
-        : "装備を選び、30枚以上のデッキを確定してください。";
+        : `装備を選び、${minDeck}枚${exactDeck ? "" : "以上"}のデッキを確定してください。`;
     } else {
       const turn = board.active === "-" ? `ターン ${board.turn}` : `${person(board.active)}のターン ${board.turn}`;
       const decision = board.acting === "-" ? "" : ` · ${person(board.acting)}が操作`;

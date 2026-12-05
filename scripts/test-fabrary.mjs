@@ -44,3 +44,15 @@ test("reports ambiguous or unimplemented cards and invalid URLs", () => {
   assert.throws(() => fabraryDeckId(share.replace("fabrary.net", "fabrary.net.invalid")), /共有URL/);
   assert.equal(fabraryDeckId(`${share}?matchupId=example`), "01M8K0MGYM9H8P30T31X8DFMYT");
 });
+
+test("imports a CC pool above the Silver Age cap and resolves reprints", () => {
+  const cc = JSON.parse(readFileSync(new URL("../data/normalized/classic-constructed-cards.json", import.meta.url)));
+  const importer = createFabraryImporter(cc.cards, 80);
+  const text = "Hero: BVO001\nDeck cards\n79x WTR215\nInventory\n1x PEN311";
+  const pool = importer.fromText(text).split(" ");
+  assert.equal(pool[0], "WTR_038");
+  assert.equal(pool.length, 81);
+  assert.ok(pool.slice(1, -1).every((id) => id === "WTR_215_R"));
+  assert.equal(pool.at(-1), "WTR_150");
+  assert.throws(() => importer.fromText(text.replace("79x", "80x")), /80枚まで/);
+});

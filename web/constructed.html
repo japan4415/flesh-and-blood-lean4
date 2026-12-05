@@ -4,10 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="dark">
-    <title>Silver Age | オンライン対戦</title>
+    <title>{{format}} | オンライン対戦</title>
     <link rel="stylesheet" href="/styles.css">
     <link rel="stylesheet" href="/draft.css">
-    <link rel="stylesheet" href="/silver-age.css">
+    <link rel="stylesheet" href="/constructed.css">
     <script type="module" src="/draft.js"></script>
   </head>
   <body>
@@ -19,13 +19,13 @@
     </header>
     <main class="frame draft-main">
       <div class="draft-heading">
-        <h1>Silver Age</h1>
+        <h1>{{format}}</h1>
         <p class="draft-intro">Fabraryのデッキを使って、招待した相手と1対1で対戦できます。</p>
       </div>
       <section id="duel" class="draft-panel" aria-labelledby="duel-title" hidden>
         <header class="duel-header">
           <div class="draft-summary">
-            <h1 id="duel-title">Silver Age</h1>
+            <h1 id="duel-title">{{format}}</h1>
             <p id="duel-seats"></p>
           </div>
           <p id="duel-status" role="status" tabindex="-1"></p>
@@ -67,18 +67,18 @@
         </label>
         <p id="draft-status" role="status">ルームを作成して、参加用リンクを共有します。</p>
       </section>
-      <section id="silver-lobby" class="draft-panel" aria-labelledby="silver-lobby-title">
-        <h2 id="silver-lobby-title">デッキ登録</h2>
-        <label for="silver-deck">Fabraryのカードリスト</label>
-        <p id="silver-deck-help">Fabraryで「Deck actions」から「Copy card list」を選び、貼り付けてください。共有URLからの取り込みは、サーバーにAPIキーがある場合に使えます。</p>
-        <textarea id="silver-deck" rows="7" maxlength="12000" spellcheck="false"
-                  aria-describedby="silver-deck-help silver-feedback"></textarea>
+      <section id="constructed-lobby" class="draft-panel" aria-labelledby="constructed-lobby-title">
+        <h2 id="constructed-lobby-title">デッキ登録</h2>
+        <label for="constructed-deck">Fabraryのカードリスト</label>
+        <p id="constructed-deck-help">Fabraryで「Deck actions」から「Copy card list」を選び、貼り付けてください。共有URLからの取り込みは、サーバーにAPIキーがある場合に使えます。</p>
+        <textarea id="constructed-deck" rows="7" maxlength="12000" spellcheck="false"
+                  aria-describedby="constructed-deck-help constructed-feedback"></textarea>
         <div class="draft-actions">
-          <button id="silver-register" type="button" disabled>デッキを登録</button>
-          <button id="silver-start" type="button" hidden disabled>対戦を開始</button>
+          <button id="constructed-register" type="button" disabled>デッキを登録</button>
+          <button id="constructed-start" type="button" hidden disabled>対戦を開始</button>
         </div>
-        <p id="silver-feedback" role="status"></p>
-        <p id="silver-ready" role="status">ルームに接続すると登録できます。</p>
+        <p id="constructed-feedback" role="status"></p>
+        <p id="constructed-ready" role="status">ルームに接続すると登録できます。</p>
       </section>
     </main>
   </body>
