@@ -62,8 +62,19 @@ def AAC_028_B : CardDef :=
       body := .grant (.allAttacks { keywords := [.stealth] }) (.addPower (.const 1)) .thisTurn })
     with status := .full }
 
+/-- Meet Madness randomly picks one of three disruptive outcomes on a hero hit. -/
+def AAC_014_R : CardDef :=
+  { WTR.draftCard AAC_014_R_meta [
+      .triggered .onHitHero false none none {
+        body := .randomOne (EffectList.ofList [
+          .banishChosen .defendingHero .hand false .any .nop .nop,
+          .banishChosen .defendingHero .arsenal false .any .nop .nop,
+          .prim (.banishTopDeck .defendingHero 1 false) ]) } ]
+    with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [AAC_004, AAC_006, AAC_007, AAC_009_R, AAC_022_Y, AAC_028_B]
+def overrides : List CardDef :=
+  [AAC_004, AAC_006, AAC_007, AAC_009_R, AAC_014_R, AAC_022_Y, AAC_028_B]
 
 /-- Logical cards first printed in Armory Deck - Arakni. -/
 def aacCards : List CardDef :=
