@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **62 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **56 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -13,10 +13,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `AAC_004` | AAC004 | Prey Spotters | `todo` |
 | `AAC_005` | AAC005 | Inverter's Nightcowl | `todo` |
-| `AAC_006` | AAC006 | Rage Baiters | `todo` |
-| `AAC_007` | AAC007 | Stalker's Steps | `todo` |
 | `AAZ_006` | AAZ006 | Sharp Shooters | `todo` |
 | `AAZ_007` | AAZ007 | Flight Path | `todo` |
 | `AHA_003` | AHA003 | Anticipating Gaze | `todo` |
@@ -34,10 +31,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `AST_003` | AST003 | Cap of Quick Thinking | `todo` |
 | `AST_005` | AST005 | Zap Clappers | `todo` |
 | `AST_006` | AST006 | Starlight Striders | `todo` |
-| `AAC_009_R` | AAC009 | Creep | `todo` |
 | `AAC_014_R` | AAC014 | Meet Madness | `todo` |
-| `AAC_022_Y` | AAC022 | Horrors of the Past | `todo` |
-| `AAC_028_B` | AAC028 | Night's Embrace | `todo` |
 | `AAZ_016_R` | AAZ016 | Stone Rain | `todo` |
 | `AHA_009_R` | AHA009 | Polished Blade | `todo` |
 | `AJV_013_R` | AJV013 | Unforgetting Unforgiving | `todo` |
