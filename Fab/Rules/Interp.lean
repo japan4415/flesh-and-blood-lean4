@@ -3161,13 +3161,15 @@ def allySourcePreventionEffects (s : GameState) (source : ObjId) : List Replacem
 /-- Recheck prevention supplies for a living card after its damage amount is set. -/
 def livingPreventionEffects (s : GameState) (src target : ObjId) (controller : PlayerId)
     (damage : ReplacementState) (standard : List ReplacementEffect := []) : List ReplacementEffect :=
-  if !damage.damagePreventable then [] else
-  let recipientShields := s.activeReplacements.filter fun effect =>
-    effect.controller == controller &&
-      effect.additionalLivingRecipients.any (matchesDamageCard s target) &&
-      effect.onlyDamageSource.all (· == damageSourceCardId s src) &&
-      effect.onlyMatchingDamageSource.all (matchesDamageCard s src)
-  let sources := allySourcePreventionEffects s src ++ recipientShields
+  let sources := if damage.damagePreventable then
+    let recipientShields := s.activeReplacements.filter fun effect =>
+      effect.controller == controller &&
+        effect.additionalLivingRecipients.any (matchesDamageCard s target) &&
+        effect.onlyDamageSource.all (· == damageSourceCardId s src) &&
+        effect.onlyMatchingDamageSource.all (matchesDamageCard s src)
+    allySourcePreventionEffects s src ++ recipientShields
+  else []
+  -- Fixed prevention still removes its counter when the damage cannot be prevented (CR 6.4.10h).
   let counter := livingCounterPrevention s target (remainingDamage damage.event)
   let nextId := (standard ++ sources).foldl (fun id effect => max id (effect.id + 1)) s.nextTimestamp
   let shields := counter.toList.map fun (kind, maximum) =>
