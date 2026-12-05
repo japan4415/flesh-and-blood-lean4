@@ -1,6 +1,8 @@
 module
 
 public import FabCards.ARD.Meta
+public import FabCards.ELE
+public import FabCards.WTR
 
 /-!
 # Armory Deck Origins - Jarl Vetreiði (`AJV`)
@@ -14,8 +16,47 @@ namespace FabCards.ARD.AJV
 
 open Fab FabCards.ARD.Meta
 
+/-- Ollin Ice Cap creates a Frostbite under the attacking hero when an Ice card defends too. -/
+def AJV_004 : CardDef :=
+  { WTR.defendTogether AJV_004_meta [{ filter := { supertypes := [.talent .ice] } }]
+      (.prim (.createToken .attackingHero ELE.ELE_111.id 1)) with status := .full }
+
+/-- Tectonic Crust creates a Seismic Surge when an Earth card defends too. -/
+def AJV_005 : CardDef :=
+  { WTR.defendTogether AJV_005_meta [{ filter := { supertypes := [.talent .earth] } }]
+      (.prim (.createToken .controller WTR.WTR_075.id 1)) with status := .full }
+
+/-- Root-Bound Trunks creates an Embodiment of Earth when an aura defends too. -/
+def AJV_007 : CardDef :=
+  { WTR.defendTogether AJV_007_meta [{ filter := { subtypes := [.aura] } }]
+      (.prim (.createToken .controller ELE.ELE_109.id 1)) with status := .full }
+
+/-- Gauntlets of the Boreal Domain pay off the pitch of an Earth or Ice card for Mangle attacks. -/
+def AJV_006 : CardDef :=
+  let mangle : ModScope := .allAttacks { nameIn := ["Mangle"] }
+  { WTR.draftCard AJV_006_meta [
+      .activated .action true { resources := 2 } [] none true {
+        body := .seqL [
+          .ifThen (.pitchedForCurrentPlay { supertypes := [.talent .earth] })
+            (.grant mangle (.addPower (.const 2)) .thisTurn) .nop,
+          .ifThen (.pitchedForCurrentPlay { supertypes := [.talent .ice] })
+            (.grant mangle (.grantKeyword .dominate) .thisTurn) .nop ] } ]
+    with status := .full }
+
+/-- Crumble to Eternity weakens an equipment and turns into dominate on the next action phase. -/
+def AJV_018_B : CardDef :=
+  { WTR.draftCard AJV_018_B_meta [
+      .triggered .onEnterArena false none none {
+        targets := [{ kind := .anyEquipment }]
+        body := .may (.prim (.addCounter (.slot 0) .minusOneDefense (.const 1))) .nop },
+      .triggered .onStartOfActionPhase false none none {
+        body := .seqL [
+          .prim (.destroy .self_),
+          .grant (.nextAttack .any) (.grantKeyword .dominate) .thisTurn ] } ]
+    with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := []
+def overrides : List CardDef := [AJV_004, AJV_005, AJV_006, AJV_007, AJV_018_B]
 
 /-- Logical cards first printed in Armory Deck Origins - Jarl Vetreiði. -/
 def ajvCards : List CardDef :=
