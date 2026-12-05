@@ -508,6 +508,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .always => true
   | .controllerLifeEq life => s.lifeOf ctrl == life
   | .attackMatchesAtStart filter => (s.objectFace? src).any (cardFaceMatches filter)
+  | .attackWagered =>
+    ((s.combat.bind CombatChain.activeLink?).map (·.pendingWagers.length)).getD 0 > 0
   | .declaredDefenseAtMost target limit =>
     (s.locate target).any Zone.isArena &&
       ((s.characteristics target).bind (·.defense)).any (fun defense => defense ≤ limit)
@@ -5064,6 +5066,7 @@ def multiKindTokenReplacementGroups (finish : List (CardId × Nat) → Effect) :
 
 /-- Compile the selected prize into ordinary effects for its winning player. -/
 def wagerPrizeEffect (s : GameState) (source : ObjId) (ctrl winner other : PlayerId) : WagerPrize → Effect
+  | .searchDeckToTop => .prim (.searchDeckToTop (.seated winner) .any)
   | .tokens cards =>
     let reduces := effectFromActionCard s source s.pending
     let addition := s.activeEffects.filterMap fun effect =>
@@ -10255,7 +10258,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let history := if first.isSome then attack :: s.attacksWithWagerWinThisTurn else s.attacksWithWagerWinThisTurn
       let events := Event.wagerWon winner attack :: first.toList.map (fun player => .attackWonFirstWager player attack)
       let chooser := match prize with
-        | .tokens _ | .destroyOwnArsenal | .equipFromGraveyard => winner
+        | .tokens _ | .destroyOwnArsenal | .equipFromGraveyard | .searchDeckToTop => winner
         | _ => ctrl
       ({ s with attacksWithWagerWinThisTurn := history }, events,
         [.run chooser src false [] [wagerPrizeEffect s src ctrl winner other prize]])

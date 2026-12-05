@@ -799,6 +799,8 @@ inductive WagerPrize where
   | equipFromGraveyard
   /-- The winner gains control of the other hero's Gold tokens. -/
   | takeAllGold
+  /-- The winner searches their deck for a card, shuffles, then puts that card on top. -/
+  | searchDeckToTop
 deriving DecidableEq, Repr
 
 /-- The ability that follows the destruction of the chosen Item (CR 8.4.12). -/

@@ -130,4 +130,8 @@ private def triggersOnWagerWin : Option Bool := do
 
 #guard triggersOnWagerWin == some true
 
+#guard (match wagerPrizeEffect (initial []) ⟨0⟩ payer payer opponent .searchDeckToTop with
+  | .prim (.searchDeckToTop (.seated chooser) .any) => chooser == payer
+  | _ => false)
+
 end FabTest.WagerResponses
