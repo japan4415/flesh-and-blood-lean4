@@ -1,6 +1,9 @@
 module
 
+public import FabCards.CRU
+public import FabCards.OUT
 public import FabCards.PRM.Meta
+public import FabCards.WTR
 
 /-!
 # JDG judge promos (`JDG`)
@@ -14,8 +17,24 @@ namespace FabCards.PRM.JDG
 
 open Fab FabCards.PRM.Meta
 
+/-- Magrar destroys itself to create a Zen State and an Inertia token. -/
+def JDG_038 : CardDef :=
+  { WTR.draftCard JDG_038_meta [
+      .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none false {
+        body := .seqL [
+          .prim (.createToken .controller CRU.CRU_075.id 1),
+          .prim (.createToken .controller OUT.OUT_236.id 1) ] } ]
+    with status := .full }
+
+/-- Popped Collar Polo destroys itself for a resource with Go Again. -/
+def JDG_060 : CardDef :=
+  { WTR.draftCard JDG_060_meta [
+      .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none true {
+        body := .prim (.gainResource .controller (.const 1)) } ]
+    with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := []
+def overrides : List CardDef := [JDG_038, JDG_060]
 
 /-- Logical cards first printed in JDG judge promos. -/
 def jdgCards : List CardDef :=
