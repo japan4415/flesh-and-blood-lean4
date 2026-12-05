@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **107 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **105 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -97,9 +97,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
 | `SPW_001` | SPW001 | Killjoy, the Crooked Blade | `todo` |
-| `SPW_002` | SPW002 | Cutpurse Rapier | `todo` |
 | `SPW_003` | SPW003 | Zane, Broadly Beloved | `todo` |
-| `SPW_004` | SPW004 | Celebrant Broadsword | `todo` |
 
 ## PRM
 
