@@ -27,7 +27,7 @@
 | **I5** | **進行性**: ゲームが終わっていなければ、投了以外の合法手があるか、偶然の決定が求められている。分割選択（Loadout / Defend / PitchOrder / TriggerOrder）の途中でも行き止まりにならない | L3 | M3 |
 | **I6** | **`Legal` との一致**: `step` の健全性・完全性と、`legalActions` の構成的列挙の一致（[design.md §6.3](design.md#63-独立仕様-legal-と-i6)） | L3 | M2〜（フレーム種別ごと） |
 | **I7** | **勝敗・引き分けの一意性**: 生存 Hero が 1 人ならそのプレイヤーの勝利、全残存 Hero が同時に 0 以下なら引き分け（CR 1.10.2a, 4.5） | L2 | M3 / M5 |
-| **I8** | **資産（AP / Resource / Chi）とピッチ会計**: AP・Resource・Chi は非負。Pitch は手札から Pitch Zone へ 1 枚移し、カードのピッチ値分だけ対応資産を増やす。オーバーピッチ（不足 0 での追加ピッチ）は違法（CR 1.14.3b）。End Phase（4.4.3e）で全プレイヤーの AP・Resource・Chi が 0 になる | L1 | M3 |
+| **I8** | **資産（AP / Resource / Chi）とピッチ会計**: AP・Resource・Chi は非負。Pitch は手札から Pitch Zone へ 1 枚移し、ピッチ値と適用される置換効果に従って資産を増やす。オーバーピッチ（不足 0 での追加ピッチ）は違法（CR 1.14.3b）。End Phase（4.4.3e）で全プレイヤーの AP・Resource・Chi が 0 になる | L1 | M3 |
 | **I9** | **ターン・スタック・フェイズ構造**: Start → Action → End のフェイズ順が固定されている。Stack は LIFO（5.3.1）。レイヤーを積むと同一プレイヤーが優先権を保持し、解決後はターンプレイヤーが優先権を得る（1.11.3） | L2 | M3〜M4 |
 | **I10** | **隠れ情報の非干渉**: プレイヤー `p` の合法手は `view p s` のみに依存する（偶然の決定を除く、`ObjId` 付け替え同型のもと）。特に相手手札・裏向き Arsenal/Banished/Cloaked・**相手が End Phase に Deck 底へ戻した Pitch 順**が漏れない | L6 | M9 |
 | **I11** | **Combat Chain 7 ステップと装備・LKI 整合**: Layer → Attack → Defend → Reaction → Damage → Resolution → Close の順（Phantasm/Spectra の強制クローズを除く）。Resolution Step で Go Again（LKI 含む）があれば +1 AP（7.6.2）。Close Step で防御装備は同一 `ObjId`・カウンターを保ったまま装備ゾーンへ戻り、非装備カードはオーナー墓地へ移る（7.7） | L2 | M5 |

@@ -50,16 +50,72 @@ inductive PlayRequirement where
   | needsChainLinks (supertype : Supertype) (count : Nat)
   /-- Require the player to control an arena object with one of these names. -/
   | controlsNamedArenaObject (names : List String)
+  /-- The announcing player controls this many face-up permanents matching the filter. -/
+  | controlledPermanentCountGe (filter : CardFilter) (minimum : Nat)
+  /-- The announcing player controls exactly this many Runechants. -/
+  | controlsExactlyRunechants (count : Nat)
   /-- A card with at least six power entered the player's banished zone this turn. -/
   | banishedSixPowerThisTurn
+  /-- A card of this color entered the announcing player's soul this turn. -/
+  | colorEnteredSoulThisTurn (color : ColorStrip)
+  /-- Require this many face-up Blood Debt cards currently in the player's banished zone. -/
+  | banishedBloodDebtAtLeast (count : Nat)
+  /-- Require this many cards with Blood Debt to have been played this turn. -/
+  | playedBloodDebtAtLeast (count : Nat)
   /-- The player discarded a card with at least six power this turn (CR 3.10). -/
   | discardedSixPowerThisTurn
   /-- The controller has attacked with a weapon this turn. -/
   | attackedWithWeaponThisTurn
+  /-- Phantasm has destroyed an Illusionist attack action card this player controlled this turn. -/
+  | illusionistAttackDestroyedByPhantasmThisTurn
+  /-- This must be the announcing player's first action of their turn. -/
+  | firstActionOfTurn
+  /-- The controller has made at least this many weapon attacks this turn. -/
+  | weaponAttacksAtLeast (count : Nat)
   /-- The card cannot be announced from the hand, even with an enabling effect (CR 1.0.2). -/
   | outsideHand
+  /-- The card can only be announced from arsenal. -/
+  | arsenalOnly
+  /-- The announcing hero has been dealt positive damage this turn. -/
+  | damagedThisTurn
+  /-- The announcing player has dealt damage in a combat damage step this turn. -/
+  | dealtPhysicalDamageThisTurn
   /-- A card matching this filter was pitched before the play is announced. -/
   | pitchedMatchingThisTurn (filter : CardFilter)
+  /-- At least one currently defending card on the active link must match this filter. -/
+  | activeLinkDefender (filter : CardFilter)
+  /-- The active attack is performed by the hero, including their weapon attacks. -/
+  | activeHeroAttack
+  /-- The player has already made a wager on the active chain link. -/
+  | wageredOnActiveLink
+  /-- The announcing player must be unmarked. -/
+  | unmarked
+deriving DecidableEq, Repr
+
+/-- Printed conditions that grant an action card instant timing (CR 8.1.1d). -/
+inductive InstantTiming where
+  /-- The announcing player is not the turn player. -/
+  | offTurn
+  /-- The announcing player already played another matching non-attack action card this turn. -/
+  | afterOtherNonAttackAction (supertype : Supertype)
+  /-- The announcing player has dealt positive arcane damage to any living card this turn. -/
+  | afterArcaneDamage
+  /-- The announcing player has dealt positive arcane damage to an opposing hero this turn. -/
+  | afterArcaneDamageToOpponent
+  /-- The announcing player received this crowd response earlier this turn. -/
+  | afterCrowdResponse (response : CrowdResponse)
+  /-- The announcing player has completed a Fusion this turn. -/
+  | afterFusion
+  /-- A card has entered the announcing player's soul this turn. -/
+  | afterCardEnteredSoul
+  /-- At least one hero lost life during the current turn. -/
+  | afterHeroLifeLoss
+  /-- The announcing hero has more life than every other hero in the game. -/
+  | higherLifeThanEachOpponent
+  /-- The announcing hero has strictly less life than every other remaining hero. -/
+  | lowerLifeThanEachOpponent
+  /-- The announcing player controls an arena object with one of these names. -/
+  | controlsNamedArenaObject (names : List String)
 deriving DecidableEq, Repr
 
 /-- One face of a card (front face, back face of a double-faced card, or right half of a split
@@ -71,6 +127,8 @@ structure CardFace where
   splitNames : List String := []
   /-- Printed supertypes: classes, talents, and/or Generic (CR 2.11). -/
   supertypes : List Supertype := []
+  /-- Intrinsic talents granted while the face is public, including during a reveal. -/
+  faceUpTalents : List Talent := []
   /-- Alternative printed supertype groups for deck construction (CR 1.1.3b, 2.14.1b). -/
   hybridSupertypes : Option (List Supertype × List Supertype) := none
   /-- Printed functional card types (CR 2.15). -/
@@ -79,6 +137,8 @@ structure CardFace where
   subtypes : List Subtype := []
   /-- Printed color strip (CR 2.0). -/
   color : Option ColorStrip := none
+  /-- Additional colors independently gained by the card (CR 2.0). -/
+  extraColors : List ColorStrip := []
   /-- Printed pitch value `{p}` (CR 2.8). `none` means the card cannot be pitched. -/
   pitch : Option Nat := none
   /-- Which asset is gained when this face is pitched (CR 2.8.2). -/
@@ -99,17 +159,39 @@ structure CardFace where
   keywords : List KeywordInst := []
   /-- Printed activated, triggered, static, and replacement abilities (CR 1.7, 6.0). -/
   abilities : List Ability := []
+  /-- Per-turn activation limits keyed by the ability's index on this printed face. -/
+  activationLimits : List (Nat × Nat) := []
   /-- Counters a card receives as it enters the arena (CR 3.0.5, 6.4). -/
   entryCounters : List (CounterKind × Nat) := []
   /-- Optional resolution effect executed when this card is played and resolves (CR 5.3). -/
   playEffect : Option EffectDef := none
   /-- A requirement checked when announcing this card, independently of pitch or defense. -/
   playRequirement : Option PlayRequirement := none
+  /-- Printed permission to play this action card at instant timing (CR 8.1.1d). -/
+  instantTiming : Option InstantTiming := none
 deriving DecidableEq, Repr
+
+/-- Treat this face's printed ability text as empty. -/
+def CardFace.withoutPrintedAbilities (face : CardFace) : CardFace :=
+  { face with
+    faceUpTalents := []
+    keywords := []
+    abilities := []
+    activationLimits := []
+    entryCounters := []
+    playEffect := none
+    playRequirement := none
+    instantTiming := none }
+
+/-- Apply the intrinsic talents of a face that has been made public. -/
+def CardFace.withFaceUpTalents (face : CardFace) : CardFace :=
+  { face with supertypes := if face.faceUpTalents.isEmpty then face.supertypes else
+      let added := (face.faceUpTalents.map Supertype.talent).eraseDups.filter (!face.supertypes.contains ·)
+      face.supertypes ++ added }
 
 /-- Names available to rules that name a card (CR 2.6, 9.2.2b). -/
 def CardFace.names (face : CardFace) : List String :=
-  if face.splitNames.isEmpty then [face.name] else face.splitNames
+  (if face.splitNames.isEmpty then [face.name] else face.splitNames).filter (!·.isEmpty)
 
 /-- Normalize word separators while preserving apostrophes inside names (CR 2.7.5). -/
 def CardFace.nameWords (name : String) : List String :=
@@ -125,26 +207,70 @@ def CardFace.containsNameWords (face : CardFace) (part : String) : Bool :=
     let complete := " " ++ String.intercalate " " (CardFace.nameWords name) ++ " "
     (complete.splitOn phrase).length > 1
 
+/-- Whether the face keeps its printed resource cost, power, and defense. -/
+def CardFace.hasFixedCombatValues (face : CardFace) : Bool :=
+  face.abilities.contains (.static_ none .self_ .fixedCombatValues)
+
+/-- Whether this face has an ability that rewards completing a Contract. -/
+def CardFace.hasContract (face : CardFace) : Bool :=
+  face.abilities.any fun
+    | .triggered (.onCompleteBanishContract _) _ _ _ _
+    | .triggered (.onCompleteHitContract _) _ _ _ _
+    | .triggered .onCompleteDiseaseCreationContract _ _ _ _ => true
+    | _ => false
+
+/-- Check Gold identity from the effective name and functional text presented to the rule. -/
+def CardFace.isGold (face : CardFace) : Bool :=
+  face.name == "Gold" || face.abilities.contains (.static_ none .self_ .countsAsGold)
+
+/-- Runechant by name or by a functional counts-as-Runechant ability. -/
+def CardFace.isRunechant (face : CardFace) : Bool :=
+  face.name == "Runechant" || face.abilities.contains (.static_ none .self_ .countsAsRunechant)
+
+/-- The colors this face has, including colors that were added to the printed strip. -/
+def CardFace.colors (face : CardFace) : List ColorStrip :=
+  (face.color.toList ++ face.extraColors).eraseDups
+
+/-- Whether this face has a given color. -/
+def CardFace.hasColor (face : CardFace) (color : ColorStrip) : Bool :=
+  face.color == some color || face.extraColors.contains color
+
 /-- Test whether a `CardFace` matches a syntactic `CardFilter`. -/
 def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
   f.supertypes.all (face.supertypes.contains ·) &&
   (f.anySupertypes.isEmpty || f.anySupertypes.any (face.supertypes.contains ·)) &&
   f.types.all (face.types.contains ·) &&
+  (f.anyTypes.isEmpty || f.anyTypes.any (face.types.contains ·)) &&
   f.subtypes.all (face.subtypes.contains ·) &&
   f.excludeSubtypes.all (fun t => !face.subtypes.contains t) &&
   (f.anySubtypes.isEmpty || f.anySubtypes.any (face.subtypes.contains ·)) &&
   f.excludeTypes.all (fun t => !face.types.contains t) &&
+  (!f.heroOrAlly || face.types.contains .hero || face.subtypes.contains .ally) &&
   f.keywords.all (face.keywords.contains ·) &&
+  (!f.requiresSpecialization || face.keywords.any (fun
+    | .specialization _ => true
+    | _ => false)) &&
+  (!f.requiresContract || face.hasContract) &&
+  (!f.requiresWard || face.keywords.any (fun
+    | .ward _ | .wardVariable => true
+    | _ => false)) &&
   (f.nameIn.isEmpty || face.names.any f.nameIn.contains) &&
+  (!f.goldObject || face.isGold) &&
+  (!f.runechantObject || face.isRunechant) &&
   f.nameContains.all face.containsNameWords &&
+  (f.anyNameContains.isEmpty || f.anyNameContains.any face.containsNameWords) &&
   (!f.missingBaseDefense || face.defense.isNone) &&
+  f.exactDefense.all (fun value => face.defense == some value) &&
+  f.maxDefense.all (fun maximum => face.defense.any (· ≤ maximum)) &&
+  f.exactBasePower.all (fun value => face.power == some value) &&
+  f.maxBasePower.all (fun maximum => face.power.any (· ≤ maximum)) &&
   (match f.minCost with
     | none => true
     | some lo =>
       match face.cost with
       | some c => lo ≤ c.resources
       | none => false) &&
-  (match f.maxCost with
+  ((f.tokensIgnoreMaxCost && face.types.contains .token) || match f.maxCost with
     | none => true
     | some hi =>
       match face.cost with
@@ -162,9 +288,8 @@ def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
       match face.power with
       | some p => p ≤ hi
       | none => false) &&
-  (match f.color with
-    | none => true
-    | some col => face.color == some col)
+  (!f.excludeColors.any face.hasColor) &&
+  f.color.all face.hasColor
 
 /-- Logical card definition uniquely identified by `CardId` (representing a `(name, pitch)` card)
 (CR 2.6, 2.8). -/
@@ -181,6 +306,8 @@ structure CardDef where
   sets : List SetCode := []
   /-- Current implementation status. -/
   status : ImplStatus := .todo
+  /-- A hero may set aside one matching card from their starting deck for their graveyard. -/
+  startingGraveyardCard : Option CardFilter := none
 deriving DecidableEq, Repr
 
 /-- Unique card identity key `(name, pitch)` used for deck copy limits (CR 2.6, 2.8). -/
@@ -228,6 +355,34 @@ def CardDef.isTwoHanded (c : CardDef) : Bool :=
 def CardDef.isOffHand (c : CardDef) : Bool :=
   c.isEquipment && c.front.hasSubtype .offHand
 
+/-- Whether a Perched Off-Hand companion can occupy a weapon zone (CR 8.3). -/
+def CardDef.isPerchedOffHand (c : CardDef) : Bool :=
+  c.front.hasType .companion && c.front.hasSubtype .offHand && c.front.keywords.contains .perched
+
+/-- Whether a card is a quiver that can occupy a weapon zone (CR 8.2.15). -/
+def CardDef.isQuiver (c : CardDef) : Bool :=
+  c.isEquipment && c.front.hasSubtype .quiver
+
+/-- Read the printed weapon-zone capacity of a hero (CR 3.16). -/
+def CardFace.weaponZoneCapacity (face : CardFace) : Nat :=
+  (face.abilities.findSome? fun
+    | .static_ none .self_ (.weaponZoneCapacity count) => some count
+    | _ => none).getD 2
+
+/-- Whether the face carries a restriction against putting a weapon in its equipped zones. -/
+def CardFace.forbidsWeaponEquip (face : CardFace) : Bool :=
+  face.abilities.contains (.static_ none .self_ .forbidWeaponEquip)
+
+/-- Check the hand requirements of cards sharing the hero's weapon zones (CR 8.2.1, 8.2.2, 8.2.15). -/
+def weaponZoneCardsFit (cards : List CardDef) (capacity : Nat := 2) : Bool :=
+  cards.length ≤ capacity &&
+    cards.all (fun c => c.isOneHanded || c.isTwoHanded || c.isOffHand || c.isQuiver || c.isPerchedOffHand) &&
+    cards.countP CardDef.isQuiver ≤ 1 &&
+    (cards.find? CardDef.isTwoHanded).all (fun weapon =>
+      2 ≤ capacity && (cards.length == 1 ||
+        (weapon.front.hasSubtype .bow && cards.countP CardDef.isQuiver == 1) ||
+        (cards.length == 2 && cards.any CardDef.isPerchedOffHand)))
+
 /-- Equipment armor slot for this card (`head`, `chest`, `arms`, or `legs`), if any. -/
 def CardDef.equipSlot? (c : CardDef) : Option EquipSlot :=
   if c.isEquipment then
@@ -235,12 +390,16 @@ def CardDef.equipSlot? (c : CardDef) : Option EquipSlot :=
   else
     none
 
+/-- Action and Instant Evo Equipment start in a deck and can be played as cards (CR 1.3.2c). -/
+def CardDef.isEvoDeckEquipment (c : CardDef) : Bool :=
+  c.isEquipment && c.front.hasSubtype .evo && (c.front.hasType .action || c.front.hasType .instant)
+
 /-- Whether a card is an arena-card (Hero, Weapon, Equipment, Demi-Hero, Companion, Token, or
 Macro) rather than a deck-card (CR 1.3.2, 4.1.4). -/
 def CardDef.isArenaCard (c : CardDef) : Bool :=
   c.front.hasType .hero ||
   c.front.hasType .weapon ||
-  c.front.hasType .equipment ||
+  (c.front.hasType .equipment && !c.isEvoDeckEquipment) ||
   c.front.hasType .demiHero ||
   c.front.hasType .companion ||
   c.front.hasType .token ||

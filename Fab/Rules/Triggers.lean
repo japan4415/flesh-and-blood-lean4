@@ -26,6 +26,8 @@ namespace Fab
 
 /-- A pending triggered ability awaiting placement onto `Zone.stack` (CR 1.10.2d, 6.6). -/
 structure PendingTrigger where
+  /-- Copiable properties of a defender at the event that generated this trigger. -/
+  capturedDefenderFace : Option CardFace := none
   /-- Unique identifier for this pending trigger instance. -/
   id : Nat
   /-- Source object that triggered (CR 6.6.5a). -/
@@ -40,24 +42,64 @@ structure PendingTrigger where
   fromArsenal : Bool := false
   /-- Effect body executed when this triggered-layer resolves. -/
   effect : Effect := .nop
-  /-- Controller of the equipment this trigger must target, when required. -/
-  equipmentTargetPlayer : Option PlayerId := none
-  /-- One living target, optionally restricted to other heroes and their Allies. -/
-  livingTargetOpposingOnly : Option Bool := none
+  /-- The damage source specified by the effect, if different from the trigger's source (CR 1.8.1a). -/
+  damageOrigin : Option (PlayerId × ObjId) := none
+  /-- Attack and last known result for a power comparison on this trigger. -/
+  attackPowerCheck : Option (ObjId × Bool) := none
+  /-- Exact attack and last live power recorded for a per-defender trigger. -/
+  sourceAttackPower : Option (ObjId × Nat) := none
+  /-- Untargeted mode choices declared before the trigger is stacked (CR 6.6.6a). -/
+  modes : List Effect := []
+  /-- Public target specifications for declared modes, when any mode requires a target. -/
+  modeTargets : List (Option TargetSpec) := []
+  /-- The selected mode's public target, to be declared before the trigger is added. -/
+  selectedModeTarget : Option TargetSpec := none
+  /-- Evaluate this many distinct modes before stacking this trigger, capped by available modes. -/
+  modeCount : Option NumExpr := none
+  /-- When set, this player declares the mode and receives its relative effects. -/
+  modalBeneficiary : Option PlayerId := none
+  /-- Controller and optional required counter of the equipment this trigger must target. -/
+  equipmentTarget : Option (Option PlayerId × Option CounterKind) := none
+  /-- Aura declaration rules and the required controller, if restricted. -/
+  auraTarget : Option (Option PlayerId × TargetSpec) := none
+  /-- Declared target of a triggered effect that can affect any permanent. -/
+  permanentTarget : Option CardFilter := none
+  /-- The attacking hero whose low-cost item this trigger must target. -/
+  itemTarget : Option PlayerId := none
+  /-- Declaration rules for zero or one public living target. -/
+  livingTarget : Option TargetSpec := none
   /-- Whether the trigger must choose one opposing hero. -/
   requiresOpposingHero : Bool := false
   /-- Number and filter of graveyard cards to target before the trigger is stacked. -/
   graveyardTargets : Option (Nat × CardFilter) := none
+  /-- The only eligible active attack for a single attack target. -/
+  attackTarget : Option (TargetSpec × ObjId) := none
+  /-- A trigger whose target slot allows zero or one public attack. -/
+  optionalAttackTarget : Option TargetSpec := none
+  /-- Defender filter for a single defending-card target chosen at declaration. -/
+  defendingTarget : Option CardFilter := none
+  /-- Whether a required Dagger target must be off the active link. -/
+  daggerTarget : Option Bool := none
+  /-- Whether the trigger must declare one eligible permanent for a freeze effect. -/
+  permanentFreezeTarget : Bool := false
 deriving DecidableEq, Repr
 
-/-- Bind the hero declared for direct damage or damage after destroying the source. -/
-def Effect.bindOpposingHeroDamage (effect : Effect) (hero : PlayerId) : Option Effect :=
+/-- Bind the chosen opposing hero, including damage that follows destruction of the source. -/
+def Effect.bindOpposingHeroTarget (effect : Effect) (hero : PlayerId) : Option Effect :=
   match effect with
-  | .prim (.dealDamage kind (.ownerOfSlot 0) amount) =>
-    some (.prim (.dealDamage kind (.seated hero) amount))
-  | .seq (.cons (.prim (.destroy .self_)) (.cons (.prim (.dealDamage kind (.ownerOfSlot 0) amount)) .nil)) =>
-    some (.seqL [.prim (.destroy .self_), .prim (.dealDamage kind (.seated hero) amount)])
-  | _ => none
+  | .seq (.cons (.prim (.destroy .self_)) (.cons (.prim (.dealDamage kind (.ownerOfSlot 0) amount preventable)) .nil)) =>
+    some (.seqL [.prim (.destroy .self_), .prim (.dealDamage kind (.seated hero) amount preventable)])
+  | _ => effect.bindHeroTarget hero
+
+/-- Whether this triggered effect must bind the exact public hero object. -/
+def Effect.needsHeroObjectDeclaration : Effect → Bool
+  | .prim (.copyHeroUntilNextTurn (.slot 0)) => true
+  | _ => false
+
+/-- A Dagger-triggered effect that also declares the hero receiving its damage. -/
+def Effect.needsDaggerHeroDeclaration : Effect → Bool
+  | .prim (.flickDagger (.slot 0) (.ownerOfSlot 1) _ _) => true
+  | _ => false
 
 /-- The hero declarations available when stacking a pending trigger. -/
 def PendingTrigger.heroChoices (t : PendingTrigger) (players : List PlayerId) :
@@ -69,29 +111,104 @@ def PendingTrigger.heroChoices (t : PendingTrigger) (players : List PlayerId) :
 /-- Bind the declared target into the supported triggered effect. -/
 def PendingTrigger.declaredEffect (t : PendingTrigger) (hero : Option PlayerId)
     (equipment : Option ObjId) : Effect :=
-  if t.requiresOpposingHero then (hero.bind t.effect.bindOpposingHeroDamage).getD .nop
-  else match t.effect, equipment with
-  | .prim (.addCounter (.slot 0) kind amount), some id => .prim (.addCounter (.declared id) kind amount)
-  | _, _ => (hero.bind t.effect.bindHeroTarget).getD t.effect
+  if t.requiresOpposingHero then (hero.bind t.effect.bindOpposingHeroTarget).getD .nop
+  else match t.effect, equipment, t.attackTarget with
+  | .prim (.addCounter (.slot 0) kind amount), some id, _ => .prim (.addCounter (.declared id) kind amount)
+  | .prim (.destroy (.slot 0)), some id, _ => .prim (.destroy (.declared id))
+  | .prim (.lockEquipmentActivations (.slot 0)), some id, _ =>
+    .prim (.lockEquipmentActivations (.declared id))
+  | .destroyThen (.slot 0) reward, some id, _ => .destroyThen (.declared id) reward
+  | .prim (.freezeObject (.slot 0) true false), some id, _ =>
+    .prim (.freezeObject (.declared id) true)
+  | .prim (.banishedCardEffect (.untilAuraLeaves (.slot 0) maximumCost)), target, _ =>
+    (target.map (fun id => Effect.prim (.banishedCardEffect (.untilAuraLeaves (.declared id) maximumCost)))).getD .nop
+  | .prim (.moveCard (.slot 0) .deck .bottom false), target, _ =>
+    (target.map (fun id => Effect.prim (.moveCard (.declared id) .deck .bottom false))).getD .nop
+  | .decompose (.prim (.moveCard (.slot 0) .deck .bottom false)), target, _ =>
+    .decompose ((target.map fun id => Effect.prim (.moveCard (.declared id) .deck .bottom false)).getD .nop)
+  | .may (.prim (.moveCard (.slot 0) .hand .top false)) .nop, some id, _ =>
+    .may (.prim (.moveCard (.declared id) .hand .top false)) .nop
+  | .prim (.flickDagger (.slot 0) (.ownerOfSlot 1) offLink outcome), some id, _ =>
+    (hero.map fun player => Effect.prim (.flickDagger (.declared id) (.seated player) offLink outcome)).getD .nop
+  | .prim (.flickDagger (.slot 0) target offLink outcome), some id, _ =>
+    .prim (.flickDagger (.declared id) target offLink outcome)
+  | .seq (.cons (.may (.prim (.flickDagger (.slot 0) target offLink outcome)) .nop)
+      (.cons (.prim (.destroy (.slot 0))) .nil)), some id, _ =>
+    .seqL [.may (.prim (.flickDagger (.declared id) target offLink outcome)) .nop, .prim (.destroy (.declared id))]
+  | .unlessPayResources payer cost (.grant (.obj (.slot 0)) mod dur), _, some (_, target) =>
+    .unlessPayResources payer cost (.grant (.paidAttack target) mod dur)
+  | _, _, _ => (hero.bind t.effect.bindHeroTarget).getD t.effect
 
 /-- An event that a delayed trigger can watch (CR 6.6.3). -/
 inductive DelayedTriggerWatch where
   /-- Trigger once at the beginning of this phase. -/
   | phase (phase : Phase)
+  /-- Return this exact object banished by Intimidate at the start of this turn's end phase. -/
+  | intimidationReturn (turn : Nat)
+  /-- Trigger once at the beginning of this hero's next end phase. -/
+  | playerEndPhase (player : PlayerId)
+  /-- Complete a control return after the turn's other end-phase procedures. -/
+  | finishTurnControl
+  /-- Complete an object’s control return before the action phase ends. -/
+  | finishActionPhaseControl
+  /-- Observe the first opposing draw event in the current action phase. -/
+  | nextOpposingActionPhaseDraw (turn : Nat)
+  /-- Trigger only at this player's next start phase, even when scheduled during a start phase. -/
+  | nextPlayerStartPhase (player : PlayerId) (afterTurn : Nat)
   /-- Trigger once during the next combat-chain Close Step (CR 6.6.3a, 7.7.3). -/
   | combatClose
+  /-- Trigger once when this exact active chain link becomes resolved (CR 7.6.2). -/
+  | combatLinkResolves (link : LinkId)
+  /-- Trigger when a link attacking with this exact source resolves. -/
+  | sourceAttackLinkResolves
+  /-- Repeats when the controller resolves Go Again in the registration turn. -/
+  | goAgainThisTurn (turn : Nat) (livingTarget : TargetSpec)
+  /-- The selected opponent's end phase and their attacks against the arena source's controller. -/
+  | arenaOpponent (opponent : PlayerId) (onTargeted : Effect)
+  /-- The next positive arcane damage this effect’s controller deals to a hero this turn. -/
+  | nextHeroArcaneDamageThisTurn (turn : Nat) (token : CardId)
+  /-- The controller's next physical damage to a hero at or above the declared threshold. -/
+  | nextHeroPhysicalDamageAtLeastThisTurn (turn minimum : Nat)
+  /-- The next positive arcane damage this effect's controller deals this turn. -/
+  | nextArcaneDamageThisTurn (turn : Nat)
+  /-- Observe departures of controlled matching auras during the registration turn. -/
+  | arenaAuraDepartureThisTurn (turn : Nat) (filter : CardFilter)
   /-- Repeat for the first destruction of each different Disease name during this turn. -/
   | firstDiseaseDestructionThisTurn (turn : Nat)
   /-- Trigger every time the controller pays a boost cost in the specified turn. -/
   | boostThisTurn (turn : Nat)
+  /-- Observe the first card matching the filter banished to pay for Boost this turn. -/
+  | nextBoostBanishThisTurn (turn : Nat) (filter : CardFilter)
+  /-- Repeat on each matching random discard from the controller's hand this turn. -/
+  | randomDiscardForRevealThisTurn (turn : Nat) (filter : CardFilter)
+  /-- Repeat when the controller declares a weapon attack this turn. -/
+  | weaponAttackThisTurn (turn : Nat) (filter : CardFilter) (once : Bool)
+  /-- Observe attacks against marked heroes declared by this player during the specified turn. -/
+  | attackMarkedHeroThisTurn (turn : Nat) (once : Bool)
   /-- Trigger once on the controller's next attack action card hit during the specified turn. -/
   | nextAttackActionHitThisTurn (turn : Nat)
+  /-- Trigger on each attack action card hit until this combat chain closes. -/
+  | attackActionHitsThisChain
+  /-- One attack action hit consumes the suppression, even if no effects would have triggered. -/
+  | suppressNextAttackActionHitThisTurn (turn : Nat)
   /-- Observe qualifying hits on this turn, using the printed repeat behavior. -/
   | attackHitThisTurn (turn : Nat) (watch : DelayedAttackHit)
+  /-- Observe the selected kind of damage to a hero during this turn. -/
+  | heroDamageThisTurn (watch : HeroDamageWatch) (turn : Nat)
   /-- Trigger once after playing an action card whose base cost is at least `minCost`. -/
   | nextActionCardThisTurn (turn : Nat) (minCost : Nat)
+  /-- Trigger after the controller plays their next instant card on one exact link. -/
+  | nextInstantCardThisLink (turn : Nat) (link : LinkId) (auraTarget : Option CardFilter)
+  /-- Trigger once when the controller completes a Fusion of this talent during the turn. -/
+  | nextTalentFusionThisTurn (turn : Nat) (talent : Talent)
+  /-- Watch each action card played by the hero through the end of their next turn. -/
+  | actionCardThroughNextTurn (hero : PlayerId) (createdTurn : Nat)
+  /-- Watch the hero's completed ability activations through the end of their next turn. -/
+  | activatedAbilityThroughNextTurn (hero : PlayerId) (createdTurn : Nat)
   /-- The next matching card paid from banishment by this effect's controller. -/
   | nextBanishedCardThisTurn (turn : Nat) (filter : CardFilter)
+  /-- Observe every matching card paid for this turn. -/
+  | matchingCardThisTurn (turn : Nat) (filter : CardFilter)
   /-- Watch qualifying completions on the same turn, optionally consuming the first. -/
   | contractCompletedThisTurn (turn : Nat) (once : Bool)
 deriving DecidableEq, Repr
@@ -109,6 +226,8 @@ structure DelayedTrigger where
   sourceLki : Option LkiSnapshot := none
   /-- Event that causes this delayed trigger to fire. -/
   watch : DelayedTriggerWatch
+  /-- Whether a hit leaves no effect when the watched combat link resolves. -/
+  onlyIfLinkMissed : Bool := false
   /-- Effect executed when triggered. -/
   effect : Effect := .nop
 deriving DecidableEq, Repr

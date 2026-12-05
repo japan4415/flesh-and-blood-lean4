@@ -57,7 +57,7 @@ private def predatoryStreak (base : CardDef) (count : Nat) : Option Bool := do
   let finished ← finishLink attacking >>= fun settling => runActions settling passBoth
   return away.length == count && away.all (fun id => produced loaded id tiger) &&
     away.all (fun id => events.contains (.cardCreated payer payer id tiger.id (.player payer .banished))) &&
-    loaded.physIds == s.physIds && loaded.cardsEnteredBanishedThisTurn == [payer] &&
+    loaded.physIds == s.physIds && loaded.cardsEnteredBanishedThisTurn == List.replicate count payer &&
     canPlayFromBanished loaded payer id && !canPlayFromBanished loaded.finishTurnEffects payer id &&
     produced attacking attackId tiger && link.playedFromBanished &&
     linkAttackPower attacking link == 0 && linkHasKeyword attacking link .goAgain &&

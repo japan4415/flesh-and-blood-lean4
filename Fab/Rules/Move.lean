@@ -20,32 +20,43 @@ tapped state (CR 3.0.9, 7.7).
 
 namespace Fab
 
-/-- Insert an object identifier at the requested end of a zone list. -/
+/-- Interpret a fixed deck placement as a zone insertion position. -/
+def DeckPos.toPos : DeckPos → Pos
+  | .bottom => .bottom
+  | .index preceding => .index preceding
+  | _ => .top
+
+/-- Insert an object identifier at the requested position of a zone list. -/
 def Pos.insert : Pos → ObjId → List ObjId → List ObjId
   | .top, id, l => id :: l
   | .bottom, id, l => l ++ [id]
+  | .index preceding, id, l => l.take preceding ++ id :: l.drop preceding
 
 /-- Inserting produces a permutation of consing at the head. -/
 theorem Pos.insert_perm (pos : Pos) (id : ObjId) (l : List ObjId) :
     (pos.insert id l).Perm (id :: l) := by
-  cases pos
-  · exact List.Perm.refl _
-  · simp [Pos.insert]
+  cases pos with
+  | top => exact List.Perm.refl _
+  | bottom => simp [Pos.insert]
+  | index preceding =>
+    have perm : (l.take preceding ++ id :: l.drop preceding).Perm
+        (id :: (l.take preceding ++ l.drop preceding)) := List.perm_middle
+    simpa only [Pos.insert, List.take_append_drop] using perm
 
 /-- The inserted identifier is a member of the resulting list. -/
 theorem Pos.mem_insert (pos : Pos) (id : ObjId) (l : List ObjId) :
-    id ∈ pos.insert id l := by
-  cases pos <;> simp [Pos.insert]
+    id ∈ pos.insert id l :=
+  (pos.insert_perm id l).mem_iff.mpr (by simp)
 
 /-- Every member of `pos.insert id l` is either `id` or in `l`. -/
 theorem Pos.mem_insert_iff (pos : Pos) (id x : ObjId) (l : List ObjId) :
     x ∈ pos.insert id l ↔ x = id ∨ x ∈ l := by
-  cases pos <;> simp [Pos.insert, or_comm]
+  simpa only [List.mem_cons] using (pos.insert_perm id l).mem_iff (a := x)
 
 /-- Length increases by 1 on insert. -/
 theorem Pos.insert_length (pos : Pos) (id : ObjId) (l : List ObjId) :
-    (pos.insert id l).length = l.length + 1 := by
-  cases pos <;> simp [Pos.insert]
+    (pos.insert id l).length = l.length + 1 :=
+  (pos.insert_perm id l).length_eq
 
 namespace GameState
 
@@ -82,6 +93,41 @@ theorem zone_move {s : GameState} {src dst : Zone} (hne : src ≠ dst)
 
 end GameState
 
+/-- Fixed and turn-dependent counters from the face that is entering the arena. -/
+def faceEntryCounters (s : GameState) (controller : PlayerId) (face : CardFace)
+    (pitchedForPlay : List CardFace := []) (playedFromBanished : Bool := false) : List (CounterKind × Nat) :=
+  face.entryCounters ++ face.abilities.filterMap fun
+    | .static_ none .self_ (.entersWithTurnBoostCounters kind) =>
+      some (kind, s.boostsThisTurn.count controller)
+    | .static_ none .self_ (.entersWithPitchCounter filter kind) =>
+      if s.pitchedMatchingThisTurn controller filter then some (kind, 1) else none
+    | .static_ none .self_ (.entersWithPlayPitchCounters filter kind count) =>
+      if pitchedForPlay.any (cardFaceMatches filter) then some (kind, count) else none
+    | .static_ none .self_ (.entersWithBanishedPlayCounter kind) =>
+      if playedFromBanished then some (kind, 1) else none
+    | _ => none
+
+/-- Fixed and turn-dependent counters attached as a card enters an arena zone. -/
+def arenaEntryCounters (s : GameState) (id : ObjId) (controller : PlayerId) : List (CounterKind × Nat) :=
+  let info := s.layerMeta.get? id.n
+  let pitched := (info.map (·.pitchedForPlay)).getD []
+  let granted := if s.locate id == some .stack then
+      s.activeEffects.filterMap fun effect =>
+        if effect.target != .playTrackedCard id || effect.waitsForNextTurn then none else
+        match effect.op with
+        | .playedCardEntryCounter kind => some (kind, 1)
+        | _ => none
+    else []
+  ((s.objectFace? id).map (fun face => faceEntryCounters s controller face pitched (info.any (·.fromBanished)))).getD [] ++
+    granted
+
+/-- A moving object exposes its properties if it is public at either end (CR 3.0.7a). -/
+def publicDuringMove (src : Zone) (wasFaceDown faceDown : Bool) : Bool :=
+  let privateOrigin := match src with
+    | .player _ .hand | .player _ .deck | .player _ .inventory => true
+    | _ => wasFaceDown
+  !faceDown || !privateOrigin
+
 /-- Move `id` to `dst` at `pos` (with optional `faceDown` state on boundary crossing).
 Returns the updated state and resulting `ObjId`. Preserves `ObjId` and transient state when both
 source and normalized destination are Arena zones (CR 3.0.9). -/
@@ -90,10 +136,38 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
   match s.locate id, s.obj? id with
   | some src, some o =>
     let dst := Zone.normalize o.owner dst
+    let soulThisTurn := match dst with
+      | .player player .soul =>
+        if o.kind.isCard then insertUnique player s.cardsEnteredSoulThisTurn
+        else s.cardsEnteredSoulThisTurn
+      | _ => s.cardsEnteredSoulThisTurn
+    let soulColors := match dst with
+      | .player player .soul =>
+        if o.kind.isCard && !faceDown then
+          ((s.characteristics id).bind (·.color)).map (fun color =>
+            insertUnique (player, color) s.colorsEnteredSoulThisTurn) |>.getD s.colorsEnteredSoulThisTurn
+        else s.colorsEnteredSoulThisTurn
+      | _ => s.colorsEnteredSoulThisTurn
+    let soulNames := match dst with
+      | .player player .soul =>
+        if o.kind.isCard && !faceDown then
+          let names := ((s.characteristics id).map (·.allNames)).getD []
+          names.foldl (fun history name => insertUnique (player, name) history) s.soulEntryNamesThisTurn
+        else s.soulEntryNamesThisTurn
+      | _ => s.soulEntryNamesThisTurn
     if src = dst ∨ ¬ dst.Valid s.playerCount then none
     else if Zone.crosses src dst then
       let id' : ObjId := ⟨s.nextId⟩
-      let entry := if dst.isArena then ((s.objectFace? id).map (·.entryCounters)).getD [] else []
+      let controller := match dst with
+        | .player player .permanent => player
+        | .combatChain => if src == .stack then o.controller else o.owner
+        | _ => o.owner
+      let invocation := (s.cardDefOf? id).filter fun card =>
+        card.front.hasSubtype .invocation || card.front.hasSubtype .construct
+      let back := if src == .stack && dst == .player controller .permanent then invocation.bind (·.back) else none
+      let entry := if dst.isArena then
+          (back.map (faceEntryCounters s controller)).getD (arenaEntryCounters s id controller)
+        else []
       let aim := o.counterCount .aim
       -- A face-up layer keeps its counters when it becomes an arena object (CR 3.0.9).
       let inherited : List (CounterKind × Nat) :=
@@ -104,10 +178,24 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
         else if (dst == .stack || dst.isArena) && aim > 0 then [(.aim, aim)]
         else []
       let counters := inherited ++ entry
-      let o' := (o.resetOnZoneChange ⟨s.nextTimestamp⟩ faceDown).withEntryCounters counters
+      let reset := o.resetOnZoneChange ⟨s.nextTimestamp⟩ faceDown
+      let revertFlipCard := !dst.isArena && dst != .stack && (invocation.isSome ||
+        (s.cardDefOf? id).any (fun card => card.front.hasSubtype .figment && card.back.isSome))
+      let banishedFromHand := match src, dst with
+        | .player _ .hand, .player _ .banished => some s.turn
+        | _, _ => none
+      let entersTapped := src == .stack && dst == .player controller .permanent && !faceDown &&
+        (s.layerMeta.get? id.n).any (fun info => s.graveyardOrBanishedAllyEntryAttacks id info > 0)
+      let o' := { reset with
+        controller
+        tapped := entersTapped
+        boundTo := if src == Zone.stack && dst.isArena && !faceDown && !o.faceDown then o.boundTo else none
+        banishedFromHandOnTurn := banishedFromHand
+        faceState := if back.isSome then .back else if revertFlipCard then .front else reset.faceState
+        life := if back.isSome || revertFlipCard then none else reset.life }.withEntryCounters counters
       let banishedThisTurn := match dst with
         | .player player .banished =>
-          if o.kind.isCard && !s.cardsEnteredBanishedThisTurn.contains player then
+          if o.kind.isCard then
             player :: s.cardsEnteredBanishedThisTurn
           else s.cardsEnteredBanishedThisTurn
         | _ => s.cardsEnteredBanishedThisTurn
@@ -117,16 +205,54 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
             insertUnique player s.instantsEnteredGraveyardThisTurn
           else s.instantsEnteredGraveyardThisTurn
         | _ => s.instantsEnteredGraveyardThisTurn
+      let graveyardThisTurn := s.cardEnteredGraveyardThisTurn ||
+        (o.kind.isCard && (match dst with | .player _ .graveyard => true | _ => false))
+      let alliesThisTurn := match dst with
+        | .player player .graveyard =>
+          if o.kind.isCard && !faceDown && (s.characteristics id).any (·.subtypes.contains .ally) then
+            insertUnique player s.alliesEnteredGraveyardThisTurn
+          else s.alliesEnteredGraveyardThisTurn
+        | _ => s.alliesEnteredGraveyardThisTurn
+      let graveyardColors := match dst with
+        | .player player .graveyard =>
+          if o.kind.isCard && !faceDown then
+            ((s.characteristics id).bind (·.color)).map (fun color =>
+              insertUnique (player, color) s.colorsEnteredGraveyardThisTurn) |>.getD s.colorsEnteredGraveyardThisTurn
+          else s.colorsEnteredGraveyardThisTurn
+        | _ => s.colorsEnteredGraveyardThisTurn
+      let sixPowerThisTurn := match dst with
+        | .player player .banished =>
+          if publicDuringMove src o.faceDown faceDown && o.kind.isCard && !s.isSourceAttacking id &&
+              ((s.characteristics id).bind (·.power)).any (fun power => decide (6 ≤ power)) then
+            insertUnique player s.banishedSixPowerThisTurn
+          else s.banishedSixPowerThisTurn
+        | _ => s.banishedSixPowerThisTurn
       let s1 := (s.setZone src ((s.zone src).erase id)).setZone dst (pos.insert id' (s.zone dst))
-      some ({ s1 with
+      let moved : GameState := { s1 with
                 objects := (s.objects.erase id.n).insert id'.n o',
                 nextId := s.nextId + 1,
                 nextTimestamp := s.nextTimestamp + 1,
+                activeReplacements := if src == .stack && dst.isArena && !o.faceDown && !faceDown then
+                  s.activeReplacements.map (fun effect =>
+                    if effect.onlyDamageSource == some id then { effect with onlyDamageSource := some id' }
+                    else effect)
+                  else s.activeReplacements,
                 cardsEnteredBanishedThisTurn := banishedThisTurn
-                instantsEnteredGraveyardThisTurn := instantsThisTurn }, id')
+                banishedSixPowerThisTurn := sixPowerThisTurn
+                cardsEnteredSoulThisTurn := soulThisTurn
+                colorsEnteredSoulThisTurn := soulColors
+                soulEntryNamesThisTurn := soulNames
+                alliesEnteredGraveyardThisTurn := alliesThisTurn
+                colorsEnteredGraveyardThisTurn := graveyardColors
+                instantsEnteredGraveyardThisTurn := instantsThisTurn
+                cardEnteredGraveyardThisTurn := graveyardThisTurn }
+      some (moved.recordHoloAuraEntry dst id' (!src.isArena), id')
     else
       let s1 := (s.setZone src ((s.zone src).erase id)).setZone dst (pos.insert id (s.zone dst))
-      some (s1, id)
+      some ({ s1 with
+        cardsEnteredSoulThisTurn := soulThisTurn
+        colorsEnteredSoulThisTurn := soulColors
+        soulEntryNamesThisTurn := soulNames }, id)
   | _, _ => none
 
 /-- Whether the card replaces moving into its controller's graveyard with the bottom of the
@@ -137,8 +263,25 @@ def replacesGraveyardWithDeckBottom (s : GameState) (id : ObjId) : Bool :=
       | .replacement .standard (.selfWouldGoToGraveyard .any)
           { body := .prim (.moveCard .self_ .deck .bottom true), .. } => true
       | _ => false
-  hasReplacement && (s.obj? id).any fun obj =>
-    (s.characteristics id).any (fun chars => !chars.abilitiesLost && chars.controller == obj.owner)
+  let granted := s.activeEffects.any fun effect =>
+    effect.op == .bottomDeckOnGraveyard && !effect.waitsForNextTurn &&
+      (effect.target == .obj id || effect.target == .playTrackedCard id)
+  (hasReplacement || granted) && (s.obj? id).any fun obj =>
+    (s.characteristics id).any (fun chars =>
+      !chars.abilitiesLost && (granted || chars.controller == obj.owner))
+
+/-- The card replaces entering its controller's graveyard with face-up banishment (CR 3.0.7b). -/
+def replacesGraveyardWithBanishment (s : GameState) (id : ObjId) : Bool :=
+  let hasReplacement := (s.objectFace? id).any fun face =>
+    face.abilities.any fun
+      | .replacement .standard (.selfWouldGoToGraveyard .any)
+          { body := .prim (.banish .self_ false), .. } => true
+      | _ => false
+  (s.obj? id).any fun obj =>
+    (hasReplacement && (s.characteristics id).any (fun chars => !chars.abilitiesLost && chars.controller == obj.owner)) ||
+      s.activeEffects.any (fun effect =>
+        effect.controller == obj.owner && effect.target == .playTrackedCard id && !effect.waitsForNextTurn &&
+          effect.op == .rebanishOnGraveyard)
 
 /-- Ephemeral cards replace a graveyard move. An Incarnate Ally replaces leaving the arena
 instead of dying (CR 8.3.21, 8.3.46). -/
@@ -146,9 +289,29 @@ def replacesMoveWithRemoval (s : GameState) (id : ObjId) (dst : Zone) : Bool :=
   let graveyard := match dst with | .player _ .graveyard => true | _ => false
   (s.characteristics id).any fun chars =>
     !chars.abilitiesLost &&
-      ((graveyard && chars.keywords.contains .ephemeral) ||
+      ((graveyard && (chars.keywords.contains .ephemeral ||
+        (s.objectFace? id).any (fun face => face.abilities.contains (.static_ none .self_ .removeSelfInsteadOfGraveyard)))) ||
         (!dst.isArena && (s.locate id).any Zone.isArena &&
           chars.subtypes.contains .ally && chars.life.isSome && chars.keywords.contains .incarnate))
+
+/-- Determine where the card actually goes when an instruction would put it into soul. -/
+def soulEntryDestination (s : GameState) (id : ObjId) (p : PlayerId) : Zone :=
+  let soul := Zone.player p .soul
+  if s.locate id != some soul && (s.characteristics id).any (!·.abilitiesLost) &&
+      (s.objectFace? id).any (fun face =>
+        face.abilities.contains (.static_ none .self_ .enterArenaInsteadOfSoul)) then
+    .player p .permanent
+  else soul
+
+/-- Whether a replacement redirects top-of-deck placements this turn. -/
+def deckTopMovesToBottom (s : GameState) : Bool :=
+  s.activeEffects.any fun effect => effect.op == .putOnDeckBottomInsteadOfTop && !effect.waitsForNextTurn
+
+/-- Resolve deck insertion while preserving instructions for another zone or exact position. -/
+def deckInsertionPosition (s : GameState) (zone : Zone) (position : Pos) : Pos :=
+  match zone, position with
+  | .player _ .deck, .top => if deckTopMovesToBottom s then .bottom else .top
+  | _, _ => position
 
 /-- Resolve the destination, insertion position and facing of a proposed rule movement
 (CR 3.0.8a, 6.4). -/
@@ -163,7 +326,13 @@ def ruleMoveParameters (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos) (fd
       | .player _ .graveyard =>
         if s.locate id != some proposed && replacesGraveyardWithDeckBottom s id then
           (.player owner .deck, .bottom, true)
+        else if s.locate id != some proposed && replacesGraveyardWithBanishment s id then
+          (.player owner .banished, .top, false)
         else (proposed, pos, fd)
+      | .player p .soul =>
+        let actual := soulEntryDestination s id p
+        if actual == proposed then (proposed, pos, fd) else (actual, .top, false)
+      | .player _ .deck => (proposed, deckInsertionPosition s proposed pos, fd)
       | _ => (proposed, pos, fd)
   else (proposed, pos, fd)
 
@@ -190,21 +359,30 @@ def ruleMoveEvents (s : GameState) (id id' : ObjId) (src dst : Zone) : List Even
   let actual := (ruleMoveParameters s id dst .top false).1
   let normalized := ((s.obj? id).map fun obj => Zone.normalize obj.owner actual).getD actual
   let reveal := match dst, actual with
-    | .player _ .graveyard, .player _ .deck | _, .player _ .outside => replacementPublicEvent s id src
+    | .player _ .graveyard, .player _ .deck | .player _ .graveyard, .player _ .banished
+    | _, .player _ .outside => replacementPublicEvent s id src
     | _, _ => []
-  reveal ++ [.moved id id' src normalized]
+  let banished := match dst, normalized with
+    | .player _ .graveyard, .player owner .banished => [Event.banished owner id' false (some owner)]
+    | _, _ => []
+  reveal ++ [.moved id id' src normalized] ++ banished
 
 /-- Clearing a card still goes to a non-arena zone, regardless of a graveyard replacement. -/
 theorem graveyardRuleDestination (s : GameState) (id : ObjId) (p : PlayerId) (pos : Pos) (fd : Bool)
     (o : Object) (ho : s.obj? id = some o) :
     let dst := (ruleMoveParameters s id (.player p .graveyard) pos fd).1
     Zone.normalize o.owner dst = dst ∧
-      (dst = .player o.owner .graveyard ∨ dst = .player o.owner .deck ∨ dst = .player o.owner .outside) := by
+      (dst = .player o.owner .graveyard ∨ dst = .player o.owner .deck ∨
+        dst = .player o.owner .outside ∨ dst = .player o.owner .banished) := by
   let graveyard := Zone.player o.owner .graveyard
   by_cases removed : replacesMoveWithRemoval s id graveyard = true
   · simp [ruleMoveParameters, ho, graveyard, removed, Zone.normalize, ZoneKind.isArena]
-  · by_cases redirected : s.locate id ≠ some graveyard ∧ replacesGraveyardWithDeckBottom s id = true
-    <;> simp [ruleMoveParameters, ho, graveyard, removed, redirected, Zone.normalize, ZoneKind.isArena]
+  · by_cases deck : s.locate id ≠ some graveyard ∧ replacesGraveyardWithDeckBottom s id = true
+    · simp [ruleMoveParameters, ho, graveyard, removed, deck, Zone.normalize, ZoneKind.isArena]
+    · by_cases banished : s.locate id ≠ some graveyard ∧ replacesGraveyardWithBanishment s id = true
+      · have noDeck : replacesGraveyardWithDeckBottom s id ≠ true := fun h => deck ⟨banished.1, h⟩
+        simp [ruleMoveParameters, ho, graveyard, removed, banished, noDeck, Zone.normalize, ZoneKind.isArena]
+      · simp [ruleMoveParameters, ho, graveyard, removed, deck, banished, Zone.normalize, ZoneKind.isArena]
 
 /-- Everything outside zones, objects, counters, pools, hero life, and zone entry history
 is unchanged (config, cards, turn, active, and future metadata fields). -/
@@ -216,8 +394,17 @@ def SameMeta (s s' : GameState) : Prop :=
       nextTimestamp := s.nextTimestamp
       pools := s.pools
       heroLife := s.heroLife
+      activeReplacements := s.activeReplacements
       cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
-      instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn } = s
+      banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
+      cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
+      colorsEnteredSoulThisTurn := s.colorsEnteredSoulThisTurn
+      soulEntryNamesThisTurn := s.soulEntryNamesThisTurn
+      alliesEnteredGraveyardThisTurn := s.alliesEnteredGraveyardThisTurn
+      colorsEnteredGraveyardThisTurn := s.colorsEnteredGraveyardThisTurn
+      instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn
+      holoAuraEnteredThisTurn := s.holoAuraEnteredThisTurn
+      cardEnteredGraveyardThisTurn := s.cardEnteredGraveyardThisTurn } = s
 
 namespace SameMeta
 
@@ -231,9 +418,18 @@ theorem trans {s s' s'' : GameState} (h1 : SameMeta s s') (h2 : SameMeta s' s'')
   have := congrArg (fun x : GameState =>
     ({ x with
          objects := s.objects, zones := s.zones, nextId := s.nextId,
-         nextTimestamp := s.nextTimestamp, pools := s.pools, heroLife := s.heroLife,
+         nextTimestamp := s.nextTimestamp, pools := s.pools, heroLife := s.heroLife
+         activeReplacements := s.activeReplacements
          cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
-         instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn } :
+         banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
+         cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
+         colorsEnteredSoulThisTurn := s.colorsEnteredSoulThisTurn
+         soulEntryNamesThisTurn := s.soulEntryNamesThisTurn
+         alliesEnteredGraveyardThisTurn := s.alliesEnteredGraveyardThisTurn
+         colorsEnteredGraveyardThisTurn := s.colorsEnteredGraveyardThisTurn
+         instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn
+         holoAuraEnteredThisTurn := s.holoAuraEnteredThisTurn
+         cardEnteredGraveyardThisTurn := s.cardEnteredGraveyardThisTurn } :
       GameState)) h2
   simp only at this
   rw [← h1]
@@ -480,7 +676,7 @@ theorem moveObj_spec_dst {s s' : GameState} {id id' : ObjId} {dst : Zone} {pos :
         rfl
       split at h
       · rename_i hcr
-        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        simp only [GameState.recordHoloAuraEntry, Option.some.injEq, Prod.mk.injEq] at h
         obtain ⟨rfl, rfl⟩ := h
         refine ⟨src, Zone.normalize o.owner dst, ?_, o, hobj, rfl⟩
         refine ⟨hsrc, hid, hvalid, hne, rfl, rfl, Or.inr rfl, ⟨by simp, Or.inr (by simp)⟩,
@@ -624,7 +820,7 @@ theorem moveObj_ownerOk {s s' : GameState} {id id' : ObjId} {dst : Zone} {pos : 
       have hnorm : Zone.normalize o0.owner dst = Zone.player p k := hzd.symm ▸ hd.symm
       cases dst with
       | combatChain => simp [Zone.normalize] at hnorm
-      | stack => simp [Zone.normalize] at hnorm
+      | stack | eventDeck => simp [Zone.normalize] at hnorm
       | player q l =>
         simp only [Zone.normalize] at hnorm
         split at hnorm
@@ -732,7 +928,7 @@ theorem moveObj_arena_preserves {s s' : GameState} {id id' : ObjId} {src dst : Z
     have hnorm : Zone.normalize o.owner dst = dst := by
       cases dst with
       | combatChain => rfl
-      | stack => simp [Zone.isArena] at hdst
+      | stack | eventDeck => simp [Zone.isArena] at hdst
       | player q k =>
         simp only [Zone.isArena] at hdst
         simp [Zone.normalize, hdst]

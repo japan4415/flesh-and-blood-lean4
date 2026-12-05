@@ -268,19 +268,21 @@ def ARC_035_Y : CardDef :=
             { body := .prim (.preventDamageOnce .controller (.sourceCounterCount .steam)) } ] }
     status := .full }
 
-/-- Hyper Driver (ARC036). -/
-def ARC_036_R : CardDef :=
-  { Meta.ARC_036_R_meta with
-    front := { Meta.ARC_036_R_meta.front with
-      entryCounters := [(.steam, 3)]
+/-- Hyper Driver stores steam and converts it into a resource once per turn when Boost is paid. -/
+def hyperDriver (base : CardDef) (steam : Nat) : CardDef :=
+  { base with
+    front := { base.front with
+      entryCounters := [(.steam, steam)]
       abilities :=
         [ .triggered (.onCountersEmptied .steam) false none none
             { body := .prim (.destroy .self_) }
         , .triggered .onBoost true none none
             { body := .seqL
                 [ .prim (.removeCounter .self_ .steam (.const 1))
-                , .prim (.gainResource .controller (.const 1)) ] } ] }
-    status := .full }
+                , .prim (.gainResource .controller (.const 1)) ] } ] } }
+
+/-- Hyper Driver (ARC036). -/
+def ARC_036_R : CardDef := { hyperDriver Meta.ARC_036_R_meta 3 with status := .full }
 
 /-- Optekal Monocle (ARC037). -/
 def ARC_037_B : CardDef :=
@@ -316,7 +318,8 @@ def ARC_040 : CardDef :=
   { Meta.ARC_040_meta with
     front := { Meta.ARC_040_meta.front with
       abilities := [ .activated .action true { actionPoints := 1, resources := 1 } [] none true
-        { body := .prim (.putHandArsenal .controller { subtypes := [.arrow] } true) } ] }
+        { body := .ifThen (.zoneEmpty .controller .arsenal)
+            (.prim (.putHandArsenal .controller { subtypes := [.arrow] } true)) .nop } ] }
     status := .full }
 
 /-- Skullbone Crosswrap (ARC041). -/
@@ -332,7 +335,8 @@ def ARC_042 : CardDef :=
   { Meta.ARC_042_meta with
     front := { Meta.ARC_042_meta.front with
       abilities := [ .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none true
-        { body := .prim (.putHandArsenal .controller { subtypes := [.arrow] } false (some 1)) } ] }
+        { body := .ifThen (.zoneEmpty .controller .arsenal)
+            (.prim (.putHandArsenal .controller { subtypes := [.arrow] } false (some 1))) .nop } ] }
     status := .full }
 
 /-- Red in the Ledger (ARC043). -/
@@ -510,7 +514,7 @@ def ARC_074_B : CardDef := { Meta.ARC_074_B_meta with status := .full }
 /-- Rule-defined token shared by Runeblade effects (CR 8.6.3). -/
 def runechantToken : CardDef :=
   let body := Effect.seqL
-    [ .prim (.destroy .self_), .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1)) ]
+    [ .prim (.destroy .self_), .prim (.arcaneDamageToMany (.runechant (.ownerOfSlot 0))) ]
   let ability := Ability.triggered .onPlayAttackOrWeapon false none none
     { targets := [{ kind := .opposingHero }], body }
   { Meta.ARC_112_meta with

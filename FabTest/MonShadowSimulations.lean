@@ -47,8 +47,8 @@ private def shackleScenario (power : Int) : Option Bool := do
   let [trigger] ← some ourTurn.pendingTriggers | none
   let resolved ← resolveTrigger ourTurn
   let [banished] ← some (resolved.zone (.player payer .banished)) | none
-  let ours ← (microStep { resolved with pending := [.endPhaseStart payer] }).map Prod.fst
-  let theirs ← (microStep { resolved with pending := [.endPhaseStart opponent] }).map Prod.fst
+  let ours ← (resolveEndPhaseBloodDebt resolved payer).map Prod.fst
+  let theirs ← (resolveEndPhaseBloodDebt resolved opponent).map Prod.fst
   let nextTurn ← beginActionPhase { ours with turn := ours.turn + 2 } payer
   let emptyDeck ← resolveTrigger nextTurn
   return notOurs.pendingTriggers.isEmpty && trigger.source == source &&
@@ -121,18 +121,18 @@ private def debtAttackScenario (power : Int) (cost : Nat) : Option Bool := do
   let funded := actionPhase.setPool payer { actionPoints := 1, resources := cost + 1 }
   let (banished, source) ← placeCard funded payer .banished attack
   let (rival, other) ← placeCard banished opponent .banished attack
-  let permission (id : ObjId) : ContinuousEffect :=
-    { id := id.n, source := id, controller := payer, target := .obj id, op := .allowBanishedPlay none
+  let permission (player : PlayerId) (id : ObjId) : ContinuousEffect :=
+    { id := id.n, source := id, controller := player, target := .obj id, op := .allowBanishedPlay none
       duration := .thisTurn, timestamp := ⟨0⟩ }
-  let ready := { rival with activeEffects := [permission source, permission other] }
+  let ready := { rival with activeEffects := [permission payer source, permission opponent other] }
   let hidden := updateSingleObject ready source (fun obj => { obj with faceDown := true })
   let cannotPay := ready.setPool payer { actionPoints := 1, resources := cost - 1 }
   let play : Action := ⟨.player payer, .playCard source⟩
   let rolledBack ← runActions cannotPay [play]
-  let before ← (microStep { ready with pending := [.endPhaseStart payer] }).map Prod.fst
+  let before ← (resolveEndPhaseBloodDebt ready payer).map Prod.fst
   let defending ← runActions ready (play :: (passBoth ++ passBoth))
   let pastDamage ← runActions defending (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth))
-  let after ← (microStep { pastDamage with pending := [.endPhaseStart payer] }).map Prod.fst
+  let after ← (resolveEndPhaseBloodDebt pastDamage payer).map Prod.fst
   return (legalActions ready).contains play && !(legalActions hidden).contains play &&
     !(legalActions rival).contains play && rolledBack.poolOf payer == cannotPay.poolOf payer &&
     rolledBack.locate source == some (.player payer .banished) &&

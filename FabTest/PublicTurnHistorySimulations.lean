@@ -1,9 +1,11 @@
 module
 
+import FabCards.DTD
 import FabCards.HVY
 import FabCards.OMN
 import FabCards.ROS
 import FabTest.CruSimulationFixtures
+meta import FabCards.DTD
 meta import FabCards.HVY
 meta import FabCards.OMN
 meta import FabCards.ROS
@@ -100,5 +102,47 @@ private def starfall (spell : CardDef) (normal bonus : Nat) (choice : GraveCase)
   (FabCards.OMN.OMN_118_R, 3, 2), (FabCards.OMN.OMN_119_Y, 2, 2), (FabCards.OMN.OMN_120_B, 1, 2)].all
   fun (card, base, bonus) => ([.existing, .opponentEntered, .entered, .enteredAndLeft] : List GraveCase).all
     fun choice => [false, true].all fun ally => starfall card base bonus choice ally == some true
+
+private def drawFixture (s : GameState) (hero : PlayerId) (drawn : Nat) : Option GameState := do
+  let ready ← (List.range drawn).foldlM (fun state _ =>
+    (placeCard state hero .deck filler).map Prod.fst) s
+  return (List.range (drawn + 1)).foldl (fun state _ => (drawOne state hero).1) ready
+
+private def holdLine (drawn : Nat) : Option Bool := do
+  let card := FabCards.DTD.DTD_228_B
+  let strike := { filler with front := { filler.front with power := some 7 } }
+  let (s, attack) ← placeInHand (arena [card, strike]) payer strike
+  let (s, reaction) ← placeInHand s opponent card
+  let s ← drawFixture s payer drawn
+  let s ← drawFixture s opponent 2
+  let offered ← runActions s (play attack :: passBoth ++ passBoth ++
+    [⟨.player opponent, .defendDone⟩] ++ passBoth ++ [⟨.player payer, .pass⟩])
+  let resolved ← runActions offered (⟨.player opponent, .playCard reaction⟩ :: passBoth.reverse)
+  let damage ← runActions resolved passBoth
+  let (nextTurn, _) ← microStep { damage with pending := [.endTurnCleanup payer] }
+  return card.wfBool && resolved.drewCardThisTurn.count payer == drawn &&
+    damage.lifeOf opponent == (if drawn ≥ 2 then 22 else 19) && nextTurn.drewCardThisTurn.isEmpty
+
+#guard [0, 1, 2, 3].all fun drawn => holdLine drawn == some true
+
+private def balanceJustice (drawn : Nat) (split : Bool) : Option Bool := do
+  let card := FabCards.HVY.HVY_195
+  let other : PlayerId := ⟨2⟩
+  let last : PlayerId := ⟨3⟩
+  let players := [payer, opponent, other, last]
+  let s := { arena [card, filler] with
+      config := { format := .upf, mode := .upf 4 }, turnOrder := players }
+  let s := (s.setLife other 24).setLife last 24
+  let (s, helm) ← placeCard s payer .head card
+  let s ← drawFixture s payer 2
+  let s ← drawFixture s other drawn
+  let s ← drawFixture s opponent (if split then 1 else 0)
+  let (s, _) ← placeCard s payer .deck filler
+  let activation : Action := ⟨.player payer, .activateAbility helm 0⟩
+  if drawn < 2 then return !(legalActions s).contains activation
+  let done ← runActions s (activation :: players.map (fun player => ⟨.player player, .pass⟩))
+  return card.wfBool && (done.locate helm).isNone && done.drewCardThisTurn.count payer == 3
+
+#guard [0, 1, 2, 3].all fun drawn => [true, false].all fun split => balanceJustice drawn split == some true
 
 end FabTest.PublicTurnHistorySimulations

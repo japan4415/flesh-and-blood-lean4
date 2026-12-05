@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.ThroughEle
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria Ice equipment and player-wide cost increases -/
 
@@ -19,12 +21,7 @@ private def board (cards : List CardDef) : GameState :=
 -- ELE144 taxes each opposing play or activation only after resolution.
 -- The cost stays with the player for the turn and does not change prevention.
 private def heart : Option Bool := do
-  let tax := Effect.grant (.player .opposingHero) (.modifyCost 1) .thisTurn
-  let chest : CardDef :=
-    { id := ⟨"simulation-ice-activation-surcharge-source"⟩
-      front := { name := "Test Ice chest with a resolved surcharge", types := [.equipment], subtypes := [.chest],
-                 defense := some 1, keywords := [.arcaneBarrier 1, .bladeBreak], supertypes := [.talent .ice],
-                 abilities := [.activated .action true { actionPoints := 1, resources := 1 } [] none true { body := tax }] } }
+  let chest ← FabCards.throughEleDB.find? ⟨"ELE_144"⟩
   let instant : CardDef :=
     { id := ⟨"simulation-card-paying-printed-resource"⟩
       front := { name := "Test instant with a printed cost", types := [.instant], cost := some { resources := 1 } } }
@@ -72,22 +69,20 @@ private def heart : Option Bool := do
 -- resolved token is placed under either hero selected by the controller.
 private def coat (self : Bool) : Option Bool := do
   let target := if self then payer else opponent
-  let aura : CardDef :=
-    { id := ⟨"simulation-ice-equipment-token"⟩
-      front := { name := "Test token created by equipment", types := [.token], subtypes := [.aura] } }
-  let card : CardDef :=
-    { id := ⟨"simulation-ice-equipment-hero-selection"⟩
-      front := { name := "Test sacrificial Ice chest", types := [.equipment], subtypes := [.chest],
-                 defense := some 0, supertypes := [.talent .ice],
-                 abilities := [.activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none true
-                   { body := .prim (.createToken (.seated target) aura.id 1) }] } }
-  let (ready, id) ← placeCard (board [aura, card]) payer .chest card
-  let activate : Action := ⟨.player payer, .activateAbility id 0 none⟩
+  let aura ← FabCards.throughEleDB.find? ⟨"ELE_111"⟩
+  let card ← FabCards.throughEleDB.find? ⟨"ELE_145"⟩
+  let hero : CardDef :=
+    { id := ⟨"simulation-ice-equipment-hero"⟩, front := { name := "Test targetable hero", types := [.hero] } }
+  let (withPayer, payerHero) ← placeCard (board [aura, card, hero]) payer .hero hero
+  let (withOpponent, rivalHero) ← placeCard withPayer opponent .hero hero
+  let (ready, id) ← placeCard withOpponent payer .chest card
+  let activate : Action := ⟨.player payer, .activateAbility id 0 (some (if self then payerHero else rivalHero))⟩
   let paid ← runActions ready [activate]
   let resolved ← runActions paid passBoth
   let effect := fun state : GameState => (state.zone (.player target .permanent)).length
   return (paid.locate id).isNone && effect paid == 0 && (paid.poolOf payer).actionPoints == 0 &&
     effect resolved == 1 && (resolved.poolOf payer).actionPoints == 1 &&
+    (resolved.zone (.player target .permanent)).all (fun token => (resolved.cardDefOf? token).any (·.id == aura.id)) &&
     (resolved.zone (.player (if self then opponent else payer) .permanent)).isEmpty &&
     !(legalActions resolved).contains activate
 

@@ -2,8 +2,10 @@ module
 
 import FabTest.CruSimulationFixtures
 import Fab.Rules.Advanced
+import FabCards.MON
 meta import FabTest.CruSimulationFixtures
 meta import Fab.Rules.Advanced
+meta import FabCards.MON
 
 /-! # Monarch Light counters, damage modifiers, and equipment -/
 
@@ -51,20 +53,9 @@ private def runEffect (state : GameState) (player : PlayerId) (source : ObjId)
     (effects : List Effect) : Option GameState :=
   ((advance 64 { state with pending := .run player source false [] effects :: state.pending } []).toOption).map Prod.fst
 
-private def controlledWeapon (state : GameState) (id : ObjId) : Bool :=
-  (state.locate id).any (·.isArena) && (state.characteristics id).any fun c =>
-    c.controller == payer && c.types.contains .weapon
-
-private def distribute (state : GameState) (source : ObjId) (limit : Nat)
-    (choices : List (ObjId × Nat)) : Option GameState :=
-  if (choices.map Prod.snd).sum > limit || !(choices.all (controlledWeapon state ∘ Prod.fst)) then none
-  else runEffect state payer source (choices.map fun (id, amount) =>
-    .prim (.addCounter (.declared id) .plusOnePower (.const amount)))
-
 -- MON069–MON071 budget the selected distribution on resolution, then remove
 -- every power counter from the controller's weapons at the beginning of their end phase.
-private def glistenScenario (limit first second : Nat) : Option Bool := do
-  let spell := instant "simulation-counter-distribution" 2
+private def glistenScenario (spell : CardDef) (limit first second : Nat) (offTurn : Bool) : Option Bool := do
   let weapon : CardDef :=
     { id := ⟨"simulation-counter-weapon"⟩
       front := { name := "Test weapon", types := [.weapon], subtypes := [.sword], power := some 2 } }
@@ -75,71 +66,74 @@ private def glistenScenario (limit first second : Nat) : Option Bool := do
   let (withAura, right) ← placeCard equipped payer .permanent temporary
   let (withRival, rival) ← placeCard withAura opponent .weapon weapon
   let modified := installEffect withRival left right payer (.addType .weapon) .thisActionPhase
-  let ready := [left, right, rival].foldl (fun s k => updateSingleObject s k (·.addCounterVal .plusOnePower 1)) modified
-  let paid ← runActions ready (play payer id :: passBoth)
-  let resolved ← distribute paid id limit [(left, first), (right, second)]
+  let turnPlayer := if offTurn then opponent else payer
+  let ready := [left, right, rival].foldl (fun s k => updateSingleObject s k (·.addCounterVal .plusOnePower 1))
+    { modified with active := some turnPlayer, pending := [.priority turnPlayer 0] }
+  let pick (target : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard target⟩
+  let start := if offTurn then [⟨.player opponent, .pass⟩] else []
+  let paid ← runActions ready (start ++ play payer id :: passBoth)
+  let full ← runActions paid (List.replicate limit (pick (some left)))
+  let chosen ← runActions paid (List.replicate first (pick (some left)) ++ List.replicate second (pick (some right)))
+  let resolved ← runActions chosen [pick none]
   let count (state : GameState) (object : ObjId) :=
     (state.obj? object).map (·.counterCount .plusOnePower)
-  let schedule (state : GameState) (ending : PlayerId) :=
-    if ending != payer then state else
-      let effects := state.expireEffects .thisActionPhase
-      let weapons := (activationArenaZones effects).flatMap effects.zone |>.eraseDups
-      let clean := Effect.seqL ((weapons.filter (controlledWeapon effects)).map fun w =>
-        .prim (.removeAllCounters (.declared w) .plusOnePower))
-      registerDelayedEffect effects payer id (.phase .endPhase) clean
-  let staged := schedule resolved payer
-  let other := schedule resolved opponent
-  let opening ← ((advance 64 { staged with pending := [.endPhaseStart payer] } []).toOption).map Prod.fst
+  let staged ← if offTurn then
+    (microStep { resolved with pending := [.endPhaseStart opponent] }).map Prod.fst
+    else some resolved
+  let (armed, later) ← placeCard staged payer .weapon weapon
+  let staged := updateSingleObject armed later (fun obj => (obj.addCounterVal .plusOnePower 2).addCounterVal .aim 1)
+  let opening ← ((advance 64 { staged with active := some payer, pending := [.endPhaseStart payer] } []).toOption).map Prod.fst
   let [trigger] ← some opening.pendingTriggers | none
   let ended ← runActions opening [⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩]
-  return (paid.poolOf payer).resources == 4 && (distribute paid id limit [(left, limit + 1)]).isNone &&
-    (distribute paid id limit [(rival, 1)]).isNone && other.delayedTriggers.isEmpty &&
+  return (paid.poolOf payer).resources == 4 && (runActions full [pick (some left)]).isNone &&
+    (runActions paid [pick (some rival)]).isNone && count chosen left == some 1 &&
+    staged.pendingTriggers.isEmpty && staged.delayedTriggers.length == 1 &&
+    count staged left == some (first + 1) && opening.delayedTriggers.isEmpty &&
     count resolved left == some (first + 1) && count resolved right == some (second + 1) &&
-    count ended left == some 0 && count ended right == some (second + 1) && count ended rival == some 1
+    count ended left == some 0 && count ended right == some (second + 1) && count ended rival == some 1 &&
+    count ended later == some 0 && (ended.obj? later).map (·.counterCount .aim) == some 1
 
-#guard glistenScenario 4 2 2 == some true
-#guard glistenScenario 3 3 0 == some true
-#guard glistenScenario 2 0 0 == some true
+#guard glistenScenario FabCards.MON.MON_069_R 4 2 2 false == some true
+#guard glistenScenario FabCards.MON.MON_070_Y 3 3 0 false == some true
+#guard glistenScenario FabCards.MON.MON_071_B 2 0 0 true == some true
 
 -- MON075–MON077 use the opponent's current-turn banishment events while this
 -- card is defending, even if cards have already moved out of banished.
-private def beliefScenario (power : Int) (additional : Nat) : Option Bool := do
+private def beliefScenario (guard : CardDef) (additional : Nat) (opponentBanished : Bool) : Option Bool := do
   let attack := strike "simulation-testing-defense" 6 3
-  let base := strike "simulation-conditional-defense" power 2
-  let guard := { base with front := { base.front with cost := some { resources := 2, actionPoints := 1 } } }
+  let recipient := if opponentBanished then payer else opponent
   let (holding, id) ← placeInHand (table [attack, guard]) payer attack
   let (withGuard, defender) ← placeInHand holding opponent guard
+  let (withReserve, reserve) ← placeInHand withGuard opponent guard
   let (withCards, toBanish) ← (List.range (2 + additional)).foldlM (fun (state, ids) _ => do
-    let (s, next) ← placeCard state payer .graveyard attack
-    some (s, next :: ids)) (withGuard, [])
+    let (s, next) ← placeCard state recipient .graveyard attack
+    some (s, next :: ids)) (withReserve, [])
   let defending ← beginAttack withCards id
   let blocked ← runActions defending [⟨.player opponent, .defendCard defender⟩]
   let link ← activeLink blocked
-  let [defendingId] ← some link.defending | none
   let (banished, events) ← toBanish.foldlM (fun (state, history) selected => do
     let (moved, _, logged) ← banishOne state selected true
     some (moved, history ++ logged)) (blocked, [])
-  let first ← (banished.zone (.player payer .banished)).head?
-  let (movedOut, _) ← moveRuleObj banished first (.player payer .graveyard) .top false
+  let first ← (banished.zone (.player recipient .banished)).head?
+  let (movedOut, _) ← moveRuleObj banished first (.player recipient .graveyard) .top false
   let count := events.countP fun
-    | .banished recipient _ _ _ => recipient == payer
+    | .banished player _ _ _ => player == recipient
     | _ => false
-  let adjusted := if count >= 3 then installEffect movedOut defendingId defendingId opponent (.addDefense 2) .thisChainLink
-    else movedOut
-  let damaged ← finishDamage adjusted
-  let defense := if additional == 0 then 2 else 4
+  let damaged ← finishDamage movedOut
+  let defense := if additional > 0 && opponentBanished then 4 else 2
   return objEffectiveDefense withCards defender == some 2 && linkTotalDefense blocked link == 2 &&
-    count == 2 + additional && (movedOut.zone (.player payer .banished)).length == count - 1 &&
-    linkTotalDefense adjusted link == defense && damaged.lifeOf opponent == 14 + Int.ofNat defense
+    count == 2 + additional && movedOut.cardsEnteredBanishedThisTurn.count recipient == count &&
+    (movedOut.zone (.player recipient .banished)).length == count - 1 &&
+    objEffectiveDefense movedOut reserve == some 2 &&
+    linkTotalDefense movedOut link == defense && damaged.lifeOf opponent == 14 + Int.ofNat defense
 
-#guard beliefScenario 5 1 == some true
-#guard beliefScenario 4 0 == some true
-#guard beliefScenario 3 2 == some true
+#guard [FabCards.MON.MON_075_R, FabCards.MON.MON_076_Y, FabCards.MON.MON_077_B].all fun card =>
+  [0, 1, 2].all fun additional => [true, false].all fun rival =>
+    beliefScenario card additional rival == some true
 
 -- MON084–MON086 announce the attacking or defending attack action before
 -- discounting the instant. Negative power is retained until combat reads it.
-private def beamScenario (loss : Nat) (shadow onDefense : Bool) : Option Bool := do
-  let spell := instant "simulation-shadow-discount-instant" 1
+private def beamScenario (spell : CardDef) (loss : Nat) (shadow onDefense : Bool) : Option Bool := do
   let attacker := strike "simulation-beam-attacking-card" 1 3 (shadow && !onDefense)
   let defender := strike "simulation-beam-defending-card" 1 1 (shadow && onDefense)
   let (withAttack, attackId) ← placeInHand (table [spell, attacker, defender]) payer attacker
@@ -151,26 +145,51 @@ private def beamScenario (loss : Nat) (shadow onDefense : Bool) : Option Bool :=
   let source ← link.attack
   let [guard] ← some link.defending | none
   let target := if onDefense then guard else source
-  let targetFace ← blocked.objectFace? target
-  let (onStack, _) ← applyFrame blocked (play payer spellId)
-  let .playPayCost player layer fromArsenal mode cost :: rest := onStack.pending | none
-  let discount := if targetFace.supertypes.contains (.talent .shadow) then 1 else 0
-  let payable := Frame.playPayCost player layer fromArsenal mode { cost with resources := cost.resources - discount }
-  let declaring := { onStack with pending := payable :: rest }
-  let paid ← ((advance 64 declaring []).toOption).map Prod.fst
+  let declaring ← runActions blocked [play payer spellId]
+  let choose (id : ObjId) : Action := ⟨.player payer, .pickObjectTarget id⟩
+  let (paid, events) ← (step 64 declaring (choose target)).toOption
+  let [layer] := paid.zone .stack | none
   let resolved ← runActions paid passBoth
-  let modified := installEffect resolved layer target payer (.subPower loss) .thisChainLink
-  let boosted := installEffect modified layer target payer (.addPower 3) .thisChainLink
-  return (paid.poolOf payer).resources == (if shadow then 6 else 5) &&
-    (modified.characteristics target).bind (·.power) == some (1 - Int.ofNat loss) &&
+  let boosted := installEffect resolved layer target payer (.addPower 3) .thisChainLink
+  return !canPlayCard ready payer spellId &&
+    (legalActions declaring).contains (choose source) && (legalActions declaring).contains (choose guard) &&
+    events.contains (.targetedCombatCard layer target) &&
+    (declaring.poolOf payer).resources == 6 && (paid.poolOf payer).resources == (if shadow then 6 else 5) &&
+    (resolved.characteristics target).bind (·.power) == some (1 - Int.ofNat loss) &&
     (boosted.characteristics target).bind (·.power) == some (4 - Int.ofNat loss) &&
-    linkTotalDefense modified link == 1 &&
-    linkAttackPower modified link == (if onDefense then 1 else 1 - loss) &&
+    linkTotalDefense resolved link == 1 &&
+    linkAttackPower resolved link == (if onDefense then 1 else 1 - loss) &&
     cardIn resolved payer .graveyard spell
 
-#guard beamScenario 3 true false == some true
-#guard beamScenario 2 false true == some true
-#guard beamScenario 1 true true == some true
+#guard [(FabCards.MON.MON_084_R, 3), (FabCards.MON.MON_085_Y, 2), (FabCards.MON.MON_086_B, 1)].all
+  fun (spell, loss) => [true, false].all fun shadow => [true, false].all fun defender =>
+    beamScenario spell loss shadow defender == some true
+
+-- An earlier attack still on the open combat chain remains a legal target.
+private def beamEarlierLinkScenario : Option Bool := do
+  let spell := FabCards.MON.MON_084_R
+  let base := strike "simulation-beam-earlier-link" 4 2 true
+  let first := { base with front := { base.front with keywords := [.goAgain] } }
+  let second := strike "simulation-beam-active-link" 2 2
+  let (withFirst, firstId) ← placeInHand (table [spell, first, second]) payer first
+  let (withSecond, secondId) ← placeInHand withFirst payer second
+  let (ready, spellId) ← placeInHand withSecond payer spell
+  let attacking ← beginAttack ready firstId
+  let earlier ← activeLink attacking
+  let previous ← earlier.attack
+  let damaged ← finishDamage attacking
+  let resolvedFirst ← runActions damaged passBoth
+  let next ← beginAttack resolvedFirst secondId
+  let active ← activeLink next
+  let reaction ← runActions next [⟨.player opponent, .defendDone⟩]
+  let declared ← runActions reaction [play payer spellId]
+  let target : Action := ⟨.player payer, .pickObjectTarget previous⟩
+  let resolved ← runActions declared (target :: passBoth)
+  return (legalActions declared).contains target &&
+    (resolved.characteristics previous).bind (·.power) == some 1 &&
+    linkAttackPower resolved active == 2 && (resolved.poolOf payer).resources == 6
+
+#guard beamEarlierLinkScenario == some true
 
 -- MON087 looks at the opposing hero's talent and the life totals on
 -- resolution. The damage bonus is independent from the caster's life total.
@@ -213,33 +232,17 @@ private def rayScenario (shadow lower : Bool) : Option Bool := do
 #guard rayScenario true false == some true
 #guard rayScenario false true == some true
 
-private def pitchWithSoulBonus (state : GameState) (source card : ObjId)
-    (history : List Event) : Option GameState := do
-  let movedIntoSoul := history.any fun
-    | .moved _ _ _ (.player player .soul) => player == payer
-    | _ => false
-  let (payment, events) ← applyFrame state ⟨.player payer, .pitchCard card⟩
-  let bonus := events.countP fun
-    | .pitched player id resources _ => player == payer && resources > 0 && movedIntoSoul &&
-      state.locate source == some (.player payer .chest) &&
-      (payment.objectFace? id).any (·.supertypes.contains (.talent .light))
-    | _ => false
-  let funded := payment.setPool payer ((payment.poolOf payer).addResources bonus)
-  ((advance 64 funded []).toOption).map Prod.fst
-
--- MON060 pays the modified pitch amount during payment rather than gaining a
--- resource after the spell resolves. Multiple Light pitches can get the bonus.
-private def vestigeScenario (light addSoul : Bool) : Option Bool := do
-  let armor : CardDef :=
-    { id := ⟨"simulation-light-pitch-chest"⟩
-      front := { name := "Test light chest", types := [.equipment], subtypes := [.chest],
-                 keywords := [.bladeBreak], defense := some 1 } }
+-- MON060 modifies assets as each Light card pays a cost.
+private def vestigeScenario (light addSoul : Bool) (chi : Bool := false) (faceDown : Bool := false) :
+    Option Bool := do
+  let armor := FabCards.MON.MON_060
   let payment : CardDef :=
     { id := ⟨"simulation-pitch-one-card"⟩
       front := { name := "Test pitch card", types := [.action], pitch := some 1, color := some .red,
+                 pitchAsset := if chi then .chi else .resource,
                  supertypes := if light then [.talent .light] else [.generic] } }
   let base := strike "simulation-pay-with-vestige-attack" 4 2
-  let expectedBonus := light && addSoul
+  let expectedBonus := light && addSoul && !faceDown
   let cost := if expectedBonus then 4 else 2
   let attack := { base with front := { base.front with cost := some { resources := cost, actionPoints := 1 } } }
   let honest := (table [armor, attack, payment]).setPool payer { actionPoints := 1 }
@@ -248,23 +251,35 @@ private def vestigeScenario (light addSoul : Bool) : Option Bool := do
   let (one, first) ← placeInHand holding payer payment
   let (two, second) ← placeInHand one payer payment
   let (ready, marker) ← placeCard two payer (if addSoul then .hand else .soul) payment
-  let (prepared, events) ← if addSoul then do
-    let (withSoul, placed, events) ← putIntoSoul ready payer marker
+  let ready := updateSingleObject ready source (fun obj => { obj with faceDown })
+  let prepared ← if addSoul then do
+    let (withSoul, placed, _) ← putIntoSoul ready payer marker
     let (withoutSoul, _, _) ← banishOne withSoul placed false
-    some (withoutSoul, events)
-    else some (ready, [])
+    some withoutSoul
+    else some ready
   let announcing ← runActions prepared [play payer id]
-  let afterOne ← pitchWithSoulBonus announcing source first events
-  let afterTwo ← pitchWithSoulBonus afterOne source second events
-  let cannotOverpitch := (pitchWithSoulBonus afterTwo source second events).isNone
-  return (afterOne.poolOf payer).resources == (if expectedBonus then 2 else 1) &&
-    (afterTwo.poolOf payer).resources == 0 && (afterTwo.poolOf payer).actionPoints == 0 &&
+  let pick (card : ObjId) : Action := ⟨.player payer, .pitchCard card⟩
+  let (afterOne, firstEvents) ← (step 64 announcing (pick first)).toOption
+  let (afterTwo, secondEvents) ← (step 64 afterOne (pick second)).toOption
+  let resources := if expectedBonus then 2 else if chi then 0 else 1
+  let chiPaid := if chi && !expectedBonus then 1 else 0
+  let paid (events : List Event) : Bool := events.any fun
+    | .pitched player _ r c => player == payer && r == resources && c == chiPaid
+    | _ => false
+  return potentialResourceEnergy announcing payer ==
+      ((announcing.zone (.player payer .hand)).length * (resources + chiPaid)) &&
+    (afterOne.poolOf payer).resources == resources && (afterOne.poolOf payer).chi == chiPaid &&
+    paid firstEvents && paid secondEvents &&
+    (afterTwo.poolOf payer).totalEnergy == 0 && (afterTwo.poolOf payer).actionPoints == 0 &&
     (afterTwo.zone (.player payer .pitch)).length == 2 && (afterTwo.zone .stack).length == 1 &&
-    cannotOverpitch && ((soulCount prepared payer == 0) == addSoul)
+    (runActions afterTwo [pick second]).isNone && ((soulCount prepared payer == 0) == addSoul)
 
 #guard vestigeScenario true true == some true
 #guard vestigeScenario true false == some true
 #guard vestigeScenario false true == some true
+#guard vestigeScenario true true true == some true
+#guard vestigeScenario true false true == some true
+#guard vestigeScenario true true false true == some true
 
 private def spellvoid (state : GameState) (source : ObjId) (cap : Nat)
     (kind : DamageKind) (damage : Nat) (accept : Bool) : GameState :=
@@ -280,31 +295,27 @@ private def spellvoid (state : GameState) (source : ObjId) (cap : Nat)
 -- MON061 uses destruction for its instant and can separately be sacrificed to
 -- Spellvoid. Only a selected Light card makes the instant draw a replacement.
 private def haloScenario (light hasPayment : Bool) : Option Bool := do
+  let armor := FabCards.MON.MON_061
   let base := strike "simulation-halo-soul-selection" 1 2
   let offering := { base with front := { base.front with
     supertypes := if light then [.talent .light] else [.generic] } }
   let deckCard := strike "simulation-halo-draw" 2 2
-  let (starting, payment) ← placeCard (table [offering, deckCard]) payer
+  let (starting, payment) ← placeCard (table [offering, deckCard, armor]) payer
     (if hasPayment then .hand else .arsenal) offering
   let (withDeck, _) ← placeCard starting payer .deck deckCard
-  let reward := if hasPayment then Effect.seqL
-    ([.prim (.moveCard (.declared payment) .soul .bottom false)] ++
-      if light then [.prim (.draw .controller (.const 1))] else []) else .nop
-  let armor : CardDef :=
-    { id := ⟨"simulation-soul-activation-equipment"⟩
-      front := { name := "Test soul equipment", types := [.equipment], subtypes := [.head],
-                 keywords := [.spellvoid 2], defense := some 0
-                 abilities := [.activated .instant false { resources := 1 } [{ cost := .destroySelf }]
-                   none false { body := reward }] } }
-  let (ready, source) ← placeCard { withDeck with cards := ⟨armor :: withDeck.cards.cards⟩ } payer .head armor
+  let (ready, source) ← placeCard withDeck payer .head armor
   let use : Action := ⟨.player payer, .activateAbility source 0 none⟩
   let paid ← runActions ready [use]
-  let resolved ← runActions paid passBoth
+  let choosing ← runActions paid passBoth
+  let pick (card : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard card⟩
+  let resolved ← if hasPayment then runActions choosing [pick (some payment), pick none] else some choosing
   let prevented := spellvoid ready source 2 .arcane 1 true
   let next := spellvoid prevented source 2 .arcane 1 true
   let physical := spellvoid ready source 2 .physical 1 true
   let declined := spellvoid ready source 2 .arcane 1 false
   return (paid.poolOf payer).resources == 5 && cardIn paid payer .graveyard armor &&
+    (legalActions choosing).contains (pick (some payment)) == hasPayment &&
+    !(legalActions choosing).contains (pick none) && !resolved.chargedThisTurn.contains payer &&
     !cardIn paid payer .soul offering && cardIn resolved payer .soul offering == hasPayment &&
     cardIn resolved payer .hand deckCard == (light && hasPayment) &&
     cardIn resolved payer .arsenal offering == !hasPayment &&
@@ -323,11 +334,7 @@ private def illusionistAttack (name : String) (power : Int) : CardDef :=
 -- MON090 protects only the next matching attack. Keep the loss attached to
 -- that attack through its stack-to-chain move and use the normal Phantasm check.
 private def dreamScenario : Option Bool := do
-  let equipment : CardDef :=
-    { id := ⟨"simulation-phantasm-loss-equipment"⟩
-      front := { name := "Test phantasm equipment", types := [.equipment], subtypes := [.arms]
-                 keywords := [.spellvoid 1], defense := some 0
-                 abilities := [.activated .action false {} [{ cost := .destroySelf }] none true { body := .nop }] } }
+  let equipment := FabCards.MON.MON_090
   let attack := illusionistAttack "simulation-protected-strike" 5
   let plain := strike "simulation-unrelated-strike" 2 2
   let unrelated := { plain with front := { plain.front with keywords := [.goAgain, .phantasm] } }
@@ -350,11 +357,12 @@ private def dreamScenario : Option Bool := do
   let [layer] ← some (paid.zone .stack) | none
   let qualifying := (paid.objectFace? layer).any
     (cardFaceMatches { CardFilter.attackAction with supertypes := [.class_ .illusionist] })
-  let suppress : ContinuousEffect :=
+  let suppressed := (paid.characteristics layer).any (fun chars => !chars.keywords.contains .phantasm) &&
+    paid.activeEffects.any (fun effect => effect.target == .playTrackedCard layer && effect.op == .suppressPhantasm)
+  let gain : ContinuousEffect :=
     { id := paid.nextTimestamp, source, controller := payer, target := .arsenalCard layer
-      op := .loseKeyword .phantasm, duration := .thisChainLink, timestamp := ⟨paid.nextTimestamp⟩ }
-  let gain := { suppress with id := suppress.id + 1, op := .grantKeyword .phantasm }
-  let prepared := { paid with activeEffects := gain :: suppress :: paid.activeEffects }
+      op := .grantKeyword .phantasm, duration := .thisChainLink, timestamp := ⟨paid.nextTimestamp⟩ }
+  let prepared := { paid with activeEffects := gain :: paid.activeEffects, nextTimestamp := paid.nextTimestamp + 1 }
   let defending ← runActions prepared (passBoth ++ passBoth)
   let link ← activeLink defending
   let blocked ← runActions defending [⟨.player opponent, .defendCard blocker1⟩]
@@ -367,7 +375,7 @@ private def dreamScenario : Option Bool := do
   let nextBlock ← runActions next [⟨.player opponent, .defendCard blocker2⟩]
   let popped ← runActions nextBlock (⟨.player opponent, .defendDone⟩ :: passBoth)
   let voided := spellvoid ready source 1 .arcane 2 true
-  return qualifying && vanilla && cardIn one payer .graveyard equipment &&
+  return qualifying && suppressed && vanilla && cardIn one payer .graveyard equipment &&
     !linkHasKeyword defending link .phantasm && !phantasmTriggered blocked link &&
     damage.lifeOf opponent == 14 && (closed.characteristics spentAttack).any (·.keywords.contains .phantasm) &&
     linkHasKeyword next nextLink .phantasm && popped.combat.isNone && popped.lifeOf opponent == 14 &&
@@ -375,26 +383,50 @@ private def dreamScenario : Option Bool := do
 
 #guard dreamScenario == some true
 
+-- Phantasmify adds Illusionist to an otherwise generic attack at the same play event.
+private def dreamPhantasmifyScenario : Option Bool := do
+  let equipment := FabCards.MON.MON_090
+  let preparation := FabCards.MON.MON_095_R
+  let attack := strike "simulation-dream-phantasmify-attack" 4 0
+  let state := (table [equipment, preparation, attack]).setPool payer { resources := 4, actionPoints := 3 }
+  let (installed, source) ← placeCard state payer .arms equipment
+  let (holding, spell) ← placeInHand installed payer preparation
+  let (ready, attackId) ← placeInHand holding payer attack
+  let prepared ← runActions ready
+    ([⟨.player payer, .activateAbility source 0⟩] ++ passBoth ++ [play payer spell] ++ passBoth)
+  let defending ← beginAttack prepared attackId
+  let link ← activeLink defending
+  let id ← link.attack
+  return (defending.characteristics id).any (·.supertypes.contains (.class_ .illusionist)) &&
+    linkAttackPower defending link == 9 && !linkHasKeyword defending link .phantasm
+
+#guard dreamPhantasmifyScenario == some true
+
 -- MON091 changes the defender's hand before they can declare defense. An
 -- ensuing Phantasm destruction does not undo the already-resolved hand change.
 private def handSwapScenario (hasHand hasDeck : Bool) : Option Bool := do
-  let initial := illusionistAttack "simulation-before-block-hand-change" 9
+  let card := FabCards.MON.MON_091_R
   let toBottom := strike "simulation-hand-card-picked-by-attacker" 4 1
   let newCard := strike "simulation-defender-new-hand-card" 6 1
-  let base := (table [initial, toBottom, newCard]).setPool payer { resources := 3, actionPoints := 1 }
+  let base := (table [card, toBottom, newCard]).setPool payer { resources := 3, actionPoints := 1 }
   let seeded ← if hasDeck then (placeCard base opponent .deck newCard).map Prod.fst else some base
   let (setup, chosen) ← if hasHand then do
     let (s, id) ← placeInHand seeded opponent toBottom
     some (s, some id)
     else some (seeded, none)
-  let put := chosen.toList.map (fun id => Effect.prim (.moveCard (.declared id) .deck .bottom true))
-  let effect := Effect.seqL (put ++ [.prim (.draw .opposingHero (.const 1))])
-  let card := { initial with front := { initial.front with
-    cost := some { resources := 3, actionPoints := 1 }, playEffect := some { body := effect } } }
-  let (ready, id) ← placeInHand { setup with cards := ⟨[card, toBottom, newCard]⟩ } payer card
+  let (ready, id) ← placeInHand setup payer card
   let announced ← runActions ready [play payer id]
-  let defending ← runActions announced (passBoth ++ passBoth)
+  let attacking ← runActions announced passBoth
+  let choosing ← resolveSingleTrigger attacking
+  let pick (p : PlayerId) (card : Option ObjId) : Action := ⟨.player p, .pickShuffleCard card⟩
+  let replaced ← match chosen with
+    | some card => runActions choosing [pick payer (some card), pick payer none]
+    | none => some choosing
+  let defending ← runActions replaced passBoth
   let observed := cardIn announced opponent .hand toBottom == hasHand &&
+    attacking.pendingTriggers.length == 1 && !(legalActions choosing).contains (pick payer none) &&
+    chosen.all (fun card => (legalActions choosing).contains (pick payer (some card)) &&
+      !(legalActions choosing).contains (pick opponent (some card))) &&
     cardIn defending opponent .hand newCard == hasDeck &&
     cardIn defending opponent .hand toBottom == (hasHand && !hasDeck) &&
     cardIn defending opponent .deck toBottom == (hasHand && hasDeck)
@@ -411,6 +443,26 @@ private def handSwapScenario (hasHand hasDeck : Bool) : Option Bool := do
 #guard handSwapScenario true true == some true
 #guard handSwapScenario true false == some true
 #guard handSwapScenario false true == some true
+#guard handSwapScenario false false == some true
+
+private def phantasmaclasmAllyScenario : Option Bool := do
+  let attack := FabCards.MON.MON_091_R
+  let ally := FabCards.MON.MON_220
+  let filler := strike "simulation-phantasmaclasm-ally-filler" 6 3
+  let drawn := strike "simulation-phantasmaclasm-ally-drawn" 2 2
+  let (holding, card) ← placeInHand (table [attack, ally, filler, drawn]) payer attack
+  let (withHand, hand) ← placeInHand holding opponent filler
+  let (withDeck, _) ← placeCard withHand opponent .deck drawn
+  let (ready, target) ← placeCard withDeck opponent .permanent ally
+  let attacking ← runActions ready ([play payer card, ⟨.player payer, .pickObjectTarget target⟩] ++ passBoth)
+  let choosing ← resolveSingleTrigger attacking
+  let resolved ← runActions choosing [⟨.player payer, .pickShuffleCard (some hand)⟩,
+    ⟨.player payer, .pickShuffleCard none⟩]
+  let link ← activeLink resolved
+  return link.attackRecipient == some (.ally target) &&
+    cardIn resolved opponent .hand drawn && cardIn resolved opponent .deck filler
+
+#guard phantasmaclasmAllyScenario == some true
 
 private def footwear : CardDef :=
   { id := ⟨"simulation-phantasm-footwear"⟩
@@ -491,81 +543,115 @@ private def footwearRecovery (accept : Bool) : Option Bool := do
 #guard footwearRecovery true == some true
 #guard footwearRecovery false == some true
 
-private def auraWeapon (state : GameState) (id : ObjId) (face : CardDef) : Option (GameState × ObjId) := do
-  if state.phase != .actionPhase || state.active != some payer || state.locate id != some (.player payer .permanent)
-  then none else do
-    let characteristics ← state.characteristics id
-    if characteristics.controller != payer || !characteristics.subtypes.contains .aura ||
-        !characteristics.supertypes.contains (.class_ .illusionist) then none else do
-      let obj ← state.obj? id
-      let .card physical _ := obj.kind | none
-      let changed := updateSingleObject state id (fun card => { card with kind := .card physical face.id })
-      moveObj changed id (.player payer .weapon) .top false
+private def auraFixture : CardDef :=
+  { id := ⟨"simulation-weapon-aura"⟩
+    front := { name := "Test weapon aura", types := [.instant], subtypes := [.aura]
+               supertypes := [.class_ .illusionist], keywords := [.goAgain] } }
 
--- MON003 and MON088 use each aura as a separate weapon source. The supplying
--- weapon never attacks. A yellow pitch is needed for MON003's Go Again.
+-- MON003 and MON088 make each matching aura its own attack source.
 private def auraWeaponScenario (iris yellow : Bool) : Option Bool := do
-  let permanent : CardDef :=
-    { id := ⟨"simulation-weapon-aura"⟩
-      front := { name := "Test weapon aura", types := [.instant], subtypes := [.aura]
-                 supertypes := [.class_ .illusionist] } }
+  let permanent := auraFixture
   let other := { permanent with
     id := ⟨"simulation-ordinary-aura"⟩
     front := { permanent.front with supertypes := [.generic] } }
-  let supplier : CardDef :=
-    { id := ⟨"simulation-aura-conversion-equipment"⟩
-      front := { name := "Test weapon without attack", types := [.weapon], subtypes := [.twoHanded] } }
+  let supplier := if iris then FabCards.MON.MON_088 else FabCards.MON.MON_003
   let pitch : CardDef :=
     { id := ⟨"simulation-aura-pitch"⟩
       front := { name := "Test pitched card", types := [.action]
                  color := if yellow then some .yellow else some .red } }
   let cost := if iris then 3 else 0
   let power := if iris then 4 else 1
-  let converted := { permanent with
-    id := ⟨"simulation-aura-in-weapon-role"⟩
-    front := { permanent.front with
-      types := [.weapon]
-      power := some power
-      abilities := [.activated .action true { resources := cost } [] none false { body := .prim .weaponAttack }] } }
-  let (holding, source) ← placeCard (table [permanent, other, supplier, converted, pitch]) payer .weapon supplier
+  let (holding, source) ← placeCard (table [permanent, other, supplier, pitch]) payer .weapon supplier
   let (withAura, auraId) ← placeCard holding payer .permanent permanent
   let (withSecond, secondId) ← placeCard withAura payer .permanent permanent
   let (withNonIllusion, unrelated) ← placeCard withSecond payer .permanent other
   let (withEnemy, enemy) ← placeCard withNonIllusion opponent .permanent permanent
   let (ready, _) ← placeCard withEnemy payer .pitch pitch
-  let (changed, armed) ← auraWeapon ready auraId converted
-  let (prepared, second) ← auraWeapon changed secondId converted
   let attack := fun id => (⟨.player payer, .attackWeapon id⟩ : Action)
-  let defend ← runActions prepared (attack armed :: (passBoth ++ passBoth))
+  let defend ← runActions ready (attack auraId :: (passBoth ++ passBoth))
   let link ← activeLink defend
-  let yellowInPitch := (defend.zone (.player payer .pitch)).any fun card =>
-    (defend.objectFace? card).any (·.color == some .yellow)
-  let goAgain := iris || yellowInPitch
-  let boosted := if goAgain then
-    applyChainLinkMod defend payer source [] (.obj .currentAttack) (.grantKeyword .goAgain) .thisChainLink else defend
-  let dealt ← finishDamage boosted
+  let dealt ← finishDamage defend
   let resolved ← runActions dealt passBoth
-  let next ← runActions resolved (attack second :: (passBoth ++ passBoth))
+  let next ← runActions resolved (attack secondId :: (passBoth ++ passBoth))
   let nextLink ← activeLink next
-  return !canAttackWithWeapon ready payer source && !canAttackWithWeapon ready payer auraId &&
-    (auraWeapon ready unrelated converted).isNone && (auraWeapon ready enemy converted).isNone &&
-    (auraWeapon { ready with active := some opponent } auraId converted).isNone &&
-    decide (ready.physIds.Perm prepared.physIds) &&
-    link.attackSource == some armed && linkAttackPower defend link == power.toNat &&
-    !canAttackWithWeapon resolved payer armed && canAttackWithWeapon resolved payer second &&
+  let closed := (closeCombatChainStep next).1
+  let offTurn := { ready with active := some opponent }
+  return !canAttackWithWeapon ready payer source && canAttackWithWeapon ready payer auraId &&
+    !canAttackWithWeapon ready payer unrelated && !canAttackWithWeapon ready payer enemy &&
+    !canAttackWithWeapon offTurn payer auraId &&
+    (offTurn.characteristics auraId).any (fun chars => !chars.types.contains .weapon) &&
+    (ready.characteristics auraId).any (fun chars => chars.types.contains .weapon && chars.basePower == some power) &&
+    (closed.cardDefOf? auraId).any (·.id == permanent.id) &&
+    closed.locate auraId == some (.player payer .permanent) &&
+    decide (ready.physIds.Perm closed.physIds) &&
+    link.attackSource == some auraId && linkAttackPower defend link == power.toNat &&
+    !canAttackWithWeapon resolved payer auraId && canAttackWithWeapon resolved payer secondId &&
     (resolved.poolOf payer).actionPoints == (if iris || yellow then 2 else 1) &&
-    (resolved.poolOf payer).resources == 6 - cost && nextLink.attackSource == some second &&
+    (resolved.poolOf payer).resources == 6 - cost && nextLink.attackSource == some secondId &&
     (next.poolOf payer).resources == 6 - 2 * cost
 
 #guard auraWeaponScenario false true == some true
 #guard auraWeaponScenario false false == some true
 #guard auraWeaponScenario true false == some true
 
-private def library : CardDef :=
-  { id := ⟨"simulation-intellect-library"⟩
-    front := { name := "Test landmark", types := [.action], subtypes := [.landmark], keywords := [.legendary]
-               cost := some { resources := 2, actionPoints := 1 }
-               abilities := [.activated .action false {} [] none true { body := .prim (.destroy .self_) }] } }
+-- Removing Iris does not remove the attack proxy, but the aura loses the
+-- power Iris supplied. Go Again belongs to the granted attack itself.
+private def irisLeavesScenario : Option Bool := do
+  let iris := FabCards.MON.MON_088
+  let (equipped, source) ← placeCard (table [iris, auraFixture]) payer .weapon iris
+  let (ready, aura) ← placeCard equipped payer .permanent auraFixture
+  let defending ← runActions ready (⟨.player payer, .attackWeapon aura⟩ :: (passBoth ++ passBoth))
+  let before ← activeLink defending
+  let work := { defending with
+    pending := .run payer source false [] [.prim (.destroy .self_)] :: defending.pending }
+  let (disarmed, _) ← (advance 64 work []).toOption
+  let after ← activeLink disarmed
+  let dealt ← finishDamage disarmed
+  let resolved ← runActions dealt passBoth
+  return linkAttackPower defending before == 4 && linkAttackExists disarmed after &&
+    linkAttackPower disarmed after == 0 && linkHasKeyword disarmed after .goAgain &&
+    dealt.lifeOf opponent == 20 && (resolved.poolOf payer).actionPoints == 2
+
+#guard irisLeavesScenario == some true
+
+private def luminarisCardAttackScenario (yellow : Bool) : Option Bool := do
+  let luminaris := FabCards.MON.MON_003
+  let attack : CardDef :=
+    { id := ⟨"simulation-luminaris-action"⟩
+      front := { name := "Test Illusionist attack", types := [.action], subtypes := [.attack],
+                 supertypes := [.class_ .illusionist], cost := some { actionPoints := 1 }, power := some 2 } }
+  let pitch : CardDef :=
+    { id := ⟨"simulation-luminaris-color"⟩
+      front := { name := "Test pitch color", types := [.action], color := some (if yellow then .yellow else .red) } }
+  let (equipped, _) ← placeCard (table [luminaris, attack, pitch]) payer .weapon luminaris
+  let (pitched, _) ← placeCard equipped payer .pitch pitch
+  let (ready, id) ← placeInHand pitched payer attack
+  let defending ← runActions ready (play payer id :: (passBoth ++ passBoth))
+  let link ← activeLink defending
+  return linkHasKeyword defending link .goAgain == yellow
+
+#guard luminarisCardAttackScenario true == some true
+#guard luminarisCardAttackScenario false == some true
+
+-- The weapon grant and ordinary weapon modifiers also affect physical token objects.
+private def irisTokenAscensionScenario : Option Bool := do
+  let iris := FabCards.MON.MON_088
+  let shield := FabCards.MON.MON_104
+  let ascend := FabCards.MON.MON_034_Y
+  let (equipped, source) ← placeCard (table [iris, shield, ascend]) payer .weapon iris
+  let (withToken, _, _) := execPrim equipped payer source [] (.createToken .controller shield.id 1)
+  let [aura] ← some (withToken.zone (.player payer .permanent)) | none
+  let (ready, card) ← placeInHand withToken payer ascend
+  let enhanced ← runActions ready (play payer card :: passBoth)
+  let defending ← runActions enhanced (⟨.player payer, .attackWeapon aura⟩ :: (passBoth ++ passBoth))
+  let link ← activeLink defending
+  return (withToken.obj? aura).any (·.kind == .token shield.id) &&
+    (enhanced.characteristics aura).any (fun chars => chars.basePower == some 4 && chars.power == some 5) &&
+    linkAttackPower defending link == 5 && linkHasKeyword defending link .goAgain
+
+#guard irisTokenAscensionScenario == some true
+
+private def library : CardDef := FabCards.MON.MON_000
 
 private def yellowFixture : CardDef :=
   { id := ⟨"simulation-yellow-for-library"⟩
@@ -579,7 +665,7 @@ private def castLibrary (state : GameState) : Option (GameState × ObjId) := do
 
 -- MON000 is a permanent Landmark. Each hero is checked independently against
 -- yellow cards in pitch before the end-phase refill.
-private def libraryIntellect (otherYellows : Nat) : Option Bool := do
+private def libraryIntellect (otherYellows : Nat) (ownerTurn : Bool) : Option Bool := do
   let previous := { library with
     id := ⟨"simulation-superseded-landmark"⟩
     front := { library.front with name := "Test older landmark" } }
@@ -592,48 +678,49 @@ private def libraryIntellect (otherYellows : Nat) : Option Bool := do
   let (resolved, source) ← castLibrary seated
   let (first, _) ← placeCard resolved payer .pitch yellowFixture
   let (funded, _) ← placeCard first payer .pitch yellowFixture
-  let ready ← (List.range otherYellows).foldlM (fun state _ =>
+  let pitched ← (List.range otherYellows).foldlM (fun state _ =>
     (placeCard state opponent .pitch yellowFixture).map Prod.fst) funded
-  let effect := Effect.seqL (ready.turnOrder.filterMap fun player =>
-    let yellow := (ready.zone (.player player .pitch)).countP fun id =>
-      (ready.objectFace? id).any (·.color == some .yellow)
-    if yellow >= 2 then some (.grant (.hero (.seated player)) (.addIntellect 1) .thisTurn) else none)
-  let watching := registerDelayedEffect ready payer source (.phase .endPhase) effect
-  let opening ← ((advance 64 { watching with pending := [.endPhaseStart payer] } []).toOption).map Prod.fst
+  let ready ← pitched.turnOrder.foldlM (fun state player =>
+    (List.range 5).foldlM (fun state _ =>
+      (placeCard state player .deck yellowFixture).map Prod.fst) state) pitched
+  let endPlayer := if ownerTurn then payer else opponent
+  let opening ← ((advance 64 { ready with active := some endPlayer, pending := [.endPhaseStart endPlayer] } []).toOption).map Prod.fst
   let [trigger] ← some opening.pendingTriggers | none
-  let endPhase ← runActions opening [⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩]
+  let endPhase ← runActions opening [⟨.player endPlayer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩]
+  let pitchReturn := ready.turnOrder.flatMap fun player =>
+    (ready.zone (.player player .pitch)).map fun id => Action.mk (.player player) (.pitchReturnPick id)
+  let cleaned ← runActions endPhase pitchReturn
   return decide (LegendaryLimitOk ⟨cards⟩ [library.id]) && !decide (LegendaryLimitOk ⟨cards⟩ [library.id, library.id]) &&
     library.front.pitch.isNone && (resolved.poolOf payer).resources == 4 &&
-    cardIn resolved opponent .graveyard previous && arenaLandmarks resolved == [source] &&
+    cardIn resolved opponent .graveyard previous && arenaLandmarks resolved == [source] && trigger.source == source &&
     ready.intellectOf payer == 4 && endPhase.intellectOf payer == 5 && endPhase.refillCount payer == 5 &&
     endPhase.intellectOf opponent == (if otherYellows >= 2 then 5 else 4) &&
-    (endPhase.expireEffects .thisTurn).intellectOf payer == 4
+    cleaned.intellectOf payer == 4 &&
+    (cleaned.zone (.player endPlayer .hand)).length == (if ownerTurn || otherYellows >= 2 then 5 else 4)
 
-#guard libraryIntellect 1 == some true
-#guard libraryIntellect 2 == some true
-
-private def activateLibrary (state : GameState) (source : ObjId) (player : PlayerId)
-    (cards : List ObjId) : Option GameState := do
-  if cards.length != 2 || cards.eraseDups.length != 2 || !cards.all (fun id =>
-      state.locate id == some (.player player .hand) && (state.objectFace? id).any (·.color == some .yellow)) then none
-  else do
-    -- Stage permission for this player to activate a shared Landmark. Its
-    -- ownership is retained for the destruction move.
-    let granted := installEffect state source source player (.setController player) .thisChainLink
-    let (announced, _) ← applyFrame granted ⟨.player player, .activateAbility source 0 none⟩
-    let (paid, ev) := discardManyObjs announced player cards
-    ((advance 64 paid ev).toOption).map Prod.fst
+#guard [true, false].all fun ownTurn =>
+  [1, 2].all fun yellows => libraryIntellect yellows ownTurn == some true
 
 private def libraryDestruction : Option Bool := do
-  let (placed, source) ← castLibrary (table [library, yellowFixture])
-  let (first, one) ← placeInHand placed opponent yellowFixture
+  let red := { yellowFixture with
+    id := ⟨"simulation-red-for-library"⟩, front := { yellowFixture.front with color := some .red } }
+  let (placed, source) ← castLibrary (table [library, yellowFixture, red])
+  let (oneYellow, one) ← placeInHand placed opponent yellowFixture
+  let (first, wrong) ← placeInHand oneYellow opponent red
   let (ready, two) ← placeInHand first opponent yellowFixture
-  let turn := { ready.setPool opponent { actionPoints := 1 } with active := some opponent, pending := [.priority opponent 0] }
-  let paid ← activateLibrary turn source opponent [one, two]
+  let takeTurn (state : GameState) :=
+    { state.setPool opponent { actionPoints := 1 } with active := some opponent, pending := [.priority opponent 0] }
+  let turn := takeTurn ready
+  let activate : Action := ⟨.player opponent, .activateAbility source 1 none⟩
+  let pick (target : Option ObjId) : Action := ⟨.player opponent, .pickShuffleCard target⟩
+  let selecting ← runActions turn [activate]
+  let selectedOne ← runActions selecting [pick (some one)]
+  let selectedBoth ← runActions selectedOne [pick (some two)]
+  let paid ← runActions selectedBoth [pick none]
   let ended ← runActions paid passBoth.reverse
-  return (activateLibrary turn source opponent [one]).isNone &&
-    (activateLibrary turn source opponent [one, one]).isNone &&
-    (activateLibrary turn source opponent [one, two]).isSome &&
+  return (runActions (takeTurn first) [activate]).isNone &&
+    (runActions selecting [pick (some wrong)]).isNone && (runActions selectedOne [pick none]).isNone &&
+    (runActions selectedOne [pick (some one)]).isNone && (selectedBoth.zone (.player opponent .graveyard)).isEmpty &&
     (paid.zone (.player opponent .graveyard)).length == 2 && arenaLandmarks paid == [source] &&
     (paid.poolOf opponent).actionPoints == 0 && (ended.poolOf opponent).actionPoints == 1 &&
     (arenaLandmarks ended).isEmpty && cardIn ended payer .graveyard library

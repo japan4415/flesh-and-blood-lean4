@@ -3,7 +3,9 @@ module
 public import Fab.Core.Property
 public import Fab.Core.Ids
 public import Fab.State.Zone
+public import Fab.State.Combat
 public import Fab.Core.Keyword
+public import Fab.Card.IR.Filter
 
 /-!
 # 4-Stage Replacement Effects & Arcane Prevention (CR 6.4-6.5, 8.3)
@@ -50,6 +52,12 @@ inductive ReplacementAction where
   | modifyDamage (delta : Int)
   /-- Stage B: increase the next arcane damage event controlled by the effect's player (CR 8.5.47). -/
   | ampDamage (amount : Nat)
+  /-- Stage B: increase an arcane damage event produced by one specific card (CR 6.4.8). -/
+  | increaseCardArcaneDamage (card : ObjId) (amount : Nat)
+  /-- Stage B: replace this controller's next positive, smaller damage amount. -/
+  | raiseSmallDamage (minimum : Nat)
+  /-- Replace physical damage with destroying one selected defending equipment. -/
+  | shatterEquipment (equipment : Option ObjId := none)
   /-- Stage B: redirect a zone move destined for `watchDst` to `newDst` with facing `faceDown`. -/
   | redirectZone (watchDst newDst : Zone) (faceDown : Bool)
   /-- Stage B: replace a draw event with gaining `gain` life instead. -/
@@ -57,12 +65,18 @@ inductive ReplacementAction where
   /-- Stage C (mandatory): Ward X — destroy source permanent and prevent up to `amt` damage of
   any kind (CR 8.3.21). -/
   | wardPrevent (amt : Nat)
+  /-- Stage C (optional): banish the source to prevent part of this damage event. -/
+  | banishPrevent (amt : Nat)
   /-- Stage C (optional): Arcane Barrier X — pay `amt` `{r}` to prevent up to `amt` arcane
   damage (CR 8.3.1). -/
   | arcaneBarrierPrevent (amt : Nat)
+  /-- Optional Arcane Barrier whose resource cost is declared when applying it. -/
+  | variableArcaneBarrierPrevent
   /-- Stage C (optional): Spellvoid X — destroy source equipment to prevent up to `amt` arcane
   damage (CR 8.3.11). -/
   | spellvoidPrevent (amt : Nat)
+  /-- Spellvoid whose amount is determined from controlled equipment when applied. -/
+  | spellvoidByEquipmentNamePrevent (words : String)
   /-- Stage C (optional): destroy a Resist source to prevent damage from the matching hero (CR 8.3.47). -/
   | resistPrevent (amt : Nat)
   /-- Stage C (optional): Quell X — pay `amt` `{r}` to prevent up to `amt` damage of any kind and
@@ -71,7 +85,33 @@ inductive ReplacementAction where
   /-- Stage C: prevent the next `amt` points of damage (CR 6.4.10a). -/
   | shieldPrevent (amt : Nat) (onlyKind : Option DamageKind := none)
   /-- Stage C: prevent up to `amt` damage from one eligible event (CR 6.4.10i). -/
-  | fixedPrevent (amt : Nat)
+  | fixedPrevent (amt : Nat) (onlyKind : Option DamageKind := none)
+  /-- Prevent all remaining damage of this event (CR 6.4.10b). -/
+  | fixedPreventAll
+  /-- Prevent lethal damage by banishing one candidate from the affected hero's hand or arsenal. -/
+  | lethalDamageHeldCardShield (name : String) (life : Int := 0) (candidates : List ObjId := [])
+  /-- Redirect this event to another hero and prevent part of the redirected damage. -/
+  | redirectDamageToHero (hero : PlayerId) (prevent : Nat)
+  /-- Prevent damage from an exact Ally for the turn. Positive prevention banishes a Shadow Ally. -/
+  | preventAllFromAlly (ally : ObjId)
+  /-- Fixed prevention with an application limit for the source's current turn. -/
+  | firstDamagePrevent (amt : Nat)
+  /-- Mandatory prevention of an exact amount of damage. -/
+  | exactPrevent (amount : Nat)
+  /-- Prevent all damage from the next event that is no larger than this amount. -/
+  | boundedPrevent (maximum : Nat)
+  /-- Remove up to the incoming damage amount of one kind of counter from the source. -/
+  | counterPrevent (kind : CounterKind) (available : Nat)
+  /-- Remove one counter from this exact permanent to prevent one point of arcane damage. -/
+  | controlledCounterPrevent (card : ObjId) (kind : CounterKind) (available : Nat) (abilityIndex : Nat)
+  /-- Banish a soul card for one prevention and mark the equipment to be destroyed. -/
+  | soulCardPrevent (card : ObjId) (abilityIndex : Nat)
+  /-- The soul payment is required even when the resulting prevention is forbidden. -/
+  | mandatorySoulCardPrevent (card : ObjId) (abilityIndex : Nat)
+  /-- Destroy one eligible permanent per point of incoming damage. -/
+  | permanentPrevent (candidates : List ObjId)
+  /-- Reduce the capacity of the next prevention effect applied to physical damage. -/
+  | reduceNextPhysicalPrevention (amount : Nat)
   /-- Stage D: replace an event's outcome tag (CR 6.4.10e). -/
   | replaceOutcome (newTag : Nat)
 deriving DecidableEq, Repr
@@ -90,6 +130,22 @@ structure ReplacementEffect where
   action : ReplacementAction
   /-- Whether the affected player may decline this effect; Ward is always mandatory (CR 8.3.21). -/
   optional : Bool := false
+  /-- For a shield, the maximum it can prevent on any one damage event. -/
+  shieldMaximumPerEvent : Option Nat := none
+  /-- For a source-specific shield, the exact card whose damage it can prevent. -/
+  onlyDamageSource : Option ObjId := none
+  /-- Source characteristics required by a prevention effect. -/
+  onlyMatchingDamageSource : Option CardFilter := none
+  /-- Additional living recipients protected by the same one-use effect as the hero. -/
+  additionalLivingRecipients : Option CardFilter := none
+  /-- A Ward amount that follows the controller's pitch history while prevention is in progress. -/
+  wardPitchCount : Option (CardFilter × Nat) := none
+  /-- One token for the controller of the effect after its first positive prevention. -/
+  rewardToken : Option (PlayerId × CardId) := none
+  /-- The fixed counter payment, when one counter can prevent multiple points of damage. -/
+  counterPayment : Option Nat := none
+  /-- The effect that will award this token was generated by an action card. -/
+  rewardFromActionCard : Bool := false
 deriving DecidableEq, Repr
 
 /-- Whether `e` is mandatory; Ward is always mandatory even if `optional` were set (CR 8.3.21). -/
@@ -98,8 +154,32 @@ def ReplacementEffect.isMandatory (e : ReplacementEffect) : Bool :=
   | .wardPrevent _ => true
   | _ => !e.optional
 
-/-- Arcane damage to multiple heroes whose life totals change together (CR 4.5.3a). -/
-structure ArcaneDamageBatch where
+/-- Prepared arcane damage and the counter shield, if any, used by a living arena target. -/
+structure PreparedLivingDamage where
+  /-- The exact living object whose life will change. -/
+  target : ObjId
+  /-- The target's controller when the damage was prepared. -/
+  controller : PlayerId
+  /-- Final damage after replacement effects. -/
+  amount : Nat
+  /-- Counter to remove from the target if it spent a shield. -/
+  shield : Option CounterKind := none
+  /-- Prevention effects that may banish the damage source before life changes. -/
+  allySourcePreventions : List (PlayerId × ObjId) := []
+deriving DecidableEq, Repr
+
+/-- Per-target damage for one multi-target combat attack pending one shared GSP (CR 7.5.2c). -/
+structure CombatDamageSequence where
+  /-- Targets and damage packets still to be processed, in combat order. -/
+  remaining : List (AttackTarget × Nat)
+  /-- Damage already applied, in the order it was dealt. -/
+  dealt : List (AttackTarget × Nat) := []
+  /-- Whether the damage from this attack can be prevented. -/
+  preventable : Bool := true
+deriving DecidableEq, Repr
+
+/-- Damage to multiple living recipients whose life totals change together (CR 4.5.4a). -/
+structure DamageBatch where
   /-- Player controlling the effect that initiated the batch. -/
   controller : PlayerId
   /-- Source of the effect credited with the resulting damage. -/
@@ -108,6 +188,16 @@ structure ArcaneDamageBatch where
   remaining : List (PlayerId × Nat)
   /-- Final damage amounts waiting for simultaneous application. -/
   settled : List (PlayerId × Nat) := []
+  /-- Living targets to prepare after the hero's replacement choices. -/
+  livingRemaining : List (ObjId × Nat) := []
+  /-- Living targets prepared before the hero's replacement choices. -/
+  livingSettled : List PreparedLivingDamage := []
+  /-- All living targets precede hero targets when an Ally was selected to go first. -/
+  livingFirst : Bool := false
+  /-- Damage kind shared by the hero and permanent recipients. -/
+  kind : DamageKind := .arcane
+  /-- Continue the remaining targets of the same attack if this is a combat damage packet. -/
+  combatSequence : Option CombatDamageSequence := none
 deriving DecidableEq, Repr
 
 /-- State threaded through the 4-stage replacement pipeline (CR 6.4-6.5). -/
@@ -118,9 +208,31 @@ structure ReplacementState where
   usedIds : List Nat := []
   /-- Remaining amounts of damage shields used in this event (CR 6.4.10a). -/
   shieldRemainders : List (Nat × Nat) := []
+  /-- Unused modifiers waiting for this turn's next prevention of physical damage. -/
+  preventionReductions : List (Nat × Nat) := []
+  /-- One-shot reduction effects consumed during this event. -/
+  usedPreventionReductions : List Nat := []
+  /-- Shield IDs that actually prevented damage and spent a one-time reward. -/
+  usedShieldRewards : List Nat := []
+  /-- Token creation due to prevention that actually reduced the proposed damage. -/
+  preventionRewards : List (PlayerId × CardId × Bool) := []
+  /-- Final token counts selected for reward sub-events during prevention. -/
+  preventionRewardCounts : List (Nat × Nat) := []
+  /-- Objects that actually prevented arcane damage for this event, in application order. -/
+  arcanePreventions : List (ObjId × Nat) := []
+  /-- Counters that paid for prevention, committed before damage is dealt. -/
+  counterRemovals : List (ObjId × CounterKind × Nat) := []
+  /-- Printed payment abilities used on this event, independent of the cards chosen to pay. -/
+  paidPreventionAbilities : List (ObjId × Nat) := []
   /-- Sources destroyed as part of Ward / Spellvoid prevention (CR 8.3.11, 8.3.21). -/
   destroyedSources : List ObjId := []
-  /-- Sources marked to be destroyed at end of chain/turn by Quell (CR 8.3.19). -/
+  /-- Sources banished in exchange for prevention before the damage is dealt. -/
+  banishedSources : List ObjId := []
+  /-- The exact Ally sources from which these players prevented positive damage. -/
+  allySourcePreventions : List (PlayerId × ObjId) := []
+  /-- Sources whose first-damage prevention has applied to this event. -/
+  firstDamagePreventions : List ObjId := []
+  /-- Equipment marked for destruction at the end phase after paying a prevention cost. -/
   quellMarked : List ObjId := []
   /-- Remaining resource points `{r}` available to pay Arcane Barrier / Quell costs. -/
   availResources : Nat := 0
@@ -130,13 +242,30 @@ structure ReplacementState where
   lifeGained : Nat := 0
   /-- Controller and source object of a proposed damage event, preserved through prevention. -/
   damageSource : Option (PlayerId × ObjId) := none
-  /-- The damage source is a dagger flicked by an effect, with destruction after the outcome. -/
-  daggerFlick : Bool := false
+  /-- An independently flicked dagger and its printed follow-up, carried through prevention. -/
+  daggerFlick : Option DaggerFlickOutcome := none
   /-- Whether prevention can reduce this event's damage (CR 6.4.10h). -/
   damagePreventable : Bool := true
-  /-- Deferred life changes when this is part of simultaneous arcane damage. -/
-  batch : Option ArcaneDamageBatch := none
+  /-- Whether the source and damage kind allow prevention independently of the recipient. -/
+  inherentlyPreventable : Bool := true
+  /-- Recipients whose public prevention effects were already inventoried for this event. -/
+  preventionRecipients : List PlayerId := []
+  /-- The incoming damage was positive before applying replacements. -/
+  positiveDamageProposed : Bool := false
+  /-- Deferred life changes when this is part of simultaneous damage. -/
+  batch : Option DamageBatch := none
+  /-- The public non-hero card taking damage, when the affected player is its controller. -/
+  livingTarget : Option ObjId := none
 deriving DecidableEq, Repr
+
+/-- A source already paid as part of this damage event cannot pay again. -/
+def ReplacementState.preventionSourceAvailable (st : ReplacementState) (source : ObjId) : Bool :=
+  !st.destroyedSources.contains source && !st.banishedSources.contains source
+
+/-- Permanents that have not already been spent on this damage event. -/
+def ReplacementState.availablePreventionPermanents (st : ReplacementState)
+    (candidates : List ObjId) : List ObjId :=
+  candidates.filter st.preventionSourceAvailable
 
 /-- Whether replacement effect `e` is currently eligible to apply to `st` at `stage`
 (CR 6.4.5, 6.4.10). -/
@@ -148,47 +277,130 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
   | .modifyDamage _, .damage _ _ amt _ => decide (0 < amt)
   | .ampDamage _, .damage _ .arcane damage _ =>
     st.damageSource.any (fun origin => origin.1 == e.controller) && decide (0 < damage)
+  | .increaseCardArcaneDamage card _, .damage _ .arcane damage _ =>
+    st.damageSource.any (fun origin => origin.2 == card) && decide (0 < damage)
+  | .raiseSmallDamage minimum, .damage _ _ damage _ =>
+    st.damageSource.any (fun origin => origin.1 == e.controller) && decide (0 < damage ∧ damage < minimum)
+  | .shatterEquipment (some _), .damage _ .physical damage _ => decide (0 < damage)
   | .redirectZone watchDst _ _, .moveToZone _ _ _ dst _ => dst == watchDst
   | .replaceDrawWithLife _, .drawCard _ cnt => decide (0 < cnt)
-  | .wardPrevent _, .damage target _ amt _ =>
-    e.controller == target && !(st.destroyedSources.contains e.source) && decide (0 < amt)
+  | .wardPrevent _, .damage target _ amt _ | .banishPrevent _, .damage target _ amt _ =>
+    e.controller == target && st.preventionSourceAvailable e.source && decide (0 < amt)
   | .arcaneBarrierPrevent amt, .damage target .arcane dmg _ =>
-    e.controller == target && !(st.destroyedSources.contains e.source) &&
+    e.controller == target && st.preventionSourceAvailable e.source &&
       decide (0 < dmg) && decide (amt ≤ st.availResources)
-  | .arcaneBarrierPrevent _, _ => false
-  | .spellvoidPrevent _, .damage target .arcane dmg _ =>
-    e.controller == target && !(st.destroyedSources.contains e.source) && decide (0 < dmg)
-  | .spellvoidPrevent _, _ => false
+  | .variableArcaneBarrierPrevent, .damage target .arcane dmg _ =>
+    e.controller == target && st.preventionSourceAvailable e.source && decide (0 < dmg)
+  | .arcaneBarrierPrevent _, _ | .variableArcaneBarrierPrevent, _ => false
+  | .spellvoidPrevent _, .damage target .arcane dmg _
+  | .spellvoidByEquipmentNamePrevent _, .damage target .arcane dmg _ =>
+    e.controller == target && st.preventionSourceAvailable e.source && decide (0 < dmg)
+  | .spellvoidPrevent _, _ | .spellvoidByEquipmentNamePrevent _, _ => false
   | .resistPrevent _, .damage target _ dmg _ =>
-    e.controller == target && !(st.destroyedSources.contains e.source) && decide (0 < dmg)
+    e.controller == target && st.preventionSourceAvailable e.source && decide (0 < dmg)
   | .quellPrevent amt, .damage target _ dmg _ =>
-    e.controller == target && !(st.destroyedSources.contains e.source) &&
+    e.controller == target && st.preventionSourceAvailable e.source &&
       decide (0 < dmg) && decide (amt ≤ st.availResources)
   | .shieldPrevent _ onlyKind, .damage target kind dmg _ =>
     e.controller == target && decide (0 < dmg) && onlyKind.all (· == kind)
-  | .fixedPrevent _, .damage target _ dmg _ =>
+  | .fixedPrevent _ onlyKind, .damage target kind dmg _ =>
+    e.controller == target && decide (0 < dmg) && onlyKind.all (· == kind)
+      && (e.additionalLivingRecipients.isNone || st.damagePreventable)
+  | .firstDamagePrevent _, .damage target _ dmg _ =>
+    e.controller == target && st.preventionSourceAvailable e.source && decide (0 < dmg)
+  | .fixedPreventAll, .damage target _ dmg _ =>
     e.controller == target && decide (0 < dmg)
+  | .lethalDamageHeldCardShield _ life candidates, .damage target _ dmg _ =>
+    e.controller == target && st.livingTarget.isNone && decide (0 < life ∧ life ≤ Int.ofNat dmg) &&
+      !(st.availablePreventionPermanents candidates).isEmpty
+  | .redirectDamageToHero hero _, .damage target _ dmg _ =>
+    e.controller == target && hero != target && decide (0 < dmg)
+  | .preventAllFromAlly _, .damage _ _ dmg _ =>
+    st.damagePreventable && decide (0 < dmg)
+  | .exactPrevent (amount + 1), .damage target _ dmg _ =>
+    e.controller == target && dmg == amount + 1 && st.preventionSourceAvailable e.source
+  | .boundedPrevent maximum, .damage target _ dmg _ =>
+    e.controller == target && decide (0 < dmg ∧ dmg ≤ maximum)
+  | .counterPrevent _ available, .damage target _ dmg _ =>
+    e.controller == target && st.preventionSourceAvailable e.source && decide (0 < min available dmg)
+  | .controlledCounterPrevent card kind available index, .damage target .arcane dmg _ =>
+    let spent := (st.counterRemovals.filterMap fun (id, counter, count) =>
+      if id == card && counter == kind then some count else none).sum
+    e.controller == target && st.preventionSourceAvailable e.source &&
+      st.preventionSourceAvailable card && !st.paidPreventionAbilities.contains (e.source, index) &&
+      decide (0 < dmg && spent < available)
+  | .soulCardPrevent card index, .damage target _ dmg _
+  | .mandatorySoulCardPrevent card index, .damage target _ dmg _ =>
+    e.controller == target && st.preventionSourceAvailable e.source &&
+      st.preventionSourceAvailable card && !st.paidPreventionAbilities.contains (e.source, index) &&
+      decide (0 < dmg)
+  | .permanentPrevent candidates, .damage target _ dmg _ =>
+    e.controller == target && st.preventionSourceAvailable e.source &&
+      decide (0 < dmg) && !(st.availablePreventionPermanents candidates).isEmpty
   | .replaceOutcome _, .damage _ _ _ _ => true
   | .replaceOutcome _, .clashOutcome _ _ => true
   | _, _ => false
 
-/-- Apply one eligible replacement effect `e` to `st`, recording `e.id` in `usedIds` (CR 6.4.5). -/
-def applyOneReplacement (st : ReplacementState) (e : ReplacementEffect) : ReplacementState :=
+/-- Collect the effects that can modify prevention, independently of the affected hero. -/
+def ReplacementState.armPreventionReductions (st : ReplacementState)
+    (effects : List ReplacementEffect) : ReplacementState :=
+  match st.event with
+  | .damage _ .physical _ _ =>
+    { st with preventionReductions := effects.filterMap fun effect =>
+        match effect.action with
+        | .reduceNextPhysicalPrevention (amount + 1) => some (effect.id, amount + 1)
+        | _ => none }
+  | _ => st
+
+/-- Apply pending reductions to the capacity of an otherwise applicable prevention effect. -/
+def ReplacementState.reducePrevention (st : ReplacementState) (capacity : Nat) :
+    ReplacementState × Nat :=
+  if !st.damagePreventable || capacity == 0 || st.preventionReductions.isEmpty then (st, capacity)
+  else
+    let (reduced, used) := st.preventionReductions.foldl (fun (remaining, ids) (id, amount) =>
+      if remaining == 0 then (0, ids) else (remaining - amount, id :: ids)) (capacity, [])
+    ({ st with
+      usedPreventionReductions := used ++ st.usedPreventionReductions
+      preventionReductions := st.preventionReductions.filter (fun (id, _) => !used.contains id) }, reduced)
+
+@[simp] theorem ReplacementState.reducePrevention_usedIds (st : ReplacementState) (capacity : Nat) :
+    (st.reducePrevention capacity).1.usedIds = st.usedIds := by
+  unfold reducePrevention
+  split <;> rfl
+
+/-- Compute a replacement before reporting its prevented arcane damage. -/
+def performOneReplacement (st : ReplacementState) (e : ReplacementEffect) : ReplacementState :=
   let stUsed := { st with usedIds := e.id :: st.usedIds }
   let remaining (damage amount : Nat) := if st.damagePreventable then damage - amount else damage
+  let rewards (damage amount : Nat) :=
+    if remaining damage amount < damage then
+      st.preventionRewards ++ e.rewardToken.toList.map (fun (player, token) => (player, token, e.rewardFromActionCard))
+    else st.preventionRewards
   match e.action, st.event with
   | .modifyDamage delta, .damage target kind amt tag =>
     { stUsed with event := .damage target kind (clampNonNeg (Int.ofNat amt + delta)) tag }
-  | .ampDamage amount, .damage target .arcane damage tag =>
+  | .ampDamage amount, .damage target .arcane damage tag
+  | .increaseCardArcaneDamage _ amount, .damage target .arcane damage tag =>
     { stUsed with event := .damage target .arcane (damage + amount) tag }
+  | .raiseSmallDamage minimum, .damage target kind _ tag =>
+    { stUsed with event := .damage target kind minimum tag }
+  | .shatterEquipment equipment, .damage target .physical amount tag =>
+    { stUsed with event := .damage target .physical (if equipment.isSome then 0 else amount) tag
+                  destroyedSources := st.destroyedSources ++ equipment.toList }
   | .redirectZone _ newDst fd, .moveToZone obj owner src _ _ =>
     { stUsed with event := .moveToZone obj owner src newDst fd }
   | .replaceDrawWithLife gain, .drawCard p _ =>
     { stUsed with event := .drawCard p 0, lifeGained := st.lifeGained + gain }
   | .wardPrevent amt, .damage target kind dmg tag | .resistPrevent amt, .damage target kind dmg tag =>
-    { stUsed with
-      event := .damage target kind (remaining dmg amt) tag
+    let (adjusted, maximum) := stUsed.reducePrevention (min dmg amt)
+    { adjusted with
+      event := .damage target kind (remaining dmg maximum) tag
       destroyedSources := st.destroyedSources ++ [e.source] }
+  | .banishPrevent amt, .damage target kind dmg tag =>
+    let (adjusted, maximum) := stUsed.reducePrevention (min dmg amt)
+    { adjusted with
+      event := .damage target kind (remaining dmg maximum) tag
+      banishedSources := st.banishedSources ++ [e.source] }
   | .arcaneBarrierPrevent amt, .damage target .arcane dmg tag =>
     { stUsed with
       event := .damage target .arcane (remaining dmg amt) tag
@@ -199,31 +411,115 @@ def applyOneReplacement (st : ReplacementState) (e : ReplacementEffect) : Replac
       event := .damage target .arcane (remaining dmg amt) tag
       destroyedSources := st.destroyedSources ++ [e.source] }
   | .quellPrevent amt, .damage target kind dmg tag =>
-    { stUsed with
-      event := .damage target kind (remaining dmg amt) tag
+    let (adjusted, maximum) := stUsed.reducePrevention (min dmg amt)
+    { adjusted with
+      event := .damage target kind (remaining dmg maximum) tag
       availResources := st.availResources - amt
       resourcesPaid := st.resourcesPaid + amt
       quellMarked := st.quellMarked ++ [e.source] }
   | .shieldPrevent amt _, .damage target kind dmg tag =>
-    { stUsed with
-      event := .damage target kind (remaining dmg amt) tag
-      shieldRemainders := (e.id, if st.damagePreventable then amt - dmg else amt) :: stUsed.shieldRemainders }
-  | .fixedPrevent amt, .damage target kind dmg tag =>
-    { stUsed with event := .damage target kind (remaining dmg amt) tag }
+    let capacity := e.shieldMaximumPerEvent.map (min amt) |>.getD amt
+    let spent := min dmg capacity
+    let (adjusted, maximum) := stUsed.reducePrevention spent
+    let getsReward := st.damagePreventable && maximum > 0 && e.rewardToken.isSome
+    { adjusted with
+      event := .damage target kind (remaining dmg maximum) tag
+      preventionRewards := rewards dmg maximum
+      usedShieldRewards := if getsReward then e.id :: st.usedShieldRewards else st.usedShieldRewards
+      shieldRemainders := (e.id, if st.damagePreventable then amt - spent else amt) ::
+        stUsed.shieldRemainders }
+  | .fixedPrevent amt _, .damage target kind dmg tag =>
+    let (adjusted, maximum) := stUsed.reducePrevention (min dmg amt)
+    { adjusted with event := .damage target kind (remaining dmg maximum) tag, preventionRewards := rewards dmg maximum }
+  | .redirectDamageToHero hero amount, .damage _ kind dmg tag =>
+    let (adjusted, maximum) := stUsed.reducePrevention (min dmg amount)
+    { adjusted with event := .damage hero kind (remaining dmg maximum) tag }
+  | .firstDamagePrevent amt, .damage target kind dmg tag =>
+    let (adjusted, maximum) := stUsed.reducePrevention (min dmg amt)
+    { adjusted with
+      event := .damage target kind (remaining dmg maximum) tag
+      firstDamagePreventions := e.source :: st.firstDamagePreventions }
+  | .fixedPreventAll, .damage target kind dmg tag
+  | .exactPrevent _, .damage target kind dmg tag | .boundedPrevent _, .damage target kind dmg tag =>
+    let (adjusted, maximum) := stUsed.reducePrevention dmg
+    { adjusted with event := .damage target kind (remaining dmg maximum) tag }
+  | .preventAllFromAlly ally, .damage target kind dmg tag =>
+    let (adjusted, maximum) := stUsed.reducePrevention dmg
+    { adjusted with
+      event := .damage target kind (remaining dmg maximum) tag
+      allySourcePreventions := if st.damagePreventable && maximum > 0 then
+        st.allySourcePreventions ++ [(e.controller, ally)] else st.allySourcePreventions }
+  | .counterPrevent counter available, .damage target kind dmg tag =>
+    let amount := min available dmg
+    let (adjusted, maximum) := stUsed.reducePrevention amount
+    { adjusted with
+      event := .damage target kind (remaining dmg maximum) tag
+      counterRemovals := st.counterRemovals ++ [(e.source, counter, e.counterPayment.getD amount)] }
+  | .controlledCounterPrevent card counter _ index, .damage target kind dmg tag =>
+    let (adjusted, maximum) := stUsed.reducePrevention 1
+    { adjusted with
+      event := .damage target kind (remaining dmg maximum) tag
+      counterRemovals := st.counterRemovals ++ [(card, counter, 1)]
+      paidPreventionAbilities := (e.source, index) :: st.paidPreventionAbilities }
+  | .soulCardPrevent card index, .damage target kind dmg tag
+  | .mandatorySoulCardPrevent card index, .damage target kind dmg tag =>
+    let (adjusted, maximum) := stUsed.reducePrevention 1
+    let destroysAtEnd := match e.action with
+      | .soulCardPrevent .. => true
+      | _ => false
+    { adjusted with
+      event := .damage target kind (remaining dmg maximum) tag
+      banishedSources := st.banishedSources ++ [card]
+      quellMarked := if destroysAtEnd && !st.quellMarked.contains e.source then
+        e.source :: st.quellMarked else st.quellMarked
+      paidPreventionAbilities := (e.source, index) :: st.paidPreventionAbilities }
+  | .lethalDamageHeldCardShield _ _ candidates, .damage target kind dmg tag =>
+    let paid := (st.availablePreventionPermanents candidates).take 1
+    let (adjusted, maximum) := stUsed.reducePrevention (if paid.isEmpty then 0 else dmg)
+    { adjusted with
+      event := .damage target kind (remaining dmg maximum) tag
+      banishedSources := st.banishedSources ++ paid }
+  | .permanentPrevent candidates, .damage target kind dmg tag =>
+    let used := (st.availablePreventionPermanents candidates).take dmg
+    let (adjusted, maximum) := stUsed.reducePrevention used.length
+    { adjusted with
+      event := .damage target kind (remaining dmg maximum) tag
+      destroyedSources := st.destroyedSources ++ used }
   | .replaceOutcome newTag, .damage target kind dmg _ =>
     { stUsed with event := .damage target kind dmg newTag }
   | .replaceOutcome newTag, .clashOutcome w _ =>
     { stUsed with event := .clashOutcome w newTag }
   | _, _ => stUsed
 
+/-- Apply an active replacement once and retain its source and actual prevention (CR 6.4.5). -/
+def applyOneReplacement (before : ReplacementState) (effect : ReplacementEffect) : ReplacementState :=
+  let applied := performOneReplacement before effect
+  match before.event, applied.event with
+  | .damage _ .arcane proposed _, .damage _ .arcane remaining _ =>
+    if effect.stage == .prevention && remaining < proposed then
+      { applied with arcanePreventions := applied.arcanePreventions ++ [(effect.source, proposed - remaining)] }
+    else applied
+  | _, _ => applied
+
+private theorem applyOneReplacement_usedIds (st : ReplacementState) (effect : ReplacementEffect) :
+    (applyOneReplacement st effect).usedIds = (performOneReplacement st effect).usedIds := by
+  simp only [applyOneReplacement]
+  split
+  · split <;> rfl
+  · rfl
+
 /-- Preserve unused effects and the unspent amounts of applied shields (CR 6.4.10a). -/
 def keepDamageReplacements (effects : List ReplacementEffect) (result : ReplacementState) :
     List ReplacementEffect :=
   effects.filterMap fun effect =>
-    if !result.usedIds.contains effect.id then some effect
+    if result.usedPreventionReductions.contains effect.id then none
+    else if !result.usedIds.contains effect.id then some effect
     else match result.shieldRemainders.lookup effect.id, effect.action with
     | some (amount + 1), .shieldPrevent _ onlyKind =>
-      some { effect with action := .shieldPrevent (amount + 1) onlyKind }
+      some { effect with
+        action := .shieldPrevent (amount + 1) onlyKind
+        rewardToken := if result.usedShieldRewards.contains effect.id then none else effect.rewardToken }
+    | _, .preventAllFromAlly _ => some effect
     | _, _ => none
 
 /-- Choose the next eligible replacement effect in `stage` respecting the affected player's
@@ -305,9 +601,13 @@ theorem applyStageLoop_nodup (stage : ReplacementStage) (acceptedIds : List Nat)
       have hnot : e.id ∉ st.usedIds := pickNextReplacement_not_used hp
       have hnd1 : (applyOneReplacement st e).usedIds.Nodup := by
         have hu : (applyOneReplacement st e).usedIds = e.id :: st.usedIds := by
-          unfold applyOneReplacement
+          rw [applyOneReplacement_usedIds]
+          unfold performOneReplacement
           cases e.action <;> cases st.event <;>
-            first | rfl | (rename_i _ kind _ _; cases kind <;> rfl)
+            first
+            | rfl
+            | (rename_i _ kind _ _; cases kind <;> rfl)
+            | simp only [ReplacementState.reducePrevention_usedIds]
         rw [hu, List.nodup_cons]
         exact ⟨hnot, hnd⟩
       exact applyStageLoop_nodup stage acceptedIds effs fuel hnd1
@@ -370,8 +670,10 @@ theorem ward_mandatory_prevents_damage (p : PlayerId) (src : ObjId) (kind : Dama
     let res := applyReplacementPipeline [] [wardEff] { event := .damage p kind dmg }
     res.event = .damage p kind (dmg - amt) ∧ res.destroyedSources = [src] := by
   unfold applyReplacementPipeline ReplacementStage.order applyReplacementStage applyStageLoop
-    pickNextReplacement ReplacementEffect.eligible ReplacementEffect.isMandatory applyOneReplacement
-  simp [hdmg, applyStageLoop]
+    pickNextReplacement ReplacementEffect.eligible ReplacementEffect.isMandatory applyOneReplacement performOneReplacement
+  cases kind <;>
+    simp [hdmg, applyStageLoop, ReplacementState.preventionSourceAvailable,
+      ReplacementState.reducePrevention, ← Nat.sub_eq_sub_min] <;> (split <;> simp_all)
 
 /-- **Release Notes Ruling (Arcane Barrier arcane-only)** (CR 8.3.1):
 Arcane Barrier X is NEVER eligible against physical damage, even when accepted with ample

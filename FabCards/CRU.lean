@@ -10,6 +10,20 @@ namespace FabCards.CRU
 
 open Fab FabCards.CRU.Meta
 
+/-- Kayo scales the base power of the exact attack action card that caused the die roll. -/
+def CRU_002 : CardDef :=
+  let halve := Effect.prim (.scalePlayedAttackBasePower none 1 2)
+  let double := Effect.prim (.scalePlayedAttackBasePower none 2 1)
+  let outcomes := DieBranchList.cons 1 4 halve (.cons 5 6 double .nil)
+  { WTR.draftCard CRU_002_meta [.triggered (.onPlayAttackWithBasePower 6) false none none
+      { body := .rollDie6 ⟨0⟩ outcomes .nop }] with status := .full }
+
+/-- Argh... Smash! lets its controller choose up to half the die result in public Items. -/
+def CRU_009_Y : CardDef :=
+  { WTR.draftCard CRU_009_Y_meta [] (some {
+      body := .rollDie6 ⟨0⟩ .nil (.prim (.choosePermanentsToDestroy { subtypes := [.item] } (.halfRoundDown ⟨0⟩))) })
+    with status := .full }
+
 /-- Red Brutal Assault. -/
 def CRU_192_R : CardDef := { CRU_192_R_meta with status := .full }
 
@@ -33,6 +47,27 @@ def mauvrion (card : CardDef) (count : Nat) : CardDef :=
     .grant scope (.grantKeyword .goAgain) .thisTurn,
     .grant scope (.grantTrigger .onHit none create) .thisTurn ] })
 
+/-- Mangle's Crush destroys a declared equipment carrying a defense counter. -/
+def CRU_026_R : CardDef :=
+  { WTR.draftCard CRU_026_R_meta [.triggered .onCrush false none none {
+      targets := [{ kind := .equipmentWithCounter .defendingHero .minusOneDefense }]
+      body := .prim (.destroy (.slot 0)) }] with status := .full }
+
+/-- Righteous Cleansing's Crush looks at the damaged hero's deck. -/
+def CRU_027_Y : CardDef :=
+  { WTR.draftCard CRU_027_Y_meta [.triggered .onCrush false none none {
+      body := .prim (.banishSameNameFromDeckTop .defendingHero 5) }] with status := .full }
+
+/-- Stamp Authority suppresses attack-action hit effects while it remains in the arena. -/
+def CRU_028_B : CardDef :=
+  { WTR.draftCard CRU_028_B_meta [
+      .triggered .onEnterArena false none none {
+        body := .ifThen (.zoneCountGe .controller .pitch { minCost := some 3 } 2)
+          (.grant (.hero .controller) (.addIntellect 1) .thisTurn) .nop },
+      .static_ none .self_ .suppressAttackActionHitTriggers,
+      .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) }]
+    with status := .full }
+
 /-- Towering Titan, red. -/
 def CRU_029_R : CardDef :=
   { guardianAura CRU_029_R_meta 10 false with status := .full }
@@ -44,6 +79,35 @@ def CRU_030_Y : CardDef :=
 /-- Towering Titan, blue. -/
 def CRU_031_B : CardDef :=
   { guardianAura CRU_031_B_meta 8 false with status := .full }
+
+/-- Apply a restriction to the damaged hero's next action phase on a Crush. -/
+def crushActionPhaseRestriction (card : CardDef) (restriction : ContinuousMod) : CardDef :=
+  WTR.draftCard card [.triggered .onCrush false none none
+    { body := .grant (.playerActionsAndAttacks .defendingHero) restriction .nextActionPhase }]
+
+/-- Crush the Weak, red. -/
+def CRU_032_R : CardDef :=
+  { crushActionPhaseRestriction CRU_032_R_meta (.prohibitAttackActionBasePowerLE 3) with status := .full }
+
+/-- Crush the Weak, yellow. -/
+def CRU_033_Y : CardDef :=
+  { crushActionPhaseRestriction CRU_033_Y_meta (.prohibitAttackActionBasePowerLE 3) with status := .full }
+
+/-- Crush the Weak, blue. -/
+def CRU_034_B : CardDef :=
+  { crushActionPhaseRestriction CRU_034_B_meta (.prohibitAttackActionBasePowerLE 3) with status := .full }
+
+/-- Chokeslam, red. -/
+def CRU_035_R : CardDef :=
+  { crushActionPhaseRestriction CRU_035_R_meta .cantGainAttackActionPower with status := .full }
+
+/-- Chokeslam, yellow. -/
+def CRU_036_Y : CardDef :=
+  { crushActionPhaseRestriction CRU_036_Y_meta .cantGainAttackActionPower with status := .full }
+
+/-- Chokeslam, blue. -/
+def CRU_037_B : CardDef :=
+  { crushActionPhaseRestriction CRU_037_B_meta .cantGainAttackActionPower with status := .full }
 
 /-- Emerging Dominance, red. -/
 def CRU_038_R : CardDef :=
@@ -64,6 +128,23 @@ def CRU_142_B : CardDef :=
       .triggered .onAttack false none (some .nonAttackActionPlayedThisTurn) chant,
       .triggered .onAttack false none (some (.dealtArcaneDamageThisTurn false)) chant,
       .triggered .onHit false none none chant ] with status := .full }
+
+/-- Target a Runeblade attack in the graveyard, with instant timing after opposing arcane damage. -/
+def CRU_143_R : CardDef :=
+  let filter := { CardFilter.attackAction with supertypes := [.class_ .runeblade] }
+  let card := WTR.draftCard CRU_143_R_meta [] (some {
+    targets := [{ kind := .cardInZone .controller .graveyard, filter }]
+    body := .prim (.banishCardToPlay (.slot 0)) })
+  { card with status := .full, front := { card.front with instantTiming := some .afterArcaneDamageToOpponent } }
+
+/-- Runeblood Barrier creates four Runechants and spends controlled Runechants to prevent damage. -/
+def CRU_144_Y : CardDef :=
+  { WTR.draftCard CRU_144_Y_meta [
+      .triggered .onEnterArena false none none
+        { body := .prim (.createToken .controller ARC.runechantToken.id 4) },
+      .static_ none .self_ .destroyRunechantsToPreventDamage,
+      .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) } ]
+    with status := .full }
 
 /-- Mauvrion Skies, red. -/
 def CRU_145_R : CardDef :=
@@ -106,6 +187,24 @@ def CRU_152_Y : CardDef := { meatAndGreet CRU_152_Y_meta with status := .full }
 /-- Meat and Greet, blue. -/
 def CRU_153_B : CardDef := { meatAndGreet CRU_153_B_meta with status := .full }
 
+/-- Reveal a deck prefix, mint one Runechant per Runeblade attack action, and allow reordering. -/
+def sutcliffesResearchNotes (base : CardDef) (count : Nat) : CardDef :=
+  let eligible : CardFilter := { CardFilter.attackAction with supertypes := [.class_ .runeblade] }
+  let matched : VarId := ⟨0⟩
+  let reward := Effect.prim (.createTokenAmount .controller ARC.ARC_112.id (.varVal matched))
+  WTR.draftCard base [] (some {
+    body := .seqL [.bindRevealTopCount .controller count eligible matched reward,
+      .prim (.orderDeckTop .controller count)] })
+
+/-- Red Sutcliffe's Research Notes. -/
+def CRU_154_R : CardDef := { sutcliffesResearchNotes CRU_154_R_meta 3 with status := .full }
+
+/-- Yellow Sutcliffe's Research Notes. -/
+def CRU_155_Y : CardDef := { sutcliffesResearchNotes CRU_155_Y_meta 2 with status := .full }
+
+/-- Blue Sutcliffe's Research Notes. -/
+def CRU_156_B : CardDef := { sutcliffesResearchNotes CRU_156_B_meta 1 with status := .full }
+
 /-- Give the hitting attack Go Again for the remainder of its link. -/
 def hittingGoAgain (base : CardDef) : CardDef :=
   WTR.draftCard base [.triggered .onHit false none none {
@@ -127,6 +226,99 @@ def CRU_067_Y : CardDef :=
 /-- Soulbead Strike, blue. -/
 def CRU_068_B : CardDef :=
   { hittingGoAgain CRU_068_B_meta with status := .full }
+
+/-- Benji restricts hand defense and strengthens the next attack after the first attack action hits. -/
+def CRU_047 : CardDef :=
+  { WTR.draftCard CRU_047_meta [
+      .static_ none .self_ (.forbidHandDefenseAtPowerAtMost 2),
+      .triggered .onAttackActionHit false (some 1) none {
+        body := .grant (.nextAttack .any) (.addPower (.const 1)) .thisTurn }]
+    with status := .full }
+
+/-- Zephyr Needle attacks once per turn and schedules its destruction when a stronger card defends. -/
+def CRU_051 : CardDef :=
+  let card := WTR.draftCard CRU_051_meta [
+    WTR.weaponAttackAbility 1,
+    .static_ none .self_ (.grantKeyword .goAgain),
+    .triggered .onDefendedAbovePower false none none {
+      body := .onCombatClose (.prim (.destroy .self_)) }]
+  { card with status := .full }
+
+/-- Breeze Rider Boots can trade itself for Go Again on Combo attacks this turn. -/
+def CRU_053 : CardDef :=
+  let combo : CardFilter := { CardFilter.attackAction with keywords := [.combo] }
+  let reward := Effect.grant (.allMatchingCards combo) (.grantKeyword .goAgain) .thisTurn
+  let body := Effect.ifThen .sourceInArena (.may (.destroyThen .self_ reward) .nop) .nop
+  { WTR.draftCard CRU_053_meta [.triggered (.onAttackActionHitWithSupertype (.class_ .ninja))
+      false none none { body }] with status := .full }
+
+/-- Find Center restricts costed defenders after Crane Dance and makes Zen State when it hits. -/
+def CRU_054_B : CardDef :=
+  let combo := some (Condition.prevChainLinkNamed "Crane Dance")
+  let summon := Effect.prim (.createToken .controller CRU_075_meta.id 1)
+  { WTR.draftCard CRU_054_B_meta [
+      .static_ combo .self_ .minimumDefenderCostByChainLinks,
+      .triggered .onHit false none combo { body := summon }] with status := .full }
+
+/-- Flood of Force reveals a Combo card after either qualifying preceding attack. -/
+def CRU_055_Y : CardDef :=
+  let combo := Condition.or_ (.prevChainLinkNamed "Rushing River") (.prevChainLinkNamed "Flood of Force")
+  { WTR.draftCard CRU_055_Y_meta [.triggered .onAttack false none (some combo) {
+      body := .prim (.revealTopToHandIf .controller WTR.comboFilter (some (3, .goAgain))) }]
+    with status := .full }
+
+/-- Heron's Flight chooses which type of action card can defend its Combo attack. -/
+def CRU_056_R : CardDef :=
+  let defends (attack : Bool) := Effect.grant .self_ (.onlyActionDefenders attack) .thisChainLink
+  { WTR.draftCard CRU_056_R_meta [.triggered .onAttack false none (some (.prevChainLinkNamed "Crane Dance")) {
+      body := .seqL [.grant .self_ (.addPower (.const 2)) .thisChainLink,
+        .chooseOneL [defends true, defends false]] }] with status := .full }
+
+/-- Power and Go Again granted while the indicated card precedes this Combo attack. -/
+def comboPowerAndGoAgain (condition : Condition) : List Ability :=
+  [.static_ (some condition) .self_ (.addPower (.const 1)),
+   .static_ (some condition) .self_ (.grantKeyword .goAgain)]
+
+/-- Crane Dance limits which attack actions can defend it when preceded by Soulbead Strike. -/
+def craneDance (card : CardDef) : CardDef :=
+  let combo := Condition.prevChainLinkNamed "Soulbead Strike"
+  WTR.draftCard card (comboPowerAndGoAgain combo ++
+    [.static_ (some combo) .self_ .capDefenderBasePowerByChainLinks])
+
+/-- Crane Dance, red. -/
+def CRU_057_R : CardDef := { craneDance CRU_057_R_meta with status := .full }
+
+/-- Crane Dance, yellow. -/
+def CRU_058_Y : CardDef := { craneDance CRU_058_Y_meta with status := .full }
+
+/-- Crane Dance, blue. -/
+def CRU_059_B : CardDef := { craneDance CRU_059_B_meta with status := .full }
+
+/-- Rushing River exchanges hand cards based on the number of hits on the open chain. -/
+def rushingRiver (card : CardDef) : CardDef :=
+  let combo := Condition.prevChainLinkNamed "Torrent of Tempo"
+  WTR.draftCard card (comboPowerAndGoAgain combo ++ [.triggered .onHit false none (some combo) {
+    body := .seqL [.prim (.draw .controller .attackHitsOnChain),
+      .prim (.putHandOnTop .controller .attackHitsOnChain)] }])
+
+/-- Rushing River, red. -/
+def CRU_060_R : CardDef := { rushingRiver CRU_060_R_meta with status := .full }
+
+/-- Rushing River, yellow. -/
+def CRU_061_Y : CardDef := { rushingRiver CRU_061_Y_meta with status := .full }
+
+/-- Rushing River, blue. -/
+def CRU_062_B : CardDef := { rushingRiver CRU_062_B_meta with status := .full }
+
+/-- Zen State prevents damage while its balance counter delays destruction for one action phase. -/
+def CRU_075 : CardDef :=
+  let balance := CounterKind.named "balance"
+  let card := WTR.draftCard CRU_075_meta [
+    .static_ none .self_ (.preventDamagePerEvent 1),
+    .triggered .onStartOfActionPhase false none none {
+      body := .ifThen (.sourceCounterLt balance 1) (.prim (.destroy .self_))
+        (.prim (.removeCounter .self_ balance (.const 1))) }]
+  { card with front := { card.front with entryCounters := [(balance, 1)] }, status := .full }
 
 /-- Torrent of Tempo, yellow. -/
 def CRU_070_Y : CardDef :=
@@ -231,6 +423,56 @@ def CRU_121 : CardDef :=
   { WTR.draftCard CRU_121_meta [.activated .action true { actionPoints := 1 }
       [] none true { body := effect }] with status := .full }
 
+/-- Perch Grapplers rewards arrows announced face up from the arsenal this turn. -/
+def CRU_122 : CardDef :=
+  let arrow : CardFilter := { CardFilter.attackAction with subtypes := [.attack, .arrow] }
+  { WTR.draftCard CRU_122_meta [.activated .action false { actionPoints := 1, resources := 2 }
+      [{ cost := .destroySelf }] none true {
+        body := .grant (.allFaceUpArsenalAttacks arrow) (.grantKeyword .goAgain) .thisTurn }]
+    with status := .full }
+
+/-- Remorseless tracks its face-up arsenal entry and penalizes the hero it hits for action plays. -/
+def CRU_123_R : CardDef :=
+  { WTR.draftCard CRU_123_R_meta [
+    .triggered .onArsenalFaceUp false none none {
+      body := .grant .self_ (.forbidDefenseReactionsFrom .arsenal) .thisTurn },
+    .triggered .onHitHero false none none {
+      body := .prim (.loseLifeForActionPlays .defendingHero 1) }] with status := .full }
+
+/-- Poison the Tips grants controlled arrows a discard trigger and then offers Reload. -/
+def CRU_124_Y : CardDef :=
+  let arrow : CardFilter := { CardFilter.attackAction with subtypes := [.attack, .arrow] }
+  let discard := Effect.prim (.discardChoice .defendingHero .any (.const 1))
+  { WTR.draftCard CRU_124_Y_meta [] (some { body := .seqL [
+    .grant (.allMatching .controller arrow) (.grantTrigger .onHitHero none discard) .thisTurn,
+    .prim (.reload .controller)] }) with status := .full }
+
+/-- Feign Death prevents the next event after the hero has already been dealt damage. -/
+def CRU_125_Y : CardDef :=
+  let card := WTR.draftCard CRU_125_Y_meta [] (some { body := .prim (.preventAllDamageOnce .controller) })
+  { card with front := { card.front with playRequirement := some .damagedThisTurn }, status := .full }
+
+/-- Arsenal-only traps offer the attacking hero a resource payment when they defend. -/
+def arsenalTrap (base : CardDef) (penalty : Effect) (targets : List TargetSpec := []) : CardDef :=
+  let card := WTR.draftCard base [.triggered .onDefend false none none {
+    targets, body := .unlessPayResources .attackingHero 1 penalty }]
+  { card with front := { card.front with playRequirement := some .arsenalOnly } }
+
+/-- Tripwire Trap suppresses hit effects on this link if the attacking hero declines to pay. -/
+def CRU_126_R : CardDef :=
+  { arsenalTrap CRU_126_R_meta (.grant (.obj .currentAttack) .suppressHitTriggers .thisChainLink)
+    with status := .full }
+
+/-- Pitfall Trap deals damage to the attacking hero if they decline to pay. -/
+def CRU_127_Y : CardDef :=
+  { arsenalTrap CRU_127_Y_meta (.prim (.dealDamage .generic .attackingHero (.const 2)))
+    with status := .full }
+
+/-- Rockslide Trap reduces the targeted attack's power if the attacking hero declines to pay. -/
+def CRU_128_B : CardDef :=
+  { arsenalTrap CRU_128_B_meta (.grant (.obj (.slot 0)) (.addPower (.const (-2))) .thisChainLink)
+      [{ kind := .anyAttack }] with status := .full }
+
 /-- Aether Conduit is a once-per-turn targeted arcane action. -/
 def CRU_160 : CardDef :=
   { WTR.draftCard CRU_160_meta [.activated .action true { actionPoints := 1, resources := 2 }
@@ -238,10 +480,51 @@ def CRU_160 : CardDef :=
         targets := [{ kind := .hero }]
         body := .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 2)) }] with status := .full }
 
+/-- Metacarpus Node may enhance each qualifying played card, while keeping Arcane Barrier until destroyed. -/
+def CRU_161 : CardDef :=
+  { WTR.draftCard CRU_161_meta [.triggered .onPlayArcaneCard false none none {
+      body := .prim (.offerArcaneDamageIncrease none 1 1) }] with status := .full }
+
 /-- Deal targeted arcane damage before resolving the remaining printed spell. -/
 def targetedArcaneAction (base : CardDef) (amount : Int) (after : Effect) : CardDef :=
   let damage := Effect.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const amount))
   WTR.draftCard base [] (some { targets := [{ kind := .hero }], body := .seqL [damage, after] })
+
+/-- Chain Lightning grants instant timing and deals conditional arcane damage to opponents. -/
+def CRU_162_Y : CardDef :=
+  { WTR.draftCard CRU_162_Y_meta [] (some { body := .seqL [
+      .grant (.player .controller) (.nextCardAsInstant ARC.wizardNonAttackAction) .thisTurn,
+      .ifThen (.playedOtherNonAttackActionThisTurn (.class_ .wizard))
+        (.prim (.dealArcaneDamageToOpponents 3)) .nop ] }) with status := .full }
+
+/-- Gaze the Ages opts first, then returns to hand if another Wizard action was played. -/
+def CRU_163_B : CardDef :=
+  { WTR.draftCard CRU_163_B_meta [] (some { body := .seqL [
+      .prim (.opt .controller 2),
+      .ifThen (.playedOtherNonAttackActionThisTurn (.class_ .wizard))
+        (.prim (.moveCard .self_ .hand .top false)) .nop ] }) with status := .full }
+
+/-- Aetherize removes a cheap instant card from the stack before it can resolve. -/
+def CRU_164_B : CardDef :=
+  { WTR.draftCard CRU_164_B_meta [] (some {
+      targets := [{ kind := .stackCard, filter := { types := [.instant], maxCost := some 1 } }]
+      body := .prim (.moveCard (.slot 0) .graveyard .top false) }) with status := .full }
+
+/-- Cindering Foresight trades the color's Opt count for information at either speed. -/
+def cinderingForesight (base : CardDef) (count : Nat) : CardDef :=
+  let card := WTR.draftCard base [] (some { body := .seqL [
+    .grant (.player .controller) (.addToNextArcaneCard (.const 1)) .thisTurn,
+    .prim (.opt .controller count) ] })
+  { card with front := { card.front with instantTiming := some .offTurn } }
+
+/-- Cindering Foresight, red. -/
+def CRU_165_R : CardDef := { cinderingForesight CRU_165_R_meta 3 with status := .full }
+
+/-- Cindering Foresight, yellow. -/
+def CRU_166_Y : CardDef := { cinderingForesight CRU_166_Y_meta 2 with status := .full }
+
+/-- Cindering Foresight, blue. -/
+def CRU_167_B : CardDef := { cinderingForesight CRU_167_B_meta 1 with status := .full }
 
 /-- Foreboding Bolt, red. -/
 def CRU_168_R : CardDef :=
@@ -269,6 +552,42 @@ def CRU_172_Y : CardDef := { rousingAether CRU_172_Y_meta 3 with status := .full
 /-- Rousing Aether, blue. -/
 def CRU_173_B : CardDef := { rousingAether CRU_173_B_meta 2 with status := .full }
 
+/-- Snapback can be played at instant timing after another Wizard non-attack action. -/
+def snapback (base : CardDef) (amount : Int) : CardDef :=
+  let card := targetedArcaneAction base amount .nop
+  { card with front := { card.front with
+    instantTiming := some (.afterOtherNonAttackAction (.class_ .wizard)) } }
+
+/-- Snapback, red. -/
+def CRU_174_R : CardDef := { snapback CRU_174_R_meta 3 with status := .full }
+
+/-- Snapback, yellow. -/
+def CRU_175_Y : CardDef := { snapback CRU_175_Y_meta 2 with status := .full }
+
+/-- Snapback, blue. -/
+def CRU_176_B : CardDef := { snapback CRU_176_B_meta 1 with status := .full }
+
+/-- Gorganian Tome draws one card plus one for each copy across all graveyards. -/
+def CRU_181 : CardDef :=
+  let count : NumExpr := .allGraveyardsCountPlus { nameIn := [CRU_181_meta.front.name] } 1
+  { WTR.draftCard CRU_181_meta [] (some { body := .prim (.draw .controller count) })
+    with status := .full }
+
+/-- Promise of Plenty loads empty arsenals on hit and gains Go Again if played from arsenal. -/
+def promiseOfPlenty (card : CardDef) : CardDef :=
+  WTR.draftCard card [
+    .triggered .onHit false none none { body := .prim .loadEmptyArsenals },
+    .static_ (some .playedFromArsenal) .self_ (.grantKeyword .goAgain) ]
+
+/-- Promise of Plenty, red. -/
+def CRU_183_R : CardDef := { promiseOfPlenty CRU_183_R_meta with status := .full }
+
+/-- Promise of Plenty, yellow. -/
+def CRU_184_Y : CardDef := { promiseOfPlenty CRU_184_Y_meta with status := .full }
+
+/-- Promise of Plenty, blue. -/
+def CRU_185_B : CardDef := { promiseOfPlenty CRU_185_B_meta with status := .full }
+
 /-- A Copper can be destroyed for one draw at action speed. -/
 def CRU_197 : CardDef :=
   { WTR.draftCard CRU_197_meta [.activated .action false { actionPoints := 1, resources := 4 }
@@ -282,6 +601,23 @@ def CRU_004 : CardDef :=
       .activated .action true { actionPoints := 1, resources := 2 }
         [] none false { body := .prim .weaponAttack },
       .static_ (some .discardedSixPowerThisTurn) .self_ (.grantKeyword .goAgain) ] with status := .full }
+
+/-- Beast Within repeats its deck banish and life loss when it enters the graveyard outside combat. -/
+def CRU_007_Y : CardDef :=
+  { WTR.draftCard CRU_007_Y_meta [
+      .triggered .onEnterGraveyardOutsideCombat false none none {
+        body := .prim (.banishUntilPowerOrDefeat 6) }] with status := .full }
+
+/-- Massacre intimidates on a Brute attack payment and rewards earlier high-power discards when attacking. -/
+def CRU_008_R : CardDef :=
+  let intimidate := Effect.prim (.intimidate (.ownerOfSlot 0))
+  let bruteAttack := { CardFilter.attackAction with supertypes := [.class_ .brute] }
+  { WTR.draftCard CRU_008_R_meta [
+      .triggered .onAttack false none (some .discardedSixPowerThisTurn) {
+        targets := [{ kind := .hero }]
+        body := .seqL [.grant .self_ (.addPower (.const 2)) .thisChainLink, intimidate] },
+      .triggered (.onSelfDiscardToPayFor bruteAttack) false none none {
+        targets := [{ kind := .hero }], body := intimidate }] with status := .full }
 
 /-- Mandate a random discard and give the attack Go Again against at most one non-equipment card. -/
 def barragingBigHorn (base : CardDef) : CardDef :=
@@ -342,11 +678,44 @@ def CRU_065_B : CardDef :=
   { WTR.draftCard CRU_065_B_meta [.static_ (some (.chainLinkAtLeast 3)) .self_ (.addPower (.const 2))]
     with status := .full }
 
+/-- Kavdaen reevaluates the sole lowest-life hero after the leader loses life and creates Copper. -/
+def CRU_118 : CardDef :=
+  { WTR.draftCard CRU_118_meta [
+      .activated .action true { actionPoints := 1, resources := 3 } [] none true {
+        body := .seqL [.prim (.adjustExtremeHeroLife true (-1) (some CRU_197.id)),
+          .prim (.adjustExtremeHeroLife false 1)] }] with status := .full }
+
 /-- Allow one extra attack with the declared sword before the turn ends. -/
 def CRU_082_Y : CardDef :=
   { WTR.draftCard CRU_082_Y_meta [] (some {
     targets := [{ kind := .anyWeapon, filter := { subtypes := [.sword] } }]
     body := .grant (.obj (.slot 0)) .additionalWeaponAttack .thisTurn }) with status := .full }
+
+/-- Kassai discounts the second sword attack and pays out Copper for weapon hits. -/
+def CRU_077 : CardDef :=
+  let swords := ModScope.allAttacks { CardFilter.weaponAttack with subtypes := [.sword] }
+  let beforeSecond := Condition.and_ (.weaponAttacksThisTurn 1 (some .sword))
+    (.not_ (.weaponAttacksThisTurn 2 (some .sword)))
+  { WTR.draftCard CRU_077_meta [
+      .static_ (some beforeSecond) swords (.modifyCost (-1)),
+      .triggered .onStartOfEndPhase false none (some (.weaponAttacksThisTurn 2)) {
+        body := .prim (.createTokenAmount .controller CRU_197.id .weaponAttackHitsThisTurn) }]
+    with status := .full }
+
+/-- Cintari Saber gains power when a group of defenders includes an attack action. -/
+def CRU_079 : CardDef :=
+  { WTR.draftCard CRU_079_meta [WTR.weaponAttackAbility 1,
+      .triggered (.onDefendedBy .attackAction) false none none {
+        body := .grant .self_ (.addPower (.const 1)) .thisTurn }]
+    with status := .full }
+
+/-- Destroy Courage of Bladehold to discount sword attacks for the rest of the turn. -/
+def CRU_081 : CardDef :=
+  let swords := ModScope.allAttacks { CardFilter.weaponAttack with subtypes := [.sword] }
+  { WTR.draftCard CRU_081_meta [
+      .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none true {
+        body := .grant swords (.modifyCost (-1)) .thisTurn }]
+    with status := .full }
 
 /-- Strengthen the target weapon attack, then reward a hand defense on that link. -/
 def outForBlood (base : CardDef) (power : Int) : CardDef :=
@@ -430,6 +799,73 @@ def CRU_114_B : CardDef :=
   { WTR.draftCard CRU_114_B_meta [.static_ none .self_ (.addPower .chainBoostCount)]
     with status := .full }
 
+/-- Data Doll puts the exact eligible card banished from its deck into the arena. -/
+def CRU_099 : CardDef :=
+  let filter : CardFilter := { supertypes := [.class_ .mechanologist], subtypes := [.item], maxCost := some 2 }
+  { WTR.draftCard CRU_099_meta [.triggered (.onDeckCardBanished filter) false none none {
+      body := .prim (.installBanishedEventCard) }] with status := .full }
+
+/-- Viziertronic Model i draws and returns a hand card each time its controller boosts this turn. -/
+def CRU_102 : CardDef :=
+  let loot := Effect.seqL [.prim (.draw .controller (.const 1)), .prim (.putHandOnDeck .controller .top)]
+  { WTR.draftCard CRU_102_meta [.activated .action false { actionPoints := 1 }
+      [{ cost := .destroySelf }] none true { body := .onBoostThisTurn loot }] with status := .full }
+
+/-- Meganetic Shockwave requires equipment defense for Boosts on the current chain. -/
+def CRU_103_B : CardDef :=
+  { WTR.draftCard CRU_103_B_meta [.static_ none .self_ .requireEquipmentDefenseForBoosts]
+    with status := .full }
+
+/-- Absorption Dome enters charged by Boost and spends steam on each incoming damage event. -/
+def CRU_104_Y : CardDef :=
+  { WTR.draftCard CRU_104_Y_meta [
+      .static_ none .self_ (.entersWithTurnBoostCounters .steam),
+      .static_ none .self_ (.removeCountersToPreventDamage .steam),
+      .triggered (.onCountersEmptied .steam) false none none { body := .prim (.destroy .self_) }]
+    with status := .full }
+
+/-- Plasma Purifier loads steam and spends it to strengthen a controlled Mechanologist pistol. -/
+def CRU_105_R : CardDef :=
+  let load := Effect.ifThen (.sourceCounterLt .steam 1) (.prim (.addCounter .self_ .steam (.const 1))) .nop
+  let pistol : CardFilter := { supertypes := [.class_ .mechanologist], subtypes := [.pistol] }
+  { WTR.draftCard CRU_105_R_meta [
+      .activated .action false { actionPoints := 1, resources := 1 } [] none true { body := load },
+      .activated .action true { actionPoints := 1 } [{ cost := .removeCounters .steam 1 }] none true {
+        targets := [{ kind := .weapon .controller, filter := pistol }]
+        body := .grant (.obj (.slot 0)) (.addPower (.const 1)) .thisTurn }]
+    with status := .full }
+
+/-- Reaping Blade prevents each current unique life leader from gaining life. -/
+def CRU_140 : CardDef :=
+  { WTR.draftCard CRU_140_meta [WTR.weaponAttackAbility 1,
+      .static_ none .self_ (.preventLifeGain true)] with status := .full }
+
+/-- Talishar rusts when its attack is paid for and breaks at its controller's end phase. -/
+def CRU_177 : CardDef :=
+  let rust := CounterKind.named "rust"
+  { WTR.draftCard CRU_177_meta [
+      .activated .action true { actionPoints := 1, resources := 2 } [{ cost := .addCounters rust 1 }] none false
+        { body := .prim .weaponAttack },
+      .triggered .onStartOfEndPhase false none (some (.not_ (.sourceCounterLt rust 3))) {
+        body := .prim (.destroy .self_) }]
+    with status := .full }
+
+/-- Opt for the turn's paid Boost costs, then install an eligible item from the top of the deck. -/
+def teklovossensWorkshop (base : CardDef) : CardDef :=
+  let item : CardFilter := {
+    types := [.action], supertypes := [.class_ .mechanologist], subtypes := [.item], maxCost := some 2 }
+  WTR.draftCard base [] (some { body := .seqL [
+    .prim (.optValue .controller .turnBoostCount), .prim (.revealTopToArenaIf .controller item)] })
+
+/-- Red Teklovossen's Workshop. -/
+def CRU_115_R : CardDef := { teklovossensWorkshop CRU_115_R_meta with status := .full }
+
+/-- Yellow Teklovossen's Workshop. -/
+def CRU_116_Y : CardDef := { teklovossensWorkshop CRU_116_Y_meta with status := .full }
+
+/-- Blue Teklovossen's Workshop. -/
+def CRU_117_B : CardDef := { teklovossensWorkshop CRU_117_B_meta with status := .full }
+
 /-- Unified Decree bolsters a weapon attack and uses Reprise to offer a banished attack reaction. -/
 def CRU_083_Y : CardDef :=
   let look := Effect.prim (.lookDeckToBanish .controller 1 { types := [.attackReaction] } true
@@ -499,6 +935,31 @@ def CRU_110_Y : CardDef :=
 def CRU_111_B : CardDef :=
   { nextBoostOnHit CRU_111_B_meta (.addPower (.const 3)) with status := .full }
 
+/-- Cash In can replace its base resource cost with one complete set of controlled treasure. -/
+def CRU_188_Y : CardDef :=
+  { WTR.draftCard CRU_188_Y_meta [] (some {
+      permanentsInsteadOfResources :=
+        [({ nameIn := ["Copper"] }, 4), ({ nameIn := ["Silver"] }, 2), (.gold, 1)]
+      body := .prim (.draw .controller (.const 2)) }) with status := .full }
+
+/-- Gambler's Gloves may be destroyed to replace the result of a six-sided roll. -/
+def CRU_179 : CardDef :=
+  { WTR.draftCard CRU_179_meta [
+      .replacement .outcome .wouldRollDie6 { body := .prim (.destroy .self_) }]
+    with status := .full }
+
+/-- Coax a Commotion chooses any subset of its three hit modes in printed order. -/
+def CRU_180_R : CardDef :=
+  let effects : List Effect := [
+    .prim (.eachHeroCreatesToken WTR.WTR_225.id),
+    .prim .drawForEachHero,
+    .prim .gainLifeForEachHero ]
+  let modes := (List.range 8).map fun mask =>
+    let selected := effects.zipIdx.filterMap fun (effect, idx) =>
+      if mask.testBit idx then some effect else none
+    { body := .seqL selected : ModeSpec }
+  { WTR.draftCard CRU_180_R_meta [.triggered .onHit false none none { modes }] with status := .full }
+
 /-- Strengthen a specific defending attack action card, even if it belongs to another player. -/
 def reinforceTheLine (card : CardDef) (amount : Int) : CardDef :=
   WTR.draftCard card [] (some {
@@ -529,9 +990,32 @@ def CRU_086_Y : CardDef := { dauntless CRU_086_Y_meta 2 with status := .full }
 /-- Dauntless, blue. -/
 def CRU_087_B : CardDef := { dauntless CRU_087_B_meta 1 with status := .full }
 
+/-- Shiyana can include any Specialization and copies her chosen hero at the action phase start. -/
+def CRU_097 : CardDef :=
+  { WTR.draftCard CRU_097_meta [
+      .static_ none .self_ .allowAnyHeroSpecialization,
+      .triggered .onStartOfActionPhase false none none {
+        targets := [{ kind := .hero }]
+        body := .prim (.copyHeroUntilNextTurn (.slot 0)) }]
+    with status := .full }
+
+/-- Snag suppresses attack action power gained from the card itself or Attack Reaction cards. -/
+def CRU_182_B : CardDef :=
+  { WTR.draftCard CRU_182_B_meta [] (some {
+      body := .grant (.allMatchingCards .attackAction) .cantGainOwnOrReactionPower .thisTurn })
+    with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+   CRU_002, CRU_007_Y, CRU_008_R, CRU_009_Y,
+   CRU_143_R, CRU_144_Y, CRU_161,
+   CRU_026_R, CRU_027_Y, CRU_028_B, CRU_118,
+   CRU_077, CRU_079, CRU_081, CRU_177,
+   CRU_097, CRU_099, CRU_102, CRU_103_B, CRU_104_Y, CRU_105_R, CRU_140,
+   CRU_122, CRU_123_R, CRU_124_Y, CRU_125_Y, CRU_126_R, CRU_127_Y, CRU_128_B,
+   CRU_047, CRU_051, CRU_053, CRU_115_R, CRU_116_Y, CRU_117_B, CRU_154_R, CRU_155_Y, CRU_156_B,
+   CRU_054_B, CRU_055_Y, CRU_056_R, CRU_057_R, CRU_058_Y, CRU_059_B, CRU_060_R, CRU_061_Y, CRU_062_B, CRU_075,
   CRU_189_R, CRU_190_Y, CRU_191_B,
   CRU_141,
   CRU_084_R,
@@ -539,6 +1023,9 @@ def overrides : List CardDef :=
   CRU_085_R, CRU_086_Y, CRU_087_B,
   CRU_106_R, CRU_107_Y, CRU_108_B, CRU_109_R, CRU_110_Y, CRU_111_B,
   CRU_112_R, CRU_113_Y, CRU_114_B,
+  CRU_032_R, CRU_033_Y, CRU_034_B, CRU_035_R, CRU_036_Y, CRU_037_B,
+  CRU_162_Y, CRU_163_B, CRU_164_B, CRU_165_R, CRU_166_Y, CRU_167_B, CRU_174_R, CRU_175_Y, CRU_176_B,
+   CRU_179, CRU_180_R, CRU_181, CRU_182_B, CRU_183_R, CRU_184_Y, CRU_185_B, CRU_188_Y,
 
   CRU_083_Y,
   CRU_091_R, CRU_092_Y, CRU_093_B, CRU_094_R, CRU_095_Y, CRU_096_B,

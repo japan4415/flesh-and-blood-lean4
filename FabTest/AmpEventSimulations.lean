@@ -57,16 +57,18 @@ private def amplifiedThenPrevented : Option Bool := do
   let hit := Effect.prim (.dealDamage .arcane (.seated opponent) (.const 2))
   let (prevented, first) ← run ready payer [hit]
   let (next, second) ← run prevented payer [hit]
-  return first.isEmpty && bonuses prevented == [] && prevented.lifeOf opponent == 20 &&
+  return first == [.arcaneDamagePrevented shield.source 5] &&
+    bonuses prevented == [] && prevented.lifeOf opponent == 20 &&
     prevented.activeReplacements == [{ shield with action := .shieldPrevent 1 }] &&
-    second == [.damageDealt opponent .arcane 1] && next.lifeOf opponent == 19
+    second == [.arcaneDamagePrevented shield.source 1, .damageDealt opponent .arcane 1] &&
+    next.lifeOf opponent == 19 && next.activeReplacements.isEmpty
 
 #guard amplifiedThenPrevented == some true
 
 private def multiTarget (first : PlayerId) : Option Bool := do
   let start := add (board []) payer 3
   let (choosing, _) ← run start payer [.prim (.dealArcaneDamageToPair .controller (.seated opponent) 2)]
-  let .chooseArcaneDamageOrder player _ _ _ :: _ := choosing.pending | none
+  let .chooseDamageOrder player _ _ _ .arcane :: _ := choosing.pending | none
   let (finished, _) ← (step 64 choosing ⟨.player payer, .pickHeroTarget first⟩).toOption
   return player == payer && choosing.lifeOf payer == 20 && choosing.lifeOf opponent == 20 &&
     finished.lifeOf payer == (if first == payer then 15 else 18) &&

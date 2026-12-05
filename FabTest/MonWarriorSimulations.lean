@@ -2,8 +2,10 @@ module
 
 import FabTest.CruSimulationFixtures
 import Fab.Rules.Advanced
+import FabCards.MON
 meta import FabTest.CruSimulationFixtures
 meta import Fab.Rules.Advanced
+meta import FabCards.MON
 
 /-! # Monarch Light Warrior rule simulations -/
 
@@ -224,130 +226,104 @@ private def resourceDiscountScenario (count surcharge expected : Nat) : Option B
 private def openReactions (state : GameState) : Option GameState :=
   runActions state (⟨.player opponent, .defendDone⟩ :: passBoth)
 
--- MON057–MON059 check Charge on resolution and use the declared attack target.
-private def reactionScenario (bonus : Int) (charged withWeapon : Bool) : Option Bool := do
+-- MON057–MON059 declare their attack target only if Charge already happened.
+private def reactionScenario (reaction : CardDef) (bonus : Int) (charged withWeapon : Bool)
+    (lateCharge : Bool := false) : Option Bool := do
   let attack := attackFixture 3 0
   let weapon := weaponFixture 3
   let marker := paymentCard "simulation-reaction-charge-payment" false
-  let boost := Effect.ifThen .chargedThisTurn
-    (.grant (.obj (.slot 0)) (.addPower (.const bonus)) .thisChainLink) .nop
-  let reaction : CardDef :=
-    { id := ⟨"simulation-charge-attack-reaction"⟩
-      front := { name := "Test Charge reaction", types := [.attackReaction], cost := some {}
-                 playEffect := some { targets := [{ kind := if withWeapon then .weaponAttack else .attackAction }]
-                                      body := boost } } }
   let (withAttack, id) ← placeInHand (table [attack, weapon, marker, reaction]) payer attack
   let (equipped, weaponId) ← placeCard withAttack payer .weapon weapon
   let (holding, payId) ← placeInHand equipped payer marker
   let (ready, reactionId) ← placeInHand holding payer reaction
-  let setup ← if charged then chargeCard ready payId else (putIntoSoul ready payer payId).map Prod.fst
+  let setup ← if charged then chargeCard ready payId else some ready
   let swing := if withWeapon then ⟨.player payer, .attackWeapon weaponId⟩ else play id
   let defending ← runActions setup (swing :: (passBoth ++ passBoth))
   let reacting ← openReactions defending
-  let stacked ← runActions reacting [play reactionId]
-  let resolved ← runActions stacked passBoth
+  let (stacked, events) ← (step 64 reacting (play reactionId)).toOption
+  let [layer] := stacked.zone .stack | none
+  let before ← reacting.combat.bind CombatChain.activeLink?
+  let source ← before.attack
+  let payable ← if lateCharge then chargeCard stacked payId else some stacked
+  let resolved ← runActions payable passBoth
   let link ← resolved.combat.bind CombatChain.activeLink?
   let damaged ← runActions resolved passBoth
   let expected := 3 + if charged then bonus else 0
   return !canPlayCard setup payer reactionId && canPlayCard reacting payer reactionId &&
+    events.contains (.targetedAttack layer source) == charged &&
+    ((stacked.layerMeta.get? layer.n).bind (·.attackTarget)) == (if charged then some source else none) &&
+    payable.chargedThisTurn.contains payer == (charged || lateCharge) &&
     linkAttackPower resolved link == expected.toNat && damaged.lifeOf opponent == 20 - expected &&
     hasCard resolved .graveyard reaction && (resolved.poolOf payer).resources == 4
 
-#guard reactionScenario 3 true true == some true
-#guard reactionScenario 2 true false == some true
-#guard reactionScenario 1 true false == some true
-#guard reactionScenario 3 false true == some true
+#guard [(FabCards.MON.MON_057_R, 3), (FabCards.MON.MON_058_Y, 2), (FabCards.MON.MON_059_B, 1)].all
+  fun (card, amount) => [true, false].all fun charged => [true, false].all fun weapon =>
+    reactionScenario card amount charged weapon == some true
+#guard reactionScenario FabCards.MON.MON_057_R 3 false true true == some true
 
-private def heroPowerBonus (state : GameState) (hero : ObjId) (link : ChainLink) : Int :=
-  if evalCondition state link.attacker hero false .chargedThisTurn &&
-      link.defending.any (fun id => (state.characteristics id).any fun defender =>
-        defender.types.contains .action && defender.subtypes.contains .attack) then 1 else 0
-
-private def activateBoostedAttack (state : GameState) (hero cost : ObjId)
-    (printedPower : Nat) : Option GameState := do
-  let link ← state.combat.bind CombatChain.activeLink?
-  let attack ← link.attack
-  if linkAttackPower state link <= printedPower || state.locate cost != some (.player payer .soul) then none
-  else do
-    let paid ← runActions state [⟨.player payer, .activateAbility hero 0 (some attack)⟩]
-    let (banished, _, _) ← banishOne paid cost false
-    return banished
-
-private def resolveBoostedAttack (state : GameState) (printedPower : Nat) : Option GameState := do
-  let link ← state.combat.bind CombatChain.activeLink?
-  let [layer] ← some (state.zone .stack) | none
-  -- The current engine's activation target filter does not compare current and base power.
-  let checked := if linkAttackPower state link > printedPower then state else
-    let info := state.layerMeta.getD layer.n { controller := payer }
-    { state with layerMeta := state.layerMeta.insert layer.n { info with triggerEffect := some .nop } }
-  runActions checked passBoth
+private def activateBoostedAttack (state : GameState) (hero attack cost : ObjId) : Option GameState :=
+  runActions state [⟨.player payer, .activateAbility hero 1 (some attack)⟩,
+    ⟨.player payer, .pickShuffleCard (some cost)⟩, ⟨.player payer, .pickShuffleCard none⟩]
 
 -- MON029 and MON030 add power against an attack-action block after Charge.
 -- Repeated Soul payments can grant Go Again, but only the final resolution adds an action point.
-private def warriorHeroScenario (life : Int) (young : Bool) : Option Bool := do
-  let reward := Effect.grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink
-  let hero : CardDef :=
-    { id := ⟨"simulation-warrior-reaction-hero"⟩
-      front := { name := "Test warrior hero", types := [.hero], subtypes := if young then [.young] else []
-                 supertypes := [.talent .light, .class_ .warrior], life := some life
-                 abilities := [.activated .attackReaction false {} [] none false
-                   { targets := [{ kind := .attackAction }], body := reward }] } }
+private def warriorHeroScenario (hero : CardDef) (life : Int) (young withWeapon : Bool) : Option Bool := do
   let strike := attackFixture 4 0
+  let weapon := weaponFixture 4
   let payment := paymentCard "simulation-warrior-reaction-soul" true
   let guard := paymentCard "simulation-opposing-block" false
   let blockingAttack := { guard with front := { guard.front with subtypes := [.attack] } }
   let armor : CardDef :=
     { id := ⟨"simulation-unrelated-warrior-armor"⟩
       front := { name := "Test defending armor", types := [.equipment], subtypes := [.chest], defense := some 1 } }
-  let board := (table [hero, strike, payment, blockingAttack, armor]).setLife payer life
+  let board := (table [hero, strike, weapon, payment, blockingAttack, armor]).setLife payer life
   let (seated, source) ← placeCard board payer .hero hero
   let (holding, cost1) ← placeInHand seated payer payment
-  let (charged, _, _) ← chargeFromHand holding payer cost1
-  let recorded := { charged with chargedThisTurn := [payer] }
+  let recorded ← chargeCard holding cost1
   let [soul1] ← some (recorded.zone (.player payer .soul)) | none
   let (withSoul, soul2) ← placeCard recorded payer .soul payment
   let (withStrike, id) ← placeInHand withSoul payer strike
-  let (withBlock, blockId) ← placeInHand withStrike opponent blockingAttack
+  let (equipped, weaponId) ← placeCard withStrike payer .weapon weapon
+  let (withBlock, blockId) ← placeInHand equipped opponent blockingAttack
   let (ready, armorId) ← placeCard withBlock opponent .chest armor
-  let defending ← runActions ready (play id :: (passBoth ++ passBoth))
+  let swing := if withWeapon then ⟨.player payer, .attackWeapon weaponId⟩ else play id
+  let defending ← runActions ready (swing :: (passBoth ++ passBoth))
   let armorBlock ← runActions defending [⟨.player opponent, .defendCard armorId⟩]
   let armorLink ← armorBlock.combat.bind CombatChain.activeLink?
   let withAttackBlock ← runActions defending [⟨.player opponent, .defendCard blockId⟩]
   let attackLink ← withAttackBlock.combat.bind CombatChain.activeLink?
+  let live ← attackLink.attack
   let reacting ← openReactions withAttackBlock
-  let bonus := heroPowerBonus withAttackBlock source attackLink
-  let enhanced := applyChainLinkMod reacting payer source [] (.obj .currentAttack) (.addPower (.const bonus)) .thisChainLink
-  let first ← activateBoostedAttack enhanced source soul1 4
+  let againstArmor ← openReactions armorBlock
+  let first ← activateBoostedAttack reacting source live soul1
   let diminished := applyChainLinkMod first payer source [] (.obj .currentAttack) (.addPower (.const (-1))) .thisChainLink
-  let fizzled ← resolveBoostedAttack diminished 4
+  let fizzled ← runActions diminished passBoth
   let fizzleLink ← fizzled.combat.bind CombatChain.activeLink?
-  let resolved ← resolveBoostedAttack first 4
-  let second ← activateBoostedAttack resolved source soul2 4
-  let twice ← resolveBoostedAttack second 4
+  let resolved ← runActions first passBoth
+  let onceLink ← resolved.combat.bind CombatChain.activeLink?
+  let second ← activateBoostedAttack resolved source live soul2
+  let twice ← runActions second passBoth
   let damaged ← runActions twice passBoth
   let finished ← runActions damaged passBoth
-  return hero.isYoungHero == young && finished.lifeOf payer == life &&
-    heroPowerBonus armorBlock source armorLink == 0 && bonus == 1 &&
-    heroPowerBonus { withAttackBlock with chargedThisTurn := [] } source attackLink == 0 &&
-    (activateBoostedAttack reacting source soul1 4).isNone &&
+  return hero.isYoungHero == young && hero.front.life == some life && finished.lifeOf payer == life &&
+    linkAttackPower armorBlock armorLink == 4 && linkAttackPower withAttackBlock attackLink == 5 &&
+    linkAttackPower { withAttackBlock with chargedThisTurn := [] } attackLink == 4 &&
+    (activateBoostedAttack againstArmor source live soul1).isNone &&
+    (activateBoostedAttack { reacting with chargedThisTurn := [] } source live soul1).isNone &&
     soulCount first payer == 1 && soulCount twice payer == 0 &&
+    hasCard first .banished payment && linkHasKeyword resolved onceLink .goAgain &&
     !(linkHasKeyword fizzled fizzleLink .goAgain) && soulCount fizzled payer == 1 &&
     damaged.lifeOf opponent == 16 && (finished.poolOf payer).actionPoints == 1
 
-#guard warriorHeroScenario 40 false == some true
-#guard warriorHeroScenario 20 true == some true
-
-private def paySoul (state : GameState) (ids : List ObjId) : Option GameState := do
-  if ids.isEmpty || ids.eraseDups != ids then none else
-  ids.foldlM (fun board id => do
-    if board.locate id != some (.player payer .soul) then none else
-      let (paid, _, _) ← banishOne board id false
-      some paid) state
+#guard warriorHeroScenario FabCards.MON.MON_029 40 false false == some true
+#guard warriorHeroScenario FabCards.MON.MON_030 20 true true == some true
 
 -- MON033 pays a positive X from Soul, and searches by printed card type and
 -- cost only if the controller has charged before the reaction resolves.
-private def beaconScenario (count : Nat) (charge pick : Bool) : Option Bool := do
+private def beaconScenario (count : Nat) (charge pick : Bool) (withWeapon earlier : Bool := false) :
+    Option Bool := do
   let strike := attackFixture 3 0
+  let weapon := weaponFixture 3
   let material := paymentCard "simulation-beacon-soul-payment" true
   let eligible := { material with
     id := ⟨"simulation-searched-action"⟩
@@ -358,16 +334,15 @@ private def beaconScenario (count : Nat) (charge pick : Bool) : Option Bool := d
   let wrongType := { material with
     id := ⟨"simulation-searched-instant"⟩
     front := { material.front with types := [.instant], cost := some {} } }
-  let boost := Effect.grant (.obj (.slot 0)) (.addPower (.const count)) .thisChainLink
-  let filter : CardFilter := { types := [.action], maxCost := some count }
-  let search := Effect.ifThen .chargedThisTurn
-    (.prim (.searchDeck .controller filter (some 1) .hand true none)) .nop
-  let reaction : CardDef :=
-    { id := ⟨"simulation-variable-soul-reaction"⟩
-      front := { name := "Test soul-cost reaction", types := [.attackReaction], cost := some {}
-                 playEffect := some { targets := [{ kind := .attackAction }], body := .seqL [boost, search] } } }
-  let (withAttack, attackId) ← placeInHand (table [strike, material, eligible, expensive, wrongType, reaction]) payer strike
-  let (withReaction, reactionId) ← placeInHand withAttack payer reaction
+  let cheaper := { eligible with
+    id := ⟨"simulation-cheaper-action"⟩
+    front := { eligible.front with cost := some {} } }
+  let reaction := FabCards.MON.MON_033_Y
+  let initial := (table [strike, weapon, material, eligible, cheaper, expensive, wrongType, reaction]).setPool payer
+    { actionPoints := if earlier then 2 else 1, resources := 4 }
+  let (withAttack, attackId) ← placeInHand initial payer strike
+  let (equipped, weaponId) ← placeCard withAttack payer .weapon weapon
+  let (withReaction, reactionId) ← placeInHand equipped payer reaction
   let seeded ← if charge then do
     let (holding, id) ← placeInHand withReaction payer material
     chargeCard holding id
@@ -375,50 +350,69 @@ private def beaconScenario (count : Nat) (charge pick : Bool) : Option Bool := d
   let ready ← (List.range (count - (if charge then 1 else 0))).foldlM (fun state _ =>
     (placeCard state payer .soul material).map Prod.fst) seeded
   let (withEligible, eligibleId) ← placeCard ready payer .deck eligible
-  let (withExpensive, expensiveId) ← placeCard withEligible payer .deck expensive
+  let (withCheaper, cheaperId) ← placeCard withEligible payer .deck cheaper
+  let (withExpensive, expensiveId) ← placeCard withCheaper payer .deck expensive
   let (withDeck, wrongId) ← placeCard withExpensive payer .deck wrongType
-  let defending ← runActions withDeck (play attackId :: (passBoth ++ passBoth))
+  let before ← if earlier then do
+    let (holding, prevId) ← placeInHand withDeck payer strike
+    let defending ← runActions holding (play prevId :: (passBoth ++ passBoth))
+    let damaged ← finishDamage defending
+    runActions damaged passBoth
+    else some withDeck
+  let swing := if withWeapon then ⟨.player payer, .attackWeapon weaponId⟩ else play attackId
+  let defending ← runActions before (swing :: (passBoth ++ passBoth))
   let reacting ← openReactions defending
+  let chain ← reacting.combat
+  let targetLink ← if earlier then chain.links[1]? else chain.activeLink?
+  let target ← targetLink.attack
   let ids := reacting.zone (.player payer .soul)
-  let (announced, _) ← applyFrame reacting (play reactionId)
-  let paid ← paySoul announced ids
-  let stacked ← ((advance 64 paid []).toOption).map Prod.fst
-  let resolution ← runActions stacked passBoth
   let choose (id : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard id⟩
+  let declared ← runActions reacting [play reactionId]
+  let selecting ← runActions declared [⟨.player payer, .pickObjectTarget target⟩]
+  let reserved ← runActions selecting (ids.map (choose ∘ some))
+  let (stacked, events) ← (step 64 reserved (choose none)).toOption
+  let resolution ← runActions stacked passBoth
   let resolved ← if charge then do
     let actions := if pick then [choose (some eligibleId), choose none] else [choose none]
     let shuffled ← runActions resolution actions
     runActions shuffled [⟨.chance, .shuffleOrder (shuffled.zone (.player payer .deck)).reverse⟩]
     else some resolution
-  let link ← resolved.combat.bind CombatChain.activeLink?
+  let link ← resolved.combat.bind fun chain => chain.links.find? (·.attack == some target)
   let paidDamage ← runActions resolved passBoth
-  return ids.length == count && (paySoul announced []).isNone &&
-    (paySoul announced [expensiveId]).isNone && soulCount stacked payer == 0 &&
+  return ids.length == count && !canPlayCard (reacting.setZone (.player payer .soul) []) payer reactionId &&
+    (runActions selecting [choose none]).isNone &&
+    (runActions selecting [choose (some expensiveId)]).isNone && soulCount stacked payer == 0 &&
+    soulCount reserved payer == count && events.countP (fun | .banished _ _ _ _ => true | _ => false) == count &&
     (stacked.zone (.player payer .banished)).length == count &&
     (legalActions resolution).contains (choose (some eligibleId)) == charge &&
+    (legalActions resolution).contains (choose (some cheaperId)) == charge &&
     !(legalActions resolution).contains (choose (some expensiveId)) &&
     !(legalActions resolution).contains (choose (some wrongId)) &&
     hasCard resolved .hand eligible == (charge && pick) &&
-    (resolved.zone (.player payer .deck)).length == (if charge && pick then 2 else 3) &&
-    linkAttackPower resolved link == 3 + count && paidDamage.lifeOf opponent == 17 - Int.ofNat count
+    (resolved.zone (.player payer .deck)).length == (if charge && pick then 3 else 4) &&
+    linkAttackPower resolved link == 3 + count &&
+    paidDamage.lifeOf opponent == (if earlier then 14 else 17 - Int.ofNat count)
 
 #guard beaconScenario 1 true true == some true
 #guard beaconScenario 2 true false == some true
 #guard beaconScenario 3 false false == some true
+#guard beaconScenario 2 false false true == some true
+#guard beaconScenario 2 true true true true == some true
 
 -- MON035 counts Light cards among this play's Charge payments and keeps that
 -- bonus on every attack of the same chain. Closing the chain clears it.
-private def vanguardScenario (selection : List Bool) : Option Bool := do
+private def vanguardScenario (selection : List Bool) (earlier : Bool := false) : Option Bool := do
   let lightCount := Int.ofNat (selection.count true)
   let light := paymentCard "simulation-vanguard-light-payment" true
   let other := paymentCard "simulation-vanguard-ordinary-payment" false
   let base := attackFixture 3 1
-  let boost := Effect.seqL
-    [.grant .self_ (.addPower (.const lightCount)) .thisCombatChain,
-     .grant (.allAttacks .any) (.addPower (.const lightCount)) .thisCombatChain]
-  let vanguard := { base with front := { base.front with playEffect := some { body := boost } } }
+  let vanguard := FabCards.MON.MON_035_Y
   let subsequent := { base with id := ⟨"simulation-vanguard-followup"⟩ }
-  let setup := (table [vanguard, subsequent, light, other]).setPool payer { actionPoints := 3, resources := 4 }
+  let previous := { base with
+    id := ⟨"simulation-vanguard-previous"⟩
+    front := { base.front with cost := some { actionPoints := 1 } } }
+  let setup := (table [vanguard, subsequent, previous, light, other]).setPool payer
+    { actionPoints := if earlier then 4 else 3, resources := 4 }
   let (holding, first) ← placeInHand setup payer vanguard
   let (withSecond, second) ← placeInHand holding payer subsequent
   let (withThird, third) ← placeInHand withSecond payer subsequent
@@ -426,9 +420,16 @@ private def vanguardScenario (selection : List Bool) : Option Bool := do
   let (ready, ids) ← selection.foldlM (fun (state, ids) isLight => do
     let (added, id) ← placeInHand state payer (if isLight then light else other)
     some (added, id :: ids)) (withOldSoul, [])
-  let (announced, _) ← applyFrame ready (play first)
-  let charged ← ids.foldlM chargeCard announced
-  let paid ← ((advance 64 charged []).toOption).map Prod.fst
+  let before ← if earlier then do
+    let (holding, prevId) ← placeInHand ready payer previous
+    let defending ← runActions holding (play prevId :: (passBoth ++ passBoth))
+    let damaged ← finishDamage defending
+    runActions damaged passBoth
+    else some ready
+  let selecting ← runActions before [play first]
+  let choose (id : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard id⟩
+  let reserved ← runActions selecting (ids.map (choose ∘ some))
+  let (paid, events) ← (step 64 reserved (choose none)).toOption
   let attacking ← runActions paid (passBoth ++ passBoth)
   let firstLink ← attacking.combat.bind CombatChain.activeLink?
   let firstDamage ← finishDamage attacking
@@ -440,38 +441,19 @@ private def vanguardScenario (selection : List Bool) : Option Bool := do
   let another ← runActions closed (play third :: (passBoth ++ passBoth))
   let outside ← another.combat.bind CombatChain.activeLink?
   let total := 3 + lightCount.toNat
-  return soulCount paid payer == selection.length + 1 && paid.chargedThisTurn.contains payer == !selection.isEmpty &&
+  let earlierPower := attacking.combat.bind fun chain => chain.links[1]?.map (linkAttackPower attacking)
+  return soulCount reserved payer == 1 && soulCount paid payer == selection.length + 1 &&
+    paid.chargedThisTurn.count payer == selection.length &&
+    events.countP (fun | .charged player _ => player == payer | _ => false) == selection.length &&
     linkAttackPower attacking firstLink == total && linkAttackPower further nextLink == total &&
+    earlierPower == (if earlier then some total else none) &&
     firstLink.linkId != nextLink.linkId && closed.combat.isNone && closed.activeEffects.isEmpty &&
     linkAttackPower another outside == 3 && (another.poolOf payer).resources == 1
 
 #guard vanguardScenario [] == some true
 #guard vanguardScenario [false] == some true
 #guard vanguardScenario [true, false, true] == some true
-
-private def armWeapons (state : GameState) (source : ObjId) : GameState :=
-  let weapons := (state.zone (.player payer .weapon)).filter fun id =>
-    (state.characteristics id).any (fun chars => chars.controller == payer && chars.types.contains .weapon)
-  let watch := Ability.triggered .onHit false none none { body := .nop }
-  let modifiers := weapons.flatMap fun id =>
-    [(id, EffectOp.addPower 1), (id, .grantAttackAbility watch)] ++
-      (if evalCondition state payer source false .chargedThisTurn then [(id, .allowWeaponAttack)] else [])
-  let effects := modifiers.zipIdx.map fun ((id, op), index) =>
-    { id := state.nextTimestamp + index, source, controller := payer, target := .obj id, op
-      duration := .thisTurn, timestamp := ⟨state.nextTimestamp + index⟩ : ContinuousEffect }
-  { state with activeEffects := effects ++ state.activeEffects, nextTimestamp := state.nextTimestamp + effects.length }
-
-private def resolveWeaponReveal (state : GameState) : Option GameState := do
-  let [trigger] ← some state.pendingTriggers | none
-  let filter : CardFilter := { supertypes := [.talent .light] }
-  let body := match (state.zone (.player payer .deck)).head? with
-    | none => .nop
-    | some top =>
-      if (state.objectFace? top).any (cardFaceMatches filter) then
-        Effect.seqL [.prim (.moveCard (.declared top) .soul .top false), .prim (.gainLife .controller (.const 1))]
-      else .prim (.putChosenDeckCardsOnBottom .controller [top])
-  let revealed := { trigger with effect := .bindRevealTopCount .controller 1 filter ⟨0⟩ body }
-  finishHit { state with pendingTriggers := [revealed] }
+#guard vanguardScenario [true, false, true] true == some true
 
 -- MON034 equips every controlled weapon with the same bonus and hit trigger.
 -- The extra activation belongs to each weapon and uses the current turn only.
@@ -479,10 +461,7 @@ private def ascensionScenario (charged : Bool) : Option Bool := do
   let base := weaponFixture 2
   let left := { base with front := { base.front with subtypes := [.sword, .oneHanded] } }
   let right := { left with id := ⟨"simulation-second-granted-weapon"⟩ }
-  let activation : CardDef :=
-    { id := ⟨"simulation-weapon-set-enchantment"⟩
-      front := { name := "Test weapon setup", types := [.action], keywords := [.goAgain],
-                 cost := some { actionPoints := 1 } } }
+  let activation := FabCards.MON.MON_034_Y
   let light := paymentCard "simulation-revealed-light-card" true
   let ordinary := paymentCard "simulation-revealed-non-light-card" false
   let filler := paymentCard "simulation-saved-deck-card" false
@@ -495,18 +474,17 @@ private def ascensionScenario (charged : Bool) : Option Bool := do
   let (ready, _) ← placeCard two payer .deck light
   let setup := { ready.setPool payer { actionPoints := 4 } with chargedThisTurn := if charged then [payer] else [] }
   let resolved ← runActions setup (play actionId :: passBoth)
-  let active := armWeapons resolved actionId
   let swing (s : GameState) (id : ObjId) :=
     runActions s (⟨.player payer, .attackWeapon id⟩ :: (passBoth ++ passBoth))
-  let attacking ← swing active leftId
+  let attacking ← swing resolved leftId
   let leftLink ← attacking.combat.bind CombatChain.activeLink?
   let firstDamage ← finishDamage attacking
-  let withLife ← resolveWeaponReveal firstDamage
+  let withLife ← finishHit firstDamage
   let afterFirst ← runActions withLife passBoth
   let attackingRight ← swing afterFirst rightId
   let rightLink ← attackingRight.combat.bind CombatChain.activeLink?
   let secondDamage ← finishDamage attackingRight
-  let withBottom ← resolveWeaponReveal secondDamage
+  let withBottom ← finishHit secondDamage
   let afterSecond ← runActions withBottom passBoth
   let expired := afterSecond.expireEffects .thisTurn
   let afterExtra ← if charged then do
@@ -522,12 +500,35 @@ private def ascensionScenario (charged : Bool) : Option Bool := do
     withLife.lifeOf payer == 21 && hasCard withLife .soul light &&
     withBottom.lifeOf payer == 21 && !hasCard withBottom .soul ordinary &&
     (withBottom.zone (.player payer .deck)).head? == some fillerId &&
-    (active.characteristics opposingId).bind (·.power) == some 2 &&
+    (resolved.characteristics opposingId).bind (·.power) == some 2 &&
     canAttackWithWeapon afterSecond payer leftId == charged && canAttackWithWeapon afterSecond payer rightId == charged &&
     !canAttackWithWeapon expired payer leftId && !canAttackWithWeapon afterExtra payer leftId &&
     canAttackWithWeapon afterExtra payer rightId == charged && afterExtra.lifeOf opponent == 14
 
 #guard ascensionScenario true == some true
 #guard ascensionScenario false == some true
+
+-- Each resolved Lumina Ascension can supply another use to the same weapon.
+private def ascensionStackScenario : Option Bool := do
+  let ascension := FabCards.MON.MON_034_Y
+  let weapon := weaponFixture 2
+  let opening := { (table [ascension, weapon]).setPool payer { actionPoints := 4 } with chargedThisTurn := [payer] }
+  let (withWeapon, blade) ← placeCard opening payer .weapon weapon
+  let (withSpell, first) ← placeInHand withWeapon payer ascension
+  let (ready, second) ← placeInHand withSpell payer ascension
+  let enhanced ← runActions ready (play first :: passBoth ++ (play second :: passBoth))
+  let swing (state : GameState) : Option GameState := do
+    let attacking ← runActions state (⟨.player payer, .attackWeapon blade⟩ :: (passBoth ++ passBoth))
+    let stopped := (execPrim attacking opponent blade [] (.preventDamageOnce .controller (.const 4))).1
+    let defended ← finishDamage stopped
+    if !defended.pendingTriggers.isEmpty then none else runActions defended passBoth
+  let once ← swing enhanced
+  let twice ← swing once
+  let thrice ← swing twice
+  return (enhanced.characteristics blade).bind (·.power) == some 4 &&
+    !canAttackWithWeapon thrice payer blade && (thrice.poolOf payer).actionPoints == 1 &&
+    thrice.lifeOf opponent == 20
+
+#guard ascensionStackScenario == some true
 
 end FabTest.MonWarriorSimulations

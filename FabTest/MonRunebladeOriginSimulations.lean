@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.MON
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.MON
 
 /-! # Monarch Shadow Runeblade play and banishment history -/
 
@@ -183,7 +185,7 @@ private def ursurScenario (fromBanished : Bool) (choice : Option Bool) : Option 
     let defending ← runActions modified passBoth
     let hit ← damage defending
     let resolved ← runActions hit passBoth
-    let ended ← (microStep { resolved with pending := [.endPhaseStart payer] }).map Prod.fst
+    let ended ← (resolveEndPhaseBloodDebt resolved payer).map Prod.fst
     return historyFromBanishment events id == fromBanished && moved == chosen.isSome &&
       linkHasKeyword defending link .bloodDebt && hit.lifeOf opponent == 18 &&
       (resolved.poolOf payer).actionPoints == (if moved then 3 else 2) &&
@@ -198,11 +200,7 @@ private def ursurScenario (fromBanished : Bool) (choice : Option Bool) : Option 
 -- from hand. A qualifying play from banishment can target either hero.
 private def crossroadsScenario (priorAttackFromHand priorNonAttackFromHand targetSelf : Bool)
     (playedAura : Bool := false) : Option Bool := do
-  let aura : CardDef :=
-    { id := ⟨"simulation-action-type-history-aura"⟩
-      front := { name := "Test action-type aura", types := [.action], subtypes := [.aura]
-                 cost := some { actionPoints := 1, resources := 2 }, defense := some 3
-                 keywords := [.goAgain] } }
+  let aura := FabCards.MON.MON_157_Y
   let attack := actionCard "Test aura attack type" true [] [.goAgain]
   let utility := actionCard "Test aura non-attack type" false [] [.goAgain]
   let initial := table [aura, attack, utility]
@@ -219,14 +217,15 @@ private def crossroadsScenario (priorAttackFromHand priorNonAttackFromHand targe
     let (holding, id) ← placeCard state payer home (if isAttack then attack else utility)
     let armed := if fromBanished then allowBanished holding id else holding
     let (paid, events) ← (step 64 armed (play id)).toOption
-    let qualifies := (paid.locate source).isSome && historyFromBanishment events id &&
-      !history.contains isAttack
-    let (withDamage, _) ← if qualifies then
-        runEffect paid source [.prim (.dealDamage .arcane (.seated target) (.const 1))]
-      else some (paid, [])
-    let (afterLoss, _) ← if withDamage.lifeOf payer < paid.lifeOf payer then
-        runEffect withDamage source [.prim (.destroy .self_)]
-      else some (withDamage, [])
+    let qualifies := (paid.locate source).isSome && fromBanished && !history.contains isAttack
+    if historyFromBanishment events id != fromBanished ||
+        paid.pendingTriggers.length != (if qualifies then 1 else 0) then none else do
+    let withDamage ← if qualifies then do
+      let [trigger] := paid.pendingTriggers | none
+      runActions paid ([⟨.player payer, .pickTriggerStart payer⟩,
+        ⟨.player payer, .pickTrigger trigger.id (some target)⟩] ++ passBoth)
+      else some paid
+    let afterLoss ← if qualifies && targetSelf then resolveSingleTrigger withDamage else some withDamage
     let resolving ← runActions afterLoss passBoth
     let resolved ← if isAttack then do
       let defending ← runActions resolving passBoth
@@ -253,22 +252,52 @@ private def crossroadsScenario (priorAttackFromHand priorNonAttackFromHand targe
 #guard crossroadsScenario false false false true == some true
 
 private def crossroadsEndScenario (ownTurn hidden : Bool) : Option Bool := do
-  let aura := actionCard "Test aura that watches life loss" false
+  let aura := FabCards.MON.MON_157_Y
   let debt := actionCard "Test end-phase debt" true [] [.bloodDebt]
   let (withAura, source) ← placeCard (table [aura, debt]) payer .permanent aura
   let (withDebt, id) ← placeCard withAura payer .banished debt
   let ready := updateSingleObject withDebt id (fun o => { o with faceDown := hidden })
   let turnPlayer := if ownTurn then payer else opponent
-  let (ended, _) ← microStep { ready with active := some turnPlayer, pending := [.endPhaseStart turnPlayer] }
+  let (ended, endingEvents) ← resolveEndPhaseBloodDebt ready turnPlayer
   let loses := ended.lifeOf payer < ready.lifeOf payer
-  let (afterLoss, _) ← if loses then
-      runEffect ended source [.prim (.destroy .self_)]
-    else some (ended, [])
+  let afterLoss ← if loses then do
+    let [trigger] := ended.pendingTriggers | none
+    runActions ended [⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩]
+    else some ended
   return loses == (ownTurn && !hidden) && (afterLoss.locate source).isNone == loses &&
-    afterLoss.phase == .endPhase
+    endingEvents.contains (.lifeLost payer 1) == loses &&
+    !(legalActions ended).contains ⟨.player payer, .pass⟩
 
 #guard [true, false].all fun ownTurn => [true, false].all fun hidden =>
   crossroadsEndScenario ownTurn hidden == some true
+
+-- An explicit life loss and damage that passes prevention can both break the
+-- aura, but only on its controller's turn.
+private def crossroadsLossScenario (kind : Option DamageKind) (ownTurn prevent : Bool) :
+    Option Bool := do
+  let aura := FabCards.MON.MON_157_Y
+  let turnPlayer := if ownTurn then payer else opponent
+  let initial := { table [aura] with active := some turnPlayer }
+  let (arena, source) ← placeCard initial payer .permanent aura
+  let shielded := if prevent then
+    (execPrim arena payer source [] (.preventNextDamage .controller (.const 1) .thisTurn kind)).1
+    else arena
+  let effect := match kind with
+    | some damage => Prim.dealDamage damage .controller (.const 1)
+    | none => Prim.loseLife .controller (.const 1)
+  let work := { shielded with
+    pending := [.run payer source false [] [.prim effect], .flushTriggers, .priority turnPlayer 0] }
+  let (settled, events) ← (advance 64 work []).toOption
+  let loses := !(prevent && kind.isSome)
+  let breaks := loses && ownTurn
+  let finished ← if breaks then resolveSingleTrigger settled else some settled
+  return settled.pendingTriggers.length == (if breaks then 1 else 0) &&
+    settled.lifeOf payer == (if loses then 19 else 20) &&
+    events.contains (.lifeLost payer 1) == kind.isNone && (finished.locate source).isNone == breaks
+
+#guard [none, some .arcane, some .physical].all fun kind =>
+  [true, false].all fun ownTurn => [true, false].all fun prevent =>
+    crossroadsLossScenario kind ownTurn prevent == some true
 
 private inductive BanishChoice where
   | none | one | differentTypes | twoAttacks | attackAndInstant | otherOwner | repeated

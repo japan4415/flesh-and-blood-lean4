@@ -26,10 +26,10 @@ Implements and verifies core Flesh and Blood combat and turn-end keywords:
 namespace Fab
 
 /-- **Combo** (CR 8.3.6): true iff the immediately preceding `ChainLink` on the active combat chain
-had an attack whose `LkiSnapshot.name` is in `prevNames`. -/
+had an attack with a name in `prevNames`. -/
 def comboActive (s : GameState) (prevNames : List String) : Bool :=
   match s.combat.bind CombatChain.prevLink? with
-  | some prev => prevNames.contains prev.attackLki.name
+  | some prev => (s.linkAttackNames prev).any prevNames.contains
   | none => false
 
 /-- **Crush** (CR 8.3.7): true iff the attack on `link` dealt 4 or more damage. -/
@@ -56,9 +56,7 @@ def triggersPhantasmDef (s : GameState) (id : ObjId) : Bool :=
     dc.types.contains .action &&
     dc.subtypes.contains .attack &&
     !(dc.supertypes.contains (.class_ .illusionist)) &&
-    match dc.power with
-    | some p => decide (6 ≤ p)
-    | none => false
+    (objEffectivePower s id).any (fun power => 6 ≤ power)
   | none => false
 
 /-- **Phantasm** (CR 8.3.13): true iff `link`'s attack has `Phantasm` and is defended by a
@@ -218,17 +216,11 @@ theorem applyBoost_pools (s : GameState) (p : PlayerId) (grantActiveLink : Bool)
               · split at hm <;> cases hm <;> rfl
             · cases hm
         · cases hb
-      have hunchanged (b : Bool) :
-          (if b then { banished with
-            banishedSixPowerThisTurn := p :: banished.banishedSixPowerThisTurn }
-           else banished).pools = s.pools := by
-        cases b <;> exact hpools
-      exact hunchanged _
+      exact hpools
 
 /-- Whether object `id` is a **face-up** card with **Blood Debt** (CR 8.3.12). -/
 def isFaceUpBloodDebt (s : GameState) (id : ObjId) : Bool :=
-  (s.obj? id).any (fun o => !o.faceDown) &&
-    (s.characteristics id).any (fun c => c.keywords.contains .bloodDebt)
+  faceUpObjectHasKeyword s .bloodDebt id
 
 /-- Number of face-up Blood Debt cards in player `p`'s Banished zone (CR 8.3.12). -/
 def bloodDebtCount (s : GameState) (p : PlayerId) : Nat :=

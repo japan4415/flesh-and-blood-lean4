@@ -56,34 +56,23 @@ private def finishDamage (state : GameState) : Option GameState :=
 
 -- CRU140 prevents life gain only for the unique leader while the weapon
 -- is installed, evaluating current life separately for each event (CR 2.5, 8.5.7).
-private def gainUnderBlade (state : GameState) (source : ObjId) (player : PlayerId)
-    (amount : Nat) : GameState :=
-  let installed := (state.locate source).any (·.isArena)
-  let uniqueLeader := (allPlayers state.playerCount).all fun p =>
-    p == player || state.lifeOf p < state.lifeOf player
-  if installed && uniqueLeader then state else
-    (execPrim state payer source [] (.gainLife (.seated player) (.const amount))).1
-
 private def healingSwordScenario : Option Bool := do
-  let sword : CardDef :=
-    { id := ⟨"simulation-leader-life-sword"⟩
-      front := { name := "Test sword", types := [.weapon], subtypes := [.sword, .twoHanded]
-                 power := some 3, abilities := [.activated .action true
-                   { actionPoints := 1, resources := 1 } [] none false
-                   { body := .prim .weaponAttack }] } }
+  let sword := FabCards.CRU.CRU_140
+  let gain (state : GameState) (source : ObjId) (player : PlayerId) (amount : Int) :=
+    (execPrim state payer source [] (.gainLife (.seated player) (.const amount))).1
   let initial := (board [sword]).setLife opponent 29
   let (ready, swordId) ← placeCard initial payer .weapon sword
-  let blocked := gainUnderBlade ready swordId payer 2
-  let caughtUp := gainUnderBlade ready swordId opponent 1
-  let overtaken := gainUnderBlade caughtUp swordId opponent 2
-  let leaderBlocked := gainUnderBlade overtaken swordId opponent 1
+  let blocked := gain ready swordId payer 2
+  let caughtUp := gain ready swordId opponent 1
+  let overtaken := gain caughtUp swordId opponent 2
+  let leaderBlocked := gain overtaken swordId opponent 1
   let attacked ← runActions leaderBlocked
     (⟨.player payer, .attackWeapon swordId⟩ :: (passBoth ++ passBoth))
   let damaged ← finishDamage attacked
   let link ← damaged.combat.bind CombatChain.activeLink?
-  let following := gainUnderBlade damaged swordId payer 1
+  let following := gain damaged swordId payer 1
   let destroyed := (destroyManyObjs following [swordId]).1
-  let enabled := gainUnderBlade destroyed swordId payer 1
+  let enabled := gain destroyed swordId payer 1
   return blocked.lifeOf payer == 30 && caughtUp.lifeOf opponent == 30 &&
     overtaken.lifeOf opponent == 32 && leaderBlocked.lifeOf opponent == 32 &&
     link.damageDealt == 3 && (damaged.poolOf payer).resources == 3 &&
@@ -198,26 +187,9 @@ private def threeCreationWindows (nonAttack hasChant hits increase : Bool) : Opt
 #guard threeCreationWindows true false true false == some true
 #guard threeCreationWindows false false true false == some true
 
--- CRU143's arcane-damage timing permission is independent from choosing
--- and playing the targeted attack from the graveyard (CR 3.3, 5.1, 8.5.3).
-private def banishRunebladeAttack (state : GameState) (source target : ObjId) :
-    Option (GameState × ObjId) := do
-  let graveyard := Zone.player payer .graveyard
-  let eligible := (state.zone graveyard).contains target && (state.objectFace? target).any
-    (cardFaceMatches { CardFilter.attackAction with supertypes := [runeblade] })
-  if !eligible then none else
-    let (moved, id) ← moveObj state target (.player payer .banished)
-    let permission : ContinuousEffect :=
-      { id := moved.nextTimestamp, source, controller := payer, target := .obj id
-        op := .allowBanishedPlay none, timestamp := ⟨moved.nextTimestamp⟩, duration := .thisTurn }
-    return ({ moved with
-      activeEffects := moved.activeEffects ++ [permission], nextTimestamp := moved.nextTimestamp + 1 }, id)
-
+-- Rattle Bones declares a graveyard target before payment and grants permission only to its new banished object.
 private def banishAndPlayScenario (asInstant : Bool) : Option Bool := do
-  let spell : CardDef :=
-    { id := ⟨"simulation-play-graveyard-attack"⟩
-      front := { name := "Test graveyard spell", types := [.action], supertypes := [runeblade]
-                 cost := some { actionPoints := 1, resources := 2 }, keywords := [.goAgain] } }
+  let spell := FabCards.CRU.CRU_143_R
   let attack := attackFixture "Test target attack" 4 1
   let base := attackFixture "Test other class attack" 4 1
   let wrong := { base with front := { base.front with supertypes := [.generic] } }
@@ -225,21 +197,33 @@ private def banishAndPlayScenario (asInstant : Bool) : Option Bool := do
   let (withSpell, spellId) ← placeInHand start payer spell
   let (withTarget, target) ← placeCard withSpell payer .graveyard attack
   let (withWrong, wrongClass) ← placeCard withTarget payer .graveyard wrong
-  let (ready, otherOwner) ← placeCard withWrong opponent .graveyard attack
+  let (withOther, otherOwner) ← placeCard withWrong opponent .graveyard attack
+  let (ready, another) ← placeCard withOther payer .graveyard attack
   let response := { ready.setPool payer { resources := 4 } with active := some opponent }
   let dealt := (applyDamageWithPrevention response opponent .arcane 1 (some (payer, spellId))).1
-  let allowed := if dealtArcane dealt then applyChainLinkMod dealt payer spellId []
-    (.player .controller) (.nextCardAsInstant { nameIn := [spell.front.name] } 0) .thisTurn else dealt
-  let current := if asInstant then allowed else ready
-  let resolved ← runActions current (⟨.player payer, .playCard spellId asInstant⟩ :: passBoth)
-  let (banished, id) ← banishRunebladeAttack resolved spellId target
+  let toSelf := (applyDamageWithPrevention response payer .arcane 1 (some (payer, spellId))).1
+  let shielding := (execPrim response opponent spellId [] (.preventDamageOnce .controller (.const 1))).1
+  let prevented := (applyDamageWithPrevention shielding opponent .arcane 1 (some (payer, spellId))).1
+  let current := if asInstant then dealt else ready
+  let choosing ← runActions current [⟨.player payer, .playCard spellId asInstant⟩]
+  let pick (id : ObjId) : Action := ⟨.player payer, .pickObjectTarget id⟩
+  let layer ← (choosing.zone .stack).head?
+  let (stacked, events) ← (step 64 choosing (pick target)).toOption
+  let (removed, _) ← moveObj stacked target (.player payer .deck)
+  let escaped ← runActions removed passBoth
+  let banished ← runActions stacked passBoth
+  let [id] ← some (banished.zone (.player payer .banished)) | none
   let expired := banished.expireEffects .thisTurn
   let expectedPoints := if asInstant then 0 else 1
-  let checked := !canPlayCard response payer spellId true && !canPlayCard dealt payer spellId true &&
-    canPlayCard allowed payer spellId true && !canPlayCard allowed payer spellId &&
-    (banishRunebladeAttack resolved spellId wrongClass).isNone &&
-    (banishRunebladeAttack resolved spellId otherOwner).isNone &&
-    (resolved.poolOf payer).actionPoints == expectedPoints && (resolved.poolOf payer).resources == 2 &&
+  let checked := !canPlayCard response payer spellId true && !canPlayCard toSelf payer spellId true &&
+    !canPlayCard prevented payer spellId true && canPlayCard dealt payer spellId true &&
+    !canPlayCard dealt payer spellId && (dealtArcane dealt) &&
+    (legalFrameActions choosing).contains (pick another) &&
+    (runActions choosing [pick wrongClass]).isNone && (runActions choosing [pick otherOwner]).isNone &&
+    events.contains (.targetedGraveyardCard layer target) &&
+    (escaped.zone (.player payer .banished)).isEmpty &&
+    (banished.zone (.player payer .graveyard)).contains another &&
+    (banished.poolOf payer).actionPoints == expectedPoints && (banished.poolOf payer).resources == 2 &&
     canPlayFromBanished banished payer id && !canPlayFromBanished expired payer id &&
     !canPlayFromBanished banished payer id true && expired.zone (.player payer .banished) == [id]
   if asInstant then return checked
@@ -252,65 +236,81 @@ private def banishAndPlayScenario (asInstant : Bool) : Option Bool := do
 #guard banishAndPlayScenario true == some true
 #guard banishAndPlayScenario false == some true
 
--- CRU144 changes a chosen damage-prevention event only while the aura is
--- installed, destroying no more of the controller's tokens than it prevents
--- (CR 4.3, 6.4, 8.5.3).
-private def tokenPreventionDamage (state : GameState) (aura : ObjId) (player : PlayerId)
-    (kind : DamageKind) (amount : Nat) (applyFirst : Bool := false) : GameState :=
-  let tokens := (state.zone (.player payer .permanent)).filter fun id =>
-    (state.cardDefOf? id).any (·.id == chant.id) &&
-      (state.characteristics id).any (·.controller == payer)
-  if player != payer || !(state.zone (.player payer .permanent)).contains aura || tokens.isEmpty then
-    (applyDamageWithPrevention state player kind amount).1
-  else
-    let effect := state.nextTimestamp
-    let prepared := (execPrim state payer aura []
-      (.preventNextDamage .controller (.const tokens.length) .thisTurn)).1
-    let order := if applyFirst then [effect] else []
-    let result := applyReplacementPipeline order (activeDamageReplacements prepared player)
-      { event := .damage player kind amount }
-    let spent := tokens.length - (result.shieldRemainders.lookup effect).getD tokens.length
-    let settled := (settleDamage prepared player kind result).1
-    let unshielded := { settled with
-      activeReplacements := settled.activeReplacements.filter (·.id != effect) }
-    (destroyManyObjs unshielded (tokens.take spent)).1
-
+-- CRU144 uses the live aura and the same prevention pipeline as combat and arcane damage.
 private def runeBarrierScenario : Option Bool := do
-  let aura : CardDef :=
-    { id := ⟨"simulation-token-damage-barrier"⟩
-      front := { name := "Test token barrier", types := [.action], subtypes := [.aura]
-                 cost := some { actionPoints := 1, resources := 3 }, abilities := [
-                   .triggered .onEnterArena false none none
-                     { body := .prim (.createToken .controller chant.id 4) },
-                   .triggered .onStartOfActionPhase false none none
-                     { body := .prim (.destroy .self_) }] } }
-  let (ready, auraId) ← placeInHand (board [aura]) payer aura
+  let aura := FabCards.CRU.CRU_144_Y
+  let token := FabCards.ARC.runechantToken
+  let strike := attackFixture "Test strike against the barrier" 2 0
+  let variant : CardDef :=
+    { id := ⟨"simulation-barrier-runechant-card"⟩
+      front := { name := "Test card that counts as a Runechant", types := [.action], subtypes := [.aura]
+                 abilities := [.static_ none .self_ .countsAsRunechant,
+                   .replacement .standard (.selfWouldGoToGraveyard .any)
+                     { body := .prim (.moveCard .self_ .deck .bottom true) }] } }
+  let (ready, auraId) ← placeInHand (board [aura, token, strike, variant]) payer aura
   let coming ← runActions ready (⟨.player payer, .playCard auraId⟩ :: passBoth)
   let arena := Zone.player payer .permanent
   let permanent ← (coming.zone arena).head?
   let installed ← resolveOne coming
-  let enemies := (execPrim installed opponent permanent [] (.createToken .controller chant.id 2)).1
-  let other := tokenPreventionDamage enemies permanent opponent .arcane 1
-  let prevented := tokenPreventionDamage other permanent payer .physical 2
-  let part := tokenPreventionDamage prevented permanent payer .arcane 3
-  let noTokens := tokenPreventionDamage part permanent payer .generic 1
+  let tokens (state : GameState) (player : PlayerId := payer) :=
+    controlledPermanentCount state player token.id
+  let enemies := createTokens installed opponent token.id 2
+  let choices := controlledRunechants enemies payer
+  let [kept, second, firstSpent, secondSpent] ← some choices | none
+  let choose (id : Nat) : Action := ⟨.player payer, .pickReplacement (some id)⟩
+  let damage (state : GameState) (target : PlayerId) (kind : DamageKind) (amount : Int) :
+      Option GameState :=
+    let effect := Effect.prim (.dealDamage kind (.seated target) (.const amount))
+    let staged := { state with pending := [.run opponent ⟨0⟩ false [] [effect]] }
+    ((advance 64 staged []).toOption).map Prod.fst
+  let other ← damage enemies opponent .arcane 1
+  let (withStrike, strikeId) ← placeInHand
+    ({ installed with active := some opponent, pending := [.priority opponent 0] }.setPool opponent
+      { actionPoints := 1 }) opponent strike
+  let defending ← runActions withStrike
+    (⟨.player opponent, .playCard strikeId⟩ :: (passBoth.reverse ++ passBoth.reverse))
+  let combat ← runActions defending
+    (⟨.player payer, .defendDone⟩ :: (passBoth.reverse ++ passBoth.reverse))
+  let oneChosen ← runActions combat [choose firstSpent.n]
+  let prevented ← runActions oneChosen [choose secondSpent.n]
+  let link ← prevented.combat.bind CombatChain.activeLink?
+  let partialDamage ← damage (createTokens prevented opponent token.id 2) payer .arcane 3
+  let noTokens ← damage partialDamage payer .generic 1
   let another := (execPrim enemies payer permanent [] (.preventDamageOnce .controller (.const 1))).1
-  let ordinaryFirst := tokenPreventionDamage another permanent payer .physical 1
-  let tokenFirst := tokenPreventionDamage another permanent payer .physical 1 true
+  let shield ← another.activeReplacements.getLast?
+  let barrier ← (activeDamageReplacements another payer).find? fun effect =>
+    match effect.action with | .permanentPrevent _ => true | _ => false
+  let competing ← damage another payer .physical 1
+  let ordinaryFirst ← runActions competing [choose shield.id]
+  let tokenFirst ← runActions competing [choose barrier.id, choose firstSpent.n]
+  let unpreventable ← damagePreventionFrame? enemies payer .physical 1 (preventable := false)
+  let offered ← ((advance 64 { enemies with pending := [unpreventable] } []).toOption).map Prod.fst
+  let bypassed ← runActions offered [choose secondSpent.n]
+  let (withVariant, variantId) ← placeCard enemies payer .permanent variant
+  let choosingVariant ← damage withVariant payer .generic 1
+  let redirected ← runActions choosingVariant [choose variantId.n]
   let phase (state : GameState) (p : PlayerId) (turn : Nat) : Option GameState :=
     let staged := { state with turn, active := some p, pending := [.actionPhaseStart p] }
     ((advance 64 staged []).toOption).map Prod.fst
   let otherTurn ← phase enemies opponent 4
   let ownerTurn ← phase otherTurn payer 5
   let expired ← resolveOne ownerTurn
-  let exposed := tokenPreventionDamage expired permanent payer .physical 1
-  return chantCount installed == 4 && chantCount other opponent == 2 &&
-    other.lifeOf opponent == 29 && chantCount prevented == 2 && prevented.lifeOf payer == 30 &&
-    chantCount part == 0 && chantCount part opponent == 2 && part.lifeOf payer == 29 &&
-    noTokens.lifeOf payer == 28 && (noTokens.zone arena).contains permanent &&
-    chantCount ordinaryFirst == 4 && chantCount tokenFirst == 3 &&
+  let exposed ← damage expired payer .physical 1
+  return tokens installed == 4 && tokens other opponent == 2 && other.lifeOf opponent == 29 &&
+    legalFrameActions combat == choices.map (choose ∘ (·.n)) &&
+    (runActions oneChosen [choose firstSpent.n]).isNone &&
+    (runActions oneChosen [⟨.player payer, .pickReplacement none⟩]).isNone &&
+    controlledRunechants oneChosen payer == choices &&
+    controlledRunechants prevented payer == [kept, second] && link.damageDealt == 0 &&
+    prevented.lifeOf payer == 30 && tokens partialDamage == 0 && tokens partialDamage opponent == 2 &&
+    partialDamage.lifeOf payer == 29 && noTokens.lifeOf payer == 28 &&
+    tokens ordinaryFirst == 4 && tokens tokenFirst == 3 &&
+    bypassed.lifeOf payer == 29 && tokens bypassed == 3 &&
+    redirected.lifeOf payer == 29 && tokens redirected == 4 &&
+    (redirected.zone (.player payer .deck)).any (fun id =>
+      (redirected.cardDefOf? id).any (·.id == variant.id)) &&
     otherTurn.pendingTriggers.isEmpty && !(expired.zone arena).contains permanent &&
-    chantCount expired == 4 && exposed.lifeOf payer == 29
+    tokens expired == 4 && exposed.lifeOf payer == 29
 
 #guard runeBarrierScenario == some true
 
@@ -418,52 +418,45 @@ private def arcaneGoAgainScenario (attack : CardDef) (hit damageLate : Bool)
 #guard arcaneGoAgainScenario FabCards.CRU.CRU_153_B false false (some opponent) == some true
 #guard arcaneGoAgainScenario FabCards.CRU.CRU_152_Y true true (some payer) == some true
 
--- CRU154–CRU156 reveal exactly the observed prefix, mint only for Runeblade
--- attack actions there, and allow reordering that prefix (CR 3.7, 8.5.17).
-private def orderRevealedRuneblade (state : GameState) (count : Nat) (order : List ObjId) :
-    Option (GameState × List Event) := do
-  let zone := Zone.player payer .deck
-  let deck := state.zone zone
-  let seen := deck.take count
-  if !seen.isPerm order then none else
-    let reveals := seen.filterMap fun id =>
-      (state.cardDefOf? id).map (fun card => Event.revealed payer id card.id)
-    let eligible := seen.countP (fun id => (state.objectFace? id).any (cardFaceMatches runebladeAttack))
-    return ((mint state eligible).setZone zone (order ++ deck.drop count), reveals)
-
-private def runebladeRevealScenario (count : Nat) : Option Bool := do
+-- The revealed prefix is public and only those cards can be reordered.
+private def runebladeRevealScenario (spell : CardDef) (count : Nat) (short : Bool := false) :
+    Option Bool := do
   let attack := attackFixture "Test eligible revealed attack" 3 0
   let other := attackFixture "Test foreign revealed attack" 3 0
   let foreign := { other with front := { other.front with supertypes := [.generic] } }
   let nonAttack : CardDef :=
     { id := ⟨"simulation-revealed-nonattack"⟩
       front := { name := "Test Runeblade nonattack", types := [.action], supertypes := [runeblade] } }
-  let spell : CardDef :=
-    { id := ⟨"simulation-reveal-and-reorder-action"⟩
-      front := { name := "Test reveal action", types := [.action], keywords := [.goAgain]
-                 cost := some { actionPoints := 1, resources := 1 } } }
+  let token := FabCards.ARC.ARC_112
   let zone := Zone.player payer .deck
-  let (bottom, bottomId) ← placeCard (board [attack, foreign, nonAttack, spell]) payer .deck attack
+  let base := board [attack, foreign, nonAttack, spell, token]
+  let (bottom, bottomId) ← placeCard base payer .deck attack
   let (withNonAttack, actionId) ← placeCard bottom payer .deck nonAttack
   let (withForeign, otherId) ← placeCard withNonAttack payer .deck foreign
   let (top, firstId) ← placeCard withForeign payer .deck attack
-  let (ready, spellId) ← placeInHand top payer spell
-  let prepared ← runActions ready (⟨.player payer, .playCard spellId⟩ :: passBoth)
-  let deck := [firstId, otherId, actionId, bottomId]
-  let values := [attack.id, foreign.id, nonAttack.id, attack.id]
-  let order := (deck.take count).reverse
-  let (reordered, log) ← orderRevealedRuneblade prepared count order
+  let (ready, spellId) ← placeInHand (if short then bottom else top) payer spell
+  let announced ← runActions ready [⟨.player payer, .playCard spellId⟩, ⟨.player payer, .pass⟩]
+  let (prepared, log) ← (step 64 announced ⟨.player opponent, .pass⟩).toOption
+  let deck := if short then [bottomId] else [firstId, otherId, actionId, bottomId]
+  let values := if short then [attack.id] else [attack.id, foreign.id, nonAttack.id, attack.id]
+  let viewed := deck.take count
+  let order := viewed.reverse
+  let pick (id : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard id⟩
+  let selecting := viewed.length > 1
+  let reordered ← if selecting then runActions prepared (order.map (pick ∘ some) ++ [pick none])
+    else some prepared
+  let reveals := log.filter fun | .revealed .. => true | _ => false
   return reordered.zone zone == order ++ deck.drop count &&
-    log == ((deck.zip values).take count).map (fun (id, card) => .revealed payer id card) &&
+    reveals == ((deck.zip values).take count).map (fun (id, card) => .revealed payer id card) &&
+    !(legalActions prepared).contains (pick (some bottomId)) &&
+    !(legalActions prepared).contains (pick none) &&
     (reordered.poolOf payer).resources == 3 && (reordered.poolOf payer).actionPoints == 1 &&
-    chantCount reordered == (if count >= 4 then 2 else if count > 0 then 1 else 0) &&
-    (orderRevealedRuneblade ready count [bottomId]).isNone &&
-    (orderRevealedRuneblade ready count []).isNone
+    controlledPermanentCount prepared payer token.id == 1 &&
+    controlledPermanentCount reordered payer token.id == 1
 
-#guard runebladeRevealScenario 3 == some true
-#guard runebladeRevealScenario 2 == some true
-#guard runebladeRevealScenario 1 == some true
-#guard runebladeRevealScenario 4 == some true
-#guard runebladeRevealScenario 5 == some true
+#guard runebladeRevealScenario FabCards.CRU.CRU_154_R 3 == some true
+#guard runebladeRevealScenario FabCards.CRU.CRU_155_Y 2 == some true
+#guard runebladeRevealScenario FabCards.CRU.CRU_156_B 1 == some true
+#guard runebladeRevealScenario FabCards.CRU.CRU_154_R 3 true == some true
 
 end FabTest.CruRunebladeSimulations

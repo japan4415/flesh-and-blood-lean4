@@ -18,7 +18,7 @@ Implements Flesh and Blood's Chapter 8-9 advanced card and game mechanics:
      and right-before-left stack resolution order.
 3. **Equipment Extensions**:
    - **Evo** (CR 8.3.28): equip Evo equipment on top of existing Base/Equipment in an armor slot
-     while keeping underlying cards in the slot tail (`underlyingEquipment`).
+     while keeping the replaced Base as a physical sub-card (`underlyingEquipment`).
    - **Modular** (CR 8.3.30): equip into any open armor slot.
    - **Cloaked** (CR 8.3.29): turn face-down Cloaked equipment face-up in the Arena preserving
      exact `ObjId`.
@@ -89,60 +89,6 @@ def isDemiHeroCard (s : GameState) (id : ObjId) : Bool :=
 -- 3. Equipment Extensions: Evo, Modular, Cloaked (CR 8.3.28, 8.3.29, 8.3.30)
 -- ---------------------------------------------------------------------------
 
-/-- Underlying equipment cards currently beneath the topmost Evo in `p`'s armor `slot`
-(CR 8.3.28). -/
-def underlyingEquipment (s : GameState) (p : PlayerId) (slot : EquipSlot) : List ObjId :=
-  (s.zone (equipSlotZone p slot)).drop 1
-
-/-- Whether card `c` is an **Evo** equipment card for `slot` (CR 8.3.28). -/
-def isEvoForSlot (c : CardDef) (slot : EquipSlot) : Bool :=
-  c.isEquipment &&
-  (c.front.hasSubtype .evo || c.front.keywords.contains .evo) &&
-  c.equipSlot? == some slot
-
-/-- **Evo Equip** (CR 8.3.28): move Evo card `evoId` onto the `.top` of `p`'s armor `slot` zone
-over an existing Base/Equipment card, preserving underlying cards in the zone tail. -/
-def equipEvo (s : GameState) (p : PlayerId) (evoId : ObjId) (slot : EquipSlot) :
-    Option (GameState × ObjId × List Event) :=
-  let dst := equipSlotZone p slot
-  match s.locate evoId, s.cardDefOf? evoId with
-  | some srcZ, some c =>
-    if isEvoForSlot c slot && !(s.zone dst).isEmpty then
-      match moveObj s evoId dst .top false with
-      | some (s1, id') => some (s1, id', [.moved evoId id' srcZ dst])
-      | none => none
-    else
-      none
-  | _, _ => none
-
-/-- `equipEvo` preserves `WF`, `OwnerOk`, `physIds` (I1), `config`, and `playRollback`. -/
-theorem equipEvo_inv {s s' : GameState} {p : PlayerId} {evoId id' : ObjId} {slot : EquipSlot}
-    {es : List Event} (hwf : s.WF) (hok : s.OwnerOk)
-    (h : equipEvo s p evoId slot = some (s', id', es)) :
-    s'.WF ∧ s'.OwnerOk ∧ s'.physIds.Perm s.physIds ∧
-    s'.config = s.config ∧ s'.playRollback = s.playRollback := by
-  unfold equipEvo at h
-  dsimp only at h
-  cases hloc : s.locate evoId with
-  | none => rw [hloc] at h; cases h
-  | some srcZ =>
-    cases hc : s.cardDefOf? evoId with
-    | none => rw [hloc, hc] at h; cases h
-    | some c =>
-      rw [hloc, hc] at h
-      dsimp only at h
-      split at h
-      · cases hm : moveObj s evoId (equipSlotZone p slot) .top false with
-        | none => rw [hm] at h; cases h
-        | some res =>
-          obtain ⟨s1, newId⟩ := res
-          rw [hm] at h
-          simp only [Option.some.injEq, Prod.mk.injEq] at h
-          obtain ⟨rfl, rfl, -⟩ := h
-          have hmeta := moveObj_config_rollback hm
-          exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm,
-                 moveObj_physIds hwf hm, hmeta.1, hmeta.2⟩
-      · cases h
 
 /-- Whether card `c` is **Modular** equipment (can be equipped in any open armor slot)
 (CR 8.3.30). -/
@@ -256,10 +202,6 @@ theorem damageAttackTarget_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
 -- 5. Tap / Untap (CR 8.2)
 -- ---------------------------------------------------------------------------
 
-/-- Tap permanent `id` (`tapped := true`) (CR 8.2). -/
-def tapObject (s : GameState) (id : ObjId) : GameState :=
-  updateSingleObject s id fun o => { o with tapped := true }
-
 /-- Untap permanent `id` (`tapped := false`) (CR 8.2). -/
 def untapObject (s : GameState) (id : ObjId) : GameState :=
   updateSingleObject s id fun o => { o with tapped := false }
@@ -272,17 +214,6 @@ def canPayTapCost (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
 /-- Pay a `{t}` (tap) cost on permanent `id` for player `p` (CR 8.2). -/
 def payTapCost (s : GameState) (p : PlayerId) (id : ObjId) : Option GameState :=
   if canPayTapCost s p id then some (tapObject s id) else none
-
-/-- `tapObject` preserves `WF`, `OwnerOk`, `physIds` (I1), `config`, and `playRollback`. -/
-theorem tapObject_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (id : ObjId) :
-    (tapObject s id).WF ∧ (tapObject s id).OwnerOk ∧
-    (tapObject s id).physIds = s.physIds ∧
-    (tapObject s id).config = s.config ∧
-    (tapObject s id).playRollback = s.playRollback := by
-  unfold tapObject
-  have hm := updateSingleObject_meta s id (fun o => { o with tapped := true })
-  exact ⟨updateSingleObject_wf hwf id _, updateSingleObject_ownerOk hok id (fun _ => rfl),
-         updateSingleObject_physIds s id (fun _ => rfl), hm.1, hm.2⟩
 
 /-- `untapObject` preserves `WF`, `OwnerOk`, `physIds` (I1), `config`, and `playRollback`. -/
 theorem untapObject_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (id : ObjId) :
@@ -303,15 +234,16 @@ theorem untapObject_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (id : Obj
 def soulCount (s : GameState) (p : PlayerId) : Nat :=
   (s.zone (.player p .soul)).length
 
-/-- Place card `id` face-up into player `p`'s Soul sub-zone (CR 3.9). -/
+/-- Place card `id` face up, applying its replacement for entry into player `p`'s soul. -/
 def putIntoSoul (s : GameState) (p : PlayerId) (id : ObjId) :
     Option (GameState × ObjId × List Event) :=
   match s.locate id with
   | none => none
   | some srcZ =>
-    match moveObj s id (.player p .soul) .bottom false with
+    let destination := soulEntryDestination s id p
+    match moveObj s id destination .bottom false with
     | none => none
-    | some (s1, id') => some (s1, id', [.moved id id' srcZ (.player p .soul)])
+    | some (s1, id') => some (s1, id', [.moved id id' srcZ destination])
 
 /-- **Charge** (CR 8.2): put card `id` from player `p`'s hand face-up into their Hero's Soul. -/
 def chargeFromHand (s : GameState) (p : PlayerId) (id : ObjId) :
@@ -331,7 +263,8 @@ theorem putIntoSoul_inv {s s' : GameState} {p : PlayerId} {id id' : ObjId} {es :
   | none => rw [hloc] at h; cases h
   | some srcZ =>
     rw [hloc] at h
-    cases hm : moveObj s id (.player p .soul) .bottom false with
+    dsimp only at h
+    cases hm : moveObj s id (soulEntryDestination s id p) .bottom false with
     | none => rw [hm] at h; cases h
     | some res =>
       obtain ⟨s1, newId⟩ := res

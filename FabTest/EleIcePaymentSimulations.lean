@@ -1,7 +1,9 @@
 module
 
 import FabTest.EleFusionFixtures
+import FabCards.ThroughEle
 meta import FabTest.EleFusionFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria Ice payment and discard choices -/
 
@@ -204,41 +206,45 @@ private def polar (cost : Nat) (funds : Funds) (arsenal accept : Bool) : Option 
 -- ELE172 requires the named talent in a completed Fusion. Its item is
 -- sacrificed on activation, before either hero makes the payment decision.
 private def amulet (talent : Talent) (fused self accept : Bool) (funds : Funds) : Option Bool := do
-  let item : CardDef :=
-    { id := ⟨"simulation-ice-payment-item"⟩
-      front := { name := "Test Ice Fusion item", types := [.action], subtypes := [.item],
-                 keywords := [.goAgain], supertypes := [.talent .ice],
-                 abilities := [.activated .instant false {} [{ cost := .destroySelf }] none false { body := .nop }] } }
-  let strike := attack "Test preceding Ice or Earth Fusion" 2
+  let item ← FabCards.throughEleDB.find? ⟨"ELE_172_B"⟩
+  let strike := withSingleFusionCost (attack "Test preceding Ice or Earth Fusion" 2) talent
   let witness : CardDef :=
     { id := ⟨"simulation-ice-payment-item-material"⟩
       front := { name := "Test previously disclosed talent", types := [.action], supertypes := [.talent talent] } }
-  let (held, id) ← placeInHand (board [item, strike, witness, fodder, pitching]) payer item
+  let hero : CardDef :=
+    { id := ⟨"simulation-ice-amulet-hero"⟩, front := { name := "Test targetable hero", types := [.hero] } }
+  let (withPayer, payerHero) ← placeCard (board [item, strike, witness, fodder, pitching, hero]) payer .hero hero
+  let (withOpponent, rivalHero) ← placeCard withPayer opponent .hero hero
+  let (held, id) ← placeInHand withOpponent payer item
   let (withStrike, hit) ← placeInHand held payer strike
   let (ready, proof) ← placeInHand withStrike payer witness
   let permanent ← runActions ready (⟨.player payer, .playCard id⟩ :: passBoth)
   let source ← (permanent.zone (.player payer .permanent)).head?
-  let (paid, events) ← playWithFusion permanent payer hit [.talent talent] true (if fused then [proof] else [])
+  let (paid, _) ← playSingleFusion permanent payer hit proof fused
   let defending ← runActions paid (passBoth ++ passBoth)
   let dealt ← damage defending
   let closed ← runActions dealt (passBoth ++ passBoth)
-  let qualifies (state : GameState) := state.turn == ready.turn && talent == .ice &&
-    events.contains (.revealed payer proof witness.id)
-  let later := { closed with turn := closed.turn + 1 }
-  if !qualifies closed then
+  let target := if self then payer else opponent
+  let targetId := if self then payerHero else rivalHero
+  let activate : Action := ⟨.player payer, .activateAbility source 0 (some targetId)⟩
+  if !(legalActions closed).contains activate then
     return !(fused && talent == .ice) && closed.locate source == some (.player payer .permanent)
   else
-    let target := if self then payer else opponent
     let (supplied, pitch) ← placeFunds closed target funds 2 pitching
     let (actions, chosen) ← placeInHand supplied target fodder
-    let activate : Action := ⟨.player payer, .activateAbility source 0 none⟩
     let triggered ← runActions actions [activate]
-    let layer ← (triggered.zone .stack).head?
-    let waiting ← resolutionWindow triggered
-    let (paid, paidInstead) ← payOrDecline waiting target layer 2 accept pitch
-    let done ← if paidInstead then some paid else discardOne paid target layer (some chosen)
-    let (result, _) ← (advance 64 done []).toOption
-    return fused && talent == .ice && !qualifies later && (triggered.locate source).isNone &&
+    let waiting ← runActions triggered passBoth
+    let paidInstead := (legalActions waiting).contains ⟨.player target, .pickMay true⟩ && accept
+    let answered ← match waiting.pending with
+      | .chooseEffectPayment _ :: _ => runActions waiting [⟨.player target, .pickMay paidInstead⟩]
+      | _ => some waiting
+    let paid ← match pitch with
+      | some id => if paidInstead then runActions answered [⟨.player target, .pitchCard id⟩] else some answered
+      | none => some answered
+    let result ← match paid.pending with
+      | .chooseDiscard .. :: _ => runActions paid [⟨.player target, .pickDiscardCard chosen⟩]
+      | _ => some paid
+    return fused && talent == .ice && (triggered.locate source).isNone &&
       ((triggered.zone (.player payer .graveyard)).filterMap triggered.cardDefOf?).any (·.id == item.id) &&
       paidInstead == (funds != .none && accept) && (result.locate chosen).isNone == !paidInstead &&
       (result.zone (.player target .pitch)).length == (if funds == .pitch && accept then 1 else 0)
@@ -247,9 +253,8 @@ private def amulet (talent : Talent) (fused self accept : Bool) (funds : Funds) 
   [.none, .pool, .pitch].all fun funds => [true, false].all fun accept =>
     amulet talent fused self accept funds == some true
 
--- ELE147 affects only the chosen link. A weapon may be targeted even
--- without printed Go Again, and a later grant is still prohibited.
-private def blizzard (weapon printed accept : Bool) (funds : Funds) : Option Bool := do
+-- ELE147 accepts queued and live attacks, including weapons with no printed Go Again.
+private def blizzard (weapon printed accept queued : Bool) (funds : Funds) : Option Bool := do
   let keywords := if printed then [KeywordInst.goAgain] else []
   let base := attack "Test Ice spell's target attack" 3
   let card := { base with front := { base.front with keywords } }
@@ -258,47 +263,98 @@ private def blizzard (weapon printed accept : Bool) (funds : Funds) : Option Boo
       front := { name := "Test weapon that can gain Go Again", types := [.weapon], subtypes := [.oneHanded],
                  keywords, power := some 3,
                  abilities := [.activated .action true {} [] none false { body := .prim .weaponAttack }] } }
-  let target : TargetSpec := { kind := if weapon then .weaponAttack else .attackAction }
-  let spell : CardDef :=
-    { id := ⟨"simulation-attack-local-go-again-prohibition"⟩
-      front := { name := "Test Ice instant targeting an attack", types := [.instant], supertypes := [.talent .ice],
-                 cost := some {}, playEffect := some { body := .nop, targets := [target] } } }
+  let spell ← FabCards.throughEleDB.find? ⟨"ELE_147_B"⟩
   let (armed, weaponId) ← placeCard (board [card, blade, spell, pitching]) payer .weapon blade
   let (held, first) ← placeInHand armed payer card
   let (withSecond, another) ← placeInHand held payer card
   let (withSpell, instant) ← placeInHand withSecond opponent spell
   let (ready, pitch) ← placeFunds withSpell payer funds 2 pitching
   let launch : Action := if weapon then ⟨.player payer, .attackWeapon weaponId⟩ else ⟨.player payer, .playCard first⟩
-  let attacking ← runActions ready (launch :: passBoth)
-  let link ← attacking.combat.bind CombatChain.activeLink?
-  let live ← link.attack
+  let attacking ← runActions ready (launch :: (if queued then [] else passBoth))
+  let link := attacking.combat.bind CombatChain.activeLink?
+  let live ← if queued then (attacking.zone .stack).head? else link.bind (·.attack)
   let window ← runActions attacking [⟨.player payer, .pass⟩]
-  let (paid, es) ← (step 64 window ⟨.player opponent, .playCard instant⟩).toOption
-  let layer ← (paid.zone .stack).head?
-  let halfway ← runActions paid [⟨.player opponent, .pass⟩]
-  let (waiting, _) ← applyFrame halfway ⟨.player payer, .pass⟩
-  let (settled, acceptsCost) ← payOrDecline waiting payer layer 2 accept pitch
-  let (resolved, _) ← (advance 64 settled []).toOption
-  let restrained := if acceptsCost then resolved else
-    applyChainLinkMod resolved opponent layer [] (.obj .currentAttack) .cantGainGoAgain .thisChainLink
-  let suppressed ← restrained.combat.bind CombatChain.activeLink?
-  let trying := applyChainLinkMod restrained payer live [] .self_ (.grantKeyword .goAgain) .thisChainLink
-  let defending ← runActions trying passBoth
+  let selecting ← runActions window [⟨.player opponent, .playCard instant⟩]
+  let layer ← (selecting.zone .stack).head?
+  let (paid, es) ← (step 64 selecting ⟨.player opponent, .pickObjectTarget live⟩).toOption
+  let waiting ← runActions paid passBoth.reverse
+  let acceptsCost := accept && (legalActions waiting).contains ⟨.player payer, .pickMay true⟩
+  let answered ← match waiting.pending with
+    | .chooseEffectPayment payment :: _ =>
+      if payment.payer != payer then none else runActions waiting [⟨.player payer, .pickMay acceptsCost⟩]
+    | _ => some waiting
+  let resolved ← if acceptsCost then
+    pitch.elim (some answered) (fun id => runActions answered [⟨.player payer, .pitchCard id⟩])
+    else some answered
+  let stopped := if queued then (resolved.layerMeta.get? live.n).any (·.attackGoAgainForbidden)
+    else (resolved.combat.bind CombatChain.activeLink?).any (·.goAgainForbidden)
+  let trying := applyChainLinkMod resolved payer live [] (.paidAttack live) (.grantKeyword .goAgain) .thisChainLink
+  let defending ← runActions trying (if queued then passBoth ++ passBoth else passBoth)
   let tested ← defending.combat.bind CombatChain.activeLink?
   let dealt ← damage defending
   let closed ← runActions dealt (passBoth ++ passBoth)
   let follow ← beginAttack closed another
   let nextLink ← follow.combat.bind CombatChain.activeLink?
   return es.contains (.targetedAttack layer live) && acceptsCost == (funds != .none && accept) &&
-    linkHasKeyword attacking link .goAgain == printed &&
-    linkHasKeyword restrained suppressed .goAgain == (printed && acceptsCost) &&
-    !(linkHasKeyword restrained { suppressed with attack := none } .goAgain && !acceptsCost) &&
+    link.all (fun active => linkHasKeyword attacking active .goAgain == printed) && stopped == !acceptsCost &&
     linkHasKeyword defending tested .goAgain == acceptsCost &&
     linkHasKeyword follow nextLink .goAgain == printed &&
     (closed.poolOf payer).actionPoints == (if acceptsCost then 2 else 1) &&
     dealt.lifeOf opponent == 27
 
 #guard [true, false].all fun weapon => [true, false].all fun printed => [true, false].all fun accept =>
-  [.none, .pool, .pitch].all fun funds => blizzard weapon printed accept funds == some true
+  [true, false].all fun queued => [.none, .pool, .pitch].all fun funds =>
+    blizzard weapon printed accept queued funds == some true
+
+-- The tax applies even without Fusion. The hit restriction uses the printed
+-- base cost and survives until the hit hero has completed their next turn.
+private def frostLock (fused hits : Bool) : Option Bool := do
+  let arrow ← FabCards.throughEleDB.find? ⟨"ELE_035_B"⟩
+  let bow : CardDef :=
+    { id := ⟨"simulation-frost-lock-bow"⟩
+      front := { name := "Test Frost Lock bow", types := [.weapon], subtypes := [.bow, .twoHanded] } }
+  let ice := attack "Test Ice reveal for Frost Lock" 1
+  let wall := { fodder with front := { fodder.front with defense := some 6 } }
+  let instant (name : String) (cost : Nat) : CardDef :=
+    { id := ⟨name⟩, front := { name, types := [.instant], cost := some { resources := cost }, pitch := some 3 } }
+  let zero := instant "Test zero-base-cost card" 0
+  let nonzero := instant "Test nonzero-base-cost card" 1
+  let xCost := instant "Test X-base-cost card" 0
+  let xCost := { xCost with front := { xCost.front with xCostFactor := 1 } }
+  let (armed, _) ← placeCard (board [arrow, bow, ice, zero, nonzero, xCost, wall]) payer .weapon bow
+  let (loaded, source) ← placeCard armed payer .arsenal arrow
+  let (withIce, proof) ← placeInHand loaded payer ice
+  let (withZero, free) ← placeInHand withIce opponent zero
+  let (withCost, priced) ← placeInHand withZero opponent nonzero
+  let (withVariable, variableCostCard) ← placeInHand withCost opponent xCost
+  let (ready, defense) ← placeInHand withVariable opponent wall
+  let (paid, _) ← playSingleFusion ready payer source proof fused
+  let launched ← runActions paid passBoth
+  let order : Action := ⟨.player payer, .pickTriggerStart payer⟩
+  let picks := launched.pendingTriggers.map fun trigger => Action.mk (.player payer) (.pickTrigger trigger.id)
+  let stacked ← runActions launched (order :: picks)
+  let powered ← runActions stacked ((List.replicate picks.length passBoth).flatten)
+  let defending ← runActions powered passBoth
+  let link ← defending.combat.bind CombatChain.activeLink?
+  let prepared ← if hits then some defending else runActions defending [⟨.player opponent, .defendCard defense⟩]
+  let damaged ← damage prepared
+  let suffered ← if fused && hits then resolveTrigger damaged else some damaged
+  let locked := fused && hits
+  let reply (state : GameState) := { state.setPool opponent { resources := 3 } with pending := [.priority opponent 0] }
+  let canPlay (state : GameState) (id : ObjId) :=
+    (legalActions (reply state)).contains ⟨.player opponent, .playCard id⟩
+  let nextTurn := { suffered.finishTurnEffects with turn := suffered.turn + 1, active := some opponent }
+  let finished := nextTurn.finishTurnEffects
+  return picks.length == (if fused then 2 else 1) && paymentResourceSurcharge paid opponent == 0 &&
+    paymentResourceSurcharge powered opponent == 1 && paymentResourceSurcharge powered payer == 0 &&
+    linkAttackPower defending link == (if fused then 4 else 3) &&
+    damaged.lifeOf opponent == (if hits then if fused then 26 else 27 else 30) &&
+    [free, variableCostCard].all (fun id =>
+      canPitchCard suffered opponent id == !locked && canPlay suffered id == !locked) &&
+    canPitchCard suffered opponent priced && canPlay suffered priced &&
+    canPitchCard nextTurn opponent free == !locked && canPlay nextTurn free == !locked &&
+    canPitchCard finished opponent free && canPlay finished free
+
+#guard [true, false].all fun fused => [true, false].all fun hits => frostLock fused hits == some true
 
 end FabTest.EleIcePaymentSimulations

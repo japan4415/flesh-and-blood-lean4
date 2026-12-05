@@ -35,6 +35,35 @@ theorem turnPlayerAt_alternates_1v1 (a b : PlayerId) (t : Nat) :
   · rw [h0]; rfl
   · rw [h1]; rfl
 
+private theorem revealPalaceEvent_pools_phase (s : GameState) (player : PlayerId) :
+    (revealPalaceEvent s player).1.pools = s.pools ∧
+      (revealPalaceEvent s player).1.phase = s.phase := by
+  unfold revealPalaceEvent
+  split
+  · exact ⟨rfl, rfl⟩
+  · split
+    · exact ⟨rfl, rfl⟩
+    · rename_i top _
+      cases moved : moveObj s top .stack .top false with
+      | none => exact ⟨rfl, rfl⟩
+      | some result =>
+        obtain ⟨board, layer⟩ := result
+        have preserved : board.pools = s.pools ∧ board.phase = s.phase := by
+          unfold moveObj at moved
+          split at moved
+          · dsimp only at moved
+            split at moved
+            · cases moved
+            · split at moved <;>
+                · simp only [Option.some.injEq, Prod.mk.injEq] at moved
+                  obtain ⟨rfl, rfl⟩ := moved
+                  exact ⟨rfl, rfl⟩
+          · cases moved
+        let ready := updateSingleObject board layer (fun object => { object with controller := player })
+        change ready.pools = s.pools ∧ ready.phase = s.phase
+        unfold ready updateSingleObject
+        split <;> exact preserved
+
 /-- **I8** (Action Phase AP grant): `actionPhaseStart tp` grants `tp` exactly +1 Action Point and
 leaves all other players' pools unchanged (CR 4.3.2). -/
 theorem actionPhaseStart_adds_ap {s s' : GameState} {tp : PlayerId} {rest : List Frame}
@@ -47,13 +76,22 @@ theorem actionPhaseStart_adds_ap {s s' : GameState} {tp : PlayerId} {rest : List
   unfold microStep at hm
   rw [hp] at hm
   simp only [Option.some.injEq, Prod.mk.injEq] at hm
-  obtain ⟨rfl, -⟩ := hm
-  refine ⟨?_, ?_, rfl⟩
-  · change ((s.setPool tp ((s.poolOf tp).addActionPoints 1)).poolOf tp).actionPoints = _
-    rw [GameState.poolOf_setPool_self]
+  have hpool (p : PlayerId) : s'.poolOf p = (s.setPool tp ((s.poolOf tp).addActionPoints 1)).poolOf p := by
+    rw [← hm.1]
+    change (revealPalaceEvent _ tp).1.poolOf p = _
+    unfold GameState.poolOf
+    rw [(revealPalaceEvent_pools_phase _ tp).1]
+    simp only [GameState.setPool, queueCardTriggers, GameState.startActionPhaseEffects]
+  have hphase : s'.phase = .actionPhase := by
+    rw [← hm.1]
+    change (revealPalaceEvent _ tp).1.phase = .actionPhase
+    rw [(revealPalaceEvent_pools_phase _ tp).2]
+    rfl
+  refine ⟨?_, ?_, hphase⟩
+  · rw [hpool, GameState.poolOf_setPool_self]
     rfl
   · intro q hq
-    change (s.setPool tp ((s.poolOf tp).addActionPoints 1)).poolOf q = s.poolOf q
+    rw [hpool]
     exact GameState.poolOf_setPool_ne s hq _
 
 /-- **I8** (End Phase asset clearing): `endTurnCleanup` clears EVERY player's Action Points,
@@ -130,50 +168,66 @@ theorem advance_idle :
       advance n s es = .ok (s', es') → TopIdle s'
   | 0, s, s', es, es', h => by
     unfold advance at h
-    cases hp : s.pending with
-    | nil =>
-      rw [hp] at h
-      simp only [Except.ok.injEq, Prod.mk.injEq] at h
+    cases hchoice : arsenalOverflowChoice? s with
+    | some choice =>
+      simp only [hchoice, Except.ok.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, -⟩ := h
-      simp [TopIdle, hp]
-    | cons f rest =>
-      rw [hp] at h
-      dsimp only at h
-      split at h
-      · cases h
-      · rename_i hnw
+      cases choice
+      rfl
+    | none =>
+      simp only [hchoice] at h
+      cases hp : s.pending with
+      | nil =>
+        rw [hp] at h
         simp only [Except.ok.injEq, Prod.mk.injEq] at h
         obtain ⟨rfl, -⟩ := h
-        unfold TopIdle
-        rw [hp]
-        dsimp only
-        cases hw : f.isWork
-        · rfl
-        · exact False.elim (hnw hw)
+        simp [TopIdle, hp]
+      | cons f rest =>
+        rw [hp] at h
+        dsimp only at h
+        split at h
+        · cases h
+        · rename_i hnw
+          simp only [Except.ok.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, -⟩ := h
+          unfold TopIdle
+          rw [hp]
+          dsimp only
+          cases hw : f.isWork
+          · rfl
+          · exact False.elim (hnw hw)
   | n + 1, s, s', es, es', h => by
     unfold advance at h
-    cases hp : s.pending with
-    | nil =>
-      rw [hp] at h
-      simp only [Except.ok.injEq, Prod.mk.injEq] at h
+    cases hchoice : arsenalOverflowChoice? s with
+    | some choice =>
+      simp only [hchoice, Except.ok.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, -⟩ := h
-      simp [TopIdle, hp]
-    | cons f rest =>
-      rw [hp] at h
-      dsimp only at h
-      split at h
-      · split at h
-        · exact advance_idle n h
-        · cases h
-      · rename_i hnw
+      cases choice
+      rfl
+    | none =>
+      simp only [hchoice] at h
+      cases hp : s.pending with
+      | nil =>
+        rw [hp] at h
         simp only [Except.ok.injEq, Prod.mk.injEq] at h
         obtain ⟨rfl, -⟩ := h
-        unfold TopIdle
-        rw [hp]
-        dsimp only
-        cases hw : f.isWork
-        · rfl
-        · exact False.elim (hnw hw)
+        simp [TopIdle, hp]
+      | cons f rest =>
+        rw [hp] at h
+        dsimp only at h
+        split at h
+        · split at h
+          · exact advance_idle n h
+          · cases h
+        · rename_i hnw
+          simp only [Except.ok.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, -⟩ := h
+          unfold TopIdle
+          rw [hp]
+          dsimp only
+          cases hw : f.isWork
+          · rfl
+          · exact False.elim (hnw hw)
 
 /-- `step` always leaves the game in a `TopIdle` state when it succeeds. -/
 theorem step_idle {fuel : Nat} {s s' : GameState} {a : Action} {es : List Event}
@@ -202,8 +256,10 @@ theorem progress_turn_decisions {s : GameState}
     (∀ rest, s.pending = .chanceFirstPlayer :: rest →
       ∃ a, Legal s a ∧ a.actor = .chance) ∧
     (∀ z rest, s.pending = .chanceShuffle z :: rest → z.Valid s.playerCount →
+      ∃ a, Legal s a ∧ a.actor = .chance) ∧
+    (∀ z count rest, s.pending = .chanceShufflePrefix z count :: rest → z.Valid s.playerCount →
       ∃ a, Legal s a ∧ a.actor = .chance) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p n rest hp
     refine ⟨⟨.player p, .pass⟩, ?_, by simp⟩
     rw [legalActions_iff]
@@ -225,6 +281,9 @@ theorem progress_turn_decisions {s : GameState}
       ⟨hres, Or.inl (by simp [LegalFrame, hp, hplayers])⟩, rfl⟩
   · intro z rest hp hz
     exact ⟨⟨.chance, .shuffleOrder (s.zone z)⟩,
+      ⟨hres, Or.inl (by simp [LegalFrame, hp, hz, List.Perm.refl])⟩, rfl⟩
+  · intro z count rest hp hz
+    exact ⟨⟨.chance, .shuffleOrder ((s.zone z).take count)⟩,
       ⟨hres, Or.inl (by simp [LegalFrame, hp, hz, List.Perm.refl])⟩, rfl⟩
 
 end Fab

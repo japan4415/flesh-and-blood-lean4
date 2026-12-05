@@ -46,16 +46,20 @@ deriving DecidableEq, Repr
 /-- Empty ban list (useful for testing and unrestricted casual games). -/
 def FormatBanList.empty : FormatBanList := {}
 
-/-- Every non-Unlimited unique `(name, pitch)` card in `ids` appears at most `limit` times
-(CR 2.6, 2.8) (TRP 1). -/
-def CopyLimitOk (db : CardDB) (limit : Nat) (ids : List CardId) : Prop :=
-  ∀ cid ∈ ids, ∀ c, db.find? cid = some c → c.isUnlimited = false →
+/-- Printed Unlimited and the chosen hero's named exceptions waive the ordinary format limit. -/
+def copyLimitExempt (hero : Option CardDef) (card : CardDef) : Bool :=
+  card.isUnlimited || hero.any fun hero =>
+    hero.front.abilities.contains (.static_ none .self_ (.allowAdditionalDeckCopies card.front.name))
+
+/-- Each unique `(name, pitch)` card without an exemption appears at most `limit` times. -/
+def CopyLimitOk (db : CardDB) (limit : Nat) (ids : List CardId) (hero : Option CardDef := none) : Prop :=
+  ∀ cid ∈ ids, ∀ c, db.find? cid = some c → copyLimitExempt hero c = false →
     countByUniqueKey db ids c.uniqueKey ≤ limit
 
-instance decidableCopyLimitOk (db : CardDB) (limit : Nat) (ids : List CardId) :
-    Decidable (CopyLimitOk db limit ids) := by
+instance decidableCopyLimitOk (db : CardDB) (limit : Nat) (ids : List CardId) (hero : Option CardDef) :
+    Decidable (CopyLimitOk db limit ids hero) := by
   unfold CopyLimitOk
-  haveI : ∀ cid, Decidable (∀ c, db.find? cid = some c → c.isUnlimited = false →
+  haveI : ∀ cid, Decidable (∀ c, db.find? cid = some c → copyLimitExempt hero c = false →
       countByUniqueKey db ids c.uniqueKey ≤ limit) :=
     fun cid => decidableForallSome (db.find? cid)
   infer_instance
@@ -82,7 +86,7 @@ def SilverAgeDeckValid (db : CardDB) (bans : FormatBanList)
     hero.front.name ∉ bans.livingLegendHeroes) ∧
   deck.pool.length ≤ 55 ∧
   40 ≤ deck.pool.countP (fun cid => (db.find? cid).any CardDef.isDeckCard) ∧
-  CopyLimitOk db 2 deck.pool ∧
+  CopyLimitOk db 2 deck.pool (db.find? deck.hero) ∧
   NoBannedCards db bans (deck.hero :: deck.pool) ∧
   (∀ cid ∈ deck.hero :: deck.pool, ∃ c, db.find? cid = some c ∧ c.uniqueKey ∈ eligible) ∧
   (∀ cid ∈ deck.pool, ∀ c, db.find? cid = some c → c.front.name ∈ bans.restricted →
@@ -114,7 +118,7 @@ def CCDeckValid (db : CardDB) (bans : FormatBanList) (deck : DeckList) : Prop :=
     heroDef.front.name ∉ bans.livingLegendHeroes ∧
     heroDef.front.name ∉ bans.banned) ∧
   deck.pool.length ≤ 80 ∧
-  CopyLimitOk db 3 deck.pool ∧
+  CopyLimitOk db 3 deck.pool (db.find? deck.hero) ∧
   NoBannedCards db bans deck.pool
 
 instance decidableCCDeckValid (db : CardDB) (bans : FormatBanList) (deck : DeckList) :

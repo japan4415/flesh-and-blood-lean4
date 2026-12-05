@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.ThroughEle
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria Lightning damage after an eligible hit -/
 
@@ -36,23 +38,12 @@ private def triggerDamage (state : GameState) : Option (GameState × List Event)
       let (next, events) ← (step 64 s action).toOption
       some (next, e ++ events)) (stacked, [])
 
-private def extra (amount : Nat) : Effect :=
-  .prim (.dealDamage .physical (.seated opponent) (.const amount))
-
-private def charms : CardDef :=
-  { id := ⟨"simulation-lightning-hit-effect-arm-equipment"⟩
-    front := { name := "Test Lightning hit reward equipment", types := [.equipment], subtypes := [.arms],
-               keywords := [.spellvoid 2], defense := some 0,
-               abilities := [.activated .instant false { resources := 2 } [] none false { body := .nop }] } }
-
 -- ELE173 and ELE198–ELE200 survive a weapon hit and a blocked action.
 -- Two activations of the equipment create two distinct reward events.
 private def nextHit (amount : Nat) (equipment arsenal expires : Bool) : Option Bool := do
-  let draw := Effect.ifThen .playedFromArsenal (.prim (.draw .controller (.const 1))) .nop
-  let spell : CardDef :=
-    { id := ⟨"simulation-lightning-next-hit-action"⟩
-      front := { name := "Test Lightning action for the next hit", types := [.action], keywords := [.goAgain],
-                 cost := some { resources := 1, actionPoints := 1 }, defense := some 2, playEffect := some { body := draw } } }
+  let charms ← FabCards.throughEleDB.find? ⟨"ELE_173"⟩
+  let spell ← FabCards.throughEleDB.find? ⟨if amount == 3 then "ELE_198_R" else
+    if amount == 2 then "ELE_199_Y" else "ELE_200_B"⟩
   let weapon : CardDef :=
     { id := ⟨"simulation-lightning-excluded-weapon-hit"⟩
       front := { name := "Test weapon excluded from attack-card hit", types := [.weapon], subtypes := [.oneHanded],
@@ -73,11 +64,7 @@ private def nextHit (amount : Nat) (equipment arsenal expires : Bool) : Option B
     else runActions ready (play source :: passBoth)
   let count := if equipment then 2 else 1
   let value := if equipment then 1 else amount
-  let layers := (List.range count).map fun index => {
-    id := paid.nextTimestamp + index, controller := payer, source := if equipment then gear else source,
-    watch := DelayedTriggerWatch.nextAttackActionHitThisTurn paid.turn, effect := extra value : DelayedTrigger }
-  let prepared := { paid with delayedTriggers := layers, nextTimestamp := paid.nextTimestamp + count }
-  let swing ← runActions prepared (⟨.player payer, .attackWeapon blade⟩ :: (passBoth ++ passBoth))
+  let swing ← runActions paid (⟨.player payer, .attackWeapon blade⟩ :: (passBoth ++ passBoth))
   let swingHit ← deal swing
   let towardsFirst ← close swingHit
   let defending ← runActions towardsFirst (play first :: (passBoth ++ passBoth))
@@ -87,17 +74,20 @@ private def nextHit (amount : Nat) (equipment arsenal expires : Bool) : Option B
   let clean := if expires then { afterBlock.finishTurnEffects with turn := afterBlock.turn + 1 } else afterBlock
   let incoming ← runActions clean (play second :: (passBoth ++ passBoth))
   let landed ← deal incoming
+  let live ← (landed.combat.bind CombatChain.activeLink?).bind (·.attack)
   let (rewarded, es) ← triggerDamage landed
   let afterHit ← close rewarded
   let more ← runActions afterHit (play third :: (passBoth ++ passBoth))
   let done ← deal more
   let separate := es.filterMap fun
-    | .damageDealt player .physical amount => if player == opponent then some amount else none
+    | .damageDealt player .generic amount => if player == opponent then some amount else none
     | _ => none
-  return (paid.poolOf payer).resources == (if equipment then 2 else 5) &&
+  return charms.status == .full && spell.status == .full &&
+    (paid.poolOf payer).resources == (if equipment then 2 else 5) &&
     (paid.locate top).isNone == (!equipment && arsenal) && swingHit.lifeOf opponent == 28 &&
     swingHit.delayedTriggers.length == count && stopped.delayedTriggers.length == count &&
     stopped.lifeOf opponent == 28 && landed.pendingTriggers.length == (if expires then 0 else count) &&
+    landed.pendingTriggers.all (fun trigger => trigger.damageOrigin == some (payer, live) && trigger.source != live) &&
     separate == (if expires then [] else List.replicate count value) && done.pendingTriggers.isEmpty &&
     done.lifeOf opponent == 22 - (if expires then 0 else Int.ofNat (count * value))
 
@@ -105,13 +95,43 @@ private def nextHit (amount : Nat) (equipment arsenal expires : Bool) : Option B
   nextHit amount false arsenal expired == some true
 #guard [true, false].all fun expired => nextHit 1 true false expired == some true
 
+-- Electrify cast during the other player's turn attributes the additional damage
+-- to their attacking card, including abilities that observe that card dealing damage.
+private def opposingElectrify : Option Bool := do
+  let spell ← FabCards.throughEleDB.find? ⟨"ELE_198_R"⟩
+  let strike := attack "Test opposing Electrify damage source" 3
+  let strike := { strike with front := { strike.front with abilities := [
+    .triggered (.onDealDamage 1 true) false none none { body := .prim (.gainLife .controller (.const 1)) } ] } }
+  let ready := (board [spell, strike]).setPool opponent { actionPoints := 1 }
+  let active := { ready with active := some opponent }
+  let (holding, card) ← placeInHand active payer spell
+  let (armed, strikeId) ← placeInHand holding opponent strike
+  let granted := applyChainLinkMod armed payer card [] (.player .controller)
+    (.nextCardAsInstant .any) .thisTurn
+  let prepared ← runActions granted (⟨.player payer, .playCard card true⟩ :: passBoth)
+  let rival := passBoth.reverse
+  let defending ← runActions prepared (⟨.player opponent, .playCard strikeId⟩ :: (rival ++ rival))
+  let damage ← runActions defending (⟨.player payer, .defendDone⟩ :: (rival ++ rival))
+  let link ← damage.combat.bind CombatChain.activeLink?
+  let id ← link.attack
+  let bonus ← damage.pendingTriggers.find? (·.controller == payer)
+  let observed ← damage.pendingTriggers.find? (·.controller == opponent)
+  let stacked ← runActions damage [
+    ⟨.player opponent, .pickTriggerStart opponent⟩, ⟨.player opponent, .pickTrigger observed.id⟩,
+    ⟨.player payer, .pickTrigger bonus.id⟩ ]
+  let rewarded ← runActions stacked rival
+  let [again] ← some rewarded.pendingTriggers | none
+  return bonus.source != id && bonus.damageOrigin == some (opponent, id) &&
+    observed.source == id && again.source == id && again.controller == opponent &&
+    rewarded.lifeOf payer == 24 && rewarded.lifeOf opponent == 30 && link.damageDealt == 3
+
+#guard opposingElectrify == some true
+
 -- ELE195–ELE197 pay for the on-hit ability only while the attack is
 -- an arena object, and record the once-per-turn activation on that source.
-private def shockStriker (power : Int) (accept hits : Bool) : Option Bool := do
-  let effect := Effect.grant .self_ (.grantTrigger .onHit none (extra 1)) .thisChainLink
+private def shockStriker (cardId : String) (power : Int) (accept hits : Bool) : Option Bool := do
   let base := attack "Test Lightning attack with a paid ability" power 1
-  let card := { base with front := { base.front with
-    abilities := [.activated .instant true { resources := 2 } [] none false { body := effect }] } }
+  let card ← FabCards.throughEleDB.find? ⟨cardId⟩
   let wall := { base with id := ⟨"simulation-shock-striker-full-block"⟩
                           front := { base.front with defense := some 9 } }
   let (held, source) ← placeInHand (board [card, wall]) payer card
@@ -132,15 +152,16 @@ private def shockStriker (power : Int) (accept hits : Bool) : Option Bool := do
     armed.activatedThisTurn.contains (live, 0) == accept &&
     (armed.poolOf payer).resources == (if accept then 3 else 5) &&
     landed.pendingTriggers.length == (if accept && hits then 1 else 0) &&
-    es.contains (.damageDealt opponent .physical 1) == (accept && hits) &&
+    es.contains (.damageDealt opponent .generic 1) == (accept && hits) &&
     finished.lifeOf opponent == (if hits then 30 - power - (if accept then 1 else 0) else 30)
 
-#guard [5, 4, 3].all fun power => [true, false].all fun accept => [true, false].all fun hits =>
-  shockStriker power accept hits == some true
+#guard [("ELE_195_R", 5), ("ELE_196_Y", 4), ("ELE_197_B", 3)].all fun (id, power) =>
+  [true, false].all fun accept => [true, false].all fun hits => shockStriker id power accept hits == some true
 
 -- ELE173 can trade the equipment for up to two points of prevention from
 -- one arcane event, with no shield left for the next one.
 private def spellvoid (amount : Nat) (accept : Bool) : Option Bool := do
+  let charms ← FabCards.throughEleDB.find? ⟨"ELE_173"⟩
   let (equipped, source) ← placeCard (board [charms]) payer .arms charms
   let propose (state : GameState) (kind : DamageKind) (damage : Nat) : Option GameState := do
     let (damaged, _, frames) := execPrim state opponent ⟨0⟩ [] (.dealDamage kind (.seated payer) (.const damage))

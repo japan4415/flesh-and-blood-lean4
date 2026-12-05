@@ -36,7 +36,7 @@ private def resolveTrigger (s : GameState) : Option GameState := do
     ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
 
 private def selectedId? : Effect → Option ObjId
-  | .finishDestroyPermanentChoice _ _ id _ _ => some id
+  | .finishDestroyPermanentChoice _ _ id _ _ _ => some id
   | _ => none
 
 private def choosePermanent (s : GameState) (id : ObjId) : Option (GameState × List Event) := do

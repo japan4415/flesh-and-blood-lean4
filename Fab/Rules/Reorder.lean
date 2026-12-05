@@ -14,6 +14,15 @@ replaces a zone's list with a permutation of the same object identifiers, preser
 
 namespace Fab
 
+/-- Replace the shuffled prefix while keeping the order and identity of all later cards. -/
+def shufflePrefixOrder (cards shuffled : List ObjId) (count : Nat) : List ObjId :=
+  shuffled ++ cards.drop count
+
+/-- A permutation of the prefix, followed by the original suffix, preserves every object. -/
+theorem shufflePrefixOrder_perm {cards shuffled : List ObjId} {count : Nat}
+    (h : shuffled.Perm (cards.take count)) : (shufflePrefixOrder cards shuffled count).Perm cards := by
+  simpa only [shufflePrefixOrder, List.take_append_drop] using h.append_right (cards.drop count)
+
 /-- Place a viewed card during Opt, preserving the order of cards already placed on top (CR 8.5.22). -/
 def optDeckOrder (deck : List ObjId) (topCount : Nat) (card : ObjId) (putOnTop : Bool) : List ObjId :=
   let fixed := deck.take topCount
@@ -50,6 +59,26 @@ theorem deckBottomOrder_perm (deck chosen : List ObjId) : (deckBottomOrder deck 
   | nil => exact List.Perm.refl _
   | cons id rest ih =>
     exact (ih (optDeckOrder deck 0 id false)).trans (optDeckOrder_perm deck 0 id false)
+
+/-- Reorder a deck prefix only when the chosen order contains exactly the same cards. -/
+def deckPrefixOrder (deck chosen : List ObjId) (putOnBottom : Bool := false) : List ObjId :=
+  if chosen.isPerm (deck.take chosen.length) then
+    if putOnBottom then deck.drop chosen.length ++ chosen else chosen ++ deck.drop chosen.length
+  else deck
+
+/-- Moving the chosen deck prefix preserves its multiset. -/
+theorem deckPrefixOrder_perm (deck chosen : List ObjId) (putOnBottom : Bool := false) :
+    (deckPrefixOrder deck chosen putOnBottom).Perm deck := by
+  unfold deckPrefixOrder
+  split
+  · rename_i matching
+    have permutation := List.isPerm_iff.mp matching
+    have front : (chosen ++ deck.drop chosen.length).Perm deck := by
+      simpa only [List.take_append_drop] using permutation.append_right (deck.drop chosen.length)
+    split
+    · exact List.perm_append_comm.trans front
+    · exact front
+  · exact List.Perm.refl _
 
 namespace GameState
 

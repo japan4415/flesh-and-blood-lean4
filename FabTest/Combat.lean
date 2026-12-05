@@ -2304,7 +2304,7 @@ meta def checkSingingSteelblade : Option Bool := do
     (legalActionsFor player search).contains (pick (some otherReaction)) &&
     (step 64 search (pick (some wrong))).toOption.isNone &&
     failSearch.zone banished == [unrelated] && failSearch.zone deck == [reaction, wrong, otherReaction] &&
-    found.contains (.banished player chosen false) && found.contains (.revealed player reaction reactionId) &&
+    found.contains (.banished player chosen false (some player)) && found.contains (.revealed player reaction reactionId) &&
     enabled.zone banished == [chosen, unrelated] && enabled.zone deck == [otherReaction, wrong] &&
     (legalActionsFor player enabled).contains (play chosen) &&
     !(legalActionsFor player enabled).contains (play unrelated) &&
@@ -4022,7 +4022,8 @@ meta def checkBoneHeadBarrier (roll : Nat) (fromArsenal : Bool) : Option Bool :=
   let link ← hit.combat.bind CombatChain.activeLink?
   let afterCombat := 4 - (roll - 2)
   let afterArcane := 2 - roll
-  let expectedArcane := if afterArcane == 0 then [] else [.damageDealt defender .arcane afterArcane]
+  let damageEvents := if afterArcane == 0 then [] else [.damageDealt defender .arcane afterArcane]
+  let expectedArcane := .arcaneDamagePrevented shield.source (min roll 2) :: damageEvents
   pure (card.status == .full && card.front.pitch == some 2 && card.front.defense.isNone &&
     (legalActionsFor defender paying).contains cast &&
     (paid.poolOf defender).resources == 0 && (paid.poolOf defender).actionPoints == 0 &&

@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.CRU
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.CRU
 
 /-! # Crucible of War Ninja rule simulations -/
 
@@ -25,23 +27,9 @@ private def resolveOnlyTrigger (state : GameState) : Option GameState := do
     runActions state ([⟨.player payer, .pickTriggerStart payer⟩,
       ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
 
-private def handDefenseAgainstSmallAttacks (state : GameState) (hero : PlayerId)
-    (link : ChainLink) (card : ObjId) : Bool :=
-  canDefendWith state link link.defender card &&
-    !(link.attackSource.isNone && linkAttackPower state link <= 2 &&
-      (link.attack.bind state.characteristics).any (fun chars =>
-        chars.controller == hero && chars.types.contains .action && chars.subtypes.contains .attack) &&
-      (state.zone (.player link.defender .hand)).contains card)
-
--- CRU047 motivates live-power defense eligibility and the first attack-action hit each turn
--- (CR 6.6.5, 7.3, 7.5).
+-- The first attack-action hit strengthens the next attack, including a weapon attack.
 private def firstAttackActionHitScenario : Option Bool := do
-  let hero : CardDef :=
-    { id := ⟨"simulation-small-attacks-hero"⟩
-      front := { name := "Test hero", types := [.hero], subtypes := [.young]
-                 intellect := some 4, life := some 17
-                 abilities := [.triggered .onAttackActionHit false (some 1) none
-                   { body := .grant (.nextAttack .any) (.addPower (.const 1)) .thisTurn }] } }
+  let hero := FabCards.CRU.CRU_047
   let strike : CardDef :=
     { id := ⟨"simulation-small-attack"⟩
       front := { name := "Test attack", types := [.action], subtypes := [.attack]
@@ -67,9 +55,9 @@ private def firstAttackActionHitScenario : Option Bool := do
   let (ready, strikeId) ← placeInHand withHandBlock payer strike
   let defending ← beginAttack ready (.playCard strikeId)
   let link ← defending.combat.bind CombatChain.activeLink?
-  let strongerLink := { link with powerBonus := 1 }
   let defendingWeapon ← beginAttack ready (.attackWeapon weaponId)
-  let weaponLink ← defendingWeapon.combat.bind CombatChain.activeLink?
+  let block : Action := ⟨.player opponent, .defendCard blockId⟩
+  let equip : Action := ⟨.player opponent, .defendCard armorId⟩
   let finish := ⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth)
   let weaponHit ← runActions defendingWeapon finish
   let hit ← runActions defending finish
@@ -85,11 +73,9 @@ private def firstAttackActionHitScenario : Option Bool := do
   let secondHit ← runActions secondAttack finish
   let blockedDamage := finishCombatDamage defending (link.attack.getD strikeId) 0 []
   let (cleanup, _) ← (advance 64 { secondHit with pending := [.endTurnCleanup payer] } []).toOption
-  return !handDefenseAgainstSmallAttacks defending payer link blockId &&
-    handDefenseAgainstSmallAttacks defending payer link armorId &&
-    handDefenseAgainstSmallAttacks defending payer strongerLink blockId &&
-    handDefenseAgainstSmallAttacks defending opponent link blockId &&
-    handDefenseAgainstSmallAttacks defendingWeapon payer weaponLink blockId &&
+  return linkAttackPower defending link == 2 && link.handDefenseForbiddenAtDeclaration &&
+    !(legalFrameActions defending).contains block && (runActions defending [block]).isNone &&
+    (runActions defending [equip]).isSome && (runActions defendingWeapon [block]).isSome &&
     blockedDamage.pendingTriggers.isEmpty && weaponHit.pendingTriggers.isEmpty &&
     hit.attackActionHitsThisTurn == [payer] && hit.pendingTriggers.length == 1 &&
     trigger.source == heroId && linkAttackPower nextWeapon nextWeaponLink == 3 &&
@@ -98,24 +84,88 @@ private def firstAttackActionHitScenario : Option Bool := do
 
 #guard firstAttackActionHitScenario == some true
 
--- CRU051–CRU052 motivate queuing on defense declaration, checking the defense
--- again at resolution, and destroying the weapon on chain close (CR 1.4.3, 6.6, 7.3, 7.7).
-private def weaponMarkedAtDefense (state : GameState) (link : ChainLink)
-    (blocker : ObjId) : Option ObjId := do
-  let weapon ← link.attackSource
-  let defense ← objEffectiveDefense state blocker
-  if link.defending.contains blocker && Int.ofNat (linkAttackPower state link) < defense then
-    some weapon
-  else none
+private def benjiDefenseScenario (initialPower : Int) (piercing : Bool) : Option Bool := do
+  let hero := FabCards.CRU.CRU_047
+  let strike : CardDef :=
+    { id := ⟨"benji-defense-attack"⟩
+      front := {
+        name := "Test piercing attack", types := [.action], subtypes := [.attack]
+        power := some initialPower, keywords := if piercing then [.piercing 1] else []
+        cost := some { actionPoints := 1 } } }
+  let blocker : CardDef :=
+    { id := ⟨"benji-defense-hand"⟩, front := { name := "Test hand block", types := [.action], defense := some 1 } }
+  let armor : CardDef :=
+    { id := ⟨"benji-defense-equipment"⟩,
+      front := { name := "Test armor", types := [.equipment], subtypes := [.head], defense := some 1 } }
+  let reaction : CardDef :=
+    { id := ⟨"benji-defense-reaction"⟩,
+      front := {
+        name := "Test defense reaction", types := [.defenseReaction], defense := some 4
+        cost := some {} } }
+  let (ready, _) ← placeCard (combatBoard [hero, strike, blocker, armor, reaction]) payer .hero hero
+  let (ready, armorId) ← placeCard ready opponent .head armor
+  let (ready, blockId) ← placeInHand ready opponent blocker
+  let (ready, handReaction) ← placeInHand ready opponent reaction
+  let (ready, arsenalReaction) ← placeCard ready opponent .arsenal reaction
+  let (ready, strikeId) ← placeInHand ready payer strike
+  let defending ← beginAttack ready (.playCard strikeId)
+  let armored ← runActions defending [⟨.player opponent, .defendCard armorId⟩]
+  let reacting ← runActions armored
+    (⟨.player opponent, .defendDone⟩ :: (passBoth ++ [⟨.player payer, .pass⟩]))
+  let canBlock := decide (2 < initialPower)
+  let canReact := decide (2 < initialPower + if piercing then 1 else 0)
+  return (runActions defending [⟨.player opponent, .defendCard blockId⟩]).isSome == canBlock &&
+    (runActions armored [⟨.player opponent, .defendCard blockId⟩]).isSome == canBlock &&
+    (runActions reacting [⟨.player opponent, .playCard handReaction⟩]).isSome == canReact &&
+    (runActions reacting [⟨.player opponent, .playCard arsenalReaction⟩]).isSome
 
+#guard benjiDefenseScenario 2 false == some true
+#guard benjiDefenseScenario 2 true == some true
+#guard benjiDefenseScenario 3 false == some true
+
+private def benjiReactionRecheck : Option Bool := do
+  let hero := FabCards.CRU.CRU_047
+  let strike : CardDef :=
+    { id := ⟨"benji-recheck-attack"⟩
+      front := {
+        name := "Test attack", types := [.action], subtypes := [.attack], power := some 2
+        cost := some { actionPoints := 1 } } }
+  let block : CardDef :=
+    { id := ⟨"benji-recheck-block"⟩
+      front := { name := "Test defense reaction", types := [.defenseReaction], defense := some 3
+                 cost := some {} } }
+  let changePower (name : String) (kind : CardType) (amount : Int) : CardDef :=
+    { id := ⟨name⟩
+      front := {
+        name, types := [kind], cost := some {}
+        playEffect := some { body := .grant (.obj .currentAttack) (.addPower (.const amount)) .thisChainLink } } }
+  let boost := changePower "Test attack reaction" .attackReaction 1
+  let reduction := changePower "Test attack reduction" .instant (-1)
+  let (ready, _) ← placeCard (combatBoard [hero, strike, block, boost, reduction]) payer .hero hero
+  let (ready, attackId) ← placeInHand ready payer strike
+  let (ready, reactionId) ← placeInHand ready opponent block
+  let (ready, boostId) ← placeInHand ready payer boost
+  let (ready, reductionId) ← placeInHand ready payer reduction
+  let defending ← beginAttack ready (.playCard attackId)
+  let reacting ← runActions defending (⟨.player opponent, .defendDone⟩ :: passBoth)
+  let boosted ← runActions reacting
+    ([⟨.player payer, .playCard boostId⟩] ++ passBoth ++ [⟨.player payer, .pass⟩])
+  let announced ← runActions boosted [⟨.player opponent, .playCard reactionId⟩]
+  let reduced ← runActions announced
+    ([⟨.player opponent, .pass⟩, ⟨.player payer, .playCard reductionId⟩] ++ passBoth)
+  let resolved ← runActions reduced passBoth
+  let link ← resolved.combat.bind CombatChain.activeLink?
+  return activeAttackPower? boosted == some 3 && activeAttackPower? reduced == some 2 &&
+    announced.zone .stack != [] && link.defending.isEmpty &&
+    (resolved.zone (.player opponent .graveyard)).any
+      (fun id => (resolved.cardDefOf? id).any (·.id == block.id))
+
+#guard benjiReactionRecheck == some true
+
+-- A single defender must exceed the weapon attack's live power when the state trigger fires.
 private def delayedWeaponBreakScenario (firstDefense secondDefense : Int)
     (beforeDefense response : Int) (breaks : Bool) : Option Bool := do
-  let weapon : CardDef :=
-    { id := ⟨"simulation-delayed-weapon-break"⟩
-      front := { name := "Test weapon", types := [.weapon], subtypes := [.dagger, .oneHanded]
-                 power := some 2, keywords := [.goAgain]
-                 abilities := [.activated .action true { actionPoints := 1, resources := 1 }
-                   [] none false { body := .prim .weaponAttack }] } }
+  let weapon := FabCards.CRU.CRU_051
   let blocker (name : String) (defense : Int) : CardDef :=
     { id := ⟨name⟩, front := { name, types := [.action], defense := some defense } }
   let first := blocker "Test first defender" firstDefense
@@ -127,74 +177,39 @@ private def delayedWeaponBreakScenario (firstDefense secondDefense : Int)
     { state with activeEffects := state.activeEffects ++
       [{ id, source := weaponId, controller := payer, target := .obj weaponId
          op := .addPower amount, duration := .thisTurn, timestamp := ⟨id⟩ }] }
-  let armed := boost ready 1 beforeDefense
-  let defending ← beginAttack armed (.attackWeapon weaponId)
-  let firstBlocked ← runActions defending [⟨.player opponent, .defendCard firstId⟩]
-  let firstLink ← firstBlocked.combat.bind CombatChain.activeLink?
-  let firstOnChain ← firstLink.defendingFromHand.head?
-  let blocked ← runActions firstBlocked [⟨.player opponent, .defendCard secondId⟩]
+  let defending ← beginAttack (boost ready 1 beforeDefense) (.attackWeapon weaponId)
+  let blocked ← runActions defending [⟨.player opponent, .defendCard firstId⟩,
+    ⟨.player opponent, .defendCard secondId⟩]
   let link ← blocked.combat.bind CombatChain.activeLink?
-  let secondOnChain ← link.defendingFromHand.head?
-  let firstTrigger := weaponMarkedAtDefense firstBlocked firstLink firstOnChain
-  let secondTrigger := weaponMarkedAtDefense blocked link secondOnChain
-  let answered := boost blocked 2 response
-  let marked := (firstTrigger.bind fun _ => weaponMarkedAtDefense answered link firstOnChain).or
-    (secondTrigger.bind fun _ => weaponMarkedAtDefense answered link secondOnChain)
-  let raised := boost answered 3 4
-  let finish := ⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth ++ passBoth)
-  let resolved ← runActions raised finish
-  let resolvedLink ← resolved.combat.bind CombatChain.activeLink?
-  let (closed, events) := closeCombatChainStep resolved
-  let returned := events.findSome? fun
-    | .moved previous current .combatChain (.player owner .weapon) =>
-      if owner == payer && previous == weaponId then some current else none
-    | _ => none
-  let toDestroy := marked.bind fun _ => returned
-  let settled := (destroyManyObjs closed toDestroy.toList).1
-  return marked.isSome == breaks && resolved.locate weaponId == some .combatChain &&
-    returned.isSome &&
+  let staged ← runActions blocked [⟨.player opponent, .defendDone⟩]
+  let answered := boost staged 2 response
+  let armed ← if breaks then resolveOnlyTrigger answered else some answered
+  let current ← armed.combat.bind CombatChain.activeLink?
+  let resolved ← runActions armed (passBoth ++ passBoth ++ passBoth)
+  let closing ← runActions resolved passBoth
+  let closed ← if breaks then do
+    let [trigger] ← some closing.pendingTriggers | none
+    runActions closing [⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩]
+    else some closing
+  return staged.pendingTriggers.length == (if breaks then 1 else 0) &&
+    armed.delayedTriggers.length == (if breaks then 1 else 0) &&
+    armed.locate weaponId == some .combatChain && (armed.poolOf payer).resources == 0 &&
     linkTotalDefense blocked link == (firstDefense + secondDefense).toNat &&
-    linkAttackPower resolved resolvedLink == (6 + beforeDefense + response).toNat &&
-    linkHasKeyword resolved resolvedLink .goAgain && (resolved.poolOf payer).resources == 0 &&
-    (settled.zone (.player payer .weapon)).isEmpty == breaks &&
-    ((settled.zone (.player payer .graveyard)).any (fun id =>
-      (settled.cardDefOf? id).any (·.id == weapon.id))) == breaks && settled.combat.isNone
+    linkAttackPower armed current == (2 + beforeDefense + response).toNat &&
+    linkHasKeyword armed current .goAgain && (resolved.poolOf payer).actionPoints == 2 &&
+    (closed.zone (.player payer .weapon)).isEmpty == breaks &&
+    (closed.zone (.player payer .graveyard)).any (fun id =>
+      (closed.cardDefOf? id).any (·.id == weapon.id)) == breaks &&
+    closed.delayedTriggers.isEmpty && closed.combat.isNone
 
 #guard delayedWeaponBreakScenario 3 0 0 0 true == some true
 #guard delayedWeaponBreakScenario 2 2 0 0 false == some true
 #guard delayedWeaponBreakScenario 3 2 1 0 false == some true
-#guard delayedWeaponBreakScenario 3 0 0 2 false == some true
+#guard delayedWeaponBreakScenario 3 0 0 2 true == some true
 
--- CRU053 motivates a voluntary destruction on a qualifying hit, with a turn-long
--- grant that can apply to the attack that just hit (CR 6.6, 7.5, 8.3.5, 8.3.6).
-private def grantComboGoAgain (state : GameState) (source : ObjId) (turn : Nat) : GameState :=
-  if state.turn != turn then state else
-  match state.combat.bind CombatChain.activeLink? with
-  | some link =>
-    let controlledAction := (link.attack.bind state.characteristics).any fun chars =>
-      chars.controller == payer && chars.types.contains .action && chars.subtypes.contains .attack
-    if link.attackSource.isNone && controlledAction && linkHasKeyword state link .combo then
-      applyChainLinkMod state payer source [] (.obj .currentAttack) (.grantKeyword .goAgain)
-        .thisChainLink
-    else state
-  | none => state
-
-private def resolveComboEquipment (state : GameState) (source : ObjId) (accept : Bool) :
-    GameState × Option Nat :=
-  let qualified := (state.combat.bind CombatChain.activeLink?).any fun link =>
-    attackActionHitController? state link == some payer &&
-      (link.attack.bind state.characteristics).any (fun chars =>
-        chars.supertypes.contains (.class_ .ninja))
-  if !qualified || !accept || !(state.zone (.player payer .legs)).contains source then (state, none)
-  else
-    let (destroyed, _) := destroyManyObjs state [source]
-    (grantComboGoAgain destroyed source state.turn, some state.turn)
-
+-- A qualifying hit can grant Go Again to both the current Combo attack and later ones.
 private def comboEquipmentScenario (ninja combo hit accept : Bool) : Option Bool := do
-  let boots : CardDef :=
-    { id := ⟨"simulation-combo-equipment"⟩
-      front := { name := "Test combo equipment", types := [.equipment], subtypes := [.legs]
-                 defense := some 1, keywords := [.battleworn] } }
+  let boots := FabCards.CRU.CRU_053
   let attack (name : String) (isNinja hasCombo : Bool) : CardDef :=
     { id := ⟨name⟩
       front := { name, types := [.action], subtypes := [.attack], power := some 2
@@ -214,25 +229,27 @@ private def comboEquipmentScenario (ninja combo hit accept : Bool) : Option Bool
     (execPrim ready payer currentId [] (.preventNextDamage .opposingHero (.const 2) .thisTurn)).1
   let defending ← beginAttack shielded (.playCard currentId)
   let damaged ← runActions defending (⟨.player opponent, .defendDone⟩ :: passBoth ++ passBoth)
-  let (resolved, grantedTurn) := resolveComboEquipment damaged source accept
-  let finished ← runActions resolved passBoth
+  let qualified := ninja && hit
+  let chose ← if qualified then do
+    let deciding ← resolveOnlyTrigger damaged
+    runActions deciding [⟨.player payer, .pickMay accept⟩]
+    else some damaged
+  let finished ← runActions chose passBoth
   let currentLink ← finished.combat.bind CombatChain.activeLink?
   let following ← beginAttack finished (.playCard nextId)
   let followingPlain ← beginAttack finished (.playCard plainId)
-  let applyAt (state : GameState) := grantedTurn.elim state (grantComboGoAgain state source)
-  let nextLink ← (applyAt following).combat.bind CombatChain.activeLink?
-  let plainLink ← (applyAt followingPlain).combat.bind CombatChain.activeLink?
-  let expired := applyAt { following with turn := following.turn + 1 }
-  let expiredLink ← expired.combat.bind CombatChain.activeLink?
-  let spent := ninja && hit && accept
-  return objEffectiveDefense worn wornId == some 0 && (worn.zone (.player payer .legs)).contains wornId &&
-    (resolved.zone (.player payer .legs)).isEmpty == spent &&
-    grantedTurn.isSome == spent && currentLink.hit == hit &&
+  let nextLink ← following.combat.bind CombatChain.activeLink?
+  let plainLink ← followingPlain.combat.bind CombatChain.activeLink?
+  let expired := following.expireEffects .thisTurn
+  let spent := qualified && accept
+  return damaged.pendingTriggers.length == (if qualified then 1 else 0) &&
+    objEffectiveDefense worn wornId == some 0 && (worn.zone (.player payer .legs)).contains wornId &&
+    (chose.zone (.player payer .legs)).isEmpty == spent && currentLink.hit == hit &&
     linkHasKeyword finished currentLink .goAgain == (spent && combo) &&
     (finished.poolOf payer).actionPoints == (if spent && combo then 2 else 1) &&
-    linkHasKeyword (applyAt following) nextLink .goAgain == spent &&
-    !linkHasKeyword (applyAt followingPlain) plainLink .goAgain &&
-    !linkHasKeyword expired expiredLink .goAgain
+    linkHasKeyword following nextLink .goAgain == spent &&
+    !linkHasKeyword followingPlain plainLink .goAgain &&
+    !linkHasKeyword expired nextLink .goAgain
 
 #guard comboEquipmentScenario true true true true == some true
 #guard comboEquipmentScenario true false true true == some true
@@ -249,41 +266,15 @@ private def beginActionPhase (state : GameState) (player : PlayerId) (turn : Nat
 -- CRU054 and CRU075 motivate a cost-based defense restriction on a Combo link
 -- and a source that continues to prevent damage until its second owner action phase
 -- (CR 4.3, 6.4, 7.3.2, 7.5, 8.3.6).
-private def minimumCostComboDefense (state : GameState) (link : ChainLink)
-    (combo : Condition) (id : ObjId) : Bool :=
-  canDefendWith state link link.defender id &&
-    (!(link.attack.any (fun attack => evalCondition state link.attacker attack false combo)) ||
-      link.linkId.n <= (((state.characteristics id).bind (·.cost)).map (·.resources)).getD 0)
-
-private def applyBalancePrevention (state : GameState) (token : ObjId) (player : PlayerId)
-    (kind : DamageKind) (damage : Nat) : GameState :=
-  let shielded :=
-    if (state.zone (.player player .permanent)).contains token then
-      (execPrim state player token [] (.preventDamageOnce .controller (.const 1))).1
-    else state
-  (applyDamageWithPrevention shielded player kind damage).1
-
 private def costRestrictedComboScenario (correctOpener hits : Bool) : Option Bool := do
   let balance := CounterKind.named "balance"
-  let predecessor := "Test combo opener"
-  let combo := Condition.prevChainLinkNamed predecessor
-  let aura : CardDef :=
-    { id := ⟨"simulation-balance-aura"⟩
-      front := { name := "Test balance aura", types := [.token], subtypes := [.aura]
-                 abilities := [.triggered .onStartOfActionPhase false none none
-                   { body := .ifThen (.sourceCounterLt balance 1) (.prim (.destroy .self_))
-                       (.prim (.removeCounter .self_ balance (.const 1))) }] } }
+  let aura := FabCards.CRU.CRU_075
   let opener : CardDef :=
     { id := ⟨"simulation-cost-combo-opener"⟩
-      front := { name := if correctOpener then predecessor else "Test unrelated opener"
+      front := { name := if correctOpener then "Crane Dance" else "Test unrelated opener"
                  types := [.action], subtypes := [.attack], power := some 1
                  cost := some { actionPoints := 1 }, keywords := [.goAgain] } }
-  let strike : CardDef :=
-    { id := ⟨"simulation-cost-combo-attack"⟩
-      front := { name := "Test combo strike", types := [.action], subtypes := [.attack]
-                 power := some 2, cost := some { actionPoints := 1 }, keywords := [.combo]
-                 abilities := [.triggered .onHit false none (some combo)
-                   { body := .prim (.createToken .controller aura.id 1) }] } }
+  let strike := FabCards.CRU.CRU_054_B
   let blocker (name : String) (cost : Nat) : CardDef :=
     { id := ⟨name⟩
       front := { name, types := [.action], cost := some { resources := cost }
@@ -307,33 +298,35 @@ private def costRestrictedComboScenario (correctOpener hits : Bool) : Option Boo
   let prior ← firstMiss.combat.bind CombatChain.activeLink?
   let defending ← beginAttack firstMiss (.playCard strikeId)
   let link ← defending.combat.bind CombatChain.activeLink?
-  let low := minimumCostComboDefense defending link combo cheapId
-  let same := minimumCostComboDefense defending link combo equalId
-  let noCost := minimumCostComboDefense defending link combo armorId
+  let actions := legalActions defending
+  let low := actions.contains ⟨.player opponent, .defendCard cheapId⟩
+  let same := actions.contains ⟨.player opponent, .defendCard equalId⟩
+  let noCost := actions.contains ⟨.player opponent, .defendCard armorId⟩
   let damageBoard ← if hits then some defending else
     runActions defending [⟨.player opponent, .defendCard equalId⟩]
   let damaged ← runActions damageBoard finish
   let checked := !prior.hit && link.linkId.n == 2 &&
-    low == !correctOpener && same && noCost == !correctOpener
+    low == !correctOpener && same && noCost
   let zone := Zone.player payer .permanent
   if !correctOpener || !hits then
     return checked && damaged.pendingTriggers.isEmpty && (damaged.zone zone).isEmpty
   else
     let summoned ← resolveOnlyTrigger damaged
     let token ← (summoned.zone zone).head?
-    let entered := updateSingleObject summoned token (·.addCounterVal balance 1)
-    let reduced := applyBalancePrevention (applyBalancePrevention entered token payer .physical 3)
-      token payer .arcane 2
+    let damage (state : GameState) (kind : DamageKind) (amount : Nat) :=
+      (applyDamageWithPrevention state payer kind amount).1
+    let reduced := damage (damage summoned .physical 3) .arcane 2
+    let unstoppable := (applyDamageWithPrevention summoned payer .physical 3 (preventable := false)).1
     let otherPhase ← beginActionPhase (closeCombatChainStep reduced).1 opponent 4
     let firstPhase ← beginActionPhase otherPhase payer 5
     let depleted ← resolveOnlyTrigger firstPhase
-    let underProtection := applyBalancePrevention depleted token payer .generic 2
+    let underProtection := damage depleted .generic 2
     let secondPhase ← beginActionPhase underProtection payer 7
     let removed ← resolveOnlyTrigger secondPhase
-    let unprotected := applyBalancePrevention removed token payer .physical 2
+    let unprotected := damage removed .physical 2
     return checked && (summoned.zone zone) == [token] &&
       (summoned.cardDefOf? token).any (·.id == aura.id) &&
-      reduced.lifeOf payer == 37 && otherPhase.pendingTriggers.isEmpty &&
+      reduced.lifeOf payer == 37 && unstoppable.lifeOf payer == 37 && otherPhase.pendingTriggers.isEmpty &&
       (otherPhase.obj? token).any (fun obj => obj.counterCount balance == 1) &&
       (depleted.obj? token).any (fun obj => obj.counterCount balance == 0) &&
       underProtection.lifeOf payer == 36 && (removed.zone zone).isEmpty &&

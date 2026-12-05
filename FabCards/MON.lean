@@ -9,6 +9,190 @@ namespace FabCards.MON
 
 open Fab FabCards.MON.Meta
 
+/-- Great Library of Solana rewards yellow pitches on each end phase and has a shared activation. -/
+def MON_000 : CardDef :=
+  let yellow : CardFilter := { color := some .yellow }
+  { WTR.draftCard MON_000_meta [
+    .triggered (.onEachEndPhaseWithPitch yellow 2) false none none {
+      body := .grant (.hero .defendingHero) (.addIntellect 1) .thisTurn },
+    .activated .action false {} [{ cost := .discardChoice yellow 2 }] none true {
+      anyHeroMayActivate := true, body := .prim (.destroy .self_) } ] with status := .full }
+
+/-- Prism can spend resources and a card from soul to create a Spectral Shield each turn. -/
+def prism (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .activated .instant true { resources := 2 } [{ cost := .banishCardsFromSoul 1 }] none false {
+      body := .prim (.createToken .controller MON_104_meta.id 1) } ]
+
+/-- Prism, Sculptor of Arc Light. -/
+def MON_001 : CardDef := { prism MON_001_meta with status := .full }
+
+/-- Prism, young. -/
+def MON_002 : CardDef := { prism MON_002_meta with status := .full }
+
+/-- Illusionist auras can attack independently of the weapon granting that ability. -/
+def illusionistAuraWeapons (power : Int) (resources : Nat) (goAgain : Bool) (always : Bool := false) : Ability :=
+  .static_ none (.allMatching .controller { subtypes := [.aura], supertypes := [.class_ .illusionist] })
+    (.aurasAsWeapons power resources goAgain always)
+
+/-- Luminaris lets Illusionist auras attack for free and yellow pitch grants Illusionist attacks Go Again. -/
+def MON_003 : CardDef :=
+  { WTR.draftCard MON_003_meta [
+    illusionistAuraWeapons 1 0 false,
+    .static_ (some (.zoneCountGe .controller .pitch { color := some .yellow } 1))
+      (.allAttacks { supertypes := [.class_ .illusionist] }) (.grantKeyword .goAgain)
+  ] with status := .full }
+
+/-- Iris of Reality grants each Illusionist aura a four-power attack with Go Again. -/
+def MON_088 : CardDef :=
+  { WTR.draftCard MON_088_meta [illusionistAuraWeapons 4 3 true] with status := .full }
+
+/-- Boltyn rewards charging and grants Go Again to an attack above its base power. -/
+def boltyn (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ (some (.and_ .chargedThisTurn (.defendedByMatching .attackAction)))
+      (.allAttacks .any) (.addPower (.const 1)),
+    .activated .attackReaction false {} [{ cost := .banishCardsFromSoul 1 }] none false {
+      targets := [{ kind := .attackAboveBasePower }]
+      body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink } ]
+
+/-- Ser Boltyn, Breaker of Dawn. -/
+def MON_029 : CardDef := { boltyn MON_029_meta with status := .full }
+
+/-- Boltyn, young. -/
+def MON_030 : CardDef := { boltyn MON_030_meta with status := .full }
+
+/-- Beacon of Victory sets its attack bonus and optional search limit from the soul payment. -/
+def MON_033_Y : CardDef :=
+  let amount := NumExpr.banishedForPlayCount .any
+  { WTR.draftCard MON_033_Y_meta [] (some {
+    extraCosts := [{ cost := .banishChosenCardsFromSoul }]
+    targets := [{ kind := .attackOnChainOrQueue }]
+    body := .seqL [
+      .grant (.obj (.slot 0)) (.addPower amount) .thisChainLink,
+      .ifThen .chargedThisTurn (.prim (.searchDeck .controller { types := [.action] }
+        (some 1) .hand true none (maxCost := some amount))) .nop ] }) with status := .full }
+
+/-- Lumina Ascension buffs controlled weapons, rewards hits, and adds one attack if charged. -/
+def MON_034_Y : CardDef :=
+  let weapons := ModScope.allMatching .controller { types := [.weapon] }
+  let reveal := Effect.prim (.revealTopToSoulOrBottom { supertypes := [.talent .light] } 1)
+  { WTR.draftCard MON_034_Y_meta [] (some {
+    body := .seqL [
+      .grant weapons (.addPower (.const 1)) .thisTurn,
+      .grant weapons (.grantTrigger .onHit none reveal) .thisTurn,
+      .ifThen .chargedThisTurn (.grant weapons .allowSecondWeaponAttack .thisTurn) .nop
+    ] }) with status := .full }
+
+/-- V of the Vanguard boosts every attack on its chain for each Light card charged for it. -/
+def MON_035_Y : CardDef :=
+  let light := { supertypes := [.talent .light] : CardFilter }
+  { WTR.draftCard MON_035_Y_meta [] (some {
+    extraCosts := [{ cost := .chargeAnyNumber, optional := true }]
+    body := .grant .chainAttacks (.addPower (.chargedForPlayCount light)) .thisCombatChain }) with status := .full }
+
+/-- Merciful Retribution observes arena destructions and puts the destroyed Light card into soul. -/
+def MON_012_Y : CardDef :=
+  { WTR.draftCard MON_012_Y_meta [
+    .triggered (.onControlledDestroyed [{ subtypes := [.aura] }, .attackAction]
+        (some { supertypes := [.talent .light] })) false none none {
+      targets := [{ kind := .hero }]
+      body := .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1)) } ] with status := .full }
+
+/-- Ode to Wrath rewards damage to opponents and gives Illusionist attack action cards Go Again. -/
+def MON_013_Y : CardDef :=
+  let attacks := { CardFilter.attackAction with supertypes := [.class_ .illusionist] }
+  { WTR.draftCard MON_013_Y_meta [
+    .triggered .onControlledSourceDamagesOpponent false none none {
+      body := .prim (.loseLife .defendingHero (.const 1)) },
+    .static_ none (.allAttacks attacks) (.grantKeyword .goAgain) ] with status := .full }
+
+/-- Replace the source's entry into the graveyard with banishment from any zone. -/
+def banishInsteadOfGraveyard (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .replacement .standard (.selfWouldGoToGraveyard .any)
+      { body := .prim (.banish .self_ false) } ]
+
+/-- Mark of the Beast. -/
+def MON_124_Y : CardDef := { banishInsteadOfGraveyard MON_124_Y_meta with status := .full }
+
+/-- Phantasmal Footsteps offers action points and temporary defense, and can break at chain close. -/
+def MON_089 : CardDef :=
+  let illusionist := Supertype.class_ .illusionist
+  let attack := { CardFilter.attackAction with supertypes := [illusionist] }
+  { WTR.draftCard MON_089_meta [
+    .triggered (.onFirstControlledDestroyed attack) false none none {
+      body := .mayPayResources .controller 1 (.prim (.gainAP .controller (.const 1))) },
+    .triggered .onDefend false none none {
+      body := .mayPayResources .controller 1 (.grant .self_ (.setBaseDefense 1) .thisTurn) },
+    .triggered (.onDefendingAttackAtLeast 6 illusionist) false none none {
+      body := .onCombatClose (.prim (.destroy .self_)) } ] with status := .full }
+
+/-- Dimenxxional Crossroads watches the first action of each kind and destroys itself on life loss. -/
+def MON_157_Y : CardDef :=
+  { WTR.draftCard MON_157_Y_meta [
+    .triggered .onFirstActionOfKindPlayedFromBanishment false none none {
+      targets := [{ kind := .hero }]
+      body := .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1)) },
+    .triggered .onControllerLosesLifeDuringOwnTurn false none none {
+      body := .prim (.destroy .self_) } ] with status := .full }
+
+/-- The hidden arsenal ability shared by the four Monarch mentors. -/
+def revealMentor : Ability :=
+  .triggered .onStartOfTurnFaceDownInArsenal false none none
+    { body := .may (.prim .revealSelfInArsenal) .nop }
+
+/-- Add lesson counters and, at the threshold, exchange the mentor for a specialization. -/
+def creditMentorLessons (amount : NumExpr) (required : Nat)
+    (studentCard : CardFilter := { requiresSpecialization := true }) : Effect :=
+  let lesson : CounterKind := .named "lesson"
+  .ifThen .sourceInFaceUpArsenal
+    (.seqL [
+      .prim (.addCounter .self_ lesson amount),
+      .ifThen (.not_ (.sourceCounterLt lesson required)) (.seqL [
+        .prim (.banish .self_ false),
+        .prim (.searchDeck .controller studentCard (some 1) .arsenal true none)
+      ]) .nop
+    ]) .nop
+
+/-- Minerva Themis rewards weapon hits and strengthens one-handed weapons. -/
+def BOL_002 : CardDef :=
+  { WTR.draftCard BOL_002_meta [
+    revealMentor,
+    .static_ (some .sourceInFaceUpArsenal) (.allMatching .controller { types := [.weapon], subtypes := [.oneHanded] })
+      (.addPower (.const 1)),
+    .triggered .onWeaponAttackHit false none none { body := creditMentorLessons (.const 1) 3 }
+    ] with status := .full }
+
+/-- Lord Sutcliffe records the arcane damage the trigger actually dealt to all heroes. -/
+def CHN_002 : CardDef :=
+  let before : VarId := ⟨0⟩
+  { WTR.draftCard CHN_002_meta [
+    revealMentor,
+    .triggered (.onPlayCard { types := [.action], excludeSubtypes := [.attack] }) false none none {
+      body := .bindNumber before .sourceArcaneDamage (.seqL [
+        .prim (.dealArcaneDamageToOpponents 1 true),
+        creditMentorLessons (.sourceArcaneDamageSince before) 3 ]) }
+    ] with status := .full }
+
+/-- Lady Barthimont gives the paid attack dominate if the banished card has at least six power. -/
+def LEV_002 : CardDef :=
+  { WTR.draftCard LEV_002_meta [
+    revealMentor,
+    .triggered .onPlayAttackAction false none none {
+      body := .bindBanishTopCount .controller 1 { minPower := some 6 } ⟨0⟩ (.seqL [
+        .grant (.obj .currentAttack) (.grantKeyword .dominate) .thisChainLink,
+        creditMentorLessons (.const 1) 2 ]) true }
+    ] with status := .full }
+
+/-- The Librarian observes only Spectral Shield creation and rewards it once per turn. -/
+def PSM_002 : CardDef :=
+  { WTR.draftCard PSM_002_meta [
+    revealMentor,
+    .triggered (.onCreateToken MON_104_meta.id) true none none {
+      body := .seqL [.prim (.draw .controller (.const 1)), creditMentorLessons (.const 1) 3] }
+    ] with status := .full }
+
 /-- Create the printed number of Spectral Shields. -/
 def prismaticShield (card : CardDef) (count : Nat) : CardDef :=
   let effect : EffectDef := { body := .prim (.createToken .controller MON_104_meta.id count) }
@@ -34,6 +218,97 @@ def MON_228_B : CardDef := { MON_228_B_meta with status := .full }
 
 /-- Spectral Shield's printed Ward prevents damage and destroys the token. -/
 def MON_104 : CardDef := { MON_104_meta with status := .full }
+
+/-- Genesis optionally puts one card into soul and checks both of its supertypes. -/
+def MON_006_Y : CardDef := { WTR.draftCard MON_006_Y_meta [
+  .triggered .onStartOfTurn false none none {
+    body := .prim (.putHandCardIntoSoul true {
+      drawIf := some { supertypes := [.talent .light] }
+      tokenIf := some ({ supertypes := [.class_ .illusionist] }, MON_104.id) }) } ]
+  with status := .full }
+
+/-- Halo of Illumination puts a chosen hand card into soul and draws for a Light card. -/
+def MON_061 : CardDef := { WTR.draftCard MON_061_meta [
+  .activated .instant false { resources := 1 } [{ cost := .destroySelf }] none false {
+    body := .prim (.putHandCardIntoSoul false { drawIf := some { supertypes := [.talent .light] } }) } ]
+  with status := .full }
+
+/-- Vestige of Sol replaces the assets produced by a Light pitch after a card entered soul this turn. -/
+def MON_060 : CardDef := { WTR.draftCard MON_060_meta [
+  .static_ (some .cardEnteredSoulThisTurn) .self_
+    (.replacePitchWithResources { supertypes := [.talent .light] } 1) ] with status := .full }
+
+/-- Phantasmaclasm chooses a card from the defending hero's hand before defense. -/
+def MON_091_R : CardDef := { WTR.draftCard MON_091_R_meta [
+  .triggered .onAttack false none none {
+    body := .prim (.inspectAndBottomHandCardThenDraw .defendingHero) } ] with status := .full }
+
+/-- Sonata Arcanix uses the chosen X to reveal cards before dealing arcane damage and shuffling. -/
+def MON_231_R : CardDef := { WTR.draftCard MON_231_R_meta [] (some {
+  targets := [{ kind := .hero }]
+  body := .seqL [.prim (.revealActionPairsForArcane (.ownerOfSlot 0) 3),
+    .prim (.shuffleZone .controller .deck), .prim (.banish .self_ false)] }) with status := .full }
+
+/-- Courageous Steelhand selects an attack only if its player had charged by declaration. -/
+def courageousSteelhand (base : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .anyAttack }]
+    attackTargetRequiresCharge := true
+    body := .grant (.obj (.slot 0)) (.addPower (.const power)) .thisChainLink })
+
+/-- Courageous Steelhand, red. -/
+def MON_057_R : CardDef := { courageousSteelhand MON_057_R_meta 3 with status := .full }
+
+/-- Courageous Steelhand, yellow. -/
+def MON_058_Y : CardDef := { courageousSteelhand MON_058_Y_meta 2 with status := .full }
+
+/-- Courageous Steelhand, blue. -/
+def MON_059_B : CardDef := { courageousSteelhand MON_059_B_meta 1 with status := .full }
+
+/-- Blinding Beam reduces the selected combat card's power through the current chain. -/
+def blindingBeam (base : CardDef) (loss : Int) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .attackingOrDefendingCard, filter := .attackAction }]
+    resourceDiscountForObjectTarget := some ({ supertypes := [.talent .shadow] }, 1)
+    body := .grant (.obj (.slot 0)) (.addPower (.const (-loss))) .thisCombatChain })
+
+/-- Glisten distributes power counters, then removes all such counters from the controller's weapons. -/
+def glisten (base : CardDef) (maximum : Nat) : CardDef :=
+  WTR.draftCard base [] (some {
+    body := .seqL [.prim (.distributeWeaponCounters .plusOnePower maximum),
+      .prim (.clearWeaponCounters .plusOnePower true)] })
+
+/-- Glisten, red. -/
+def MON_069_R : CardDef := { glisten MON_069_R_meta 4 with status := .full }
+
+/-- Glisten, yellow. -/
+def MON_070_Y : CardDef := { glisten MON_070_Y_meta 3 with status := .full }
+
+/-- Glisten, blue. -/
+def MON_071_B : CardDef := { glisten MON_071_B_meta 2 with status := .full }
+
+/-- Blinding Beam, red. -/
+def MON_084_R : CardDef := { blindingBeam MON_084_R_meta 3 with status := .full }
+
+/-- Blinding Beam, yellow. -/
+def MON_085_Y : CardDef := { blindingBeam MON_085_Y_meta 2 with status := .full }
+
+/-- Blinding Beam, blue. -/
+def MON_086_B : CardDef := { blindingBeam MON_086_B_meta 1 with status := .full }
+
+/-- Impenetrable Belief counts prior banished entries even after those cards leave the zone. -/
+def impenetrableBelief (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ (some (.and_ .sourceDefending (.opposingBanishEntriesAtLeast 3))) .self_ (.addDefense (.const 2)) ]
+
+/-- Impenetrable Belief, red. -/
+def MON_075_R : CardDef := { impenetrableBelief MON_075_R_meta with status := .full }
+
+/-- Impenetrable Belief, yellow. -/
+def MON_076_Y : CardDef := { impenetrableBelief MON_076_Y_meta with status := .full }
+
+/-- Impenetrable Belief, blue. -/
+def MON_077_B : CardDef := { impenetrableBelief MON_077_B_meta with status := .full }
 
 /-- Enigma Chimera, red. -/
 def MON_098_R : CardDef := { MON_098_R_meta with status := .full }
@@ -457,6 +732,82 @@ def MON_201_Y : CardDef := { howlFromBeyond MON_201_Y_meta 2 with status := .ful
 /-- Howl from Beyond, blue. -/
 def MON_202_B : CardDef := { howlFromBeyond MON_202_B_meta 1 with status := .full }
 
+/-- The hitting Herald moves to Soul and resolves the accompanying effects in order. -/
+def heraldHit (effects : List Effect) : Ability :=
+  .triggered .onHit false none none { body := .seqL (.prim (.moveCard .self_ .soul .top false) :: effects) }
+
+/-- Herald of Erudition. -/
+def MON_004_Y : CardDef := { WTR.draftCard MON_004_Y_meta [
+    heraldHit [.prim (.draw .controller (.const 2))]] with status := .full }
+
+/-- Herald of Judgment restricts the defending hero immediately through their next turn. -/
+def MON_007_Y : CardDef := { WTR.draftCard MON_007_Y_meta [
+    heraldHit [.grant (.hero .defendingHero) .cantPlayFromBanished .untilEndOfNextTurn]] with status := .full }
+
+/-- Herald of Triumph weakens the attack action cards defending its link. -/
+def heraldOfTriumph (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ none .self_ (.modifyMatchingDefendersPower .attackAction (-1)), heraldHit []]
+
+/-- Herald of Triumph, red. -/
+def MON_008_R : CardDef := { heraldOfTriumph MON_008_R_meta with status := .full }
+
+/-- Herald of Triumph, yellow. -/
+def MON_009_Y : CardDef := { heraldOfTriumph MON_009_Y_meta with status := .full }
+
+/-- Herald of Triumph, blue. -/
+def MON_010_B : CardDef := { heraldOfTriumph MON_010_B_meta with status := .full }
+
+/-- Parable of Humility lowers the power of opposing attack actions while they attack or defend. -/
+def MON_011_Y : CardDef := { WTR.draftCard MON_011_Y_meta [
+  .static_ none .self_ (.modifyCombatParticipantPower .attackAction (-1)) ] with status := .full }
+
+/-- Herald of Rebirth moves itself and offers a Phantasm card from its controller's graveyard. -/
+def heraldOfRebirth (base : CardDef) : CardDef :=
+  WTR.draftCard base [heraldHit [.prim (.putGraveyardCardOnDeck .controller { keywords := [.phantasm] })]]
+
+/-- Herald of Rebirth, red. -/
+def MON_020_R : CardDef := { heraldOfRebirth MON_020_R_meta with status := .full }
+
+/-- Herald of Rebirth, yellow. -/
+def MON_021_Y : CardDef := { heraldOfRebirth MON_021_Y_meta with status := .full }
+
+/-- Herald of Rebirth, blue. -/
+def MON_022_B : CardDef := { heraldOfRebirth MON_022_B_meta with status := .full }
+
+/-- Celestial Cataclysm requires a choice of three Soul cards before play is complete. -/
+def MON_062_Y : CardDef := { WTR.draftCard MON_062_Y_meta [] (some {
+    body := .nop, extraCosts := [{ cost := .banishCardsFromSoul 3 }] }) with status := .full }
+
+/-- Soul Shield moves from the combat chain to its controller's Soul during the Close Step. -/
+def MON_063_Y : CardDef := { WTR.draftCard MON_063_Y_meta [
+    .triggered .onChainClose false none none { body := .prim (.putCardIntoSoul) }]
+    with status := .full }
+
+/-- Soul Food puts itself and the cards currently in hand into Soul. -/
+def MON_064_Y : CardDef := { WTR.draftCard MON_064_Y_meta []
+    (some { body := .prim (.putCardIntoSoul (includeHand := true)) }) with status := .full }
+
+/-- Tome of Divinity checks this turn's Soul entries when it resolves. -/
+def MON_065_Y : CardDef := { WTR.draftCard MON_065_Y_meta [] (some {
+    body := .ifThen .cardEnteredSoulThisTurn (.prim (.draw .controller (.const 3)))
+      (.prim (.draw .controller (.const 2))) }) with status := .full }
+
+/-- Invigorating Light checks the empty Soul at play time and moves at the Close Step. -/
+def invigoratingLight (base : CardDef) : CardDef :=
+  let empty := Condition.zoneEmpty .controller .soul
+  WTR.draftCard base [.triggered .onPlay false none (some empty) {
+    body := .onCombatClose (.prim (.putCardIntoSoul)) }]
+
+/-- Invigorating Light, red. -/
+def MON_066_R : CardDef := { invigoratingLight MON_066_R_meta with status := .full }
+
+/-- Invigorating Light, yellow. -/
+def MON_067_Y : CardDef := { invigoratingLight MON_067_Y_meta with status := .full }
+
+/-- Invigorating Light, blue. -/
+def MON_068_B : CardDef := { invigoratingLight MON_068_B_meta with status := .full }
+
 /-- The hitting Herald moves to Soul, then deals arcane damage to the selected hero. -/
 def heraldOfRavages (base : CardDef) : CardDef :=
   WTR.draftCard base [.triggered .onHit false none none {
@@ -566,6 +917,19 @@ def MON_243 : CardDef := { ironhide MON_243_meta with status := .full }
 
 /-- Ironhide Legs. -/
 def MON_244 : CardDef := { ironhide MON_244_meta with status := .full }
+
+/-- Exude Confidence restricts its defender's responses and can raise its own power. -/
+def MON_245_R : CardDef := { WTR.draftCard MON_245_R_meta [
+  .static_ none .self_ .forbidResponsesUnlessDefendedByEqualPower,
+  .activated .instant false { resources := 3 } [] (some .sourceAttacking) false {
+    body := .grant .self_ (.addPower (.const 2)) .thisCombatChain } ] with status := .full }
+
+/-- Rouse the Ancients rewards paying its optional combined-power reveal cost. -/
+def MON_247_B : CardDef := { WTR.draftCard MON_247_B_meta [
+  .static_ (some .additionalCostPaid) .self_ (.addPower (.const 7)),
+  .static_ (some .additionalCostPaid) .self_ (.grantKeyword .goAgain) ] (some {
+    extraCosts := [{ cost := .revealHandCardsForPower .attackAction 13, optional := true }]
+    body := .nop }) with status := .full }
 
 /-- Time Skippers pays three resources and sacrifices itself for two action points. -/
 def MON_240 : CardDef :=
@@ -822,13 +1186,515 @@ def MON_258_Y : CardDef := { riseAbove MON_258_Y_meta with status := .full }
 /-- Rise Above, blue. -/
 def MON_259_B : CardDef := { riseAbove MON_259_B_meta with status := .full }
 
+/-- Out Muscle has Go Again while every defender with power is weaker. -/
+def outMuscle (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ .goAgainUnlessDefendedByEqualPower]
+
+/-- Out Muscle, red. -/
+def MON_248_R : CardDef := { outMuscle MON_248_R_meta with status := .full }
+
+/-- Out Muscle, yellow. -/
+def MON_249_Y : CardDef := { outMuscle MON_249_Y_meta with status := .full }
+
+/-- Out Muscle, blue. -/
+def MON_250_B : CardDef := { outMuscle MON_250_B_meta with status := .full }
+
+/-- Captain's Call prepares one bonus for the next attack action at or below the chosen cost cap. -/
+def captainsCall (base : CardDef) (cap : Nat) : CardDef :=
+  let next := ModScope.nextCardPlayed { CardFilter.attackAction with maxCost := some cap }
+  WTR.draftCard base [] (some { modes := [
+    { body := .grant next (.addPower (.const 2)) .thisTurn },
+    { body := .grant next (.grantKeyword .goAgain) .thisTurn }] })
+
+/-- Captain's Call, red. -/
+def MON_260_R : CardDef := { captainsCall MON_260_R_meta 2 with status := .full }
+
+/-- Captain's Call, yellow. -/
+def MON_261_Y : CardDef := { captainsCall MON_261_Y_meta 1 with status := .full }
+
+/-- Captain's Call, blue. -/
+def MON_262_B : CardDef := { captainsCall MON_262_B_meta 0 with status := .full }
+
+/-- Belittle's optional reveal cost enables a separate Minnowism search trigger. -/
+def belittle (base : CardDef) : CardDef :=
+  let reveal := ExtraCost.revealHandCard { CardFilter.attackAction with maxPower := some 3 }
+  WTR.draftCard base [.triggered .onPlay false none (some .additionalCostPaid) {
+    body := .prim (.searchDeck .controller { nameIn := ["Minnowism"] } (some 1) .hand true none) }]
+    (some { extraCosts := [{ cost := reveal, optional := true }] })
+
+/-- Belittle, red. -/
+def MON_266_R : CardDef := { belittle MON_266_R_meta with status := .full }
+
+/-- Belittle, yellow. -/
+def MON_267_Y : CardDef := { belittle MON_267_Y_meta with status := .full }
+
+/-- Belittle, blue. -/
+def MON_268_B : CardDef := { belittle MON_268_B_meta with status := .full }
+
+/-- Frontline Scout offers a private look at the defender's hand and gains Go Again from arsenal. -/
+def frontlineScout (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ (some .playedFromArsenal) .self_ (.grantKeyword .goAgain),
+    .triggered .onAttack false none none { body := .may (.prim (.lookAtHand .defendingHero)) .nop }]
+
+/-- Frontline Scout, red. -/
+def MON_272_R : CardDef := { frontlineScout MON_272_R_meta with status := .full }
+
+/-- Frontline Scout, yellow. -/
+def MON_273_Y : CardDef := { frontlineScout MON_273_Y_meta with status := .full }
+
+/-- Frontline Scout, blue. -/
+def MON_274_B : CardDef := { frontlineScout MON_274_B_meta with status := .full }
+
+/-- Yinti Yanti receives the applicable bonus while its controller has an aura on the board. -/
+def yintiYanti (base : CardDef) : CardDef :=
+  let aura := Condition.controlledPermanentCountGe { subtypes := [.aura] } 1
+  WTR.draftCard base [
+    .static_ (some (.and_ .sourceAttacking aura)) .self_ (.addPower (.const 1)),
+    .static_ (some (.and_ .sourceDefending aura)) .self_ (.addDefense (.const 1))]
+
+/-- Yinti Yanti, red. -/
+def MON_290_R : CardDef := { yintiYanti MON_290_R_meta with status := .full }
+
+/-- Yinti Yanti, yellow. -/
+def MON_291_Y : CardDef := { yintiYanti MON_291_Y_meta with status := .full }
+
+/-- Yinti Yanti, blue. -/
+def MON_292_B : CardDef := { yintiYanti MON_292_B_meta with status := .full }
+
+/-- Zealous Belting checks its controller's live pitch zone for a stronger card. -/
+def zealousBelting (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some .pitchPowerExceedsSourceBase) .self_ (.grantKeyword .goAgain)]
+
+/-- Zealous Belting, red. -/
+def MON_293_R : CardDef := { zealousBelting MON_293_R_meta with status := .full }
+
+/-- Zealous Belting, yellow. -/
+def MON_294_Y : CardDef := { zealousBelting MON_294_Y_meta with status := .full }
+
+/-- Zealous Belting, blue. -/
+def MON_295_B : CardDef := { zealousBelting MON_295_B_meta with status := .full }
+
+/-- Memorial Ground moves its declared eligible graveyard card to the top of the deck. -/
+def memorialGround (base : CardDef) (cap : Nat) : CardDef :=
+  let filter := { CardFilter.attackAction with maxCost := some cap }
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .cardInZone .controller .graveyard, filter }]
+    body := .prim (.moveCard (.slot 0) .deck .top true) })
+
+/-- Memorial Ground, red. -/
+def MON_303_R : CardDef := { memorialGround MON_303_R_meta 2 with status := .full }
+
+/-- Memorial Ground, yellow. -/
+def MON_304_Y : CardDef := { memorialGround MON_304_Y_meta 1 with status := .full }
+
+/-- Memorial Ground, blue. -/
+def MON_305_B : CardDef := { memorialGround MON_305_B_meta 0 with status := .full }
+
+/-- Graveling Growl can be played after a card with at least six power entered the payer's banished zone. -/
+def gravelingGrowl (base : CardDef) : CardDef :=
+  { base with front := { base.front with playRequirement := some .banishedSixPowerThisTurn } }
+
+/-- Graveling Growl, red. -/
+def MON_144_R : CardDef := { gravelingGrowl MON_144_R_meta with status := .full }
+
+/-- Graveling Growl, yellow. -/
+def MON_145_Y : CardDef := { gravelingGrowl MON_145_Y_meta with status := .full }
+
+/-- Graveling Growl, blue. -/
+def MON_146_B : CardDef := { gravelingGrowl MON_146_B_meta with status := .full }
+
+/-- Lunartide Plunderer banishes itself on a hero hit and can banish one card from that hero's Soul. -/
+def lunartidePlunderer (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none none {
+    body := .seqL [.prim (.banish .self_ false), .prim (.banishChosenSoulCard .defendingHero true)] }]
+
+/-- Lunartide Plunderer, red. -/
+def MON_206_R : CardDef := { lunartidePlunderer MON_206_R_meta with status := .full }
+
+/-- Lunartide Plunderer, yellow. -/
+def MON_207_Y : CardDef := { lunartidePlunderer MON_207_Y_meta with status := .full }
+
+/-- Lunartide Plunderer, blue. -/
+def MON_208_B : CardDef := { lunartidePlunderer MON_208_B_meta with status := .full }
+
+/-- Dread Scythe damages an attacked hero and bars a hero it damages from healing in their next action phase. -/
+def MON_229 : CardDef := { WTR.draftCard MON_229_meta [
+    WTR.weaponAttackAbility 3,
+    .triggered .onAttackHero false none none { body := .prim (.dealDamage .arcane .defendingHero (.const 1)) },
+    .triggered (.onDealDamage 1 true) false none none {
+      body := .grant (.hero .defendingHero) .cantGainLife .nextActionPhase } ] with status := .full }
+
+/-- Aether Ironweave generates resources after both kinds of action card were played this turn. -/
+def MON_230 : CardDef := { WTR.draftCard MON_230_meta [
+    .activated .action false {} [{ cost := .destroySelf }] (some .attackAndNonAttackActionPlayedThisTurn) true
+      { body := .prim (.gainResource .controller (.const 2)) }] with status := .full }
+
+/-- Blood Drop Brocade generates a resource after its controller dealt or took physical damage. -/
+def MON_238 : CardDef := { WTR.draftCard MON_238_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] (some .involvedInPhysicalDamageThisTurn) false
+      { body := .prim (.gainResource .controller (.const 1)) }] with status := .full }
+
+/-- Stubby Hammerers strengthens low-base-power attack action cards while they are attacking. -/
+def MON_239 : CardDef := { WTR.draftCard MON_239_meta [
+    .activated .action false {} [{ cost := .destroySelf }] none true
+      { body := .grant (.attackingCards { CardFilter.attackAction with maxPower := some 3 })
+          (.addPower (.const 1)) .thisTurn }] with status := .full }
+
+/-- Nourishing Emptiness grants Dominate and the hit reward while the controller's graveyard qualifies. -/
+def MON_246_R : CardDef :=
+  let condition := Condition.not_ (.zoneCountGe .controller .graveyard .attackAction 1)
+  { WTR.draftCard MON_246_R_meta [
+      .static_ (some condition) .self_ (.grantKeyword .dominate),
+      .triggered .onHit false none (some condition) {
+        body := .grant (.hero .controller) (.addIntellect 1) .thisTurn }] with status := .full }
+
+/-- Seek Horizon grants Go Again when the optional additional cost has been paid. -/
+def seekHorizon (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some .additionalCostPaid) .self_ (.grantKeyword .goAgain)]
+    (some { extraCosts := [{ cost := .putHandCardOnDeckTop, optional := true }] })
+
+/-- Seek Horizon, red. -/
+def MON_251_R : CardDef := { seekHorizon MON_251_R_meta with status := .full }
+
+/-- Seek Horizon, yellow. -/
+def MON_252_Y : CardDef := { seekHorizon MON_252_Y_meta with status := .full }
+
+/-- Seek Horizon, blue. -/
+def MON_253_B : CardDef := { seekHorizon MON_253_B_meta with status := .full }
+
+/-- Rally the Rearguard can discard a card to improve its defense once per turn. -/
+def rallyTheRearguard (base : CardDef) : CardDef :=
+  WTR.draftCard base [.activated .instant true {} [{ cost := .discardChoice .any 1 }]
+    (some .sourceDefending) false { body := .grant .self_ (.addDefense (.const 3)) .thisTurn }]
+
+/-- Rally the Rearguard, red. -/
+def MON_281_R : CardDef := { rallyTheRearguard MON_281_R_meta with status := .full }
+
+/-- Rally the Rearguard, yellow. -/
+def MON_282_Y : CardDef := { rallyTheRearguard MON_282_Y_meta with status := .full }
+
+/-- Rally the Rearguard, blue. -/
+def MON_283_B : CardDef := { rallyTheRearguard MON_283_B_meta with status := .full }
+
+/-- Raydn, Duskbane attacks for zero resources and gains power after a charge. -/
+def MON_031 : CardDef := { WTR.draftCard MON_031_meta [
+  WTR.weaponAttackAbility 0,
+  .static_ (some .chargedThisTurn) .self_ (.addPower (.const 3)) ] with status := .full }
+
+/-- Each Hatchet grows if its counterpart made the immediately preceding attack. -/
+def monarchHatchet (base : CardDef) (other : String) : CardDef :=
+  WTR.draftCard base [
+    WTR.weaponAttackAbility 1,
+    .triggered .onAttack false none (some (.previousAttackNamedThisTurn other))
+      { body := .grant .self_ (.addPower (.const 1)) .thisTurn } ]
+
+/-- Hatchet of Body. -/
+def MON_105 : CardDef :=
+  { monarchHatchet MON_105_meta "Hatchet of Mind" with status := .full }
+
+/-- Hatchet of Mind. -/
+def MON_106 : CardDef :=
+  { monarchHatchet MON_106_meta "Hatchet of Body" with status := .full }
+
+/-- Valiant Dynamo can remove a defense counter after two or more weapon attacks. -/
+def MON_107 : CardDef := { WTR.draftCard MON_107_meta [
+  .triggered .onStartOfEndPhase false none (some (.weaponAttacksThisTurn 2)) {
+    body := .ifThen (.sourceCounterLt .minusOneDefense 1) .nop
+      (.may (.prim (.removeCounter .self_ .minusOneDefense (.const 1))) .nop) } ] with status := .full }
+
+/-- Gallantry Gold boosts the controller's weapon attacks this turn. -/
+def MON_108 : CardDef := { WTR.draftCard MON_108_meta [
+  .activated .action false { resources := 1 } [{ cost := .destroySelf }] none true {
+    body := .grant (.allAttacks .weaponAttack) (.addPower (.const 1)) .thisTurn } ] with status := .full }
+
+/-- Spill Blood grants power and Dominate to axes controlled this turn. -/
+def MON_109_R : CardDef :=
+  let axes := ModScope.allMatching .controller { types := [.weapon], subtypes := [.axe] }
+  { WTR.draftCard MON_109_R_meta [] (some { body := .seqL [
+    .grant axes (.addPower (.const 2)) .thisTurn,
+    .grant axes (.grantKeyword .dominate) .thisTurn ] }) with status := .full }
+
+/-- Plow Through buffs the next weapon attack and can leave a separate power bonus on its weapon. -/
+def plowThrough (base : CardDef) (power : Int) : CardDef :=
+  let next := ModScope.nextAttack .weaponAttack
+  let reward := Effect.grant .triggerAttackSource (.addPower (.const 1)) .thisTurn
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant next (.addPower (.const power)) .thisTurn,
+    .grant next (.grantTrigger (.onDefendedBy .attackAction) none reward) .thisTurn ] })
+
+/-- Plow Through, red. -/
+def MON_113_R : CardDef := { plowThrough MON_113_R_meta 3 with status := .full }
+
+/-- Plow Through, yellow. -/
+def MON_114_Y : CardDef := { plowThrough MON_114_Y_meta 2 with status := .full }
+
+/-- Plow Through, blue. -/
+def MON_115_B : CardDef := { plowThrough MON_115_B_meta 1 with status := .full }
+
+/-- Hexagore deals generic damage to its controller based on face-up Blood Debt cards. -/
+def MON_121 : CardDef := { WTR.draftCard MON_121_meta [
+  WTR.weaponAttackAbility 2,
+  .triggered .onAttack false none none {
+    body := .prim (.dealDamage .generic .controller (.subtractBanishedWithKeyword 6 .bloodDebt)) } ]
+  with status := .full }
+
+/-- Deep Rooted Evil can be played from banishment after a qualifying card entered that zone. -/
+def MON_123_Y : CardDef := { WTR.draftCard MON_123_Y_meta [
+  .static_ (some .banishedSixPowerThisTurn) .self_ .playableFromBanished ] with status := .full }
+
+/-- Galaxxi Black rewards previous banished-zone play and deals arcane damage on a hero hit. -/
+def MON_155 : CardDef := { WTR.draftCard MON_155_meta [
+  WTR.weaponAttackAbility 1,
+  .static_ (some .playedFromBanishmentThisTurn) .self_ (.addPower (.const 2)),
+  .triggered .onHitHero false none none { body := .prim (.dealDamage .arcane .defendingHero (.const 1)) } ]
+  with status := .full }
+
+/-- Both Levia heroes share the same end-phase protection. -/
+def leviaDebtProtection : List Ability :=
+  [.static_ (some .banishedSixPowerThisTurn) .self_ (.loseOwnedKeywordAtEndPhase .bloodDebt)]
+
+/-- Levia, Shadowborn Abomination. -/
+def MON_119 : CardDef := { WTR.draftCard MON_119_meta leviaDebtProtection with status := .full }
+
+/-- Levia, young. -/
+def MON_120 : CardDef := { WTR.draftCard MON_120_meta leviaDebtProtection with status := .full }
+
+/-- Hooves of the Shadowbeast can be destroyed to gain an action point. -/
+def MON_122 : CardDef := { WTR.draftCard MON_122_meta [
+  .triggered (.onCardEnteredBanishedAtPower 6) false none none {
+    body := .may (.destroyThen .self_ (.prim (.gainAP .controller (.const 1)))) .nop } ]
+  with status := .full }
+
+/-- Draw, randomly discard from hand, and reward a discard of at least six power. -/
+def drawAndDiscardForSix (reward : Effect) : Effect := .seqL [
+  .prim (.draw .controller (.const 1)),
+  .ifThen (.zoneCountGe .controller .hand .any 2) (.prim (.shuffleZone .controller .hand)) .nop,
+  .discardTopOfHand .controller WTR.power6Filter reward .nop ]
+
+/-- Install the draw and random discard as an attack trigger. -/
+def drawDiscardAttack (base : CardDef) (reward : Effect) (abilities : List Ability := []) : CardDef :=
+  WTR.draftCard base (.triggered .onAttack false none none { body := drawAndDiscardForSix reward } :: abilities)
+
+/-- Shadow of Blasmophet searches its controller's deck for a Blood Debt card. -/
+def MON_125_R : CardDef := { drawDiscardAttack MON_125_R_meta
+  (.prim (.searchDeck .controller { keywords := [.bloodDebt] } (some 1) .banished false none))
+  with status := .full }
+
+/-- Deadwood Rumbler banishes a card chosen from any graveyard. -/
+def deadwoodRumbler (base : CardDef) : CardDef :=
+  drawDiscardAttack base (.prim .banishChosenGraveyardCard)
+
+/-- Deadwood Rumbler, red. -/
+def MON_138_R : CardDef := { deadwoodRumbler MON_138_R_meta with status := .full }
+
+/-- Deadwood Rumbler, yellow. -/
+def MON_139_Y : CardDef := { deadwoodRumbler MON_139_Y_meta with status := .full }
+
+/-- Deadwood Rumbler, blue. -/
+def MON_140_B : CardDef := { deadwoodRumbler MON_140_B_meta with status := .full }
+
+/-- Ravenous Meataxe can gain two power for the turn on attack. -/
+def MON_221 : CardDef := { drawDiscardAttack MON_221_meta
+  (.grant .self_ (.addPower (.const 2)) .thisTurn) [WTR.weaponAttackAbility 2] with status := .full }
+
+/-- Tear Limb from Limb gives the next Brute attack action a bonus equal to its base power. -/
+def MON_222_B : CardDef :=
+  let bruteAttack := { CardFilter.attackAction with supertypes := [.class_ .brute] }
+  let bonus := Effect.grant (.nextCardPlayed bruteAttack) .nextPlayedCardPowerFromBase .thisTurn
+  { WTR.draftCard MON_222_B_meta [] (some { body := drawAndDiscardForSix bonus }) with status := .full }
+
+/-- Pulping can gain Dominate on attack and has Go Again until two non-equipment cards defend it. -/
+def pulping (base : CardDef) : CardDef :=
+  drawDiscardAttack base (.grant .self_ (.grantKeyword .dominate) .thisChainLink) [
+    .static_ (some (.defendedByFewerNonEquip 2)) .self_ (.grantKeyword .goAgain) ]
+
+/-- Pulping, red. -/
+def MON_223_R : CardDef := { pulping MON_223_R_meta with status := .full }
+
+/-- Pulping, yellow. -/
+def MON_224_Y : CardDef := { pulping MON_224_Y_meta with status := .full }
+
+/-- Pulping, blue. -/
+def MON_225_B : CardDef := { pulping MON_225_B_meta with status := .full }
+
+/-- Soul Shackle banishes its controller's deck top at the start of each action phase. -/
+def MON_186 : CardDef := { WTR.draftCard MON_186_meta [
+  .triggered .onStartOfActionPhase false none none { body := .prim (.banishTopDeck .controller 1 false) } ]
+  with status := .full }
+
+/-- Chane creates the token as a cost before the ability can resolve. -/
+def chane (base : CardDef) : CardDef :=
+  WTR.draftCard base [.activated .action true {} [{ cost := .createToken MON_186.id }] none true {
+    body := .grant (.player .controller) (.nextMatchingActionGoAgain [.class_ .runeblade, .talent .shadow]) .thisTurn }]
+
+/-- Chane, Bound by Shadow. -/
+def MON_153 : CardDef := { chane MON_153_meta with status := .full }
+
+/-- Chane, young. -/
+def MON_154 : CardDef := { chane MON_154_meta with status := .full }
+
+/-- Seeds of Agony grants an aimed arcane trigger to the next attack action within its base-cost limit. -/
+def seedsOfAgony (base : CardDef) (limit : Nat) : CardDef :=
+  let attack := { CardFilter.attackAction with maxCost := some limit }
+  let damage := Effect.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1))
+  WTR.draftCard base [.static_ none .self_ .playableFromBanished] (some {
+    body := .grant (.nextCardPlayed attack) (.grantTrigger .onAttack none damage [{ kind := .hero }]) .thisTurn })
+
+/-- Seeds of Agony, red. -/
+def MON_183_R : CardDef := { seedsOfAgony MON_183_R_meta 2 with status := .full }
+
+/-- Seeds of Agony, yellow. -/
+def MON_184_Y : CardDef := { seedsOfAgony MON_184_Y_meta 1 with status := .full }
+
+/-- Seeds of Agony, blue. -/
+def MON_185_B : CardDef := { seedsOfAgony MON_185_B_meta 0 with status := .full }
+
+/-- Ray of Hope strengthens attacks into Shadow heroes and can move itself to soul. -/
+def MON_087_Y : CardDef := { WTR.draftCard MON_087_Y_meta [] (some { body := .seqL [
+  .grant (.player .controller) (.addPowerAgainstHeroTalent .shadow 1) .thisTurn,
+  .ifThen (.lessLifeThanOpponentWithTalent .shadow)
+    (.prim (.moveCard .self_ .soul .bottom false)) .nop ] }) with status := .full }
+
+/-- Destroy Dream Weavers to suppress Phantasm on the next Illusionist attack action played. -/
+def MON_090 : CardDef := { WTR.draftCard MON_090_meta [
+  .activated .action false {} [{ cost := .destroySelf }] none true {
+    body := .grant (.nextCardPlayed { CardFilter.attackAction with supertypes := [.class_ .illusionist] })
+      .suppressPhantasm .thisTurn } ] with status := .full }
+
+/-- Shadow of Ursur can pay a Blood Debt card from hand for Go Again. -/
+def MON_156_B : CardDef := { WTR.draftCard MON_156_B_meta [
+  .static_ none .self_ .playableFromBanished,
+  .static_ (some (.banishedForPlayMatches { keywords := [.bloodDebt] } 1)) .self_ (.grantKeyword .goAgain) ]
+  (some { body := .nop, extraCosts := [{ cost := .banishHandCard { keywords := [.bloodDebt] }, optional := true }] })
+  with status := .full }
+
+/-- Opt before independently applying the Runeblade and Shadow outcomes of the reveal. -/
+def dimenxxionalGateway (base : CardDef) (optCount : Nat) : CardDef :=
+  let reveal := Prim.revealTopWithArcaneAndBanish { supertypes := [.class_ .runeblade] } 1
+    { supertypes := [.talent .shadow] }
+  WTR.draftCard base [] (some { body := .seqL [.prim (.opt .controller optCount), .prim reveal] })
+
+/-- Dimenxxional Gateway, red. -/
+def MON_162_R : CardDef := { dimenxxionalGateway MON_162_R_meta 3 with status := .full }
+
+/-- Dimenxxional Gateway, yellow. -/
+def MON_163_Y : CardDef := { dimenxxionalGateway MON_163_Y_meta 2 with status := .full }
+
+/-- Dimenxxional Gateway, blue. -/
+def MON_164_B : CardDef := { dimenxxionalGateway MON_164_B_meta 1 with status := .full }
+
+/-- Ebon Fold banishes a hand card and draws if it was Shadow. -/
+def MON_188 : CardDef := { WTR.draftCard MON_188_meta [
+  .activated .instant false { resources := 1 } [{ cost := .destroySelf }] none false {
+    body := .banishChosen .controller .hand false { supertypes := [.talent .shadow] }
+      (.prim (.draw .controller (.const 1))) .nop } ] with status := .full }
+
+/-- Consuming Aftermath can banish any hand card, awarding Dominate for a Shadow card. -/
+def consumingAftermath (base : CardDef) : CardDef :=
+  let shadow : CardFilter := { supertypes := [.talent .shadow] }
+  WTR.draftCard base [.static_ (some (.banishedForPlayMatches shadow 1)) .self_ (.grantKeyword .dominate)]
+    (some { body := .nop, extraCosts := [{ cost := .banishHandCard .any, optional := true }] })
+
+/-- Consuming Aftermath, red. -/
+def MON_195_R : CardDef := { consumingAftermath MON_195_R_meta with status := .full }
+
+/-- Consuming Aftermath, yellow. -/
+def MON_196_Y : CardDef := { consumingAftermath MON_196_Y_meta with status := .full }
+
+/-- Consuming Aftermath, blue. -/
+def MON_197_B : CardDef := { consumingAftermath MON_197_B_meta with status := .full }
+
+/-- Invert Existence can be played from banishment and checks which cards actually moved. -/
+def MON_158_B : CardDef := { WTR.draftCard MON_158_B_meta [.static_ none .self_ .playableFromBanished]
+  (some { body := .prim (.banishGraveyardActionsForArcane 2) }) with status := .full }
+
+/-- Blasmophet can spend a Shadow card to banish a card from the defending hero's soul. -/
+def MON_219 : CardDef := { WTR.draftCard MON_219_meta [
+  .activated .action true { actionPoints := 1 } [] none false { body := .prim .allyAttack },
+  .triggered .onAttack false none none {
+    body := .banishChosen .controller .hand true .any
+      (.prim (.banishChosenSoulCard .defendingHero true)) .nop { supertypes := [.talent .shadow] } } ]
+  with status := .full }
+
+/-- Doomsday requires six Blood Debt cards currently in the caster's banishment. -/
+def MON_189_B : CardDef :=
+  let base := WTR.draftCard MON_189_B_meta [] (some { body := .prim (.createToken .controller MON_219.id 1) })
+  { base with front := { base.front with playRequirement := some (.banishedBloodDebtAtLeast 6) }, status := .full }
+
+/-- Eclipse counts cards already played with Blood Debt and creates Ursur. -/
+def MON_190_B : CardDef :=
+  let base := WTR.draftCard MON_190_B_meta [.static_ none .self_ .playableFromBanished]
+    (some { body := .prim (.createToken .controller MON_220.id 1) })
+  { base with front := { base.front with playRequirement := some (.playedBloodDebtAtLeast 6) }, status := .full }
+
+/-- Guardian of the Shadowrealm returns to hand by activating from face-up banishment. -/
+def MON_192_R : CardDef := { WTR.draftCard MON_192_R_meta [
+  .activated .action false { resources := 2 } [] (some .sourceInBanished) false {
+    body := .prim (.moveCard .self_ .hand .top false) } ] with status := .full }
+
+/-- Soul Harvest counts the Blood Debt cards banished for its own play. -/
+def MON_198_B : CardDef :=
+  let debt := { CardFilter.any with keywords := [.bloodDebt] }
+  { WTR.draftCard MON_198_B_meta [
+      .static_ (some (.banishedForPlayMatches debt)) .self_ (.addPower (.banishedForPlayCount debt)),
+      .triggered .onHitHero false none none { body := .prim (.banishSoulAndLoseLife .defendingHero) } ]
+      (some { body := .nop, extraCosts := [{ cost := .banishFromGraveyard .any 6 }] }) with status := .full }
+
+/-- Soul Reaping rewards Blood Debt among its alternative payment and checks the defending hero's soul. -/
+def MON_199_R : CardDef :=
+  let debt := { CardFilter.any with keywords := [.bloodDebt] }
+  { WTR.draftCard MON_199_R_meta [
+      .static_ (some .attackingHeroWithSoul) .self_ (.grantKeyword .goAgain),
+      .triggered .onPlay false none (some (.banishedForPlayMatches .any)) {
+        body := .prim (.gainResource .controller (.banishedForPlayCount debt)) } ]
+      (some { body := .nop, banishHandInsteadOfResources := true }) with status := .full }
+
+/-- Spew Shadow grants permission to one chosen attack and power against a Light hero. -/
+def spewShadow (base : CardDef) (limit : Nat) : CardDef :=
+  let filter := { CardFilter.attackAction with maxCost := some limit }
+  WTR.draftCard base [] (some { body := .prim (.prepareBanishedAttackAgainstTalent filter .light 2) })
+
+/-- Spew Shadow, red. -/
+def MON_212_R : CardDef := { spewShadow MON_212_R_meta 2 with status := .full }
+
+/-- Spew Shadow, yellow. -/
+def MON_213_Y : CardDef := { spewShadow MON_213_Y_meta 1 with status := .full }
+
+/-- Spew Shadow, blue. -/
+def MON_214_B : CardDef := { spewShadow MON_214_B_meta 0 with status := .full }
+
+/-- Eclipse Existence watches hits on Light heroes and checks their relative life at resolution. -/
+def MON_218_B : CardDef := { WTR.draftCard MON_218_B_meta [] (some { body := .seqL [
+  .onAttackHitThisTurn { hitsHero := true, defenderTalent := some .light, controllerOnly := false, once := false }
+    (.banishChosen .defendingHero .soul true .any (.prim (.loseLife .defendingHero (.const 1))) .nop),
+  .ifThen (.moreLifeThanOpponentWithTalent .light)
+    (.banishChosen .controller .graveyard true .any .nop .nop { types := [.action] }) .nop ] }) with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+  MON_000, MON_001, MON_002, MON_003, MON_012_Y, MON_013_Y, MON_029, MON_030, MON_033_Y, MON_034_Y, MON_035_Y,
+  MON_088, MON_089, MON_124_Y,
+  MON_004_Y, MON_006_Y, MON_007_Y, MON_008_R, MON_009_Y, MON_010_B, MON_011_Y, MON_020_R, MON_021_Y, MON_022_B,
+  MON_057_R, MON_058_Y, MON_059_B, MON_060, MON_061, MON_062_Y, MON_063_Y, MON_064_Y, MON_065_Y, MON_066_R, MON_067_Y,
+  MON_068_B, MON_069_R, MON_070_Y, MON_071_B, MON_075_R, MON_076_Y, MON_077_B, MON_084_R, MON_085_Y, MON_086_B,
   MON_174_R, MON_175_Y, MON_176_B,
   MON_177_R, MON_178_Y, MON_179_B,
   MON_254_R, MON_255_Y, MON_256_B,
   MON_257_R, MON_258_Y, MON_259_B,
+  MON_248_R, MON_249_Y, MON_250_B, MON_260_R, MON_261_Y, MON_262_B, MON_266_R, MON_267_Y, MON_268_B,
+  MON_272_R, MON_273_Y, MON_274_B, MON_290_R, MON_291_Y, MON_292_B, MON_293_R, MON_294_Y, MON_295_B,
+  MON_303_R, MON_304_Y, MON_305_B,
+  MON_144_R, MON_145_Y, MON_146_B, MON_206_R, MON_207_Y, MON_208_B, MON_229, MON_230, MON_231_R, MON_238, MON_239,
+  MON_245_R, MON_246_R, MON_247_B, MON_251_R, MON_252_Y, MON_253_B, MON_281_R, MON_282_Y, MON_283_B,
+  MON_031, MON_105, MON_106, MON_107, MON_108, MON_109_R, MON_113_R, MON_114_Y, MON_115_B,
+  MON_119, MON_120, MON_121, MON_122, MON_123_Y, MON_125_R, MON_138_R, MON_139_Y, MON_140_B, MON_155,
+  MON_221, MON_222_B, MON_223_R, MON_224_Y, MON_225_B,
+  MON_087_Y, MON_090, MON_091_R, MON_153, MON_154, MON_156_B, MON_157_Y, MON_162_R, MON_163_Y, MON_164_B,
+  MON_183_R, MON_184_Y, MON_185_B, MON_186, MON_188,
+  MON_195_R, MON_196_Y, MON_197_B, MON_198_B, MON_199_R,
+  MON_158_B, MON_189_B, MON_190_B, MON_192_R, MON_212_R, MON_213_Y, MON_214_B, MON_218_B, MON_219,
   MON_159_R, MON_160_Y, MON_161_B, MON_168_R, MON_169_Y, MON_170_B,
   MON_095_R, MON_096_Y, MON_097_B,
   MON_032_Y,
@@ -873,7 +1739,8 @@ def overrides : List CardDef :=
    MON_263_R, MON_264_Y, MON_265_B, MON_269_R, MON_270_Y, MON_271_B,
    MON_275_R, MON_276_Y, MON_277_B, MON_278_R, MON_279_Y, MON_280_B,
    MON_098_R, MON_099_Y, MON_100_B, MON_101_R, MON_102_Y, MON_103_B,
-   MON_104, MON_226_R, MON_227_Y, MON_228_B, MON_302_Y, BOL_006, CHN_006, PSM_007, MON_092_R, MON_093_Y, MON_094_B]
+   MON_104, MON_226_R, MON_227_Y, MON_228_B, MON_302_Y, BOL_002, BOL_006, CHN_002, CHN_006, LEV_002,
+   PSM_002, PSM_007, MON_092_R, MON_093_Y, MON_094_B]
 
 /-- Logical cards introduced in the Monarch booster and its four launch-day Blitz decks. -/
 def monCards : List CardDef :=

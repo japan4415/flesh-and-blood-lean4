@@ -16,7 +16,7 @@ private def board (priority : PlayerId := payer) (ap : Nat := 1) : GameState :=
   let start : GameState :=
     { config := GameConfig.ccDuel, cards := ⟨[seeds, chant]⟩, active := some payer,
       turnOrder := [payer, opponent], phase := .actionPhase, pending := [.priority priority 0] }
-  (start.setLife payer 20).setPool payer { actionPoints := ap }
+  ((start.setLife payer 20).setLife opponent 20).setPool payer { actionPoints := ap }
 
 private def playedSide (mode : MeldMode) : Option Bool := do
   let (ready, id) ← placeInHand board payer seeds
@@ -24,7 +24,7 @@ private def playedSide (mode : MeldMode) : Option Bool := do
   let (onStack, _) ← (step 64 ready declaration).toOption
   let [layer] ← some (onStack.zone .stack) | none
   let face ← onStack.objectFace? layer
-  let final ← runActions onStack passBoth
+  let final ← runActions onStack (if mode == .both then passBoth ++ passBoth else passBoth)
   let [grave] ← some (final.zone (.player payer .graveyard)) | none
   let both ← final.objectFace? grave
   return (legalFrameActions ready).contains declaration &&
@@ -62,12 +62,16 @@ private def meldOrder : Option Bool := do
   let (ready, id) ← placeInHand start payer distinct
   let paid ← runActions ready [⟨.player payer, .playCard id false .both⟩]
   let passed ← runActions paid [⟨.player payer, .pass⟩]
-  let (_, events) ← (step 64 passed ⟨.player opponent, .pass⟩).toOption
-  let relevant := events.filterMap fun event =>
+  let (between, rightEvents) ← (step 64 passed ⟨.player opponent, .pass⟩).toOption
+  let nextPass ← runActions between [⟨.player payer, .pass⟩]
+  let (final, leftEvents) ← (step 64 nextPass ⟨.player opponent, .pass⟩).toOption
+  let lifeGains (events : List Event) := events.filterMap fun event =>
     match event with
     | .lifeGained _ amount => some amount
     | _ => none
-  return relevant == [1, 2]
+  return lifeGains rightEvents == [1] && lifeGains leftEvents == [2] &&
+    between.zone .stack == paid.zone .stack && final.zone .stack == [] &&
+    (between.poolOf payer).actionPoints == 0 && (final.poolOf payer).actionPoints == 1
 
 #guard meldOrder == some true
 

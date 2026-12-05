@@ -1,7 +1,9 @@
 module
 
 import Fab
+import FabTest.CruSimulationFixtures
 meta import Fab
+meta import FabTest.CruSimulationFixtures
 
 /-!
 # M6b Replacement, Arcane Prevention, Simultaneous Triggers, and Combat Keyword Tests
@@ -295,12 +297,11 @@ meta def spectraBoostBloodDebtTest : Bool :=
               { kind := .card ⟨14⟩ ⟨"BD-1"⟩, owner := p0, controller := p0, faceDown := true, timestamp := ⟨4⟩ } .top with
           | none => false
           | some (sD2, _) =>
-            let sEnd := { sD2 with pending := [.endPhaseStart p0] }
-            match microStep sEnd with
+            match FabTest.CruSimulationFixtures.resolveEndPhaseBloodDebt sD2 p0 with
             | some (sAfterEnd, es) =>
               let bdOk := bloodDebtCount sD2 p0 == 1 &&
                 sAfterEnd.lifeOf p0 == 19 &&
-                es == [.lifeLost p0 1]
+                es.contains (.lifeLost p0 1) && es.contains (.bloodDebtLifeLost p0)
               specOk && boostMechOk && boostGenOk && bdOk
             | none => false
 

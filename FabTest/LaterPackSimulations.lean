@@ -20,10 +20,10 @@ private def playAttack (initial : GameState) (id : CardId) : Option GameState :=
   let (ready, source) ← placeInHand initial payer card
   runActions ready (⟨.player payer, .playCard source⟩ :: passBoth)
 
-private def resolveTrigger (position : GameState) : Option GameState := do
+private def resolveTrigger (position : GameState) (priorityActions : List Action) : Option GameState := do
   let [trigger] ← some position.pendingTriggers | none
   runActions position
-    ([⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
+    ([⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩] ++ priorityActions)
 
 -- The number of blue cards actually pitched to pay for Battalion Barque controls its live bonus.
 private def barque (bothBlue : Bool) : Option Bool := do
@@ -45,9 +45,11 @@ private def barque (bothBlue : Bool) : Option Bool := do
 private def hellbound : Option Bool := do
   let attack ← playAttack board ⟨"IAR_011_R"⟩
   let damage ← runActions attack (passBoth ++ (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth)))
-  let banished ← resolveTrigger damage
+  let banished ← resolveTrigger damage passBoth
   let [card] ← some (banished.zone (.player payer .banished)) | none
-  let (after, _) ← microStep { banished with pending := [.endPhaseStart payer] }
+  let (ending, events) ← microStep { banished with pending := [.endPhaseStart payer] }
+  let (waiting, _) ← (advance 24 ending events).toOption
+  let after ← resolveTrigger waiting []
   return (banished.cardDefOf? card).any (fun defn => defn.id == ⟨"IAR_011_R"⟩) &&
     (banished.obj? card).any (fun obj => !obj.faceDown) && after.lifeOf payer == 29
 

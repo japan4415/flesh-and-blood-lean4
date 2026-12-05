@@ -172,12 +172,9 @@ private def opener (fromBanished : Bool) : Option Bool := do
     runActions gated (⟨.player payer, .activateAbility source 0 (some id)⟩ :: passBoth)
   let attack ← runActions ready (⟨.player payer, .playCard id⟩ :: passBoth)
   let link ← attack.combat.bind CombatChain.activeLink?
-  if fromBanished then
-    let [trigger] ← some attack.pendingTriggers | none
-    let resolved ← runActions attack
-      ([⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
-    return link.playedFromBanished && gateCount resolved == 1
-  else return !link.playedFromBanished && attack.pendingTriggers.isEmpty && gateCount attack == 0
+  let resolved ← resolveSingleTrigger attack
+  return link.playedFromBanished == fromBanished && gateCount attack == 0 &&
+    gateCount resolved == (if fromBanished then 1 else 0)
 
 #guard opener true == some true
 #guard opener false == some true

@@ -20,7 +20,7 @@ def Zone.allowsOwner (z : Zone) (owner : PlayerId) : Bool :=
   match z with
   | .player p k => k.isArena || p == owner
   | .combatChain => true
-  | .stack => true
+  | .stack | .eventDeck => true
 
 /-- Insert a new object into zone `z` at `pos`, minting `⟨s.nextId⟩` and `⟨s.nextTimestamp⟩`.
 Returns `none` if `z` is not valid or violates Non-Arena ownership. -/
@@ -30,10 +30,11 @@ def addObject (s : GameState) (z : Zone) (o : Object) (pos : Pos := .top) :
     let id : ObjId := ⟨s.nextId⟩
     let o' : Object := { o with timestamp := ⟨s.nextTimestamp⟩ }
     let s1 := s.setZone z (pos.insert id (s.zone z))
-    some ({ s1 with
-              objects := s.objects.insert id.n o',
-              nextId := s.nextId + 1,
-              nextTimestamp := s.nextTimestamp + 1 }, id)
+    let added := { s1 with
+      objects := s.objects.insert id.n o'
+      nextId := s.nextId + 1
+      nextTimestamp := s.nextTimestamp + 1 }
+    some (added.recordHoloAuraEntry z id, id)
   else
     none
 
@@ -45,7 +46,7 @@ theorem addObject_wf {s s' : GameState} {z : Zone} {o : Object} {pos : Pos} {id 
   · rename_i hcond
     obtain ⟨hz, _⟩ := hcond
     dsimp only at h
-    simp only [Option.some.injEq, Prod.mk.injEq] at h
+    simp only [GameState.recordHoloAuraEntry, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨hs', rfl⟩ := h
     have hcount : s'.playerCount = s.playerCount := by rw [← hs']; rfl
     have hnd_all := allZones_nodup s.playerCount
@@ -116,7 +117,7 @@ theorem addObject_ownerOk {s s' : GameState} {z : Zone} {o : Object} {pos : Pos}
   · rename_i hcond
     obtain ⟨hz, hallow⟩ := hcond
     dsimp only at h
-    simp only [Option.some.injEq, Prod.mk.injEq] at h
+    simp only [GameState.recordHoloAuraEntry, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨hs', rfl⟩ := h
     refine ⟨fun p k hk x hx ox hox => ?_⟩
     rw [← hs'] at hx hox
@@ -173,7 +174,7 @@ theorem addObject_physIds {s s' : GameState} {z : Zone} {o : Object} {pos : Pos}
   · rename_i hcond
     obtain ⟨hz, _⟩ := hcond
     dsimp only at h
-    simp only [Option.some.injEq, Prod.mk.injEq] at h
+    simp only [GameState.recordHoloAuraEntry, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨hs', rfl⟩ := h
     have hcount : s'.playerCount = s.playerCount := by rw [← hs']; rfl
     have hnd_all := allZones_nodup s.playerCount

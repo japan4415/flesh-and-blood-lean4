@@ -1,7 +1,9 @@
 module
 
 import FabTest.EleFusionFixtures
+import FabCards.ThroughEle
 meta import FabTest.EleFusionFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria Runeblade setup for one attack action card -/
 
@@ -20,16 +22,9 @@ private def finish (state : GameState) : Option GameState := do
 
 -- ELE085–ELE087 grant targeted arcane damage regardless of Fusion. A
 -- weapon does not consume the grant, which applies only to the next card.
-private def bramble (powerBonus : Int) (fused selfTarget shield : Bool) : Option Bool := do
+private def bramble (cardId : String) (powerBonus : Int) (fused selfTarget shield : Bool) : Option Bool := do
   let target := if selfTarget then payer else opponent
-  let arcane : Effect := .prim (.dealDamage .arcane (.seated target) (.const 1))
-  let apply := Effect.grant (.nextAttack .attackAction) (.grantTrigger .onAttack none arcane) .thisTurn
-  let power := Effect.grant (.nextCardPlayed .attackAction) (.addPower (.const powerBonus)) .thisTurn
-  let spell : CardDef :=
-    { id := ⟨"simulation-next-attack-action-arcane-setup"⟩
-      front := { name := "Test next attack action setup", types := [.action], keywords := [.goAgain],
-                 defense := some 2, cost := some { actionPoints := 1 },
-                 playEffect := some { body := .seqL [apply, .ifThen .additionalCostPaid power .nop] } } }
+  let spell ← FabCards.throughEleDB.find? ⟨cardId⟩
   let weapon : CardDef :=
     { id := ⟨"simulation-then-weapon"⟩
       front := { name := "Test earlier weapon", types := [.weapon], subtypes := [.oneHanded], power := some 1,
@@ -46,7 +41,7 @@ private def bramble (powerBonus : Int) (fused selfTarget shield : Bool) : Option
   let (supplying, proof) ← placeInHand holding payer forged
   let (withFirst, first) ← placeInHand supplying payer attack
   let (ready, later) ← placeInHand withFirst payer attack
-  let (paid, _) ← playWithFusion ready payer spellId [.talent .earth] true (if fused then [proof] else [])
+  let (paid, _) ← playSingleFusion ready payer spellId proof fused
   let prepared ← runActions paid passBoth
   let usingWeapon ← runActions prepared (⟨.player payer, .attackWeapon sword⟩ :: (passBoth ++ passBoth))
   let bladeLink ← usingWeapon.combat.bind CombatChain.activeLink?
@@ -58,7 +53,7 @@ private def bramble (powerBonus : Int) (fused selfTarget shield : Bool) : Option
   let live ← link.attack
   let [trigger] ← some attacking.pendingTriggers | none
   let resolved ← runActions attacking ([⟨.player payer, .pickTriggerStart payer⟩,
-    ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
+    ⟨.player payer, .pickTrigger trigger.id (some target)⟩] ++ passBoth)
   let defending ← runActions resolved passBoth
   let firstResult ← finish defending
   let nextAttack ← runActions firstResult (⟨.player payer, .playCard later⟩ :: (passBoth ++ passBoth))
@@ -73,9 +68,9 @@ private def bramble (powerBonus : Int) (fused selfTarget shield : Bool) : Option
     nextAttack.pendingTriggers.isEmpty && finished.lifeOf payer == 30 - (if selfTarget then amount else 0) &&
     finished.lifeOf opponent == 25 - (if selfTarget then 0 else amount) - (if fused then powerBonus else 0)
 
-#guard [3, 2, 1].all fun bonus => [true, false].all fun fused =>
+#guard [("ELE_085_R", 3), ("ELE_086_Y", 2), ("ELE_087_B", 1)].all fun (id, bonus) => [true, false].all fun fused =>
   [true, false].all fun target => [true, false].all fun shield =>
-    bramble bonus fused target shield == some true
+    bramble id bonus fused target shield == some true
 
 -- ELE079–ELE081 present two independent optional graveyard moves at
 -- attack time. Each button resolves through its own trigger layer.

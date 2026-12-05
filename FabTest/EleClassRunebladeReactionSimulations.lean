@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.ThroughEle
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria Runeblade reaction and timing rules -/
 
@@ -60,12 +62,8 @@ private def hides (prior : Bool) : Option Bool := do
 
 -- ELE227–ELE229 deal arcane damage during the reaction. Any actual
 -- arcane damage by the defender this turn qualifies for the defense bonus.
-private def sigil (defense : Nat) (prior prevented : Bool) : Option Bool := do
-  let card : CardDef :=
-    { id := ⟨"simulation-runeblade-arcane-defense-reaction"⟩
-      front := { name := "Test defense reaction with arcane damage", types := [.defenseReaction],
-                 cost := some {}, defense := some defense,
-                 playEffect := some { body := .prim (.dealDamage .arcane (.seated opponent) (.const 1)) } } }
+private def sigil (cardId : String) (defense : Nat) (prior prevented : Bool) : Option Bool := do
+  let card ← FabCards.throughEleDB.find? ⟨cardId⟩
   let threat := attack "Test attacking hero receiving a reaction" 6
   let (held, source) ← placeInHand (board [card, threat] opponent) opponent threat
   let (ready, reaction) ← placeInHand held payer card
@@ -79,23 +77,16 @@ private def sigil (defense : Nat) (prior prevented : Bool) : Option Bool := do
   let paid ← runActions window [⟨.player payer, .playCard reaction⟩]
   let resolved ← runActions paid passBoth
   let link ← resolved.combat.bind CombatChain.activeLink?
-  let [live] ← some link.defending | none
   let qualifies := resolved.arcaneDamageThisTurn.any (fun hit => hit.controller == payer && hit.amount > 0)
-  let time := resolved.nextTimestamp
-  let effect : ContinuousEffect :=
-    { id := time, source := live, controller := payer, target := .obj live,
-      op := .addDefense 1, duration := .thisChainLink, timestamp := ⟨time⟩ }
-  let raised := if qualifies then
-    { resolved with activeEffects := resolved.activeEffects ++ [effect], nextTimestamp := time + 1 } else resolved
-  let ended ← runActions raised rival
+  let ended ← runActions resolved rival
   let bonus := if prior || !prevented then 1 else 0
   return (paid.poolOf payer).resources == 0 && qualifies == (prior || !prevented) &&
-    linkTotalDefense resolved link == defense && linkTotalDefense raised link == defense + bonus &&
+    linkTotalDefense resolved link == defense + bonus &&
     resolved.lifeOf opponent == 30 - (if prior then 1 else 0) - (if prevented then 0 else 1) &&
     ended.lifeOf payer == 24 + Int.ofNat (defense + bonus)
 
-#guard [3, 2, 1].all fun defense => [true, false].all fun prior => [true, false].all fun prevented =>
-  sigil defense prior prevented == some true
+#guard [("ELE_227_R", 3), ("ELE_228_Y", 2), ("ELE_229_B", 1)].all fun (id, defense) =>
+  [true, false].all fun prior => [true, false].all fun prevented => sigil id defense prior prevented == some true
 
 private inductive Earlier where
   | none | attack | defend
@@ -105,14 +96,7 @@ private inductive Earlier where
 -- action. Paying adds a counter before the timing permission resolves.
 private def creepers (previous : Earlier) (enough : Bool) : Option Bool := do
   let bind := CounterKind.named "bind"
-  let filter : CardFilter := { types := [.action], excludeSubtypes := [.attack] }
-  let timing := Effect.grant (.player .controller) (.nextCardAsInstant filter) .thisTurn
-  let shoes : CardDef :=
-    { id := ⟨"simulation-runeblade-timing-bind-equipment"⟩
-      front := { name := "Test Runeblade timing equipment", types := [.equipment], subtypes := [.legs],
-                 keywords := [.bladeBreak], defense := some 1,
-                 abilities := [.activated .instant true { resources := 1 } [] none false { body := timing },
-                   .triggered .onStartOfEndPhase false none none { body := .nop }] } }
+  let shoes ← FabCards.throughEleDB.find? ⟨"ELE_224"⟩
   let spell : CardDef :=
     { id := ⟨"simulation-runeblade-timing-grants-action-point"⟩
       front := { name := "Test non-attack action played with timing permission", types := [.action],
@@ -131,7 +115,7 @@ private def creepers (previous : Earlier) (enough : Bool) : Option Bool := do
       let paid ← runActions ready [⟨.player payer, .playCard former⟩]
       let entry ← runActions paid (passBoth ++ passBoth)
       let closed ← runActions entry (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth ++ passBoth ++ passBoth))
-      some (closed, paid.attackActionCardsPlayedThisTurn.contains payer)
+      some (closed, closed.attackCardAttackersThisTurn.contains payer)
     | .defend => do
       let rival := passBoth.reverse
       let entry ← runActions ready (⟨.player opponent, .playCard former⟩ :: (rival ++ rival))
@@ -142,23 +126,19 @@ private def creepers (previous : Earlier) (enough : Bool) : Option Bool := do
         | _ => false
       let current ← runActions guarded (⟨.player payer, .defendDone⟩ :: rival ++ [⟨.player opponent, .pass⟩])
       some (current, actual)
-  if !qualifies then return previous == .none && (state.obj? id).any (fun o => o.counterCount bind == 1) else
-    let activated : Action := ⟨.player payer, .activateAbility id 0 none⟩
+  let activated : Action := ⟨.player payer, .activateAbility id 0 none⟩
+  if !qualifies then return previous == .none && !(legalActions state).contains activated &&
+    (state.obj? id).any (fun o => o.counterCount bind == 1) else
     let paid ← runActions state [activated]
-    let counters := updateSingleObject paid id (fun obj => obj.addCounterVal bind 1)
-    let allowed ← runActions counters passBoth
+    let allowed ← runActions paid passBoth
     let cast : Action := ⟨.player payer, .playCard action true⟩
     let reopened := { allowed with pending := [.priority payer 0] }
     let charged ← runActions reopened [cast]
     let result ← runActions charged passBoth
     let ensured := arcane (arcane result id opponent 1) id opponent (if enough then 1 else 0)
     let phase := beginEndPhase { ensured with active := some payer } payer []
-    let check := ensured.arcaneDamageThisTurn.foldl (fun total hit =>
-      if hit.controller == payer then total + hit.amount else total) 0
-    let count := ((ensured.obj? id).map (·.counterCount bind)).getD 0
-    let trigger := phase.pendingTriggers.map fun t =>
-      { t with effect := if check < count then .prim (.destroy .self_) else .nop }
-    let pending := { phase with pendingTriggers := trigger, pending := [.flushTriggers, .resolveStack] }
+    let count := ((paid.obj? id).map (·.counterCount bind)).getD 0
+    let pending := { phase with pending := [.flushTriggers, .resolveStack] }
     let (choosing, _) ← (advance 64 pending []).toOption
     let [layer] ← some choosing.pendingTriggers | none
     let ended ← runActions choosing [⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger layer.id⟩]
@@ -174,11 +154,7 @@ private def creepers (previous : Earlier) (enough : Bool) : Option Bool := do
 private def sting (self : Bool) : Option Bool := do
   let target := if self then payer else opponent
   let area := Zone.player payer .permanent
-  let spell : CardDef :=
-    { id := ⟨"simulation-runeblade-aura-granting-on-attack"⟩
-      front := { name := "Test Runeblade aura granting a temporary attack trigger", types := [.action],
-                 subtypes := [.aura], keywords := [.goAgain], cost := some { actionPoints := 1 }, defense := some 2,
-                 abilities := [.triggered .onStartOfEndPhase false none none { body := .prim (.destroy .self_) }] } }
+  let spell ← FabCards.throughEleDB.find? ⟨"ELE_226_B"⟩
   let hit := attack "Test qualifying attack action on aura turn" 2
   let weapon : CardDef :=
     { id := ⟨"simulation-runeblade-aura-excluded-weapon"⟩
@@ -194,18 +170,14 @@ private def sting (self : Bool) : Option Bool := do
   let attackOne (state : GameState) (action : Action) : Option (GameState × Nat) := do
     let paid ← runActions state [action]
     let layer ← (paid.zone .stack).head?
-    let info ← paid.layerMeta.get? layer.n
-    let reward : Ability := .triggered .onAttack false none none
-      { body := .prim (.dealDamage .arcane (.seated target) (.const 1)) }
     let eligible := state.locate aura == some area &&
       (paid.objectFace? layer).any (cardFaceMatches .attackAction)
-    let amended := if eligible then
-      { paid with layerMeta := paid.layerMeta.insert layer.n { info with attackAbilities := [reward] } } else paid
-    let attacking ← runActions amended passBoth
+    let attacking ← runActions paid passBoth
     let fired := attacking.pendingTriggers.length
     let resolved ← if eligible then do
       let [trigger] ← some attacking.pendingTriggers | none
-      runActions attacking ([⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
+      runActions attacking ([⟨.player payer, .pickTriggerStart payer⟩,
+        ⟨.player payer, .pickTrigger trigger.id (some target)⟩] ++ passBoth)
       else some attacking
     let defense ← runActions resolved passBoth
     let closed ← runActions defense (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth ++ passBoth ++ passBoth))
@@ -224,5 +196,28 @@ private def sting (self : Bool) : Option Bool := do
     later.lifeOf opponent == (if self then 24 else 23) && later.lifeOf payer == (if self then 29 else 30)
 
 #guard [true, false].all fun self => sting self == some true
+
+-- Singeing Steelblade triggers before defense and can target either hero.
+private def singeing (cardId : String) (power : Nat) (self : Bool) : Option Bool := do
+  let card ← FabCards.throughEleDB.find? ⟨cardId⟩
+  let (ready, source) ← placeInHand (board [card]) payer card
+  let paid ← runActions ready [⟨.player payer, .playCard source⟩]
+  let announced ← runActions paid passBoth
+  let [trigger] ← some announced.pendingTriggers | none
+  let picking ← runActions announced [⟨.player payer, .pickTriggerStart payer⟩]
+  let target := if self then payer else opponent
+  let choosing (player : PlayerId) : Action := ⟨.player payer, .pickTrigger trigger.id (some player)⟩
+  let stacked ← runActions picking [choosing target]
+  let after ← runActions stacked passBoth
+  let defense ← runActions after passBoth
+  let ended ← runActions defense (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth))
+  let link ← ended.combat.bind CombatChain.activeLink?
+  return [payer, opponent].all (fun player => (legalActions picking).contains (choosing player)) &&
+    (paid.poolOf payer).resources == 3 && after.lifeOf payer == (if self then 29 else 30) &&
+    after.lifeOf opponent == (if self then 30 else 29) && link.damageDealt == power &&
+    ended.lifeOf opponent == after.lifeOf opponent - Int.ofNat power
+
+#guard [("ELE_230_R", 4), ("ELE_231_Y", 3), ("ELE_232_B", 2)].all fun (id, power) =>
+  [true, false].all fun self => singeing id power self == some true
 
 end FabTest.EleClassRunebladeReactionSimulations

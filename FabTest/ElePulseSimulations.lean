@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.ThroughEle
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria dual-talent Pulse cards -/
 
@@ -30,14 +32,7 @@ private def volthaven (talent : Talent) (weapon firstTurn : Bool) : Option Bool 
       front := { name := "Test matching talent weapon", types := [.weapon], subtypes := [.oneHanded],
                  supertypes := [.talent talent], power := some 2,
                  abilities := [.activated .action true {} [] none false { body := .prim .weaponAttack }] } }
-  let valid (face : CardFace) :=
-    [Talent.lightning, .ice, .elemental].any fun tag => face.supertypes.contains (.talent tag)
-  let filter : CardFilter := { nameIn := ([eligible, skipped, blade].filter (valid ∘ CardDef.front)).map (·.front.name) }
-  let pulse : CardDef :=
-    { id := ⟨"simulation-pulse-of-several-attack-types"⟩
-      front := { name := "Test next-attack Pulse", types := [.instant], keywords := [.legendary],
-                 supertypes := [.talent .lightning, .talent .ice],
-                 playEffect := some { body := .grant (.nextAttack filter) (.addPower (.const 4)) .thisTurn } } }
+  let pulse ← FabCards.throughEleDB.find? ⟨"ELE_112_R"⟩
   let (armed, sword) ← placeCard (board [pulse, eligible, skipped, blade]) payer .weapon blade
   let (holding, source) ← placeInHand armed payer pulse
   let (withSkip, first) ← placeInHand holding payer skipped
@@ -64,12 +59,8 @@ private def volthaven (talent : Talent) (weapon firstTurn : Bool) : Option Bool 
 
 -- ELE113 chooses up to two eligible action cards before payment,
 -- then orders surviving targets on top and banishes the source action.
-private def candlehold (count : Nat) (swap removed : Bool) : Option Bool := do
-  let pulse : CardDef :=
-    { id := ⟨"simulation-pulse-of-two-graveyard-targets"⟩
-      front := { name := "Test two-card graveyard Pulse", types := [.action], defense := some 3,
-                 keywords := [.legendary, .goAgain], supertypes := [.talent .earth, .talent .lightning],
-                 cost := some { actionPoints := 1 }, playEffect := some { body := .prim (.banish .self_ false) } } }
+private def candlehold (count removed : Nat) (swap : Bool) : Option Bool := do
+  let pulse ← FabCards.throughEleDB.find? ⟨"ELE_113_Y"⟩
   let card (name : String) (kind : CardType) (talent : Talent) : CardDef :=
     { id := ⟨name⟩, front := { name, types := [kind], supertypes := [.talent talent] } }
   let earth := card "Test Earth action choice" .action .earth
@@ -83,69 +74,61 @@ private def candlehold (count : Nat) (swap removed : Bool) : Option Bool := do
   let (withOther, c) ← placeCard withLightning payer .graveyard elemental
   let (withWrong, badTalent) ← placeCard withOther payer .graveyard ice
   let (withInstant, badType) ← placeCard withWrong payer .graveyard instant
-  let (ready, top) ← placeCard withInstant payer .deck instant
-  let (announced, events) ← applyFrame ready ⟨.player payer, .playCard source⟩
-  let layer ← (announced.zone .stack).head?
+  let (withHidden, hiddenTarget) ← placeCard withInstant payer .graveyard earth
+  let hidden := updateSingleObject withHidden hiddenTarget (fun object => { object with faceDown := true })
+  let (ready, top) ← placeCard hidden payer .deck instant
   let zone := Zone.player payer .graveyard
-  let eligible (state : GameState) (id : ObjId) :=
-    state.locate id == some zone && (state.objectFace? id).any fun face =>
-      face.hasType .action && [Talent.earth, .lightning, .elemental].any (fun talent => face.supertypes.contains (.talent talent))
-  let choice : DeckSearchChoice :=
-    { destination := zone, reveal := false, mayFail := true, shuffleAfter := false, searchesDeck := false }
-  let staged := { announced with pending := [.chooseShuffleCards payer 2 ((ready.zone zone).filter (eligible ready)) [] false (some choice)] }
+  let staged ← runActions ready [⟨.player payer, .playCard source⟩]
+  let layer ← (staged.zone .stack).head?
   let pick (id : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard id⟩
   let want := [a, b].take count
   let selecting ← runActions staged (want.map (fun id => pick (some id)))
   let .chooseShuffleCards _ _ _ picked _ _ :: _ := selecting.pending | none
-  let confirmed ← runActions selecting [pick none]
-  let (paid, _) ← (advance 64 { confirmed with pending := announced.pending } events).toOption
-  let disrupted ← if removed && picked.length == 2 then
-    (moveObj paid a (.player payer .banished) .top false).map Prod.fst else some paid
-  let waiting ← runActions disrupted [⟨.player payer, .pass⟩]
-  let (resolving, _) ← applyFrame waiting ⟨.player opponent, .pass⟩
-  let stillThere := picked.reverse.filter (eligible resolving)
-  let place (id : ObjId) := Effect.prim (.moveCard (.declared id) .deck .top true)
-  let chosenBody := match stillThere with
-    | [first, second] => Effect.chooseOne (.ofList [.seqL [place second, place first], .seqL [place first, place second]])
-    | [only] => place only
-    | _ => .nop
-  let work := Frame.run payer layer false [] [chosenBody]
-  let (ordering, _) ← (advance 64 { resolving with pending := work :: resolving.pending } []).toOption
-  let finished ← if stillThere.length == 2 then
-    runActions ordering [⟨.player payer, .pickMode (if swap then 1 else 0)⟩] else some ordering
+  let (paid, declarations) ← (step 64 selecting (pick none)).toOption
+  let disrupted ← (want.take removed).foldlM (fun state id =>
+    (moveRuleObj state id (.player payer .banished)).map Prod.fst) paid
+  let ordering ← runActions disrupted passBoth
+  let stillThere := want.drop removed
   let order := if swap then stillThere.reverse else stillThere
+  let finished ← if order.length == 2 then
+    runActions ordering ((order.map (fun id => pick (some id))) ++ [pick none]) else some ordering
+  let targets := declarations.filterMap fun
+    | .targetedGraveyardCard source target => if source == layer then some target else none
+    | _ => none
   let expected := order.filterMap ready.cardDefOf? |>.map (·.id)
   let positions := (finished.zone (.player payer .deck)).filterMap finished.cardDefOf? |>.map (·.id)
   return [a, b, c].all (fun id => (legalActions staged).contains (pick (some id))) &&
-    [badTalent, badType].all (fun id => !(legalActions staged).contains (pick (some id))) &&
+    [badTalent, badType, hiddenTarget].all (fun id => !(legalActions staged).contains (pick (some id))) &&
+    targets == want &&
+    (staged.poolOf payer).actionPoints == 3 && (paid.zone zone) == (ready.zone zone) &&
     (picked.reverse == want) && (paid.poolOf payer).actionPoints == 2 &&
     (finished.poolOf payer).actionPoints == 3 && (finished.zone (.player payer .deck)).getLast? == some top &&
     positions == expected ++ [instant.id] &&
     (finished.zone (.player payer .banished)).any (fun id => (finished.cardDefOf? id).any (·.id == pulse.id))
 
-#guard [0, 1, 2].all fun count => [true, false].all fun swap => [true, false].all fun removed =>
-  candlehold count swap removed == some true
+#guard [0, 1, 2].all fun count => [0, 1, 2].all fun removed => [true, false].all fun swap =>
+  candlehold count removed swap == some true
 
--- ELE114 must pay its reaction cost. The bonus applies to matching
--- action cards already defending and excludes the reaction itself.
+-- ELE114 applies once to each matching action card while it defends.
 private def isenloft (talent : Talent) : Option Bool := do
-  let pulse : CardDef :=
-    { id := ⟨"simulation-pulse-of-defending-talent-cards"⟩
-      front := { name := "Test paid defense reaction Pulse", types := [.defenseReaction], defense := some 6,
-                 keywords := [.legendary], supertypes := [.talent .earth, .talent .ice],
-                 cost := some { resources := 2 } } }
+  let pulse ← FabCards.throughEleDB.find? ⟨"ELE_114_B"⟩
   let opposing := attack "Test attack against a reaction" .lightning
   let arrow := { opposing with front := { opposing.front with power := some 15 } }
-  let qualifying := attack "Test defending card with candidate talent" talent
+  let candidate := attack "Test defending card with candidate talent" talent
+  let qualifying := if talent == .earth then
+      { candidate with front := { candidate.front with supertypes := [.talent .earth, .talent .ice] } }
+    else candidate
   let excluded := attack "Test defending card with excluded talent" .lightning
   let initial := ((board [pulse, arrow, qualifying, excluded]).setPool payer { resources := 2 }).setPool
-    opponent { actionPoints := 1 }
+    opponent { actionPoints := 2 }
   let rival := passBoth.reverse
   let active := { initial with active := some opponent, pending := [.priority opponent 0] }
   let (holding, source) ← placeInHand active opponent arrow
-  let (withPulse, id) ← placeInHand holding payer pulse
+  let (withFollowUp, followUp) ← placeInHand holding opponent arrow
+  let (withPulse, id) ← placeInHand withFollowUp payer pulse
   let (withMatching, first) ← placeInHand withPulse payer qualifying
-  let (ready, second) ← placeInHand withMatching payer excluded
+  let (withExcluded, second) ← placeInHand withMatching payer excluded
+  let (ready, held) ← placeInHand withExcluded payer qualifying
   let defending ← runActions ready (⟨.player opponent, .playCard source⟩ :: (rival ++ rival))
   let play : Action := ⟨.player payer, .playCard id⟩
   let valid := [Talent.earth, .ice, .elemental].contains talent
@@ -154,21 +137,18 @@ private def isenloft (talent : Talent) : Option Bool := do
   let paid ← runActions reaction [play]
   let resolved ← runActions paid passBoth
   let link ← resolved.combat.bind CombatChain.activeLink?
-  let matching := link.defending.filter fun id =>
-    (resolved.objectFace? id).any fun face =>
-      face.hasType .action && [Talent.earth, .ice, .elemental].any (fun t => face.supertypes.contains (.talent t))
-  let effects := matching.zipIdx.map fun (id, index) =>
-    let time := resolved.nextTimestamp + index
-    { id := time, source := id, controller := payer, target := EffectTarget.obj id,
-      op := EffectOp.addDefense 1, duration := Duration.thisTurn, timestamp := ⟨time⟩ : ContinuousEffect }
-  let strengthened := { resolved with activeEffects := effects, nextTimestamp := resolved.nextTimestamp + effects.length }
-  let damage ← runActions strengthened rival
+  let damage ← runActions resolved rival
+  let closed ← runActions damage (rival ++ rival)
+  let nextDefense ← runActions closed (⟨.player opponent, .playCard followUp⟩ :: (rival ++ rival))
+  let later ← runActions nextDefense [⟨.player payer, .defendCard held⟩]
+  let laterLink ← later.combat.bind CombatChain.activeLink?
   return !(legalActions defending).contains play &&
     !(legalActions defending).contains ⟨.player payer, .defendCard id⟩ &&
     (legalActions reaction).contains play && (paid.poolOf payer).resources == 0 &&
-    linkTotalDefense resolved link == 10 && effects.length == (if valid then 1 else 0) &&
-    linkTotalDefense strengthened link == (if valid then 11 else 10) &&
-    linkTotalDefense strengthened.finishTurnEffects link == 10 &&
+    linkTotalDefense resolved link == (if valid then 11 else 10) &&
+    (resolved.characteristics held).any (·.defense == some 2) &&
+    linkTotalDefense resolved.finishTurnEffects link == 10 &&
+    linkTotalDefense later laterLink == (if valid then 3 else 2) &&
     damage.lifeOf payer == (if valid then 26 else 25)
 
 #guard [.earth, .ice, .elemental, .lightning].all fun talent => isenloft talent == some true

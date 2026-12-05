@@ -1,7 +1,11 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.ARC
+import FabCards.ELE
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.ARC
+meta import FabCards.ELE
 
 /-! # Tales of Aria Ranger arsenal capacity and reload choices -/
 
@@ -80,7 +84,11 @@ private def hood (count : Nat) : Option Bool := do
                    { body := .nop }] } }
   let stored := attack "Test existing arsenal card" 2 true
   let fromHand := attack "Test card selected after clearing arsenal" 2 false
-  let (equipped, source) ← placeCard (board [card, stored, fromHand]) payer .head card
+  let horizon := FabCards.ELE.ELE_213
+  let (equipped, source) ← placeCard (board [card, stored, fromHand, horizon]) payer .head card
+  let equipped ← if count > 1 then
+      (placeCard equipped payer .permanent horizon).map Prod.fst
+    else some equipped
   let (held, selected) ← placeInHand equipped payer fromHand
   let ready ← (List.replicate count stored).foldlM (fun state item => (placeCard state payer .arsenal item).map Prod.fst) held
   let activate : Action := ⟨.player payer, .activateAbility source 0 none⟩
@@ -103,36 +111,29 @@ private def hood (count : Nat) : Option Bool := do
 
 #guard [0, 1, 2].all fun count => hood count == some true
 
--- ELE213 opens one more slot while a visible card remains. Its
--- destruction queues a separate layer that destroys the live arsenal.
-private def horizon (faceUp : Bool) : Option Bool := do
-  let equipment : CardDef :=
-    { id := ⟨"simulation-face-up-arsenal-capacity-equipment"⟩
-      front := { name := "Test Ranger head equipment increasing space", types := [.equipment], subtypes := [.head],
-                 defense := some 2, keywords := [.bladeBreak] } }
-  let attack := attack "Test attack breaking Ranger equipment" 4 false
-  let payload : CardDef :=
-    { id := ⟨"simulation-ranger-extra-slot-payload"⟩
-      front := { name := "Test mostly face-down arsenal payload", types := [.action] } }
+-- ELE213 grants one additional space while a card is face up, including
+-- while the equipment is defending. Blade Break clears a zone before its
+-- printed on-destroy trigger resolves and destroys the remaining card.
+private def horizonBreak (faceUp : Bool) : Option Bool := do
+  let equipment := FabCards.ELE.ELE_213
+  let threatCard := attack "Test attack breaking Ranger equipment" 4 false
+  let payload := attack "Test first arsenal card" 2 true
+  let extra := attack "Test second arsenal card" 3 true
+  let reserve := attack "Test unplaced hand card" 2 false
   let arsenal := Zone.player payer .arsenal
-  let (equipped, id) ← placeCard (board [equipment, attack, payload] opponent) payer .head equipment
+  let hand := Zone.player payer .hand
+  let (equipped, id) ← placeCard (board [equipment, threatCard, payload, extra, reserve] opponent) payer .head equipment
   let (first, original) ← placeCard equipped payer .arsenal payload
   let staged := updateSingleObject first original (fun obj => { obj with faceDown := !faceUp })
-  let (withSecond, another) ← placeInHand staged payer payload
-  let (withReserve, spare) ← placeInHand withSecond payer payload
-  let (ready, threat) ← placeInHand withReserve opponent attack
-  let canLoad (state : GameState) :=
-    let extra := state.locate id == some (.player payer .head) &&
-      (state.zone arsenal).any (fun obj => (state.obj? obj).any (fun card => !card.faceDown))
-    (state.zone arsenal).length < (if extra then 2 else 1)
-  let expanded ← if canLoad ready then do
-    let option : DeckSearchChoice :=
-      { destination := arsenal, reveal := false, mayFail := false, shuffleAfter := false, searchesDeck := false }
-    let stage := { ready with pending := .chooseShuffleCards payer 1 [another] [] false (some option) :: ready.pending }
-    let added ← runActions stage [⟨.player payer, .pickShuffleCard (some another)⟩, ⟨.player payer, .pickShuffleCard none⟩]
-    let current ← (added.zone arsenal).head?
-    some (updateSingleObject added current (fun obj => { obj with faceDown := true }))
-    else some ready
+  let (withSecond, another) ← placeInHand staged payer extra
+  let (withReserve, spare) ← placeInHand withSecond payer reserve
+  let (ready, threat) ← placeInHand withReserve opponent threatCard
+  let endPlacement (state : GameState) :=
+    (advance 64 { state with pending := .endPhaseArsenal payer :: state.pending } []).toOption.map Prod.fst
+  let placing ← endPlacement ready
+  let put : Action := ⟨.player payer, .arsenalPut another⟩
+  let expanded ← if faceUp then runActions placing [put] else some placing
+  let noMore ← endPlacement expanded
   let (_, _, reloadFrames) := execPrim ready payer id [] (.reload .controller)
   let rival := passBoth.reverse
   let incoming ← runActions expanded (⟨.player opponent, .playCard threat⟩ :: (rival ++ rival))
@@ -140,22 +141,97 @@ private def horizon (faceUp : Bool) : Option Bool := do
   let damage ← runActions defended (⟨.player payer, .defendDone⟩ :: (rival ++ rival ++ rival))
   let beforeClose ← runActions damage [⟨.player opponent, .pass⟩]
   let (broken, es) ← (step 64 beforeClose ⟨.player payer, .pass⟩).toOption
-  let event := es.any fun
+  let moved := es.any fun
     | .moved old _ .combatChain (.player owner .graveyard) => old == id && owner == payer
     | _ => false
-  let outcome : PendingTrigger :=
-    { id := 0, source := id, controller := payer, sourceLki := captureLki defended id payer
-      effect := .prim (.destroyArsenal .controller) }
-  let queued := if event then queueCardTriggers broken [(outcome, false)] else broken
-  let (prompt, _) ← (advance 64 { queued with pending := .flushTriggers :: queued.pending } []).toOption
-  let [triggered] ← some prompt.pendingTriggers | none
-  let cleaned ← runActions prompt ([⟨.player opponent, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger triggered.id⟩] ++ rival)
-  return canLoad ready == faceUp && !canLoad expanded && reloadFrames.isEmpty &&
+  let cleared ← if faceUp then do
+    let .chooseShuffleCards chooser 1 candidates [] false (some search) :: _ := broken.pending | none
+    if chooser != payer || candidates != broken.zone arsenal || !search.clearArsenalOverflow ||
+        (legalActions broken).contains ⟨.player payer, .pickShuffleCard none⟩ then none else
+    runActions broken [⟨.player payer, .pickShuffleCard (some original)⟩, ⟨.player payer, .pickShuffleCard none⟩]
+    else some broken
+  let [triggered] ← some cleared.pendingTriggers | none
+  let (cleaned, outcome) ← do
+    let stacked ← runActions cleared [⟨.player opponent, .pickTriggerStart payer⟩,
+      ⟨.player payer, .pickTrigger triggered.id⟩, ⟨.player opponent, .pass⟩]
+    (step 64 stacked ⟨.player payer, .pass⟩).toOption
+  return ready.hasArsenalSpace payer == faceUp && (legalActions placing).contains put == faceUp &&
+    defended.arsenalCapacity payer == (if faceUp then 2 else 1) &&
+    !expanded.hasArsenalSpace payer && noMore.pending == expanded.pending && reloadFrames.isEmpty &&
     (expanded.zone arsenal).length == (if faceUp then 2 else 1) &&
-    event && (broken.locate id).isNone && broken.zone arsenal == expanded.zone arsenal &&
-    (cleaned.zone arsenal).isEmpty && cleaned.locate spare == some (.player payer .hand) &&
+    moved && (broken.locate id).isNone && broken.zone arsenal == expanded.zone arsenal &&
+    (cleared.zone arsenal).length == 1 &&
+    outcome.countP (fun | .destroyed _ => true | _ => false) == 1 &&
+    (cleaned.zone arsenal).isEmpty && cleaned.locate spare == some hand &&
     (cleaned.zone (.player payer .graveyard)).length == (if faceUp then 3 else 2)
 
-#guard [true, false].all fun faceUp => horizon faceUp == some true
+#guard [true, false].all fun faceUp => horizonBreak faceUp == some true
+
+-- A face-up arrow can be loaded into the extra space by a real bow.
+-- If the equipment moves without being destroyed, the arsenal owner
+-- chooses which card to clear and the other one stays.
+private def horizonLeaves (clearFirst : Bool) : Option Bool := do
+  let equipment := FabCards.ELE.ELE_213
+  let bow := FabCards.ELE.ELE_033
+  let firstCard := attack "Test arrow already in arsenal" 3 true
+  let secondCard := attack "Test arrow loaded by Shiver" 2 true
+  let arsenal := Zone.player payer .arsenal
+  let (equipped, head) ← placeCard (board [equipment, bow, firstCard, secondCard]) payer .head equipment
+  let (armed, source) ← placeCard equipped payer .weapon bow
+  let (first, original) ← placeCard armed payer .arsenal firstCard
+  let (ready, arrow) ← placeInHand first payer secondCard
+  let (loaded, _) ← do
+    let offered ← runActions ready (⟨.player payer, .activateAbility source 0 none⟩ :: passBoth)
+    let chosen ← runActions offered [⟨.player payer, .pickShuffleCard (some arrow)⟩,
+      ⟨.player payer, .pickShuffleCard none⟩]
+    (step 64 chosen ⟨.player payer, .pickMode 0⟩).toOption
+  let [second, previous] ← some (loaded.zone arsenal) | none
+  let leave := Effect.prim (.moveCard (.declared head) .banished .top false)
+  let (waiting, _) ← (advance 64 { loaded with pending := .run opponent head false [] [leave] :: loaded.pending } []).toOption
+  let clearing := if clearFirst then original else second
+  let surviving := if clearFirst then second else original
+  let selected ← runActions waiting [⟨.player payer, .pickShuffleCard (some clearing)⟩]
+  let (done, es) ← (step 64 selected ⟨.player payer, .pickShuffleCard none⟩).toOption
+  return previous == original && (loaded.obj? second).any (!·.faceDown) &&
+    waiting.arsenalCapacity payer == 1 && waiting.pendingTriggers.isEmpty &&
+    done.zone arsenal == [surviving] && (done.zone (.player payer .graveyard)).length == 1 &&
+    es.all (fun | .destroyed _ => false | _ => true)
+
+#guard [true, false].all fun clearFirst => horizonLeaves clearFirst == some true
+
+-- Exchanging the face-up card can remove the spare zone before the next
+-- instruction tries to load the revealed deck card.
+private def azaleaExchange (bottomFaceUp : Bool) : Option Bool := do
+  let equipment := FabCards.ELE.ELE_213
+  let hero := FabCards.ARC.ARC_038
+  let up := attack "Test face-up card granting the spare arsenal zone" 3 true
+  let down := attack "Test face-down card in the spare zone" 2 true
+  let arrow := attack "Test top card to load with dominate" 4 true
+  let arsenal := Zone.player payer .arsenal
+  let deck := Zone.player payer .deck
+  let (equipped, _) ← placeCard (board [equipment, hero, up, down, arrow]) payer .head equipment
+  let (withHero, source) ← placeCard equipped payer .hero hero
+  let (upArsenal, first) ← placeCard withHero payer .arsenal up
+  let (full, second) ← placeCard upArsenal payer .arsenal down
+  let hidden := updateSingleObject full second (fun obj => { obj with faceDown := true })
+  let (ready, top) ← placeCard hidden payer .deck arrow
+  let deciding ← runActions ready (⟨.player payer, .activateAbility source 0 none⟩ :: passBoth)
+  let chosen := if bottomFaceUp then first else second
+  let picking ← runActions deciding [⟨.player payer, .pickShuffleCard (some chosen)⟩]
+  let (finished, es) ← (step 64 picking ⟨.player payer, .pickShuffleCard none⟩).toOption
+  let loaded := es.findSome? fun
+    | .moved old id origin destination =>
+      if old == top && origin == deck && destination == arsenal then some id else none
+    | _ => none
+  let used := es.any fun
+    | .moved old _ origin destination =>
+      old == chosen && origin == arsenal && destination == deck
+    | _ => false
+  return used && (finished.poolOf payer).actionPoints == (ready.poolOf payer).actionPoints &&
+    if bottomFaceUp then finished.zone arsenal == [second] && loaded.isNone && finished.locate top == some deck
+    else (finished.zone arsenal).length == 2 && (finished.zone arsenal).contains first &&
+      loaded.any (fun id => (finished.characteristics id).any (·.keywords.contains .dominate))
+
+#guard [true, false].all fun bottomFaceUp => azaleaExchange bottomFaceUp == some true
 
 end FabTest.EleClassRangerArsenalSimulations

@@ -2,8 +2,10 @@ module
 
 import FabTest.CruSimulationFixtures
 import FabCards.ThroughMon
+import FabCards.MON
 meta import FabTest.CruSimulationFixtures
 meta import FabCards.ThroughMon
+meta import FabCards.MON
 
 /-! # Monarch Brute draw, discard, and combat simulations -/
 
@@ -33,11 +35,8 @@ private def high : CardDef := strike "Test random discard power six" 6 0
 
 private def low : CardDef := strike "Test random discard power five" 5 0
 
-private def drawDiscard : Effect :=
-  .seqL [.prim (.draw .controller (.const 1)), .prim (.discardRandom .controller (.const 1))]
-
 private def seed (state : GameState) : Option GameState := do
-  let (withPrior, _) ← placeInHand state payer low
+  let (withPrior, _) ← placeInHand { state with discardedSixPowerThisTurn := [payer] } payer low
   (placeCard withPrior payer .deck high).map Prod.fst
 
 private def sampleHand (state : GameState) (chooseHigh : Bool) : Option (GameState × Bool) := do
@@ -52,28 +51,17 @@ private def sampleHand (state : GameState) (chooseHigh : Bool) : Option (GameSta
   let result := (resolved.objectFace? discarded).any (cardFaceMatches { minPower := some 6 })
   return (resolved, result)
 
-private def runEffect (state : GameState) (source : ObjId) (effect : Effect) : Option GameState :=
-  ((advance 64 { state with pending := .run payer source false [] [effect] :: state.pending } []).toOption).map Prod.fst
-
 -- MON221 draws before the sampled discard. Only that discard changes the
 -- weapon's power, and the weapon remains limited to one attack this turn.
 private def meataxeScenario (chooseHigh : Bool) : Option Bool := do
-  let axe : CardDef :=
-    { id := ⟨"simulation-discard-trigger-axe"⟩
-      front := { name := "Test draw-discard axe", types := [.weapon], subtypes := [.axe, .twoHanded],
-                 power := some 3, abilities := [.activated .action true { resources := 2 } [] none false
-                   { body := .prim .weaponAttack }] } }
+  let axe := FabCards.MON.MON_221
   let (equipped, source) ← placeCard (table [axe, high, low]) payer .weapon axe
   let ready ← seed equipped
   let swing : Action := ⟨.player payer, .attackWeapon source⟩
   let attacking ← runActions ready (swing :: passBoth)
-  let drawing ← runEffect attacking source drawDiscard
+  let drawing ← resolveSingleTrigger attacking
   let (discarded, qualifies) ← sampleHand drawing chooseHigh
-  let buff : ContinuousEffect :=
-    { id := discarded.nextTimestamp, source, controller := payer, target := .obj source
-      op := .addPower 2, duration := .thisTurn, timestamp := ⟨discarded.nextTimestamp⟩ }
-  let enhanced := if qualifies then { discarded with activeEffects := buff :: discarded.activeEffects } else discarded
-  let defending ← runActions enhanced passBoth
+  let defending ← runActions discarded passBoth
   let link ← defending.combat.bind CombatChain.activeLink?
   let hit ← damage defending
   let closed ← runActions hit (passBoth ++ passBoth)
@@ -115,10 +103,7 @@ private def bigTreeScenario (id : CardId) (power : Int) (pitch : Nat) : Option B
 -- MON222 applies the base-power amount to the next Brute attack action
 -- only after the sampled discard is at least six power.
 private def tearScenario (chooseHigh : Bool) (basePower : Int) : Option Bool := do
-  let spell : CardDef :=
-    { id := ⟨"simulation-double-base-power-setup"⟩
-      front := { name := "Test base-power setup", types := [.action], keywords := [.goAgain]
-                 cost := some { actionPoints := 1, resources := 2 }, playEffect := some { body := drawDiscard } } }
+  let spell := FabCards.MON.MON_222_B
   let ordinary := strike "Test non-Brute attack" 2 0
   let original := strike "Test Brute eligible attack" basePower 0
   let brute := { original with front := { original.front with supertypes := [.class_ .brute] } }
@@ -130,29 +115,35 @@ private def tearScenario (chooseHigh : Bool) (basePower : Int) : Option Bool := 
   let ready ← seed withSecond
   let drawing ← runActions ready (play setup :: passBoth)
   let (paid, qualifies) ← sampleHand drawing chooseHigh
-  let attack (state : GameState) (id : ObjId) (armed : Bool) : Option (GameState × Nat) := do
+  let attack (state : GameState) (id : ObjId) (changeBase : Bool) : Option (GameState × Nat) := do
     let attacking ← runActions state (play id :: passBoth)
     let link ← attacking.combat.bind CombatChain.activeLink?
     let source ← link.attack
     let derived ← attacking.characteristics source
     let printed ← derived.basePower
     let modifier := if derived.supertypes.contains (.class_ .brute) then 1 else 0
-    let physical := modifier + if armed && derived.supertypes.contains (.class_ .brute) then printed else 0
     let staged := applyChainLinkMod attacking payer source [] (.obj .currentAttack)
-      (.addPower (.const physical)) .thisChainLink
+      (.addPower (.const modifier)) .thisChainLink
+    let baseChange : ContinuousEffect := {
+      id := staged.nextTimestamp, source, controller := payer,
+      target := .obj source, op := .setBasePower (printed + 2), duration := .thisChainLink,
+      timestamp := ⟨staged.nextTimestamp⟩ }
+    let staged := if changeBase then { staged with
+      activeEffects := baseChange :: staged.activeEffects
+      nextTimestamp := staged.nextTimestamp + 1 } else staged
     let defending ← runActions staged passBoth
     let hit ← damage defending
     let resolved ← runActions hit passBoth
     let live ← defending.combat.bind CombatChain.activeLink?
     return (resolved, linkAttackPower defending live)
-  let (skipped, skipPower) ← attack paid skip qualifies
-  let (empowered, firstPower) ← attack skipped first qualifies
+  let (skipped, skipPower) ← attack paid skip false
+  let (empowered, firstPower) ← attack skipped first true
   let (finished, nextPower) ← attack empowered second false
   let bonus := if chooseHigh then basePower else 0
   return qualifies == chooseHigh && skipPower == 2 &&
-    firstPower == (1 + basePower + bonus).toNat && nextPower == (1 + basePower).toNat &&
+    firstPower == (3 + basePower + bonus).toNat && nextPower == (1 + basePower).toNat &&
     (paid.poolOf payer).resources == 3 && (paid.poolOf payer).actionPoints == 3 &&
-    finished.lifeOf opponent == 21 - 2 * basePower - bonus
+    finished.lifeOf opponent == 19 - 2 * basePower - bonus
 
 #guard [true, false].all fun highDiscard => [3, 6].all fun p =>
   tearScenario highDiscard p == some true
@@ -163,9 +154,8 @@ private inductive ExtraDefense where
 
 -- MON223–MON225 get Dominate only on the qualifying discard. Go Again is
 -- evaluated after defenses, including a non-equipment reaction from arsenal.
-private def pulpingScenario (power : Int) (chooseHigh : Bool) (line : ExtraDefense) : Option Bool := do
-  let basic := strike "Test discard-triggered attack" power 2
-  let attack := { basic with front := { basic.front with playEffect := some { body := drawDiscard } } }
+private def pulpingScenario (attack : CardDef) (chooseHigh : Bool) (line : ExtraDefense) : Option Bool := do
+  let power ← attack.front.power
   let wall := strike "Test non-equipment defender" 1 0 (some 1)
   let reaction : CardDef :=
     { id := ⟨"simulation-discard-arsenal-defense"⟩
@@ -181,14 +171,10 @@ private def pulpingScenario (power : Int) (chooseHigh : Bool) (line : ExtraDefen
   let (withReaction, response) ← placeCard withSecond opponent .arsenal reaction
   let (withArmor, equipment) ← placeCard withReaction opponent .chest armor
   let ready ← seed withArmor
-  let drawing ← runActions ready (play id :: passBoth)
+  let attacking ← runActions ready (play id :: passBoth)
+  let drawing ← resolveSingleTrigger attacking
   let (sampled, qualifies) ← sampleHand drawing chooseHigh
-  let active ← sampled.combat.bind CombatChain.activeLink?
-  let source ← active.attack
-  let prepared := if qualifies then
-      applyChainLinkMod sampled payer source [] (.obj .currentAttack) (.grantKeyword .dominate) .thisChainLink
-    else sampled
-  let defending ← runActions prepared (passBoth ++ [defend equipment])
+  let defending ← runActions sampled (passBoth ++ [defend equipment])
   let blocked ← if line == .onlyArmor then some defending else runActions defending [defend first]
   let acceptsSecond := (legalActions blocked).contains (defend second)
   let further ← if line == .twoHands && acceptsSecond then runActions blocked [defend second] else some blocked
@@ -205,12 +191,9 @@ private def pulpingScenario (power : Int) (chooseHigh : Bool) (line : ExtraDefen
     | .oneHand => 1
     | .twoHands => if qualifies then 1 else 2
     | .handAndArsenal => 2
-  let adjusted := if actual < 2 then
-      applyChainLinkMod finalDefense payer source [] (.obj .currentAttack) (.grantKeyword .goAgain) .thisChainLink
-    else finalDefense
   let finish := if line == .handAndArsenal then passBoth
     else [⟨.player opponent, .pass⟩]
-  let hit ← runActions adjusted finish
+  let hit ← runActions finalDefense finish
   let resolved ← runActions hit passBoth
   return qualifies == chooseHigh && actual == expected &&
     acceptsSecond == (!qualifies || line == .onlyArmor) &&
@@ -218,8 +201,9 @@ private def pulpingScenario (power : Int) (chooseHigh : Bool) (line : ExtraDefen
     hit.lifeOf opponent == 26 - power + expected &&
     (resolved.poolOf payer).actionPoints == (if expected < 2 then 2 else 1)
 
-#guard [6, 5, 4].all fun power => [true, false].all fun highDiscard =>
+#guard [FabCards.MON.MON_223_R, FabCards.MON.MON_224_Y, FabCards.MON.MON_225_B].all fun attack =>
+  [true, false].all fun highDiscard =>
   [.onlyArmor, .oneHand, .twoHands, .handAndArsenal].all fun line =>
-    pulpingScenario power highDiscard line == some true
+    pulpingScenario attack highDiscard line == some true
 
 end FabTest.MonGenericBruteSimulations

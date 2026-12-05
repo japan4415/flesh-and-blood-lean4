@@ -700,8 +700,8 @@ meta def sparkOfGeniusScenario (x : Nat) (boosted : Bool) : Option Bool := do
   let choose (value : Option Nat) : Action := ⟨.player p, .pickVariableResources value⟩
   let pick (id : Option ObjId) : Action := ⟨.player p, .pickShuffleCard id⟩
   let play ← earlySteps ready [⟨.player p, .playCard spark⟩]
-  let .chooseVariableResources _ _ _ _ _ 2 false :: _ := play.pending | none
-  let .chooseVariableResources _ _ _ _ _ 0 false :: _ := (view q play).pending | none
+  let .chooseVariableResources _ _ _ _ _ 2 false none :: _ := play.pending | none
+  let .chooseVariableResources _ _ _ _ _ 0 false none :: _ := (view q play).pending | none
   let paying ← earlySteps play [choose (some x)]
   let paid ← if x == 0 then some paying else earlySteps paying [⟨.player p, .pitchCard blue⟩]
   let search ← earlySteps paid earlyPass
@@ -1520,7 +1520,8 @@ meta def skullboneCrosswrapScenario : Option Bool := do
   pure (viewZone earlyDefender ready arsenal == .entries [some .faceDown] &&
     viewZone earlyDefender paid arsenal != .entries [some .faceDown] &&
     paid.zone arsenal == [down] && (paid.obj? down).any (fun card => !card.faceDown) &&
-    events.contains (.revealed p down ⟨"WTR_191_R"⟩) &&
+    events.contains (.madePublic p down ⟨"WTR_191_R"⟩) &&
+    !(events.contains (.revealed p down ⟨"WTR_191_R"⟩)) &&
     paid.zone deck == [top, bottom] && player == p && viewedId == top &&
     done.zone deck == [bottom, top] && (done.poolOf p) == (ready.poolOf p) &&
     ((step 64 empty (use none)).isOk == false) &&
@@ -2879,7 +2880,7 @@ meta def stormStridersScenario : Option Bool := do
     | _ => none
   let offResolved ← earlySteps offReady (instant first :: earlyPass)
   let hasTiming (s : GameState) := s.activeEffects.any (fun effect =>
-    effect.appliesNextInstant p wizard.front)
+    effect.appliesInstantTiming p wizard.front)
   pure (!canPlayCard ready p first true && !(legalActions ready).contains (instant first) &&
     canPlayCard primed p first && canPlayCard primed p first true &&
     (legalActions primed).contains (ordinary first) && (legalActions primed).contains (instant first) &&
@@ -3033,7 +3034,7 @@ meta def forkedLightningScenario : Option Bool := do
   let repeatedPaid ← earlySteps repeated [⟨.player q, .pickReplacement (some repeatBarrier)⟩]
   let (both, _) ← earlyPlace withBarrier p (.player p .chest) "ARC_117"
   let chooseOrder ← cast both p q
-  let .chooseArcaneDamageOrder turnPlayer _ _ _ :: _ := chooseOrder.pending | none
+  let .chooseDamageOrder turnPlayer _ _ _ .arcane :: _ := chooseOrder.pending | none
   let enemyFirst ← earlySteps chooseOrder [target q]
   let .chooseReplacement enemy .prevention [enemyBarrier] true :: _ := enemyFirst.pending | none
   let enemyPaid ← earlySteps enemyFirst [⟨.player q, .pickReplacement (some enemyBarrier)⟩]
@@ -3251,7 +3252,7 @@ meta def stirTheAetherwindsScenario (name : String) (bonus : Nat) : Option Bool 
   let cast (s : GameState) (instant : Bool) :=
     earlySteps s ([⟨.player p, .playCard flame instant⟩, ⟨.player p, .pickHeroTarget q⟩] ++ earlyPass)
   let waiting (s : GameState) :=
-    s.activeEffects.any (fun effect => effect.appliesNextInstant p plainWizard.front)
+    s.activeEffects.any (fun effect => effect.appliesInstantTiming p plainWizard.front)
   let primed ← play ready wind
   let throughOther ← play primed other
   let faster ← cast throughOther true
@@ -3307,7 +3308,7 @@ meta def aetherFlareScenario (name : String) (damage : Nat) : Option Bool := do
     { id := 100, source := flare, controller := q, stage := .prevention, action := .fixedPrevent amount }
   let waiting (s : GameState) := s.activeEffects.filterMap fun effect =>
     match effect.op with
-    | .addToNextArcaneCard n _ => some n
+    | .addToNextArcaneCard n _ _ => some n
     | _ => none
   let full ← resolve ready
   let reduced ← resolve { ready with activeReplacements := [prevent 1] }
@@ -3807,7 +3808,9 @@ meta def commandAndConquerScenario : Option Bool := do
   let ownArsenal := Zone.player p .arsenal
   let enemyArsenal := Zone.player q .arsenal
   let enemyHand := Zone.player q .hand
-  let (withAttack, attack) ← earlyPlace { earlyBase with cards := throughArcDB }
+  let cards := ⟨FabCards.ELE.ELE_213 :: throughArcDB.cards⟩
+  let (withHorizon, _) ← earlyPlace { earlyBase with cards } q (.player q .head) "ELE_213"
+  let (withAttack, attack) ← earlyPlace withHorizon
     p (.player p .hand) "ARC_159_R"
   let (withOrdinaryAttack, ordinary) ← earlyPlace withAttack p (.player p .hand) "WTR_203_R"
   let (withOwnArsenal, safe) ← earlyPlace withOrdinaryAttack p ownArsenal "WTR_173_R"
@@ -3914,7 +3917,9 @@ meta def artOfWarDefenseScenario : Option Bool := do
   let p := earlyAttacker
   let q := earlyDefender
   let arsenal := Zone.player q .arsenal
-  let (withArt, art) ← earlyPlace { earlyBase with cards := throughArcDB }
+  let cards := ⟨FabCards.ELE.ELE_213 :: throughArcDB.cards⟩
+  let (withHorizon, _) ← earlyPlace { earlyBase with cards } q (.player q .head) "ELE_213"
+  let (withArt, art) ← earlyPlace withHorizon
     q (.player q .hand) "ARC_160_Y"
   let (withArsenal, block) ← earlyPlace withArt q arsenal "WTR_203_R"
   let (withReaction, reaction) ← earlyPlace withArsenal q arsenal "WTR_212_R"
@@ -4157,7 +4162,7 @@ meta def enchantingMelodyScenario (card : String) (amount : Nat) : Option Bool :
     physicalEvents.contains (.damageDealt p .physical 2) && (physical.zone arena).isEmpty &&
     arcane.lifeOf p == installed.lifeOf p && (arcane.zone arena).isEmpty &&
     nextDamage.lifeOf p == installed.lifeOf p - 1 &&
-    withoutDamage.zone arena == [source] && !hasArcaneReplacement hidden p 1 &&
+    withoutDamage.zone arena == [source] && !hasDamageReplacement hidden p .arcane 1 &&
     hiddenDamage.lifeOf p == installed.lifeOf p - 1 && hiddenDamage.zone arena == [source])
 
 #guard enchantingMelodyScenario "ARC_167_R" 4 == some true

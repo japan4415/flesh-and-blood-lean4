@@ -21,7 +21,8 @@ private def position : GameState :=
 
 private def play (start : GameState) (card : CardDef) (mode : MeldMode) : Option GameState := do
   let (ready, id) ← placeInHand start payer card
-  runActions ready (⟨.player payer, .playCard id false mode⟩ :: passBoth)
+  let passes := if mode == .both then passBoth ++ passBoth else passBoth
+  runActions ready (⟨.player payer, .playCard id false mode⟩ :: passes)
 
 private def resolvedWithLifeHistory (mode : MeldMode) : Option (Int × Nat) := do
   let gained ← play position heartbeat .left

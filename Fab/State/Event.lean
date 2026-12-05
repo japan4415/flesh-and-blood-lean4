@@ -21,8 +21,16 @@ inductive Event where
   | moved (oldId newId : ObjId) (src dst : Zone)
   /-- A destroy instruction succeeded on this object, identified before it left its zone (CR 8.5.4). -/
   | destroyed (source : ObjId)
+  /-- An Ally died by being banished face-down while its damage was prevented. -/
+  | allyDiedInBanishment (source : ObjId)
+  /-- Phantasm destroyed an attack action card controlled by this hero. -/
+  | attackActionDestroyedByPhantasm (controller : PlayerId) (source : ObjId)
+  /-- An Illusionist attack, including an attacking permanent, was actually destroyed by Phantasm. -/
+  | illusionistAttackDestroyedByPhantasm (controller : PlayerId) (source : ObjId)
   /-- A public permanent changed controller without leaving the arena (CR 8.5.35). -/
   | changedControl (id : ObjId) (previous next : PlayerId)
+  /-- An equipment card has changed its equipped zone while remaining on the combat chain. -/
+  | equippedOnChain (id : ObjId) (player : PlayerId)
   /-- An effect produced a new card in the specified destination (CR 8.5.40). -/
   | cardCreated (creator owner : PlayerId) (object : ObjId) (card : CardId) (zone : Zone)
   /-- Player `player` drew object `obj` from deck to hand (CR 4.1.6, 4.4.3f). -/
@@ -31,26 +39,38 @@ inductive Event where
   | revealed (player : PlayerId) (obj : ObjId) (card : CardId)
   /-- A player publicly declared a card name (CR 8.5.21). -/
   | namedCard (player : PlayerId) (name : String)
+  /-- A previously secret number was made public by the resolving effect. -/
+  | revealedNumber (player : PlayerId) (number : Nat)
+  /-- The player's existing hero became a demi-hero with a different face. -/
+  | becameDemiHero (player : PlayerId) (hero : ObjId) (card : CardId)
   /-- Contents of a revealed outside-game booster. This is informational (CR 1.9.1a). -/
   | boosterOpened (player : PlayerId) (cards : List CardId)
   /-- Public counts of the cards put on the top and bottom by Opt (CR 8.5.22). -/
   | opted (player : PlayerId) (top bottom : Nat)
   /-- A player paid a boost cost, regardless of the class of the banished card (CR 8.3.9). -/
   | boosted (player : PlayerId)
+  /-- Final result of a roll, after rerolls and ignores (CR 8.5.18, 8.5.33). -/
+  | dieRolled (player : PlayerId) (result : Nat)
   /-- The crowd gave this hero the indicated response (CR 8.5.57). -/
   | crowdResponded (player : PlayerId) (response : CrowdResponse)
   /-- An arena object lost its last counter of this kind (CR 6.6.5c). -/
   | countersEmptied (source : ObjId) (kind : CounterKind)
-  /-- A private card became public while applying a zone move, independently of reveal effects (CR 3.0.8). -/
+  /-- A player successfully transcended a card (CR 8.5.54). -/
+  | transcended (player : PlayerId)
+  /-- A private card became public through a zone move or turning it face up (CR 3.0.8). -/
   | madePublic (player : PlayerId) (obj : ObjId) (card : CardId)
   /-- Player `player` pitched object `obj` generating `resources` `{r}` and `chi` `{c}` (CR 1.14.3). -/
   | pitched (player : PlayerId) (obj : ObjId) (resources chi : Nat)
   /-- Player `player` discarded object `obj` from hand, including a replaced destination (CR 8.5.5c). -/
   | discarded (player : PlayerId) (obj : ObjId)
+  /-- The rules instruction that caused this discard selected the card at random. -/
+  | discardedAtRandom (player : PlayerId) (obj : ObjId)
   /-- A card was charged to the hero's soul, creating the indicated new object (CR 8.5.29). -/
   | charged (player : PlayerId) (obj : ObjId)
   /-- An object was banished to its owner's zone, with the performing player when known (CR 8.5.1). -/
   | banished (owner : PlayerId) (obj : ObjId) (faceDown : Bool) (banisher : Option PlayerId := none)
+  /-- A card was actually banished to pay a Scrap cost (CR 8.3.32). -/
+  | scrapped (player : PlayerId) (card : ObjId)
   /-- The given layer declared a hero as a target (CR 6.6.6a). -/
   | targetedHero (layer : ObjId) (target : PlayerId)
   /-- The given layer declared an attack as a target (CR 5.1.4a). -/
@@ -61,20 +81,34 @@ inductive Event where
   | targetedDefendingCard (layer target : ObjId)
   /-- The layer declared a target card on the combat chain or stack. -/
   | targetedCombatCard (layer target : ObjId)
-  /-- The given triggered layer declared an equipment as a target (CR 6.6.6a). -/
+  /-- The given layer declared an equipment as a target (CR 5.1.4a, 6.6.6a). -/
   | targetedEquipment (layer target : ObjId)
+  /-- A triggered layer declared an aura permanent as a target (CR 6.6.6a). -/
+  | targetedAura (layer target : ObjId)
+  /-- The given card-layer declared a permanent as a target (CR 5.1.4a). -/
+  | targetedPermanent (layer target : ObjId)
   /-- The given triggered layer declared a graveyard card as a target (CR 6.6.6a). -/
   | targetedGraveyardCard (layer target : ObjId)
+  /-- A layer declared a face-up arsenal card as a target (CR 5.1.4a). -/
+  | targetedArsenalCard (layer target : ObjId)
   /-- `amount` damage of kind `kind` (physical or arcane) was dealt to `target`. -/
   | damageDealt (target : PlayerId) (kind : DamageKind) (amount : Nat)
+  /-- An opposing hero's positive life total reached zero after damage was committed. -/
+  | heroDealtLethalDamage (source target : PlayerId)
+  /-- A replacement effect on this source prevented a positive amount of arcane damage. -/
+  | arcaneDamagePrevented (source : ObjId) (amount : Nat)
   /-- Independent hit event produced by an effect for a hero on this attack's active link. -/
   | heroHitOnLink (attacker target : PlayerId) (attack : ObjId)
   /-- A flicked dagger dealt damage and hit a hero independently of the current attack. -/
-  | flickedDaggerHit (controller target : PlayerId) (dagger : ObjId)
+  | flickedDaggerHit (controller target : PlayerId) (dagger : ObjId) (dealt : Nat := 1)
   /-- Player `player` gained `amount` life. -/
   | lifeGained (player : PlayerId) (amount : Nat)
   /-- Player `player` lost `amount` life. -/
   | lifeLost (player : PlayerId) (amount : Nat)
+  /-- The preceding life loss was dealt by a resolving Blood Debt ability. -/
+  | bloodDebtLifeLost (player : PlayerId)
+  /-- An effect reduced a non-hero living card's life. -/
+  | livingCardLostLife (card : ObjId) (amount : Nat)
   /-- The given layer declared a public living card as a target (CR 5.1.4a). -/
   | targetedLivingCard (layer target : ObjId)
   /-- A non-hero living card was dealt damage (CR 8.5.3). -/
@@ -87,14 +121,22 @@ inductive Event where
   | wagered (player : PlayerId) (attack : ObjId)
   /-- The player won the wager upon resolution of its trigger (CR 8.5.46a). -/
   | wagerWon (winner : PlayerId) (attack : ObjId)
+  /-- The attacking object won its first wager for its controller. -/
+  | attackWonFirstWager (controller : PlayerId) (attack : ObjId)
   /-- The indicated permanent changed from untapped to tapped (CR 8.5.55). -/
   | tapped (player : PlayerId) (permanent : ObjId)
   /-- The indicated permanent changed from tapped to untapped (CR 8.5.56). -/
   | untapped (player : PlayerId) (permanent : ObjId)
   /-- A token was actually created under the indicated player's control (CR 8.5.2). -/
   | tokenCreated (creator recipient : PlayerId) (token : CardId)
+  /-- A token copy entered the arena with a known object identity. -/
+  | tokenCopyEnteredArena (card : ObjId)
   /-- A token became a sub-card of a newly created permanent (CR 8.5.36). -/
   | transformedToken (prior permanent : ObjId)
+  /-- An existing card transformed into the permanent under which it was put (CR 8.5.36). -/
+  | transformedCard (prior permanent : ObjId)
+  /-- A Figment was awakened in place by this player. -/
+  | awakened (player : PlayerId) (figment : ObjId)
   /-- A clash took place, with its winner if there was a unique greatest power (CR 8.5.45). -/
   | clashed (first second : PlayerId) (winner : Option PlayerId)
   /-- The public card whose reveal earned this hero a unique clash win (CR 8.5.45a). -/
@@ -107,6 +149,8 @@ inductive Event where
   | usurped (player : PlayerId) (layer rune : ObjId)
   /-- A layer declared a face-up action card in banishment as its target. -/
   | targetedBanishedAction (layer target : ObjId)
+  /-- A layer declared a face-up banished card as its target. -/
+  | targetedBanishedCard (layer target : ObjId)
 deriving DecidableEq, Repr
 
 end Fab

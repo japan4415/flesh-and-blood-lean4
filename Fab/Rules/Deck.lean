@@ -62,16 +62,27 @@ def CardFace.deckSupertypesMatch (face : CardFace) (hero : List Supertype) : Boo
   | none => decide (Supertype.matchesHero hero face.supertypes)
   | some (left, right) => decide (Supertype.matchesHero hero left ∨ Supertype.matchesHero hero right)
 
+/-- Permanent arena cards are unaffected by an explicit printed deck-card color restriction. -/
+def legalDeckCardColor (hero c : CardDef) : Bool :=
+  !c.isDeckCard || hero.front.abilities.all fun
+    | .static_ none .self_ (.deckCardsMustBeColor color) =>
+      c.front.color == some color && c.splitRight.all (·.color == some color)
+    | _ => true
+
 /-- Whether a single pool card `cid` satisfies hero supertype, specialization, and card-pool type
 requirements (CR 1.1.3, 2.11, 8.3.16). Both halves of a split-card must qualify (CR 9.2.2a). -/
 def CardAllowedForHero (db : CardDB) (heroDef : CardDef) (cid : CardId) : Prop :=
   let hero := deckBuildingSupertypes heroDef
   ∃ c, db.find? cid = some c ∧
     c.isHero = false ∧ c.front.hasType .placeholder = false ∧ c.front.hasType .event = false ∧
+    (c.front.hasType .mentor = false ∨ heroDef.isYoungHero = true) ∧
     c.front.keywords.contains .incarnate = false ∧ c.front.keywords.contains .ephemeral = false ∧
-    (c.isUniversal = true ∨ c.front.deckSupertypesMatch hero = true) ∧
-    c.splitRight.all (·.deckSupertypesMatch hero) = true ∧
-    (∀ spec ∈ c.specializations, heroDef.front.matchesHeroName spec = true)
+    legalDeckCardColor heroDef c = true ∧
+    ((heroDef.front.abilities.contains (.static_ none .self_ .allowAnyHeroSpecialization) = true ∧
+        c.specializations.isEmpty = false) ∨
+      ((c.isUniversal = true ∨ c.front.deckSupertypesMatch hero = true) ∧
+        c.splitRight.all (·.deckSupertypesMatch hero) = true ∧
+        (∀ spec ∈ c.specializations, heroDef.front.matchesHeroName spec = true)))
 
 /-- Decidability of `∃ a, o = some a ∧ P a` when `P` is decidable. -/
 def decidableExistsSome {α : Type} {P : α → Prop} [DecidablePred P] (o : Option α) :
@@ -147,24 +158,15 @@ instance decidableEquipSlotValid (db : CardDB) (slot : EquipSlot) (ocid : Option
   | none => exact isTrue trivial
   | some cid => exact decidableExistsSome (db.find? cid)
 
-/-- Whether the weapon-zone loadout is legal for standard two-weapon-zone heroes:
-up to 2 cards; each is a 1H weapon, 2H weapon, or Off-Hand equipment; if any card is 2H then no
-other weapon/off-hand may be equipped (CR 3.16, 4.1.4). -/
-def WeaponsValid (db : CardDB) (weapons : List CardId) : Prop :=
-  weapons.length ≤ 2 ∧
-  (∀ cid ∈ weapons, ∃ c, db.find? cid = some c ∧
-    (c.isOneHanded = true ∨ c.isTwoHanded = true ∨ c.isOffHand = true)) ∧
-  ((∃ cid ∈ weapons, ∃ c, db.find? cid = some c ∧ c.isTwoHanded = true) →
-    weapons.length = 1)
+/-- Whether the loadout fits the hero's weapon zones, including any quiver (CR 4.1.4, 8.2.15). -/
+def WeaponsValid (db : CardDB) (weapons : List CardId) (capacity : Nat := 2)
+    (forbidWeapons : Bool := false) : Prop :=
+  (weapons.mapM db.find?).any (fun equipped =>
+    weaponZoneCardsFit equipped capacity && (!forbidWeapons || !equipped.any CardDef.isWeapon)) = true
 
-instance decidableWeaponsValid (db : CardDB) (weapons : List CardId) :
-    Decidable (WeaponsValid db weapons) := by
+instance decidableWeaponsValid (db : CardDB) (weapons : List CardId) (capacity : Nat)
+    (forbidWeapons : Bool) : Decidable (WeaponsValid db weapons capacity forbidWeapons) := by
   unfold WeaponsValid
-  haveI : ∀ cid, Decidable (∃ c, db.find? cid = some c ∧
-      (c.isOneHanded = true ∨ c.isTwoHanded = true ∨ c.isOffHand = true)) :=
-    fun cid => decidableExistsSome (db.find? cid)
-  haveI : ∀ cid, Decidable (∃ c, db.find? cid = some c ∧ c.isTwoHanded = true) :=
-    fun cid => decidableExistsSome (db.find? cid)
   infer_instance
 
 /-- Every card placed into the starting main deck must be a deck-card (not Hero / Weapon /
@@ -189,7 +191,8 @@ def LoadoutValid (db : CardDB) (fmt : Format) (deck : DeckList) (loadout : Loado
   EquipSlotValid db .chest loadout.chest ∧
   EquipSlotValid db .arms loadout.arms ∧
   EquipSlotValid db .legs loadout.legs ∧
-  WeaponsValid db loadout.weapons ∧
+  WeaponsValid db loadout.weapons (((db.find? loadout.hero).map (·.front.weaponZoneCapacity)).getD 2)
+    ((db.find? loadout.hero).any (·.front.forbidsWeaponEquip)) ∧
   StartingDeckCardsValid db loadout.deck ∧
   fmt.spec.deckSize.Satisfied loadout.deck.length
 

@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.ThroughEle
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria Ranger hit effects and delayed end-phase cleanup -/
 
@@ -36,14 +38,7 @@ private def hitTrigger (state : GameState) : Option GameState := do
 -- ELE215 checks the delayed effect against the defending hero's next
 -- end phase, using their live hand and arsenal at that point.
 private def seek (hits : Bool) : Option Bool := do
-  let arrows : CardFilter := { subtypes := [.arrow] }
-  let body := Effect.seqL [
-    .grant (.nextAttack arrows) (.addPower (.const 3)) .thisTurn,
-    .grant (.nextAttack arrows) (.grantTrigger .onHit none .nop) .thisTurn ]
-  let action : CardDef :=
-    { id := ⟨"simulation-ranger-arrow-hit-delayed-discard"⟩
-      front := { name := "Test action setting up later discard", types := [.action], keywords := [.goAgain],
-                 cost := some { actionPoints := 1 }, defense := some 2, playEffect := some { body } } }
+  let action ← FabCards.throughEleDB.find? ⟨"ELE_215_R"⟩
   let arrow := attack "Test arrow carrying delayed effect" 2 2 true
   let marker := attack "Test cards moved at later end phase" 1 8 false
   let (armed, _) ← placeCard (board [action, arrow, marker, bow]) payer .weapon bow
@@ -66,14 +61,8 @@ private def seek (hits : Bool) : Option Bool := do
   let ownEnd := beginEndPhase withArsenal payer []
   let nextTurn := { withArsenal with active := some opponent, turn := withArsenal.turn + 1 }
   let opEnd := beginEndPhase nextTurn opponent []
-  let pending : PendingTrigger :=
-    { id := opEnd.nextTimestamp, source := live, controller := payer, sourceLki := link.attackLki,
-      effect := .seqL [
-        .prim (.discardChoice (.seated opponent) .any (.const ((opEnd.zone (.player opponent .hand)).length))),
-        .prim (.destroyArsenal (.seated opponent)) ] }
   let changed := if scheduled then
-    let queued := queueCardTriggers opEnd [(pending, false)]
-    { queued with pending := [.flushTriggers, .resolveStack] }
+    { opEnd with pending := [.flushTriggers, .resolveStack] }
     else { opEnd with pending := [] }
   let (rest, _) ← (advance 64 changed []).toOption
   let finished ← if scheduled then do
@@ -81,6 +70,9 @@ private def seek (hits : Bool) : Option Bool := do
     runActions rest [⟨.player opponent, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger choice.id⟩]
     else some rest
   return linkAttackPower defending link == 5 && scheduled == hits &&
+    closed.delayedTriggers.any (fun trigger => trigger.source == live && trigger.watch == .playerEndPhase opponent) == hits &&
+    opEnd.pendingTriggers.length == (if hits then 1 else 0) &&
+    finished.delayedTriggers.isEmpty &&
     ownEnd.pendingTriggers.isEmpty && ownEnd.locate later == some (.player opponent .hand) &&
     (finished.locate later).isNone == hits && (finished.locate stored).isNone == hits &&
     finished.locate ownCard == some (.player payer .hand) &&
@@ -91,8 +83,8 @@ private def seek (hits : Bool) : Option Bool := do
 
 -- ELE216–ELE218 require a live increase over base power. The reward is
 -- a normal reload and is unavailable if another card remains in arsenal.
-private def bolt (power : Int) (boosted hits crowded take : Bool) : Option Bool := do
-  let arrow := attack "Test arrow comparing with base power" power 3 true
+private def bolt (cardId : String) (boosted hits crowded take lostBoost : Bool) : Option Bool := do
+  let arrow ← FabCards.throughEleDB.find? ⟨cardId⟩
   let marker := attack "Test card to reload" 1 8 false
   let (armed, _) ← placeCard (board [arrow, marker, bow]) payer .weapon bow
   let (holding, next) ← placeInHand armed payer marker
@@ -106,26 +98,30 @@ private def bolt (power : Int) (boosted hits crowded take : Bool) : Option Bool 
     else attacking
   let withPower ← raised.combat.bind CombatChain.activeLink?
   let obtains := linkAttackPower raised withPower > (withPower.attackLki.power.getD 0).toNat
-  let rewarded := if obtains then
-      let grant := applyChainLinkMod raised payer live [] .self_ (.grantKeyword .goAgain) .thisChainLink
-      applyChainLinkMod grant payer live [] .self_ (.grantTrigger .onHit none (.prim (.reload .controller))) .thisChainLink
-    else raised
-  let defending ← runActions rewarded passBoth
+  let defending ← runActions raised passBoth
   let current ← defending.combat.bind CombatChain.activeLink?
   let guarded ← if hits then some defending else runActions defending [⟨.player opponent, .defendCard wall⟩]
-  let dealt ← damage guarded
-  let deciding ← if obtains && hits then hitTrigger dealt else some dealt
-  let hasPrompt := obtains && hits && !crowded
+  let actual := if lostBoost then applyChainLinkMod guarded opponent live [] .self_ (.addPower (.const (-1))) .thisChainLink
+    else guarded
+  let aboveBase := boosted && !lostBoost
+  let dealt ← damage actual
+  let deciding ← if aboveBase && hits then hitTrigger dealt else some dealt
+  let hasPrompt := aboveBase && hits && !crowded
   let progressed ← if hasPrompt then
     runActions deciding [⟨.player payer, if take then .arsenalPut next else .arsenalSkip⟩] else some deciding
   let final ← runActions progressed (passBoth ++ passBoth)
-  return obtains == boosted && linkHasKeyword defending current .goAgain == boosted &&
-    dealt.pendingTriggers.length == (if obtains && hits then 1 else 0) &&
+  return !linkHasKeyword attacking first .goAgain && obtains == boosted &&
+    linkHasKeyword defending current .goAgain == boosted &&
+    dealt.pendingTriggers.length == (if aboveBase && hits then 1 else 0) &&
     (legalActions deciding).contains ⟨.player payer, .arsenalPut next⟩ == hasPrompt &&
     (final.zone (.player payer .arsenal)).length == (if crowded || (hasPrompt && take) then 1 else 0) &&
-    (final.poolOf payer).actionPoints == (if boosted then 1 else 0)
+    (final.poolOf payer).actionPoints == (if aboveBase then 1 else 0)
 
-#guard [4, 3, 2].all fun power => [true, false].all fun boosted => [true, false].all fun hits =>
-  [true, false].all fun crowded => [true, false].all fun take => bolt power boosted hits crowded take == some true
+#guard ["ELE_216_R", "ELE_217_Y", "ELE_218_B"].all fun id =>
+  [true, false].all fun boosted => [true, false].all fun hits => [true, false].all fun crowded =>
+    [true, false].all fun take =>
+      bolt id boosted hits crowded take false == some true
+
+#guard bolt "ELE_216_R" true true false true true == some true
 
 end FabTest.EleClassRangerHitSimulations

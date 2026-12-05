@@ -130,11 +130,23 @@ theorem addDecks_inv {s s' : GameState} {seat ph ph' : Nat} {decks : List DeckLi
 
 /-- Check whether a deck list is legal for the configured format. -/
 def deckLegalForConfig (cfg : GameConfig) (db : CardDB) (d : DeckList) : Bool :=
+  d.pool.all (fun id => (db.find? id).any (fun card =>
+    !card.front.hasType .macro && !card.front.hasType .event)) &&
   match cfg.format with
   | .classicConstructed => decide (CCDeckValid db cfg.banList d)
   | .silverAge => decide (SilverAgeDeckValid db cfg.banList cfg.silverAgeEligible d)
   | .draft => decide (DraftDeckValid db d)
+  | .upf =>
+    if cfg.smashPalace then decide (CoreDeckValid db d)
+    else decide (CoreDeckValid db d ∧ CopyLimitOk db 2 d.pool (db.find? d.hero))
+  | .blitz =>
+    decide (CoreDeckValid db d) && (cfg.limitedSet.isSome || decide (CopyLimitOk db 2 d.pool (db.find? d.hero)))
   | _ => decide (CoreDeckValid db d)
+
+/-- High Seas limited uses one shared macro before heroes are revealed (TRP A.7). -/
+def usesTreasureIsland (cfg : GameConfig) : Bool :=
+  cfg.limitedSet == some ⟨"SEA"⟩ &&
+    (cfg.format == .sealed || cfg.format == .draft || cfg.format == .blitz)
 
 /-- Build the initial `GameState` for a game if configuration, `CardDB`, and all decks are valid
 (CR 4.1.1-4.1.2). -/
@@ -146,10 +158,55 @@ def GameState.initial (cfg : GameConfig) (db : CardDB) (decks : List DeckList) :
     match addDecks s0 0 0 decks with
     | none => none
     | some (s1, _) =>
-      some { s1 with pending := [.chanceFirstPlayer], phase := .setup, result := none,
-                     playRollback := none }
+      let island := if usesTreasureIsland cfg then some { source := ⟨s1.nextId⟩ : TreasureIsland } else none
+      some { s1 with
+        pending := [.chanceFirstPlayer], phase := .setup, result := none
+        startingWeaponZones := decks.zipIdx.map fun (deck, seat) =>
+          (⟨seat⟩, ((db.find? deck.hero).map (·.front.weaponZoneCapacity)).getD 2)
+        nextId := s1.nextId + (if usesTreasureIsland cfg then 1 else 0), treasureIsland := island
+        playRollback := none }
   else
     none
+
+/-- Register shared physical event cards with unique identifiers for shuffling and private looks. -/
+def addPalaceEvents (s : GameState) (physStart : Nat) : List CardId → Option GameState
+  | [] => some s
+  | cid :: rest => do
+    let (next, _) ← addObject s .eventDeck
+      { kind := .card ⟨physStart⟩ cid, owner := ⟨0⟩, controller := ⟨0⟩
+        faceDown := true, timestamp := ⟨0⟩ } .bottom
+    addPalaceEvents next (physStart + 1) rest
+
+/-- Registering shared events preserves physical placement and the ownership of player zones. -/
+theorem addPalaceEvents_inv {s next : GameState} {start : Nat} {events : List CardId}
+    (wf : s.WF) (owners : s.OwnerOk) (h : addPalaceEvents s start events = some next) :
+    next.WF ∧ next.OwnerOk := by
+  induction events generalizing s start with
+  | nil =>
+    simp only [addPalaceEvents, Option.some.injEq] at h
+    subst next
+    exact ⟨wf, owners⟩
+  | cons event rest ih =>
+    unfold addPalaceEvents at h
+    cases hAdded : addObject s .eventDeck
+        { kind := .card ⟨start⟩ event, owner := ⟨0⟩, controller := ⟨0⟩
+          faceDown := true, timestamp := ⟨0⟩ } .bottom with
+    | none => simp only [hAdded] at h; cases h
+    | some res =>
+      obtain ⟨moved, id⟩ := res
+      simp only [hAdded] at h
+      exact ih (addObject_wf wf hAdded) (addObject_ownerOk wf owners hAdded) h
+
+/-- Configure a Smash Palace game with a nonempty shared deck of Event cards. -/
+def GameState.initialSmashPalace (db : CardDB) (decks : List DeckList)
+    (events : List CardId) : Option GameState := do
+  if decks.length < 2 || decks.length > 6 || events.isEmpty ||
+      !events.all (fun id => (db.find? id).any (·.front.hasType .event)) then none
+  else
+    let cfg : GameConfig := { format := .upf, mode := .upf decks.length, smashPalace := true }
+    let ready ← GameState.initial cfg db decks
+    let firstPhys := (ready.physIds.foldl (fun greatest id => max greatest id.n) 0) + 1
+    addPalaceEvents ready firstPhys events
 
 /-- Start a draft duel between two different seats of the same completed pod (TRP 8.2). -/
 def GameState.initialDraft (draft : BoosterDraft.State)
@@ -158,7 +215,7 @@ def GameState.initialDraft (draft : BoosterDraft.State)
   if first.1 = second.1 then none else
     let firstDeck ← (draft.deck first.1 first.2).toOption
     let secondDeck ← (draft.deck second.1 second.2).toOption
-    GameState.initial { format := .draft, ruleSet } draft.db [firstDeck, secondDeck]
+    GameState.initial { format := .draft, ruleSet, limitedSet := some draft.product.set } draft.db [firstDeck, secondDeck]
 
 /-- Every initial state created by `GameState.initial` has no active rollback snapshot (`RollbackOk`). -/
 theorem GameState.initial_rollbackOk {cfg : GameConfig} {db : CardDB} {decks : List DeckList}
@@ -190,7 +247,11 @@ theorem GameState.initial_inv {cfg : GameConfig} {db : CardDB} {decks : List Dec
       simp only [ha, Option.some.injEq] at h
       subst h
       obtain ⟨hwf1, hok1⟩ := addDecks_inv (empty_wf cfg db) (empty_ownerOk cfg db) ha
-      exact ⟨GameState.WF.congr hwf1 rfl rfl rfl rfl, GameState.OwnerOk.congr hok1 rfl rfl⟩
+      have hfresh : ∀ id ∈ s1.zoneIds, id.n < s1.nextId + (if usesTreasureIsland cfg then 1 else 0) :=
+        fun id member => Nat.lt_of_lt_of_le (hwf1.lt_nextId id member) (Nat.le_add_right _ _)
+      refine ⟨⟨hwf1.nodup, hwf1.table_of_zone, hwf1.zone_of_table, ?_, hwf1.zones_valid⟩,
+        GameState.OwnerOk.congr hok1 rfl rfl⟩
+      exact hfresh
   · cases h
 
 /-- `GameState.initial` satisfies `WF`. -/

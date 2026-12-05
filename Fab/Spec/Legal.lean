@@ -28,32 +28,37 @@ def LegalFrame (s : GameState) (a : Action) : Prop :=
     q = p ∧ loadoutCanFinish s p = true
   | .chanceShuffle z :: _, .chance, .shuffleOrder l =>
     z.Valid s.playerCount ∧ l.Perm (s.zone z)
+  | .chanceShufflePrefix z count :: _, .chance, .shuffleOrder l =>
+    z.Valid s.playerCount ∧ l.Perm ((s.zone z).take count)
   | .priority p _ :: _, .player q, .pass =>
     q = p
   | .priority p _ :: _, .player q, .playCard id asInstant mode =>
     q = p ∧ canPlayCard s p id asInstant mode = true
   | .priority p _ :: _, .player q, .attackWeapon wid =>
-    q = p ∧ canAttackWithWeapon s p wid = true
+    q = p ∧ canDeclareWeaponAttack s p wid = true
   | .priority p _ :: _, .player q, .activateAbility source index target secondTarget =>
     q = p ∧ (source, index, target, secondTarget) ∈ availableActivations s p
   | .defendPick defender :: _, .player q, .defendCard id =>
-    q = defender ∧
-    match s.combat.bind CombatChain.activeLink? with
-    | some link => canDefendWith s link defender id = true
-    | none => False
+    q = defender ∧ id ∈ (defendingOptions s defender).1
   | .defendPick defender :: _, .player q, .defendDone =>
-    q = defender
+    q = defender ∧ (defendingOptions s defender).2 = true
   | .chooseMode p layerId _ modeCount _ :: _, .player q, .pickMode idx =>
-    q = p ∧ idx < modeCount ∧ canPickCardMode s layerId idx = true
+    q = p ∧ idx < modeCount ∧ canPickCardMode s p layerId idx = true
   | .chooseMode p _ _ _ _ :: _, .player q, .cancelPlay =>
     q = p
-  | .chooseAttackRecipient p _ candidates :: _, .player q, action =>
-    q = p ∧ (action = .cancelPlay ∨ action ∈ candidates.map AttackTarget.selection)
+  | .chooseAttackRecipient p _ candidates canFinish :: _, .player q, action =>
+    q = p ∧ (action ∈ candidates.map AttackTarget.selection ∨ action = .cancelPlay ∨
+      (canFinish = true ∧ action = .pass))
+  | .chooseCombatDamageOrder p candidates :: _, .player q, action
+  | .chooseDefendingRecipient p candidates _ :: _, .player q, action =>
+    q = p ∧ action ∈ candidates.map AttackTarget.selection
   | .choosePlayHero p layerId _ modeIdx _ :: _, .player q, .pickHeroTarget hero =>
     q = p ∧ hero ∈ cardPlayHeroChoices s p layerId modeIdx
   | .choosePlayHero p _ _ _ _ :: _, .player q, .cancelPlay =>
     q = p
-  | .chooseArcaneDamageOrder p _ _ damages :: _, .player q, .pickHeroTarget hero =>
+  | .chooseAfflictionController p _ candidates :: _, .player q, .pickHeroTarget hero =>
+    q = p ∧ hero ∈ candidates
+  | .chooseDamageOrder p _ _ damages _ :: _, .player q, .pickHeroTarget hero =>
     q = p ∧ hero ∈ damages.map Prod.fst
   | .choosePlayWeapon p _ _ _ _ candidates :: _, .player q, .pickWeaponTarget id =>
     q = p ∧ id ∈ candidates
@@ -65,16 +70,16 @@ def LegalFrame (s : GameState) (a : Action) : Prop :=
     q = p
   | .choosePitch p layerId _ _ _ :: _, .player q, .pitchCard id =>
     q = p ∧ canPitchPaymentCard s p layerId id = true
-  | .choosePreventionPitch p :: _, .player q, .pitchCard id =>
-    q = p ∧ canPitchCard s p id = true
+  | .choosePreventionPitch p :: rest, .player q, .pitchCard id =>
+    q = p ∧ canPitchForEffect s p id rest = true
   | .choosePitch p _ _ _ _ :: _, .player q, .cancelPlay =>
     q = p
   | .chooseOptionalPlayCost p _ _ _ _ _ :: _, .player q, .pickMay _
   | .chooseOptionalPlayCost p _ _ _ _ _ :: _, .player q, .cancelPlay =>
     q = p
-  | .chooseVariableResources p _ _ _ _ limit optional :: _, .player q, .pickVariableResources amount =>
-    q = p ∧ validVariableResources limit optional amount = true
-  | .chooseVariableResources p _ _ _ _ _ _ :: _, .player q, .cancelPlay =>
+  | .chooseVariableResources p _ _ _ _ limit optional allowed :: _, .player q, .pickVariableResources amount =>
+    q = p ∧ validVariableResources limit optional amount allowed = true
+  | .chooseVariableResources p _ _ _ _ _ _ _ :: _, .player q, .cancelPlay =>
     q = p
   | .choosePermanentCost p _ _ _ _ _ candidates _ :: _, .player q, .pickObjectTarget id =>
     q = p ∧ id ∈ candidates
@@ -93,8 +98,16 @@ def LegalFrame (s : GameState) (a : Action) : Prop :=
     q = payment.payer ∧ canAnswerEffectPayment s payment accept = true
   | .chooseModal ctrl _ _ _ modes chooser :: _, .player q, .pickMode idx =>
     q = chooser.getD ctrl ∧ idx < modes.length
+  | .chanceEffect _ _ _ _ outcomes :: _, .chance, .pickMode idx =>
+    idx < outcomes.length
   | .chanceDie6 .. :: _, .chance, .die6Roll roll =>
     1 ≤ roll ∧ roll ≤ 6
+  | .chooseDieRerollStart tp _ _ _ :: _, .player q, .pickTriggerStart first =>
+    q = tp ∧ first ∈ s.turnOrder
+  | .chooseDieReroll p _ _ sources _ :: _, .player q, .pickReplacement choice =>
+    q = p ∧ match choice with
+    | some n => ObjId.mk n ∈ sources
+    | none => True
   | .chooseHandToDeck p _ :: _, .player q, .handToDeckPick id =>
     q = p ∧ id ∈ s.zone (.player p .hand)
   | .chooseDiscard p remaining candidates _ _ :: _, .player q, .pickDiscardCard id =>
@@ -106,15 +119,19 @@ def LegalFrame (s : GameState) (a : Action) : Prop :=
   | .chooseOpt p _ others _ _ :: _, .player q, .optPick _ selection =>
     q = p ∧ selection.all others.contains = true
   | .chooseArsenal tp :: _, .player q, .arsenalPut id =>
-    q = tp ∧ (s.zone (.player tp .arsenal)).isEmpty = true ∧ id ∈ s.zone (.player tp .hand)
+    q = tp ∧ s.hasArsenalSpace tp = true ∧ id ∈ s.zone (.player tp .hand)
   | .chooseArsenal tp :: _, .player q, .arsenalSkip =>
     q = tp
   | .choosePitchOrder p :: _, .player q, .pitchReturnPick id =>
     q = p ∧ id ∈ s.zone (.player p .pitch)
   | .chooseTriggerStart tp :: _, .player q, .pickTriggerStart start =>
     q = tp ∧ start ∈ s.turnOrder
-  | .chooseTriggerOrder p _ :: _, .player q, .pickTrigger tid hero equipment =>
-    q = p ∧ (s.pendingTriggers.any fun t => t.matchesDeclaration s tid p hero equipment) = true
+  | .chooseTriggerOrder p _ :: _, .player q, .pickTrigger tid hero first second =>
+    q = p ∧ (s.pendingTriggers.any fun t => t.matchesDeclaration s tid p hero first second) = true
+  | .chooseTriggerMode p _ trig :: _, .player q, .pickMode idx =>
+    q = trig.modalBeneficiary.getD p ∧ trig.canChooseMode s idx
+  | .chooseTriggerMode p _ trig :: _, .player q, .pickObjectTarget id =>
+    q = trig.modalBeneficiary.getD p ∧ id ∈ trig.chosenModeTargets s
   | .chooseTriggerGraveyard p _ _ _ candidates _ :: _, .player q, .pickTriggerGraveyardCard id =>
     q = p ∧ id ∈ candidates
   | .chooseReplacement aff _ cands canDecl :: _, .player q, .pickReplacement choice =>
@@ -122,9 +139,12 @@ def LegalFrame (s : GameState) (a : Action) : Prop :=
     match choice with
     | some cid => cid ∈ cands
     | none => canDecl = true
+  | .choosePitchResourceReplacement p _ sources _ :: _, .player q, .pickReplacement (some choice) =>
+    q = p ∧ ObjId.mk choice ∈ sources
+  | .choosePitchResourceReplacement p _ _ resume :: _, .player q, .cancelPlay => q = p ∧ resume.canCancel = true
   | _, _, _ => False
 
-set_option maxHeartbeats 400000 in
+set_option maxHeartbeats 600000 in
 instance decidableLegalFrame (s : GameState) (a : Action) : Decidable (LegalFrame s a) := by
   unfold LegalFrame
   cases s.pending with
@@ -134,7 +154,7 @@ instance decidableLegalFrame (s : GameState) (a : Action) : Decidable (LegalFram
       first
       | infer_instance
       | (dsimp only; cases s.combat.bind CombatChain.activeLink? <;> infer_instance)
-      | (rename_i choice; dsimp only; cases choice <;> infer_instance)
+      | (rename_i choice; (try dsimp only); cases choice <;> infer_instance)
 
 /-- Legality of conceding: in a 1v1 game, any seated player may concede at any time while the
 game is ongoing (CR 4.5). -/

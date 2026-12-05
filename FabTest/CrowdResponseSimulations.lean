@@ -90,4 +90,87 @@ private def prime (card : CardDef) (expected : Int) : Option Bool := do
 #guard [(FabCards.SUP.SUP_236_R, 4), (FabCards.SUP.SUP_237_Y, 3), (FabCards.SUP.SUP_238_B, 2)].all
   fun (card, boost) => prime card boost == some true
 
+private def jaws (life : Int) (priorCheer : Bool) : Option Bool := do
+  let card := FabCards.SUP.SUP_005_R
+  let s := board [card] life
+  let s := { s with crowdResponsesThisTurn := if priorCheer then [(payer, .cheer)] else [] }
+  let attacked ← play s card
+  let done ← if life < 24 then resolveTrigger attacked else some attacked
+  let link ← done.combat.bind CombatChain.activeLink?
+  return hasResponse done payer .cheer == (priorCheer || life < 24) &&
+    linkHasKeyword done link .goAgain == (priorCheer || life < 24)
+
+#guard [23, 24].all fun life => [false, true].all fun prior => jaws life prior == some true
+
+private def lifeGear (card token : CardDef) (life : Int) (allowed : Bool) : Option Bool := do
+  let (s, id) ← placeCard (board [card, token] life) payer .arms card
+  let act : Action := ⟨.player payer, .activateAbility id 0⟩
+  if !allowed then return !(legalActions s).contains act
+  let done ← runActions s (act :: passBoth)
+  return controlledPermanentCount done payer token.id == 3 && (done.locate id).isNone &&
+    (done.poolOf payer).resources == 6 && (done.poolOf payer).actionPoints == 1
+
+#guard [(FabCards.SUP.SUP_018, FabCards.SUP.SUP_241, 23), (FabCards.SUP.SUP_080, FabCards.TCC.TCC_105, 25)].all
+  fun (card, token, life) => lifeGear card token life true == some true && lifeGear card token 24 false == some true
+
+private def wild (cheered : Bool) : Option Bool := do
+  let card := FabCards.SUP.SUP_019_Y
+  let s := board [card] 24
+  let s := { s with crowdResponsesThisTurn := if cheered then [(payer, .cheer)] else [(opponent, .cheer)] }
+  let done ← play s card
+  return (done.poolOf payer).resources == (if cheered then 9 else 6)
+
+#guard [false, true].all fun cheered => wild cheered == some true
+
+private def respondedBlock (card : CardDef) (response : CrowdResponse) (prior : Bool) : Option Bool := do
+  let s := board [card] 24
+  let s := { s with crowdResponsesThisTurn := if prior then [(opponent, response)] else [(payer, response)] }
+  let (s, block) ← placeInHand s opponent card
+  let attacking ← play s plain
+  let declaring ← runActions attacking passBoth
+  let done ← runActions declaring [⟨.player opponent, .defendCard block⟩, ⟨.player opponent, .defendDone⟩]
+  let link ← done.combat.bind CombatChain.activeLink?
+  let base := (card.front.defense.getD 0).toNat
+  return objEffectiveDefense s block == card.front.defense && linkTotalDefense done link == base + if prior then 1 else 0
+
+#guard [(FabCards.SUP.SUP_061_Y, .cheer), (FabCards.SUP.SUP_123_Y, .boo)].all fun (card, response) =>
+  [false, true].all fun prior => respondedBlock card response prior == some true
+
+private def tame (isReviled : Bool) : Option Bool := do
+  let card := FabCards.SUP.SUP_024_R
+  let role := hero "Fixture target hero" (if isReviled then [.talent .reviled] else [.talent .revered])
+  let (s, _) ← placeCard (board [card, role] 24) opponent .hero role
+  let (s, arsenal) ← placeCard s opponent .arsenal plain
+  let attacking ← play s card
+  let ready ← if isReviled then resolveTrigger attacking else some attacking
+  let link ← ready.combat.bind CombatChain.activeLink?
+  let defending ← runActions ready passBoth
+  let hit ← runActions defending (⟨.player opponent, .defendDone⟩ :: passBoth ++ passBoth)
+  let done ← if isReviled then resolveTrigger hit else some hit
+  return linkAttackPower ready link == (card.front.power.getD 0).toNat + (if isReviled then 1 else 0) &&
+    (done.locate arsenal).isNone == isReviled &&
+    (done.zone (.player opponent .deck)).length == (if isReviled then 1 else 0)
+
+#guard [false, true].all fun reviled => tame reviled == some true
+
+private def pedestal : Option Bool := do
+  let card := FabCards.SUP.SUP_014_B
+  let tag (name : String) (supertypes : List Supertype) : CardDef :=
+    { plain with id := ⟨name⟩, front := { plain.front with name, supertypes } }
+  let revered := tag "Fixture Revered attack" [.talent .revered]
+  let guardian := tag "Fixture Guardian attack" [.class_ .guardian]
+  let (s, first) ← placeCard (board [card, revered, guardian] 24) payer .graveyard revered
+  let (s, second) ← placeCard s payer .graveyard guardian
+  let (s, bad) ← placeCard s payer .graveyard plain
+  let entered ← play s card
+  let choosing ← resolveTrigger entered
+  let pick (id : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard id⟩
+  let options := legalActions choosing
+  let done ← runActions choosing [pick (some first), pick none]
+  let top ← (done.zone (.player payer .deck)).head?
+  return options.contains (pick (some first)) && options.contains (pick (some second)) &&
+    !(options.contains (pick (some bad))) && (done.cardDefOf? top).any (·.id == revered.id)
+
+#guard pedestal == some true
+
 end FabTest.CrowdResponseSimulations

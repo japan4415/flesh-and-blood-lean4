@@ -146,12 +146,8 @@ private def weave (amount : Int) (fused elemental : Bool) : Option Bool := do
 -- ELE201 pays the item sacrifice after a Lightning Fusion and grants
 -- Go Again to the targeted action layer, including a non-attack layer.
 private def amulet (talent : Talent) (fused asAttack printed : Bool) : Option Bool := do
-  let item : CardDef :=
-    { id := ⟨"simulation-lightning-fusion-action-target-item"⟩
-      front := { name := "Test Lightning Fusion activation item", types := [.action], subtypes := [.item],
-                 supertypes := [.talent .lightning], keywords := [.goAgain],
-                 abilities := [.activated .instant false {} [{ cost := .destroySelf }] none false { body := .nop }] } }
-  let starter := attack "Test earlier Fusion attack" .elemental 2 0
+  let item := FabCards.ELE.ELE_201_B
+  let starter := withSingleFusionCost (attack "Test earlier Fusion attack" .elemental 2 0) talent
   let proof := attack "Test selected material for item" talent 1 0
   let base := attack "Test action card targeted by an item" .elemental 2 0
   let flags := if printed then [KeywordInst.goAgain] else []
@@ -164,23 +160,21 @@ private def amulet (talent : Talent) (fused asAttack printed : Bool) : Option Bo
   let (withTarget, obj) ← placeInHand withProof payer target
   let prepared ← runActions withTarget (play id :: passBoth)
   let source ← (prepared.zone (.player payer .permanent)).head?
-  let (paid, events) ← playWithFusion prepared payer earlier [.talent talent] true (if fused then [material] else [])
+  let (paid, events) ← playSingleFusion prepared payer earlier material fused
   let defending ← runActions paid (passBoth ++ passBoth)
   let after ← finish defending
   let next ← runActions after [play obj]
   let [layer] ← some (next.zone .stack) | none
   let qualified := talent == .lightning && events.contains (.revealed payer material proof.id)
-  let activate : Action := ⟨.player payer, .activateAbility source 0 none⟩
+  let activate : Action := ⟨.player payer, .activateAbility source 0 (some layer)⟩
   let declared ← if qualified then runActions next [activate] else some next
   let resolved ← if qualified then runActions declared passBoth else some declared
-  let info ← resolved.layerMeta.get? layer.n
-  let grant := if asAttack then { info with attackKeywords := [.goAgain] } else { info with goAgain := true }
-  let amended := if qualified then { resolved with layerMeta := resolved.layerMeta.insert layer.n grant } else resolved
   let finished ← if asAttack then do
-    let defending ← runActions amended (passBoth ++ passBoth)
+    let defending ← runActions resolved (passBoth ++ passBoth)
     finish defending
-    else runActions amended passBoth
+    else runActions resolved passBoth
   return (next.poolOf payer).actionPoints == 0 && qualified == (fused && talent == .lightning) &&
+    (legalActions next).contains activate == qualified &&
     (declared.locate source).isNone == qualified && (declared.zone .stack).contains layer &&
     (finished.poolOf payer).actionPoints == (if qualified || printed then 1 else 0)
 

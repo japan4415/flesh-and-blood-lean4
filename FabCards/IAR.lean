@@ -1,12 +1,15 @@
 module
 
 public import FabCards.IAR.Meta
+public import FabCards.DTD
 public import FabCards.WTR
 public import FabCards.HNT
 public import FabCards.ARC
 public import FabCards.MON
 public import FabCards.ELE
 public import FabCards.SEA
+public import FabCards.OMN
+public import FabCards.SUP
 
 @[expose] public section
 
@@ -278,7 +281,7 @@ def IAR_005 : CardDef :=
 /-- Corrupt and Conquer blocks reactions when played from banishment and clears the arsenal on a hero hit. -/
 def IAR_164_R : CardDef :=
   { WTR.draftCard IAR_164_R_meta [
-      .static_ (some .playedFromBanished) .self_ .forbidDefenseReactionsOnAttack,
+      .static_ (some .playedFromOwnBanished) .self_ .forbidDefenseReactionsOnAttack,
       .triggered .onHitHero false none none { body := .prim (.banishArsenal .defendingHero) }]
     with status := .full }
 
@@ -372,8 +375,8 @@ def IAR_217_B : CardDef := { stepThroughRealms IAR_217_B_meta 2 with status := .
 
 /-- Unbound by Shadow creates a Gate only if the attack was played from banishment. -/
 def IAR_178_R : CardDef :=
-  { WTR.draftCard IAR_178_R_meta [.triggered .onAttack false none (some .playedFromBanished) {
-    body := createGate }] with status := .full }
+  { WTR.draftCard IAR_178_R_meta [.triggered .onAttack false none none {
+    body := .ifThen .playedFromOwnBanished createGate .nop }] with status := .full }
 
 /-- Create a Gate when this card defends the attack of a Shadow hero. -/
 def damTheShadowake (base : CardDef) : CardDef :=
@@ -449,21 +452,21 @@ def IAR_202_B : CardDef :=
 
 /-- Strengthen this attack if it was played from banished and condition its additional ability. -/
 def shadowrealmAttack (base : CardDef) (ability : Ability) : CardDef :=
-  WTR.draftCard base [.static_ (some .playedFromBanished) .self_ (.addPower (.const 1)), ability]
+  WTR.draftCard base [.static_ (some .playedFromOwnBanished) .self_ (.addPower (.const 1)), ability]
 
 /-- Harrower gains life based on the damage of its hit when played from banished. -/
 def IAR_174_B : CardDef :=
-  { shadowrealmAttack IAR_174_B_meta (.triggered .onHitHero false none (some .playedFromBanished) {
+  { shadowrealmAttack IAR_174_B_meta (.triggered .onHitHero false none (some .playedFromOwnBanished) {
     body := .prim (.gainLifeForAttackDamage .controller) }) with status := .full }
 
 /-- Harvester has Overpower if it was played from banished. -/
 def IAR_175_R : CardDef :=
-  { shadowrealmAttack IAR_175_R_meta (.static_ (some .playedFromBanished) .self_ (.grantKeyword .overpower))
+  { shadowrealmAttack IAR_175_R_meta (.static_ (some .playedFromOwnBanished) .self_ (.grantKeyword .overpower))
     with status := .full }
 
 /-- Reaper has Go Again if it was played from banished. -/
 def IAR_176_Y : CardDef :=
-  { shadowrealmAttack IAR_176_Y_meta (.static_ (some .playedFromBanished) .self_ (.grantKeyword .goAgain))
+  { shadowrealmAttack IAR_176_Y_meta (.static_ (some .playedFromOwnBanished) .self_ (.grantKeyword .goAgain))
     with status := .full }
 
 /-- Murmur has Go Again once a card has entered its controller's banished zone this turn. -/
@@ -528,7 +531,7 @@ def IAR_157_Y : CardDef :=
 
 /-- Empower the next attack and conceal the hit hero's banished cards. -/
 def IAR_229_R : CardDef :=
-  let hit := Effect.prim (.concealBanished .defendingHero)
+  let hit := Effect.prim (.banishedCardEffect (.concealAll .defendingHero))
   { WTR.draftCard IAR_229_R_meta [] (some {
       body := .seqL [
         .grant (.nextAttack .any) (.addPower (.const 3)) .thisTurn,
@@ -622,6 +625,144 @@ def IAR_037_B : CardDef :=
       body := .ifThen .banishedSixPowerThisTurn createBlasmophet .nop })
     with status := .full }
 
+/-- Baalghor banishes cards it sees pitched and strengthens attacks played from its own banishment. -/
+def IAR_159 : CardDef :=
+  { WTR.draftCard IAR_159_meta [
+    .triggered (.onControlledPitch .any) false none none {
+      body := .prim (.banishedCardEffect (.banishPitchedCard)) },
+    .static_ (some .playedFromBanished) (.allAttacks .attackAction) (.addPower (.const 3))]
+    with status := .full }
+
+/-- Head Banging Chorus grants its hit ability until its Suspense aura leaves the arena. -/
+def IAR_256_Y : CardDef :=
+  let hit := Effect.ifThen (.zoneEmpty .controller .hand) (.prim (.draw .controller (.const 1))) .nop
+  { SUP.suspenseAura IAR_256_Y_meta [
+    .static_ none .self_ (.firstMatchingAttackGetsTrigger [.class_ .guardian, .talent .revered] .onHitHero hit)]
+    with status := .full }
+
+/-- Blasmophet permits one Blood Debt action per turn and checks its upkeep on every end phase. -/
+def IAR_221 : CardDef :=
+  { WTR.draftCard IAR_221_meta [
+    .static_ none .self_ (.playOneMatchingFromBanished { types := [.action], keywords := [.bloodDebt] }),
+    .triggered .onEachEndPhase false none none { body := .seqL [
+      .banishChosen .controller .hand true .any .nop .nop,
+      .ifThen .banishedBloodDebtThisTurn .nop (.prim (.destroy .self_))] }]
+    with status := .full }
+
+/-- Planar Chaos expands the next Gate activation's target to any player's banished zone. -/
+def IAR_180_R : CardDef :=
+  { WTR.draftCard IAR_180_R_meta [] (some { body := .seqL [createGate,
+    .grant (.player .controller) (.nextActivationMayTargetAnyBanished IAR_222.id) .thisTurn] })
+    with status := .full }
+
+/-- Dimenxxional Ferryman bottoms itself and a face-up Blood Debt action in the chosen order. -/
+def IAR_179_B : CardDef :=
+  { WTR.draftCard IAR_179_B_meta [] (some {
+    body := .prim (.banishedCardEffect (.bottomWithSource { types := [.action], keywords := [.bloodDebt] })) })
+    with status := .full }
+
+/-- Chains of Consecration shields all recipients from the declared Ally this turn. -/
+def IAR_259_Y : CardDef :=
+  { WTR.draftCard IAR_259_Y_meta [] (some {
+    targets := [{ kind := .livingCard false, filter := { subtypes := [.ally] } }]
+    body := .prim (.preventAllDamageOnce .controller none (some (.slot 0))) })
+    with status := .full }
+
+/-- Hoodwink discards itself and any other selected cards to shield their combined base defense. -/
+def IAR_262_B : CardDef :=
+  { WTR.draftCard IAR_262_B_meta [.activated .instant false {} [{ cost := .discardSelfAndAnyHandCards ⟨0⟩ }]
+    none false { body := .prim (.preventNextDamage .controller (.varVal ⟨0⟩) .thisTurn (some .arcane)) }]
+    with status := .full }
+
+/-- Channel Stormgarden creates Lightning Flow and watches its controller's first such destruction. -/
+def IAR_257_Y : CardDef :=
+  { WTR.draftCard IAR_257_Y_meta [
+    .triggered .onEnterArena false none none { body := .prim (.createToken .controller OMN.OMN_203.id 1) },
+    .triggered (.onFirstDestroyedByController OMN.lightningFlowFilter) false none none {
+      body := .prim (.amp .controller 1) },
+    ELE.channelMaintenance (.talent .lightning)]
+    with status := .full }
+
+/-- Violent Gusto records the chosen Aura's name on this attack for its later hero hit. -/
+def IAR_228_R : CardDef :=
+  { WTR.draftCard IAR_228_R_meta [
+    .triggered .onAttackHero false none none { body := .prim (.permanentControl (.nameAndReturnAura .defendingHero)) },
+    .triggered .onHitHero false none none { body := .prim (.permanentControl (.returnNamedAuras .defendingHero)) }]
+    with status := .full }
+
+/-- Crushing Headache clears the non-attack actions actually revealed from its crushed hero's two zones. -/
+def IAR_244_R : CardDef :=
+  { WTR.draftCard IAR_244_R_meta [.triggered .onCrush false none none {
+    body := .prim (.privateCardMove (.revealHandAndArsenal .defendingHero {
+      types := [.action], excludeSubtypes := [.attack] })) }]
+    with status := .full }
+
+/-- Both Viserai printings share their front-side Runechant trigger and Usurper's back-side abilities. -/
+def shadowViserai (base : CardDef) : CardDef :=
+  let rune := ARC.runechantToken.id
+  let front := { base.front with abilities := [
+    .triggered (.onCreateToken rune) false none none { body := .seqL [
+      .prim (.banishTopDeck .controller 1 false),
+      .prim (.transform (.traverse false (.creations rune 3)))] } ] }
+  let back := base.back.map fun face => { face with abilities := [
+    .static_ none .self_ (.firstPlayedAttackActionWithKeywordGoAgain .bloodDebt),
+    .triggered .onEachEndPhase false none none {
+      body := .prim (.transform (.traverse true (.creationOrActivation IAR_222.id) true)) } ] }
+  { base with front, back }
+
+/-- Viserai, the Forsaken. -/
+def IAR_106 : CardDef := { shadowViserai IAR_106_meta with status := .full }
+
+/-- Viserai, Between Worlds. -/
+def IAR_107 : CardDef := { shadowViserai IAR_107_meta with status := .full }
+
+/-- Usurp the Shadow Throne is discounted after an Usurp and converts a hit into a life exchange. -/
+def IAR_110_B : CardDef :=
+  { WTR.draftCard IAR_110_B_meta [
+    .static_ (some .usurpedThisTurn) .self_ .playableFromBanished,
+    .static_ (some .usurpedThisTurn) .self_ (.modifyCost (-6)),
+    .triggered .onHitHero false none none {
+      body := .prim (.banishedCardEffect (.concealAllAndExchangeLife .defendingHero)) }]
+    with status := .full }
+
+/-- Arknight Descendancy counts all controlled Runechants and exchanges up to 3 life for tokens when banished. -/
+def IAR_111_B : CardDef :=
+  { WTR.draftCard IAR_111_B_meta [
+    .static_ none .self_ (.modifyPlayCostPerRunechant (-1)),
+    .triggered .onBanish false none none {
+      body := .prim (.lifeLossEffect (.payLifeForTokens 3 ARC.runechantToken.id)) }]
+    with status := .full }
+
+/-- Bloodsong Gloomblade may banish an Aura permanent controlled by the hero it hits. -/
+def IAR_114_R : CardDef :=
+  { gloomblade IAR_114_R_meta [.triggered .onHitHero false none none {
+    targets := [{ kind := .aura .defendingHero, minCount := 0 }]
+    body := .prim (.banish (.slot 0) false) }]
+    with status := .full }
+
+/-- Embrace Sin empowers the next attack and gives a single Runechant-Aura play from banishment. -/
+def IAR_120_Y : CardDef :=
+  let rune : CardFilter := { subtypes := [.aura], nameContains := some "Runechant" }
+  { WTR.draftCard IAR_120_Y_meta [] (some { body := .seqL [
+    .grant (.nextAttack .any) (.addPower (.const 2)) .thisTurn,
+    .grant (.player .controller) (.playOneMatchingFromBanished rune) .thisTurn] })
+    with status := .full }
+
+/-- Sonata Dystopia converts an X-resource and X-Runechant payment into the next attack action's bonuses. -/
+def IAR_144_B : CardDef :=
+  let rune : CardFilter := { runechantObject := true }
+  let next := ModScope.nextAttack .attackAction
+  let create := Effect.prim (.createTokenAmount .controller ARC.runechantToken.id .xValue)
+  let printed := { IAR_144_B_meta with front := { IAR_144_B_meta.front with keywords := [.goAgain] } }
+  { WTR.draftCard printed [] (some {
+    extraCosts := [{ cost := .destroyVariablePermanents rune }]
+    body := .seqL [
+      .grant (.nextCardCosts .attackAction 1) (.reduceCostBy .xValue) .thisTurn,
+      .grant next (.addPower .xValue) .thisTurn,
+      .grant next (.grantKeyword .overpower) .thisTurn,
+      .grant next (.grantTrigger .onHit none create) .thisTurn] })
+    with status := .full }
+
 /-- The hero hit by the Gloomblade chooses which card to banish from the specified zone. -/
 def handOrArsenalGloomblade (base : CardDef) (zone : ZoneRef) : CardDef :=
   gloomblade base [.triggered .onHitHero false none none {
@@ -635,6 +776,22 @@ def IAR_115_R : CardDef :=
 def IAR_116_R : CardDef :=
   { handOrArsenalGloomblade IAR_116_R_meta .arsenal with status := .full }
 
+/-- Corpse Cover sacrifices or discards an Ally before installing a shield. -/
+def corpseCover (base : CardDef) : CardDef :=
+  WTR.draftCard base [.activated .instant true {} [
+    { cost := .destroyOrDiscard { subtypes := [.ally] } 1 }]
+    (some .sourceDefending) false {
+      body := .prim (.preventNextDamage .controller (.const 2) .thisTurn) }]
+
+/-- Corpse Cover, red. -/
+def IAR_097_R : CardDef := { corpseCover IAR_097_R_meta with status := .full }
+
+/-- Corpse Cover, yellow. -/
+def IAR_098_Y : CardDef := { corpseCover IAR_098_Y_meta with status := .full }
+
+/-- Corpse Cover, blue. -/
+def IAR_099_B : CardDef := { corpseCover IAR_099_B_meta with status := .full }
+
 /-- Offer the choice between destroying an ally and discarding one before granting the reward. -/
 def optionalAllyPayment (reward : Effect) : Effect :=
   let ally : CardFilter := { subtypes := [.ally] }
@@ -645,6 +802,14 @@ def optionalAllyPayment (reward : Effect) : Effect :=
   let choose := Effect.ifThen controlled
     (.ifThen inHand (.chooseOneL [destroy, discard]) destroy) discard
   .ifThen (.or_ controlled inHand) (.may choose .nop) .nop
+
+/-- Danse Macabre can give the entering Ally one attack with Go Again before its end-phase destruction. -/
+def IAR_091 : CardDef :=
+  let ally : CardFilter := { subtypes := [.ally] }
+  { WTR.draftCard IAR_091_meta [
+      .triggered (.onControlledPermanentEnters ally) false none none {
+        body := .prim (.tapCards (.supportEnteringAlly 2)) } ]
+    with status := .full }
 
 /-- Bone Barrier gains defense on the current link when its controller pays with an ally. -/
 def IAR_093_B : CardDef :=
@@ -687,11 +852,14 @@ def IAR_252_B : CardDef :=
   { WTR.draftCard IAR_252_B_meta [.triggered .onAttack false none none {
       body := .destroyPermanentChoice .controller ponder true reward .nop }] with status := .full }
 
-/-- Repentance equipment can be destroyed to conceal a Blood Debt card. -/
-def repentance (base : CardDef) : CardDef :=
-  let choice : BanishedConcealChoice := { target := .controller, filter := { keywords := [.bloodDebt] } }
-  WTR.draftCard base [.activated .instant false {} [{ cost := .destroySelf }] none false {
-    body := .prim (.chooseBanishedToConceal choice) }]
+/-- Pay the equipment's printed cost to conceal a Blood Debt card in the controller's banished zone. -/
+def repentance (base : CardDef) (cost : ExtraCost := .destroySelf) : CardDef :=
+  let choice : PublicConcealChoice := { scope := .banished .controller, filter := { keywords := [.bloodDebt] } }
+  WTR.draftCard base [.activated .instant false {} [{ cost }] none false {
+    body := .prim (.concealPublicCards (.choose choice)) }]
+
+/-- Hex Gauntlet can be banished to conceal a Blood Debt card, including itself. -/
+def IAR_004 : CardDef := { repentance IAR_004_meta .banishSelf with status := .full }
 
 /-- Grille of Repentance. -/
 def IAR_161 : CardDef := { repentance IAR_161_meta with status := .full }
@@ -705,22 +873,29 @@ def IAR_163 : CardDef := { repentance IAR_163_meta with status := .full }
 /-- When defending, conceal a card in the attacking hero's banished zone. -/
 def IAR_223 : CardDef :=
   { WTR.draftCard IAR_223_meta [.triggered .onDefend false none none {
-    body := .prim (.chooseBanishedToConceal { target := .attackingHero }) }] with status := .full }
+    body := .prim (.concealPublicCards (.choose { scope := .banished .attackingHero })) }] with status := .full }
 
 /-- Conceal up to three cards, creating one Runechant for each Shadow card turned face down. -/
 def IAR_121_Y : CardDef :=
-  let choice : BanishedConcealChoice := {
-    target := .controller
+  let choice : PublicConcealChoice := {
+    scope := .banished .controller
     limit := 3
     optional := true
     reward := some ({ supertypes := [.talent .shadow] }, ARC.runechantToken.id) }
-  { WTR.draftCard IAR_121_Y_meta [] (some { body := .prim (.chooseBanishedToConceal choice) })
+  { WTR.draftCard IAR_121_Y_meta [] (some { body := .prim (.concealPublicCards (.choose choice)) })
     with status := .full }
 
 /-- Reveal the top card while defending and keep only a six-power match on top. -/
 def IAR_038 : CardDef :=
   { WTR.draftCard IAR_038_meta [.triggered .onDefend false none none {
     body := .prim (.revealDeckTopForNextAttack WTR.power6Filter) }] with status := .full }
+
+/-- Apex Buster can be discarded to destroy a defender of your large attack. -/
+def IAR_039_Y : CardDef :=
+  { WTR.draftCard IAR_039_Y_meta [
+      .activated .instant false { resources := 2 } [{ cost := .discardSelf }] none false {
+        targets := [{ kind := .cardDefendingControlledAttack 6 }]
+        body := .prim (.destroy (.slot 0)) } ] with status := .full }
 
 /-- Set up the next attack with a power bonus and conditional Overpower. -/
 def rocktopBellow (base : CardDef) (bonus : Int) : CardDef :=
@@ -756,6 +931,14 @@ def IAR_084_R : CardDef :=
 /-- Restless Corporal taps to recover a card and gives Go Again. -/
 def IAR_085_R : CardDef :=
   { restlessUtility IAR_085_R_meta (.prim (.recoverBanished .controller false)) with status := .full }
+
+/-- At every turn's start, Bridge survives if its controller recovers an eligible Zombie. -/
+def IAR_058_B : CardDef :=
+  let upkeep : EffectDef := {
+    body := .prim (.recoverBanished .controller true (.maintainSource { subtypes := [.zombie] })) }
+  { WTR.draftCard IAR_058_B_meta [
+      .triggered .onStartOfTurn false none none upkeep,
+      .triggered .onOpponentStartOfTurn false none none upkeep ] with status := .full }
 
 /-- Offer to recover a banished card and reward a revealed Zombie. -/
 def shadowrealm (base : CardDef) (reward : BanishedRecoveryReward) : CardDef :=
@@ -841,6 +1024,81 @@ def IAR_090 : CardDef := { WTR.draftCard IAR_090_meta [
 /-- Produce a Corrupted Corpse in banished, subject to normal play permission. -/
 def corruptedCorpse : Effect := .prim (.createCard .controller IAR_090.id (.const 1) .banished)
 
+/-- Vox Necropolis — grant tapped graveyard and banished entry attacks and Zombie actions. -/
+def IAR_055 : CardDef :=
+  let zombie : CardFilter := { subtypes := [.zombie] }
+  { WTR.draftCard IAR_055_meta [
+    .static_ none .self_ (.graveyardOrBanishedAllyAttackOnEntry zombie),
+    .static_ none .self_ (.grantTappedAllyAttack zombie 1 false)]
+    with status := .full }
+
+/-- Tome of Necrosis — destroy or discard one Ally, then draw and untap your hero. -/
+def IAR_092_R : CardDef :=
+  { WTR.draftCard IAR_092_R_meta [] (some {
+    extraCosts := [{ cost := .destroyOrDiscard { subtypes := [.ally] } 1 }]
+    body := .seqL [.prim (.draw .controller (.const 1)), .prim (.untapHero .controller)] })
+    with status := .full }
+
+/-- A Forsaken Strike mode combination without repeating any chosen instruction. -/
+def forsakenMode (gate power again : Bool) (label : String) : ModeSpec :=
+  { label := some label
+    materialCount := some (([gate, power, again].filter id).length)
+    onAttack := if gate then some createGate else none
+    body := .seqL (
+      (if power then [.grant .self_ (.addPower (.const 2)) .thisChainLink] else []) ++
+      (if again then [.grant .self_ (.grantKeyword .goAgain) .thisChainLink] else [])) }
+
+/-- Forsaken Strike — choose a distinct mode per Zombie paid, capped at all three modes. -/
+def IAR_057_Y : CardDef :=
+  { WTR.draftCard IAR_057_Y_meta [] (some {
+    extraCosts := [{ cost := .destroyOrDiscard { subtypes := [.zombie] } 3 3, optional := true }]
+    modes := [
+      forsakenMode true false false "Create a Gate",
+      forsakenMode false true false "+2 power",
+      forsakenMode false false true "Go again",
+      forsakenMode true true false "Create a Gate and +2 power",
+      forsakenMode true false true "Create a Gate and go again",
+      forsakenMode false true true "+2 power and go again",
+      forsakenMode true true true "Create a Gate, +2 power, and go again"] })
+    with status := .full }
+
+/-- An instant Bind Aura granting its host power and the same reward on a hero hit or death. -/
+def allyMark (base : CardDef) (reward : Effect) : CardDef :=
+  WTR.draftCard base [
+    .static_ none .boundPermanent (.addPower (.const 1)),
+    .static_ none .boundPermanent (.grantTrigger .onHitHero none reward),
+    .static_ none .boundPermanent (.grantTrigger .onDeath none reward)
+  ] (some { body := .prim (.transform (.bindAsEntering { subtypes := [.ally] })) })
+
+/-- Mark of Neverest — conceal a card in banishment to create a Corrupted Corpse. -/
+def IAR_066_B : CardDef :=
+  { allyMark IAR_066_B_meta (.prim (.concealPublicCards (.choose {
+    scope := .banished .controller, optional := true, createdCardReward := some IAR_090.id })))
+    with status := .full }
+
+/-- Mark of Pathstone — the ally's hero hit and death each gain a life. -/
+def IAR_067_B : CardDef :=
+  { allyMark IAR_067_B_meta (.prim (.gainLife .controller (.const 1))) with status := .full }
+
+/-- Mark of Ushering — the ally's hero hit and death each create a Gate. -/
+def IAR_068_B : CardDef :=
+  { allyMark IAR_068_B_meta createGate with status := .full }
+
+/-- Both Malice heroes give one chosen Zombie graveyard play and observe controlled Zombie deaths. -/
+def malice (base : CardDef) : CardDef :=
+  let zombie : CardFilter := { subtypes := [.zombie] }
+  WTR.draftCard base [
+    .activated .action false { actionPoints := 1, resources := 1 } [{ cost := .tapSource }] none true {
+      targets := [{ kind := .cardInZone .controller .graveyard, filter := zombie }]
+      body := .prim (.prepareGraveyardPlay (.allowTarget (.slot 0))) },
+    .triggered (.onControlledAllyDeath zombie true) false none none { body := corruptedCorpse } ]
+
+/-- Malice, Domina of the Dead. -/
+def IAR_053 : CardDef := { malice IAR_053_meta with status := .full }
+
+/-- Malice, young. -/
+def IAR_054 : CardDef := { malice IAR_054_meta with status := .full }
+
 /-- Restless Outlaw creates a Corrupted Corpse when it dies. -/
 def IAR_086_R : CardDef :=
   { WTR.draftCard IAR_086_R_meta [.triggered .onDeath false none none { body := corruptedCorpse }]
@@ -887,7 +1145,7 @@ def IAR_122_Y : CardDef :=
 def enshrineSin (base : CardDef) (extra : Int) : CardDef :=
   let card := WTR.draftCard base [
       .static_ none .self_ .playableFromBanished,
-      .static_ (some .playedFromBanished) .self_ (.modifyCost extra)]
+      .static_ (some .playedFromOwnBanished) .self_ (.modifyCost extra)]
     (some { body := .seqL [.prim (.opt .controller 1), .prim (.createToken .controller ARC.ARC_112.id 1)] })
   { card with front := { card.front with keywords := (.goAgain :: card.front.keywords).eraseDups } }
 
@@ -937,7 +1195,7 @@ def IAR_112_R : CardDef :=
   let rune : CardFilter := { subtypes := [.aura], nameContains := some "Runechant" }
   let search := Effect.prim (.searchDeck .controller rune (some 1) .arena false none)
   { gloomblade IAR_112_R_meta [
-      .triggered .onAttack false none (some .playedFromBanished) { body := .may search .nop } ]
+      .triggered .onAttack false none (some .playedFromOwnBanished) { body := .may search .nop } ]
     with status := .full }
 
 /-- Open the Gate to i'Arathael creates a Gate on a hit or its own qualifying banishment. -/
@@ -945,6 +1203,16 @@ def IAR_166_R : CardDef := { WTR.draftCard IAR_166_R_meta [
     .triggered .onHit false none none { body := createGate },
     .triggered .onBanishedFromHandOrDeck false none none { body := createGate } ]
   with status := .full }
+
+/-- Ice Aged Oak fills the hit hero's exposed armor slots only after an Ice pitch for this play. -/
+def IAR_260_B : CardDef :=
+  let ice := Condition.pitchedForCurrentPlay { supertypes := [.talent .ice] }
+  { WTR.draftCard IAR_260_B_meta [
+    .static_ (some ice) .self_ (.grantKeyword .dominate),
+    .triggered .onHitHero false none none { body := .prim (.createToken .controller ELE.ELE_109.id 1) },
+    .triggered .onHitHero false none (some ice) {
+      body := .prim (.equipmentOperation (.createFrostbiteAt (.eachOf .defendingHero))) } ]
+    with status := .full }
 
 /-- Ancient Earth Oak creates Frostbite and uses only its own paid Earth pitch to check Earth Bond. -/
 def IAR_261_R : CardDef :=
@@ -1028,6 +1296,21 @@ def consumingAttack (base : CardDef) (bonus : ContinuousMod) : CardDef :=
   { imported with front := { imported.front with
       playRequirement := some (.controlsNamedArenaObject blasmophetNames) } }
 
+/-- Give controlled Blasmophet tokens a tap-to-attack ability for this turn. -/
+def blasmophetAttackGrant : Effect :=
+  let filter : CardFilter := { types := [.token], subtypes := [.ally], nameIn := ["Blasmophet, the Insatiable Hunger"] }
+  .grant (.player .controller) (.grantTappedAllyAttack filter 0 true) .thisTurn
+
+/-- Consuming Appetite can be banished from hand to grant Blasmophet attacks. -/
+def IAR_008_Y : CardDef :=
+  { WTR.draftCard IAR_008_Y_meta [
+      .activated .instant false { resources := 1 } [{ cost := .banishSelfFromHand }] none false {
+        body := blasmophetAttackGrant } ] with status := .full }
+
+/-- Consuming Command grants Blasmophet attacks on resolution. -/
+def IAR_036_B : CardDef :=
+  { WTR.draftCard IAR_036_B_meta [] (some { body := blasmophetAttackGrant }) with status := .full }
+
 /-- Consuming Lash can instead be banished from hand to give the next attack Go Again. -/
 def IAR_009_Y : CardDef := { consumingAttack IAR_009_Y_meta (.grantKeyword .goAgain) with status := .full }
 
@@ -1046,6 +1329,13 @@ def IAR_108 : CardDef := { WTR.draftCard IAR_108_meta [
     .triggered .onHitHero false none none { body := .prim (.createToken .controller ARC.ARC_112.id 1) } ]
   with status := .full }
 
+/-- Wind Slicer suppresses the hero card's abilities during that hero's next action phase. -/
+def IAR_246_B : CardDef :=
+  { OMN.shurikenAttack IAR_246_B_meta [
+      .triggered .onHitHero false none none {
+        body := .grant (.hero .defendingHero) .loseAllAbilities .nextActionPhase } ]
+    with status := .full }
+
 /-- Cogwerx Prong Bot can supply steam on a hit or be discarded to create a Golden Cog. -/
 def IAR_247_Y : CardDef :=
   let crankItems : CardFilter := { subtypes := [.item], keywords := [.crank] }
@@ -1057,36 +1347,135 @@ def IAR_247_Y : CardDef :=
         body := .prim (.createToken .controller SEA.SEA_042.id 1) } ]
     with status := .full }
 
+/-- Blessing of Suraya creates Ponder when a card enters its player's soul. -/
+def IAR_258_Y : CardDef :=
+  { DTD.soulEntryBlessing IAR_258_Y_meta (.prim (.createToken .controller DYN.DYN_244.id 1)) with status := .full }
+
+/-- Appalling Bearers sacrifices the equipment and a Zombie card to prevent damage. -/
+def IAR_056 : CardDef :=
+  { WTR.draftCard IAR_056_meta [
+    .activated .instant false {} [{ cost := .discardChoice { subtypes := [.zombie] } 1 }, { cost := .destroySelf }]
+      none false { body := .prim (.preventNextDamage .controller (.const 2) .thisTurn) } ] with status := .full }
+
+/-- Banish another hand card face up to improve this defending card for the turn. -/
+def rallyShadowHorde (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .activated .instant true {} [{ cost := .banishHandCard .any }] (some .sourceDefending) false {
+      body := .grant .self_ (.addDefense (.const 2)) .thisTurn } ]
+
+/-- Harbinger of Destruction creates two Gates on hit after a Shadow banishment. -/
+def IAR_170_R : CardDef :=
+  let shadow := Condition.banishedForPlayMatches { supertypes := [.talent .shadow] }
+  { WTR.draftCard IAR_170_R_meta [
+    .triggered .onHit false none (some shadow) { body := .prim (.createToken .controller IAR_222.id 2) } ]
+    (some { body := .nop, extraCosts := [{ cost := .banishHandCard .any }] }) with status := .full }
+
+/-- Rally the Shadow Horde, red. -/
+def IAR_171_R : CardDef := { rallyShadowHorde IAR_171_R_meta with status := .full }
+
+/-- Rally the Shadow Horde, yellow. -/
+def IAR_172_Y : CardDef := { rallyShadowHorde IAR_172_Y_meta with status := .full }
+
+/-- Rally the Shadow Horde, blue. -/
+def IAR_173_B : CardDef := { rallyShadowHorde IAR_173_B_meta with status := .full }
+
+/-- Permanent Interment pumps the attack for each Shadow card its payment turns face down. -/
+def permanentInterment (base : CardDef) : CardDef :=
+  let conceal : PublicConcealChoice := {
+    scope := .banished .controller, filter := { supertypes := [.talent .shadow] }
+    limit := 3, powerPerCard := 1 }
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .prim (.concealPublicCards (.payUpTo conceal)) }]
+
+/-- Permanent Interment, red. -/
+def IAR_191_R : CardDef := { permanentInterment IAR_191_R_meta with status := .full }
+
+/-- Permanent Interment, yellow. -/
+def IAR_192_Y : CardDef := { permanentInterment IAR_192_Y_meta with status := .full }
+
+/-- Permanent Interment, blue. -/
+def IAR_193_B : CardDef := { permanentInterment IAR_193_B_meta with status := .full }
+
+/-- Astral Ambience creates a shield on Fragment and can tap a shield to gain Go Again. -/
+def IAR_250_Y : CardDef :=
+  let shield : CardFilter := { types := [.token], nameIn := ["Spectral Shield"] }
+  { WTR.draftCard IAR_250_Y_meta [
+      .triggered .onFragment false none none { body := .prim (.createToken .controller MON.MON_104.id 1) },
+      .activated .instant false {} [{ cost := .setPermanentTapped shield true }] none false {
+        body := .grant .self_ (.grantKeyword .goAgain) .thisTurn } ]
+    with status := .full }
+
+/-- Fresh from the Forge sharpens each dagger and makes the next dagger hit offer a mark payment. -/
+def IAR_255_R : CardDef :=
+  let dagger : CardFilter := { types := [.weapon], subtypes := [.dagger] }
+  let hit : DelayedAttackHit := { filter := dagger, hitsHero := true, includeFlickedDaggers := true }
+  let mark := Effect.prim (.removeWeaponCounter .triggerAttackSource .plusOnePower none true
+    (some (.defendingHero, .markHero)))
+  { WTR.draftCard IAR_255_R_meta [] (some { body := .seqL [
+      .prim (.sharpenControlled dagger), .onAttackHitThisTurn hit mark ] })
+    with status := .full }
+
+/-- Skeletal Puppetry trades either resources or an Ally for a bonus to the next Ally attack. -/
+def skeletalPuppetry (base : CardDef) (power : Int) : CardDef :=
+  let ally : CardFilter := { subtypes := [.ally] }
+  WTR.draftCard base [] (some {
+    discardInsteadOfResources := some ally
+    body := .seqL [
+      .grant (.nextAttack ally) (.addPower (.const power)) .thisTurn,
+      .grant (.nextAttack ally) (.grantKeyword .goAgain) .thisTurn ] })
+
+/-- Red Skeletal Puppetry. -/
+def IAR_094_R : CardDef := { skeletalPuppetry IAR_094_R_meta 3 with status := .full }
+
+/-- Yellow Skeletal Puppetry. -/
+def IAR_095_Y : CardDef := { skeletalPuppetry IAR_095_Y_meta 2 with status := .full }
+
+/-- Blue Skeletal Puppetry. -/
+def IAR_096_B : CardDef := { skeletalPuppetry IAR_096_B_meta 1 with status := .full }
+
+/-- Sigil of the Muse replaces action-phase draws and leaves a Ponder on its controller's next turn. -/
+def IAR_249_R : CardDef :=
+  { WTR.draftCard IAR_249_R_meta [
+      .static_ none .self_ (.createTokensInsteadOfActionPhaseDraw DYN.DYN_244.id),
+      .triggered .onStartOfActionPhase false none none {
+        body := .seqL [.prim (.destroy .self_), .prim (.createToken .controller DYN.DYN_244.id 1)] } ]
+    with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
-  IAR_108, IAR_247_Y,
+  IAR_008_Y, IAR_036_B, IAR_249_R,
+  IAR_004,
+  IAR_171_R, IAR_172_Y, IAR_173_B,
+  IAR_053, IAR_054, IAR_055, IAR_056, IAR_057_Y, IAR_058_B,
+  IAR_258_Y,
+  IAR_106, IAR_107, IAR_108, IAR_246_B, IAR_247_Y, IAR_250_Y, IAR_255_R,
   IAR_009_Y, IAR_010_Y, IAR_035_B,
   IAR_243_R,
   IAR_123_R, IAR_124_Y, IAR_125_B,
-  IAR_113_B, IAR_129_R, IAR_130_Y, IAR_131_B,
+  IAR_110_B, IAR_111_B, IAR_113_B, IAR_129_R, IAR_130_Y, IAR_131_B,
   IAR_006_R, IAR_007_Y, IAR_160,
-  IAR_261_R,
-  IAR_064_R, IAR_065_R, IAR_089_R, IAR_112_R, IAR_166_R,
+  IAR_260_B, IAR_261_R,
+  IAR_064_R, IAR_065_R, IAR_066_B, IAR_067_B, IAR_068_B, IAR_089_R, IAR_112_R, IAR_166_R,
     IAR_117_R, IAR_118_Y, IAR_119_B,
   IAR_090, IAR_060_R, IAR_061_Y, IAR_062_B, IAR_069_R, IAR_070_Y, IAR_071_B,
   IAR_209_R, IAR_210_Y, IAR_211_B, IAR_245_R,
   IAR_088_R, IAR_224, IAR_225, IAR_226, IAR_227,
   IAR_122_Y, IAR_138_R, IAR_139_Y, IAR_140_B, IAR_248_B, IAR_059_R, IAR_063_R, IAR_084_R, IAR_085_R, IAR_086_R, IAR_087_R,
   IAR_075_R, IAR_076_Y, IAR_077_B, IAR_081_B, IAR_082_R, IAR_083_Y,
-  IAR_038, IAR_044_R, IAR_045_Y, IAR_046_B, IAR_121_Y, IAR_161, IAR_162, IAR_163, IAR_223,
-  IAR_093_B, IAR_100_R, IAR_101_Y, IAR_102_B, IAR_103_R, IAR_104_Y, IAR_105_B, IAR_252_B,
+  IAR_038, IAR_039_Y, IAR_044_R, IAR_045_Y, IAR_046_B, IAR_121_Y, IAR_161, IAR_162, IAR_163, IAR_223,
+  IAR_091, IAR_092_R, IAR_093_B, IAR_094_R, IAR_095_Y, IAR_096_B, IAR_097_R, IAR_098_Y, IAR_099_B, IAR_100_R, IAR_101_Y, IAR_102_B, IAR_103_R, IAR_104_Y, IAR_105_B, IAR_252_B,
   IAR_000, IAR_014_R, IAR_015_Y, IAR_016_B, IAR_017_R, IAR_018_Y, IAR_019_B,
-  IAR_023_R, IAR_024_Y, IAR_025_B, IAR_026_R, IAR_027_Y, IAR_028_B, IAR_037_B, IAR_115_R, IAR_116_R,
+  IAR_023_R, IAR_024_Y, IAR_025_B, IAR_026_R, IAR_027_Y, IAR_028_B, IAR_037_B, IAR_114_R, IAR_115_R, IAR_116_R, IAR_120_Y, IAR_144_B,
   IAR_229_R, IAR_251_Y,
   IAR_145_Y, IAR_152_Y, IAR_153_Y, IAR_154_Y,
   IAR_155_Y, IAR_156_Y, IAR_157_Y,
   IAR_253_Y, IAR_254_R,
   IAR_174_B, IAR_175_R, IAR_176_Y,
   IAR_230_R, IAR_231_R,
-  IAR_194_R, IAR_195_Y, IAR_196_B,
+  IAR_191_R, IAR_192_Y, IAR_193_B, IAR_194_R, IAR_195_Y, IAR_196_B,
   IAR_197_R, IAR_198_Y, IAR_199_B,
   IAR_200_R, IAR_201_Y, IAR_202_B,
-  IAR_167_R, IAR_168_Y, IAR_169_B,
+  IAR_167_R, IAR_168_Y, IAR_169_B, IAR_170_R,
   IAR_178_R, IAR_218_R, IAR_219_Y, IAR_220_B,
   IAR_222, IAR_005, IAR_164_R, IAR_165_Y, IAR_177_R, IAR_181_B, IAR_020_R,
   IAR_021_Y, IAR_022_B, IAR_032_R, IAR_033_Y, IAR_034_B, IAR_078_R,
@@ -1101,7 +1490,8 @@ def overrides : List CardDef := [
   IAR_109, IAR_233_R, IAR_234_Y, IAR_235_B, IAR_182_R, IAR_183_Y, IAR_184_B, IAR_185_R, IAR_186_Y, IAR_187_B,
   IAR_011_R, IAR_012_Y, IAR_013_B, IAR_029_R, IAR_030_Y, IAR_031_B,
   IAR_040_B, IAR_041_R, IAR_042_Y, IAR_043_B, IAR_047_R, IAR_048_Y, IAR_049_B,
-  IAR_239_R, IAR_240_Y, IAR_241_B]
+  IAR_239_R, IAR_240_Y, IAR_241_B, IAR_179_B, IAR_244_R, IAR_159, IAR_256_Y, IAR_228_R, IAR_221, IAR_180_R,
+  IAR_257_Y, IAR_259_Y, IAR_262_B]
 
 /-- Logical cards first printed in Usurp the Shadow Throne. -/
 def iarCards : List CardDef :=

@@ -30,15 +30,16 @@ theorem flushTriggers_empty_pops {s : GameState} {rest : List Frame}
   dsimp only
   simp [hemp]
 
-/-- **I19** (turn-player start selection): when at least one trigger can be declared,
-`flushTriggers` retains the legal triggers and prompts the turn-player (CR 6.6.6). -/
+/-- **I19** (trigger start selection): when at least one trigger can be declared,
+`flushTriggers` keeps the legal triggers and prompts the turn player, or the next living
+seat if the turn player has been defeated during a Palace event attack (CR 6.6.6). -/
 theorem flushTriggers_prompts_turn_player {s : GameState} {t : PendingTrigger}
     {ts : List PendingTrigger} {rest : List Frame}
     (hp : s.pending = .flushTriggers :: rest)
     (hne : (s.pendingTriggers.filter fun t => !(t.targetChoices s).isEmpty) = t :: ts) :
     microStep s = some ({ s with
       pendingTriggers := t :: ts
-      pending := .chooseTriggerStart (s.active.getD ⟨0⟩) :: rest }, []) := by
+      pending := .chooseTriggerStart (palaceCombatPriorityPlayer s) :: rest }, []) := by
   unfold microStep
   rw [hp]
   dsimp only
@@ -64,7 +65,7 @@ theorem progress_m6b_decisions {s : GameState} (hres : s.result = none) :
       s.turnOrder = p :: ps →
       ∃ a ∈ legalActions s, a.kind ≠ .concede) ∧
     (∀ p rem rest t target, s.pending = .chooseTriggerOrder p rem :: rest →
-      t ∈ s.pendingTriggers → t.controller = p → target ∈ t.targetChoices s →
+      t ∈ s.pendingTriggers → t.controller = p → target ∈ t.targetDeclarations s →
       ∃ a ∈ legalActions s, a.kind ≠ .concede) ∧
     (∀ p rem t n id candidates selected rest,
       s.pending = .chooseTriggerGraveyard p rem t n (id :: candidates) selected :: rest →
@@ -79,7 +80,8 @@ theorem progress_m6b_decisions {s : GameState} (hres : s.result = none) :
     rw [legalActions_iff]
     exact ⟨⟨hres, Or.inl (by simp [LegalFrame, hp, hord])⟩, rfl⟩
   · intro p rem rest t target hp hmem hctrl htarget
-    refine ⟨⟨.player p, .pickTrigger t.id target.1 target.2⟩, ?_, by simp⟩
+    rcases target with ⟨hero, first, second⟩
+    refine ⟨⟨.player p, .pickTrigger t.id hero first second⟩, ?_, by simp⟩
     rw [legalActions_iff]
     refine ⟨⟨hres, Or.inl ?_⟩, rfl⟩
     unfold LegalFrame
@@ -112,19 +114,20 @@ theorem repriseActive_iff (link : ChainLink) :
   unfold repriseActive
   simp
 
-/-- **Combo + LKI** (CR 8.3.6, 3.5.4b): `comboActive` inspects `prevLink.attackLki.name` directly,
-so Combo still activates even after the previous link's physical card left the Combat Chain
-(`prevLink.attack = none`). -/
+/-- **Combo + LKI** (CR 8.3.6, 3.5.4b): when the previous attacker has no live
+characteristics, any recorded name of that attacker can still satisfy Combo. -/
 theorem comboActive_reads_prevLink_lki {s : GameState} {cc : CombatChain}
     {cur prev : ChainLink} {older : List ChainLink} {names : List String}
     (hcc : s.combat = some cc) (hlinks : cc.links = cur :: prev :: older)
-    (hmem : prev.attackLki.name ∈ names) :
+    (hmissing : (prev.attackSource.or prev.attack).bind s.characteristics = none)
+    (hmem : ∃ name, name ∈ (if prev.attackLki.names.isEmpty then [prev.attackLki.name]
+      else prev.attackLki.names).filter (!·.isEmpty) ∧ name ∈ names) :
     comboActive s names = true := by
   unfold comboActive
   rw [hcc]
   dsimp only [Option.bind, CombatChain.prevLink?]
   rw [hlinks]
-  simpa using hmem
+  simpa [GameState.linkAttackNames, hmissing, and_assoc] using hmem
 
 /-- **Phantasm vs Illusionist** (CR 8.3.13): a defending card whose derived supertypes include
 `ClassType.illusionist` NEVER triggers Phantasm, regardless of its power. -/
@@ -141,9 +144,7 @@ Blood Debt. -/
 theorem bloodDebt_ignores_faceDown {s : GameState} {id : ObjId} {o : Object}
     (ho : s.obj? id = some o) (hfd : o.faceDown = true) :
     isFaceUpBloodDebt s id = false := by
-  unfold isFaceUpBloodDebt
-  rw [ho]
-  cases s.cardDefOf? id <;> simp [hfd]
+  simp [isFaceUpBloodDebt, faceUpObjectHasKeyword, ho, hfd]
 
 end Fab
 

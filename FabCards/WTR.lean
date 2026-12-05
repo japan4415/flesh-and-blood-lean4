@@ -18,6 +18,12 @@ namespace FabCards.WTR
 open Fab
 open FabCards.WTR.Meta
 
+/-- Equipment that is destroyed to add a card from hand or arsenal as a defender. -/
+def defendWithHeldCardEquipment (card : CardDef) (origin : ZoneRef) (filter : CardFilter) : CardDef :=
+  { card with front := { card.front with abilities := [
+    .activated .defenseReaction false {} [{ cost := .destroySelf }] none false {
+      body := .prim (.chooseDefendingCardMove (.joinFrom origin) filter) }] } }
+
 /-- Attach abilities and an optional play effect to a generated card, marking it `.drafted`. -/
 def draftCard (base : CardDef) (abilities : List Ability := [])
     (playEffect : Option EffectDef := none) : CardDef :=
@@ -25,9 +31,32 @@ def draftCard (base : CardDef) (abilities : List Ability := [])
     front := { base.front with abilities := abilities, playEffect := playEffect }
     status := .drafted }
 
+/-- Spend an action point to equip this modular card to a different empty armor slot. -/
+def modularEquipmentAction (allowOpponent : Bool := false) : Ability :=
+  .activated .action false { actionPoints := 1 } [] none false {
+    body := .prim (.equipmentOperation (.moveModular allowOpponent)) }
+
+/-- A play effect that awards a token if it prevents damage from the next event. -/
+def preventionRewardCard (base : CardDef) (amount : Nat) (token : CardId) : CardDef :=
+  draftCard base [] (some {
+    body := .prim (.preventDamageOnce .controller (.const amount) none (some token)) })
+
+/-- Add an upkeep counter and keep the permanent by banishing one matching card per counter. -/
+def graveyardMaintenance (counter : CounterKind) (filter : CardFilter) : Ability :=
+  .triggered .onStartOfEndPhase false none none {
+    body := .ifThen .sourceInstalledPermanent (.seqL [
+      .prim (.addCounter .self_ counter (.const 1)),
+      .prim (.payCounterMaintenance (.graveyard counter filter)) ]) .nop }
+
 /-- Mark a vanilla or keyword-only card (no additional text abilities) as `.drafted`. -/
 def draftVanilla (base : CardDef) : CardDef :=
   { base with status := .drafted }
+
+/-- Choose on resolution whether this attack gains power or Go Again. -/
+def powerOrGoAgain (amount : Int) : Effect :=
+  .chooseOne (EffectList.ofList [
+    .grant .self_ (.addPower (.const amount)) .thisChainLink,
+    .grant .self_ (.grantKeyword .goAgain) .thisChainLink ])
 
 /-- Condition that the hero currently controls a token with any supplied name. -/
 def controlsNamedToken (names : List String) : Condition :=
@@ -44,6 +73,13 @@ def weaponAttackAbility (resCost : Nat) : Ability :=
 
 /-- Helper: filter for cards with power `≥ 6` (Brute threshold). -/
 def power6Filter : CardFilter := { minPower := some 6 }
+
+/-- Draw, then check the actual randomly discarded card for at least six power. -/
+def drawAndCheckRandomDiscard (onSixPower : Effect) : Effect :=
+  .seqL [
+    .prim (.draw .controller (.const 1)),
+    .ifThen (.zoneCountGe .controller .hand .any 2) (.prim (.shuffleZone .controller .hand)) .nop,
+    .discardTopOfHand .controller power6Filter onSixPower .nop ]
 
 /-- Helper: filter for cards with cost `≥ 3` (Guardian threshold). -/
 def cost3Filter : CardFilter := { minCost := some 3 }
@@ -753,7 +789,7 @@ def WTR_115 : CardDef :=
       , .triggered .onHit false (some 2) none
           { body := .prim (.addCounter .self_ .plusOnePower (.const 1)) }
       , .triggered .onStartOfEndPhase false none none
-          { body := .ifThen .sourceNotHitThisTurn (.prim (.removeAllCounters .self_ .plusOnePower)) .nop } ]
+          { body := .ifThen .sourceNotHitThisTurn (.prim (.removeAllCounters .self_ (some .plusOnePower))) .nop } ]
     with status := .full }
 
 /-- Braveforge Bracers. -/

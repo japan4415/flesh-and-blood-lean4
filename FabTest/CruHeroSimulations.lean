@@ -1,5 +1,8 @@
 module
 
+import FabCards.CRU
+meta import FabCards.CRU
+
 import FabTest.CruSimulationFixtures
 meta import FabTest.CruSimulationFixtures
 
@@ -15,128 +18,167 @@ private def heroBoard (cards : List CardDef) : GameState :=
       phase := .actionPhase, turnOrder := [payer, opponent], pending := [.priority payer 0] }
   ((initial.setLife payer 20).setLife opponent 20).setPool payer { actionPoints := 1 }
 
--- CRU097 uses a deck-building exception for specializations and a mandatory
--- hero copy that preserves changes to life and augments owned cards' classes
--- (CR 2.5.3, 6.3.2, 8.3.16).
-private def permittedByShape (card : CardDef) : Bool :=
-  card.isDeckCard && (!card.specializations.isEmpty ||
-    card.front.supertypes.any (fun kind => kind == .generic || kind == .class_ .shapeshifter))
-
-private def recalculateHeroLife (before after : GameState) (player : PlayerId)
-    (hero : ObjId) : GameState :=
-  let oldBase := ((before.characteristics hero).bind (·.life)).getD 0
-  let newBase := ((after.characteristics hero).bind (·.life)).getD 0
-  let life := max 0 (before.lifeOf player + newBase - oldBase)
-  checkHeroDefeat (after.setLife player life)
-
-private def copyHeroForTurn (state : GameState) (source target : ObjId) :
-    Option (GameState × Nat) := do
-  let sourceObj ← state.obj? source
-  let targetFace ← state.objectFace? target
-  if state.phase != .actionPhase || state.active != some sourceObj.controller ||
-      !targetFace.hasType .hero || !(state.locate target).any (·.isArena) then none
-  else
-    let id := state.nextTimestamp
-    let effect : ContinuousEffect :=
-      { id, source, controller := sourceObj.controller, target := .obj source
-        op := .copyFace targetFace, duration := .whileSourceInArena, timestamp := ⟨id⟩ }
-    let changed := { state with
-      activeEffects := state.activeEffects ++ [effect], nextTimestamp := id + 1 }
-    return (recalculateHeroLife state changed sourceObj.controller source, id)
-
-private def cardClassesWhileCopied (state : GameState) (copyEffect : Nat) (card : ObjId) :
-    List Supertype :=
-  let existing := ((state.characteristics card).map (·.supertypes)).getD []
-  match state.activeEffects.find? (·.id == copyEffect), state.obj? card with
-  | some effect, some obj =>
-    if obj.owner != effect.controller || obj.kind.phys?.isNone then existing else
-      let classes := ((state.characteristics effect.source).map (·.supertypes)).getD []
-      classes.foldl (fun types kind =>
-        match kind with
-        | .class_ _ => insertUnique kind types
-        | _ => types) existing
-  | _, _ => existing
+-- Drive the actual start-of-action-phase trigger and declare its target before stacking.
+private def shiyanaTrigger (state : GameState) : Option (GameState × PendingTrigger) := do
+  let (ordering, _) ← (advance 64 { state with pending := [.actionPhaseStart payer] } []).toOption
+  let [trigger] ← some ordering.pendingTriggers | none
+  let declaring ← runActions ordering [⟨.player payer, .pickTriggerStart payer⟩]
+  return (declaring, trigger)
 
 private def heroCopyScenario (lostLife : Nat) : Option Bool := do
-  let original : CardDef :=
-    { id := ⟨"simulation-copying-hero"⟩
-      front := { name := "Test copying hero", types := [.hero], subtypes := [.young]
-                 supertypes := [.class_ .shapeshifter], life := some 20, intellect := some 4 } }
+  let shiyana := FabCards.CRU.CRU_097
+  let copiedAbility := Ability.static_ none .self_ (.forbidHandDefenseAtPowerAtMost 2)
   let alternate : CardDef :=
     { id := ⟨"simulation-copy-target"⟩
       front := { name := "Test target hero", types := [.hero], subtypes := [.young]
-                 supertypes := [.class_ .wizard], life := some 15, intellect := some 3 } }
+                 supertypes := [.talent .elemental, .class_ .guardian], life := some 15
+                 intellect := some 3, abilities := [copiedAbility] } }
+  let replacement : CardDef := { alternate with id := ⟨"simulation-replacement-target"⟩ }
   let card (name : String) (kind : Supertype) (keywords : List KeywordInst := []) : CardDef :=
-    { id := ⟨name⟩, front := { name, types := [.action], supertypes := [kind], keywords } }
-  let generic := card "Test generic action" .generic
-  let shape := card "Test shapeshifter action" (.class_ .shapeshifter)
+    { id := ⟨name⟩, front := { name := name, types := [.action], supertypes := [kind], keywords
+                               cost := some { actionPoints := 1 }, subtypes := [.attack], power := some 2 } }
+  let generic := card "Test generic attack" .generic
+  let shape := card "Test shapeshifter attack" (.class_ .shapeshifter)
   let specialized := card "Test different class specialization" (.class_ .ninja)
     [.specialization "Test third hero"]
-  let sameClass := card "Test wizard action" (.class_ .wizard)
-  let initial := heroBoard [original, alternate, generic, shape, specialized, sameClass]
-  let damaged := initial.setLife payer (20 - Int.ofNat lostLife)
-  let (withHero, heroId) ← placeCard damaged payer .hero original
+  let guardian := card "Test guardian attack" (.class_ .guardian)
+  let block : CardDef :=
+    { id := ⟨"simulation-copy-opponent-block"⟩, front := {
+        name := "Test defense from hand", types := [.action], supertypes := [.generic], defense := some 2 } }
+  let initial := heroBoard [shiyana, alternate, replacement, generic, shape, specialized, guardian, block]
+  let damaged := (initial.setLife payer (20 - Int.ofNat lostLife)).setPool payer {}
+  let (withHero, heroId) ← placeCard damaged payer .hero shiyana
   let (withTarget, targetId) ← placeCard withHero opponent .hero alternate
   let (withDeck, owned) ← placeCard withTarget payer .deck specialized
-  let (withOtherHand, enemyCard) ← placeInHand withDeck opponent generic
-  let (ready, grantedAway) ← placeCard withOtherHand payer .permanent generic
-  let possessed := updateSingleObject ready grantedAway (fun obj => { obj with controller := opponent })
-  let (copied, copyEffect) ← copyHeroForTurn possessed heroId targetId
-  let (selfCopy, selfEffect) ← copyHeroForTurn possessed heroId heroId
+  let (withOtherHand, enemyCard) ← placeInHand withDeck opponent block
+  let (withPermanent, grantedAway) ← placeCard withOtherHand payer .permanent generic
+  let (ready, attack) ← placeInHand withPermanent payer generic
+  let renamed : ContinuousEffect :=
+    { id := ready.nextTimestamp, source := targetId, controller := opponent, target := .obj targetId
+      op := .setName "Non-copying name modification", timestamp := ⟨ready.nextTimestamp⟩ }
+  let renamedTarget := { ready with activeEffects := [renamed], nextTimestamp := ready.nextTimestamp + 1 }
+  let possessed := updateSingleObject renamedTarget grantedAway (fun obj => { obj with controller := opponent })
+  let (declaring, trigger) ← shiyanaTrigger possessed
+  let choose (target : PlayerId) : Action := ⟨.player payer, .pickTrigger trigger.id (some target)⟩
+  let choices := legalFrameActions declaring
+  let mandatory := choices == [choose payer, choose opponent] &&
+    (runActions declaring [⟨.player payer, .pickTrigger trigger.id⟩]).isNone
+  let stacked ← runActions declaring [choose opponent]
+  let selfCopy ← runActions declaring (choose payer :: passBoth)
+  let (withoutTarget, _) ← moveObj stacked targetId (.player opponent .graveyard)
+  let (differentHero, _) ← placeCard withoutTarget opponent .hero replacement
+  let stale ← runActions differentHero passBoth
+  let copied ← runActions stacked passBoth
+  let guardianFilter : CardFilter := { supertypes := [.class_ .guardian] }
+  let modifier : ContinuousEffect :=
+    { id := copied.nextTimestamp, source := targetId, controller := opponent
+      target := .matchingAllCards guardianFilter, op := .addPower 2, timestamp := ⟨copied.nextTimestamp⟩ }
+  let earlierStage := { modifier with id := copied.nextTimestamp + 1, op := .addSubtype .ally }
+  let classified := { copied with activeEffects := copied.activeEffects ++ [modifier, earlierStage] }
   let hasClass (state : GameState) (id : ObjId) (kind : Supertype) :=
-    (cardClassesWhileCopied state copyEffect id).contains kind
-  let checks := permittedByShape generic && permittedByShape shape && permittedByShape specialized &&
-    !permittedByShape sameClass && !permittedByShape alternate &&
-    (copyHeroForTurn possessed heroId grantedAway).isNone &&
-    (copyHeroForTurn { possessed with active := some opponent } heroId targetId).isNone &&
+    (state.characteristics id).any (fun chars => chars.supertypes.contains kind) &&
+    (state.objectFace? id).any (fun face => face.supertypes.contains kind)
+  let legalFor (hero candidate : CardDef) := decide (CardAllowedForHero initial.cards hero candidate.id)
+  let checks := shiyana.status == .full && mandatory &&
+    legalFor shiyana generic && legalFor shiyana shape && legalFor shiyana specialized &&
+    !legalFor shiyana guardian && !legalFor shiyana alternate && !legalFor alternate specialized &&
+    legalFor alternate guardian && (stale.objectFace? heroId).any (·.name == shiyana.front.name) &&
     (copied.characteristics heroId).any (fun chars =>
       chars.name == alternate.front.name && chars.life == some 15 && chars.controller == payer) &&
+    (copied.objectFace? heroId).any (fun face => face.abilities == [copiedAbility] &&
+      face.supertypes.contains (.talent .elemental)) &&
     copied.intellectOf payer == 3 && copied.lifeOf opponent == 20 &&
-    hasClass copied owned (.class_ .wizard) && hasClass copied grantedAway (.class_ .wizard) &&
-    hasClass copied owned (.class_ .ninja) && !hasClass copied enemyCard (.class_ .wizard) &&
-    (cardClassesWhileCopied selfCopy selfEffect owned).contains (.class_ .shapeshifter)
+    hasClass copied owned (.class_ .guardian) && hasClass copied grantedAway (.class_ .guardian) &&
+    hasClass copied owned (.class_ .ninja) && !hasClass copied enemyCard (.class_ .guardian) &&
+    !hasClass copied owned (.talent .elemental) && !hasClass copied attack (.talent .elemental) &&
+    (classified.characteristics attack).any (fun chars => chars.power == some 4 && !chars.subtypes.contains .ally) &&
+    hasClass selfCopy owned (.class_ .shapeshifter)
   if lostLife >= 15 then
     return checks && copied.lifeOf payer == 0 && copied.result == some (.won [opponent])
   else
+    let defending ← runActions copied (⟨.player payer, .playCard attack⟩ :: (passBoth ++ passBoth))
+    let selfDefending ← runActions selfCopy (⟨.player payer, .playCard attack⟩ :: (passBoth ++ passBoth))
+    let defend := ⟨.player opponent, .defendCard enemyCard⟩
+    let copiedDefenseRule := (legalFrameActions selfDefending).contains defend &&
+      !(legalFrameActions defending).contains defend
+    let silencing : ContinuousEffect :=
+      { id := copied.nextTimestamp, controller := opponent, target := .obj heroId, source := targetId
+        op := .loseAllAbilities, duration := .thisTurn, timestamp := ⟨copied.nextTimestamp⟩ }
+    let blanked := { copied with activeEffects := copied.activeEffects ++ [silencing] }
     let (moved, inHand) ← moveObj copied owned (.player payer .hand)
     let lower := moved.setLife payer (moved.lifeOf payer - 2)
-    let opponentTurn := { lower with active := some opponent, turn := 4 }
-    let nextStart := { opponentTurn with
-      active := some payer, turn := 5, phase := .startPhase
-      activeEffects := opponentTurn.activeEffects.filter (·.id != copyEffect) }
-    let restored := recalculateHeroLife opponentTurn nextStart payer heroId
-    return checks && copied.lifeOf payer == 15 - Int.ofNat lostLife && copied.result.isNone &&
+    let (opponentTurn, _) ← (advance 64 { lower with pending := [.beginTurn] } []).toOption
+    let (restored, _) ← (advance 64 { opponentTurn with pending := [.beginTurn] } []).toOption
+    return checks && copiedDefenseRule && !hasClass blanked owned (.class_ .guardian) &&
+      copied.lifeOf payer == 15 - Int.ofNat lostLife && copied.result.isNone &&
+      opponentTurn.active == some opponent && opponentTurn.lifeOf payer == 13 - Int.ofNat lostLife &&
       (opponentTurn.characteristics heroId).any (·.name == alternate.front.name) &&
-      hasClass opponentTurn inHand (.class_ .wizard) &&
-      restored.lifeOf payer == 18 - Int.ofNat lostLife && restored.intellectOf payer == 4 &&
-      !hasClass restored inHand (.class_ .wizard) &&
-      (restored.characteristics heroId).any (·.name == original.front.name)
+      hasClass opponentTurn inHand (.class_ .guardian) &&
+      restored.active == some payer && restored.lifeOf payer == 18 - Int.ofNat lostLife &&
+      restored.intellectOf payer == 4 && restored.pendingTriggers.length == 1 &&
+      !hasClass restored inHand (.class_ .guardian) &&
+      (restored.characteristics heroId).any (·.name == shiyana.front.name)
 
 #guard heroCopyScenario 5 == some true
 #guard heroCopyScenario 16 == some true
 
--- CRU099 responds to the zone-change event and its destination object,
--- independently of the particular effect that put the card there (CR 3.3, 6.6).
-private def installBanishedItems (state : GameState) (events : List Event) :
-    Option GameState :=
-  events.foldlM (fun board event =>
-    match event with
-    | .moved _ id (.player owner .deck) (.player destination .banished) =>
-      let eligible := owner == payer && destination == payer &&
-        (board.obj? id).any (fun obj => !obj.faceDown) &&
-        (board.characteristics id).any (fun chars =>
-          chars.subtypes.contains .item &&
-          chars.supertypes.contains (.class_ .mechanologist) &&
-          chars.cost.any (fun cost => cost.resources <= 2))
-      if eligible then (moveObj board id (.player payer .permanent)).map Prod.fst else some board
-    | _ => some board) state
+-- An owned non-Wizard becomes a legal Storm Striders play and consumes its permission.
+private def copiedWizardTimingScenario : Option Bool := do
+  let shiyana := FabCards.CRU.CRU_097
+  let kano := FabCards.ARC.ARC_114
+  let boots := FabCards.ARC.ARC_116
+  let generic : CardDef :=
+    { id := ⟨"simulation-copy-timed-action"⟩, front := {
+        name := "Test generic non-attack action", supertypes := [.generic], types := [.action]
+        cost := some { actionPoints := 1 }, playEffect := some { body := .nop } } }
+  let (installed, _) ← placeCard (heroBoard [shiyana, kano, boots, generic]) payer .hero shiyana
+  let (withKano, _) ← placeCard (installed.setLife opponent 15) opponent .hero kano
+  let (withBoots, bootsId) ← placeCard withKano payer .legs boots
+  let (ready, cardId) ← placeInHand withBoots payer generic
+  let (declaring, trigger) ← shiyanaTrigger ready
+  let copied ← runActions declaring (⟨.player payer, .pickTrigger trigger.id (some opponent)⟩ :: passBoth)
+  let funded := copied.setPool payer { copied.poolOf payer with resources := 1 }
+  let timed ← runActions funded (⟨.player payer, .activateAbility bootsId 0 none⟩ :: passBoth)
+  let cast : Action := ⟨.player payer, .playCard cardId true⟩
+  let played ← runActions timed [cast]
+  return (legalFrameActions timed).contains cast && (played.poolOf payer).actionPoints == (funded.poolOf payer).actionPoints &&
+    !(played.activeEffects.any fun effect => match effect.op with
+      | .nextCardAsInstant .. => true
+      | _ => false)
 
+#guard copiedWizardTimingScenario == some true
+
+-- Reverting from a higher base life can defeat Shiyana before a new copy trigger occurs.
+#guard (do
+  let shiyana := FabCards.CRU.CRU_097
+  let rhinar := FabCards.WTR.WTR_001
+  let (installed, source) ← placeCard (heroBoard [shiyana, rhinar]) payer .hero shiyana
+  let (ready, _) ← placeCard (installed.setLife opponent 40) opponent .hero rhinar
+  let (declaring, trigger) ← shiyanaTrigger ready
+  let copied ← runActions declaring (⟨.player payer, .pickTrigger trigger.id (some opponent)⟩ :: passBoth)
+  let injured := copied.setLife payer 3
+  let (opponentTurn, _) ← (advance 64 { injured with pending := [.beginTurn] } []).toOption
+  let (defeated, _) ← (advance 64 { opponentTurn with pending := [.beginTurn] } []).toOption
+  return copied.lifeOf payer == 40 && opponentTurn.result.isNone && defeated.lifeOf payer == 0 &&
+    defeated.result == some (.won [opponent]) &&
+    (defeated.objectFace? source).any (·.name == shiyana.front.name) &&
+    defeated.pendingTriggers.isEmpty : Option Bool) == some true
+
+private def resolveDollTrigger (state : GameState) : Option GameState := do
+  if state.pendingTriggers.isEmpty then return state
+  let [trigger] ← some state.pendingTriggers | none
+  runActions state ([⟨.player payer, .pickTriggerStart payer⟩,
+    ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
+
+private def resolveDeckMove (state : GameState) (event : Event) : Option GameState := do
+  let observed := queueRuleEventTriggers state [event]
+  let (ordering, _) ← (advance 64 { observed with pending := [.flushTriggers, .priority payer 0] } []).toOption
+  resolveDollTrigger ordering
+
+-- Data Doll triggers for the newly banished public object and works on repeated banishments.
 private def banishedItemScenario (cost : Nat) (mechanologist item fromDeck faceUp : Bool) :
     Option Bool := do
-  let hero : CardDef :=
-    { id := ⟨"simulation-banish-observer-hero"⟩
-      front := { name := "Test hero", types := [.hero], subtypes := [.young]
-                 life := some 20, intellect := some 3 } }
+  let hero := FabCards.CRU.CRU_099
   let candidate : CardDef :=
     { id := ⟨"simulation-banish-item-candidate"⟩
       front := { name := "Test candidate", types := [.action]
@@ -155,7 +197,7 @@ private def banishedItemScenario (cost : Nat) (mechanologist item fromDeck faceU
   let banishedZone := Zone.player payer .banished
   let arena := Zone.player payer .permanent
   let (banished, firstId) ← moveObj ready candidateId banishedZone .top (!faceUp)
-  let direct ← installBanishedItems banished [.moved candidateId firstId (.player payer origin) banishedZone]
+  let direct ← resolveDeckMove banished (.moved candidateId firstId (.player payer origin) banishedZone)
   let found := fromDeck && faceUp && mechanologist && item && cost <= 2
   let installedCorrectly (state : GameState) :=
     (state.zone arena).length == (if found then 1 else 0) &&
@@ -166,11 +208,11 @@ private def banishedItemScenario (cost : Nat) (mechanologist item fromDeck faceU
   if !fromDeck || !faceUp then return installedCorrectly direct
   else
     let choosing ← runActions ready [⟨.player payer, .playCard attackId⟩]
-    let (paid, events) ← (step 64 choosing ⟨.player payer, .pickMay true⟩).toOption
-    let boosted ← installBanishedItems paid events
+    let (paid, _) ← (step 64 choosing ⟨.player payer, .pickMay true⟩).toOption
+    let boosted ← resolveDollTrigger paid
     let (withSecond, secondId) ← placeCard boosted payer .deck candidate
     let (nextBanished, nextId) ← moveObj withSecond secondId banishedZone
-    let again ← installBanishedItems nextBanished [.moved secondId nextId (.player payer .deck) banishedZone]
+    let again ← resolveDeckMove nextBanished (.moved secondId nextId (.player payer .deck) banishedZone)
     return installedCorrectly direct && installedCorrectly boosted &&
       again.intellectOf payer == 3 && endPhaseDrawFrames installed payer == [.draw payer 3] &&
       (again.zone arena).length == (if found then 2 else 0)
@@ -183,33 +225,10 @@ private def banishedItemScenario (cost : Nat) (mechanologist item fromDeck faceU
 #guard banishedItemScenario 2 true true false true == some true
 #guard banishedItemScenario 2 true true true false == some true
 
--- CRU118 compares the current life totals separately for each clause (CR 2.5, 5.2, 8.5.7).
-private def uniqueExtreme (state : GameState) (compareLife : Int → Int → Bool) :
-    Option PlayerId :=
-  let players := allPlayers state.playerCount
-  players.find? fun p =>
-    players.all fun other => p == other || compareLife (state.lifeOf p) (state.lifeOf other)
-
-private def resolveLifeTrade (state : GameState) (source : ObjId) (item : CardId) : GameState :=
-  let loss := match uniqueExtreme state (· > ·) with
-    | none => state
-    | some high =>
-      let damaged := (execPrim state payer source [] (.loseLife (.seated high) (.const 1))).1
-      (execPrim damaged payer source [] (.createToken (.seated high) item 1)).1
-  match uniqueExtreme loss (· < ·) with
-  | none => loss
-  | some low => (execPrim loss payer source [] (.gainLife (.seated low) (.const 1))).1
-
+-- Kavdaen checks each extreme separately, using the updated life totals for the second clause.
 private def lifeTradeScenario (life expectedTokens expectedLife : List Int) : Option Bool := do
-  let merchant : CardDef :=
-    { id := ⟨"simulation-merchant-hero"⟩
-      front := { name := "Test merchant", types := [.hero], subtypes := [.young]
-                 supertypes := [.class_ .merchant], life := some 20, intellect := some 4
-                 abilities := [.activated .action true { actionPoints := 1, resources := 3 }
-                   [] none true { body := .nop }] } }
-  let token : CardDef :=
-    { id := ⟨"simulation-life-trade-reward"⟩
-      front := { name := "Test item reward", types := [.token], subtypes := [.item] } }
+  let merchant := FabCards.CRU.CRU_118
+  let token := FabCards.CRU.CRU_197
   let players := allPlayers life.length
   let config : GameConfig := if life.length == 2 then GameConfig.ccDuel
     else { format := .upf, mode := .upf life.length, ruleSet := .coreOnly }
@@ -220,17 +239,20 @@ private def lifeTradeScenario (life expectedTokens expectedLife : List Int) : Op
   let use : Action := ⟨.player payer, .activateAbility source 0 none⟩
   let stack ← runActions installed [use]
   let passes : List Action := players.map fun p => ⟨.player p, .pass⟩
-  let resolved ← runActions stack passes
-  let traded := resolveLifeTrade resolved source token.id
+  let traded ← runActions stack passes
   let replenished := traded.setPool payer { actionPoints := 1, resources := 3 }
   let counts := players.map fun p => Int.ofNat (traded.zone (.player p .permanent)).length
+  let createdBy := (players.zip expectedTokens).filterMap fun (p, count) =>
+    if count == 1 then some (p, token.id) else none
   return traded.result.isNone && counts == expectedTokens && players.map traded.lifeOf == expectedLife &&
+    traded.objectsCreatedThisTurn == createdBy && traded.heroDamageThisTurn.isEmpty &&
     (stack.poolOf payer).actionPoints == 0 && (traded.poolOf payer).actionPoints == 1 &&
     (traded.poolOf payer).resources == 0 && !((legalActions replenished).contains use)
 
 #guard lifeTradeScenario [19, 21] [0, 1] [20, 20] == some true
 #guard lifeTradeScenario [19, 20] [0, 1] [19, 19] == some true
 #guard lifeTradeScenario [20, 21, 20] [0, 1, 0] [20, 20, 20] == some true
+#guard lifeTradeScenario [21, 20, 19] [1, 0, 0] [20, 20, 20] == some true
 #guard lifeTradeScenario [20, 20, 18] [0, 0, 0] [20, 20, 19] == some true
 #guard lifeTradeScenario [20, 20, 20] [0, 0, 0] [20, 20, 20] == some true
 

@@ -28,8 +28,8 @@ private def options (s : GameState) : List Effect :=
 
 private def select (s : GameState) (id : ObjId) : Option GameState := do
   let idx ← (options s).findIdx? (fun
-    | .prim (.chooseBanishedToConceal _ selected) => selected.getLast? == some id
-    | .prim (.concealChosenBanished choice selected) =>
+    | .prim (.concealPublicCards (.choose _ selected)) => selected.getLast? == some id
+    | .prim (.concealPublicCards (.finish choice selected)) =>
       (!choice.optional || selected.length == choice.limit) && selected.getLast? == some id
     | _ => false)
   runActions s [⟨.player payer, .pickMode idx⟩]

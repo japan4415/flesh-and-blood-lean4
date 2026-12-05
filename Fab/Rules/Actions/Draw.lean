@@ -14,15 +14,20 @@ deck-out loss or Burn Out rule (CR 4.5).
 
 namespace Fab
 
+/-- Draw prohibitions apply before choices for draw replacement effects. -/
+def drawForbidden (s : GameState) (p : PlayerId) : Bool :=
+  s.hasActionPhaseEffect p .cantDrawCards ||
+    (s.phase == .actionPhase && s.hasArenaStaticModifier (· == .cantDrawDuringActionPhases))
+
 /-- Draw one card for `p` unless drawing is prohibited or their deck is empty (CR 8.5.6). -/
 def drawOne (s : GameState) (p : PlayerId) : GameState × List Event :=
-  if s.hasActionPhaseEffect p .cantDrawCards then (s, []) else
+  if drawForbidden s p then (s, []) else
     match s.zone (.player p .deck) with
     | [] => (s, [])
     | top :: _ =>
       match moveObj s top (.player p .hand) .top false with
       | some (s', id') =>
-        ({ s' with drewCardThisTurn := insertUnique p s'.drewCardThisTurn },
+        ({ s' with drewCardThisTurn := p :: s'.drewCardThisTurn },
           [.moved top id' (.player p .deck) (.player p .hand), .drawn p id'])
       | none => (s, [])
 
@@ -85,7 +90,7 @@ decrements deck length by 1 and increments hand length by 1. -/
 theorem drawOne_lengths_of_ownerOk {s : GameState} {p : PlayerId} {top : ObjId} {rest : List ObjId}
     (hwf : s.WF) (hok : s.OwnerOk) (hp : p.n < s.playerCount)
     (hdeck : s.zone (.player p .deck) = top :: rest)
-    (hallowed : s.hasActionPhaseEffect p .cantDrawCards = false) :
+    (hallowed : drawForbidden s p = false) :
     ((drawOne s p).1.zone (.player p .deck)).length + 1 = (s.zone (.player p .deck)).length ∧
     ((drawOne s p).1.zone (.player p .hand)).length = (s.zone (.player p .hand)).length + 1 := by
   have hvalid_d : Zone.player p .deck ∈ allZones s.playerCount := Zone.valid_player hp .deck
@@ -122,7 +127,7 @@ theorem drawOne_lengths_of_ownerOk {s : GameState} {p : PlayerId} {top : ObjId} 
   have ho_eq : o1 = o := by rw [ho] at ho1; exact Option.some.inj ho1.symm
   have hdst : d = .player p .hand := by
     rw [hd, ho_eq, hown]; simp [Zone.normalize, ZoneKind.isArena]
-  have heq : (drawOne s p).1 = { s' with drewCardThisTurn := insertUnique p s'.drewCardThisTurn } := by
+  have heq : (drawOne s p).1 = { s' with drewCardThisTurn := p :: s'.drewCardThisTurn } := by
     unfold drawOne
     simp only [hallowed, Bool.false_eq_true, ↓reduceIte, hdeck, hm]
   rw [heq]

@@ -7,6 +7,8 @@ import FabTest.CruSimulationFixtures
 meta import FabTest.CruSimulationFixtures
 import Fab.Invariant.Info
 meta import Fab.Invariant.Info
+import FabDriver.BrowserDuel
+meta import FabDriver.BrowserDuel
 
 /-! # Monarch generic attack play and hit triggers -/
 
@@ -89,58 +91,47 @@ private def overloadScenario (attack : CardDef) (hit : Bool) : Option Bool := do
 
 -- MON272–MON274 grant an optional look only to the attacker. That private
 -- result neither exposes the hand to other observers nor moves the cards.
-private def scoutScenario (power : Int) (arsenal peek : Bool) : Option Bool := do
-  let basic := strike "Test arsenal scout" power 0
-  let card := { basic with front := { basic.front with abilities :=
-    [.static_ (some .playedFromArsenal) .self_ (.grantKeyword .goAgain)] } }
+private def scoutScenario (card : CardDef) (arsenal peek : Bool) : Option Bool := do
+  let power ← card.front.power
   let candidate := strike "Test private hand card" 5 0
   let (holding, source) ← placeCard (table [card, candidate]) payer (if arsenal then .arsenal else .hand) card
   let (ready, rival) ← placeInHand holding opponent candidate
   let attacking ← runActions ready (play source :: passBoth)
   let link ← attacking.combat.bind CombatChain.activeLink?
-  let live ← link.attack
-  let frame := Frame.run payer live false [] [.may .nop .nop]
-  let (offered, _) ← (advance 64 { attacking with pending := frame :: attacking.pending } []).toOption
+  let offered ← resolveTrigger attacking
   let choice : Action := ⟨.player payer, .pickMay peek⟩
   let (chosen, publish) ← (step 64 offered choice).toOption
   let hand := Zone.player link.defender .hand
-  let privateLook := if peek then some (viewZone link.defender chosen hand) else none
-  let defending ← runActions chosen passBoth
+  let resumed ← if peek then runActions chosen [⟨.player payer, .pickShuffleCard none⟩] else some chosen
+  let defending ← runActions resumed passBoth
   let hit ← damage defending
   let resolved ← runActions hit passBoth
-  let sawCard := match privateLook with
-    | some (.entries [some (.faceUp object)]) => object.kind.cardId? == some candidate.id
-    | _ => false
-  let hiddenPublic := match viewZone payer resolved hand, viewZone ⟨2⟩ resolved hand with
-    | .countOnly 1, .countOnly 1 => true
-    | _, _ => false
-  return sawCard == peek && hiddenPublic && publish.isEmpty &&
+  let looked := (view payer chosen).selectionChoices
+  let others := (view opponent chosen).selectionChoices ++ (view ⟨2⟩ chosen).selectionChoices
+  let inspection (state : GameState) (seat : UInt32) :=
+    ((FabDriver.browserDuelView ⟨state, ⟨0⟩⟩ seat).splitOn "\n").find? (·.startsWith "z\tinspection\t")
+  let expected := s!"z\tinspection\t1\t{rival.n}:{candidate.id.val}"
+  return looked == (if peek then [(rival, candidate.id)] else []) && others.isEmpty &&
+    (view payer resumed).selectionChoices.isEmpty && publish.isEmpty &&
+    inspection chosen 0 == (if peek then some expected else none) &&
+    (inspection chosen 1).isNone && (inspection resumed 0).isNone &&
     !(legalActions offered).contains ⟨.player opponent, .pickMay true⟩ &&
     (resolved.zone hand) == [rival] &&
     hit.lifeOf opponent == 30 - power &&
     (resolved.poolOf payer).actionPoints == (if arsenal then 1 else 0)
 
-#guard [3, 2, 1].all fun p => [true, false].all fun arsenal => [true, false].all fun peek =>
-  scoutScenario p arsenal peek == some true
+#guard [FabCards.MON.MON_272_R, FabCards.MON.MON_273_Y, FabCards.MON.MON_274_B].all fun card =>
+  [true, false].all fun arsenal => [true, false].all fun peek => scoutScenario card arsenal peek == some true
 
 
 -- MON266–MON268 use printed base power for the optional reveal and match
 -- the searched card by name across different pitch printings.
-private def belittleScenario (power : Int) (reveal take secondColor : Bool) : Option Bool := do
-  let basic := strike "Test low-base reveal attack" power 1
-  let name := "Test searched card name"
-  let effect := Effect.prim (.searchDeck .controller { nameIn := [name] } (some 1) .hand true none)
-  let optionalBranch : EffectDef := if reveal then
-      { extraCosts := [{ cost := .revealHandCard { CardFilter.attackAction with maxPower := some 3 } }],
-        body := effect } else {}
-  let attack := { basic with front := { basic.front with keywords := [.goAgain], playEffect := some optionalBranch } }
+private def belittleScenario (attack : CardDef) (reveal take secondColor : Bool) : Option Bool := do
+  let power ← attack.front.power
   let candidate := strike "Test revealable three-base card" 3 0
   let tooLarge := strike "Test unrevealable four-base card" 4 0
-  let sought : CardDef :=
-    { id := ⟨"simulation-sought-red"⟩
-      front := { name, types := [.action], pitch := some 1, color := some .red } }
-  let blueFace := { sought.front with pitch := some 3, color := some .blue }
-  let otherPrinting := { sought with id := ⟨"simulation-sought-blue"⟩, front := blueFace }
+  let sought := FabCards.MON.MON_296_R
+  let otherPrinting := FabCards.MON.MON_298_B
   let (holding, source) ← placeInHand (table [attack, candidate, tooLarge, sought, otherPrinting]) payer attack
   let (withPayment, choice) ← placeInHand holding payer candidate
   let (withLarge, large) ← placeInHand withPayment payer tooLarge
@@ -151,10 +142,11 @@ private def belittleScenario (power : Int) (reveal take secondColor : Bool) : Op
     { id := ready.nextTimestamp, source := choice, controller := payer, target := .obj choice
       op := .addPower 2, timestamp := ⟨ready.nextTimestamp⟩ }
   let modified := { ready with activeEffects := [faceUpBonus] }
-  let announcing ← runActions modified [play source]
+  let offered ← runActions modified [play source]
+  let announcing ← runActions offered [⟨.player payer, .pickMay reveal⟩]
   let pay (id : ObjId) : Action := ⟨.player payer, .pickHandCostCard id⟩
   let (paid, showed) ← if reveal then (step 64 announcing (pay choice)).toOption else some (announcing, [])
-  let seeing ← runActions paid passBoth
+  let seeing ← if reveal then resolveTrigger paid else runActions paid passBoth
   let pick (id : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard id⟩
   let requested := if secondColor then blue else red
   let searched ← if reveal then do
@@ -162,12 +154,14 @@ private def belittleScenario (power : Int) (reveal take secondColor : Bool) : Op
       let shuffling ← runActions seeing (getting ++ [pick none])
       runActions shuffling [⟨.chance, .shuffleOrder (shuffling.zone (.player payer .deck)).reverse⟩]
     else some seeing
-  let defending ← runActions searched passBoth
+  let attacking ← if reveal then runActions searched passBoth else some searched
+  let defending ← runActions attacking passBoth
   let hit ← damage defending
   let resolved ← runActions hit passBoth
   return objEffectivePower modified choice == some 5 &&
     (legalActions announcing).contains (pay choice) == reveal &&
     !(legalActions announcing).contains (pay large) &&
+    paid.pendingTriggers.length == (if reveal then 1 else 0) &&
     showed.contains (.revealed payer choice candidate.id) == reveal &&
     paid.locate choice == some (.player payer .hand) &&
     (legalActions seeing).contains (pick (some red)) == reveal &&
@@ -177,8 +171,9 @@ private def belittleScenario (power : Int) (reveal take secondColor : Bool) : Op
     (searched.zone (.player payer .deck)).length == (if reveal && take then 2 else 3) &&
     hit.lifeOf opponent == 30 - power && (resolved.poolOf payer).actionPoints == 1
 
-#guard [3, 2, 1].all fun p => [true, false].all fun reveal => [true, false].all fun take =>
-  [true, false].all fun blue => belittleScenario p reveal take blue == some true
+#guard [FabCards.MON.MON_266_R, FabCards.MON.MON_267_Y, FabCards.MON.MON_268_B].all fun card =>
+  [true, false].all fun reveal => [true, false].all fun take => [true, false].all fun blue =>
+    belittleScenario card reveal take blue == some true
 
 -- MON269–MON271 grant one bonus to a subsequent weapon attack after a hit.
 -- An intervening attack action does not consume it.

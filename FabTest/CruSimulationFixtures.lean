@@ -36,6 +36,26 @@ def placeInHand (state : GameState) (player : PlayerId) (card : CardDef) :
 def runActions (state : GameState) (actions : List Action) : Option GameState :=
   actions.foldlM (fun current action => ((step 64 current action).toOption).map Prod.fst) state
 
+/-- Put the only queued trigger on the stack and pass priority in turn order. -/
+def resolveSingleTrigger (state : GameState) : Option GameState := do
+  let turnPlayer ← state.active
+  let [trigger] := state.pendingTriggers | none
+  let passes := if turnPlayer == payer then passBoth else passBoth.reverse
+  runActions state ([⟨.player turnPlayer, .pickTriggerStart trigger.controller⟩,
+    ⟨.player trigger.controller, .pickTrigger trigger.id⟩] ++ passes)
+
+/-- Enter an end phase and resolve the one Blood Debt layer expected by these fixtures. -/
+def resolveEndPhaseBloodDebt (state : GameState) (player : PlayerId) : Option (GameState × List Event) := do
+  let (phase, events) ← microStep { state with active := some player, pending := [.endPhaseStart player] }
+  let debts := phase.pendingTriggers.filter (·.effect == .prim (.lifeLossEffect .bloodDebt))
+  if debts.isEmpty then some (phase, events) else do
+    let [trigger] := debts | none
+    let (choosing, started) ← (advance 64 phase []).toOption
+    let actions : List Action := [⟨.player player, .pickTriggerStart player⟩, ⟨.player player, .pickTrigger trigger.id⟩]
+    actions.foldlM (fun (current, observed) action => do
+      let (next, emitted) ← (step 64 current action).toOption
+      return (next, observed ++ emitted)) (choosing, events ++ started)
+
 end FabTest.CruSimulationFixtures
 
 end

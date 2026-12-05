@@ -68,12 +68,16 @@ structure Object where
   controller : PlayerId
   /-- Whether this permanent is tapped (CR 8.2). -/
   tapped : Bool := false
-  /-- Whether this object is currently face-down (Arsenal, Banished, or Cloaked equipment). -/
+  /-- Whether this object's face is currently down. -/
   faceDown : Bool := false
+  /-- Counts transitions to private since this object instance was created (CR 3.0.9). -/
+  concealments : Nat := 0
   /-- Active face for double-faced cards. -/
   faceState : FaceState := .front
   /-- Announced side or sides of a split card for this object instance (CR 9.2.3). -/
   splitPlay : Option MeldMode := none
+  /-- If banished from hand, the turn in which this object entered banishment (CR 3.0.9c). -/
+  banishedFromHandOnTurn : Option Nat := none
   /-- Number of `-1{d}` counters from Battleworn, Temper, or Guardwell (CR 8.3). -/
   minusDefenseCounters : Nat := 0
   /-- Number of `+1{p}` counters. -/
@@ -82,8 +86,18 @@ structure Object where
   extraCounters : List (String × Nat) := []
   /-- Current life total for living objects such as Heroes and Allies (CR 2.5). -/
   life : Option Int := none
+  /-- The turn and live face of equipment temporarily animated as an Ally. -/
+  animatedAlly : Option (Nat × CardFace) := none
+  /-- The fixed base life of a demi-hero that became a player's hero (CR 8.1.11b). -/
+  demiHeroBaseLife : Option Int := none
   /-- Non-physical sub-cards carried by this permanent, in attachment order (CR 3.0.14). -/
   tokenMaterials : List CardId := []
+  /-- The immutable copiable face inherited by this token at creation. -/
+  copiedTokenFace : Option CardFace := none
+  /-- Public top-card that contains this physical sub-card, if any (CR 3.0.14). -/
+  subCardOf : Option ObjId := none
+  /-- Exact arena object to which this permanent is bound (CR 8.3.44). -/
+  boundTo : Option ObjId := none
   /-- Timestamp when this object instance was created (CR 6.3.3). -/
   timestamp : Timestamp
 deriving DecidableEq, Repr
@@ -95,12 +109,23 @@ def Object.resetOnZoneChange (o : Object) (ts : Timestamp) (faceDown : Bool := f
     controller := o.owner
     tapped := false
     faceDown := faceDown
+    concealments := 0
     splitPlay := none
+    banishedFromHandOnTurn := none
     minusDefenseCounters := 0
     plusPowerCounters := 0
     extraCounters := []
+    life := if o.animatedAlly.isSome then none else o.life
+    animatedAlly := none
+    demiHeroBaseLife := none
     tokenMaterials := []
+    subCardOf := none
+    boundTo := none
     timestamp := ts }
+
+/-- Applicable face of a temporary Ally. Its printed and copiable face is unaffected. -/
+def Object.animatedAllyFace? (o : Object) (turn : Nat) : Option CardFace :=
+  (o.animatedAlly.filter (·.1 == turn)).map Prod.snd
 
 /-- Resetting an object on zone change preserves its `ObjectKind` (and thus `PhysId`). -/
 theorem Object.resetOnZoneChange_kind (o : Object) (ts : Timestamp) (fd : Bool) :
@@ -110,6 +135,13 @@ theorem Object.resetOnZoneChange_kind (o : Object) (ts : Timestamp) (fd : Bool) 
 theorem Object.resetOnZoneChange_owner (o : Object) (ts : Timestamp) (fd : Bool) :
     (o.resetOnZoneChange ts fd).owner = o.owner := rfl
 
+/-- Turn an object face down while preserving its identity and invalidating public references. -/
+def Object.conceal (o : Object) : Object :=
+  { o with
+    faceDown := true
+    concealments := o.concealments + if o.faceDown then 0 else 1
+    banishedFromHandOnTurn := if o.faceDown then o.banishedFromHandOnTurn else none }
+
 /-- Read counter count of kind `k` on object `o`. -/
 def Object.counterCount (o : Object) : CounterKind → Nat :=
   readCounterCount o.minusDefenseCounters o.plusPowerCounters o.extraCounters
@@ -118,7 +150,15 @@ def Object.counterCount (o : Object) : CounterKind → Nat :=
 def Object.addCounterVal (o : Object) (k : CounterKind) (delta : Nat) : Object :=
   match k with
   | .minusOneDefense => { o with minusDefenseCounters := o.minusDefenseCounters + delta }
+  | .plusOneDefense =>
+    let count := o.counterCount .plusOneDefense
+    let rest := o.extraCounters.filter (·.1 != "plus-one-defense")
+    { o with extraCounters := ("plus-one-defense", count + delta) :: rest }
   | .plusOnePower => { o with plusPowerCounters := o.plusPowerCounters + delta }
+  | .minusOnePower =>
+    let count := o.counterCount .minusOnePower
+    let rest := o.extraCounters.filter (·.1 != "minus-one-power")
+    { o with extraCounters := ("minus-one-power", count + delta) :: rest }
   | .energy =>
     let cur := o.counterCount .energy
     let rest := o.extraCounters.filter (·.1 != "energy")
@@ -139,11 +179,29 @@ def Object.addCounterVal (o : Object) (k : CounterKind) (delta : Nat) : Object :
 /-- Remove all counters of kind `k` from object `o`. -/
 def Object.clearCounterVal (o : Object) : CounterKind → Object
   | .minusOneDefense => { o with minusDefenseCounters := 0 }
+  | .plusOneDefense => { o with extraCounters := o.extraCounters.filter (·.1 != "plus-one-defense") }
   | .plusOnePower => { o with plusPowerCounters := 0 }
+  | .minusOnePower => { o with extraCounters := o.extraCounters.filter (·.1 != "minus-one-power") }
   | .energy => { o with extraCounters := o.extraCounters.filter (·.1 != "energy") }
   | .steam => { o with extraCounters := o.extraCounters.filter (·.1 != "steam") }
   | .aim => { o with extraCounters := o.extraCounters.filter (·.1 != "aim") }
   | .named lbl => { o with extraCounters := o.extraCounters.filter (·.1 != lbl) }
+
+/-- Remove every counter, or only those of the specified kind. -/
+def Object.clearCounters (o : Object) : Option CounterKind → Object
+  | some kind => o.clearCounterVal kind
+  | none => { o with minusDefenseCounters := 0, plusPowerCounters := 0, extraCounters := [] }
+
+/-- The current counter kinds, including named counters not known to the engine. -/
+def Object.counterKinds (o : Object) : List CounterKind :=
+  let extraKind : String → CounterKind
+    | "plus-one-defense" => .plusOneDefense
+    | "minus-one-power" => .minusOnePower
+    | "energy" => .energy
+    | "steam" => .steam
+    | "aim" => .aim
+    | label => .named label
+  ([CounterKind.minusOneDefense, .plusOnePower] ++ o.extraCounters.map (extraKind ∘ Prod.fst)).eraseDups
 
 /-- Remove up to `n` counters of the specified kind. -/
 def Object.removeCounterVal (o : Object) (k : CounterKind) (n : Nat) : Object :=
@@ -177,6 +235,18 @@ theorem Object.removeCounterVal_kind (o : Object) (k : CounterKind) (n : Nat) :
 theorem Object.clearCounterVal_owner (o : Object) (k : CounterKind) :
     (o.clearCounterVal k).owner = o.owner := by
   cases k <;> rfl
+
+theorem Object.clearCounters_kind (o : Object) (k : Option CounterKind) :
+    (o.clearCounters k).kind = o.kind := by
+  cases k with
+  | none => rfl
+  | some kind => exact o.clearCounterVal_kind kind
+
+theorem Object.clearCounters_owner (o : Object) (k : Option CounterKind) :
+    (o.clearCounters k).owner = o.owner := by
+  cases k with
+  | none => rfl
+  | some kind => exact o.clearCounterVal_owner kind
 
 /-- Removing counters preserves ownership. -/
 theorem Object.removeCounterVal_owner (o : Object) (k : CounterKind) (n : Nat) :

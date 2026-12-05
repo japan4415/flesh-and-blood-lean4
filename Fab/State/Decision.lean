@@ -129,7 +129,8 @@ inductive ActionKind where
   /-- Turn-player picks which seated player starts stacking simultaneous triggers (CR 6.6.6b). -/
   | pickTriggerStart (start : PlayerId)
   /-- Player picks a pending trigger to stack and declares its required target (CR 6.6.6). -/
-  | pickTrigger (trigId : Nat) (hero : Option PlayerId := none) (equipment : Option ObjId := none)
+  | pickTrigger (trigId : Nat) (hero : Option PlayerId := none) (objectTarget : Option ObjId := none)
+      (secondObjectTarget : Option ObjId := none)
   /-- Add a graveyard target to the selected triggered layer (CR 6.6.6a). -/
   | pickTriggerGraveyardCard (id : ObjId)
   /-- Affected player chooses an optional/competing replacement effect ID or declines (CR 6.5.1). -/
@@ -151,19 +152,26 @@ structure Action where
   kind : ActionKind
 deriving DecidableEq, Repr
 
-/-- Additional cost paid by choosing a card in hand (CR 5.1.9). -/
+/-- Additional cost paid by choosing a card in hand or arsenal (CR 5.1.9). -/
 inductive HandCardCost where
-  /-- Place the chosen card on the bottom of the deck. -/
-  | putOnDeck (position : Pos)
-  /-- Reserve a card to put at the bottom of its owner's deck during activation payment. -/
-  | reserveForActivation (assets : AssetCost)
+  /-- Place the chosen card in the deck at the given position. -/
+  | putOnDeck (position : Pos) (fromArsenal : Bool := false)
+  /-- Reserve a matching hand card for an activation before pitching any other cards. -/
+  | reserveForActivation (assets : AssetCost) (filter : CardFilter := .any)
   /-- Put the chosen card into the hero's soul by charging. -/
   | charge
   /-- Discard a chosen matching card. -/
   | discard (filter : CardFilter)
+  /-- Banish the chosen matching card face up. -/
+  | banish (filter : CardFilter)
   /-- Reveal the chosen card and keep it in hand. -/
   | reveal (filter : CardFilter)
 deriving DecidableEq, Repr
+
+/-- The player's private zone that provides this play cost. -/
+def HandCardCost.zoneKind : HandCardCost → ZoneKind
+  | .putOnDeck _ true => .arsenal
+  | _ => .hand
 
 /-- Stages of selecting one viewed deck card and ordering those left for the bottom. -/
 inductive DeckBottomSelection where
@@ -173,6 +181,10 @@ inductive DeckBottomSelection where
   | order (count : Nat)
   /-- The chooser must put all these cards from other zones on the bottom of the deck. -/
   | moveToBottom (count : Nat)
+  /-- The chooser may move any number from zero through this limit to the bottom. -/
+  | moveUpToBottom (maximum : Nat)
+  /-- Leave the viewed deck-top card in place or reorder it to the bottom. -/
+  | viewedTop (owner : PlayerId)
 deriving DecidableEq, Repr
 
 /-- One possible hand-card payment and the Fusion talents it satisfies. -/
@@ -202,6 +214,42 @@ def FusionRequirement.canComplete (requirement : FusionRequirement) (selected : 
       requirement.canComplete (candidate :: selected) rest || requirement.canComplete selected rest
 termination_by candidates.length
 
+/-- How to record public objects chosen as part of a card play. -/
+inductive PlayTargetZone where
+  /-- Targets are public cards in the chosen graveyard. -/
+  | graveyard
+  /-- Targets are face-up living cards in the arena. -/
+  | livingArena
+  /-- Targets are controlled public objects in the arena or on the stack. -/
+  | controlledObjects
+  /-- Opposing heroes targeted together by a hero-only attack. -/
+  | attackHeroes
+  /-- Required differently named public Action cards in the activating hero's banishment. -/
+  | activationBanishedActions
+  /-- Chosen permanents are reserved for the additional destruction cost. -/
+  | additionalPermanentCost
+  /-- Chosen permanents and hand cards reserved for a combined destruction/discard cost. -/
+  | additionalMixedCost (modal : Bool)
+  /-- Face-up banished cards chosen when declaring an activation with an X-soul cost. -/
+  | activationBanishments
+  /-- Non-asset cost paid for the selected modes. -/
+  | countedModePayment
+deriving DecidableEq, Repr
+
+/-- A play waiting for a public object selection before asset payment. -/
+structure PlayTargetDeclaration where
+  /-- The target category determines how the confirmed objects are recorded. -/
+  zone : PlayTargetZone := .graveyard
+  /-- Layer receiving the targets. -/
+  layer : ObjId
+  /-- Whether this layer was played from the arsenal. -/
+  fromArsenal : Bool
+  /-- Mode selected for the play, if any. -/
+  modeIndex : Option Nat
+  /-- Assets required once the declaration is confirmed. -/
+  cost : AssetCost
+deriving DecidableEq, Repr
+
 /-- Fixed play declaration and hand candidates for a pending Fusion reveal. -/
 structure FusionSelection where
   /-- Layer being paid. -/
@@ -229,6 +277,28 @@ def FusionSelection.continuations (choice : FusionSelection) (selected : List Ob
     let remaining := choice.selectedMaterials (candidates.erase id)
     choice.requirement.canComplete chosen remaining
 
+/-- A play awaiting a reveal of distinct hand cards with enough combined power. -/
+structure PowerRevealSelection where
+  /-- Layer being paid. -/
+  layer : ObjId
+  /-- Whether the layer was played from arsenal. -/
+  fromArsenal : Bool
+  /-- Its chosen modal index. -/
+  modeIndex : Option Nat
+  /-- Required combined power. -/
+  minimum : Nat
+  /-- Eligible private hand cards with their effective power after paying assets. -/
+  materials : List (ObjId × Nat)
+deriving DecidableEq, Repr
+
+/-- Total power available from all eligible cards. -/
+def availableRevealPower (materials : List (ObjId × Nat)) : Nat :=
+  (materials.map Prod.snd).sum
+
+/-- Combined effective power of the cards selected so far. -/
+def PowerRevealSelection.powerOf (choice : PowerRevealSelection) (selected : List ObjId) : Nat :=
+  (selected.filterMap (fun id => (choice.materials.find? (·.1 == id)).map Prod.snd)).sum
+
 /-- Resume an effect after a chosen card moves. -/
 structure SelectionContinuation where
   /-- Player controlling the effect being resumed. -/
@@ -245,98 +315,441 @@ structure SelectionContinuation where
   ifMatches : Effect
   /-- Effect to run when the selected card does not match. -/
   otherwise : Effect
+  /-- Optionally bind the pitch of the selected card from before it moved. -/
+  bindPitch : Option VarId := none
 deriving DecidableEq, Repr
 
-/-- Completion instructions for moving selected cards, including deck searches (CR 8.5.19). -/
+/-- Play awaiting a banishment payment with a bounded number of selected cards. -/
+structure BanishPlaySelection where
+  /-- The paid-for card layer. -/
+  layer : ObjId
+  /-- Whether the card was played from arsenal. -/
+  fromArsenal : Bool
+  /-- The declared mode of the played card. -/
+  modeIndex : Option Nat
+  /-- Minimum number of distinct cards required for payment. -/
+  minimum : Nat
+  /-- Maximum number of distinct cards allowed as payment. -/
+  maximum : Nat
+  /-- Zone from which to banish the selected cards. -/
+  source : ZoneKind
+  /-- Whether the selected cards pay printed Scrap costs. -/
+  scrap : Bool := false
+deriving DecidableEq, Repr
+
+/-- Whether the chosen number of cards satisfies the declared banishment payment. -/
+def BanishPlaySelection.accepts (payment : BanishPlaySelection) (count : Nat) : Bool :=
+  decide (payment.minimum ≤ count ∧ count ≤ payment.maximum)
+
+/-- Resolution choices and reward for one Decompose effect. -/
+structure DecomposeSelection where
+  /-- Cards that can satisfy one of the Earth requirements. -/
+  earth : List ObjId
+  /-- Cards that can satisfy the action requirement. -/
+  actions : List ObjId
+  /-- Source of the effect resumed after banishment. -/
+  source : ObjId
+  /-- Whether the resolving source was played from arsenal. -/
+  fromArsenal : Bool
+  /-- Numeric bindings available to the reward effect. -/
+  env : List (VarId × Int)
+  /-- Effect that runs once all three selected cards are banished. -/
+  reward : Effect
+deriving DecidableEq, Repr
+
+/-- A legal completion assigns one distinct card to the action requirement and two to Earth. -/
+def DecomposeSelection.canComplete (plan : DecomposeSelection) (selected available : List ObjId) : Bool :=
+  let eligible := selected ++ available
+  eligible.any fun action =>
+    plan.actions.contains action &&
+      let earthChosen := selected.erase action
+      earthChosen.length ≤ 2 && earthChosen.all plan.earth.contains &&
+        2 ≤ (eligible.erase action).countP plan.earth.contains
+
+/-- Retain cards that can belong to a valid three-card payment with the current selection. -/
+def DecomposeSelection.continuations (plan : DecomposeSelection) (selected candidates : List ObjId) :
+    List ObjId :=
+  candidates.filter fun id => plan.canComplete (id :: selected) (candidates.erase id)
+
+/-- Private choices for one effect that moves a card from each hero's hand or arsenal. -/
+structure HeldCardBatch where
+  /-- Controller of the effect. -/
+  controller : PlayerId
+  /-- Source of the effect. -/
+  source : ObjId
+  /-- Whether the choices come from arsenals instead of hands. -/
+  fromArsenal : Bool
+  /-- Movement applied after collecting every required choice. -/
+  destination : HeldCardMove
+  /-- Heroes who have yet to choose, in clockwise order. -/
+  remaining : List PlayerId
+  /-- One selection per previous eligible hero, without moving the cards yet. -/
+  selected : List ObjId := []
+deriving DecidableEq, Repr
+
+/-- Complete a public hand reveal after the chosen cards have been confirmed. -/
+structure HandRevealSelection where
+  /-- Number of hand cards to reveal publicly. -/
+  count : Nat
+  /-- The player whose hand the selected cards must still occupy. -/
+  owner : PlayerId
+  /-- The effect controller, who may differ from the player who chooses. -/
+  controller : PlayerId
+  /-- Effect source used to resolve any follow-up. -/
+  source : ObjId
+  /-- Instruction to apply after the chosen cards are revealed. -/
+  followUp : HandRevealFollowUp
+deriving DecidableEq, Repr
+
+/-- Information needed to add counters to the objects a player selects. -/
+structure CounterDistribution where
+  /-- The ability source adding counters. -/
+  source : ObjId
+  /-- The counter placed for each occurrence of a selected object. -/
+  kind : CounterKind
+  /-- Number of counters per selection. -/
+  amount : Nat := 1
+  /-- Whether a player can spend more than one selection on the same object. -/
+  mayRepeat : Bool := true
+  /-- Remove all counters of this kind from each selected object. -/
+  clearAll : Bool := false
+  /-- Source filter and the available count on each donor when moving counters onto the effect source. -/
+  transfer : Option (CardFilter × List (ObjId × Nat)) := none
+deriving DecidableEq, Repr
+
+/-- Follow-up after the effect's controller privately sees a deck prefix. -/
+structure DeckPrefixPitchChoice where
+  /-- The source of the effect, which sees the cards. -/
+  source : ObjId
+  /-- The player who may pitch from their deck. -/
+  owner : PlayerId
+  /-- Which viewed cards can be pitched. -/
+  filter : CardFilter
+  /-- Filter and token for viewed cards that eventually enter the graveyard. -/
+  reward : CardFilter × CardId
+deriving DecidableEq, Repr
+
+/-- Extra instructions attached to a card selection while resolving an effect. -/
+def groupedMaterialSlots (groups : List (List ObjId × Nat)) : List (List ObjId) :=
+  groups.flatMap fun (choices, count) => List.replicate count choices
+
+/-- Whether a selection can assign distinct objects to all slots and include the required objects. -/
+def completeGroupedSelection : List (List ObjId) → List ObjId → List ObjId → Bool
+  | [], _, required => required.isEmpty
+  | group :: rest, available, required =>
+    (group.filter available.contains).any fun id =>
+      completeGroupedSelection rest (available.erase id) (required.erase id)
+
+/-- Candidates that do not share a group with the selected object. -/
+def removeSelectionGroupPeers (groups : List (List ObjId)) (chosen : ObjId)
+    (candidates : List ObjId) : List ObjId :=
+  candidates.filter fun id => id != chosen && !groups.any (fun group => group.contains chosen && group.contains id)
+
+/-- Whether a selection can fill each remaining slot without repeating a group. -/
+def hasDistinctSelection (groups : List (List ObjId)) : Nat → List ObjId → Bool
+  | 0, _ => true
+  | count + 1, candidates =>
+    candidates.any fun id => hasDistinctSelection groups count (removeSelectionGroupPeers groups id candidates)
+
+/-- How a pending public or private selection handles its chosen objects. -/
 structure DeckSearchChoice where
   /-- Zone that receives the chosen cards before the deck is shuffled. -/
   destination : Zone
+  /-- Original zone for cards added to the combat chain as defenders by an effect. -/
+  defendingSource : Option ZoneKind := none
+  /-- After banishing the selected hand cards, add those instances to the combat chain. -/
+  defendAfterBanishment : Option ObjId := none
+  /-- The defending hero when a different player chooses which card is added by the effect. -/
+  defendingPlayer : Option PlayerId := none
+  /-- Exact defense recipient chosen for each card before it moves to the combat chain (CR 7.0.5d). -/
+  defendingTargets : List (ObjId × AttackTarget) := []
+  /-- Source and rules for a privately inspected defender chosen by an attack reaction. -/
+  defenderInspection : Option (ObjId × DefenderInspection) := none
+  /-- Open hands and the hand requirement of each selectable weapon. -/
+  weaponEquipCapacity : Option (Nat × List (ObjId × Nat)) := none
+  /-- Attack target of a deck card put onto the stack by an attack-layer. -/
+  attackingDeckCard : Option AttackTarget := none
   /-- Whether to reveal the chosen cards before moving them. -/
   reveal : Bool
   /-- Whether the player may finish without selecting a card. -/
   mayFail : Bool
+  /-- Exact number of cards required by a public selection. -/
+  exactSelectionCount : Option Nat := none
   /-- Whether this particular search instruction ends with a shuffle. -/
   shuffleAfter : Bool := true
+  /-- This optional shuffle only happens if at least one chosen card actually moves. -/
+  requireMoveForShuffle : Bool := false
+  /-- Whose deck to shuffle when the selection is made by a different player. -/
+  shuffleDeckOwner : Option PlayerId := none
+  /-- Whether the actual move places the chosen cards face down. -/
+  moveFaceDown : Bool := false
   /-- Permission granted to the selected card if it is moved to banished. -/
   playableDuration : Option Duration := none
   /-- Only selected cards matching this filter receive the play permission. -/
   playableFilter : CardFilter := .any
+  /-- Grant this filtered permission without exposing whether the face-down card matches. -/
+  faceDownPlayableFilter : Option CardFilter := none
+  /-- Source and the exact number to banish before putting a random one into arsenal. -/
+  randomArsenalAfterBanish : Option (ObjId × Nat) := none
   /-- Player credited with the selection effect's banishment, if specified. -/
   banishingPlayer : Option PlayerId := none
+  /-- Controller and source to credit for resolving a chosen banishment. -/
+  banishingSource : Option (PlayerId × ObjId) := none
   /-- Whether that permission allows the selected card to be played as though it were an instant. -/
   playAsInstant : Bool := false
   /-- Reduction in resource cost for the selected card played using this permission. -/
   resourceDiscount : Nat := 0
   /-- Cards viewed privately by the chooser independently of the selection's legal candidates. -/
   viewedCards : Option (List ObjId) := none
+  /-- Pitch one chosen graveyard card using the indicated effect source and filter. -/
+  graveyardPitch : Option (ObjId × CardFilter) := none
+  /-- Source attack and power bonus after a card moves from graveyard to the deck. -/
+  graveyardRecoveryPower : Option (ObjId × Int) := none
+  /-- Resolve a pitch from these viewed cards without the ordinary selection moving them. -/
+  pitchDeckPrefix : Option DeckPrefixPitchChoice := none
   /-- Reveal the selected cards privately to the chooser after selecting them, without moving them. -/
   inspectSelected : Bool := false
+  /-- Source, hand owner, and limit for a later named banishment search. -/
+  banishNameChoice : Option (ObjId × PlayerId × Nat) := none
   /-- The hand's owner and whether its actual discard draws a card for the chooser. -/
   discardSelection : Option (PlayerId × Bool) := none
   /-- Whether this selection grants the chooser temporary visibility of their deck. -/
   searchesDeck : Bool := true
+  /-- Set the chosen card aside face down for its starting graveyard. -/
+  stageStartingGraveyard : Bool := false
   /-- Fixed number of cards to draw if the selected cards actually move. -/
   drawOnSelection : Nat := 0
+  /-- Draw one for each card actually moved from hand or arsenal to the owner's deck. -/
+  drawForBottomedHeldCards : Bool := false
+  /-- Reward bound to the source when a selected arsenal card is successfully bottomed. -/
+  arsenalBottomReward : Option (ObjId × Effect) := none
+  /-- Source, recipient, and token to create only after a selected card moves to the destination. -/
+  tokenOnSelection : Option (PlayerId × ObjId × PlayerId × CardId) := none
+  /-- Controller and source of a draw triggered by this selection. -/
+  drawSource : Option (PlayerId × ObjId) := none
+  /-- Controller and parameters of a shield that still needs its damage source. -/
+  sourceShield : Option (ObjId × PlayerId × Nat × Bool × Option DamageKind) := none
+  /-- Complete a public reveal after the specified number of hand cards is chosen. -/
+  revealHandChoice : Option HandRevealSelection := none
+  /-- Cards satisfying each requirement of a reveal, where one card can cover multiple groups. -/
+  requiredRevealGroups : List (List ObjId) := []
+  /-- Damage source instruction and recipient for the chosen Dagger order. -/
+  flickDaggerOrder : Option (ObjId × PlayerId) := none
+  /-- Source and current controller of the Aura token to borrow. -/
+  borrowAuraFrom : Option (ObjId × PlayerId) := none
+  /-- Recipient of a selection's draw when it differs from the chooser. -/
+  drawRecipient : Option PlayerId := none
+  /-- Source and conditional rewards for a chosen hand card actually moved into soul. -/
+  soulEntryReward : Option (ObjId × SoulEntryReward) := none
+  /-- Source and target for arcane damage equal to the cards actually added to hand. -/
+  arcaneDamageOnHandSelection : Option (ObjId × PlayerId) := none
   /-- An extra counter for a single selected card entering the arena. -/
   entryCounter : Option CounterKind := none
-  /-- Source and power bonus for the card selected into arsenal until the end of this turn. -/
-  arsenalPowerBonus : Option (ObjId × Int) := none
+  /-- Source and modifier for the card selected into arsenal until the end of this turn. -/
+  arsenalEntryBonus : Option (ObjId × ArsenalEntryBonus) := none
+  /-- Source and modifier for a banished hand card to put into arsenal on the next turn. -/
+  delayedArsenalEntry : Option (ObjId × ArsenalEntryBonus) := none
+  /-- The option alongside +1 power after an arrow was selected into arsenal. -/
+  loadedArrowKeyword : Option KeywordInst := none
   /-- Keep the selected card in its deck and place it on top after any shuffle. -/
   putOnTopAfterShuffle : Bool := false
   /-- Resume a hand or arsenal effect after the chosen card is banished. -/
   banishContinuation : Option SelectionContinuation := none
+  /-- Source and arcane damage when both kinds of action card are banished from one graveyard. -/
+  banishedActionPairDamage : Option (ObjId × Nat) := none
+  /-- Source and conditional power for a selected card that remains in banishment. -/
+  banishedAttackPower : Option (ObjId × Talent × Int) := none
+  /-- Source and printed modifier for the exact chosen attack card after it is banished. -/
+  banishedAttackBonus : Option (ObjId × BanishedAttackBonus) := none
+  /-- Grant a keyword to the source only if the effect actually recovers a card into hand. -/
+  keywordOnHandMove : Option (ObjId × KeywordInst) := none
   /-- Look at the deck or order the viewed cards that remain there. -/
   bottomSelection : Option DeckBottomSelection := none
+  /-- Destroy the source unless this many cards move from the specified zone to the destination. -/
+  maintenancePayment : Option (ObjId × Nat × Zone) := none
+  /-- The exact number of cards chosen in top-to-bottom order to put on top of the deck. -/
+  topSelection : Option Nat := none
+  /-- Keep the selected deck prefix in place and reorder it after selection. -/
+  reorderTop : Bool := false
+  /-- Also move the selected order ahead of any unselected card left in the inspected prefix. -/
+  reorderSelectedOnTop : Bool := false
+  /-- The looked-at deck's owner and groups of cards that share all their names (CR 9.2.2c). -/
+  sameNameDeck : Option (PlayerId × List (List ObjId)) := none
+  /-- At most one object per group may be selected. -/
+  exclusiveGroups : List (List ObjId) := []
+  /-- Completing the selection requires one object from each group. -/
+  requiresOneFromEachGroup : Bool := false
+  /-- Disjoint groups that cap how many selected objects may come from each group. -/
+  cappedSelectionGroups : List (List ObjId × Nat) := []
+  /-- Each material slot requires a distinct object, selected with all slots still satisfiable. -/
+  requiredGroupedSelection : List (List ObjId) := []
   /-- Finish an optional additional play cost by revealing, preserving the cards' locations. -/
   fusion : Option FusionSelection := none
+  /-- Finish an additional play cost by revealing cards with sufficient combined power. -/
+  powerReveal : Option PowerRevealSelection := none
+  /-- Activation layer, remaining asset cost, and exact number of cards to reserve. -/
+  activationCardCost : Option (ObjId × AssetCost × Nat) := none
+  /-- Confirm public targets without moving the selected cards. -/
+  declarePlayTargets : Option PlayTargetDeclaration := none
+  /-- This turn, cards selected into banishment return there if they would enter their owner's graveyard. -/
+  rebanishOnGraveyard : Bool := false
+  /-- Select which populated arsenal zone ceases to exist (CR 3.0.10c). -/
+  clearArsenalOverflow : Bool := false
+  /-- Continue an arsenal exchange with the selected card and the original arrow benefit. -/
+  cycleArsenal : Option (ObjId × Subtype × KeywordInst) := none
+  /-- Make any selected hidden Heave abilities public and queue them on confirmation. -/
+  declareHeave : Bool := false
+  /-- Finish playing a card by banishing selected cards as a cost. -/
+  banishPayment : Option BanishPlaySelection := none
+  /-- Move exactly three distinct cards satisfying a Decompose effect, or decline without moving any. -/
+  decomposing : Option DecomposeSelection := none
+  /-- Collect a private selection and move all selected cards after the last hero chooses. -/
+  heldCardBatch : Option HeldCardBatch := none
+  /-- Finish paying a play by charging the selected hand cards. -/
+  chargePayment : Option (ObjId × Bool × Option Nat) := none
+  /-- Source and kind of counter to add once per selection, allowing repeated choices. -/
+  counterDistribution : Option CounterDistribution := none
 deriving DecidableEq, Repr
 
-/-- These selections reorder cards in their present deck. -/
+/-- These selections leave the chosen objects in their current zones. -/
 def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
-  choice.inspectSelected || choice.discardSelection.isSome || choice.putOnTopAfterShuffle || match choice.bottomSelection with
-    | some (.order _) => true
+  choice.cycleArsenal.isSome || choice.declareHeave || choice.revealHandChoice.isSome || choice.sourceShield.isSome || choice.flickDaggerOrder.isSome ||
+  choice.inspectSelected || choice.banishNameChoice.isSome || choice.discardSelection.isSome || choice.banishedAttackPower.isSome || choice.putOnTopAfterShuffle ||
+    choice.reorderTop || choice.counterDistribution.isSome || choice.declarePlayTargets.isSome ||
+    choice.heldCardBatch.isSome || choice.pitchDeckPrefix.isSome || choice.graveyardPitch.isSome || choice.borrowAuraFrom.isSome ||
+    match choice.bottomSelection with
+    | some (.order _) | some (.viewedTop _) => true
     | _ => false
 
 /-- Order choices require every card; searches may fail if their completion instructions permit it. -/
 def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSearchChoice) : Bool :=
   search.all fun choice =>
-    if let some fusion := choice.fusion then
+    if let some count := choice.exactSelectionCount then
+      selected.length == count || (choice.mayFail && selected.isEmpty)
+    else if let some fusion := choice.fusion then
       fusion.requirement.isPaidBy (fusion.selectedMaterials selected)
+    else if let some payment := choice.powerReveal then
+      decide (payment.minimum ≤ payment.powerOf selected)
+    else if let some (_, _, count) := choice.activationCardCost then
+      if choice.mayFail then decide (selected.length ≤ count) else selected.length == count
+    else if let some payment := choice.banishPayment then
+      payment.accepts selected.length
+    else if let some (_, count) := choice.randomArsenalAfterBanish then
+      (choice.mayFail && selected.isEmpty) || selected.length == count
+    else if let some plan := choice.decomposing then
+      selected.isEmpty || (selected.length == 3 && plan.canComplete selected [])
+    else if let some reveal := choice.revealHandChoice then
+      match reveal.followUp with
+      | .attackRewards _ _ => selected.length ≤ reveal.count
+      | .talentCoverageAttackBonus .. =>
+        (choice.mayFail && selected.isEmpty) || choice.requiredRevealGroups.all (fun group => selected.any group.contains)
+      | _ => (choice.mayFail && selected.isEmpty) || selected.length == reveal.count
+    else if let some (_, count, _) := choice.maintenancePayment then
+      selected.length == count || (choice.mayFail && selected.isEmpty)
+    else if choice.requiresOneFromEachGroup then
+      (choice.mayFail && selected.isEmpty) || selected.length == choice.exclusiveGroups.length
+    else if let some count := choice.topSelection then
+      selected.length == count
     else match choice.bottomSelection with
     | some (.order count) => selected.length == count
     | some (.moveToBottom count) => selected.length == count || (choice.mayFail && selected.isEmpty)
+    | some (.moveUpToBottom maximum) => selected.length ≤ maximum
     | _ => choice.mayFail || !selected.isEmpty
 
-/-- Preserve the generic selector's order, while preventing an incomplete Fusion from getting stuck. -/
+/-- Keep only choices that can still satisfy the selection's restrictions. -/
 def shuffleSelectionRemaining (search : Option DeckSearchChoice) (selected candidates : List ObjId)
     (id : ObjId) : List ObjId :=
-  let remaining := candidates.filter (· != id)
-  match search.bind (·.fusion) with
+  if let some (_, limits) := (search.bind (·.counterDistribution)).bind (·.transfer) then
+    candidates.filter fun donor => ((limits.lookup donor).getD 0) > (id :: selected).count donor
+  else if search.any (fun choice => choice.counterDistribution.any (·.mayRepeat)) then candidates else
+  let groups := (search.map (·.exclusiveGroups)).getD []
+  let caps := (search.map (·.cappedSelectionGroups)).getD []
+  let slots := (search.map (·.requiredGroupedSelection)).getD []
+  let reserved := id :: selected
+  let remaining := candidates.filter fun candidate =>
+    candidate != id && !groups.any (fun group => group.contains id && group.contains candidate) &&
+      caps.all (fun (group, limit) =>
+        !group.contains candidate || decide (reserved.countP group.contains < limit)) &&
+      (slots.isEmpty || completeGroupedSelection slots (reserved ++ candidates).eraseDups (candidate :: reserved))
+  if let some choice := search.filter (fun choice => choice.declarePlayTargets.any
+      (·.zone == .activationBanishedActions)) then
+    let requiredAfterChoice := choice.exactSelectionCount.getD 0 - (reserved.length + 1)
+    remaining.filter fun candidate =>
+      hasDistinctSelection groups requiredAfterChoice (removeSelectionGroupPeers groups candidate remaining)
+  else if let some (capacity, slots) := search.bind (·.weaponEquipCapacity) then
+    let used := ((id :: selected).map (fun weapon => (slots.lookup weapon).getD 0)).sum
+    remaining.filter fun candidate => (slots.lookup candidate).any (fun hands => decide (used + hands ≤ capacity))
+  else if let some plan := search.bind (·.decomposing) then
+    plan.continuations (id :: selected) remaining
+  else if let some choice := search.filter (fun option => !option.requiredRevealGroups.isEmpty) then
+    let uncovered := choice.requiredRevealGroups.filter (fun group => !(id :: selected).any group.contains)
+    remaining.filter fun candidate => uncovered.any (·.contains candidate)
+  else match search.bind (·.fusion) with
   | some fusion => fusion.continuations (id :: selected) remaining
-  | none => remaining
+  | none =>
+    match search.bind (·.sameNameDeck) with
+    | none => remaining
+    | some (_, groups) => remaining.filter fun candidate =>
+      groups.any fun group => (candidate :: id :: selected).all group.contains
 
 /-- A direct deck-bottom selection preserves the order chosen by the player. -/
 def shuffleSelectionPosition (search : Option DeckSearchChoice) : Pos :=
   match search with
   | none => .bottom
   | some choice => match choice.bottomSelection with
-    | some (.moveToBottom _) => .bottom
+    | some (.moveToBottom _) | some (.moveUpToBottom _) => .bottom
     | _ => .top
+
+/-- Order the actual movements so the first top selection ends up on top. -/
+def shuffleSelectionMovers (search : Option DeckSearchChoice) (selected : List ObjId) : List ObjId :=
+  if search.any (·.keepsSelectedInZone) then []
+  else if search.any (·.topSelection.isSome) then selected
+  else selected.reverse
 
 /-- The continuation of the prevention stage of an arcane damage event (CR 6.5.1, 8.3.8). -/
 inductive ArcaneDamageStep where
+  /-- Select the first controller for the standard part of this damage event. -/
+  | startStandard
+  /-- Read the turn player's choice of the starting controller. -/
+  | readStandardStarter
+  /-- Apply standard choices in clockwise order, keeping unused optional replacements available. -/
+  | standardGroup (first : PlayerId) (remaining : List PlayerId) (choosing : Bool := false)
+      (declined : List Nat := [])
+  /-- Read equipment selected for the current standard replacement before resuming that group. -/
+  | chooseShatter (effect : ReplacementEffect) (first : PlayerId) (remaining : List PlayerId)
+      (declined : List Nat) (candidates : List ObjId)
+  /-- Apply token-creation replacements to a prevention reward before committing the damage. -/
+  | rewardGroup (index : Nat) (remaining : List (PlayerId × Nat × Nat)) (count : Nat)
+  /-- Read the turn player’s choice of which replacement controller begins. -/
+  | readRewardStarter (index : Nat) (groups : List (PlayerId × Nat × Nat)) (count : Nat)
+  /-- Read the count left after this player applied their replacements. -/
+  | readRewardAmount (index : Nat) (remaining : List (PlayerId × Nat × Nat)) (choices : List Nat)
+  /-- Complete damage or order another reward from the same prevention event. -/
+  | finishRewardOrdering
   /-- Determine which prevention effects can still apply. -/
   | offer
   /-- Read the affected player's answer to the prevention prompt. -/
   | readChoice
+  /-- Read the amount declared for a variable Arcane Barrier. -/
+  | chooseBarrierAmount (effect : ReplacementEffect)
   /-- Pay the selected effect's cost before applying it. -/
   | pay (effect : ReplacementEffect)
+  /-- Read another permanent chosen for destruction within the selected prevention effect. -/
+  | selectPermanent (effect : ReplacementEffect) (selected : List ObjId)
 deriving DecidableEq, Repr
 
 /-- Optional additional payment offered when declaring a card (CR 5.1.3, 8.3.9). -/
 inductive OptionalPlayCost where
   /-- Reserve a matching hand card for an optional discard as part of paying for play. -/
   | discardFromHand (filter : CardFilter)
+  /-- Pay the adjusted costs and discard a matching card instead of the base resource cost. -/
+  | discardInsteadOfResources (adjustedCost : AssetCost) (filter : CardFilter)
+  /-- Reserve a matching hand card for an optional banishment as part of paying for play. -/
+  | banishFromHand (filter : CardFilter)
+  /-- Commit to putting one hand card on top of the deck as an additional cost. -/
+  | putHandCardOnDeckTop
+  /-- Commit to an optional additional cost that destroys controlled permanents. -/
+  | destroyPermanents (filter : CardFilter) (count : Nat)
   /-- Add this number of resources to the announced asset cost. -/
   | resources (n : Nat)
   /-- Banish the top card of the deck after paying the assets. -/
@@ -345,18 +758,33 @@ inductive OptionalPlayCost where
   | charge
   /-- Reserve a matching hand card to reveal after asset payment (CR 8.3.17). -/
   | revealFromHand (filter : CardFilter)
+  /-- Reserve enough effective power in hand to pay a declared reveal cost. -/
+  | revealHandPower (filter : CardFilter) (minimum : Nat)
   /-- Choose whether to pay the multi-talent Fusion after paying assets. -/
   | fusion (requirement : FusionRequirement)
   /-- Replace the base resource cost with a hand-to-deck cost, retaining adjusted assets (CR 5.1.6c). -/
   | handCardInsteadOfResources (adjustedCost : AssetCost)
+  /-- Replace base resources with banishment from hand while retaining other assets. -/
+  | banishHandInsteadOfResources (adjustedCost : AssetCost)
+  /-- Offer to remove an exact number of counters instead of paying base resources. -/
+  | countersInsteadOfResources (adjusted : AssetCost) (filter : CardFilter) (kind : CounterKind) (count : Nat)
+  /-- Offer one alternative destruction payment, retaining the later available alternatives. -/
+  | permanentsInsteadOfResources (adjustedCost : AssetCost) (filter : CardFilter) (count : Nat)
+      (remaining : List (CardFilter × Nat)) (discardAlternative : Option CardFilter := none)
   /-- Waive the card's base resource cost by declaring Rune Gate (CR 8.3.27). -/
   | runeGate (adjustedCost : AssetCost)
+  /-- Use a banished-zone play permission that waives base resources. -/
+  | waiveBanishedResources (adjustedCost : AssetCost)
+  /-- Waive a weapon activation's base resources, or continue with its printed payment choices. -/
+  | waiveWeaponBaseResources (adjustedCost : AssetCost) (otherChoices : List (CardFilter × Nat))
 deriving DecidableEq, Repr
 
 /-- Check an X declaration. An optional cost can be declined without choosing a value. -/
-def validVariableResources (limit : Nat) (optional : Bool) : Option Nat → Bool
+def validVariableResources (limit : Nat) (optional : Bool) (amount : Option Nat)
+    (allowed : Option (List Nat) := none) : Bool :=
+  match amount with
   | none => optional
-  | some value => decide (value ≤ limit)
+  | some value => decide (value ≤ limit) && allowed.all (·.contains value)
 
 /-- The pending optional resource payment of a resolving effect. -/
 structure EffectResourcePayment where
@@ -376,7 +804,77 @@ structure EffectResourcePayment where
   otherwise : Effect
   /-- Resolve this instruction only after the resource cost is paid. -/
   whenPaid : Effect := .nop
+  /-- A hand card needed for the effect's other costs, unavailable for pitching. -/
+  reservedHandCard : Option ObjId := none
 deriving DecidableEq, Repr
+
+/-- Continuation and original dice count for a single six-sided roll event. -/
+structure Die6Roll where
+  /-- Hero instructed to roll the dice. -/
+  controller : PlayerId
+  /-- Source of the resolving effect. -/
+  source : ObjId
+  /-- Whether the source was played from arsenal. -/
+  fromArsenal : Bool
+  /-- Variables carried through the resolving effect. -/
+  env : List (VarId × Int)
+  /-- Variable bound to the final kept face. -/
+  bindVar : VarId
+  /-- Effect selected by the final kept face. -/
+  branches : DieBranchList
+  /-- Effect to resolve after the selected branch. -/
+  continuation : Effect
+  /-- Additional dice already added to this roll event by replacement effects. -/
+  extraDice : Nat
+deriving DecidableEq, Repr
+
+/-- Continuation after an effect's controller chooses who a card will defend (CR 7.0.5d). -/
+inductive DefendingRecipientChoice where
+  /-- Assign the selected cards to the separate defense groups before moving them. -/
+  | cards (owner : PlayerId) (selected unassigned : List ObjId) (drawSame : Bool) (search : DeckSearchChoice)
+  /-- Add the resolving effect's equipment to the chosen defense group. -/
+  | equipment (source : ObjId) (fromArsenal : Bool) (env : List (VarId × Int)) (more : List Effect)
+deriving DecidableEq, Repr
+
+/-- Instructions that follow a pitch performed during an effect's resolution. -/
+structure PitchEffectResume where
+  /-- The zone that still holds the card while the player chooses a replacement. -/
+  origin : ZoneKind
+  /-- The controller of the resolving effect. -/
+  controller : PlayerId
+  /-- The object whose ability required the pitch. -/
+  source : ObjId
+  /-- Whether the effect's source card was played from arsenal. -/
+  fromArsenal : Bool
+  /-- Bound variables for the rest of the resolving effect. -/
+  env : List (VarId × Int)
+  /-- Instructions that always follow a completed pitch. -/
+  onSuccess : Effect := .nop
+  /-- Instructions to continue if the card cannot be pitched. -/
+  onFailure : Effect := .nop
+  /-- An additional instruction when the pitched face satisfies a condition. -/
+  reward : Option (CardFilter × Effect) := none
+deriving DecidableEq, Repr
+
+/-- Return from a pitch replacement to the payment or effect that requested it. -/
+inductive PitchReplacementResume where
+  /-- Continue paying for an announced card with its chosen mode and cost. -/
+  | play (layer : ObjId) (fromArsenal : Bool) (mode : Option Nat) (cost : AssetCost)
+  /-- Continue paying for the prevention effect already in progress. -/
+  | prevention
+  /-- Finish one pitch inside a resolving card or ability and continue its instructions. -/
+  | effect (plan : PitchEffectResume)
+deriving DecidableEq, Repr
+
+/-- Allow rollback only for an announcement whose remaining costs are being paid. -/
+def PitchReplacementResume.canCancel : PitchReplacementResume → Bool
+  | .play .. => true
+  | .prevention | .effect _ => false
+
+/-- The effect may pitch from a zone other than the player's hand. -/
+def PitchReplacementResume.origin : PitchReplacementResume → ZoneKind
+  | .effect plan => plan.origin
+  | .play .. | .prevention => .hand
 
 /-- Continuation stack frame: either a decision frame waiting for `step`, or a work frame
 advanced automatically by `microStep` (design.md §6.2). -/
@@ -392,6 +890,8 @@ inductive Frame where
   | revealLoadouts
   /-- Chance decision: shuffle the contents of zone `z` (CR 4.1.5). -/
   | chanceShuffle (z : Zone)
+  /-- Shuffle only the initial portion of a zone. -/
+  | chanceShufflePrefix (z : Zone) (count : Nat)
   /-- Work frame: schedule opening Intellect draws for all players in turn order (CR 4.1.6). -/
   | openingDraws
   /-- Work frame: player `p` draws `n` cards one by one (CR 4.1.6, 4.4.3f). -/
@@ -409,6 +909,11 @@ inductive Frame where
       (cost : AssetCost)
   /-- Player decision: choose an attack's recipient before paying (CR 1.4.5). -/
   | chooseAttackRecipient (p : PlayerId) (layer : ObjId) (candidates : List AttackTarget)
+      (canFinish : Bool := false)
+  /-- Player decision: order damage to several attack targets of one player (CR 7.5.2c). -/
+  | chooseCombatDamageOrder (p : PlayerId) (candidates : List AttackTarget)
+  /-- Player decision: choose which attack target a card will defend for an effect (CR 7.0.5d). -/
+  | chooseDefendingRecipient (p : PlayerId) (candidates : List AttackTarget) (choice : DefendingRecipientChoice)
   /-- Player decision: declare a hero target for a card before paying for it (CR 5.1.4a). -/
   | choosePlayHero (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool) (modeIdx : Option Nat)
       (cost : AssetCost)
@@ -434,6 +939,7 @@ inductive Frame where
   /-- Player decision: declare X for a variable resource cost (CR 5.1.3a). -/
   | chooseVariableResources (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
       (modeIdx : Option Nat) (cost : AssetCost) (limit : Nat) (optional : Bool := true)
+      (allowed : Option (List Nat) := none)
   /-- Player decision: declare an optional banish cost before paying assets (CR 5.1.3, 5.1.6). -/
   | chooseGraveyardCost (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
       (modeIdx : Option Nat) (cost : AssetCost) (candidates : List ObjId)
@@ -466,9 +972,18 @@ inductive Frame where
   /-- Player decision: choose 1 branch from `Effect.chooseOne` (CR 1.7). -/
   | chooseModal (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) (env : List (VarId × Int))
       (modes : List Effect) (chooser : Option PlayerId := none)
-  /-- Chance decision: roll a six-sided die. Resolve after the additional dice, keeping the highest result. -/
-  | chanceDie6 (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) (env : List (VarId × Int))
-      (bindVar : VarId) (branches : DieBranchList) (cont : Effect) (extraDice highest : Nat)
+  /-- Chance selects one outcome from an equally likely list of effects. -/
+  | chanceEffect (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) (env : List (VarId × Int))
+      (outcomes : List Effect)
+  /-- Chance decision: roll the next die. Keep individual faces until rerolls are settled. -/
+  | chanceDie6 (batch : Die6Roll) (extra : Nat) (rolled : List Nat)
+      (rerolls : Option (List (PlayerId × ObjId)) := none)
+  /-- The turn-player chooses where clockwise outcome replacement starts (CR 6.5.2). -/
+  | chooseDieRerollStart (turnPlayer : PlayerId) (batch : Die6Roll) (rolled : List Nat)
+      (sources : List (PlayerId × ObjId))
+  /-- Choose a reroll replacement you control, or keep the current roll (CR 8.5.28). -/
+  | chooseDieReroll (player : PlayerId) (batch : Die6Roll) (rolled : List Nat)
+      (sources : List ObjId) (later : List (PlayerId × ObjId))
   /-- Player decision: pick a card from hand to place into the deck at `pos`. -/
   | chooseHandToDeck (p : PlayerId) (pos : DeckPos)
   /-- Player selects cards before discarding them together (CR 8.5.5). -/
@@ -504,6 +1019,8 @@ inductive Frame where
   /-- Player decision: player `p` picks one of their pending triggers to stack, then passes clockwise
   to `remainingPlayers` (CR 6.6.6b). -/
   | chooseTriggerOrder (p : PlayerId) (remainingPlayers : List PlayerId)
+  /-- Player decision: declare the selected trigger's mode before putting it on the stack. -/
+  | chooseTriggerMode (p : PlayerId) (remainingPlayers : List PlayerId) (trigger : PendingTrigger)
   /-- Player decision: declare exactly the required graveyard targets for the chosen trigger. -/
   | chooseTriggerGraveyard (p : PlayerId) (remainingPlayers : List PlayerId) (trigger : PendingTrigger)
       (remaining : Nat) (candidates selected : List ObjId)
@@ -511,9 +1028,12 @@ inductive Frame where
   at `stage` (CR 6.5.1). -/
   | chooseReplacement (affected : PlayerId) (stage : ReplacementStage) (candidates : List Nat)
       (canDecline : Bool)
+  /-- Choose the first resource replacement for one pitch (CR 6.5.1). -/
+  | choosePitchResourceReplacement (payer : PlayerId) (card : ObjId) (sources : List ObjId)
+      (resume : PitchReplacementResume)
   /-- The turn-player chooses the first affected player to apply replacements (CR 6.5.2). -/
-  | chooseArcaneDamageOrder (turnPlayer controller : PlayerId) (source : ObjId)
-      (damages : List (PlayerId × Nat))
+  | chooseDamageOrder (turnPlayer controller : PlayerId) (source : ObjId)
+      (damages : List (PlayerId × Nat)) (kind : DamageKind := .arcane)
   /-- Work: offer damage prevention, apply a choice, or settle its payment. -/
   | arcaneDamage (target : PlayerId) (effects : List ReplacementEffect) (damage : ReplacementState)
       (step : ArcaneDamageStep) (combatAttack : Option ObjId := none)
@@ -526,6 +1046,8 @@ inductive Frame where
   /-- Announce the required public object target before paying for a play (CR 5.1.4a). -/
   | choosePlayObject (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
       (modeIdx : Option Nat) (cost : AssetCost) (candidates : List ObjId)
+  /-- Choose which opponent receives the resolving Affliction (CR 8.2.11c). -/
+  | chooseAfflictionController (p : PlayerId) (layerId : ObjId) (candidates : List PlayerId)
 deriving DecidableEq, Repr
 
 /-- Whether a frame is an automatic work frame processed by `microStep`. -/

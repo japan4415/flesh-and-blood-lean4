@@ -12,7 +12,7 @@ Completes **I12** across the entire automatic execution layer of the verified co
   (`Fab/Rules/Continuous.lean`).
 - **I12b** (`Frame.run` IR interpreter termination): defines structural measure `effectSize` /
   `todoSize` over `Effect` & `EffectList`, proving strict measure decrease on every automatic
-  combinator step (`nop`, `seq`, `ifThen`, `grant`, `custom`, `bindRevealTopCount`) and immediate
+  combinator step (`nop`, `seq`, `ifThen`, prompt-free `grant`, `custom`, `bindRevealTopCount`) and immediate
   stop on interactive decision combinators (`may`, `chooseOne`, `rollDie6`).
 - **I12d** (`Frame.draw` & `Frame.optStep` exact termination): proves `Frame.draw p n` finishes
   in exactly `n + 1` `microStep`s (`draw_advance_terminates`) and `Frame.optStep p n` finishes
@@ -29,24 +29,32 @@ mutual
 (**I12**). -/
 def effectSize : Effect → Nat
   | .nop => 1
-  | .prim _ => 1
+  | .prim _ | .pitchGraveyardCard _ _ | .defendWithSourceEquipment _
+  | .installNextBoostBanishThisTurn _ | .onNextHeroArcaneDamageCreate _ | .onNextArcaneDamageCreate _ | .ampOnAuraDepartureThisTurn _ _ => 1
   | .seq es => 1 + effectListSize es
   | .ifThen _ t e => 1 + max (effectSize t) (effectSize e)
   | .may b d => 1 + effectSize b + effectSize d
-  | .chooseOne ms _ => 1 + effectListSize ms
+  | .chooseOne ms _ | .randomOne ms => 1 + effectListSize ms
   | .rollDie6 _ _ c => 1 + effectSize c
-  | .bindRevealTopCount _ _ _ _ c | .bindBanishTopCount _ _ _ _ c
+  | .bindRevealTopCount _ _ _ _ c | .bindBanishTopCount _ _ _ _ c _ | .bindNumber _ _ c
   | .bindRevealTopPitch _ _ c _ => 1 + effectSize c
-  | .onAttackHitThisTurn _ body | .onBoostThisTurn body | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
-  | .onContractCompletedThisTurn _ body | .onCombatClose body => 1 + effectSize body
-  | .discardTopOfHand _ _ m n | .discardChosen _ _ _ m n | .banishChosen _ _ _ _ m n => 1 + max (effectSize m) (effectSize n)
-  | .destroyPermanentChoice _ _ _ t f _ | .finishDestroyPermanentChoice _ _ _ t f =>
+  | .onAttackHitThisTurn _ body | .onBoostThisTurn body | .onWeaponAttackThisTurn body _ _ | .onAttackMarkedHeroThisTurn _ body
+  | .onNextActionCardThisTurn _ body | .onNextInstantCardThisLink body _ | .onNextBanishedCardThisTurn _ body
+  | .onContractCompletedThisTurn _ body | .onCombatClose body | .onGoAgainThisTurn body _ | .onAttackActionHitsThisChain body | .onHeroDamageThisTurn _ body
+  | .onPlayerEndPhase _ body | .onNextTalentFusionThisTurn _ body =>
+    1 + effectSize body
+  | .chooseArenaOpponent onEndPhase onTargeted _ => 1 + max (effectSize onEndPhase) (effectSize onTargeted)
+  | .discardTopOfHand _ _ m n | .discardChosen _ _ _ m n _ | .banishChosen _ _ _ _ m n _ _ => 1 + max (effectSize m) (effectSize n)
+  | .destroyPermanentChoice _ _ _ t f _ | .finishDestroyPermanentChoice _ _ _ t f _ =>
     1 + max (effectSize t) (effectSize f)
-  | .mayDestroyPermanentsToPay _ _ _ reward | .payDestroyedPermanents _ _ _ _ reward =>
+  | .mayDestroyPermanentsToPay _ _ _ reward | .payDestroyedPermanents _ _ _ _ reward
+  | .mayTapPermanent _ reward
+  | .destroyThen _ reward | .destroyDeckTop _ _ reward _ | .pitchTopOfHand _ _ reward | .decompose reward =>
     1 + effectSize reward
-  | .grant _ _ _ => 1
+  | .grant _ _ _ | .destroyAttackSourceOnCombatClose _ => 1
   | .custom _ _ => 1
   | .unlessPayResources _ _ body | .mayPayResources _ _ body => 1 + effectSize body
+  | .heave _ _ | .opponentsDestroyPermanent _ | .damageOpposingHeroes _ _ | .chooseGraveyardSplit _ _ => 1
 
 /-- Structural AST measure of a monomorphic `EffectList` (**I12**). -/
 def effectListSize : EffectList → Nat
@@ -75,20 +83,22 @@ theorem todoSize_append (xs ys : List Effect) :
   unfold todoSize
   rw [List.map_append, List.sum_append]
 
-/-- Whether an `Effect` is a pure automatic IR step that never spawns external sub-frames or
-interactive prompts. -/
-def Effect.isPureAuto : Effect → Bool
-  | .nop | .seq _ | .ifThen _ _ _ | .grant _ _ _ | .onBoostThisTurn _
-  | .onCombatClose _ | .onAttackHitThisTurn _ _ | .onNextActionCardThisTurn _ _ | .onNextBanishedCardThisTurn _ _
-  | .onContractCompletedThisTurn _ _ | .custom _ _ => true
+/-- Whether this instruction proceeds directly to its continuation in the current state. -/
+def Effect.isPureAuto (s : GameState) (ctrl : PlayerId) (src : ObjId)
+    (fa : Bool) (env : List (VarId × Int)) : Effect → Bool
+  | .grant scope mod dur => (chooseAttackPowerReplacement s ctrl src fa env scope mod dur).isNone
+  | .nop | .seq _ | .ifThen _ _ _ | .installNextBoostBanishThisTurn _ | .onBoostThisTurn _ | .onWeaponAttackThisTurn _ _ _ | .onAttackMarkedHeroThisTurn _ _
+  | .onCombatClose _ | .destroyAttackSourceOnCombatClose _ | .onGoAgainThisTurn _ _ | .onAttackActionHitsThisChain _ | .onAttackHitThisTurn _ _ | .onNextActionCardThisTurn _ _ | .onNextInstantCardThisLink _ _ | .onNextBanishedCardThisTurn _ _
+  | .onContractCompletedThisTurn _ _ | .onHeroDamageThisTurn _ _ | .onPlayerEndPhase _ _
+  | .onNextTalentFusionThisTurn _ _ | .onNextHeroArcaneDamageCreate _ | .onNextArcaneDamageCreate _ | .ampOnAuraDepartureThisTurn _ _ | .custom _ _ => true
   | _ => false
 
 /-- **I12b** (`interpRunStep` strict decrease on pure automatic combinators):
-on any `.nop`, `.seq`, `.ifThen`, `.grant`, or `.custom` instruction, `interpRunStep` produces a
-single continuation `.run` frame whose `todoSize` is **strictly smaller** than the input `todo`. -/
+a prompt-free instruction produces a single continuation `.run` frame with strictly smaller
+`todoSize` than the input `todo`. -/
 theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (fa : Bool) (env : List (VarId × Int)) (e : Effect) (more : List Effect) (rest : List Frame)
-    (hpure : e.isPureAuto = true) :
+    (hpure : Effect.isPureAuto s ctrl src fa env e = true) :
     ∃ s' es todo',
       interpRunStep s ctrl src fa env (e :: more) rest = (s', es) ∧
       s'.pending = .run ctrl src fa env todo' :: rest ∧
@@ -111,18 +121,29 @@ theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : Ob
         by unfold interpRunStep; simp [hc], rfl, ?_⟩
       simp [todoSize, effectSize]
       omega
-  | grant _ mod dur =>
-    refine ⟨_, [], more, rfl, rfl, ?_⟩
-    simp [todoSize, effectSize]
-  | onCombatClose _ | onAttackHitThisTurn _ _ | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _
-  | onContractCompletedThisTurn _ _ | custom _ _ =>
+  | grant scope mod dur =>
+    cases decision : chooseAttackPowerReplacement s ctrl src fa env scope mod dur with
+    | none =>
+      refine ⟨_, [], more, rfl, ?_, ?_⟩
+      · change (chooseAttackPowerReplacement s ctrl src fa env scope mod dur).toList ++
+          (.run ctrl src fa env more :: rest) = .run ctrl src fa env more :: rest
+        simp [decision]
+      · simp [todoSize, effectSize]
+    | some _ =>
+      simp [Effect.isPureAuto, decision] at hpure
+  | onCombatClose _ | destroyAttackSourceOnCombatClose _ | onGoAgainThisTurn _ _ | onAttackActionHitsThisChain _ | onAttackHitThisTurn _ _ | installNextBoostBanishThisTurn _ | onBoostThisTurn _ | onWeaponAttackThisTurn _ _ _ | onAttackMarkedHeroThisTurn _ _
+  | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _
+  | onContractCompletedThisTurn _ _ | onHeroDamageThisTurn _ _ | onPlayerEndPhase _ _
+  | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onNextArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | custom _ _ =>
     refine ⟨_, [], more, rfl, rfl, ?_⟩
     simp [todoSize, effectSize] <;> omega
-  | prim _ | may _ _ | chooseOne _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
-  | bindBanishTopCount _ _ _ _ _ | bindRevealTopPitch _ _ _ _ | discardTopOfHand _ _ _ _ | discardChosen _ _ _ _ _
-  | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _
-  | finishDestroyPermanentChoice _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _
-  | payDestroyedPermanents _ _ _ _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
+  | prim _ | pitchGraveyardCard _ _ | defendWithSourceEquipment _ | may _ _ | chooseOne _ _ | randomOne _ | rollDie6 _ _ _
+  | chooseArenaOpponent _ _ _
+  | bindRevealTopCount _ _ _ _ _
+  | bindBanishTopCount _ _ _ _ _ _ | bindNumber _ _ _ | bindRevealTopPitch _ _ _ _ | discardTopOfHand _ _ _ _ | discardChosen _ _ _ _ _ _
+  | banishChosen _ _ _ _ _ _ _ _ | decompose _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _
+  | finishDestroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | destroyThen _ _ | destroyDeckTop _ _ _ _ | pitchTopOfHand _ _ _
+  | payDestroyedPermanents _ _ _ _ _ | mayTapPermanent _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
     simp [Effect.isPureAuto] at hpure
 
 /-- **I12b** (`bindRevealTopCount` strict decrease): splitting `bindRevealTopCount` into two
