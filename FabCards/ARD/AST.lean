@@ -46,6 +46,20 @@ def AST_013_R : CardDef :=
       .static_ (some (.sourceHasKeyword .goAgain)) .self_ (.addPower (.const 1)) ]
     with status := .full }
 
+/-- Skyward Serenade chooses two of its three modes. -/
+def AST_023_Y : CardDef :=
+  let lightning : Effect := .prim (.createToken .controller ELE.ELE_110.id 1)
+  let skyzyk : Effect := .prim (.searchDeck .controller { nameIn := ["Skyzyk"] } (some 1)
+    .banished true (some .thisTurn))
+  let power : Effect := .grant (.nextAttack {}) (.addPower (.const 1)) .thisTurn
+  let pair (first second : Effect) : Effect := .seqL [first, .chooseOneL [second]]
+  { WTR.draftCard AST_023_Y_meta [] (some {
+      body := .chooseOneL [
+        pair lightning skyzyk, pair lightning power,
+        pair skyzyk lightning, pair skyzyk power,
+        pair power lightning, pair power skyzyk ] })
+    with status := .full }
+
 /-- Spark Spray can pay one resource for extra power once defended. -/
 def AST_015_R : CardDef :=
   { WTR.draftCard AST_015_R_meta [
@@ -63,7 +77,7 @@ def AST_027_B : CardDef :=
     with status := .full }
 
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [AST_004, AST_005, AST_006, AST_013_R, AST_015_R, AST_027_B]
+def overrides : List CardDef := [AST_004, AST_005, AST_006, AST_013_R, AST_015_R, AST_023_Y, AST_027_B]
 
 /-- Logical cards first printed in Armory Deck - Aurora. -/
 def astCards : List CardDef :=
