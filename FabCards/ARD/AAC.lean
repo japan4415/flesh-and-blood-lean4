@@ -62,6 +62,14 @@ def AAC_028_B : CardDef :=
       body := .grant (.allAttacks { keywords := [.stealth] }) (.addPower (.const 1)) .thisTurn })
     with status := .full }
 
+/-- Inverter's Nightcowl turns each stealth play this turn into a resource. -/
+def AAC_005 : CardDef :=
+  { WTR.draftCard AAC_005_meta [
+      .activated .action false {} [{ cost := .destroySelf }] none true {
+        body := .onPlayCardThisTurn { keywords := [.stealth] }
+          (.prim (.gainResource .controller (.const 1))) } ]
+    with status := .full }
+
 /-- Meet Madness randomly picks one of three disruptive outcomes on a hero hit. -/
 def AAC_014_R : CardDef :=
   { WTR.draftCard AAC_014_R_meta [
@@ -74,7 +82,7 @@ def AAC_014_R : CardDef :=
 
 /-- Cards in this product whose effect IR is transcribed. -/
 def overrides : List CardDef :=
-  [AAC_004, AAC_006, AAC_007, AAC_009_R, AAC_014_R, AAC_022_Y, AAC_028_B]
+  [AAC_004, AAC_005, AAC_006, AAC_007, AAC_009_R, AAC_014_R, AAC_022_Y, AAC_028_B]
 
 /-- Logical cards first printed in Armory Deck - Arakni. -/
 def aacCards : List CardDef :=
