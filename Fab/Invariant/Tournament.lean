@@ -2463,7 +2463,7 @@ theorem advance_preserves_timeLimit {deadline : Nat} :
         · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact hb
       · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact hb
 
-set_option maxHeartbeats 1200000 in
+set_option maxHeartbeats 4000000 in
 private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
     {layerId id : ObjId} {fromArsenal : Bool} {modeIdx : Option Nat}
     {cost : HandCardCost} {rest : List Frame} {es : List Event}
@@ -2517,10 +2517,12 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
     obtain ⟨ht, htn, hr⟩ := discardManyObjs_ttr p [id] s
     let discarded := discardManyObjs s p [id]
     let recorded := recordBeatChestPayment s discarded.1 p layerId discarded.2
-    let queued := queueRuleEventTriggers recorded discarded.2 (before := some s)
+    let events := if beatChestCompleted s p layerId discarded.2
+      then discarded.2 ++ [Event.beatChest p] else discarded.2
+    let queued := queueRuleEventTriggers recorded events (before := some s)
     have paid := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest (s.objectFaceWithLivePower? id)
-      (discardEvents := discarded.2)
-    have hq := queueRuleEventTriggers_fields recorded discarded.2 (before := some s)
+      (discardEvents := events)
+    have hq := queueRuleEventTriggers_fields recorded events (before := some s)
     have hturn : recorded.turn = s.turn := ht
     have htournament : recorded.tournament = s.tournament := htn
     have hresult : recorded.result = s.result := hr

@@ -217,6 +217,8 @@ inductive Trigger where
   | onControlledAttackFirstWagerWin
   /-- The controller's hero won a wager (CR 8.5.46a). -/
   | onWagerWin
+  /-- The controller paid a Beat Chest cost (CR 8.3.33). -/
+  | onBeatChest
   /-- A controlled attack declares a wager. -/
   | onControlledAttackWagers
   /-- When this attack deals at least 4 damage to a hero (CR 8.4.2). -/

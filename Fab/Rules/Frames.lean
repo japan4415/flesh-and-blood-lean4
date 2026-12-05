@@ -5351,6 +5351,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | .tokenCreated creator _ card => mentorArsenalTriggers s creator false (· == .onCreateToken card)
     | .attackWonFirstWager player _ => installedCardTriggers s player (· == .onControlledAttackFirstWagerWin)
     | .wagerWon winner _ => installedCardTriggers s winner (· == .onWagerWin)
+    | .beatChest player => installedCardTriggers s player (· == .onBeatChest)
     | .wagered player attack =>
       let controller := ((s.combat.bind CombatChain.activeLink?).bind fun link =>
         (link.attackSource.or link.attack).bind s.characteristics).map (·.controller) |>.getD player
@@ -10270,16 +10271,21 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
   let recipient := generatedSource.bind (attackRecipientPromptForSource s2 p lid)
   some ({ s2 with pending := recipient.toList ++ nextTriggerFrame s2 (p :: rem) ++ rest }, events)
 
-/-- Record Beat Chest only after a declared optional discard actually occurs. -/
-def recordBeatChestPayment (before after : GameState) (payer : PlayerId) (layerId : ObjId)
-    (events : List Event) : GameState :=
+/-- Whether a declared optional discard actually completed a Beat Chest payment. -/
+def beatChestCompleted (before : GameState) (payer : PlayerId) (layerId : ObjId)
+    (events : List Event) : Bool :=
   let didDiscard := events.any fun
     | .discarded player _ => player == payer
     | _ => false
-  let completed := didDiscard && (before.optionalDiscardForPlay layerId).isSome &&
+  didDiscard && (before.optionalDiscardForPlay layerId).isSome &&
     (before.objectFace? layerId).any (fun face => face.keywords.contains .beatChest)
-  { after with beatenChestThisTurn := if completed then insertUnique payer after.beatenChestThisTurn
-      else after.beatenChestThisTurn }
+
+/-- Record Beat Chest only after a declared optional discard actually occurs. -/
+def recordBeatChestPayment (before after : GameState) (payer : PlayerId) (layerId : ObjId)
+    (events : List Event) : GameState :=
+  { after with beatenChestThisTurn := if beatChestCompleted before payer layerId events then
+      insertUnique payer after.beatenChestThisTurn
+    else after.beatenChestThisTurn }
 
 /-- Record the required arsenal or optional hand cost after its card reaches the deck. -/
 def recordTopDeckAdditionalCost (s : GameState) (p : PlayerId) (layerId : ObjId)
@@ -10325,6 +10331,7 @@ def paySelectedHandCardCost (s : GameState) (p : PlayerId) (layerId id : ObjId)
   | .discard _ =>
     let (discarded, events) := discardManyObjs s p [id]
     let recorded := recordBeatChestPayment s discarded p layerId events
+    let events := if beatChestCompleted s p layerId events then events ++ [Event.beatChest p] else events
     let paid := queueRuleEventTriggers recorded events (before := some s)
     some (finishPaidPlay paid p layerId fromArsenal modeIdx rest (s.objectFaceWithLivePower? id)
       (discardEvents := events), events)
