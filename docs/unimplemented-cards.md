@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **96 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **93 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -17,8 +17,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `AAC_005` | AAC005 | Inverter's Nightcowl | `todo` |
 | `AAC_006` | AAC006 | Rage Baiters | `todo` |
 | `AAC_007` | AAC007 | Stalker's Steps | `todo` |
-| `AAZ_004` | AAZ004 | Target Totalizer | `todo` |
-| `AAZ_005` | AAZ005 | Hidden Agenda | `todo` |
 | `AAZ_006` | AAZ006 | Sharp Shooters | `todo` |
 | `AAZ_007` | AAZ007 | Flight Path | `todo` |
 | `AHA_003` | AHA003 | Anticipating Gaze | `todo` |
@@ -54,7 +52,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `AAC_022_Y` | AAC022 | Horrors of the Past | `todo` |
 | `AAC_028_B` | AAC028 | Night's Embrace | `todo` |
 | `AAZ_016_R` | AAZ016 | Stone Rain | `todo` |
-| `AAZ_024_Y` | AAZ024 | Line It Up | `todo` |
 | `AHA_009_R` | AHA009 | Polished Blade | `todo` |
 | `AHA_011_R` | AHA011 | Brimming Blade | `todo` |
 | `AHA_016_Y` | AHA016 | Flurry Foot Dance | `todo` |
