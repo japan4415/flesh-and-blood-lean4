@@ -978,6 +978,8 @@ inductive Condition where
   | targetAttackHasGoAgain (attack : ObjRef)
   /-- The declared attack currently has the specified keyword. -/
   | targetAttackHasKeyword (attack : ObjRef) (keyword : KeywordInst)
+  /-- The active attack has at least one wager established. -/
+  | attackWagered
   /-- The declared attack is attacking a hero who is currently marked. -/
   | targetAttackAttacksMarkedHero (attack : ObjRef)
   /-- The source card was played using Rune Gate (CR 8.3.27a). -/
