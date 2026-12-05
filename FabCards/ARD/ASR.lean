@@ -56,6 +56,16 @@ def ASR_012_R : CardDef := { seekVengeance ASR_012_R_meta with status := .full }
 /-- Seek Vengeance, blue. -/
 def ASR_022_B : CardDef := { seekVengeance ASR_022_B_meta with status := .full }
 
+/-- Vengeance Never Rests banishes itself after a qualifying hit so it can be played again. -/
+def ASR_025_B : CardDef :=
+  { WTR.draftCard ASR_025_B_meta [
+      .triggered .onAttack false none (some (.prevChainLinkNamed "Edge of Autumn")) {
+        body := .seqL [
+          .grant .self_ (.grantKeyword .goAgain) .thisChainLink,
+          .grant .self_ (.grantTrigger .onHitHero none
+            (.prim (.banishCardToPlay .self_))) .thisChainLink ] } ]
+    with status := .full }
+
 /-- Bittering Thorns strengthens the next attack after a hit. -/
 def ASR_020_B : CardDef :=
   { WTR.draftCard ASR_020_B_meta [
@@ -76,7 +86,7 @@ def ASR_026_B : CardDef :=
 
 /-- Cards in this product whose effect IR is transcribed. -/
 def overrides : List CardDef :=
-  [ASR_001, ASR_003, ASR_004, ASR_008_R, ASR_012_R, ASR_020_B, ASR_022_B, ASR_026_B]
+  [ASR_001, ASR_003, ASR_004, ASR_008_R, ASR_012_R, ASR_020_B, ASR_022_B, ASR_025_B, ASR_026_B]
 
 /-- Logical cards first printed in Armory Deck - Ira. -/
 def asrCards : List CardDef :=
