@@ -1,0 +1,187 @@
+{
+  "source_repo": "the-fab-cube/flesh-and-blood-cards",
+  "source_commit": "cd479c9876a97bed142e4963ce7f84e747f3c976",
+  "set_code": "SPW",
+  "card_count": 4,
+  "printing_count": 4,
+  "cards": [
+    {
+      "card_id": "SPW_001",
+      "unique_id": "9ngQ9QRpcTPQtpcnjwrRw",
+      "primary_print_id": "SPW001",
+      "name": "Killjoy, the Crooked Blade",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "reviled"
+        },
+        {
+          "kind": "class_",
+          "val": "warrior"
+        },
+        {
+          "kind": "class_",
+          "val": "thief"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [
+        {
+          "kind": "crowdBoos"
+        }
+      ],
+      "sets": [
+        "SPW"
+      ],
+      "all_print_sets": [
+        "SPW"
+      ],
+      "type_text": "Reviled Warrior Thief Hero - Young",
+      "text_hash": "11ff084d2821",
+      "printing_ids": [
+        "SPW001"
+      ]
+    },
+    {
+      "card_id": "SPW_002",
+      "unique_id": "6Q8jHk7BG7FzfmcnfBtgN",
+      "primary_print_id": "SPW002",
+      "name": "Cutpurse Rapier",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        },
+        {
+          "kind": "class_",
+          "val": "thief"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "sword",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 3,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SPW"
+      ],
+      "all_print_sets": [
+        "SPW"
+      ],
+      "type_text": "Warrior Thief Weapon - Sword (2H)",
+      "text_hash": "80800d9dada4",
+      "printing_ids": [
+        "SPW002"
+      ]
+    },
+    {
+      "card_id": "SPW_003",
+      "unique_id": "tjQzWM7HtWqpk8R8T8TNW",
+      "primary_print_id": "SPW003",
+      "name": "Zane, Broadly Beloved",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "revered"
+        },
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [
+        {
+          "kind": "crowdCheers"
+        }
+      ],
+      "sets": [
+        "SPW"
+      ],
+      "all_print_sets": [
+        "SPW"
+      ],
+      "type_text": "Revered Warrior Hero - Young",
+      "text_hash": "8b9e59dde841",
+      "printing_ids": [
+        "SPW003"
+      ]
+    },
+    {
+      "card_id": "SPW_004",
+      "unique_id": "qbdbnBmCBpqbT7pQtG868",
+      "primary_print_id": "SPW004",
+      "name": "Celebrant Broadsword",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "revered"
+        },
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "sword",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 3,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SPW"
+      ],
+      "all_print_sets": [
+        "SPW"
+      ],
+      "type_text": "Revered Warrior Weapon - Sword (2H)",
+      "text_hash": "ce18899395f3",
+      "printing_ids": [
+        "SPW004"
+      ]
+    }
+  ]
+}

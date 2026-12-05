@@ -84,6 +84,8 @@ inductive Subtype where
   | book
   /-- Bow weapon subtype. -/
   | bow
+  /-- Brush weapon subtype (JDG: Brush of Heavenly Rites). -/
+  | brush
   /-- Chest equipment subtype. -/
   | chest
   /-- Chi resource subtype (CR 2.10). -/
@@ -96,6 +98,8 @@ inductive Subtype where
   | highSeas
   /-- Log weapon subtype. -/
   | log
+  /-- Lute weapon subtype (FAB: Hummingbird, Call of Adventure). -/
+  | lute
   /-- Omens of the Third Age macro subtype. -/
   | omensOfTheThirdAge
   /-- Zombie ally subtype. -/

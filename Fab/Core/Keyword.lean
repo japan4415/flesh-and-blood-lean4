@@ -155,6 +155,10 @@ inductive KeywordInst where
   | wardVariable
   /-- Optional additional cost of discarding a card with at least six power (CR 8.3.33). -/
   | beatChest
+  /-- Heavy: gains +2{p} while it is the only card equipped to its controller's weapon zones. -/
+  | heavy
+  /-- Pairs: the weapon may be equipped alongside an off-hand. -/
+  | pairs
   /-- Marks a conditional ability based on an Earth card pitched to pay for this card. -/
   | earthBond
   /-- Marks a conditional ability based on playing a Lightning card. -/

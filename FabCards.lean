@@ -26,6 +26,7 @@ public import FabCards.ThroughMst
 public import FabCards.ThroughRos
 public import FabCards.ThroughHnt
 public import FabCards.ThroughMpa
+public import FabCards.ThroughArmory
 public import FabCards.HistoryPack2
 public import FabCards.Draft
 public import FabCards.Booster
