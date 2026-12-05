@@ -2930,6 +2930,8 @@ inductive DamagePreventionRule where
   | denyArcanePreventionFromController
   /-- Physical damage during the open combat chain cannot be prevented. -/
   | denyPhysicalPreventionThisCombatChain
+  /-- Damage from the affected source cannot be prevented when it is at least this much. -/
+  | denyAtLeast (minimum : Nat)
   /-- The controller’s next Runechant damage event this turn cannot be prevented. -/
   | nextRunechantDamageUnpreventable
 deriving DecidableEq, Repr

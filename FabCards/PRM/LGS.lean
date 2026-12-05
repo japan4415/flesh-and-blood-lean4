@@ -47,8 +47,18 @@ def LGS_361_B : CardDef :=
           (.transfer .defendingHero .controller { types := [.token] } false none))) .nop } ]
     with status := .full }
 
+/-- Batter to a Pulp makes large damage unpreventable and crushes an equipment. -/
+def LGS_387_R : CardDef :=
+  { WTR.draftCard LGS_387_R_meta [
+      .static_ none .self_ (.damagePreventionRule (.denyAtLeast 4)),
+      .triggered .onCrush false none none {
+        targets := [{ kind := .equipment .defendingHero, filter := { missingBaseDefense := true } }]
+        body := .prim (.destroy (.slot 0)) } ]
+    with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [LGS_099_Y, LGS_176_R, LGS_177_Y, LGS_178_B, LGS_361_B]
+def overrides : List CardDef :=
+  [LGS_099_Y, LGS_176_R, LGS_177_Y, LGS_178_B, LGS_361_B, LGS_387_R]
 
 /-- Logical cards first printed in LGS local game store promos. -/
 def lgsCards : List CardDef :=

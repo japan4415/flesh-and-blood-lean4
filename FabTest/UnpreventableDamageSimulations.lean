@@ -4,11 +4,13 @@ import FabCards.ARC
 import FabCards.HNT
 import FabCards.MST
 import FabCards.OUT
+import FabCards.PRM.LGS
 import FabTest.CruSimulationFixtures
 meta import FabCards.ARC
 meta import FabCards.HNT
 meta import FabCards.MST
 meta import FabCards.OUT
+meta import FabCards.PRM.LGS
 meta import FabTest.CruSimulationFixtures
 
 namespace FabTest.UnpreventableDamageSimulations
@@ -82,6 +84,16 @@ private def reactionCheck (card : CardDef) (paidReaction : Bool) : Option Bool :
 
 #guard [FabCards.MST.MST_127_R, FabCards.MST.MST_128_Y, FabCards.MST.MST_129_B].all fun card =>
   reactionCheck card false == some true && reactionCheck card true == some true
+
+private def batter : Option Bool := do
+  let card := FabCards.PRM.LGS.LGS_387_R
+  let initial := { board [card] with activeReplacements := [shielding] }
+  let (s, id) ← placeInHand initial payer card
+  let defending ← runActions s (play id :: (passBoth ++ passBoth))
+  let dealt ← combatHit defending
+  return dealt.lifeOf opponent == 20 && dealt.activeReplacements == [shielding]
+
+#guard batter == some true
 
 private def jagged : Option Bool := do
   let card := FabCards.HNT.HNT_116_R
