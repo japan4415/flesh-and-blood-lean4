@@ -235,7 +235,7 @@ private def exposed (choice : Choice) (funded accepts otherZero : Bool) : Option
   let (finished, finalEvents) ← if choseIce && !spends && options.length > 1 then do
     let .chooseModal controller _ _ _ modes _ :: _ := settled.pending | none
     let pick := modes.findIdx fun
-      | .finishDestroyPermanentChoice _ _ selected _ _ => selected == arm
+      | .finishDestroyPermanentChoice _ _ selected _ _ _ => selected == arm
       | _ => false
     if controller != payer || modes.length != 2 || pick >= modes.length then none
     else (step 64 settled ⟨.player payer, .pickMode pick⟩).toOption

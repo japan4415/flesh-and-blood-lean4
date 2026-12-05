@@ -117,7 +117,7 @@ private def weakpoint (isWarrior : Bool) : Option Bool := do
     if modes.length != 2 then none else do
       let pick ← modes.findIdx? fun mode =>
         match mode with
-        | .finishDestroyPermanentChoice _ _ id _ _ => id == chosen
+        | .finishDestroyPermanentChoice _ _ id _ _ _ => id == chosen
         | _ => false
       runActions selecting [act (.pickMode pick)]
   return card.wfBool && linkAttackPower attacking link == 7 &&

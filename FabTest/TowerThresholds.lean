@@ -54,7 +54,7 @@ private def colossal (tower : Bool) : Option Bool := do
   let choosing ← resolveSingleTrigger (withPower fromHit 0)
   let .chooseModal _ _ _ _ modes (some chooser) :: _ := choosing.pending | none
   let targets := modes.filterMap fun
-    | .finishDestroyPermanentChoice _ _ id _ _ => some id
+    | .finishDestroyPermanentChoice _ _ id _ _ _ => some id
     | _ => none
   let selected ← targets.idxOf? lowered
   let done ← runActions choosing [act (.pickMode selected)]

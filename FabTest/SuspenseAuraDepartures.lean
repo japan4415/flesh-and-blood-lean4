@@ -52,8 +52,8 @@ private def turnHeads (sameTurn alreadyTapped : Bool) : Option Bool := do
   return SUP_176_B.wfBool && (legalActions offered).contains (aim target) &&
     !(legalActions offered).contains (aim keeper) &&
     (tapped.obj? target).any (·.tapped) && !(untapped.obj? target).any (·.tapped) &&
-    current.skipsHeroEndPhaseUntap target && (finished.obj? target).any (·.tapped) &&
-    !finished.skipsHeroEndPhaseUntap target
+    current.skipsEndPhaseUntap target && (finished.obj? target).any (·.tapped) &&
+    !finished.skipsEndPhaseUntap target
 
 #guard [false, true].all fun sameTurn => [false, true].all fun tapped => turnHeads sameTurn tapped == some true
 

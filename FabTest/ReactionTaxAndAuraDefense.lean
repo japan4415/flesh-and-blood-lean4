@@ -81,7 +81,7 @@ private def disturb (guardian : Bool) : Option Bool := do
     let .chooseModal _ _ _ _ modes (some chooser) :: _ := choosing.pending | none
     if chooser != payer || modes.length != 2 then none else
       let selected ← modes.findIdx? fun
-        | .finishDestroyPermanentChoice _ _ id _ _ => id == toDestroy
+        | .finishDestroyPermanentChoice _ _ id _ _ _ => id == toDestroy
         | _ => false
       runActions choosing [act (.pickMode selected)]
     else some hit

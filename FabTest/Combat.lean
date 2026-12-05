@@ -4022,7 +4022,8 @@ meta def checkBoneHeadBarrier (roll : Nat) (fromArsenal : Bool) : Option Bool :=
   let link ← hit.combat.bind CombatChain.activeLink?
   let afterCombat := 4 - (roll - 2)
   let afterArcane := 2 - roll
-  let expectedArcane := if afterArcane == 0 then [] else [.damageDealt defender .arcane afterArcane]
+  let damageEvents := if afterArcane == 0 then [] else [.damageDealt defender .arcane afterArcane]
+  let expectedArcane := .arcaneDamagePrevented shield.source (min roll 2) :: damageEvents
   pure (card.status == .full && card.front.pitch == some 2 && card.front.defense.isNone &&
     (legalActionsFor defender paying).contains cast &&
     (paid.poolOf defender).resources == 0 && (paid.poolOf defender).actionPoints == 0 &&

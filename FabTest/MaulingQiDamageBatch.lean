@@ -66,7 +66,9 @@ private def multiplayer (first : PlayerId) : Option Bool := do
 private def simultaneousDefeat : Option Bool := do
   let s := ((board.setLife opponent 1).setLife third 1).setLife fourth 0
   let (done, events) ← run s (.damageOpposingHeroes .generic 1)
-  return events == [.damageDealt opponent .generic 1, .damageDealt third .generic 1] &&
+  return events == [
+    .damageDealt opponent .generic 1, .heroDealtLethalDamage payer opponent,
+    .damageDealt third .generic 1, .heroDealtLethalDamage payer third] &&
     done.lifeOf opponent == 0 && done.lifeOf third == 0 && done.result == some (.won [payer])
 
 #guard simultaneousDefeat == some true
