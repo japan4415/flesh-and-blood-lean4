@@ -228,6 +228,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     player.wfBool numSlots && hasX && selected.isEmpty
   | .equipmentOperation (.requireDefender _ _) => false
   | .equipmentOperation (.equipFromInventory count selected) => hasX && count.isNone && selected.isNone
+  | .equipmentOperation (.equipFromInventoryMatching _ _ selected) => selected.isNone
   | .equipmentOperation (.equipProto selected) | .equipmentOperation (.putSourceUnderEvo selected) =>
     selected.isNone
   | .equipmentOperation .increaseEvoDefense => true

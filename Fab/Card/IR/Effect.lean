@@ -1600,6 +1600,9 @@ inductive EquipmentOperation where
   | equipProto (selected : Option ObjId := none)
   /-- Equip up to the declared number of cards from inventory in their legal slots. -/
   | equipFromInventory (remaining : Option Nat := none) (selected : Option (ObjId × Option EquipSlot) := none)
+  /-- Equip up to the declared number of matching cards from inventory in their legal slots. -/
+  | equipFromInventoryMatching (filter : CardFilter) (remaining : Option Nat := none)
+      (selected : Option (ObjId × Option EquipSlot) := none)
   /-- Give each currently controlled Evo permanent +1 defense this turn. -/
   | increaseEvoDefense
   /-- Give one matching controlled permanent an activation discount and a token reward for damaging an opponent. -/
