@@ -744,6 +744,8 @@ inductive Condition where
   | handCountAtLeast (count : Nat)
   /-- The controller has intimidated another hero this turn (CR 8.5.10a). -/
   | intimidatedOpponentThisTurn
+  /-- The controller has intimidated at least this many times this turn. -/
+  | intimidationsThisTurn (minimum : Nat)
   /-- Controller has strictly less life than an opposing hero (Heart of Fyendal, Scar for a Scar). -/
   | lessLifeThanOpponent
   /-- The controller hit a hero this turn, rather than dealing direct damage or hitting an ally. -/
