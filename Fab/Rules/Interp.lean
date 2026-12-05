@@ -4457,8 +4457,11 @@ def emptyWeaponZones (s : GameState) (p : PlayerId) : Nat :=
     (s.objectFace? id).any (·.subtypes.contains .offHand) &&
       (s.obj? id).any (·.owner == p)
   let equipped := (s.zone (.player p .weapon) ++ attacking.filter chain.contains ++ offHands).eraseDups
+  let allowSword := s.allowsTwoHandedSwordAsOneHanded p
   let occupied := equipped.foldl (fun count id =>
-    count + if (s.objectFace? id).any (·.subtypes.contains .twoHanded) then 2 else 1) 0
+    let twoHanded := (s.objectFace? id).any (·.subtypes.contains .twoHanded)
+    let sword := (s.objectFace? id).any (·.subtypes.contains .sword)
+    count + if twoHanded && !(allowSword && sword) then 2 else 1) 0
   if s.forbidsWeaponEquip p then 0 else s.weaponZoneCapacity p - occupied
 
 /-- Creation restrictions still apply before a weapon token can enter equipped (CR 8.5.41d). -/
@@ -5011,7 +5014,7 @@ def GameState.hasTwoHandedEquipped (s : GameState) (p : PlayerId) : Bool :=
 def GameState.canEquipInWeaponZone (s : GameState) (p : PlayerId) (card : CardDef) : Bool :=
   s.allowsWeaponEquip (.player p .weapon) (some card) &&
   ((s.zone (.player p .weapon)).mapM s.cardDefOf?).any fun equipped =>
-    weaponZoneCardsFit (card :: equipped) (s.weaponZoneCapacity p)
+    weaponZoneCardsFit (card :: equipped) (s.weaponZoneCapacity p) (s.allowsTwoHandedSwordAsOneHanded p)
 
 /-- Find an empty armor or weapon zone for an equipment card in its owner's graveyard. -/
 def returningEquipmentZone? (s : GameState) (p : PlayerId) (source : ObjId) : Option Zone := do
@@ -7032,7 +7035,8 @@ def equipmentFitsSlot (s : GameState) (player : PlayerId) (id : ObjId) (slot : Z
   if slot == .weapon then
     let loadout := occupied.filterMap fun (card, slot) => if slot == .weapon then some card else none
     s.allowsWeaponEquip (.player player .weapon) (s.cardDefOf? id) &&
-      ((id :: loadout).mapM s.cardDefOf?).any (weaponZoneCardsFit · (s.weaponZoneCapacity player))
+      ((id :: loadout).mapM s.cardDefOf?).any
+        (weaponZoneCardsFit · (s.weaponZoneCapacity player) (s.allowsTwoHandedSwordAsOneHanded player))
   else !occupied.any (·.2 == slot)
 
 /-- A chosen weapon position or armor slot for a card in inventory. -/
@@ -8879,9 +8883,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | .graveyardAtResourceCost | .graveyardUpTo _ => s.faceUpGraveyardContents ctrl
       | .inventory => s.zone (.player ctrl .inventory)
     let available := emptyWeaponZones s ctrl
+    let allowSword := s.allowsTwoHandedSwordAsOneHanded ctrl
     let weapons := candidates.filterMap fun id => do
       let face ← s.objectFace? id
-      let hands : Nat := if face.hasSubtype .twoHanded then 2 else 1
+      let hands : Nat :=
+        if face.hasSubtype .twoHanded && !(allowSword && face.hasSubtype .sword) then 2 else 1
       if face.hasType .weapon && cardFaceMatches filter face && hands ≤ available then some (id, hands)
       else none
     let follow := match source with

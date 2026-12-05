@@ -738,6 +738,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .protectControlledFromOpposingDestruction _ | .setOtherAttackBasePower _
   | .grantSpellvoid _ | .modifyControlledAttackDefenders _ _ _ | .wardByCounter _ | .wardByPitchCount _ _ | .wardWithCounter _ _ _ | .wardByTurn _ _
   | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .mayAttackAdditionalHero | .forbidWeaponEquip
+  | .twoHandedSwordsAsOneHanded
   | .loseOwnedKeywordAtEndPhase _
   | .loseOwnedBaseProperty _ | .loseOwnedNames
   | .freezeOpposingArsenals
