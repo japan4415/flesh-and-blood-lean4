@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **111 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **107 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -49,7 +49,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `AST_004` | AST004 | Shock Frock | `todo` |
 | `AST_005` | AST005 | Zap Clappers | `todo` |
 | `AST_006` | AST006 | Starlight Striders | `todo` |
-| `AZS_006` | AZS006 | Blitz Kicks | `todo` |
 | `AAC_009_R` | AAC009 | Creep | `todo` |
 | `AAC_014_R` | AAC014 | Meet Madness | `todo` |
 | `AAC_022_Y` | AAC022 | Horrors of the Past | `todo` |
@@ -92,9 +91,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `AST_015_R` | AST015 | Spark Spray | `todo` |
 | `AST_023_Y` | AST023 | Skyward Serenade | `todo` |
 | `AST_027_B` | AST027 | Written in the Stars | `todo` |
-| `AZS_014_R` | AZS014 | Shattering Stardust | `todo` |
-| `AZS_017_R` | AZS017 | Stardust Spike | `todo` |
-| `AZS_025_B` | AZS025 | Blur Reality | `todo` |
 
 ## SPW
 
