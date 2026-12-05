@@ -19,7 +19,7 @@ private def ids : List CardId := numbers.filterMap earlyPrintingCardId?
 
 #guard numbers.length == 55 && ids.length == 55 && ids.eraseDups.length == 53
 #guard ids.all (fun id => (throughRvdDB.find? id).isSome)
-#guard RVD.rvdCards.length == 22 && throughRvdDB.cards.length == 1380
+#guard RVD.rvdCards.length == 22 && throughRvdDB.cards.length == 1392
 #guard earlyPrintingCardId? "RVD001" == some ⟨"WTR_002"⟩
 #guard earlyPrintingCardId? "DVR004" == earlyPrintingCardId? "RVD004"
 #guard earlyPrintingCardId? "DVR027" == earlyPrintingCardId? "RVD027"

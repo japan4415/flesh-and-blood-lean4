@@ -1,0 +1,485 @@
+{
+  "source_repo": "the-fab-cube/flesh-and-blood-cards",
+  "source_commit": "cd479c9876a97bed142e4963ce7f84e747f3c976",
+  "set_code": "LSS",
+  "card_count": 12,
+  "printing_count": 13,
+  "cards": [
+    {
+      "card_id": "LSS_001",
+      "unique_id": "hRMhmf8qkn6pR7TWQLqgb",
+      "primary_print_id": "LSS001",
+      "name": "Ruu'di, Gem Keeper",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "merchant"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 40,
+      "keywords": [],
+      "sets": [
+        "LSS"
+      ],
+      "all_print_sets": [
+        "LSS"
+      ],
+      "type_text": "Hero - Merchant",
+      "text_hash": "762a69edd2f1",
+      "printing_ids": [
+        "LSS001"
+      ]
+    },
+    {
+      "card_id": "LSS_003",
+      "unique_id": "PkD89rQPqTmdPjzH6GMhf",
+      "primary_print_id": "LSS003",
+      "name": "Taylor",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "shapeshifter"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 18,
+      "keywords": [],
+      "sets": [
+        "LSS"
+      ],
+      "all_print_sets": [
+        "LSS"
+      ],
+      "type_text": "Shapeshifter Hero - Young",
+      "text_hash": "2867e2799a97",
+      "printing_ids": [
+        "LSS003"
+      ]
+    },
+    {
+      "card_id": "LSS_004",
+      "unique_id": "nrMg9kDMg9KwBPPtJLJph",
+      "primary_print_id": "LSS004",
+      "name": "Yorick, Weaver of Tales",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "LSS"
+      ],
+      "all_print_sets": [
+        "LSS"
+      ],
+      "type_text": "Bard Hero - Young",
+      "text_hash": "7eb29954b9a2",
+      "printing_ids": [
+        "LSS004"
+      ]
+    },
+    {
+      "card_id": "LSS_007",
+      "unique_id": "fq6Pbr7BmJdqbLFqdfdTW",
+      "primary_print_id": "LSS007",
+      "name": "Pink Visor",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "merchant"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "specialization",
+          "arg": "Ruu'di"
+        }
+      ],
+      "sets": [
+        "LSS"
+      ],
+      "all_print_sets": [
+        "LSS"
+      ],
+      "type_text": "Merchant Equipment - Head",
+      "text_hash": "5e8073a8be07",
+      "printing_ids": [
+        "LSS007"
+      ]
+    },
+    {
+      "card_id": "LSS_008",
+      "unique_id": "7wcw6w9b7dwfdQwf67MmK",
+      "primary_print_id": "LSS008",
+      "name": "Diamond Hands",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "merchant"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "specialization",
+          "arg": "Ruu'di"
+        },
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "LSS"
+      ],
+      "all_print_sets": [
+        "LSS"
+      ],
+      "type_text": "Merchant Equipment - Arms",
+      "text_hash": "20ce3a52509e",
+      "printing_ids": [
+        "LSS008"
+      ]
+    },
+    {
+      "card_id": "LSS_009",
+      "unique_id": "NmgpFhWdc8zCKPKMBmttP",
+      "primary_print_id": "LSS009",
+      "name": "Silversheen Needle",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "offHand"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "LSS"
+      ],
+      "all_print_sets": [
+        "LSS"
+      ],
+      "type_text": "Generic Equipment - Off-Hand",
+      "text_hash": "68329c0bffcc",
+      "printing_ids": [
+        "LSS009"
+      ]
+    },
+    {
+      "card_id": "LSS_021",
+      "unique_id": "qJdwq7GGjFb96CzLDqCdk",
+      "primary_print_id": "LSS021",
+      "name": "Frankie, Make Ends Meat",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "necromancer"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "LSS"
+      ],
+      "all_print_sets": [
+        "LSS"
+      ],
+      "type_text": "Necromancer Hero - Young",
+      "text_hash": "8b76a6c21b60",
+      "printing_ids": [
+        "LSS021"
+      ]
+    },
+    {
+      "card_id": "LSS_005_B",
+      "unique_id": "zbnpfqW7d6CqN9wT8Dcft",
+      "primary_print_id": "LSS005",
+      "name": "Tales of Adventure",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "specialization",
+          "arg": "Yorick"
+        }
+      ],
+      "sets": [
+        "LSS"
+      ],
+      "all_print_sets": [
+        "LSS"
+      ],
+      "type_text": "Bard Action",
+      "text_hash": "3b08adbecfc0",
+      "printing_ids": [
+        "LSS005"
+      ]
+    },
+    {
+      "card_id": "LSS_006_Y",
+      "unique_id": "nnFHwzGctzmqqwMTrfBpQ",
+      "primary_print_id": "LSS006",
+      "name": "Good Deeds Don't Go Unnoticed",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "LSS"
+      ],
+      "all_print_sets": [
+        "LSS"
+      ],
+      "type_text": "Generic Action - Aura",
+      "text_hash": "99bf848a094b",
+      "printing_ids": [
+        "LSS006"
+      ]
+    },
+    {
+      "card_id": "LSS_019_R",
+      "unique_id": "HQpCLnmftkcKMJrjjczGK",
+      "primary_print_id": "LSS019",
+      "name": "Scarf for a Scarf",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 4,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "LSS"
+      ],
+      "all_print_sets": [
+        "LSS"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "e9429f098316",
+      "printing_ids": [
+        "LSS019"
+      ]
+    },
+    {
+      "card_id": "LSS_022_B",
+      "unique_id": "HrhpmTCdRFLw9HnqcqCrT",
+      "primary_print_id": "LSS022",
+      "name": "Off Cuts",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "necromancer"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "specialization",
+          "arg": "Frankie"
+        },
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "LSS"
+      ],
+      "all_print_sets": [
+        "LSS"
+      ],
+      "type_text": "Necromancer Action",
+      "text_hash": "76e5e9a79103",
+      "printing_ids": [
+        "LSS022"
+      ]
+    },
+    {
+      "card_id": "LSS_023_R",
+      "unique_id": "GH7npwLtcpTqqpKRzdnNg",
+      "primary_print_id": "LSS023",
+      "name": "Drinking Buddy",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "LSS"
+      ],
+      "all_print_sets": [
+        "LSS"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "f029e3a822c1",
+      "printing_ids": [
+        "LSS023",
+        "LSS024"
+      ]
+    }
+  ]
+}

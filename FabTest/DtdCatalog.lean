@@ -14,7 +14,7 @@ private def collector (n : Nat) : String :=
 private def printing (number : String) : Option CardDef :=
   (earlyPrintingCardId? number).bind throughDtdDB.find?
 
-#guard DTD.dtdCards.length == 205 && throughDtdDB.cards.length == 2251
+#guard DTD.dtdCards.length == 205 && throughDtdDB.cards.length == 2263
 #guard (List.range 236).all (fun n => (printing (collector n)).isSome)
 #guard (printing "DTD236").isNone
 #guard (List.range 8).all fun offset =>

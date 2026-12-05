@@ -27,7 +27,7 @@ private def printing (code : String) : Option CardDef :=
 
 #guard ids.length == 281 && ids.eraseDups.length == 238
 #guard ids.all (fun id => (throughUprDB.find? id).isSome)
-#guard UPR.uprCards.length == 220 && throughUprDB.cards.length == 1600
+#guard UPR.uprCards.length == 220 && throughUprDB.cards.length == 1612
 #guard (UPR.uprCards.filter (·.back.isSome)).length == 12
 #guard (List.range 12).all fun n =>
   (printing (collector "UPR" (n + 6))).any fun card =>

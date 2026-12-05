@@ -20,9 +20,9 @@ private def prints (code : String) (first count : Nat) : Bool :=
   (List.range count).all (fun n => (printing (collector code (first + n))).isSome) &&
     (printing (collector code (first + count))).isNone
 
-#guard FST.firstStrikeCards.length == 35 && throughFstDB.cards.length == 3008
+#guard FST.firstStrikeCards.length == 35 && throughFstDB.cards.length == 3020
 #guard prints "AUR" 1 29 && prints "TER" 1 30
-#guard ROS.rosCards.length == 214 && throughRosDB.cards.length == 3222
+#guard ROS.rosCards.length == 214 && throughRosDB.cards.length == 3234
 #guard prints "ROS" 0 257
 #guard [("AUA", 29), ("FLR", 29), ("OSC", 29), ("VER", 28)].all fun (code, count) =>
   prints code 1 count

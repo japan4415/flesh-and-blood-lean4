@@ -16,7 +16,7 @@ private def findPrinting (collector : String) : Option CardDef :=
 
 #guard (List.range 198).all fun n => (findPrinting (number n)).isSome
 #guard ((List.range 198).filterMap (earlyPrintingCardId? ∘ number)).eraseDups.length == 198
-#guard EVR.evrCards.length == 191 && throughEvrDB.cards.length == 1358
+#guard EVR.evrCards.length == 191 && throughEvrDB.cards.length == 1370
 #guard earlyPrintingCardId? "EVR198" == none
 #guard earlyPrintingCardId? "EVR036" == some ⟨"WTR_075"⟩
 #guard earlyPrintingCardId? "EVR119" == some ⟨"ARC_112"⟩

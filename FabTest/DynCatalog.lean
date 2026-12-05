@@ -19,7 +19,7 @@ private def printing (collector : String) : Option CardDef :=
 
 #guard (ids "DYN" 0 247).length == 247 && (ids "DYN" 0 247).eraseDups.length == 245
 #guard (ids "DYN" 0 247).all (fun id => (throughDynDB.find? id).isSome)
-#guard DYN.dynCards.length == 237 && throughDynDB.cards.length == 1837
+#guard DYN.dynCards.length == 237 && throughDynDB.cards.length == 1849
 #guard (printing "DYN092").any (fun card =>
   card.front.hasSubtype .construct && card.back.any (fun reverse => reverse.hasType .weapon &&
     reverse.hasType .equipment))

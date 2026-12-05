@@ -1,12 +1,23 @@
 module
 
 public import Fab.Card.CardDef
+public import FabCards.LSS.Meta
+public import FabCards.PRM
+public import FabCards.WTR
+
+/-!
+# LSS promo logical cards
+
+Handwritten definitions for the special-use promos first printed by LSS. `LSS_002_Y`
+(Go Bananas) predates the generated metadata and keeps its original identifier; the other
+cards use the generated metadata in `FabCards.LSS.Meta`.
+-/
 
 @[expose] public section
 
 namespace FabCards.LSS
 
-open Fab
+open Fab FabCards.LSS.Meta
 
 /-- Go Bananas, a special-use promo for social play (CR 1.9.1a). -/
 def LSS_002_Y : CardDef :=
@@ -17,6 +28,34 @@ def LSS_002_Y : CardDef :=
         playEffect := some { body := .prim (.openBoosters none) } }
     sets := [⟨"LSS"⟩]
     status := .full }
+
+/-- Diamond Hands creates a Diamond token at the end phase with enough cards in hand. -/
+def LSS_008 : CardDef :=
+  { WTR.draftCard LSS_008_meta [
+      .triggered .onStartOfEndPhase false none (some (.handCountAtLeast 4)) {
+        body := .prim (.createToken .controller FabCards.PRM.FAB.FAB_165.id 1) } ]
+    with status := .full }
+
+/-- Silversheen Needle grants Go Again to Constructs with Fabric in their name. -/
+def LSS_009 : CardDef :=
+  { WTR.draftCard LSS_009_meta [
+      .static_ none (.allMatching .controller { subtypes := [.construct], nameContains := some "Fabric" })
+        (.grantKeyword .goAgain) ]
+    with status := .full }
+
+/-- Off Cuts makes each hero destroy an equipment they control. -/
+def LSS_022_B : CardDef :=
+  { WTR.draftCard LSS_022_B_meta [] (some {
+      body := .prim (.destroyCards .controller
+        (.eachHeroDestroys { types := [.equipment] } (.const 1))) })
+    with status := .full }
+
+/-- Cards whose effect IR is transcribed on top of the generated metadata. -/
+def overrides : List CardDef := [LSS_008, LSS_009, LSS_022_B]
+
+/-- Logical cards first printed in the LSS promo set. -/
+def lssCards : List CardDef :=
+  LSS_002_Y :: Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
 
 end FabCards.LSS
 

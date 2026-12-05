@@ -17,7 +17,7 @@ private def findPrinting (number : String) : Option CardDef :=
 -- All 198 collector numbers resolve to 194 logical cards in the combined database.
 #guard (List.range 198 |>.all fun n => (findPrinting (cruNumber n)).isSome)
 #guard ((List.range 198).filterMap (earlyPrintingCardId? ∘ cruNumber)).eraseDups.length == 194
-#guard throughCruDB.cards.length == 618
+#guard throughCruDB.cards.length == 630
 #guard earlyPrintingCardId? "CRU198" == none
 
 -- Paired weapon illustrations and reprints preserve logical identity.

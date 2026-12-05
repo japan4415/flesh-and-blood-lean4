@@ -4,7 +4,7 @@
 
 データ源は `the-fab-cube/flesh-and-blood-cards@3f16c0b4ad8a`, `the-fab-cube/flesh-and-blood-cards@cd479c9876a9`, `the-fab-cube/flesh-and-blood-cards@3568a0c3d694`, `the-fab-cube/flesh-and-blood-cards@f30ed316a877` です。
 
-全 5,247 枚のうち、実装済み（`full`）は **5,191 枚**、未実装は **56 枚**です。
+全 5,259 枚のうち、実装済み（`full`）は **5,194 枚**、未実装は **65 枚**です。
 
 カードごとのステータスは [未実装カード一覧](unimplemented-cards.md) を参照してください。
 
@@ -41,6 +41,7 @@
 | ARD | 97 | 93 | 353 | 61 | 0 | 0 | 36 | 61/97 (62.9%) | 0 |
 | SPW | 4 | 4 | 0 | 2 | 0 | 0 | 2 | 2/4 (50.0%) | 0 |
 | PRM | 25 | 23 | 0 | 7 | 0 | 0 | 18 | 7/25 (28.0%) | 0 |
+| LSS | 12 | 12 | 0 | 3 | 0 | 0 | 9 | 3/12 (25.0%) | 0 |
 
 ## WTR クラス別内訳
 
@@ -489,3 +490,13 @@
 | None | 1 | 0 | 0 | 0 | 1 |
 | Shadow | 3 | 3 | 0 | 0 | 0 |
 | Wizard | 1 | 0 | 0 | 0 | 1 |
+
+## LSS クラス別内訳
+
+| クラス | 合計 | `full` | `partial` | `drafted` | `todo` |
+|---|---:|---:|---:|---:|---:|
+| Bard | 2 | 0 | 0 | 0 | 2 |
+| Generic | 4 | 1 | 0 | 0 | 3 |
+| Merchant | 3 | 1 | 0 | 0 | 2 |
+| Necromancer | 2 | 1 | 0 | 0 | 1 |
+| Shapeshifter | 1 | 0 | 0 | 0 | 1 |
