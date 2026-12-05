@@ -32,6 +32,13 @@ def LGS_177_Y : CardDef := { jackOLantern LGS_177_Y_meta .yellow with status := 
 /-- Jack-o'-lantern, blue. -/
 def LGS_178_B : CardDef := { jackOLantern LGS_178_B_meta .blue with status := .full }
 
+/-- Shitty Xmas Present puts a Cracked Bauble on top of the target hero's deck. -/
+def LGS_099_Y : CardDef :=
+  { WTR.draftCard LGS_099_Y_meta [] (some {
+      targets := [{ kind := .hero }]
+      body := .prim (.createCard (.ownerOfSlot 0) WTR.WTR_224_Y.id (.const 1) .deckTop) })
+    with status := .full }
+
 /-- Gesture of Goodwill lets the protected hero give the protector a token. -/
 def LGS_361_B : CardDef :=
   { WTR.draftCard LGS_361_B_meta [
@@ -41,7 +48,7 @@ def LGS_361_B : CardDef :=
     with status := .full }
 
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [LGS_176_R, LGS_177_Y, LGS_178_B, LGS_361_B]
+def overrides : List CardDef := [LGS_099_Y, LGS_176_R, LGS_177_Y, LGS_178_B, LGS_361_B]
 
 /-- Logical cards first printed in LGS local game store promos. -/
 def lgsCards : List CardDef :=
