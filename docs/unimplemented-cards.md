@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **98 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **96 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -67,9 +67,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `AMX_018_R` | AMX018 | Twintek Charging Station | `todo` |
 | `AMX_022_Y` | AMX022 | Construct Bank Breaker | `todo` |
 | `AMX_026_B` | AMX026 | Clamp Press | `todo` |
-| `AOL_010_R` | AOL010 | Belly Buster | `todo` |
 | `AOL_014_R` | AOL014 | Heads Up | `todo` |
-| `AOL_023_B` | AOL023 | Belly Buster | `todo` |
 | `AOL_026_B` | AOL026 | Odds on Favorite | `todo` |
 | `AOL_028_B` | AOL028 | Visit the Prize Room | `todo` |
 | `APS_008_R` | APS008 | Boulder Drop | `todo` |

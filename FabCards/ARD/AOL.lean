@@ -1,6 +1,8 @@
 module
 
 public import FabCards.ARD.Meta
+public import FabCards.DTD
+public import FabCards.WTR
 
 /-!
 # Armory Deck - Olympia (`AOL`)
@@ -14,8 +16,23 @@ namespace FabCards.ARD.AOL
 
 open Fab FabCards.ARD.Meta
 
+/-- Strengthen the next Warrior attack and let it wager for Courage. -/
+def bellyBuster (base : CardDef) (power : Nat) : CardDef :=
+  let scope := ModScope.nextAttack { supertypes := [.class_ .warrior] }
+  let wager : Effect := .may (.prim (.wager .currentAttack (.tokens [DTD.DTD_232.id]))) .nop
+  { WTR.draftCard base [] (some {
+      body := .seqL [
+        .grant scope (.addPower (.const power)) .thisTurn,
+        .grant scope (.grantTrigger .onAttack none wager) .thisTurn ] }) with status := .full }
+
+/-- Belly Buster, red. -/
+def AOL_010_R : CardDef := { bellyBuster AOL_010_R_meta 3 with status := .full }
+
+/-- Belly Buster, blue. -/
+def AOL_023_B : CardDef := { bellyBuster AOL_023_B_meta 1 with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := []
+def overrides : List CardDef := [AOL_010_R, AOL_023_B]
 
 /-- Logical cards first printed in Armory Deck - Olympia. -/
 def aolCards : List CardDef :=
