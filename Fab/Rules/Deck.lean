@@ -80,6 +80,10 @@ def CardAllowedForHero (db : CardDB) (heroDef : CardDef) (cid : CardId) : Prop :
     legalDeckCardColor heroDef c = true ∧
     ((heroDef.front.abilities.contains (.static_ none .self_ .allowAnyHeroSpecialization) = true ∧
         c.specializations.isEmpty = false) ∨
+      (heroDef.front.abilities.any (fun ability =>
+        match ability with
+        | .static_ none .self_ (.allowDeckCardsMatching filter) => cardFaceMatches filter c.front
+        | _ => false)) ∨
       ((c.isUniversal = true ∨ c.front.deckSupertypesMatch hero = true) ∧
         c.splitRight.all (·.deckSupertypesMatch hero) = true ∧
         (∀ spec ∈ c.specializations, heroDef.front.matchesHeroName spec = true)))
