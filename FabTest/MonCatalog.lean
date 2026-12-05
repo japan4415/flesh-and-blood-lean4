@@ -27,7 +27,7 @@ private def findPrinting (number : String) : Option CardDef :=
 #guard boosterNumbers.length == 307 && releaseNumbers.length == 426
 #guard releaseNumbers.all fun number => (findPrinting number).isSome
 #guard (releaseNumbers.filterMap earlyPrintingCardId?).eraseDups.length == 319
-#guard MON.monCards.length == 313 && throughMonDB.cards.length == 931
+#guard MON.monCards.length == 313 && throughMonDB.cards.length == 943
 #guard earlyPrintingCardId? "MON307" == none && earlyPrintingCardId? "LEV030" == none
 
 -- Reprints keep their original ID. The other side of a token is a distinct logical card.

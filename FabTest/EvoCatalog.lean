@@ -14,8 +14,8 @@ private def collector (code : String) (n : Nat) : String :=
 private def printing (number : String) : Option CardDef :=
   (earlyPrintingCardId? number).bind throughEvoDB.find?
 
-#guard TCC.tccCards.length == 67 && throughTccDB.cards.length == 2318
-#guard EVO.evoCards.length == 221 && throughEvoDB.cards.length == 2539
+#guard TCC.tccCards.length == 67 && throughTccDB.cards.length == 2330
+#guard EVO.evoCards.length == 221 && throughEvoDB.cards.length == 2551
 #guard (List.range 108).all (fun n => (printing (collector "TCC" (n + 1))).isSome)
 #guard (List.range 251).all (fun n => (printing (collector "EVO" n)).isSome)
 #guard (printing "TCC000").isNone && (printing "TCC109").isNone && (printing "EVO251").isNone

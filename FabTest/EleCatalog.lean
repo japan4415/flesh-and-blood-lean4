@@ -25,7 +25,7 @@ private def findPrinting (collector : String) : Option CardDef :=
 
 #guard releaseNumbers.length == 331 && releaseNumbers.all fun collector => (findPrinting collector).isSome
 #guard (releaseNumbers.filterMap earlyPrintingCardId?).eraseDups.length == 246
-#guard ELE.eleCards.length == 236 && throughEleDB.cards.length == 1167
+#guard ELE.eleCards.length == 236 && throughEleDB.cards.length == 1179
 #guard earlyPrintingCardId? "ELE238" == none && earlyPrintingCardId? "OLD033" == none
 #guard earlyPrintingCardId? "ELE212" == some ⟨"WTR_075"⟩
 #guard earlyPrintingCardId? "ELE237" == some ⟨"WTR_224_Y"⟩

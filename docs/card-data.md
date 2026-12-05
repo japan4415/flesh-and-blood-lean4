@@ -187,9 +187,11 @@ def WTR_217_B : CardDef := { WTR_217_B.meta with front := { WTR_217_B.meta.front
 - **Smash Palace - Chorus of Steel**（`SPW`）: `FabCards/SPW.lean` と `FabCards/SPW/Meta.lean` の 4 種。
 - **構築フォーマット対応プロモ**（`FAB` / `HER` / `LGS` 初出）: `FabCards/PRM.lean` の 25 種。
   ジャッジ・社交用プロモも同じモジュールで扱う。
+- **LSS プロモ**: `FabCards/LSS.lean` と `FabCards/LSS/Meta.lean`。`LSS_002_Y` は
+  Arcane Rising 期から登録済みのため、そのまま同じ識別子を使う。
 - 累積カタログは `FabCards/ThroughArmory.lean` の `throughArmoryDB` が
   `throughMpaDB` に追加する。識別子の接頭辞は製品コード（`AKO`〜`AOL`、`SPW`、
-  `FAB`、`HER`、`JDG`、`LGS`）で検査する。
+  `FAB`、`HER`、`JDG`、`LGS`）で検査し、LSS は `ThroughArc` 側で検査する。
 
 収録データは `the-fab-cube/flesh-and-blood-cards` のチェックアウトから再生成する。
 

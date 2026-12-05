@@ -14,7 +14,7 @@ private def collector (code : String) (n : Nat) : String :=
 private def printing (number : String) : Option CardDef :=
   (earlyPrintingCardId? number).bind throughHvyDB.find?
 
-#guard HVY.hvyCards.length == 220 && throughHvyDB.cards.length == 2759
+#guard HVY.hvyCards.length == 220 && throughHvyDB.cards.length == 2771
 #guard (List.range 255).all fun n => (printing (collector "HVY" n)).isSome
 #guard [("BET", 30), ("KSI", 30), ("KYO", 29), ("OLA", 30), ("RHI", 29), ("VIC", 30)].all fun (code, count) =>
   (List.range count).all (fun n => (printing (collector code (n + 1))).isSome) &&

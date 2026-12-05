@@ -14,7 +14,7 @@ private def collector (code : String) (n : Nat) : String :=
 private def printing (number : String) : Option CardDef :=
   (earlyPrintingCardId? number).bind throughMstDB.find?
 
-#guard MST.mstCards.length == 214 && throughMstDB.cards.length == 2973
+#guard MST.mstCards.length == 214 && throughMstDB.cards.length == 2985
 #guard (List.range 240).all fun n => (printing (collector "MST" n)).isSome
 #guard earlyPrintingCardId? "MST239" == some ⟨"WTR_079"⟩
 #guard earlyPrintingCardId? "JA_MST239" == some ⟨"WTR_079"⟩

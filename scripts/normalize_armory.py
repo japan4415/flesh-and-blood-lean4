@@ -68,6 +68,10 @@ SPECIAL_PROMO_PRINTS = {
         "JDG024", "JDG025", "JDG030", "JDG038", "JDG060", "JDG062",
     ),
     "LGS": ("LGS099", "LGS355", "LGS360"),
+    "LSS": (
+        "LSS001", "LSS003", "LSS004", "LSS005", "LSS006", "LSS007", "LSS008",
+        "LSS009", "LSS019", "LSS021", "LSS022", "LSS023",
+    ),
 }
 
 RELEASES = {
@@ -77,6 +81,7 @@ RELEASES = {
         code: tuple(sorted(PROMO_PRINTS.get(code, ()) + SPECIAL_PROMO_PRINTS.get(code, ())))
         for code in PROMO_PRODUCTS
     }),
+    "LSS": (("LSS",), {"LSS": SPECIAL_PROMO_PRINTS["LSS"]}),
 }
 
 

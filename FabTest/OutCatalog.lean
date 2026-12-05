@@ -21,7 +21,7 @@ private def series (code : String) (first count : Nat) : List CardId :=
 
 #guard (series "OUT" 0 239).length == 239 && (series "OUT" 0 239).eraseDups.length == 236
 #guard (series "OUT" 0 239).all (fun id => (throughOutDB.find? id).isSome)
-#guard OUT.outCards.length == 209 && throughOutDB.cards.length == 2046
+#guard OUT.outCards.length == 209 && throughOutDB.cards.length == 2058
 #guard [["OUT005", "OUT006"], ["OUT007", "OUT008"], ["OUT009", "OUT010"]].all fun pair =>
   (pair.filterMap earlyPrintingCardId?).eraseDups.length == 1
 #guard earlyPrintingCardId? "OUT239" == none

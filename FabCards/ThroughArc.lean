@@ -10,9 +10,9 @@ namespace FabCards
 
 open Fab
 
-/-- Arcane Rising cards and the special-use promo registered before their release. -/
+/-- Arcane Rising cards and the special-use LSS promos registered with them. -/
 def throughArcAdditions : List CardDef :=
-  LSS.LSS_002_Y :: ARC.arcCards
+  LSS.lssCards ++ ARC.arcCards
 
 /-- Verified logical cards and special-use promos registered through Arcane Rising so far. -/
 def throughArcDB : CardDB :=

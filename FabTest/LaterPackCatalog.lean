@@ -22,7 +22,7 @@ private def prints (code : String) (first count : Nat) (missing : List Nat := []
 #guard [throughSeaDB.cards.length, throughMpgDB.cards.length, throughSupDB.cards.length,
   throughPenDB.cards.length, throughOmnDB.cards.length, throughMpwDB.cards.length,
   throughIarDB.cards.length, throughMpaDB.cards.length] ==
-  [3723, 3829, 4090, 4413, 4649, 4766, 5014, 5132]
+  [3735, 3841, 4102, 4425, 4661, 4778, 5026, 5144]
 
 #guard prints "SEA" 0 265 && prints "AGB" 1 31
 #guard prints "MPG" 0 130 && prints "SMP" 1 34 && prints "BDD" 1 19 [2]
