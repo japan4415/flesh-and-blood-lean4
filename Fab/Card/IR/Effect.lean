@@ -3559,6 +3559,8 @@ inductive ContinuousMod where
   | deckCardsMustBeColor (color : ColorStrip)
   /-- Waive the ordinary format copy limit for this named card. -/
   | allowAdditionalDeckCopies (name : String)
+  /-- Allow cards matching this filter in the deck regardless of class or talent. -/
+  | allowDeckCardsMatching (filter : CardFilter)
 deriving DecidableEq, Repr
 
 end

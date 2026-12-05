@@ -33,6 +33,17 @@ def JDG_060 : CardDef :=
         body := .prim (.gainResource .controller (.const 1)) } ]
     with status := .full }
 
+/-- The Librarian permits Tome cards of any class and retrieves one from inventory. -/
+def JDG_062 : CardDef :=
+  { WTR.draftCard JDG_062_meta [
+      .static_ none .self_ (.allowDeckCardsMatching { nameContains := some "Tome" }),
+      .activated .action true { actionPoints := 1 } [{ cost := .tapSource }] none true {
+        targets := [{ kind := .hero, excludeSource := true }]
+        body := .seqL [
+          .prim (.privateCardMove (.revealInventoryToHand { nameContains := some "Tome" })),
+          .grant (.obj (.slot 0)) (.addIntellect 1) .untilEndOfNextTurn ] } ]
+    with status := .full }
+
 /-- Proclamation of Combat restricts all heroes to attack and weapon actions. -/
 def JDG_025 : CardDef :=
   { WTR.draftCard JDG_025_meta [
@@ -56,7 +67,7 @@ def JDG_030 : CardDef :=
     with status := .full }
 
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [JDG_009, JDG_025, JDG_030, JDG_038, JDG_060]
+def overrides : List CardDef := [JDG_009, JDG_025, JDG_030, JDG_038, JDG_060, JDG_062]
 
 /-- Logical cards first printed in JDG judge promos. -/
 def jdgCards : List CardDef :=
