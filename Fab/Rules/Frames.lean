@@ -2624,6 +2624,10 @@ def bindCombatCardTargets (targets : List (Option ObjId)) (attackSlots : List Bo
     bindPublicCardRef targets index fun ref =>
       .ifThen (.targetAttackAttacksMarkedHero ref) (bindCombatCardTargets targets attackSlots result)
         (bindCombatCardTargets targets attackSlots otherwise)
+  | .ifThen (.targetCounterGe (.slot index) kind minimum) result otherwise =>
+    bindPublicCardRef targets index fun ref =>
+      .ifThen (.targetCounterGe ref kind minimum) (bindCombatCardTargets targets attackSlots result)
+        (bindCombatCardTargets targets attackSlots otherwise)
   | .ifThen (.targetAttackHasKeyword (.slot index) keyword) result otherwise =>
     bindPublicCardRef targets index fun ref =>
       .ifThen (.targetAttackHasKeyword ref keyword) (bindCombatCardTargets targets attackSlots result)

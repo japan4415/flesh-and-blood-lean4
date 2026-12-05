@@ -968,6 +968,8 @@ inductive Condition where
   | playedInstantCardOnLink (defending : Bool := false)
   /-- The weapon declared in the single target slot has at least this many counters. -/
   | targetWeaponCounterGe (kind : CounterKind) (minimum : Nat)
+  /-- The object in the declared target ref has at least this many counters. -/
+  | targetCounterGe (target : ObjRef) (kind : CounterKind) (minimum : Nat)
   /-- The controller sharpened a sword during this turn (CR 8.5.58a). -/
   | controllerSharpenedSword
   /-- The weapon sourcing the active attack was sharpened this turn. -/

@@ -866,6 +866,12 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .defendingAttackActionCost resources => s.defendsAttackActionCost src resources
   | .targetWeaponCounterGe kind minimum =>
     ((declaredWeapon s src).bind s.obj?).any (fun obj => decide (minimum ≤ obj.counterCount kind))
+  | .targetCounterGe target kind minimum =>
+    let resolved := match target with
+      | .self_ => some src
+      | .declared id => some id
+      | _ => none
+    resolved.any fun id => (s.obj? id).any fun obj => decide (minimum ≤ obj.counterCount kind)
   | .controllerSharpenedSword => s.hasSharpenedSword ctrl
   | .attackSourceSharpened =>
     let weapon := (s.combat.bind CombatChain.activeLink?).bind (·.attackSource)
