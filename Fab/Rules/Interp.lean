@@ -2389,6 +2389,22 @@ def damageSourceCardId (s : GameState) (id : ObjId) : ObjId :=
   | some (.attackProxy source _) | some (.layer source _ _ _) => source
   | _ => id
 
+/-- A granted prohibition that makes sufficiently large damage from the source unpreventable. -/
+def deniesDamagePreventionAtLeast (s : GameState) (origin : Option (PlayerId × ObjId))
+    (amount : Nat) : Bool :=
+  origin.any fun (_, source) =>
+    let card := damageSourceCardId s source
+    !(s.characteristics card).any (·.abilitiesLost) &&
+      ((s.objectFace? card).any fun face => face.abilities.any fun
+        | .static_ none .self_ (.damagePreventionRule (.denyAtLeast minimum)) =>
+          decide (minimum ≤ amount)
+        | _ => false) ||
+      s.activeEffects.any fun effect =>
+        match effect.op with
+        | .denyPreventionAtLeast minimum =>
+          (effect.target == .obj source || effect.target == .obj card) && decide (minimum ≤ amount)
+        | _ => false
+
 /-- Check an installed attack ability that prevents reducing damage from its exact paid card. -/
 def deniesSourceDamagePrevention (s : GameState) (origin : Option (PlayerId × ObjId)) : Bool :=
   origin.any fun (_, source) =>
@@ -2410,7 +2426,8 @@ def livingStandardDamageProposal (s : GameState) (controller : PlayerId) (source
       sourceArcaneDamageReplacements s ++ oneShot)
   let proposed : ReplacementState := {
     event := .damage targetController kind amount, damageSource := origin
-    damagePreventable := !deniesCombatPhysicalPrevention s kind && !deniesSourceDamagePrevention s origin }
+    damagePreventable := !deniesCombatPhysicalPrevention s kind && !deniesSourceDamagePrevention s origin &&
+      !deniesDamagePreventionAtLeast s origin amount }
   (effects, proposed.armPreventionReductions s.activeReplacements)
 
 /-- Apply source-side damage replacements automatically when there is no ordering choice. -/
@@ -3162,7 +3179,8 @@ def applyDamageWithPrevention (s : GameState) (target : PlayerId) (kind : Damage
       { event := .damage target kind amt, availResources := (s.poolOf target).resources
         damageSource := origin
         damagePreventable := preventable && !deniesCombatPhysicalPrevention s kind &&
-          !deniesArcanePrevention s target kind origin && !deniesSourceDamagePrevention s origin
+          !deniesArcanePrevention s target kind origin && !deniesSourceDamagePrevention s origin &&
+          !deniesDamagePreventionAtLeast s origin amt
         positiveDamageProposed := true, daggerFlick }
     settleDamage s target kind (applyReplacementPipeline [] replacements (proposed.armPreventionReductions replacements))
 
@@ -3605,7 +3623,7 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
     let weaponReplacements := if kind == .physical then weaponDamageReplacements s origin else []
     let effects := damagePreventionEffects s p kind origin attack ++ weaponReplacements
     let inherentlyPreventable := preventable && !deniesCombatPhysicalPrevention s kind &&
-      !deniesSourceDamagePrevention s origin
+      !deniesSourceDamagePrevention s origin && !deniesDamagePreventionAtLeast s origin amount
     let proposed : ReplacementState :=
       { event := .damage p kind amount, damageSource := origin
         damagePreventable := inherentlyPreventable && !deniesArcanePrevention s p kind origin
@@ -16869,6 +16887,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .nextRunechantDamageUnpreventable => some .nextRunechantDamageUnpreventable
       | .denyArcanePreventionFromController => some .denyArcanePreventionFromController
       | .denyPhysicalPreventionThisCombatChain => some .denyPhysicalPreventionThisCombatChain
+      | .damagePreventionRule (.denyAtLeast minimum) => some (.denyPreventionAtLeast minimum)
       | .replaceNextGoldAbilityDraw => some .replaceNextGoldAbilityDraw
       | .putOnDeckBottomInsteadOfTop => some .putOnDeckBottomInsteadOfTop
       | .doubleGoFishTriggers => some .doubleGoFishTriggers
