@@ -1,6 +1,8 @@
 module
 
+public import FabCards.ARC
 public import FabCards.PRM.Meta
+public import FabCards.WTR
 
 /-!
 # LGS local game store promos (`LGS`)
@@ -14,8 +16,24 @@ namespace FabCards.PRM.LGS
 
 open Fab FabCards.PRM.Meta
 
+/-- Banish the top card and create a Runechant when it has the printed color. -/
+def jackOLantern (base : CardDef) (color : ColorStrip) : CardDef :=
+  { WTR.draftCard base [] (some {
+      body := .bindBanishTopCount .controller 1 { color := some color } ⟨0⟩
+        (.prim (.createTokenAmount .controller ARC.runechantToken.id (.varVal ⟨0⟩))) })
+    with status := .full }
+
+/-- Jack-o'-lantern, red. -/
+def LGS_176_R : CardDef := { jackOLantern LGS_176_R_meta .red with status := .full }
+
+/-- Jack-o'-lantern, yellow. -/
+def LGS_177_Y : CardDef := { jackOLantern LGS_177_Y_meta .yellow with status := .full }
+
+/-- Jack-o'-lantern, blue. -/
+def LGS_178_B : CardDef := { jackOLantern LGS_178_B_meta .blue with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := []
+def overrides : List CardDef := [LGS_176_R, LGS_177_Y, LGS_178_B]
 
 /-- Logical cards first printed in LGS local game store promos. -/
 def lgsCards : List CardDef :=

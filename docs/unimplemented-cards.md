@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **105 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **102 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -121,9 +121,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `JDG_060` | JDG060 | Popped Collar Polo | `todo` |
 | `JDG_062` | JDG062 | The Librarian, Magister of History | `todo` |
 | `LGS_099_Y` | LGS099 | Shitty Xmas Present | `todo` |
-| `LGS_176_R` | LGS176 | Jack-o'-lantern | `todo` |
-| `LGS_177_Y` | LGS177 | Jack-o'-lantern | `todo` |
-| `LGS_178_B` | LGS178 | Jack-o'-lantern | `todo` |
 | `LGS_355_B` | LGS355 | Spirit of Christmas | `todo` |
 | `LGS_360_Y` | LGS360 | Cracker Bauble | `todo` |
 | `LGS_361_B` | LGS361 | Gesture of Goodwill | `todo` |
