@@ -63,7 +63,7 @@ private def twoHandedSword : CardDef :=
 
 #guard weaponZoneCardsFit [twoHandedSword, dawnblade] 2 false == false
 #guard weaponZoneCardsFit [twoHandedSword, dawnblade] 2 true == true
-#guard weaponZoneCardsFit [twoHandedSword, anothos] 2 true == false
+#guard weaponZoneCardsFit [anothos, dawnblade] 2 true == false
 
 #guard decide (WeaponsValid sampleDB [dawnblade.id, hatchet.id])
 

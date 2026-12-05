@@ -4702,6 +4702,7 @@ def arsenalEntryBonuses (s : GameState) (player : PlayerId) (source card : ObjId
     | .powerAndDestroyArsenalOnHit amount =>
       let destruction : EffectDef := { body := .prim (.destroyOneArsenal .defendingHero) }
       [.addPower amount, .grantAttackAbility (.triggered .onHitHero false none none destruction)]
+    | .aim => []
   ops.zipIdx.map fun (op, index) =>
     let timestamp := first + index
     { id := timestamp, source, controller := player, target := .playTrackedCard card
@@ -4719,7 +4720,8 @@ def handArsenalFrames (s : GameState) (player : PlayerId) (source : ObjId)
     let choice : DeckSearchChoice :=
       { destination := arsenal, reveal := false, mayFail := !required, shuffleAfter := false,
         searchesDeck := false, moveFaceDown := faceDown
-        arsenalEntryBonus := bonus.map (source, ·) }
+        loadedArrowAim := bonus == some .aim
+        arsenalEntryBonus := bonus.filter (· != .aim) |>.map (source, ·) }
     [.chooseShuffleCards player 1 matching [] drawAfter (some choice)]
 
 /-- Whether the printing satisfies a naming instruction restricted to the game's format. -/

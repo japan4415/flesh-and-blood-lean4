@@ -383,11 +383,12 @@ def weaponZoneCardsFit (cards : List CardDef) (capacity : Nat := 2)
   let hands (c : CardDef) : Nat :=
     if twoHandedSwordAsOneHanded && c.isTwoHanded && c.front.hasSubtype .sword then 1
     else if c.isTwoHanded then 2 else 1
-  cards.foldl (fun total c => total + hands c) 0 ≤ capacity &&
+  cards.length ≤ capacity &&
     cards.all (fun c => c.isOneHanded || c.isTwoHanded || c.isOffHand || c.isQuiver || c.isPerchedOffHand) &&
     cards.countP CardDef.isQuiver ≤ 1 &&
     (cards.find? CardDef.isTwoHanded).all (fun weapon =>
-      (twoHandedSwordAsOneHanded && weapon.front.hasSubtype .sword) ||
+      (twoHandedSwordAsOneHanded && weapon.front.hasSubtype .sword &&
+        cards.foldl (fun total c => total + hands c) 0 ≤ capacity) ||
       (2 ≤ capacity && (cards.length == 1 ||
         (weapon.front.hasSubtype .bow && cards.countP CardDef.isQuiver == 1) ||
         (cards.length == 2 && cards.any CardDef.isPerchedOffHand))))

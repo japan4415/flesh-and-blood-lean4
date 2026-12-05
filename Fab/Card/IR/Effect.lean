@@ -1237,6 +1237,8 @@ inductive ArsenalEntryBonus where
   | keyword (keyword : KeywordInst)
   /-- Increase power and grant an on-hit ability that destroys a card in the defending hero's arsenal. -/
   | powerAndDestroyArsenalOnHit (amount : Int)
+  /-- Put an aim counter on the loaded arrow. -/
+  | aim
 deriving DecidableEq, Repr
 
 /-- Instructions that load one card for each hero and count actual arsenal entries. -/

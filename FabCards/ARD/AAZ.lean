@@ -41,6 +41,13 @@ def AAZ_024_Y : CardDef :=
         .grant (.nextAttack { subtypes := [.arrow] }) (.addPower (.const 3)) .thisTurn,
         .prim (.arsenalEffect .turnFaceUp) ] }) with status := .full }
 
+/-- Sharp Shooters destroys itself to load an arrow with an aim counter. -/
+def AAZ_006 : CardDef :=
+  { WTR.draftCard AAZ_006_meta [
+      .activated .action false {} [{ cost := .destroySelf }] none true {
+        body := .prim (.arsenalEffect (.loadHandFaceUp { subtypes := [.arrow] } .aim)) } ]
+    with status := .full }
+
 /-- Flight Path grants Go Again to an aim-bearing arrow attack. -/
 def AAZ_007 : CardDef :=
   { WTR.draftCard AAZ_007_meta [
@@ -51,7 +58,7 @@ def AAZ_007 : CardDef :=
     with status := .full }
 
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [AAZ_004, AAZ_005, AAZ_007, AAZ_024_Y]
+def overrides : List CardDef := [AAZ_004, AAZ_005, AAZ_006, AAZ_007, AAZ_024_Y]
 
 /-- Logical cards first printed in Armory Deck - Azalea. -/
 def aazCards : List CardDef :=
