@@ -1,6 +1,7 @@
 module
 
 public import FabCards.ARD.Meta
+public import FabCards.HVY
 public import FabCards.TCC
 public import FabCards.WTR
 
@@ -20,6 +21,30 @@ open Fab FabCards.ARD.Meta
 def beatChestWithoutChest : Condition :=
   .and_ .beatenChestThisTurn
     (.not_ (.zoneCountGe .controller .equipment { types := [.equipment], subtypes := [.chest] } 1))
+
+/-- Echo Casque pays a resource to replace itself with a card after a Beat Chest. -/
+def ARR_003 : CardDef :=
+  { WTR.draftCard ARR_003_meta [
+      .triggered .onBeatChest false none none {
+        body := .mayPayResources .controller 1
+          (.destroyThen .self_ (.prim (.draw .controller (.const 1)))) } ]
+    with status := .full }
+
+/-- Torc of Vim discounts the next Brute attack after a Beat Chest. -/
+def ARR_004 : CardDef :=
+  { WTR.draftCard ARR_004_meta [
+      .triggered .onBeatChest false none none {
+        body := .may (.destroyThen .self_ (.grant
+          (.nextCardPlayed { supertypes := [.class_ .brute], types := [.action] })
+          (.modifyCost (-2)) .thisTurn)) .nop } ]
+    with status := .full }
+
+/-- Trampling Trackers create an Agility token after a Beat Chest. -/
+def ARR_006 : CardDef :=
+  { WTR.draftCard ARR_006_meta [
+      .triggered .onBeatChest false none none {
+        body := .may (.destroyThen .self_ (.prim (.createToken .controller HVY.HVY_240.id 1))) .nop } ]
+    with status := .full }
 
 /-- Bare Swing grows after a successful Beat Chest when no chest equipment is controlled. -/
 def bareSwing (base : CardDef) : CardDef :=
@@ -50,7 +75,7 @@ def ARR_022_B : CardDef :=
     with status := .full }
 
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [ARR_008_R, ARR_009_R, ARR_017_Y, ARR_022_B]
+def overrides : List CardDef := [ARR_003, ARR_004, ARR_006, ARR_008_R, ARR_009_R, ARR_017_Y, ARR_022_B]
 
 /-- Logical cards first printed in Armory Deck - Rhinar. -/
 def arrCards : List CardDef :=
