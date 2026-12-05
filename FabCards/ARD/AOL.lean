@@ -2,6 +2,7 @@ module
 
 public import FabCards.ARD.Meta
 public import FabCards.DTD
+public import FabCards.TCC
 public import FabCards.WTR
 
 /-!
@@ -31,8 +32,29 @@ def AOL_010_R : CardDef := { bellyBuster AOL_010_R_meta 3 with status := .full }
 /-- Belly Buster, blue. -/
 def AOL_023_B : CardDef := { bellyBuster AOL_023_B_meta 1 with status := .full }
 
+/-- Prizeworn equipment trades a tapped hero and itself for a token after a wager win. -/
+def prizewornToken (base : CardDef) (token : CardId) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onWagerWin false none none {
+      body := .mayTapPermanent { types := [.hero] }
+        (.destroyThen .self_ (.prim (.createToken .controller token 1))) } ]
+
+/-- Prizeworn Plating creates Vigor after a wager win. -/
+def AOL_004 : CardDef := { prizewornToken AOL_004_meta TCC.TCC_107.id with status := .full }
+
+/-- Prizeworn Gauntlet creates Courage after a wager win. -/
+def AOL_005 : CardDef := { prizewornToken AOL_005_meta DTD.DTD_232.id with status := .full }
+
+/-- Prizeworn Pathfinders can pay a resource to remove its defense counter after a wager win. -/
+def AOL_006 : CardDef :=
+  { WTR.draftCard AOL_006_meta [
+      .triggered .onWagerWin false none none {
+        body := .mayPayResources .controller 1
+          (.prim (.removeCounter .self_ .minusOneDefense (.const 1))) } ]
+    with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [AOL_010_R, AOL_023_B]
+def overrides : List CardDef := [AOL_004, AOL_005, AOL_006, AOL_010_R, AOL_023_B]
 
 /-- Logical cards first printed in Armory Deck - Olympia. -/
 def aolCards : List CardDef :=
