@@ -71,9 +71,20 @@ def AOL_026_B : CardDef :=
       body := .grant scope (.grantTrigger .onAttack none
         (.prim (.wager .currentAttack prize))) .thisTurn }) with status := .full }
 
+/-- Visit the Prize Room trades a Gold for a Prized Galea and creates two tokens. -/
+def AOL_028_B : CardDef :=
+  { WTR.draftCard AOL_028_B_meta [] (some {
+      body := .seqL [
+        .mayDestroyPermanentsToPay .controller .gold 1
+          (.prim (.equipmentOperation (.equipFromInventoryMatching
+            { nameIn := ["Prized Galea"] } (some 1)))),
+        .prim (.createToken .controller TCC.TCC_107.id 1),
+        .prim (.createToken .controller DTD.DTD_232.id 1) ] })
+    with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
 def overrides : List CardDef :=
-  [AOL_004, AOL_005, AOL_006, AOL_010_R, AOL_014_R, AOL_023_B, AOL_026_B]
+  [AOL_004, AOL_005, AOL_006, AOL_010_R, AOL_014_R, AOL_023_B, AOL_026_B, AOL_028_B]
 
 /-- Logical cards first printed in Armory Deck - Olympia. -/
 def aolCards : List CardDef :=
