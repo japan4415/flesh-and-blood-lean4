@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **65 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **62 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -32,7 +32,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ARR_006` | ARR006 | Trampling Trackers | `todo` |
 | `ASR_005` | ASR005 | Okana Scar Wraps | `todo` |
 | `AST_003` | AST003 | Cap of Quick Thinking | `todo` |
-| `AST_004` | AST004 | Shock Frock | `todo` |
 | `AST_005` | AST005 | Zap Clappers | `todo` |
 | `AST_006` | AST006 | Starlight Striders | `todo` |
 | `AAC_009_R` | AAC009 | Creep | `todo` |
@@ -55,9 +54,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ARR_028_B` | ARR028 | Smell Fear | `todo` |
 | `ASR_025_B` | ASR025 | Vengeance Never Rests | `todo` |
 | `AST_013_R` | AST013 | Skyzyk | `todo` |
-| `AST_015_R` | AST015 | Spark Spray | `todo` |
 | `AST_023_Y` | AST023 | Skyward Serenade | `todo` |
-| `AST_027_B` | AST027 | Written in the Stars | `todo` |
 
 ## SPW
 
