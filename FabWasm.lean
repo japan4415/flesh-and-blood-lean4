@@ -3,7 +3,7 @@ module
 public import Fab.Tournament.Draft
 import FabCards.Booster
 import FabDriver.BrowserSwiss
-import FabDriver.BrowserSilverAge
+import FabDriver.BrowserConstructed
 
 public section
 

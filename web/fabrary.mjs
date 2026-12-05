@@ -20,7 +20,7 @@ export function fabraryDeckId(input) {
   return id.toUpperCase();
 }
 
-export function createFabraryImporter(catalog) {
+export function createFabraryImporter(catalog, maxPool = 55) {
   const printings = new Map();
   const cards = new Map();
   function index(map, name, id) {
@@ -55,7 +55,7 @@ export function createFabraryImporter(catalog) {
     const pool = [];
     // The shared board's automatic deck selection takes the main deck before inventory.
     for (const { name, total, sideboard = 0 } of rows) {
-      if (!Number.isSafeInteger(total) || total < 1 || total > 55 ||
+      if (!Number.isSafeInteger(total) || total < 1 || total > maxPool ||
           !Number.isSafeInteger(sideboard) || sideboard < 0 || sideboard > total) {
         throw new Error(`カードの枚数を確認してください（${name}）。`);
       }
@@ -63,9 +63,9 @@ export function createFabraryImporter(catalog) {
       if (catalog[id].types.includes("Hero")) heroes.push(...Array(total).fill(id));
       else if (!catalog[id].types.includes("Token")) pool.push({ id, total, sideboard });
     }
-    if (heroes.length !== 1) throw new Error("デッキに若者ヒーローを1枚指定してください。");
-    if (pool.reduce((sum, row) => sum + row.total, 0) > 55) {
-      throw new Error("ヒーローとは別に、カードプールは55枚までです。");
+    if (heroes.length !== 1) throw new Error("デッキにヒーローを1枚指定してください。");
+    if (pool.reduce((sum, row) => sum + row.total, 0) > maxPool) {
+      throw new Error(`ヒーローとは別に、カードプールは${maxPool}枚までです。`);
     }
     return [
       heroes[0],

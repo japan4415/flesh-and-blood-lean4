@@ -15,14 +15,19 @@ const paths = new Map([
   ["/duel.js", ["web/duel.js", "text/javascript; charset=utf-8"]],
   ["/swiss.js", ["web/swiss.js", "text/javascript; charset=utf-8"]],
   ["/draft.css", ["web/draft.css", "text/css; charset=utf-8"]],
-  ["/silver-age", ["web/silver-age.html", "text/html; charset=utf-8"]],
-  ["/silver-age.js", ["web/silver-age.js", "text/javascript; charset=utf-8"]],
-  ["/silver-age.css", ["web/silver-age.css", "text/css; charset=utf-8"]],
+  ["/constructed.js", ["web/constructed.js", "text/javascript; charset=utf-8"]],
+  ["/constructed.css", ["web/constructed.css", "text/css; charset=utf-8"]],
   ["/fabrary.mjs", ["web/fabrary.mjs", "text/javascript; charset=utf-8"]],
   ["/silver-age/cards.json", ["data/normalized/silver-age-cards.json", "application/json"]],
+  ["/classic-constructed/cards.json", ["data/normalized/classic-constructed-cards.json", "application/json"]],
   ["/wasm/fab.js", [".lake/wasm/output/fab.js", "text/javascript; charset=utf-8"]],
   ["/wasm/fab.wasm", [".lake/wasm/output/fab.wasm", "application/wasm"]],
 ]);
+const constructedPages = new Map([
+  ["/silver-age", "Silver Age"],
+  ["/classic-constructed", "Classic Constructed"],
+]);
+const constructedPage = await readFile(new URL("web/constructed.html", root), "utf8");
 
 const [source, images] = await Promise.all(
   ["data/normalized/wtr_cards.json", "web/card-images.json"].map(async (path) =>
@@ -72,8 +77,10 @@ const server = createServer(async (request, response) => {
   response.setHeader("Cross-Origin-Embedder-Policy", "credentialless");
   response.setHeader("Cache-Control", "no-store");
   const path = request.url.split("?")[0];
-  if (path === "/draft/signal" || path === "/silver-age/signal") {
-    await draftSignal(request, response, path === "/draft/signal" ? "draft" : "silver-age");
+  const [, mode, route, deckId, extra] = path.split("/");
+  const constructed = constructedPages.get(`/${mode}`);
+  if (route === "signal" && deckId === undefined && (mode === "draft" || constructed)) {
+    await draftSignal(request, response, mode);
     return;
   }
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -84,13 +91,19 @@ const server = createServer(async (request, response) => {
     response.writeHead(200, { "Content-Type": "application/json" }).end(cards);
     return;
   }
-  if (path === "/silver-age/ice") {
+  const page = constructedPages.get(path);
+  if (page) {
+    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
+      .end(constructedPage.replaceAll("{{format}}", page));
+    return;
+  }
+  if (constructed && route === "ice" && deckId === undefined) {
     json(response, 200, iceServers);
     return;
   }
-  const fabrary = /^\/silver-age\/fabrary\/([0-9A-HJKMNP-TV-Z]{26})$/i.exec(path);
-  if (fabrary) {
-    await fetchFabraryDeck(fabrary[1].toUpperCase(), response);
+  if (constructed && route === "fabrary" && extra === undefined &&
+      /^[0-9A-HJKMNP-TV-Z]{26}$/i.test(deckId ?? "")) {
+    await fetchFabraryDeck(deckId.toUpperCase(), response);
     return;
   }
   const asset = paths.get(path);

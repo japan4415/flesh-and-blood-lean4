@@ -1,15 +1,15 @@
-#silver-lobby label {
+#constructed-lobby label {
   display: block;
   margin-top: 1rem;
   font-weight: 600;
 }
 
-#silver-deck-help {
+#constructed-deck-help {
   margin-block: .35rem .7rem;
   color: var(--muted);
 }
 
-#silver-deck {
+#constructed-deck {
   display: block;
   width: 100%;
   resize: vertical;
@@ -22,14 +22,14 @@
   line-height: 1.45;
 }
 
-#silver-lobby .draft-actions {
+#constructed-lobby .draft-actions {
   margin-top: .75rem;
 }
 
-#silver-feedback {
+#constructed-feedback {
   margin-top: .5rem;
 }
 
-#silver-feedback:empty {
+#constructed-feedback:empty {
   display: none;
 }
