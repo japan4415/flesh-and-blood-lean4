@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **54 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **52 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -22,8 +22,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `AMX_004` | AMX004 | Puffer Jacket | `todo` |
 | `ASR_005` | ASR005 | Okana Scar Wraps | `todo` |
 | `AST_003` | AST003 | Cap of Quick Thinking | `todo` |
-| `AST_005` | AST005 | Zap Clappers | `todo` |
-| `AST_006` | AST006 | Starlight Striders | `todo` |
 | `AAC_014_R` | AAC014 | Meet Madness | `todo` |
 | `AAZ_016_R` | AAZ016 | Stone Rain | `todo` |
 | `AHA_009_R` | AHA009 | Polished Blade | `todo` |
