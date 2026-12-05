@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **80 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **76 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -21,7 +21,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `AAZ_007` | AAZ007 | Flight Path | `todo` |
 | `AHA_003` | AHA003 | Anticipating Gaze | `todo` |
 | `AHA_005` | AHA005 | Reverent Rerebrace | `todo` |
-| `AHA_006` | AHA006 | Silverstride Dodgers | `todo` |
 | `AJV_002` | AJV002 | Summit, the Unforgiving | `todo` |
 | `AMX_004` | AMX004 | Puffer Jacket | `todo` |
 | `AOL_004` | AOL004 | Prizeworn Plating | `todo` |
@@ -46,9 +45,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `AAC_028_B` | AAC028 | Night's Embrace | `todo` |
 | `AAZ_016_R` | AAZ016 | Stone Rain | `todo` |
 | `AHA_009_R` | AHA009 | Polished Blade | `todo` |
-| `AHA_011_R` | AHA011 | Brimming Blade | `todo` |
-| `AHA_016_Y` | AHA016 | Flurry Foot Dance | `todo` |
-| `AHA_023_B` | AHA023 | Indefensibly Honed | `todo` |
 | `AJV_013_R` | AJV013 | Unforgetting Unforgiving | `todo` |
 | `AJV_017_B` | AJV017 | Channel Mount Isen | `todo` |
 | `AJV_020_B` | AJV020 | Frozen to Death | `todo` |
