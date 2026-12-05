@@ -33,8 +33,16 @@ def JDG_060 : CardDef :=
         body := .prim (.gainResource .controller (.const 1)) } ]
     with status := .full }
 
+/-- Brush of Heavenly Rites equips a Proclamation off-hand from inventory. -/
+def JDG_030 : CardDef :=
+  { WTR.draftCard JDG_030_meta [
+      .activated .action true { resources := 2 } [] none true {
+        body := .prim (.equipmentOperation (.equipFromInventoryMatching
+          { subtypes := [.offHand], nameContains := some "Proclamation" } (some 1))) } ]
+    with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [JDG_038, JDG_060]
+def overrides : List CardDef := [JDG_030, JDG_038, JDG_060]
 
 /-- Logical cards first printed in JDG judge promos. -/
 def jdgCards : List CardDef :=
