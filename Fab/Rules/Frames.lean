@@ -4639,9 +4639,8 @@ def heroHitOnSourceLinkTriggers (s : GameState) (link : ChainLink) (attacker tar
 def consecutiveChainHits (s : GameState) : Nat :=
   ((s.combat.map (·.links)).getD []).takeWhile (·.didHit) |>.length
 
-/-- Abilities granted to this exact attack card or weapon by a continuous effect. -/
-def grantedAttackAbilities (s : GameState) (source : ObjId) : List Ability :=
-  if attackAbilitiesLost s source then [] else
+/-- Abilities a continuous effect grants to this object (CR 6.3.6). -/
+def grantedContinuousAbilities (s : GameState) (source : ObjId) : List Ability :=
   s.activeEffects.filterMap fun effect =>
     match effect.target, effect.op with
     | .obj id, .grantAttackAbility ability => if id == source then some ability else none
@@ -4649,6 +4648,10 @@ def grantedAttackAbilities (s : GameState) (source : ObjId) : List Ability :=
     | .matchingCard _ _, .grantAttackAbility ability =>
       if (s.characteristics source).any (fun chars => effect.appliesTo chars source) then some ability else none
     | _, _ => none
+
+/-- Granted abilities available to this attack card or weapon. -/
+def grantedAttackAbilities (s : GameState) (source : ObjId) : List Ability :=
+  if attackAbilitiesLost s source then [] else grantedContinuousAbilities s source
 
 /-- Abilities on attacking cards that observe an owned source's hit against a hero on the chain. -/
 def ownedSubtypeHitTriggers (s : GameState) (owner target : PlayerId) (subtypes : List Subtype) :
@@ -4869,7 +4872,7 @@ def compoundDrawTriggers (s : GameState) (events : List Event) (fromActionCard :
     else []
   let gainedDraws := if s.phase == .actionPhase then drawn.flatMap fun player =>
     (s.heroTargetObject? player).toList.flatMap fun hero =>
-      let abilities := grantedAttackAbilities s hero
+      let abilities := grantedContinuousAbilities s hero
       matchingCardTriggers s hero player false abilities fun kind condition =>
         kind == .onDrawDuringActionPhase && condition.all (evalCondition s player hero false)
     else []

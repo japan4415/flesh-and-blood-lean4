@@ -39,13 +39,17 @@ private def scenario (accept : Bool) : Option Bool := do
   let resolved ← resolveSingleTrigger hit
   let closed := (closeCombatChainStep resolved).1
   let start := ({ closed with active := some opponent, phase := .startPhase, turn := 4 }).startTurnEffects
-  let action := { start.startActionPhaseEffects opponent with phase := .actionPhase }
+  let action :=
+    { start.startActionPhaseEffects opponent with phase := .actionPhase, pending := [.priority opponent 0] }
   let after := { action.expireEffects .thisActionPhase with phase := .endPhase }
-  let lost (s : GameState) (hero : ObjId) := (s.characteristics hero).any (·.abilitiesLost)
+  let abilities (s : GameState) (id : ObjId) := (s.objectFace? id).map (·.abilities)
+  let canActivate := (legalActions action).contains ⟨.player opponent, .activateAbility otherHero 0⟩
   return card.wfBool && choices.length == 2 && (chosen.zone (.player payer .inventory)).contains unrelated &&
     (chosen.zone (.player payer .weapon)).any (fun id => (chosen.cardDefOf? id).any (·.id == OUT.OUT_007.id)) == accept &&
-    resolved.lifeOf opponent == 27 && !lost resolved otherHero && !lost start otherHero &&
-    lost action otherHero == accept && !lost action ownHero && !lost after otherHero
+    resolved.lifeOf opponent == 27 && abilities resolved otherHero == some hero.front.abilities &&
+    abilities start otherHero == some hero.front.abilities &&
+    abilities action otherHero == some (if accept then [] else hero.front.abilities) && canActivate == !accept &&
+    abilities action ownHero == some hero.front.abilities && abilities after otherHero == some hero.front.abilities
 
 #guard scenario true == some true
 #guard scenario false == some true
