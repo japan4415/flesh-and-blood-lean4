@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **93 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **89 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -27,10 +27,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `AJV_005` | AJV005 | Tectonic Crust | `todo` |
 | `AJV_006` | AJV006 | Gauntlets of the Boreal Domain | `todo` |
 | `AJV_007` | AJV007 | Root-Bound Trunks | `todo` |
-| `AMX_003` | AMX003 | Breaker Helm Protos | `todo` |
 | `AMX_004` | AMX004 | Puffer Jacket | `todo` |
-| `AMX_005` | AMX005 | Fist Pump | `todo` |
-| `AMX_006` | AMX006 | Drive Brake | `todo` |
 | `AOL_004` | AOL004 | Prizeworn Plating | `todo` |
 | `AOL_005` | AOL005 | Prizeworn Gauntlet | `todo` |
 | `AOL_006` | AOL006 | Prizeworn Pathfinders | `todo` |
@@ -63,7 +60,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `AKO_013_R` | AKO013 | Strength Rules All | `todo` |
 | `AMX_018_R` | AMX018 | Twintek Charging Station | `todo` |
 | `AMX_022_Y` | AMX022 | Construct Bank Breaker | `todo` |
-| `AMX_026_B` | AMX026 | Clamp Press | `todo` |
 | `AOL_014_R` | AOL014 | Heads Up | `todo` |
 | `AOL_026_B` | AOL026 | Odds on Favorite | `todo` |
 | `AOL_028_B` | AOL028 | Visit the Prize Room | `todo` |
