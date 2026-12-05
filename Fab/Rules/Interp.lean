@@ -9011,6 +9011,26 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let next := if count ≤ 1 then [] else
         [.run ctrl src false env [.prim (.equipmentOperation (.equipFromInventory (some (count - 1)) none))]]
       (equipped, ruleMoveEvents s id newId (.player ctrl .inventory) zone, next)
+  | .equipmentOperation (.equipFromInventoryMatching filter remaining none) =>
+    let count := remaining.getD (s.declaredCardX src)
+    let choices := ((inventoryEquipmentChoices s ctrl).filter fun (id, _) =>
+      (s.objectFace? id).any (cardFaceMatches filter)).map fun option =>
+      Effect.prim (.equipmentOperation (.equipFromInventoryMatching filter (some count) (some option)))
+    let decide := if count == 0 || choices.isEmpty then [] else [.chooseModal ctrl src false env (choices ++ [.nop])]
+    (s, [], decide)
+  | .equipmentOperation (.equipFromInventoryMatching filter remaining (some (id, slot))) =>
+    let count := remaining.getD (s.declaredCardX src)
+    let eligible := (inventoryEquipmentChoices s ctrl).filter fun (id, _) =>
+      (s.objectFace? id).any (cardFaceMatches filter)
+    if count == 0 || !eligible.contains (id, slot) then (s, [], []) else
+    let zone := Zone.player ctrl (inventoryEquipmentZoneKind slot)
+    match moveRuleObj s id zone .top (s.equipmentEquipsFaceDown id) with
+    | none => (s, [], [])
+    | some (equipped, newId) =>
+      let next := if count ≤ 1 then [] else
+        [.run ctrl src false env [.prim (.equipmentOperation
+          (.equipFromInventoryMatching filter (some (count - 1)) none))]]
+      (equipped, ruleMoveEvents s id newId (.player ctrl .inventory) zone, next)
   | .equipmentOperation .increaseEvoDefense =>
     let effects := (controlledEvoPermanents s ctrl).map fun id =>
       Effect.grant (.obj (.declared id)) (.addDefense (.const 1)) .thisTurn
@@ -13129,6 +13149,21 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
             have fields := moveObj_config_rollback hmove
             exact ⟨moveObj_wf hwf hmove, moveObj_ownerOk hwf hok hmove,
               moveObj_physIds hwf hmove, fields.1, fields.2⟩
+    | equipFromInventoryMatching _ remaining selected =>
+      cases selected with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some option =>
+        obtain ⟨id, slot⟩ := option
+        unfold execPrim
+        try dsimp only
+        split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · cases hmove : moveRuleObj s id (.player ctrl (inventoryEquipmentZoneKind slot)) .top (s.equipmentEquipsFaceDown id) with
+          | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+          | some _ =>
+            have fields := moveObj_config_rollback hmove
+            exact ⟨moveObj_wf hwf hmove, moveObj_ownerOk hwf hok hmove,
+              moveObj_physIds hwf hmove, fields.1, fields.2⟩
     | putSourceUnderEvo host =>
       cases host with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -15112,6 +15147,20 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
             have fields := moveObj_ttr_core hmove
             exact ⟨fields.1, fields.2.1, fun hr => fields.2.2 ▸ hr⟩
     | equipFromInventory remaining selected =>
+      cases selected with
+      | none => exact ⟨rfl, rfl, fun h => h⟩
+      | some option =>
+        obtain ⟨id, slot⟩ := option
+        unfold execPrim
+        try dsimp only
+        split
+        · exact ⟨rfl, rfl, fun h => h⟩
+        · cases hmove : moveRuleObj s id (.player ctrl (inventoryEquipmentZoneKind slot)) .top (s.equipmentEquipsFaceDown id) with
+          | none => exact ⟨rfl, rfl, fun h => h⟩
+          | some _ =>
+            have fields := moveObj_ttr_core hmove
+            exact ⟨fields.1, fields.2.1, fun hr => fields.2.2 ▸ hr⟩
+    | equipFromInventoryMatching _ remaining selected =>
       cases selected with
       | none => exact ⟨rfl, rfl, fun h => h⟩
       | some option =>
