@@ -1,6 +1,8 @@
 module
 
 public import FabCards.ARD.Meta
+public import FabCards.ELE
+public import FabCards.WTR
 
 /-!
 # Armory Deck - Aurora (`AST`)
@@ -14,8 +16,32 @@ namespace FabCards.ARD.AST
 
 open Fab FabCards.ARD.Meta
 
+/-- Shock Frock pays for a resource after a Lightning card was played. -/
+def AST_004 : CardDef :=
+  { WTR.draftCard AST_004_meta [
+      .activated .action false {} [{ cost := .destroySelf }]
+        (some (.playedSupertypeThisTurn (.talent .lightning))) true {
+        body := .prim (.gainResource .controller (.const 1)) } ]
+    with status := .full }
+
+/-- Spark Spray can pay one resource for extra power once defended. -/
+def AST_015_R : CardDef :=
+  { WTR.draftCard AST_015_R_meta [
+      .triggered (.onDefendedThreshold 1) false none none {
+        body := .mayPayResources .controller 1
+          (.grant .self_ (.addPower (.const 1)) .thisChainLink) } ]
+    with status := .full }
+
+/-- Written in the Stars draws after arcane damage was dealt this turn. -/
+def AST_027_B : CardDef :=
+  { WTR.draftCard AST_027_B_meta [] (some {
+      body := .seqL [
+        .prim (.createToken .controller ELE.ELE_110.id 1),
+        .ifThen (.dealtArcaneDamageThisTurn) (.prim (.draw .controller (.const 1))) .nop ] })
+    with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := []
+def overrides : List CardDef := [AST_004, AST_015_R, AST_027_B]
 
 /-- Logical cards first printed in Armory Deck - Aurora. -/
 def astCards : List CardDef :=
