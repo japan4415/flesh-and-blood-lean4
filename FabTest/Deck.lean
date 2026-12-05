@@ -57,6 +57,14 @@ open FabTest
   { hero := dorintheaAdult.id, pool := [ironsongDetermination.id, dawnblade.id, hatchet.id] })
 
 -- Dual 1H weapons are LEGAL in loadout
+private def twoHandedSword : CardDef :=
+  { id := ⟨"test-two-handed-sword"⟩
+    front := { name := "Test Two-Handed Sword", types := [.weapon], subtypes := [.sword, .twoHanded] } }
+
+#guard weaponZoneCardsFit [twoHandedSword, dawnblade] 2 false == false
+#guard weaponZoneCardsFit [twoHandedSword, dawnblade] 2 true == true
+#guard weaponZoneCardsFit [twoHandedSword, anothos] 2 true == false
+
 #guard decide (WeaponsValid sampleDB [dawnblade.id, hatchet.id])
 
 -- 2H weapon + 1H weapon is ILLEGAL in loadout

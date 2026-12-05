@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **38 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **37 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -29,12 +29,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `APS_019_B` | APS019 | Standing Ovation | `todo` |
 | `ARR_021_Y` | ARR021 | Smell Fear | `todo` |
 | `ARR_028_B` | ARR028 | Smell Fear | `todo` |
-
-## SPW
-
-| Lean カードID | 印刷番号 | カード名 | ステータス |
-|---|---|---|---|
-| `SPW_003` | SPW003 | Zane, Broadly Beloved | `todo` |
 
 ## PRM
 

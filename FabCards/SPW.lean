@@ -16,6 +16,16 @@ namespace FabCards.SPW
 
 open Fab FabCards.SPW.Meta
 
+/-- Zane equips 2H swords as 1H and cheers on wager wins. -/
+def SPW_003 : CardDef :=
+  { WTR.draftCard SPW_003_meta [
+      .static_ none .self_ .twoHandedSwordsAsOneHanded,
+      .triggered .onWagerWin false none none {
+        body := .prim (.crowdRespond (.player .controller) .cheer) },
+      .triggered (.onCrowdResponse .cheer) true none none {
+        body := .prim (.heroGroup (.draw true)) } ]
+    with status := .full }
+
 /-- Killjoy boos when stealing Gold and punishes higher-life heroes on the first boo. -/
 def SPW_001 : CardDef :=
   { WTR.draftCard SPW_001_meta [
@@ -43,7 +53,7 @@ def SPW_004 : CardDef :=
     with status := .full }
 
 /-- Cards whose effect IR is transcribed. -/
-def overrides : List CardDef := [SPW_001, SPW_002, SPW_004]
+def overrides : List CardDef := [SPW_001, SPW_002, SPW_003, SPW_004]
 
 /-- Logical cards first printed in Smash Palace - Chorus of Steel. -/
 def spwCards : List CardDef :=

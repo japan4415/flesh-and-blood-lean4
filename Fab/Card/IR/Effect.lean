@@ -3324,6 +3324,8 @@ inductive ContinuousMod where
   | mayAttackAdditionalHero
   /-- This hero cannot equip weapons. -/
   | forbidWeaponEquip
+  /-- Two-handed swords may be equipped as though they were one-handed. -/
+  | twoHandedSwordsAsOneHanded
   /-- Cards owned by the source's controller lose this keyword during the end phase. -/
   | loseOwnedKeywordAtEndPhase (keyword : KeywordInst)
   /-- Cards owned by the affected player lose this base property. -/

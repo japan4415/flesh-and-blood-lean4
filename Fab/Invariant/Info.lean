@@ -793,7 +793,12 @@ theorem HiddenEquiv.loadoutEquipDest {p : PlayerId} {s1 s2 : GameState} (h : Hid
       have hfaces : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
       simp only [GameState.forbidsWeaponEquip, h.visibleZones (.player p .hero) rfl,
         hobjects, hfaces, h.activeEffects]
-    simp only [GameState.canEquipInWeaponZone, GameState.allowsWeaponEquip, hwe, hcard, hcapacity, hforbid]
+    have htwo : s1.allowsTwoHandedSwordAsOneHanded p = s2.allowsTwoHandedSwordAsOneHanded p := by
+      have hobjects : s1.obj? = s2.obj? := funext (fun id => by simp only [GameState.obj?, h.objects])
+      have hfaces : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+      simp only [GameState.allowsTwoHandedSwordAsOneHanded, h.visibleZones (.player p .hero) rfl,
+        hobjects, hfaces, h.activeEffects]
+    simp only [GameState.canEquipInWeaponZone, GameState.allowsWeaponEquip, hwe, hcard, hcapacity, hforbid, htwo]
   unfold loadoutEquipDest? loadoutDeckHasRoom
   rw [hinv, (h.cardDef_face id).1, hhe, hch, har, hle, hp, h.config, h.ownDeckLen]
   simp only [hstart, hweapon]

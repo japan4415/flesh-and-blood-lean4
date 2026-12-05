@@ -2291,6 +2291,14 @@ def forbidsWeaponEquip (s : GameState) (player : PlayerId) : Bool :=
     if object.faceDown || (evalCharacteristics s.activeEffects object face id).abilitiesLost then none
     else some face.forbidsWeaponEquip).getD false
 
+/-- Whether this player's hero allows two-handed swords to be equipped as one-handed. -/
+def allowsTwoHandedSwordAsOneHanded (s : GameState) (player : PlayerId) : Bool :=
+  ((s.zone (.player player .hero)).head?.bind fun id => do
+    let object ← s.obj? id
+    let face ← s.objectFace? id
+    if object.faceDown || (evalCharacteristics s.activeEffects object face id).abilitiesLost then none
+    else some face.allowsTwoHandedSwordAsOneHanded).getD false
+
 /-- Test only the restriction specific to new weapons; off-hands still occupy the same zone. -/
 def allowsWeaponEquip (s : GameState) (destination : Zone) (card : Option CardDef) : Bool :=
   match destination with

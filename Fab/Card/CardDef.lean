@@ -373,15 +373,24 @@ def CardFace.weaponZoneCapacity (face : CardFace) : Nat :=
 def CardFace.forbidsWeaponEquip (face : CardFace) : Bool :=
   face.abilities.contains (.static_ none .self_ .forbidWeaponEquip)
 
+/-- Whether the face allows two-handed swords to be equipped as one-handed weapons. -/
+def CardFace.allowsTwoHandedSwordAsOneHanded (face : CardFace) : Bool :=
+  face.abilities.contains (.static_ none .self_ .twoHandedSwordsAsOneHanded)
+
 /-- Check the hand requirements of cards sharing the hero's weapon zones (CR 8.2.1, 8.2.2, 8.2.15). -/
-def weaponZoneCardsFit (cards : List CardDef) (capacity : Nat := 2) : Bool :=
-  cards.length ≤ capacity &&
+def weaponZoneCardsFit (cards : List CardDef) (capacity : Nat := 2)
+    (twoHandedSwordAsOneHanded : Bool := false) : Bool :=
+  let hands (c : CardDef) : Nat :=
+    if twoHandedSwordAsOneHanded && c.isTwoHanded && c.front.hasSubtype .sword then 1
+    else if c.isTwoHanded then 2 else 1
+  cards.foldl (fun total c => total + hands c) 0 ≤ capacity &&
     cards.all (fun c => c.isOneHanded || c.isTwoHanded || c.isOffHand || c.isQuiver || c.isPerchedOffHand) &&
     cards.countP CardDef.isQuiver ≤ 1 &&
     (cards.find? CardDef.isTwoHanded).all (fun weapon =>
-      2 ≤ capacity && (cards.length == 1 ||
+      (twoHandedSwordAsOneHanded && weapon.front.hasSubtype .sword) ||
+      (2 ≤ capacity && (cards.length == 1 ||
         (weapon.front.hasSubtype .bow && cards.countP CardDef.isQuiver == 1) ||
-        (cards.length == 2 && cards.any CardDef.isPerchedOffHand)))
+        (cards.length == 2 && cards.any CardDef.isPerchedOffHand))))
 
 /-- Equipment armor slot for this card (`head`, `chest`, `arms`, or `legs`), if any. -/
 def CardDef.equipSlot? (c : CardDef) : Option EquipSlot :=
