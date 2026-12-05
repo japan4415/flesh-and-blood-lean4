@@ -1,6 +1,8 @@
 module
 
 public import FabCards.ARD.Meta
+public import FabCards.EVO
+public import FabCards.WTR
 
 /-!
 # Armory Deck - Maxx (`AMX`)
@@ -14,8 +16,40 @@ namespace FabCards.ARD.AMX
 
 open Fab FabCards.ARD.Meta
 
+/-- Breaker Helm Protos trades a Hyper Driver for a card and extra defense. -/
+def AMX_003 : CardDef :=
+  let driver : CardFilter := { nameIn := ["Hyper Driver"] }
+  { WTR.draftCard AMX_003_meta [
+      .triggered .onDefend false none (some (.zoneCountGe .controller .hand driver 1)) {
+        body := .may (.seqL [
+          .prim (.discardChoice .controller driver (.const 1)),
+          .prim (.draw .controller (.const 1)),
+          .grant .self_ (.addDefense (.const 1)) .thisTurn ]) .nop } ]
+    with status := .full }
+
+/-- Fist Pump rewards banishing a Hyper Driver for Boost with wrench power. -/
+def AMX_005 : CardDef :=
+  { WTR.draftCard AMX_005_meta [
+      .triggered (.onBoostBanishMatching { nameIn := ["Hyper Driver"] }) false none none {
+        targets := [{ kind := .weapon .controller, filter := { subtypes := [.wrench] } }]
+        body := .grant (.obj (.slot 0)) (.addPower (.const 1)) .thisTurn } ]
+    with status := .full }
+
+/-- Drive Brake removes its own defense counter when a Hyper Driver is banished for Boost. -/
+def AMX_006 : CardDef :=
+  { WTR.draftCard AMX_006_meta [
+      .triggered (.onBoostBanishMatching { nameIn := ["Hyper Driver"] }) false none none {
+        body := .prim (.removeCounter .self_ .minusOneDefense (.const 1)) } ]
+    with status := .full }
+
+/-- Clamp Press is a cranked item that strengthens every controlled wrench. -/
+def AMX_026_B : CardDef :=
+  { EVO.crankItem AMX_026_B_meta 2 [
+      .static_ none (.allMatching .controller { subtypes := [.wrench] }) (.addPower (.const 2)) ]
+    with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := []
+def overrides : List CardDef := [AMX_003, AMX_005, AMX_006, AMX_026_B]
 
 /-- Logical cards first printed in Armory Deck - Maxx. -/
 def amxCards : List CardDef :=
