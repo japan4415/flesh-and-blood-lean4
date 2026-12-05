@@ -3364,6 +3364,8 @@ inductive ContinuousMod where
   | entersWithPlayPitchCounters (filter : CardFilter) (kind : CounterKind) (count : Nat)
   /-- The permanent enters with one counter if it was played from banishment. -/
   | entersWithBanishedPlayCounter (kind : CounterKind)
+  /-- Matching cards this controller puts into the arena enter with this many counters. -/
+  | entersWithCounterMatching (filter : CardFilter) (kind : CounterKind) (count : Nat)
   /-- Grant a keyword such as `goAgain` or `dominate`. -/
   | grantKeyword (kw : KeywordInst)
   /-- Give matching controlled equipment a keyword while its live defense meets a threshold. -/

@@ -118,8 +118,17 @@ def arenaEntryCounters (s : GameState) (id : ObjId) (controller : PlayerId) : Li
         | .playedCardEntryCounter kind => some (kind, 1)
         | _ => none
     else []
+  let global := if (s.locate id).any Zone.isArena then
+      ((installedArenaZones s).flatMap s.zone).flatMap fun source =>
+        (s.installedStaticModifiers source).filterMap fun (modController, _, _scope, mod) =>
+          match mod with
+          | .entersWithCounterMatching filter kind count =>
+            if modController == controller && (s.objectFace? id).any (cardFaceMatches filter)
+            then some (kind, count) else none
+          | _ => none
+    else []
   ((s.objectFace? id).map (fun face => faceEntryCounters s controller face pitched (info.any (·.fromBanished)))).getD [] ++
-    granted
+    granted ++ global
 
 /-- A moving object exposes its properties if it is public at either end (CR 3.0.7a). -/
 def publicDuringMove (src : Zone) (wasFaceDown faceDown : Bool) : Bool :=
