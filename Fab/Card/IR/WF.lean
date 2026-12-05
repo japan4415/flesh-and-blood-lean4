@@ -711,7 +711,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .reduceTokensFromActionEffects => true
   | .preventWithSoulAndDestroyAtEnd | .mandatorySoulPrevention | .replaceFrostbiteCreationByDestroyingSelf | .replaceFrostbiteCreationByBanishFromGraveyard | .destroyRunechantsToPreventDamage
   | .entersWithTurnBoostCounters _ | .entersWithPitchCounter _ _ | .entersWithPlayPitchCounters _ _ _
-  | .entersWithBanishedPlayCounter _ => true
+  | .entersWithBanishedPlayCounter _ | .entersWithCounterMatching _ _ _ => true
   | .addToNextArcaneCard amount _ _ => amount.wfBool numSlots env hasX
   | .addToFirstDamageOfNextCard _ amount => decide (0 < amount)
   | .nextArcaneCardDestroysFrozenArsenal | .denyArcaneDamageIncreases => true

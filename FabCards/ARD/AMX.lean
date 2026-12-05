@@ -48,6 +48,13 @@ def AMX_026_B : CardDef :=
       .static_ none (.allMatching .controller { subtypes := [.wrench] }) (.addPower (.const 2)) ]
     with status := .full }
 
+/-- Puffer Jacket adds a steam counter to non-token Hyper Drivers entering the arena. -/
+def AMX_004 : CardDef :=
+  let hyper : CardFilter := { nameIn := ["Hyper Driver"], excludeTypes := [.token] }
+  { WTR.draftCard AMX_004_meta [
+      .static_ none (.allMatchingCards hyper) (.entersWithCounterMatching hyper .steam 1) ]
+    with status := .full }
+
 /-- Twintek Charging Station strengthens the next boosted attack and can recycle a Hyper Driver. -/
 def AMX_018_R : CardDef :=
   let hyper : CardFilter := { nameIn := ["Hyper Driver"] }
@@ -62,7 +69,7 @@ def AMX_018_R : CardDef :=
     with status := .full }
 
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [AMX_003, AMX_005, AMX_006, AMX_018_R, AMX_026_B]
+def overrides : List CardDef := [AMX_003, AMX_004, AMX_005, AMX_006, AMX_018_R, AMX_026_B]
 
 /-- Logical cards first printed in Armory Deck - Maxx. -/
 def amxCards : List CardDef :=
