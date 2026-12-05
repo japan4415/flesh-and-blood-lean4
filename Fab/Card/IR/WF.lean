@@ -594,6 +594,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
     | _ => true) && body.wfBool 0 [] false
   | .onCombatClose body | .onAttackActionHitsThisChain body
   | .onBoostThisTurn body | .onWeaponAttackThisTurn body _ _ | .onAttackMarkedHeroThisTurn _ body
+  | .onPlayCardThisTurn _ body
   | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
   | .onContractCompletedThisTurn _ body => body.wfBool 0 [] false
   | .onNextTalentFusionThisTurn _ body => body.wfBool 1 [] false

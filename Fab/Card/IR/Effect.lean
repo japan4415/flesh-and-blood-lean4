@@ -2975,6 +2975,8 @@ inductive Effect where
   | installNextBoostBanishThisTurn (filter : CardFilter)
   /-- Run after the first or each matching weapon attack when it enters the chain this turn. -/
   | onWeaponAttackThisTurn (body : Effect) (filter : CardFilter := .any) (once : Bool := false)
+  /-- Until end of turn, whenever the controller plays a matching card, resolve this effect. -/
+  | onPlayCardThisTurn (filter : CardFilter) (body : Effect)
   /-- Observe the controller's next or every attack targeting a marked hero this turn. -/
   | onAttackMarkedHeroThisTurn (once : Bool) (body : Effect)
   /-- Delay the effect until an attack with the specified characteristics hits this turn. -/
