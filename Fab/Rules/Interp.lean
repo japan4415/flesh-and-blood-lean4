@@ -9662,6 +9662,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s, [], frames)
   | .heroGroup (.draw includeController) =>
     (s, [], (heroEffectOrder s ctrl includeController).map fun player => effectDrawFrame ctrl src player 1)
+  | .heroGroup (.refillHand includeController) =>
+    let players := heroEffectOrder s ctrl includeController
+    let effects := players.filterMap fun player =>
+      let intellect := ((s.heroZoneObjects player).head?.bind s.characteristics).bind (·.intellect)
+      let missing := clampNonNeg (intellect.getD 4) - (s.zone (.player player .hand)).length
+      if missing == 0 then none else some (Effect.prim (.draw (.seated player) (.const missing)))
+    (s, [], if effects.isEmpty then [] else [.run ctrl src false env effects])
   | .heroGroup .discardOnNextOpposingDraw =>
     let reward := Effect.prim (.discardChoice (.ownerOfSlot 0) .any (.const 1))
     let watched := if s.phase == .actionPhase then
@@ -9723,6 +9730,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let players := (heroEffectOrder s ctrl false).filter (fun player => s.lifeOf ctrl < s.lifeOf player)
     let discards := players.map (fun player => Effect.prim (.discardChoice (.seated player) .any (.const 1)))
     (s, [], if discards.isEmpty then [] else [.run ctrl src false env discards])
+  | .heroGroup (.loseLifeAtHigherLife amount) =>
+    let players := (heroEffectOrder s ctrl false).filter (fun player => s.lifeOf ctrl < s.lifeOf player)
+    let losses := players.map fun player => Effect.prim (.loseLife (.seated player) (.const amount))
+    (s, [], if losses.isEmpty then [] else [.run ctrl src false env losses])
   | .heroGroup (.chooseOpponentDrawAndPower power) =>
     let choices := (heroEffectOrder s ctrl false).map fun opponent =>
       Effect.seqL [.prim (.draw (.seated opponent) (.const 1)),
@@ -9903,8 +9914,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | some (moved, current) =>
         let transferred := updateSingleObject moved current (fun object => { object with controller := receiving })
         let gold : CardFilter := { CardFilter.gold with types := [.token] }
-        let history := if stealing && (transferablePermanents s giving gold).contains id then
-            insertUnique receiving transferred.stoleGoldThisTurn
+        let stole := stealing && (transferablePermanents s giving gold).contains id
+        let history := if stole then insertUnique receiving transferred.stoleGoldThisTurn
           else transferred.stoleGoldThisTurn
         let scheduled := match instruction with
           | .takeAuraTokenUntilEnd _ _ =>
@@ -9928,7 +9939,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         ({ transferred with
           stoleGoldThisTurn := history
           delayedTriggers := scheduled.delayedTriggers
-          nextTimestamp := scheduled.nextTimestamp }, .changedControl current giving receiving :: equipped, success)
+          nextTimestamp := scheduled.nextTimestamp },
+          .changedControl current giving receiving :: equipped ++ (if stole then [Event.stoleGold receiving] else []),
+          success)
   | .destroy oref =>
     match evalObjRef src oref with
     | none => (s, [], [])
@@ -10432,6 +10445,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       (s.obj? id).any (fun object => 0 < object.counterCount kind)
     let awarded : Option Effect := reward.map fun
       | .resources count => .prim (.gainResource .controller (.const count))
+      | .destroySourceThenDraw count =>
+        .destroyThen .self_ (.prim (.draw .controller (.const count)))
       | .defenseThisLink count => .ifThen .sourceDefending
           (.grant .self_ (.addDefense (.const count)) .thisChainLink) .nop
     let options := if amount ≤ 0 then [] else eligible.map fun id =>

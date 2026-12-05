@@ -51,6 +51,8 @@ inductive Event where
   | boosted (player : PlayerId)
   /-- A player paid a Beat Chest cost by discarding a card with enough power (CR 8.3.33). -/
   | beatChest (player : PlayerId)
+  /-- A player gained control of an opponent's Gold token. -/
+  | stoleGold (player : PlayerId)
   /-- Final result of a roll, after rerolls and ignores (CR 8.5.18, 8.5.33). -/
   | dieRolled (player : PlayerId) (result : Nat)
   /-- The crowd gave this hero the indicated response (CR 8.5.57). -/

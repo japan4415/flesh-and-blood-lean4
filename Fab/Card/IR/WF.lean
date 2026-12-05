@@ -517,7 +517,9 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .removeWeaponCounter o _ _ _ reward =>
     o.wfBool numSlots env && reward.all (fun (player, _) => player.wfBool numSlots)
   | .chooseSteamCounterRemoval p => p.wfBool numSlots
-  | .choosePermanentCounterRemoval p _ _ _ _ count _ _ => p.wfBool numSlots && count.wfBool numSlots env hasX
+  | .choosePermanentCounterRemoval p _ _ _ _ count _ reward =>
+    p.wfBool numSlots && count.wfBool numSlots env hasX &&
+      (match reward with | some (.destroySourceThenDraw n) => decide (0 < n) | _ => true)
   | .shuffleHandThenDrawFewer p _ => p.wfBool numSlots
   | .preventNextDamage p n _ _ _ _ => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .shieldDamageFromChosenSource p amount _ selected _ declared =>
