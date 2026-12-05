@@ -5,9 +5,11 @@ const formats = new Map([
   ["/silver-age", { format: 0, minDeck: 40, maxPool: 55, exactDeck: true }],
   ["/classic-constructed", { format: 1, minDeck: 60, maxPool: 80 }],
 ]);
-const constructed = formats.get(location.pathname);
-const roomPath = constructed ? location.pathname : "/draft";
+const pathname = location.pathname.replace(/\/+$/, "") || "/";
+const constructed = formats.get(pathname);
+const roomPath = constructed ? pathname : "/draft";
 const channelLabel = constructed ? roomPath.slice(1) : "draft-test";
+const wsSignaling = document.querySelector('meta[name="fab-signaling"]')?.content === "ws";
 
 const enter = document.querySelector("#enter");
 const reconnect = document.querySelector("#reconnect");
@@ -23,14 +25,248 @@ const savedSeat = `${roomPath.slice(1)}-seat:${invitedRoom}`;
 const batchSize = 10;
 const connectTimeout = 20_000;
 const links = new Map();
+const pendingAcks = new Map();
 let session;
 let pollTimer;
 let reconnectTimer;
+let socket;
+let socketResumeTimer;
+let socketHeartbeatTimer;
+let socketResumeAttempt = 0;
+let nextReqId = 1;
 let reconnecting = false;
 let run = 0;
 let iceServers = [];
 
+function clearPendingAcks(reason = "接続が切断されました") {
+  for (const pending of pendingAcks.values()) {
+    clearTimeout(pending.timer);
+    pending.reject(new Error(reason));
+  }
+  pendingAcks.clear();
+}
+
+function closeSocket(code = 1000, reason = "") {
+  clearTimeout(socketResumeTimer);
+  clearInterval(socketHeartbeatTimer);
+  socketResumeTimer = undefined;
+  socketHeartbeatTimer = undefined;
+  const previous = socket;
+  socket = undefined;
+  clearPendingAcks();
+  if (previous && (previous.readyState === WebSocket.OPEN || previous.readyState === WebSocket.CONNECTING)) {
+    try { previous.close(code, reason); } catch {}
+  }
+}
+
+function buildWsUrl(params) {
+  const url = new URL(`${roomPath}/ws`, location.origin);
+  url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
+  }
+  return url;
+}
+
+function handleSocketMessage(msg) {
+  if (msg.kind === "ack" && pendingAcks.has(msg.reqId)) {
+    const pending = pendingAcks.get(msg.reqId);
+    pendingAcks.delete(msg.reqId);
+    clearTimeout(pending.timer);
+    pending.resolve(msg);
+    return;
+  }
+  if (msg.kind === "error") {
+    if (msg.reqId && pendingAcks.has(msg.reqId)) {
+      const pending = pendingAcks.get(msg.reqId);
+      pendingAcks.delete(msg.reqId);
+      clearTimeout(pending.timer);
+      pending.reject(Object.assign(new Error(msg.error || "エラーが発生しました"), { status: msg.status }));
+      return;
+    }
+    status.textContent = msg.error || "通信エラーが発生しました";
+    if (msg.status === 403 || msg.status === 404) stop(false);
+    return;
+  }
+  if (msg.kind === "closed") {
+    status.textContent = msg.error || "ルームが終了しました";
+    stop(false);
+    return;
+  }
+  if ((msg.kind === "joined" || msg.kind === "description" || msg.kind === "left") && session && !reconnecting) {
+    void handleEvent(msg, session);
+  }
+}
+
+function scheduleSocketResume(current) {
+  clearTimeout(socketResumeTimer);
+  const delay = Math.min(1000 * 2 ** socketResumeAttempt, 5000);
+  socketResumeAttempt++;
+  socketResumeTimer = setTimeout(async () => {
+    if (session !== current || reconnecting) return;
+    try {
+      const { ws, events, attach } = await openSignalSocket({
+        action: "resume",
+        roomId: current.roomId,
+        key: current.key,
+      });
+      if (session !== current || reconnecting) {
+        ws.close(1000, "superseded");
+        return;
+      }
+      socketResumeAttempt = 0;
+      attach();
+      for (const ev of events) void handleEvent(ev, current);
+    } catch (error) {
+      if (session !== current || reconnecting) return;
+      if (error.status === 403 || error.status === 404) {
+        status.textContent = error.status === 404 ? "ルームが終了しました" : error.message;
+        stop(false);
+      } else {
+        scheduleSocketResume(current);
+      }
+    }
+  }, delay);
+}
+
+function openSignalSocket(params) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(buildWsUrl(params));
+    let settled = false;
+    let attached = false;
+    const buffered = [];
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      try { ws.close(1000, "timeout"); } catch {}
+      reject(new Error("シグナリングサーバーへの接続がタイムアウトしました"));
+    }, 15_000);
+
+    function fail(error) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { ws.close(1000, "error"); } catch {}
+      reject(error);
+    }
+
+    function attach() {
+      if (attached) return;
+      attached = true;
+      socket = ws;
+      clearInterval(socketHeartbeatTimer);
+      socketHeartbeatTimer = setInterval(() => {
+        if (socket === ws && ws.readyState === WebSocket.OPEN) {
+          try { ws.send("ping"); } catch {}
+        }
+      }, 25_000);
+      while (buffered.length) handleSocketMessage(buffered.shift());
+    }
+
+    ws.addEventListener("message", (event) => {
+      if (event.data === "pong") return;
+      let msg;
+      try { msg = JSON.parse(event.data); } catch { return; }
+      if (!settled) {
+        if (msg.kind === "session" || msg.kind === "resumed") {
+          settled = true;
+          clearTimeout(timer);
+          resolve({
+            ws,
+            room: msg.kind === "session" ? msg : undefined,
+            events: Array.isArray(msg.events) ? msg.events : [],
+            attach,
+          });
+          return;
+        }
+        if (msg.kind === "error") {
+          fail(Object.assign(new Error(msg.error || "接続に失敗しました"), { status: msg.status }));
+          return;
+        }
+      }
+      if (!attached) {
+        buffered.push(msg);
+      } else {
+        handleSocketMessage(msg);
+      }
+    });
+
+    ws.addEventListener("error", () => {
+      fail(new Error("シグナリングサーバーへ接続できませんでした"));
+    });
+
+    ws.addEventListener("close", (event) => {
+      if (!settled) {
+        fail(new Error("シグナリング接続が閉じられました"));
+        return;
+      }
+      if (ws !== socket) return;
+      socket = undefined;
+      clearInterval(socketHeartbeatTimer);
+      socketHeartbeatTimer = undefined;
+      clearPendingAcks();
+      if (!session || reconnecting) return;
+      if (event.code === 4000 || event.code === 4003 || event.code === 4004) {
+        status.textContent = event.reason || "ルームが終了しました";
+        stop(false);
+        return;
+      }
+      scheduleSocketResume(session);
+    });
+  });
+}
+
+function wsSend(payload) {
+  if (!socket || socket.readyState !== WebSocket.OPEN) {
+    throw new Error("シグナリング接続が切れています。再接続を待っています…");
+  }
+  socket.send(JSON.stringify(payload));
+}
+
+function wsRequest(payload) {
+  return new Promise((resolve, reject) => {
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      reject(new Error("シグナリング接続が切れています"));
+      return;
+    }
+    const reqId = nextReqId++;
+    const timer = setTimeout(() => {
+      pendingAcks.delete(reqId);
+      reject(new Error("サーバー応答がタイムアウトしました"));
+    }, 10_000);
+    pendingAcks.set(reqId, { resolve, reject, timer });
+    try {
+      socket.send(JSON.stringify({ ...payload, reqId }));
+    } catch (error) {
+      clearTimeout(timer);
+      pendingAcks.delete(reqId);
+      reject(error);
+    }
+  });
+}
+
 async function signal(message, keepalive = false) {
+  if (wsSignaling) {
+    if (message.action === "lock") {
+      return wsRequest({ action: "lock", peers: message.peers });
+    }
+    if (message.action === "description") {
+      wsSend({
+        action: "description",
+        target: message.target,
+        generation: message.generation,
+        description: { type: message.description.type, sdp: message.description.sdp },
+      });
+      return {};
+    }
+    if (message.action === "leave") {
+      if (socket?.readyState === WebSocket.OPEN) {
+        try { socket.send(JSON.stringify({ action: "leave" })); } catch {}
+      }
+      return {};
+    }
+    throw new Error(`Unsupported WS signaling action: ${message.action}`);
+  }
   const response = await fetch(`${roomPath}/signal`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -176,7 +412,8 @@ async function publishDescription(link, current) {
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         pc.removeEventListener("icegatheringstatechange", onChange);
-        reject(new Error("ICE候補の収集がタイムアウトしました"));
+        if (pc.localDescription?.sdp?.includes("a=candidate:")) resolve();
+        else reject(new Error("ICE候補の収集がタイムアウトしました"));
       }, 10_000);
       function onChange() {
         if (pc.iceGatheringState !== "complete") return;
@@ -256,6 +493,31 @@ async function reconnectGuest() {
   status.textContent = "元の席に再接続中…";
   render();
   try {
+    if (wsSignaling) {
+      closeSocket(1000, "reconnect");
+      const opened = await openSignalSocket({
+        action: "reconnect",
+        roomId: current.roomId,
+        key: current.key,
+      });
+      if (session !== current) {
+        opened.ws.close(1000, "superseded");
+        return;
+      }
+      if (Array.isArray(opened.room?.iceServers)) iceServers = opened.room.iceServers;
+      session = {
+        roomId: opened.room.roomId,
+        key: opened.room.key,
+        seat: opened.room.seat,
+        generation: opened.room.generation,
+      };
+      reconnecting = false;
+      socketResumeAttempt = 0;
+      scheduleReconnect(connectTimeout);
+      render();
+      opened.attach();
+      return;
+    }
     const room = await signal({ ...current, action: "reconnect" });
     if (session !== current) return;
     session = room;
@@ -278,6 +540,7 @@ async function reconnectGuest() {
 function stop(notify) {
   if (!session) return;
   if (notify) void signal({ ...session, action: "leave" }, true).catch(() => {});
+  if (wsSignaling) closeSocket(1000, "leave");
   session = undefined;
   reconnecting = false;
   clearTimeout(pollTimer);
@@ -296,24 +559,49 @@ enter.addEventListener("click", async () => {
   enter.disabled = true;
   status.textContent = "ルームに接続中…";
   try {
-    if (constructed) {
-      const response = await fetch(`${roomPath}/ice`);
-      if (!response.ok) throw new Error("WebRTC設定の読み込みに失敗しました。");
-      iceServers = await response.json();
-    }
     let room;
-    const key = invitedRoom && sessionStorage.getItem(savedSeat);
-    if (key) {
-      try {
-        room = await signal({ action: "reconnect", roomId: invitedRoom, key });
-      } catch (error) {
-        if (error.status !== 403) throw error;
-        sessionStorage.removeItem(savedSeat);
+    let openedWs;
+    if (wsSignaling) {
+      closeSocket(1000, "reenter");
+      const key = invitedRoom && sessionStorage.getItem(savedSeat);
+      if (key) {
+        try {
+          openedWs = await openSignalSocket({ action: "reconnect", roomId: invitedRoom, key });
+        } catch (error) {
+          if (error.status !== 403) throw error;
+          sessionStorage.removeItem(savedSeat);
+        }
       }
+      openedWs ??= await openSignalSocket(
+        invitedRoom ? { action: "join", roomId: invitedRoom } : { action: "create" },
+      );
+      if (Array.isArray(openedWs.room?.iceServers)) iceServers = openedWs.room.iceServers;
+      room = {
+        roomId: openedWs.room.roomId,
+        key: openedWs.room.key,
+        seat: openedWs.room.seat,
+        generation: openedWs.room.generation,
+      };
+    } else {
+      if (constructed) {
+        const response = await fetch(`${roomPath}/ice`);
+        if (!response.ok) throw new Error("WebRTC設定の読み込みに失敗しました。");
+        iceServers = await response.json();
+      }
+      const key = invitedRoom && sessionStorage.getItem(savedSeat);
+      if (key) {
+        try {
+          room = await signal({ action: "reconnect", roomId: invitedRoom, key });
+        } catch (error) {
+          if (error.status !== 403) throw error;
+          sessionStorage.removeItem(savedSeat);
+        }
+      }
+      room ??= await signal(invitedRoom ? { action: "join", roomId: invitedRoom } : { action: "create" });
     }
-    room ??= await signal(invitedRoom ? { action: "join", roomId: invitedRoom } : { action: "create" });
     if (invitedRoom) sessionStorage.setItem(savedSeat, room.key);
     session = room;
+    socketResumeAttempt = 0;
     enter.hidden = true;
     leave.hidden = false;
     status.textContent = room.seat === 1 ? "ホストとして参加中" : `席 ${room.seat} として参加中`;
@@ -324,8 +612,10 @@ enter.addEventListener("click", async () => {
       invite.hidden = false;
     } else scheduleReconnect(connectTimeout);
     render();
-    void poll(session);
+    if (wsSignaling) openedWs.attach();
+    else void poll(session);
   } catch (error) {
+    if (wsSignaling) closeSocket(1000, "enter-failed");
     enter.disabled = false;
     status.textContent = error.message;
   }
