@@ -5350,6 +5350,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | .countersEmptied source kind => emptiedCounterTriggers s (.countersEmptied source kind)
     | .tokenCreated creator _ card => mentorArsenalTriggers s creator false (· == .onCreateToken card)
     | .attackWonFirstWager player _ => installedCardTriggers s player (· == .onControlledAttackFirstWagerWin)
+    | .wagerWon winner _ => installedCardTriggers s winner (· == .onWagerWin)
     | .wagered player attack =>
       let controller := ((s.combat.bind CombatChain.activeLink?).bind fun link =>
         (link.attackSource.or link.attack).bind s.characteristics).map (·.controller) |>.getD player

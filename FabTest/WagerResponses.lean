@@ -109,4 +109,25 @@ private def grantsIntellect : Option Bool := do
 
 #guard grantsIntellect == some true
 
+private def wagerWinPermanent : CardDef :=
+  { id := ⟨"fixture-wager-win-permanent"⟩
+    front := {
+      name := "Fixture wager-win permanent", types := [.token], subtypes := [.item]
+      abilities := [.triggered .onWagerWin false none none { body := .prim (.destroy .self_) }] } }
+
+private def triggersOnWagerWin : Option Bool := do
+  let (s, gear) ← placeCard (initial [wagerWinPermanent]) payer .permanent wagerWinPermanent
+  let (s, weapon) ← placeCard s payer .weapon sword
+  let (s, funding) ← placeCard s payer .head galea
+  let responding ← reaction s weapon
+  let link ← responding.combat.bind CombatChain.activeLink?
+  let target ← link.attack
+  let wagered ← runActions responding (act (.activateAbility funding 0 (some target)) :: passBoth)
+  let hit ← runActions wagered passBoth
+  let prize ← resolveSingleTrigger hit
+  let fired ← resolveSingleTrigger prize
+  return fired.locate gear == none && fired.controlledGoldCount payer == 1
+
+#guard triggersOnWagerWin == some true
+
 end FabTest.WagerResponses

@@ -215,6 +215,8 @@ inductive Trigger where
   | onCardInOwnBanishment
   /-- A controlled attack has won its first wager. -/
   | onControlledAttackFirstWagerWin
+  /-- The controller's hero won a wager (CR 8.5.46a). -/
+  | onWagerWin
   /-- A controlled attack declares a wager. -/
   | onControlledAttackWagers
   /-- When this attack deals at least 4 damage to a hero (CR 8.4.2). -/
