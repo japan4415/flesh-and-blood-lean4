@@ -1,6 +1,8 @@
 module
 
 public import FabCards.ARD.Meta
+public import FabCards.MPW
+public import FabCards.WTR
 
 /-!
 # Armory Deck Origins - Hala (`AHA`)
@@ -14,8 +16,36 @@ namespace FabCards.ARD.AHA
 
 open Fab FabCards.ARD.Meta
 
+/-- The controller controls a Flurry token. -/
+def controlsFlurry : Condition := .controlledPermanentCountGe { nameIn := ["Flurry"] } 1
+
+/-- Silverstride Dodgers gains defense while a Flurry token is controlled. -/
+def AHA_006 : CardDef :=
+  { WTR.draftCard AHA_006_meta [.static_ (some controlsFlurry) .self_ (.addDefense (.const 1))]
+    with status := .full }
+
+/-- Brimming Blade sharpens a controlled sword twice. -/
+def AHA_011_R : CardDef :=
+  { WTR.draftCard AHA_011_R_meta [] (some {
+      targets := [{ kind := .weapon .controller, filter := { subtypes := [.sword] } }]
+      body := .seqL [.prim (.sharpen (.slot 0)), .prim (.sharpen (.slot 0))] })
+    with status := .full }
+
+/-- Flurry Foot Dance gains defense while defending with a Flurry token controlled. -/
+def AHA_016_Y : CardDef :=
+  { WTR.draftCard AHA_016_Y_meta [
+      .static_ (some (.and_ .sourceDefending controlsFlurry)) .self_ (.addDefense (.const 2)) ]
+    with status := .full }
+
+/-- Indefensibly Honed sharpens a sword and rewards a third counter with a defended trigger. -/
+def AHA_023_B : CardDef :=
+  let reward := Effect.grant (.nextAttackFromPermanent (.slot 0))
+    (.grantTrigger (.onDefendedThreshold 1) none
+      (.prim (.dealDamage .generic .defendingHero (.const 1)))) .thisTurn
+  { MPW.sharpenSword AHA_023_B_meta 3 reward with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := []
+def overrides : List CardDef := [AHA_006, AHA_011_R, AHA_016_Y, AHA_023_B]
 
 /-- Logical cards first printed in Armory Deck Origins - Hala. -/
 def ahaCards : List CardDef :=
