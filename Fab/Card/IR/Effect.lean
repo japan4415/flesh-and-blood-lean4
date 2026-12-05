@@ -1002,6 +1002,8 @@ deriving DecidableEq, Repr
 inductive CreatedCardDestination where
   /-- Create a new card in the player's hand. -/
   | hand
+  /-- Create a new card on top of the player's deck. -/
+  | deckTop
   /-- Create a face-up card in the player's banished zone, with any granted play permission and power. -/
   | banished (permission : CreatedCardPlayPermission := .none) (power : Int := 0)
 deriving DecidableEq, Repr
