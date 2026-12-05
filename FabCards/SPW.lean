@@ -16,6 +16,16 @@ namespace FabCards.SPW
 
 open Fab FabCards.SPW.Meta
 
+/-- Killjoy boos when stealing Gold and punishes higher-life heroes on the first boo. -/
+def SPW_001 : CardDef :=
+  { WTR.draftCard SPW_001_meta [
+      .static_ none (.allMatchingCards .any) .attackAnyOpposingHero,
+      .triggered .onStealGold false none none {
+        body := .prim (.crowdRespond (.player .controller) .boo) },
+      .triggered (.onCrowdResponse .boo) true none none {
+        body := .prim (.heroGroup (.loseLifeAtHigherLife 1)) } ]
+    with status := .full }
+
 /-- Cutpurse Rapier steals a Gold token when it hits a hero. -/
 def SPW_002 : CardDef :=
   { WTR.draftCard SPW_002_meta [
@@ -33,7 +43,7 @@ def SPW_004 : CardDef :=
     with status := .full }
 
 /-- Cards whose effect IR is transcribed. -/
-def overrides : List CardDef := [SPW_002, SPW_004]
+def overrides : List CardDef := [SPW_001, SPW_002, SPW_004]
 
 /-- Logical cards first printed in Smash Palace - Chorus of Steel. -/
 def spwCards : List CardDef :=
