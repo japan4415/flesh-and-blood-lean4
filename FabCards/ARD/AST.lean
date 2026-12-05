@@ -24,6 +24,22 @@ def AST_004 : CardDef :=
         body := .prim (.gainResource .controller (.const 1)) } ]
     with status := .full }
 
+/-- Zap Clappers reveals an instant card to deal arcane damage to the attacker. -/
+def AST_005 : CardDef :=
+  { WTR.draftCard AST_005_meta [
+      .triggered .onDefend false none none {
+        body := .prim (.revealHandSubset .controller 1 false
+          (.optionalArcaneFromMatchingCard { types := [.instant] } .attackingHero)) } ]
+    with status := .full }
+
+/-- Starlight Striders reveal an instant card to create an Embodiment of Lightning. -/
+def AST_006 : CardDef :=
+  { WTR.draftCard AST_006_meta [
+      .triggered .onDefend false none none {
+        body := .prim (.revealHandSubset .controller 1 false
+          (.optionalTokenFromMatchingCard { types := [.instant] } ELE.ELE_110.id)) } ]
+    with status := .full }
+
 /-- Spark Spray can pay one resource for extra power once defended. -/
 def AST_015_R : CardDef :=
   { WTR.draftCard AST_015_R_meta [
@@ -41,7 +57,7 @@ def AST_027_B : CardDef :=
     with status := .full }
 
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [AST_004, AST_015_R, AST_027_B]
+def overrides : List CardDef := [AST_004, AST_005, AST_006, AST_015_R, AST_027_B]
 
 /-- Logical cards first printed in Armory Deck - Aurora. -/
 def astCards : List CardDef :=
