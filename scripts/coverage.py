@@ -11,13 +11,23 @@ import re
 from collections import Counter
 
 
-def scan_statuses(lean_path: pathlib.Path, card_ids: list[str]) -> tuple[dict[str, str], int]:
+def lean_sources(lean_path: pathlib.Path) -> list[pathlib.Path]:
+    """Set module plus the per-product modules in its `<Set>/` directory."""
+    paths = [lean_path]
+    directory = lean_path.with_suffix("")
+    if directory.is_dir():
+        paths.extend(sorted(path for path in directory.glob("*.lean") if path.name != "Meta.lean"))
+    return paths
+
+
+def scan_statuses(lean_paths: list[pathlib.Path], card_ids: list[str]) -> tuple[dict[str, str], int]:
     """Read explicit card overrides and their implementation status."""
     statuses = {cid: "todo" for cid in card_ids}
-    if not lean_path.exists():
+    existing = [path for path in lean_paths if path.exists()]
+    if not existing:
         return statuses, 0
 
-    text = lean_path.read_text(encoding="utf-8")
+    text = "\n".join(path.read_text(encoding="utf-8") for path in existing)
     custom_uses = len(re.findall(r"\.custom\b", text))
 
     # Explicit card definitions in a set module override generated metadata.
@@ -80,7 +90,7 @@ def report(
             if "reprint_of" not in card and identity not in seen:
                 cards.append(card)
                 seen.add(identity)
-        statuses, custom = scan_statuses(lean, [card["card_id"] for card in cards])
+        statuses, custom = scan_statuses(lean_sources(lean), [card["card_id"] for card in cards])
         counts = Counter(statuses.values())
         total = len(cards)
         reprints = len(payload["cards"]) - total

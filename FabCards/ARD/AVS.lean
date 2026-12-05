@@ -14,8 +14,11 @@ namespace FabCards.ARD.AVS
 
 open Fab FabCards.ARD.Meta
 
+/-- Helm of the Arknight has no ability text beyond its printed Temper keyword. -/
+def AVS_003 : CardDef := { AVS_003_meta with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := []
+def overrides : List CardDef := [AVS_003]
 
 /-- Logical cards first printed in Armory Deck Legends - Viserai. -/
 def avsCards : List CardDef :=
