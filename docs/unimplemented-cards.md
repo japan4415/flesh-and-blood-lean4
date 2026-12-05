@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **89 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **85 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -66,11 +66,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `APS_008_R` | APS008 | Boulder Drop | `todo` |
 | `APS_019_B` | APS019 | Standing Ovation | `todo` |
 | `APS_024_B` | APS024 | Superstar | `todo` |
-| `ARR_008_R` | ARR008 | Bare Destruction | `todo` |
-| `ARR_009_R` | ARR009 | Bare Swing | `todo` |
-| `ARR_017_Y` | ARR017 | Bare Swing | `todo` |
 | `ARR_021_Y` | ARR021 | Smell Fear | `todo` |
-| `ARR_022_B` | ARR022 | Alpha Instinct | `todo` |
 | `ARR_028_B` | ARR028 | Smell Fear | `todo` |
 | `ASR_008_R` | ASR008 | Enact Vengeance | `todo` |
 | `ASR_012_R` | ASR012 | Seek Vengeance | `todo` |
