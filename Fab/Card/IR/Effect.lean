@@ -1961,6 +1961,8 @@ inductive HeroGroupEffect where
   | draw (includeController : Bool)
   /-- Each eligible hero draws up to their hero's Intellect (CR 4.4.3f). -/
   | refillHand (includeController : Bool)
+  /-- Each hero chooses another hero; the chosen hero creates every listed token. -/
+  | eachChoosesAnotherHeroForTokens (tokens : List CardId)
   /-- Each eligible hero gains one life. -/
   | gainLife (includeController : Bool)
   /-- Each hero chooses their permitted action category for their next turn. -/

@@ -1,6 +1,7 @@
 module
 
 public import FabCards.ARC
+public import FabCards.HVY
 public import FabCards.PRM.Meta
 public import FabCards.WTR
 
@@ -47,6 +48,12 @@ def LGS_361_B : CardDef :=
           (.transfer .defendingHero .controller { types := [.token] } false none))) .nop } ]
     with status := .full }
 
+/-- Spirit of Christmas has each hero gift a set of tokens to another hero. -/
+def LGS_355_B : CardDef :=
+  { WTR.draftCard LGS_355_B_meta [] (some {
+      body := .prim (.heroGroup (.eachChoosesAnotherHeroForTokens HVY.perforatedTokenCardIds)) })
+    with status := .full }
+
 /-- Batter to a Pulp makes large damage unpreventable and crushes an equipment. -/
 def LGS_387_R : CardDef :=
   { WTR.draftCard LGS_387_R_meta [
@@ -58,7 +65,7 @@ def LGS_387_R : CardDef :=
 
 /-- Cards in this product whose effect IR is transcribed. -/
 def overrides : List CardDef :=
-  [LGS_099_Y, LGS_176_R, LGS_177_Y, LGS_178_B, LGS_361_B, LGS_387_R]
+  [LGS_099_Y, LGS_176_R, LGS_177_Y, LGS_178_B, LGS_355_B, LGS_361_B, LGS_387_R]
 
 /-- Logical cards first printed in LGS local game store promos. -/
 def lgsCards : List CardDef :=

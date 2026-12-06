@@ -9706,6 +9706,15 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let missing := clampNonNeg (intellect.getD 4) - (s.zone (.player player .hand)).length
       if missing == 0 then none else some (Effect.prim (.draw (.seated player) (.const missing)))
     (s, [], if effects.isEmpty then [] else [.run ctrl src false env effects])
+  | .heroGroup (.eachChoosesAnotherHeroForTokens tokens) =>
+    let players := heroEffectOrder s ctrl true
+    let createFor (chosen : PlayerId) : Effect :=
+      .seqL (tokens.map fun token => .prim (.createTokensForHeroes token (.eachCreates [chosen])))
+    let pending := players.filterMap fun player =>
+      let others := players.filter (· != player)
+      if others.isEmpty then none
+      else some (Frame.chooseModal ctrl src false env (others.map createFor) (some player))
+    (s, [], pending)
   | .heroGroup .discardOnNextOpposingDraw =>
     let reward := Effect.prim (.discardChoice (.ownerOfSlot 0) .any (.const 1))
     let watched := if s.phase == .actionPhase then
