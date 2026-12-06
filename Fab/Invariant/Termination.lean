@@ -44,6 +44,7 @@ def effectSize : Effect → Nat
   | .onContractCompletedThisTurn _ body | .onCombatClose body | .onGoAgainThisTurn body _ | .onAttackActionHitsThisChain body | .onHeroDamageThisTurn _ body
   | .onPlayerEndPhase _ body | .onNextTalentFusionThisTurn _ body =>
     1 + effectSize body
+  | .banishChosenHandUntilEndPhase _ => 1
   | .chooseArenaOpponent onEndPhase onTargeted _ => 1 + max (effectSize onEndPhase) (effectSize onTargeted)
   | .discardTopOfHand _ _ m n | .discardChosen _ _ _ m n _ | .banishChosen _ _ _ _ m n _ _ => 1 + max (effectSize m) (effectSize n)
   | .destroyPermanentChoice _ _ _ t f _ | .finishDestroyPermanentChoice _ _ _ t f _ =>
@@ -142,7 +143,7 @@ theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : Ob
   | chooseArenaOpponent _ _ _
   | bindRevealTopCount _ _ _ _ _
   | bindBanishTopCount _ _ _ _ _ _ | bindNumber _ _ _ | bindRevealTopPitch _ _ _ _ | discardTopOfHand _ _ _ _ | discardChosen _ _ _ _ _ _
-  | banishChosen _ _ _ _ _ _ _ _ | decompose _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _
+  | banishChosen _ _ _ _ _ _ _ _ | banishChosenHandUntilEndPhase _ | decompose _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _
   | finishDestroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | destroyThen _ _ | destroyDeckTop _ _ _ _ | pitchTopOfHand _ _ _
   | payDestroyedPermanents _ _ _ _ _ | mayTapPermanent _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
     simp [Effect.isPureAuto] at hpure

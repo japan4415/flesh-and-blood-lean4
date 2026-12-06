@@ -10061,6 +10061,11 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
       | _ => none
   let actionDefenders := if defenders.any (fun id => matchesPublicCombatCard entered .attackAction id)
     then insertUnique defender entered.attackCardDefendersThisTurn else entered.attackCardDefendersThisTurn
+  let returnFrames : List Frame := (search.bind (·.banishReturnOwner)).toList.flatMap fun owner =>
+    movedToBanished.filterMap fun (o, id) =>
+      if o == owner then some (Frame.run p ⟨0⟩ false []
+        [.onPlayerEndPhase (.seated owner) (.prim (.moveCard (.declared id) .hand .top false))])
+      else none
   let aimFrames : List Frame := if search.any (·.loadedArrowAim) then
       (events.filterMap fun
         | .moved _ id _ (.player owner .arsenal) => if owner == p then some id else none
@@ -10075,7 +10080,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ inspectedOrder ++ bottomSelection ++ draw ++ arsenalReward ++ token ++ soulReward ++
       afterBanish ++ randomArsenal ++ decomposition ++ pairDamage ++ recoveryReward ++ crankEntry ++
       view ++ searchNames ++ discard ++ distribution ++ unpaid ++ banishedDefense ++ arrowBonus ++ revealHand ++ daggerFlicks ++ borrowAura ++ sourceShield ++ pitch ++
-      graveyardPitch ++ graveyardPower ++ delayedArsenal ++ nextHeldChoice ++ aimFrames ++ rest
+      graveyardPitch ++ graveyardPower ++ delayedArsenal ++ nextHeldChoice ++ returnFrames ++ aimFrames ++ rest
     activeEffects := defenseEffects ++ permissions ++ bonuses ++ banishedAttackEffects ++ inspectedDefense
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length + inspectedDefense.length }
   let recorded := if stageStartingGraveyard then [] else

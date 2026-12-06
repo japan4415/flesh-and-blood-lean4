@@ -485,6 +485,8 @@ structure DeckSearchChoice where
   moveFaceDown : Bool := false
   /-- Put an aim counter on each arrow that entered the arsenal through this selection. -/
   loadedArrowAim : Bool := false
+  /-- Owner whose banished selection returns to hand at their next end phase. -/
+  banishReturnOwner : Option PlayerId := none
   /-- Permission granted to the selected card if it is moved to banished. -/
   playableDuration : Option Duration := none
   /-- Only selected cards matching this filter receive the play permission. -/

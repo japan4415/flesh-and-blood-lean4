@@ -48,6 +48,14 @@ def AAZ_006 : CardDef :=
         body := .prim (.arsenalEffect (.loadHandFaceUp { subtypes := [.arrow] } .aim)) } ]
     with status := .full }
 
+/-- Stone Rain gains dominate and a banish-return hit clause while it has an aim counter. -/
+def AAZ_016_R : CardDef :=
+  { WTR.draftCard AAZ_016_R_meta [
+      .static_ (some (.sourceCounterAtLeast .aim 1)) .self_ (.grantKeyword .dominate),
+      .triggered .onHitHero false none (some (.sourceCounterAtLeast .aim 1)) {
+        body := .banishChosenHandUntilEndPhase .defendingHero } ]
+    with status := .full }
+
 /-- Flight Path grants Go Again to an aim-bearing arrow attack. -/
 def AAZ_007 : CardDef :=
   { WTR.draftCard AAZ_007_meta [
@@ -58,7 +66,7 @@ def AAZ_007 : CardDef :=
     with status := .full }
 
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [AAZ_004, AAZ_005, AAZ_006, AAZ_007, AAZ_024_Y]
+def overrides : List CardDef := [AAZ_004, AAZ_005, AAZ_006, AAZ_007, AAZ_016_R, AAZ_024_Y]
 
 /-- Logical cards first printed in Armory Deck - Azalea. -/
 def aazCards : List CardDef :=

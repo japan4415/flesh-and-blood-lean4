@@ -361,6 +361,10 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | onPlayCardThisTurn _ _ | onPlayerEndPhase _ _
     | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onNextArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact ⟨rfl, rfl, id⟩
+    | banishChosenHandUntilEndPhase _ =>
+      unfold interpRunStep
+      try dsimp only
+      split <;> exact ⟨rfl, rfl, id⟩
     | pitchGraveyardCard filter selected =>
       unfold interpRunStep
       dsimp only
