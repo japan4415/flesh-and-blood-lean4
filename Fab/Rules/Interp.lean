@@ -691,6 +691,10 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     match s.obj? src with
     | some o => o.counterCount k < n
     | none => false
+  | .sourceCounterAtLeast k n =>
+    match s.obj? src with
+    | some o => decide (n ≤ o.counterCount k)
+    | none => false
   | .sourceInArsenal => (s.zone (.player ctrl .arsenal)).contains src
   | .sourceInFaceUpArsenal =>
     s.locate src == some (.player ctrl .arsenal) && (s.obj? src).any (!·.faceDown)
@@ -17635,6 +17639,18 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .onPlayCardThisTurn filter body :: more =>
     let registered := registerDelayedEffect s ctrl src (.matchingCardThisTurn s.turn filter) body
     ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
+  | .banishChosenHandUntilEndPhase pref :: more =>
+    let target := evalPlayerRef s ctrl pref
+    let hand := s.zone (.player target .hand)
+    if hand.isEmpty then ({ s with pending := .run ctrl src fromArsenal env more :: rest }, [])
+    else
+      let choice : DeckSearchChoice := {
+        destination := .player target .banished, reveal := false, mayFail := false,
+        shuffleAfter := false, searchesDeck := false, moveFaceDown := true
+        banishingPlayer := some target, banishingSource := some (ctrl, src)
+        banishReturnOwner := some target }
+      ({ s with pending := .chooseShuffleCards target 1 hand [] false (some choice)
+          :: .run ctrl src fromArsenal env more :: rest }, [])
   | .onAttackMarkedHeroThisTurn once body :: more =>
     let registered := registerDelayedEffect s ctrl src (.attackMarkedHeroThisTurn s.turn once) body
     ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
@@ -17862,6 +17878,10 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     | discardChosen _ _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact GameState.WF.congr hwf rfl rfl rfl rfl
+    | banishChosenHandUntilEndPhase _ =>
+      unfold interpRunStep
+      try dsimp only
+      split <;> exact GameState.WF.congr hwf rfl rfl rfl rfl
     | pitchGraveyardCard filter selected =>
       unfold interpRunStep
       dsimp only
@@ -17928,6 +17948,10 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | discardChosen _ _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact GameState.OwnerOk.congr hok rfl rfl
+    | banishChosenHandUntilEndPhase _ =>
+      unfold interpRunStep
+      try dsimp only
+      split <;> exact GameState.OwnerOk.congr hok rfl rfl
     | pitchGraveyardCard filter selected =>
       unfold interpRunStep
       dsimp only
@@ -17995,6 +18019,10 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | discardChosen _ _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact List.Perm.refl _
+    | banishChosenHandUntilEndPhase _ =>
+      unfold interpRunStep
+      try dsimp only
+      split <;> exact List.Perm.refl _
     | pitchGraveyardCard filter selected =>
       unfold interpRunStep
       dsimp only
@@ -18063,6 +18091,10 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
     | discardChosen _ _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact ⟨rfl, rfl⟩
+    | banishChosenHandUntilEndPhase _ =>
+      unfold interpRunStep
+      try dsimp only
+      split <;> exact ⟨rfl, rfl⟩
     | pitchGraveyardCard filter selected =>
       unfold interpRunStep
       dsimp only

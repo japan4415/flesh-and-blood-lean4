@@ -908,6 +908,8 @@ inductive Condition where
   | controllerLifeEq (amount : Int)
   /-- Source has fewer than `n` counters of kind `k` (Fyendal's Spring Tunic). -/
   | sourceCounterLt (k : CounterKind) (n : Nat)
+  /-- Source has at least `n` counters of kind `k`. -/
+  | sourceCounterAtLeast (k : CounterKind) (n : Nat)
   /-- Controller has charged their hero's soul this turn (MON: Light Warrior). -/
   | chargedThisTurn
   /-- A card of this color was charged to play this card (CR 5.1.9, 8.5.29). -/

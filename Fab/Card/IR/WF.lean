@@ -597,6 +597,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .onPlayCardThisTurn _ body
   | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
   | .onContractCompletedThisTurn _ body => body.wfBool 0 [] false
+  | .banishChosenHandUntilEndPhase _ => true
   | .onNextTalentFusionThisTurn _ body => body.wfBool 1 [] false
   | .chooseArenaOpponent onEndPhase onTargeted selected =>
     selected.isNone && onEndPhase.wfBool 1 [] false && onTargeted.wfBool 0 [] false
