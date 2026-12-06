@@ -55,6 +55,15 @@ def AJV_018_B : CardDef :=
           .grant (.nextAttack .any) (.grantKeyword .dominate) .thisTurn ] } ]
     with status := .full }
 
+/-- Summit attacks for six, creates a Frostbite on hit, and gains Heavy power when alone. -/
+def AJV_002 : CardDef :=
+  { WTR.draftCard AJV_002_meta [
+      WTR.weaponAttackAbility 6,
+      .triggered .onHitHero false none none {
+        body := .prim (.createToken .defendingHero ELE.ELE_111.id 1) },
+      .static_ (some (.weaponZoneCountEq 1)) .self_ (.addPower (.const 2)) ]
+    with status := .full }
+
 /-- Channel Mount Isen drains each hero based on the Frostbites in their equipment zones. -/
 def AJV_017_B : CardDef :=
   let frostbite : CardFilter := { nameIn := ["Frostbite"] }
@@ -65,7 +74,8 @@ def AJV_017_B : CardDef :=
     with status := .full }
 
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [AJV_004, AJV_005, AJV_006, AJV_007, AJV_017_B, AJV_018_B]
+def overrides : List CardDef :=
+  [AJV_002, AJV_004, AJV_005, AJV_006, AJV_007, AJV_017_B, AJV_018_B]
 
 /-- Logical cards first printed in Armory Deck Origins - Jarl Vetreiði. -/
 def ajvCards : List CardDef :=
