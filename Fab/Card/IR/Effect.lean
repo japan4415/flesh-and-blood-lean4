@@ -1971,6 +1971,12 @@ inductive HeroGroupEffect where
   | refillHand (includeController : Bool)
   /-- Each hero chooses another hero; the chosen hero creates every listed token. -/
   | eachChoosesAnotherHeroForTokens (tokens : List CardId)
+  /-- Each hero may search their deck for a matching item into the arena, then shuffle. -/
+  | searchItemIntoArenaForEachHero (filter : CardFilter) (remaining : Option (List PlayerId) := none)
+      (loaded : List PlayerId := [])
+  /-- Resume after one hero's item search, tracking success by arena growth. -/
+  | finishItemSearchForHero (filter : CardFilter) (player : PlayerId) (before : Nat)
+      (remaining : List PlayerId) (loaded : List PlayerId)
   /-- Each eligible hero gains one life. -/
   | gainLife (includeController : Bool)
   /-- Each hero chooses their permitted action category for their next turn. -/
