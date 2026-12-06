@@ -33,6 +33,13 @@ def JDG_060 : CardDef :=
         body := .prim (.gainResource .controller (.const 1)) } ]
     with status := .full }
 
+/-- Brutus permits Clash cards of any class and chooses winners of fully failed Clashes. -/
+def JDG_024 : CardDef :=
+  { WTR.draftCard JDG_024_meta [] with
+    front := { JDG_024_meta.front with
+      deckAllowsAnyClassClash := true, choosesClashWinner := true }
+    status := .full }
+
 /-- Theryon punishes another hero destroying a card they do not control. -/
 def JDG_006 : CardDef :=
   { WTR.draftCard JDG_006_meta [

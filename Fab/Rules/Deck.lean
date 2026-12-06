@@ -80,6 +80,8 @@ def CardAllowedForHero (db : CardDB) (heroDef : CardDef) (cid : CardId) : Prop :
     legalDeckCardColor heroDef c = true ∧
     ((heroDef.front.abilities.contains (.static_ none .self_ .allowAnyHeroSpecialization) = true ∧
         c.specializations.isEmpty = false) ∨
+      (heroDef.front.deckAllowsAnyClassClash = true ∧
+        c.usesClash = true) ∨
       (heroDef.front.abilities.any (fun ability =>
         match ability with
         | .static_ none .self_ (.allowDeckCardsMatching filter) => cardFaceMatches filter c.front

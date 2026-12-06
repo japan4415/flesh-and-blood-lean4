@@ -169,6 +169,10 @@ structure CardFace where
   playRequirement : Option PlayRequirement := none
   /-- Printed permission to play this action card at instant timing (CR 8.1.1d). -/
   instantTiming : Option InstantTiming := none
+  /-- Cards with a Clash instruction may be included regardless of class or talent (Brutus). -/
+  deckAllowsAnyClassClash : Bool := false
+  /-- When all heroes would fail a Clash, this hero's controller chooses its winner (Brutus). -/
+  choosesClashWinner : Bool := false
 deriving DecidableEq, Repr
 
 /-- Treat this face's printed ability text as empty. -/
@@ -309,6 +313,20 @@ structure CardDef where
   /-- A hero may set aside one matching card from their starting deck for their graveyard. -/
   startingGraveyardCard : Option CardFilter := none
 deriving DecidableEq, Repr
+
+/-- Whether this printed effect definition includes a Clash instruction. -/
+def EffectDef.hasClashInstruction (effect : EffectDef) : Bool :=
+  Effect.hasClashInstruction effect.body ||
+    effect.modes.any fun mode => Effect.hasClashInstruction mode.body
+
+/-- Whether any printed ability of this card includes a Clash instruction. -/
+def CardDef.usesClash (card : CardDef) : Bool :=
+  (card.front.playEffect.any (·.hasClashInstruction)) ||
+    card.front.abilities.any fun ability =>
+      match ability with
+      | .activated _ _ _ _ _ _ effect | .triggered _ _ _ _ effect
+      | .replacement _ _ effect => effect.hasClashInstruction
+      | _ => false
 
 /-- Unique card identity key `(name, pitch)` used for deck copy limits (CR 2.6, 2.8). -/
 def CardDef.uniqueKey (c : CardDef) : String × Option Nat :=

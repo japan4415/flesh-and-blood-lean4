@@ -3120,6 +3120,7 @@ inductive DieBranchList where
 deriving DecidableEq, Repr
 
 /-- Continuous modification applied by static abilities or `Effect.grant` (CR 6.2-6.3). -/
+
 inductive ContinuousMod where
   /-- Set the number of weapon zones belonging to this hero. -/
   | weaponZoneCapacity (count : Nat)
@@ -4076,6 +4077,24 @@ def Effect.hasArcaneDamage : Effect → Bool
 def EffectList.hasArcaneDamage : EffectList → Bool
   | .nil => false
   | .cons effect rest => effect.hasArcaneDamage || rest.hasArcaneDamage
+
+/-- Whether resolving this effect performs a Clash (Brutus deck-building allowance). -/
+def Effect.hasClashInstruction : Effect → Bool
+  | .prim (.clash ..) => true
+  | .seq effects | .chooseOne effects _ | .randomOne effects => effects.hasClashInstruction
+  | .ifThen _ first second | .may first second =>
+    first.hasClashInstruction || second.hasClashInstruction
+  | .bindRevealTopCount _ _ _ _ next | .bindBanishTopCount _ _ _ _ next _ | .bindNumber _ _ next
+  | .bindRevealTopPitch _ _ next _ => next.hasClashInstruction
+  | .destroyPermanentChoice _ _ _ ifDestroyed otherwise _
+  | .finishDestroyPermanentChoice _ _ _ ifDestroyed otherwise _ =>
+    ifDestroyed.hasClashInstruction || otherwise.hasClashInstruction
+  | _ => false
+
+/-- Whether any effect in the sequence performs a Clash. -/
+def EffectList.hasClashInstruction : EffectList → Bool
+  | .nil => false
+  | .cons effect rest => effect.hasClashInstruction || rest.hasClashInstruction
 
 /-- Whether any die result can deal arcane damage. -/
 def DieBranchList.hasArcaneDamage : DieBranchList → Bool
