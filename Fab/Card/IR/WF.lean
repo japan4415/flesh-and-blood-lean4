@@ -161,7 +161,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .permanentControl selection =>
     match selection with
     | .gainLowCostItem _ _ | .returnBorrowedPermanent _ _ _
-    | .returnAfterActionPhase _ _ _ _ | .stealSelectedItem _ _ => false
+    | .returnAfterActionPhase _ _ _ _ | .stealSelectedItem _ _ | .takeSelectedPermanent _ _ => false
     | .stealItems victim amount chosen => victim.wfBool numSlots && amount == 0 && chosen.isEmpty
     | .stealUntilActionPhaseEnd victim _ _ chosen => victim.wfBool numSlots && chosen.isNone
     | .takeAuraTokenUntilEnd previous chosen => previous.wfBool numSlots && chosen.isNone
@@ -600,6 +600,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
   | .onContractCompletedThisTurn _ body => body.wfBool 0 [] false
   | .banishChosenHandUntilEndPhase _ => true
+  | .opponentsChoosePermanentToSteal _ => true
   | .onNextTalentFusionThisTurn _ body => body.wfBool 1 [] false
   | .chooseArenaOpponent onEndPhase onTargeted selected =>
     selected.isNone && onEndPhase.wfBool 1 [] false && onTargeted.wfBool 0 [] false

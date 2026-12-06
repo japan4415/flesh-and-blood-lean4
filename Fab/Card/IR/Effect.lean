@@ -1735,6 +1735,8 @@ inductive PermanentControl where
   | stealItems (victim : PlayerRef) (amount : Nat := 0) (chosen : List ObjId := [])
   /-- Transfer one already selected Item if it still belongs to the original controller. -/
   | stealSelectedItem (victim : PlayerId) (chosen : ObjId)
+  /-- Transfer an already selected item or landmark to the effect controller. -/
+  | takeSelectedPermanent (previous : PlayerId) (chosen : ObjId)
   /-- The effect controller chooses a matching permanent. -/
   | transfer (previous next : PlayerRef) (filter : CardFilter)
       (drawIfUnchanged : Bool) (chosen : Option ObjId)
@@ -2993,6 +2995,8 @@ inductive Effect where
   | onPlayCardThisTurn (filter : CardFilter) (body : Effect)
   /-- The player banishes a chosen card from hand face down and returns it at their next end phase. -/
   | banishChosenHandUntilEndPhase (player : PlayerRef)
+  /-- Each opponent chooses a matching item or landmark they control; the controller gains it. -/
+  | opponentsChoosePermanentToSteal (filter : CardFilter)
   /-- Observe the controller's next or every attack targeting a marked hero this turn. -/
   | onAttackMarkedHeroThisTurn (once : Bool) (body : Effect)
   /-- Delay the effect until an attack with the specified characteristics hits this turn. -/
