@@ -565,6 +565,8 @@ structure BoardSnapshot where
   ownEffectGoldThisTurn : List PlayerId := []
   /-- Heroes who intimidated another hero in this turn (CR 8.5.10a). -/
   intimidatedOpponentsThisTurn : List PlayerId := []
+  /-- Players who activated an ability during the current turn, one entry per activation. -/
+  abilityActivationsThisTurn : List PlayerId := []
   /-- Public faces as pitched, retained even if the pitched cards leave that zone. -/
   pitchedCardFacesThisTurn : List (PlayerId × CardFace) := []
   /-- Heroes who completed a Beat Chest additional cost during this turn. -/
@@ -832,6 +834,8 @@ structure GameState where
   ownEffectGoldThisTurn : List PlayerId := []
   /-- Heroes who intimidated another hero in this turn (CR 8.5.10a). -/
   intimidatedOpponentsThisTurn : List PlayerId := []
+  /-- Players who activated an ability during the current turn, one entry per activation. -/
+  abilityActivationsThisTurn : List PlayerId := []
   /-- Public faces as pitched, retained even if the pitched cards leave that zone. -/
   pitchedCardFacesThisTurn : List (PlayerId × CardFace) := []
   /-- Heroes who completed a Beat Chest additional cost during this turn. -/
@@ -1729,6 +1733,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     failedClashThisTurn := s.failedClashThisTurn
     ownEffectGoldThisTurn := s.ownEffectGoldThisTurn
     intimidatedOpponentsThisTurn := s.intimidatedOpponentsThisTurn
+    abilityActivationsThisTurn := s.abilityActivationsThisTurn
     pitchedCardFacesThisTurn := s.pitchedCardFacesThisTurn
     beatenChestThisTurn := s.beatenChestThisTurn
     destroyedDiseaseNamesThisTurn := s.destroyedDiseaseNamesThisTurn
@@ -1854,6 +1859,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     failedClashThisTurn := snap.failedClashThisTurn
     ownEffectGoldThisTurn := snap.ownEffectGoldThisTurn
     intimidatedOpponentsThisTurn := snap.intimidatedOpponentsThisTurn
+    abilityActivationsThisTurn := snap.abilityActivationsThisTurn
     pitchedCardFacesThisTurn := snap.pitchedCardFacesThisTurn
     beatenChestThisTurn := snap.beatenChestThisTurn
     destroyedDiseaseNamesThisTurn := snap.destroyedDiseaseNamesThisTurn

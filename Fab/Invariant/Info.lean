@@ -133,6 +133,8 @@ structure PlayerView where
   sharpenedThisTurn : List Sharpening
   /-- Heroes that have intimidated an opponent this turn. -/
   intimidatedOpponentsThisTurn : List PlayerId
+  /-- Players who activated an ability this turn, one entry per activation. -/
+  abilityActivationsThisTurn : List PlayerId
   /-- Players who have charged during this turn. -/
   chargedThisTurn : List PlayerId
   /-- Public Fusion talents for each player on this turn. -/
@@ -186,6 +188,7 @@ def view (p : PlayerId) (s : GameState) : PlayerView :=
     lifeLostThisTurn := s.lifeLostThisTurn
     sharpenedThisTurn := s.sharpenedThisTurn
     intimidatedOpponentsThisTurn := s.intimidatedOpponentsThisTurn
+    abilityActivationsThisTurn := s.abilityActivationsThisTurn
     chargedThisTurn := s.chargedThisTurn
     fusedTalentsThisTurn := s.fusedTalentsThisTurn
     crowdResponsesThisTurn := s.crowdResponsesThisTurn
@@ -450,6 +453,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   sharpenedThisTurn : s1.sharpenedThisTurn = s2.sharpenedThisTurn
   /-- The history of opponent intimidation is public. -/
   intimidatedOpponentsThisTurn : s1.intimidatedOpponentsThisTurn = s2.intimidatedOpponentsThisTurn
+  /-- Ability activations so far this turn are identical. -/
+  abilityActivationsThisTurn : s1.abilityActivationsThisTurn = s2.abilityActivationsThisTurn
   /-- Same public history of charging Soul this turn. -/
   chargedThisTurn : s1.chargedThisTurn = s2.chargedThisTurn
   /-- Same public history of paid Fusion costs this turn. -/
@@ -2713,6 +2718,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       lifeLostThisTurn := rfl, nonArcaneDamageThisTurn := rfl, combatDamageDealersThisTurn := rfl,
       physicalDamageParticipantsThisTurn := rfl,
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
+      abilityActivationsThisTurn := rfl,
       tournament := rfl, chargedThisTurn := rfl, fusedTalentsThisTurn := rfl,
       activatedThisTurn := rfl, paidAbilityActivationsThisTurn := rfl,
       heroAbilityActivatedThisTurn := rfl, extraBowActivationsUsed := rfl,
@@ -2858,6 +2864,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       lifeLostThisTurn := rfl, nonArcaneDamageThisTurn := rfl, combatDamageDealersThisTurn := rfl,
       physicalDamageParticipantsThisTurn := rfl,
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
+      abilityActivationsThisTurn := rfl,
       tournament := rfl, chargedThisTurn := rfl, fusedTalentsThisTurn := rfl,
       activatedThisTurn := rfl, paidAbilityActivationsThisTurn := rfl,
       heroAbilityActivatedThisTurn := rfl, extraBowActivationsUsed := rfl,

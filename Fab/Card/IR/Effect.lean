@@ -163,6 +163,10 @@ inductive Trigger where
   | onPlayInstantOnActiveAttackLink
   /-- Observe the first paid card of this supertype during another player's turn. -/
   | onFirstOffTurnPlayWithSupertype (supertype : Supertype)
+  /-- An opponent played their first card or ability this turn during another player's turn. -/
+  | onOpponentFirstOffTurnPlay
+  /-- An opponent activated their first ability this turn during another player's turn. -/
+  | onOpponentFirstOffTurnAbility
   /-- Observe the controller's indicated non-attack action card paid this turn. -/
   | onPlayNthNonAttackAction (ordinal : Nat)
   /-- The controller finished paying to play a card with an arcane damage effect. -/
