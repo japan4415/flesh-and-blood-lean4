@@ -6110,6 +6110,10 @@ def continueDamagePrevention (s : GameState) (p : PlayerId) (effects : List Repl
       let paid := (chosen.toList ++ available).find? available.contains
       [resume (applyOneReplacement damage { effect with
         action := .lethalDamageHeldCardShield name life paid.toList })]
+  | .discardInstantPrevent amount candidates, .damage .. =>
+    let available := damage.availablePreventionPermanents candidates
+    [resume (applyOneReplacement damage { effect with
+      action := .discardInstantPrevent amount (available.take 1) })]
   | .permanentPrevent candidates, .damage target kind amount tag =>
     let available := (damage.availablePreventionPermanents candidates).filter (!selected.contains ·)
     let needed := amount - selected.length

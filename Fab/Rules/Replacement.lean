@@ -67,6 +67,8 @@ inductive ReplacementAction where
   | wardPrevent (amt : Nat)
   /-- Stage C (optional): banish the source to prevent part of this damage event. -/
   | banishPrevent (amt : Nat)
+  /-- Stage C (optional): discard one of `candidates` to prevent up to `amount` damage and draw. -/
+  | discardInstantPrevent (amount : Nat) (candidates : List ObjId := [])
   /-- Stage C (optional): Arcane Barrier X — pay `amt` `{r}` to prevent up to `amt` arcane
   damage (CR 8.3.1). -/
   | arcaneBarrierPrevent (amt : Nat)
@@ -256,6 +258,10 @@ structure ReplacementState where
   batch : Option DamageBatch := none
   /-- The public non-hero card taking damage, when the affected player is its controller. -/
   livingTarget : Option ObjId := none
+  /-- Hand cards discarded as part of optional prevention. -/
+  discardedCards : List ObjId := []
+  /-- Draws scheduled as a prevention reward. -/
+  preventionDraws : List (PlayerId × Nat) := []
 deriving DecidableEq, Repr
 
 /-- A source already paid as part of this damage event cannot pay again. -/
@@ -286,6 +292,10 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
   | .replaceDrawWithLife _, .drawCard _ cnt => decide (0 < cnt)
   | .wardPrevent _, .damage target _ amt _ | .banishPrevent _, .damage target _ amt _ =>
     e.controller == target && st.preventionSourceAvailable e.source && decide (0 < amt)
+  | .discardInstantPrevent _ candidates, .damage target _ amt _ =>
+    e.controller == target && st.preventionSourceAvailable e.source && decide (0 < amt) &&
+      !(st.availablePreventionPermanents candidates).isEmpty &&
+      st.damageSource.any fun origin => origin.1 != e.controller
   | .arcaneBarrierPrevent amt, .damage target .arcane dmg _ =>
     e.controller == target && st.preventionSourceAvailable e.source &&
       decide (0 < dmg) && decide (amt ≤ st.availResources)
@@ -401,6 +411,13 @@ def performOneReplacement (st : ReplacementState) (e : ReplacementEffect) : Repl
     { adjusted with
       event := .damage target kind (remaining dmg maximum) tag
       banishedSources := st.banishedSources ++ [e.source] }
+  | .discardInstantPrevent amount candidates, .damage target kind dmg tag =>
+    let paid := (st.availablePreventionPermanents candidates).take 1
+    let (adjusted, maximum) := stUsed.reducePrevention (if paid.isEmpty then 0 else min amount dmg)
+    { adjusted with
+      event := .damage target kind (remaining dmg maximum) tag
+      discardedCards := st.discardedCards ++ paid
+      preventionDraws := st.preventionDraws ++ (if paid.isEmpty then [] else [(target, 1)]) }
   | .arcaneBarrierPrevent amt, .damage target .arcane dmg tag =>
     { stUsed with
       event := .damage target .arcane (remaining dmg amt) tag

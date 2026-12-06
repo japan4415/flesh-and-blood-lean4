@@ -1636,6 +1636,8 @@ inductive EquipmentOperation where
   | formMechropotent (weapon : Option ObjId := none)
   /-- The next prevention effect this turn has one less capacity against physical damage. -/
   | reduceNextPhysicalPrevention
+  /-- This turn, optionally discard an instant to prevent damage from an opponent source and draw. -/
+  | installDiscardInstantPrevention (amount : Nat)
   /-- Equip the exact source from the graveyard and put a counter on it. -/
   | restoreGraveyardWeapon (counter : CounterKind)
   /-- Remove all of the designated counters from up to one opposing object per matching equipped card. -/

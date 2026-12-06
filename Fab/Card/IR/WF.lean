@@ -243,6 +243,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .equipmentOperation (.recoverCardAtDepth _ _) => true
   | .equipmentOperation (.formMechropotent weapon) => weapon.isNone
   | .equipmentOperation .reduceNextPhysicalPrevention | .equipmentOperation (.restoreGraveyardWeapon _) => true
+  | .equipmentOperation (.installDiscardInstantPrevention _) => true
   | .equipmentOperation (.clearCountersByEquippedCount player _ _ _) => player.wfBool numSlots
   | .equipmentOperation (.createFrostbiteAt placement selected) =>
     selected.isNone && (match placement with | .eachOf player => player.wfBool numSlots | _ => true)
