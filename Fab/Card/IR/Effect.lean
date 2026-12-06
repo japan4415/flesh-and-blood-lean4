@@ -167,6 +167,8 @@ inductive Trigger where
   | onOpponentFirstOffTurnPlay
   /-- An opponent activated their first ability this turn during another player's turn. -/
   | onOpponentFirstOffTurnAbility
+  /-- The controller opted (Blaze, Firemind). -/
+  | onOpt
   /-- Another hero destroys a card they do not control (Theryon). -/
   | onOtherHeroDestroysNotOwned
   /-- Observe the controller's indicated non-attack action card paid this turn. -/
@@ -629,6 +631,8 @@ inductive ExtraCost where
   | banishChosenCardsFromSoul
   /-- Remove `n` counters of kind `k` from the source object (Fyendal's Spring Tunic). -/
   | removeCounters (k : CounterKind) (n : Nat)
+  /-- Remove X counters of this kind from the source as a variable additional cost. -/
+  | removeCountersX (k : CounterKind)
   /-- Remove counters from a chosen controlled permanent or the attacking card. -/
   | removeCountersFrom (filter : CardFilter) (kind : CounterKind) (amount : Nat) (attacking : Bool := false)
   /-- Put `n` counters of the specified kind on the activation source (CR 5.2.2b). -/
@@ -1491,6 +1495,8 @@ inductive BanishedCardEffect where
   | bottomWithSource (filter : CardFilter)
   /-- Banish the exact card observed by the pitch trigger if it is still in pitch. -/
   | banishPitchedCard (card : Option ObjId := none)
+  /-- Banish a matching hand card whose arcane damage equals the declared X and may play it. -/
+  | banishHandArcaneX (filter : CardFilter)
   /-- Give a chosen face-up card in banishment power or Go Again until end of turn. -/
   | grant (filter : CardFilter) (bonus : BanishedCardBonus) (chosen : Option ObjId := none)
   /-- Choose power or Go Again for the exact card just banished by this effect. -/
@@ -4077,6 +4083,40 @@ def Effect.hasArcaneDamage : Effect → Bool
 def EffectList.hasArcaneDamage : EffectList → Bool
   | .nil => false
   | .cons effect rest => effect.hasArcaneDamage || rest.hasArcaneDamage
+
+/-- Whether resolving this effect deals arcane damage exactly equal to `amount`. -/
+def Effect.hasArcaneDamageEqualTo (amount : Int) : Effect → Bool
+  | .prim (.dealDamage .arcane _ (.const value) _) => value == amount
+  | .prim (.dealDamageToLiving .arcane _ (.const value) _) => value == amount
+  | .seq effects | .chooseOne effects _ | .randomOne effects =>
+    effects.hasArcaneDamageEqualTo amount
+  | .ifThen _ first second | .may first second
+  | .discardTopOfHand _ _ first second | .discardChosen _ _ _ first second _
+  | .banishChosen _ _ _ _ first second _ _ =>
+    first.hasArcaneDamageEqualTo amount || second.hasArcaneDamageEqualTo amount
+  | .bindRevealTopCount _ _ _ _ next | .bindBanishTopCount _ _ _ _ next _ | .bindNumber _ _ next
+  | .bindRevealTopPitch _ _ next _ => next.hasArcaneDamageEqualTo amount
+  | .rollDie6 _ branches next => branches.hasArcaneDamageEqualTo amount || next.hasArcaneDamageEqualTo amount
+  | .mayDestroyPermanentsToPay _ _ _ reward | .payDestroyedPermanents _ _ _ _ reward | .mayTapPermanent _ reward
+  | .destroyThen _ reward | .destroyDeckTop _ _ reward _ | .pitchTopOfHand _ _ reward =>
+    reward.hasArcaneDamageEqualTo amount
+  | .destroyPermanentChoice _ _ _ ifDestroyed otherwise _
+  | .finishDestroyPermanentChoice _ _ _ ifDestroyed otherwise _ =>
+    ifDestroyed.hasArcaneDamageEqualTo amount || otherwise.hasArcaneDamageEqualTo amount
+  | .unlessPayResources _ _ body | .mayPayResources _ _ body => body.hasArcaneDamageEqualTo amount
+  | _ => false
+
+/-- Whether any effect in the sequence deals arcane damage exactly equal to `amount`. -/
+def EffectList.hasArcaneDamageEqualTo (amount : Int) : EffectList → Bool
+  | .nil => false
+  | .cons effect rest =>
+    effect.hasArcaneDamageEqualTo amount || rest.hasArcaneDamageEqualTo amount
+
+/-- Whether any die result deals arcane damage exactly equal to `amount`. -/
+def DieBranchList.hasArcaneDamageEqualTo (amount : Int) : DieBranchList → Bool
+  | .nil => false
+  | .cons _ _ effect rest =>
+    effect.hasArcaneDamageEqualTo amount || rest.hasArcaneDamageEqualTo amount
 
 /-- Whether resolving this effect performs a Clash (Brutus deck-building allowance). -/
 def Effect.hasClashInstruction : Effect → Bool

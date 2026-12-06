@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **13 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **12 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -19,7 +19,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `HER_117` | HER117 | Blaze, Firemind | `todo` |
 | `JDG_000` | JDG000 | Intellect Penalty | `todo` |
 | `JDG_001` | JDG001 | Taipanis, Dracai of Judgement | `todo` |
 | `LGS_360_Y` | LGS360 | Cracker Bauble | `todo` |

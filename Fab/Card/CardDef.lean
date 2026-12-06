@@ -319,6 +319,22 @@ def EffectDef.hasClashInstruction (effect : EffectDef) : Bool :=
   Effect.hasClashInstruction effect.body ||
     effect.modes.any fun mode => Effect.hasClashInstruction mode.body
 
+/-- Whether this printed effect definition deals arcane damage exactly equal to `amount`. -/
+def EffectDef.hasArcaneDamageEqualTo (amount : Int) (effect : EffectDef) : Bool :=
+  effect.body.hasArcaneDamageEqualTo amount ||
+    effect.modes.any fun mode => mode.body.hasArcaneDamageEqualTo amount
+
+/-- Whether this card's printed abilities deal arcane damage exactly equal to `amount`. -/
+def CardDef.dealsArcaneDamageEqualTo (card : CardDef) (amount : Int) : Bool :=
+  let face (front : CardFace) : Bool :=
+    (front.playEffect.any (·.hasArcaneDamageEqualTo amount)) ||
+      front.abilities.any fun ability =>
+        match ability with
+        | .activated _ _ _ _ _ _ effect | .triggered _ _ _ _ effect
+        | .replacement _ _ effect => effect.hasArcaneDamageEqualTo amount
+        | _ => false
+  face card.front || card.back.any face || card.splitRight.any face
+
 /-- Whether any printed ability of this card includes a Clash instruction. -/
 def CardDef.usesClash (card : CardDef) : Bool :=
   (card.front.playEffect.any (·.hasClashInstruction)) ||

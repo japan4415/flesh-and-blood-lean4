@@ -8693,6 +8693,9 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let removeCounters := match extra with
       | [{ cost := .removeCounters kind n, optional := false, cond := none }] => some (kind, n)
       | _ => none
+    let removeCountersX := match extra with
+      | [{ cost := .removeCountersX kind, optional := false, cond := none }] => some kind
+      | _ => none
     let addCounters := match extra with
       | [{ cost := .addCounters kind n, optional := false, cond := none }] => some (kind, n)
       | _ => none
@@ -8743,6 +8746,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         !(extra.isEmpty || handCost || banishOther || discardOther || discardHandCost.isSome || banishSoulCost.isSome ||
           graveyardColorCost.isSome ||
           chargeOther || destroy || bottomSource || banishArenaSource.isSome || canRemove ||
+          removeCountersX.isSome ||
           bottomHeldCardCost.isSome ||
           addCounters.isSome || arsenalCard.isSome || bottomCard.isSome ||
           surcharge.isSome || destroyPermanents.isSome || banishPermanent.isSome || subcard.isSome || createToken.isSome ||
@@ -8803,13 +8807,13 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let permanentDiscount := (effect.activationDiscountForPermanent.map fun (filter, amount) =>
       if (controlledPermanentsMatching s p filter).isEmpty then 0 else amount).getD 0
     some (speed, limit.isSome, extraUse.map (fun grant => (grant.id, grant.abilityIndex)),
-      cost, destroy, bottomSource, shuffleSource, banishArenaSource, removeCounters, arsenalCard,
+      cost, destroy, bottomSource, shuffleSource, banishArenaSource, removeCounters, removeCountersX, arsenalCard,
       bottomCard, goAgain, body, declared, graveyard,
       taps, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
       discardHandCost, banishSoulCost, bottomHeldCardCost, subcard, turnEquipmentFaceUp, counterPayment, scheduleDestruction, destroyOnLink,
       effect.invalidActivationTargetEffect, linkDiscount + permanentDiscount, spendsAdditionalAttack,
       graveyardColorCost, banishPermanent, mixedMaterial, discardDefenseVar, paysX, variableSoulCost, effect.activationDistinctBanishedActions, inventory))
-  let (speed, tracksUsage, extraBowUse, cost, destroy, bottomSource, shuffleSource, banishArenaSource, removeCounters, arsenalCard,
+  let (speed, tracksUsage, extraBowUse, cost, destroy, bottomSource, shuffleSource, banishArenaSource, removeCounters, removeCountersX, arsenalCard,
     bottomCard, goAgain, body, declared, graveyard,
     taps, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
     discardHandCost, banishSoulCost, bottomHeldCardCost, subcard, turnEquipmentFaceUp, counterPayment, scheduleDestruction, destroyOnLink,
@@ -8836,7 +8840,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       { source, index, origin, owner := obj.owner, destroySource := destroy, resourceX, bottomSource, shuffleSource, banishArenaSource, concealBanishment,
         tracksTurnUsage := tracksUsage, extraBowUse, destroySourceOnCombatClose := scheduleDestruction, destroySourceOnAttackLinkResolution := destroyOnLink,
         spendsAdditionalAttack
-        removeCounters, removeDeclaredCounters := counterPayment, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
+        removeCounters, removeCountersX, removeDeclaredCounters := counterPayment, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
         bottomArsenalCard := bottomCard.map fun (id, faceDownOnly) => (p, id, faceDownOnly)
         turnEquipmentFaceUp
         isAttackReaction := speed == .attackReaction
@@ -9384,6 +9388,9 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       let available := potentialResourceEnergy s p reserved
       let limit := available + reductions - (base + plan.cost.chi)
       Frame.chooseVariableResources p layerId false none plan.cost limit false
+    else if let some kind := plan.payment.removeCountersX then
+      let available := (s.obj? source).map (·.counterCount kind) |>.getD 0
+      Frame.chooseVariableResources p layerId false none plan.cost available false
     else if let some mode := plan.payment.variableSoulCost then
       let available := (s.zone (.player p .soul)).length
       let limit := if mode == .banishedCards then
@@ -11307,7 +11314,9 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let info := s.layerMeta.getD layerId.n { controller := p }
       let counted := (s.cardDefOf? layerId).any (fun card => (card.front.playEffect.bind (·.countedModes)).isSome)
       let soulCost := info.activationPayment.filter (·.variableSoulCost.isSome)
-      let total := if counted || soulCost.isSome then cost else if let some (base, reductions) := info.activationPayment.bind (·.resourceX) then
+      let total := if counted || soulCost.isSome ||
+          (info.activationPayment.bind (·.removeCountersX)).isSome then cost
+        else if let some (base, reductions) := info.activationPayment.bind (·.resourceX) then
         { cost with resources := base + amount.getD 0 - reductions }
       else match amount, s.cardDefOf? layerId with
         | some x, some card =>
@@ -11332,6 +11341,12 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         activationPayment := activated.or info.activationPayment
         triggerEffect := body }
       let chosen := { s with layerMeta := s.layerMeta.insert layerId.n recorded }
+      let counterXFrame :=
+        if counted then none else
+        (info.activationPayment.bind (·.removeCountersX)).map fun kind =>
+          Frame.run p layerId fromArsenal []
+            [.prim (.removeCounter (.declared (info.activationPayment.map (·.source) |>.getD layerId))
+              kind (.const count))]
       let next := match activated with
         | some payment =>
           if count > 0 && soulCost.any (·.variableSoulCost == some .banishedCards) then
@@ -11355,7 +11370,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           ((s.combat.bind (·.activeLink?)).bind (·.attackSource)).map fun weapon =>
             Frame.run p layerId fromArsenal []
               [.prim (.removeCounter (.declared weapon) kind (.const count))]
-      let pending := match counterFrame with
+      let pending := match counterXFrame.orElse (fun _ => counterFrame) with
         | some frame => frame :: next :: rest
         | none => next :: rest
       some ({ chosen with pending }, [])
