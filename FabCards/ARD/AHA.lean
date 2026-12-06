@@ -53,8 +53,15 @@ def AHA_003 : CardDef :=
           (equippedOnly := true) (reward := some (.destroySourceThenDraw 1))) } ]
     with status := .full }
 
+/-- Reverent Rerebrace replaces a Zenith Blade sharpen with a paid additional sharpen. -/
+def AHA_005 : CardDef :=
+  { WTR.draftCard AHA_005_meta [
+      .replacement .standard (.wouldSharpen { nameIn := ["Zenith Blade"] }) {
+        body := .nop } ]
+    with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [AHA_003, AHA_006, AHA_011_R, AHA_016_Y, AHA_023_B]
+def overrides : List CardDef := [AHA_003, AHA_005, AHA_006, AHA_011_R, AHA_016_Y, AHA_023_B]
 
 /-- Logical cards first printed in Armory Deck Origins - Hala. -/
 def ahaCards : List CardDef :=

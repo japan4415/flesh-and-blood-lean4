@@ -6,6 +6,7 @@ public import FabDriver
 public import FabTest.RulesVersion
 public import FabTest.Fixtures
 public import FabTest.Core
+public import FabTest.ReverentRerebraceSimulations
 public import FabTest.StrengthRulesAllSimulations
 public import FabTest.ProductionSimulations
 public import FabTest.CapOfQuickThinkingSimulations

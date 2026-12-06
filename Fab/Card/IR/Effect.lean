@@ -2825,6 +2825,8 @@ inductive ReplacementWatch where
   | selfWouldDealDamageToHero
   /-- A hero's six-sided dice have been rolled and may be rerolled (CR 6.4.11, 8.5.28). -/
   | wouldRollDie6
+  /-- The controller would sharpen a weapon matching this filter (Reverent Rerebrace). -/
+  | wouldSharpen (filter : CardFilter)
 deriving DecidableEq, Repr
 
 /-- The two original zones that can be restricted by a prepared arrow attack. -/
