@@ -55,6 +55,15 @@ def AJV_018_B : CardDef :=
           .grant (.nextAttack .any) (.grantKeyword .dominate) .thisTurn ] } ]
     with status := .full }
 
+/-- Frozen to Death destroys a damaged equipment when fused and creates a Frostbite. -/
+def AJV_020_B : CardDef :=
+  { WTR.draftCard AJV_020_B_meta [] (some {
+      targets := [{ kind := .equipmentWithCounter .defendingHero .minusOneDefense, minCount := 0 }]
+      body := .seqL [
+        .ifThen .fusedForPlay (.prim (.destroy (.slot 0))) .nop,
+        .prim (.createToken .defendingHero ELE.ELE_111.id 1) ] })
+    with status := .full }
+
 /-- Unforgetting Unforgiving searches a Mangle when the attacker's equipment is damaged. -/
 def AJV_013_R : CardDef :=
   { WTR.draftCard AJV_013_R_meta [
@@ -84,7 +93,7 @@ def AJV_017_B : CardDef :=
 
 /-- Cards in this product whose effect IR is transcribed. -/
 def overrides : List CardDef :=
-  [AJV_002, AJV_004, AJV_005, AJV_006, AJV_007, AJV_013_R, AJV_017_B, AJV_018_B]
+  [AJV_002, AJV_004, AJV_005, AJV_006, AJV_007, AJV_013_R, AJV_017_B, AJV_018_B, AJV_020_B]
 
 /-- Logical cards first printed in Armory Deck Origins - Jarl Vetreiði. -/
 def ajvCards : List CardDef :=
