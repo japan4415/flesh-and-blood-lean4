@@ -319,6 +319,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishedCardEffect (.chooseExactAttackBonus power chosen) => power > 0 && chosen.isNone
   | .banishedCardEffect (.borrowFromOpponent _ chosen) => chosen.isNone
   | .banishedCardEffect (.declarePlayPermission _) => false
+  | .banishedCardEffect (.banishHandArcaneX _) => true
   | .banishedCardEffect (.banishPitchedCard card) => card.isNone
   | .banishedCardEffect (.allowZonePlay _ _) => false
   | .banishedCardEffect (.allowCostCardsNextActionPhase _) | .banishedCardEffect (.bottomWithSource _) => true

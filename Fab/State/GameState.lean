@@ -95,6 +95,8 @@ structure ActivationPayment where
   spendsAdditionalAttack : Bool := false
   /-- Counters removed from the source as an additional cost. -/
   removeCounters : Option (CounterKind × Nat) := none
+  /-- Declare X bounded by the source's counters and remove that many as an additional cost. -/
+  removeCountersX : Option CounterKind := none
   /-- The payer, declared object, filter, counters, and whether the object must be attacking. -/
   removeDeclaredCounters : Option (PlayerId × ObjId × CardFilter × CounterKind × Nat × Bool) := none
   /-- Whether the announced ability is an Action (CR 8.1.1). -/

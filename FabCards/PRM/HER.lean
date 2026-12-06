@@ -25,8 +25,19 @@ def HER_100 : CardDef :=
           (.prim (.createToken .controller DYN.DYN_243.id 1)) } ]
     with status := .full }
 
+/-- Blaze, Firemind stores energy counters when opting and banishes an arcane action for X. -/
+def HER_117 : CardDef :=
+  { WTR.draftCard HER_117_meta [
+      .triggered .onOpt false none none {
+        body := .bindNumber ⟨0⟩ (.const 0)
+          (.prim (.addCounter .self_ .energy (.varVal ⟨0⟩))) },
+      .activated .instant true {} [{ cost := .removeCountersX .energy }] none false {
+        body := .prim (.banishedCardEffect (.banishHandArcaneX
+          { supertypes := [.class_ .wizard] })) } ]
+    with status := .full }
+
 /-- Cards whose effect IR is transcribed. -/
-def overrides : List CardDef := [HER_100]
+def overrides : List CardDef := [HER_100, HER_117]
 
 /-- Logical cards first printed in HER hero promos. -/
 def herCards : List CardDef :=

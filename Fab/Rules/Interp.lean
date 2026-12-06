@@ -12338,6 +12338,19 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         searchesDeck := false }
     (s, [], if candidates.isEmpty then [] else
       [.chooseShuffleCards player 1 candidates [] false (some choice)])
+  | .banishedCardEffect (.banishHandArcaneX filter) =>
+    let amount := evalNumExpr s ctrl env .xValue (some src)
+    let candidates := (s.zone (.player ctrl .hand)).filter fun id =>
+      (s.cardDefOf? id).any (fun card =>
+        card.front.types.contains .action && !card.front.subtypes.contains .attack &&
+          card.dealsArcaneDamageEqualTo amount) &&
+        (s.objectFace? id).any (cardFaceMatches filter)
+    let choice : DeckSearchChoice :=
+      { destination := .player ctrl .banished, reveal := false, mayFail := true,
+        shuffleAfter := false, playableDuration := some .thisTurn, playAsInstant := true,
+        searchesDeck := false }
+    (s, [], if candidates.isEmpty then [] else
+      [.chooseShuffleCards ctrl 1 candidates [] false (some choice)])
   | .banishHandAttackForPlay limit bonus =>
     let maximum := evalNumExpr s ctrl env limit (some src)
     let filter := { CardFilter.attackAction with maxCost := some (maximum.toNat - 1) }
@@ -14246,6 +14259,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | banishedCardEffect instruction =>
     cases instruction with
     | banishDeckCardFaceDownForPlay _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | banishHandArcaneX _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | returnTappedWithCounter counter card pay => exact returnBanishedTapped_inv hwf hok src counter card pay
     | borrowFromOpponent _ _ =>
       unfold execPrim
@@ -16173,6 +16187,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishedCardEffect instruction =>
     cases instruction with
     | banishDeckCardFaceDownForPlay _ => exact ⟨rfl, rfl, id⟩
+    | banishHandArcaneX _ => exact ⟨rfl, rfl, id⟩
     | returnTappedWithCounter counter card pay =>
       obtain ⟨t, c, r⟩ := returnBanishedTapped_ttr s src counter card pay
       exact ⟨t, c, fun unchanged => r ▸ unchanged⟩

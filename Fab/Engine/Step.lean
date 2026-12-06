@@ -442,8 +442,19 @@ def recordCombatStatGain (before after : GameState) (events : List Event) : Game
     else recordAttributedDestructions before after events
   let powerTriggers := if resets then [] else reactionPowerGainTriggers before after
   let lethal := if resets then [] else lethalDamageTriggers before after events
+  let optTriggers := if resets then [] else
+    events.flatMap fun event =>
+      match event with
+      | .opted player top bottom =>
+        (installedCardTriggers before player (· == .onOpt)).map fun (trigger, once) =>
+          let effect := match trigger.effect with
+            | .bindNumber binder _ body =>
+              .bindNumber binder (.const (Int.ofNat (top + bottom))) body
+            | other => other
+          ({ trigger with effect }, once)
+      | _ => []
   let queued := queueCardTriggers { after with delayedTriggers := delayed }
-    (powerTriggers ++ damageTriggers ++ lethal ++ attributed.2)
+    (powerTriggers ++ damageTriggers ++ lethal ++ attributed.2 ++ optTriggers)
   { after with
     combatStatGainedThisTurn := gains, weaponsGainedGoAgainThisTurn := weaponGains
     defendedThisTurn := defenders
