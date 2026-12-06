@@ -4679,6 +4679,13 @@ def clashWinner (p q : PlayerId) (first second : Option Int) : Option PlayerId :
   | none, some _ => some q
   | none, none => none
 
+/-- Whether this hero's controller chooses the winner of a Clash all heroes would fail (Brutus). -/
+def choosesClashWinner (s : GameState) (p : PlayerId) : Bool :=
+  (s.zone (.player p .hero)).any fun hero =>
+    (s.obj? hero).any (!·.faceDown) &&
+    (s.characteristics hero).any (fun chars => chars.controller == p && !chars.abilitiesLost) &&
+    (s.objectFace? hero).any (·.choosesClashWinner)
+
 /-- Determine whether a hero's first failed clash has a functional Gold replacement. -/
 def offersClashReplacement (s : GameState) (p : PlayerId) : Bool :=
   !s.failedClashThisTurn.contains p &&
@@ -8052,10 +8059,30 @@ def canTraverse (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromBack : Bool
   qualified && (s.locate src).any Zone.isArena && (s.obj? src).any (fun object =>
     !object.faceDown && object.faceState == expected) && (s.baseCardDefOf? src).any (·.back.isSome)
 
-/-- Run a clash and queue any earned delayed reward only after its final result. -/
+/-- Frames letting an Adjudicator pick the winner of a Clash where every hero would fail. -/
+def clashWinnerChoiceFrames (s : GameState) (ctrl : PlayerId) (src : ObjId) (opposing : PlayerRef)
+    (award : ClashAward) (mayBottom : Bool) (comparison : Option ClashComparison)
+    (switchEffect : Option Nat) : Option (List Frame) := do
+  let player ← match opposing with
+    | .defendingHero =>
+      (s.combat.bind fun chain => chain.links.find? fun (link : ChainLink) =>
+        link.targetsHero && (link.attack == some src || link.attackSource == some src)).map ChainLink.defender
+    | _ => some (evalPlayerRef s ctrl opposing)
+  let state ← comparison
+  if state.winner.isSome then none else
+  let order := (rotateTurnOrderFrom s.turnOrder (s.active.getD ctrl)).filter
+    (fun candidate => candidate == ctrl || candidate == player)
+  let chooser ← order.findSome? fun candidate => if choosesClashWinner s candidate then some candidate else none
+  let options := order.map fun chosen =>
+    Effect.prim (.clash (.seated player) award mayBottom
+      (some { state with winner := some chosen }) switchEffect)
+  some [.chooseModal ctrl src false [] options (some chooser)]
+
+/-- Run a clash, letting an Adjudicator choose the winner when every hero would fail. -/
 def executeClash (s : GameState) (ctrl : PlayerId) (src : ObjId) (opposing : PlayerRef)
     (award : ClashAward) (mayBottom : Bool) (comparison : Option ClashComparison) (switchEffect : Option Nat) :
     GameState × List Event × List Frame :=
+  let tie := clashWinnerChoiceFrames s ctrl src opposing award mayBottom comparison switchEffect
   let opponent := match opposing with
     | .defendingHero =>
       (s.combat.bind fun chain => chain.links.find? fun (link : ChainLink) =>
@@ -8076,11 +8103,12 @@ def executeClash (s : GameState) (ctrl : PlayerId) (src : ObjId) (opposing : Pla
        sourceLki := captureLki s boost.source boost.beneficiary
        effect := .prim (.createToken .controller boost.reward 1) } : PendingTrigger)
   ({ s with
-      failedClashThisTurn := failed
-      activeEffects := effects
-      pendingTriggers := s.pendingTriggers ++ triggers
-      nextTimestamp := s.nextTimestamp + triggers.length },
-    events, frames)
+      failedClashThisTurn := if tie.isSome then s.failedClashThisTurn else failed
+      activeEffects := if tie.isSome then s.activeEffects else effects
+      pendingTriggers := if tie.isSome then s.pendingTriggers else s.pendingTriggers ++ triggers
+      nextTimestamp := if tie.isSome then s.nextTimestamp else s.nextTimestamp + triggers.length },
+    if tie.isSome then [] else events,
+    tie.getD frames)
 
 set_option maxHeartbeats 1000000
 
