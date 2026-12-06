@@ -33,6 +33,14 @@ def JDG_060 : CardDef :=
         body := .prim (.gainResource .controller (.const 1)) } ]
     with status := .full }
 
+/-- Proclamation of Production lets each hero search an item into the arena or discard. -/
+def JDG_019 : CardDef :=
+  { WTR.draftCard JDG_019_meta [
+      .activated .action false {} [{ cost := .destroySelf }] none false {
+        body := .prim (.heroGroup (.searchItemIntoArenaForEachHero
+          { anySubtypes := [.item], maxCost := some 1 })) } ]
+    with status := .full }
+
 /-- Proclamation of Requisition trades a red card for an opponent's chosen item or landmark. -/
 def JDG_003 : CardDef :=
   { WTR.draftCard JDG_003_meta [
