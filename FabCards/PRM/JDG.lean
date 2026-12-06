@@ -33,6 +33,18 @@ def JDG_060 : CardDef :=
         body := .prim (.gainResource .controller (.const 1)) } ]
     with status := .full }
 
+/-- Gavel of Natural Order grows on an opponent's first off-turn action and resets at end phase. -/
+def JDG_005 : CardDef :=
+  { WTR.draftCard JDG_005_meta [
+      WTR.weaponAttackAbility 2,
+      .triggered .onOpponentFirstOffTurnPlay false none none {
+        body := .prim (.addCounter .self_ .plusOnePower (.const 1)) },
+      .triggered .onOpponentFirstOffTurnAbility false none none {
+        body := .prim (.addCounter .self_ .plusOnePower (.const 1)) },
+      .triggered .onStartOfEndPhase false none none {
+        body := .prim (.removeAllCounters .self_ (some .plusOnePower)) } ]
+    with status := .full }
+
 /-- The Librarian permits Tome cards of any class and retrieves one from inventory. -/
 def JDG_062 : CardDef :=
   { WTR.draftCard JDG_062_meta [

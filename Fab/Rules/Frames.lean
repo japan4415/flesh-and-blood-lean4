@@ -3345,10 +3345,18 @@ def cloakedHitOffers (s : GameState) (link : ChainLink) : List Frame :=
           else none
         | _ => none
 
+/-- Observe an opponent's first off-turn card play or ability activation (CR 6.6). -/
+def opponentFirstOffTurnTriggers (s : GameState) (actor : PlayerId) (event : Trigger)
+    (priorPlay priorAbility : Bool) : List (PendingTrigger × Bool) :=
+  (livingPlayers s).filter (· != actor) |>.flatMap fun observer =>
+    installedCardTriggers s observer fun trigger =>
+      trigger == event && s.active.any (· != actor) && !priorPlay && !priorAbility
+
 /-- Collect triggers when the player finishes paying an activated ability (CR 5.2.2). -/
 def paidActivationTriggers (s : GameState) (p : PlayerId) (activated : Option ObjId := none)
     (sourceFace : Option CardFace := none)
-    (pitch : Option (Nat × List CardFace) := none) : List (PendingTrigger × Bool) :=
+    (pitch : Option (Nat × List CardFace) := none) (currentRecorded : Bool := true) :
+    List (PendingTrigger × Bool) :=
   let recurring := s.delayedTriggers.filterMap fun trigger =>
     match trigger.watch with
     | .activatedAbilityThroughNextTurn hero _ =>
@@ -3368,7 +3376,11 @@ def paidActivationTriggers (s : GameState) (p : PlayerId) (activated : Option Ob
     | .onActivateAbility => true
     | .onActivateAbilityFrom filter => sourceFace.any (cardFaceMatches filter)
     | _ => false
-  observations ++ own ++ recurring
+  let priorAbilities := s.abilityActivationsThisTurn.countP (fun q => q == p) -
+    (if currentRecorded then 1 else 0)
+  let observers := opponentFirstOffTurnTriggers s p .onOpponentFirstOffTurnAbility
+    (s.cardPlaysThisTurn.any (·.player == p)) (0 < priorAbilities)
+  observations ++ own ++ recurring ++ observers
 
 /-- Match the printed abilities of a mentor in its owner's arsenal (Monarch errata). -/
 def mentorArsenalTriggers (s : GameState) (p : PlayerId) (facingDown : Bool)
@@ -6471,7 +6483,7 @@ def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId)
     (playedPower : Unit → Option Int := fun _ => none) :
     List (PendingTrigger × Bool) :=
   match (s.obj? layerId).map Object.kind with
-  | some (.attackProxy _ _) => paidActivationTriggers s p
+  | some (.attackProxy _ _) => paidActivationTriggers s p (currentRecorded := false)
   | _ =>
     match s.objectFace? layerId with
     | none => []
@@ -6516,7 +6528,9 @@ def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId)
         | .onPlayCardWithPowerAtLeast minimum => (playedPower ()).any (fun value => decide (minimum ≤ value))
         | _ => false
       arena ++ combatCardPlayTriggers s p layerId ++
-        mentors.map (fun (trigger, once) => ({ trigger with effect := trigger.effect.bindPlayedAttack layerId }, once))
+        mentors.map (fun (trigger, once) => ({ trigger with effect := trigger.effect.bindPlayedAttack layerId }, once)) ++
+        opponentFirstOffTurnTriggers s p .onOpponentFirstOffTurnPlay
+          (priorSupertypes.any (·.1 == p)) (s.abilityActivationsThisTurn.any (· == p))
 
 /-- Create the Fragment layer for each qualifying card that defends the attack (CR 8.3.43). -/
 def fragmentDefendTriggers (s : GameState) (defendingCard : ObjId) :
@@ -7418,6 +7432,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       updatedInfo.deckTopPlayGrant.toList.map (fun grant => (grant.source, grant.abilityIndex))
     paidAbilityActivationsThisTurn := if proxySource.isSome then insertUnique p s.paidAbilityActivationsThisTurn
       else s.paidAbilityActivationsThisTurn
+    abilityActivationsThisTurn := if proxySource.isSome then p :: s.abilityActivationsThisTurn
+      else s.abilityActivationsThisTurn
     paidWeaponAttackNamesThisTurn := (proxySource.toList.flatMap fun id =>
       ((attackActivationFace? s id).filter (·.hasType .weapon)).toList.flatMap fun weapon =>
         weapon.names.filterMap fun name => if name.isEmpty then none else some (p, name)) ++
@@ -9175,6 +9191,7 @@ def recordPaidActivationUse (s committed : GameState) (p : PlayerId) (payment : 
         (s.combat.isNone ||
           effect.cardPlayOrActivationDiscount p ((characteristics.map (·.supertypes)).getD []) == 0)
     paidAbilityActivationsThisTurn := insertUnique p committed.paidAbilityActivationsThisTurn
+    abilityActivationsThisTurn := p :: paid.abilityActivationsThisTurn
     destroyedCardsByPlayerThisTurn := playerDestructionHistory s committed sourceEvents (some p)
     heroAbilityActivatedThisTurn := if (s.characteristics payment.source).any (·.types.contains .hero) then
       insertUnique p committed.heroAbilityActivatedThisTurn else committed.heroAbilityActivatedThisTurn
@@ -12688,6 +12705,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       failedClashThisTurn := []
       ownEffectGoldThisTurn := []
       intimidatedOpponentsThisTurn := []
+      abilityActivationsThisTurn := []
       pitchedCardFacesThisTurn := []
       beatenChestThisTurn := []
       destroyedDiseaseNamesThisTurn := []
