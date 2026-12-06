@@ -1973,6 +1973,8 @@ inductive HeroGroupEffect where
   | draw (includeController : Bool)
   /-- Each eligible hero draws up to their hero's Intellect (CR 4.4.3f). -/
   | refillHand (includeController : Bool)
+  /-- One hero draws up to their hero's Intellect. -/
+  | refillHandOf (player : PlayerRef)
   /-- Each hero chooses another hero; the chosen hero creates every listed token. -/
   | eachChoosesAnotherHeroForTokens (tokens : List CardId)
   /-- Each hero may search their deck for a matching item into the arena, then shuffle. -/
