@@ -9911,6 +9911,31 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let loaded := if before < after then loaded ++ [player] else loaded
     (s, [], [Frame.run ctrl src false env
       [.prim (.heroGroup (.searchItemIntoArenaForEachHero filter (some remaining) loaded))]])
+  | .heroGroup (.searchNamedItemIntoArenaForEachHero filter remaining loaded) =>
+    let order := remaining.getD (heroEffectOrder s ctrl true)
+    let frames : List Frame :=
+      match order with
+      | [] =>
+        if 2 ≤ loaded.length then
+          [Frame.run ctrl src false env [.grant .self_ (.grantKeyword .goAgain) .thisChainLink]]
+        else []
+      | player :: rest =>
+        let before := (s.zone (.player player .permanent)).length
+        let resume := Frame.run ctrl src false env
+          [.prim (.heroGroup (.finishNamedItemSearchForHero filter player before rest loaded))]
+        let candidates := (s.zone (.player player .deck)).filter fun id =>
+          (s.objectFace? id).any (cardFaceMatches filter)
+        if candidates.isEmpty then [resume] else
+          let choice : DeckSearchChoice := {
+            destination := .player player .permanent, reveal := false, mayFail := true,
+            shuffleAfter := true, searchesDeck := true }
+          [.chooseShuffleCards player 1 candidates [] false (some choice), resume]
+    (s, [], frames)
+  | .heroGroup (.finishNamedItemSearchForHero filter player before remaining loaded) =>
+    let after := (s.zone (.player player .permanent)).length
+    let loaded := if before < after then loaded ++ [player] else loaded
+    (s, [], [Frame.run ctrl src false env
+      [.prim (.heroGroup (.searchNamedItemIntoArenaForEachHero filter (some remaining) loaded))]])
   | .heroGroup (.opposingHeroDestroysChosenPermanent filter) =>
     let target := evalPlayerRef s ctrl .opposingHero
     let candidates := permanentDestructionChoices s target filter
@@ -12950,6 +12975,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | opposingHeroDestroysChosenPermanent _ =>
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | searchNamedItemIntoArenaForEachHero _ _ _ | finishNamedItemSearchForHero _ _ _ _ _ =>
+      exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | declarePhysicalDamageThreshold _ _ _ =>
       unfold execPrim
       try dsimp only
@@ -15071,6 +15098,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | searchItemIntoArenaForEachHero _ _ _ | finishItemSearchForHero _ _ _ _ _ =>
       exact ⟨rfl, rfl, id⟩
     | opposingHeroDestroysChosenPermanent _ =>
+      exact ⟨rfl, rfl, id⟩
+    | searchNamedItemIntoArenaForEachHero _ _ _ | finishNamedItemSearchForHero _ _ _ _ _ =>
       exact ⟨rfl, rfl, id⟩
     | defeatHero player => exact checkHeroDefeat_ttr_core (s.setLife (evalPlayerRef s ctrl player) 0)
     | banishHandForPower minimum remaining losses selected =>

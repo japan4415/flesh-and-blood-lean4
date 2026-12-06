@@ -50,8 +50,16 @@ def LSS_022_B : CardDef :=
         (.eachHeroDestroys { types := [.equipment] } (.const 1))) })
     with status := .full }
 
+/-- Drinking Buddy lets each hero search a Potion or Brew item, then grants Go Again. -/
+def LSS_023_R : CardDef :=
+  { WTR.draftCard LSS_023_R_meta [
+      .triggered .onAttack false none none {
+        body := .prim (.heroGroup (.searchNamedItemIntoArenaForEachHero
+          { anySubtypes := [.item], anyNameContains := ["Potion", "Brew"] })) } ]
+    with status := .full }
+
 /-- Cards whose effect IR is transcribed on top of the generated metadata. -/
-def overrides : List CardDef := [LSS_008, LSS_009, LSS_022_B]
+def overrides : List CardDef := [LSS_008, LSS_009, LSS_022_B, LSS_023_R]
 
 /-- Logical cards first printed in the LSS promo set. -/
 def lssCards : List CardDef :=
