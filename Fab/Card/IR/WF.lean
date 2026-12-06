@@ -566,6 +566,8 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
     c.wfBool numSlots && t.wfBool numSlots env hasX && e.wfBool numSlots env hasX
   | .may body ifDone =>
     body.wfBool numSlots env hasX && ifDone.wfBool numSlots env hasX
+  | .mayForPlayer _ body ifDone =>
+    body.wfBool numSlots env hasX && ifDone.wfBool numSlots env hasX
   | .chooseOne modes chooser =>
     modes.isNonEmpty && chooser.wfBool numSlots && modes.wfBool numSlots env hasX
   | .rollDie6 bindVar branches cont =>

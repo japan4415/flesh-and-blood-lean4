@@ -2954,6 +2954,8 @@ inductive Effect where
   | ifThen (cond : Condition) (thenBranch : Effect) (elseBranch : Effect)
   /-- Optional choice: controller may perform `body`; if performed, execute `ifDone` (I18). -/
   | may (body : Effect) (ifDone : Effect)
+  /-- Another player may resolve `body`; if they do, the effect controller resolves `ifDone`. -/
+  | mayForPlayer (player : PlayerRef) (body ifDone : Effect)
   /-- Modal choice: choose 1 branch from `modes` (Enlightened Strike, Pummel, Razor Reflex). -/
   | chooseOne (modes : EffectList) (chooser : PlayerRef := .controller)
   /-- Perform exactly one of these effects, selected uniformly without rolling a die. -/
