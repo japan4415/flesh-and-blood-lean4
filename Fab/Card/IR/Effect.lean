@@ -1983,6 +1983,12 @@ inductive HeroGroupEffect where
       (remaining : List PlayerId) (loaded : List PlayerId)
   /-- The opposing hero chooses and destroys a matching non-hero permanent they control. -/
   | opposingHeroDestroysChosenPermanent (filter : CardFilter)
+  /-- Each hero may search a named item into the arena; two or more successes grant Go Again. -/
+  | searchNamedItemIntoArenaForEachHero (filter : CardFilter) (remaining : Option (List PlayerId) := none)
+      (loaded : List PlayerId := [])
+  /-- Resume after one hero's named item search, tracking success by arena growth. -/
+  | finishNamedItemSearchForHero (filter : CardFilter) (player : PlayerId) (before : Nat)
+      (remaining : List PlayerId) (loaded : List PlayerId)
   /-- Each eligible hero gains one life. -/
   | gainLife (includeController : Bool)
   /-- Each hero chooses their permitted action category for their next turn. -/
