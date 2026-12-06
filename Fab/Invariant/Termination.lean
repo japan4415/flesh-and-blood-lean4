@@ -34,6 +34,7 @@ def effectSize : Effect → Nat
   | .seq es => 1 + effectListSize es
   | .ifThen _ t e => 1 + max (effectSize t) (effectSize e)
   | .may b d => 1 + effectSize b + effectSize d
+  | .mayForPlayer _ b d => 1 + max (effectSize b) (effectSize d)
   | .chooseOne ms _ | .randomOne ms => 1 + effectListSize ms
   | .rollDie6 _ _ c => 1 + effectSize c
   | .bindRevealTopCount _ _ _ _ c | .bindBanishTopCount _ _ _ _ c _ | .bindNumber _ _ c
@@ -143,7 +144,7 @@ theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : Ob
   | chooseArenaOpponent _ _ _
   | bindRevealTopCount _ _ _ _ _
   | bindBanishTopCount _ _ _ _ _ _ | bindNumber _ _ _ | bindRevealTopPitch _ _ _ _ | discardTopOfHand _ _ _ _ | discardChosen _ _ _ _ _ _
-  | banishChosen _ _ _ _ _ _ _ _ | banishChosenHandUntilEndPhase _ | decompose _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _
+  | banishChosen _ _ _ _ _ _ _ _ | banishChosenHandUntilEndPhase _ | mayForPlayer _ _ _ | decompose _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _
   | finishDestroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | destroyThen _ _ | destroyDeckTop _ _ _ _ | pitchTopOfHand _ _ _
   | payDestroyedPermanents _ _ _ _ _ | mayTapPermanent _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
     simp [Effect.isPureAuto] at hpure
