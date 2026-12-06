@@ -7945,6 +7945,10 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
     if spec.kind == .cardInZone .controller .graveyard then
       some (.prim (.moveCard (.declared id) .deck .top faceDown))
     else none
+  | .prim (.equipFromGraveyard (.slot 0)) =>
+    if spec.kind == .cardInZone .controller .graveyard then
+      some (.prim (.equipFromGraveyard (.declared id)))
+    else none
   | _ => none
 
 /-- Bind the required declared hero, attack, or weapon of an activated effect (CR 5.2.2b). -/
@@ -8522,7 +8526,8 @@ def activationRequiresCondition (required : Condition) : Condition → Bool
 def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat)
     (target : Option ObjId) (secondTarget : Option ObjId := none) : Option ActivationPlan := do
   if opposingAnnouncementsProhibited s p || ownedCardAnnouncementDenied s p source then none else
-  let origin ← ((.player p .hand :: .player p .banished :: .player p .graveyard :: .player p .arsenal :: .player p .inventory :: activationArenaZones s).find?
+  let origin ← ((.player p .hand :: .player p .banished :: .player p .graveyard :: .player p .arsenal ::
+    .player p .inventory :: .player p .hero :: activationArenaZones s).find?
     (fun z => (s.zone z).contains source))
   let fromHand := origin == .player p .hand
   let obj ← s.obj? source
@@ -8860,7 +8865,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
 /-- The indexed abilities currently available to a player holding priority. -/
 def availableActivations (s : GameState) (p : PlayerId) : List (ObjId × Nat × Option ObjId × Option ObjId) :=
   let sources := s.zone (.player p .hand) ++ s.zone (.player p .banished) ++
-    s.zone (.player p .graveyard) ++ s.zone (.player p .arsenal) ++ s.zone (.player p .inventory) ++ (activationArenaZones s).flatMap s.zone
+    s.zone (.player p .graveyard) ++ s.zone (.player p .arsenal) ++ s.zone (.player p .inventory) ++
+    s.zone (.player p .hero) ++ (activationArenaZones s).flatMap s.zone
   let candidates := sources.flatMap fun source =>
     (activationOptions s source).zipIdx.flatMap fun ((ability, _), index) =>
       match ability with

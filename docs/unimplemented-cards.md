@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **11 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **10 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -31,6 +31,5 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `LSS_003` | LSS003 | Taylor | `todo` |
 | `LSS_004` | LSS004 | Yorick, Weaver of Tales | `todo` |
 | `LSS_007` | LSS007 | Pink Visor | `todo` |
-| `LSS_021` | LSS021 | Frankie, Make Ends Meat | `todo` |
 | `LSS_006_Y` | LSS006 | Good Deeds Don't Go Unnoticed | `todo` |
 | `LSS_019_R` | LSS019 | Scarf for a Scarf | `todo` |

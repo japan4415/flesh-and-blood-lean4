@@ -2317,7 +2317,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
     funext fun spec => funext (hgraveTarget spec)
   unfold availableActivations
-  simp only [hz, hsources, hoptions, hplan, htargets, ha, hgrave, hinventory, hgraveFilter, hh, hheroTargets,
+  simp only [hz, hsources, hoptions, hplan, htargets, ha, hgrave, hinventory, hgraveFilter, hh, hheroZones p, hheroTargets,
     hbanished, hbanishedCandidates, hchain, h.combat, h.attacksAboveBasePower, funext hcanFlick, hsubcards, htappedChoices,
     hcounterChoices, hbanishPermanents, hcardTargetingHero, hmixed]
 

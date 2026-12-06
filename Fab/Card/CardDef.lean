@@ -173,6 +173,8 @@ structure CardFace where
   deckAllowsAnyClassClash : Bool := false
   /-- When all heroes would fail a Clash, this hero's controller chooses its winner (Brutus). -/
   choosesClashWinner : Bool := false
+  /-- Equipment this hero controls is banished instead of put into a graveyard (Frankie). -/
+  replacesEquipmentGraveyardWithBanishment : Bool := false
 deriving DecidableEq, Repr
 
 /-- Treat this face's printed ability text as empty. -/
