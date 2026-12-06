@@ -9911,6 +9911,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let loaded := if before < after then loaded ++ [player] else loaded
     (s, [], [Frame.run ctrl src false env
       [.prim (.heroGroup (.searchItemIntoArenaForEachHero filter (some remaining) loaded))]])
+  | .heroGroup (.opposingHeroDestroysChosenPermanent filter) =>
+    let target := evalPlayerRef s ctrl .opposingHero
+    let candidates := permanentDestructionChoices s target filter
+    let frames : List Frame :=
+      match candidates with
+      | [] => []
+      | [id] => [Frame.run ctrl src false env [.prim (.destroy (.declared id))]]
+      | ids => [Frame.chooseModal ctrl src false env
+          (ids.map fun id => Effect.prim (.destroy (.declared id))) (some target)]
+    (s, [], frames)
   | .heroGroup .discardOnNextOpposingDraw =>
     let reward := Effect.prim (.discardChoice (.ownerOfSlot 0) .any (.const 1))
     let watched := if s.phase == .actionPhase then
@@ -12938,6 +12948,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     | searchItemIntoArenaForEachHero _ _ _ | finishItemSearchForHero _ _ _ _ _ =>
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | opposingHeroDestroysChosenPermanent _ =>
+      exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | declarePhysicalDamageThreshold _ _ _ =>
       unfold execPrim
       try dsimp only
@@ -15057,6 +15069,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       try dsimp only
       split <;> exact ⟨rfl, rfl, id⟩
     | searchItemIntoArenaForEachHero _ _ _ | finishItemSearchForHero _ _ _ _ _ =>
+      exact ⟨rfl, rfl, id⟩
+    | opposingHeroDestroysChosenPermanent _ =>
       exact ⟨rfl, rfl, id⟩
     | defeatHero player => exact checkHeroDefeat_ttr_core (s.setLife (evalPlayerRef s ctrl player) 0)
     | banishHandForPower minimum remaining losses selected =>

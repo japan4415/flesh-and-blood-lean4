@@ -33,6 +33,14 @@ def JDG_060 : CardDef :=
         body := .prim (.gainResource .controller (.const 1)) } ]
     with status := .full }
 
+/-- Theryon punishes another hero destroying a card they do not control. -/
+def JDG_006 : CardDef :=
+  { WTR.draftCard JDG_006_meta [
+      .triggered .onOtherHeroDestroysNotOwned true none none {
+        body := .mayPayResources .controller 2
+          (.prim (.heroGroup (.opposingHeroDestroysChosenPermanent { excludeTypes := [.hero] }))) } ]
+    with status := .full }
+
 /-- Proclamation of Production lets each hero search an item into the arena or discard. -/
 def JDG_019 : CardDef :=
   { WTR.draftCard JDG_019_meta [
