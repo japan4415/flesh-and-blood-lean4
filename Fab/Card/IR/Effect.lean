@@ -2026,6 +2026,8 @@ inductive WeaponRetrievalSource where
   | graveyardUpTo (maximum : Nat)
   /-- Equip a weapon from inventory without paying a cost. -/
   | inventory
+  /-- Equip a weapon from the face-up banished zone without paying a cost. -/
+  | banished
 deriving DecidableEq, Repr
 
 /-- Recipient choice for creating one token per living hero. -/

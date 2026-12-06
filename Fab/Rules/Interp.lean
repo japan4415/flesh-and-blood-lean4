@@ -696,6 +696,10 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     | some o => decide (n ≤ o.counterCount k)
     | none => false
   | .weaponZoneCountEq n => decide ((s.zone (.player ctrl .weapon)).length == n)
+  | .activeAttackNameContains phrase =>
+    ((s.combat.bind CombatChain.activeLink?).bind (·.attack)).any fun id =>
+      (s.characteristics id).any fun chars =>
+        CardFace.containsNameWords { name := chars.name, splitNames := chars.names } phrase
   | .attackingHeroEquipmentCounterGe kind minimum =>
     (s.combat.bind CombatChain.activeLink?).any fun link =>
       (s.equippedCardIds link.attacker).any fun id =>
@@ -8913,6 +8917,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let candidates := match source with
       | .graveyardAtResourceCost | .graveyardUpTo _ => s.faceUpGraveyardContents ctrl
       | .inventory => s.zone (.player ctrl .inventory)
+      | .banished => s.faceUpBanishedContents ctrl
     let available := emptyWeaponZones s ctrl
     let allowSword := s.allowsTwoHandedSwordAsOneHanded ctrl
     let weapons := candidates.filterMap fun id => do
@@ -8931,7 +8936,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | _ =>
         let options := weapons.map fun (id, _) =>
           let equip := Effect.prim (.moveCard (.declared id) .weapon .top false)
-          if source == .inventory then equip else .mayPayResources .controller 1 equip
+          if source == .inventory || source == .banished then equip else .mayPayResources .controller 1 equip
         match options with
         | [] => []
         | [only] => if !mayDecline then [Frame.run ctrl src false env [only]] else
