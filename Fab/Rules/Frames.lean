@@ -9420,6 +9420,7 @@ def searchPlayOp (s : GameState) (asInstant : Bool) (discount : Nat) : Duration 
   | .thisChainLink =>
     ((s.combat.bind CombatChain.activeLink?).bind (·.attack)).map
       (fun attack => EffectOp.allowBanishedPlay (some attack))
+  | .nextActionPhase => some .allowBanishedPlayInActionPhase
   | _ => none
 
 /-- Apply a selection's entry counter before its arena movement is observed by rule events. -/
@@ -9933,9 +9934,10 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
               ((entered.obj? id).map (·.owner)).getD p else p
             target := .obj id
             op := op
-            duration := duration
-            endAfterTurnOf := if duration == .untilEndOfNextTurn then
+            duration := if duration == .nextActionPhase then .untilEndOfNextTurn else duration
+            endAfterTurnOf := if duration == .untilEndOfNextTurn || duration == .nextActionPhase then
               (entered.obj? id).map (fun object => (object.owner, s.turn)) else none
+            waitsForNextTurn := duration == .nextActionPhase
             timestamp := ⟨timestamp⟩ }
         if rebanishing then
           [permission, { permission with
