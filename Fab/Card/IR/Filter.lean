@@ -914,6 +914,8 @@ inductive Condition where
   | weaponZoneCountEq (n : Nat)
   /-- The attacking hero controls an equipment with at least this many counters of the kind. -/
   | attackingHeroEquipmentCounterGe (kind : CounterKind) (minimum : Nat)
+  /-- The current link's attack card has this phrase in its name. -/
+  | activeAttackNameContains (phrase : String)
   /-- Controller has charged their hero's soul this turn (MON: Light Warrior). -/
   | chargedThisTurn
   /-- A card of this color was charged to play this card (CR 5.1.9, 8.5.29). -/

@@ -84,9 +84,24 @@ def ASR_026_B : CardDef :=
     body := .seqL [.grant (.obj (.slot 0)) (.addPower (.const 1)) .thisChainLink, reward] }
   { WTR.draftCard ASR_026_B_meta [] (some effect) with status := .full }
 
+/-- Okana Scar Wraps trades an Edge of Autumn for power and recovers one after a Vengeance hit. -/
+def ASR_005 : CardDef :=
+  let edge : CardFilter := { nameIn := ["Edge of Autumn"] }
+  let ninja : CardFilter := { CardFilter.attackAction with supertypes := [.class_ .ninja] }
+  { WTR.draftCard ASR_005_meta [
+      .activated .attackReaction false {}
+        [{ cost := .tapSource }, { cost := .banishControlledPermanent edge .minusOneDefense }]
+        none false {
+        targets := [{ kind := .attackOnChainOrQueue, filter := ninja }]
+        body := .grant (.obj (.slot 0)) (.addPower (.const 1)) .thisChainLink },
+      .triggered .onControlledAttackHitsHero false none
+        (some (.activeAttackNameContains "Vengeance")) {
+        body := .may (.prim (.retrieveWeapon edge .banished)) .nop } ]
+    with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
 def overrides : List CardDef :=
-  [ASR_001, ASR_003, ASR_004, ASR_008_R, ASR_012_R, ASR_020_B, ASR_022_B, ASR_025_B, ASR_026_B]
+  [ASR_001, ASR_003, ASR_004, ASR_005, ASR_008_R, ASR_012_R, ASR_020_B, ASR_022_B, ASR_025_B, ASR_026_B]
 
 /-- Logical cards first printed in Armory Deck - Ira. -/
 def asrCards : List CardDef :=
