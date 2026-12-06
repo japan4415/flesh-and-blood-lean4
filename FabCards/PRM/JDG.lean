@@ -33,6 +33,15 @@ def JDG_060 : CardDef :=
         body := .prim (.gainResource .controller (.const 1)) } ]
     with status := .full }
 
+/-- Proclamation of Requisition trades a red card for an opponent's chosen item or landmark. -/
+def JDG_003 : CardDef :=
+  { WTR.draftCard JDG_003_meta [
+      .activated .action false {}
+        [{ cost := .discardChoice { color := some .red } 1 }, { cost := .destroySelf }]
+        none false {
+        body := .opponentsChoosePermanentToSteal { anySubtypes := [.item, .landmark] } } ]
+    with status := .full }
+
 /-- Gavel of Natural Order grows on an opponent's first off-turn action and resets at end phase. -/
 def JDG_005 : CardDef :=
   { WTR.draftCard JDG_005_meta [
