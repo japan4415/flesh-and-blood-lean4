@@ -4,6 +4,13 @@ public import Fab.Card.CardDef
 public import FabCards.LSS.Meta
 public import FabCards.PRM
 public import FabCards.WTR
+public import FabCards.ARC
+public import FabCards.CRU
+public import FabCards.DYN
+public import FabCards.ELE
+public import FabCards.EVR
+public import FabCards.MON
+public import FabCards.UPR
 
 /-!
 # LSS promo logical cards
@@ -58,8 +65,17 @@ def LSS_023_R : CardDef :=
           { anySubtypes := [.item], anyNameContains := ["Potion", "Brew"] })) } ]
     with status := .full }
 
+/-- Tales of Adventure gives each other hero a token choice and creates Copper, Silver, Gold. -/
+def LSS_005_B : CardDef :=
+  let tokens := [UPR.UPR_042.id, ELE.ELE_109.id, ELE.ELE_110.id, DYN.DYN_244.id,
+    WTR.WTR_225.id, ARC.ARC_112.id, WTR.WTR_075.id, MON.MON_186.id,
+    MON.MON_104.id, CRU.CRU_075.id]
+  { WTR.draftCard LSS_005_B_meta [] (some {
+      body := .prim (.heroGroup (.eachOtherHeroChoosesToken tokens
+        [CRU.CRU_197.id, EVR.EVR_195.id, DYN.DYN_243.id])) }) with status := .full }
+
 /-- Cards whose effect IR is transcribed on top of the generated metadata. -/
-def overrides : List CardDef := [LSS_008, LSS_009, LSS_022_B, LSS_023_R]
+def overrides : List CardDef := [LSS_005_B, LSS_008, LSS_009, LSS_022_B, LSS_023_R]
 
 /-- Logical cards first printed in the LSS promo set. -/
 def lssCards : List CardDef :=

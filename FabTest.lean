@@ -6,6 +6,7 @@ public import FabDriver
 public import FabTest.RulesVersion
 public import FabTest.Fixtures
 public import FabTest.Core
+public import FabTest.TalesOfAdventureSimulations
 public import FabTest.BlazeSimulations
 public import FabTest.BrutusSimulations
 public import FabTest.PolishedBladeSimulations
