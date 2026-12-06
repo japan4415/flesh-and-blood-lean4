@@ -8423,6 +8423,15 @@ def revealNamedThenSearchAttacker (s : GameState) (ctrl : PlayerId) (src : ObjId
       else [.chooseShuffleCards ctrl limit candidates [] false (some search)]
     (banished, reveal :: events, next)
 
+/-- The equipment whose printed replacement intercepts a sharpen of this target. -/
+def sharpenReplacementEquipment? (s : GameState) (ctrl : PlayerId) (target : ObjId) : Option ObjId :=
+  ((s.equippedCardIds ctrl).filter fun equipment =>
+    (s.objectFace? equipment).any fun face =>
+      face.abilities.any fun
+        | .replacement .standard (.wouldSharpen filter) _ =>
+          (s.objectFace? target).any (cardFaceMatches filter)
+        | _ => false).head?
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -10556,10 +10565,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let cleanup := Effect.prim (.removeAllCounters (.declared id) (some .plusOnePower))
       let scheduled := registerDelayedEffect sharpened ctrl src (.phase .endPhase) cleanup count
       let record : Sharpening := { player := ctrl, target := id, wasSword := subtypes.contains .sword }
+      let extra := (sharpenReplacementEquipment? s ctrl id).toList.map fun equipment =>
+        Frame.run ctrl src false env
+          [.mayPayResources .controller 1 (.seqL [.prim (.destroy (.declared equipment)),
+            .prim (.sharpen (.declared id))])]
       ({ scheduled with
         activeEffects := remaining
         sharpenedThisTurn := List.replicate count record ++ s.sharpenedThisTurn },
-        List.replicate count (.sharpened ctrl id), [])
+        List.replicate count (.sharpened ctrl id), extra)
   | .addCounter oref k n =>
     match evalObjRef src oref with
     | none => (s, [], [])
