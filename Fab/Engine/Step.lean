@@ -174,7 +174,14 @@ def recordAttributedDestructions (before after : GameState) (events : List Event
           !seen.any (fun (actor, card) => actor == player && cardFaceMatches filter card)
       | _ => false
     ((player, destroyed) :: seen, pending ++ triggers)) (history, [])
-  (uncredited.reverse ++ current, triggers)
+  let observers := match destructionActor before with
+    | none => []
+    | some player =>
+      (events.filterMap (destroyedArenaCard? before)).flatMap fun (controller, _) =>
+        if controller == player then [] else
+          (livingPlayers before).filter (· != player) |>.flatMap fun observer =>
+            installedCardTriggers before observer (· == .onOtherHeroDestroysNotOwned)
+  (uncredited.reverse ++ current, triggers ++ observers)
 
 /-- Evaluate conditional Go Again exactly as for attack power. -/
 def conditionalGoAgainForPower (s : GameState) (link : ChainLink) : Bool :=

@@ -167,6 +167,8 @@ inductive Trigger where
   | onOpponentFirstOffTurnPlay
   /-- An opponent activated their first ability this turn during another player's turn. -/
   | onOpponentFirstOffTurnAbility
+  /-- Another hero destroys a card they do not control (Theryon). -/
+  | onOtherHeroDestroysNotOwned
   /-- Observe the controller's indicated non-attack action card paid this turn. -/
   | onPlayNthNonAttackAction (ordinal : Nat)
   /-- The controller finished paying to play a card with an arcane damage effect. -/
@@ -1979,6 +1981,8 @@ inductive HeroGroupEffect where
   /-- Resume after one hero's item search, tracking success by arena growth. -/
   | finishItemSearchForHero (filter : CardFilter) (player : PlayerId) (before : Nat)
       (remaining : List PlayerId) (loaded : List PlayerId)
+  /-- The opposing hero chooses and destroys a matching non-hero permanent they control. -/
+  | opposingHeroDestroysChosenPermanent (filter : CardFilter)
   /-- Each eligible hero gains one life. -/
   | gainLife (includeController : Bool)
   /-- Each hero chooses their permitted action category for their next turn. -/
