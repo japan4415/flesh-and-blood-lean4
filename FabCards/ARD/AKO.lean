@@ -37,8 +37,15 @@ def AKO_024_B : CardDef :=
   let front := { AKO_024_B_meta.front with playRequirement := some .discardedSixPowerThisTurn }
   { AKO_024_B_meta with front, status := .full }
 
+/-- Strength Rules All reveals an opponent's arsenal card and banishes a cheap attack. -/
+def AKO_013_R : CardDef :=
+  { WTR.draftCard AKO_013_R_meta [
+      .triggered .onHitHero false none none {
+        body := .prim (.arsenalEffect (.revealAndBanishOpposingBelowDamage .defendingHero)) } ]
+    with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [AKO_004, AKO_005, AKO_024_B]
+def overrides : List CardDef := [AKO_004, AKO_005, AKO_024_B, AKO_013_R]
 
 /-- Logical cards first printed in Armory Deck - Kayo. -/
 def akoCards : List CardDef :=

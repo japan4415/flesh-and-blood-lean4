@@ -1263,6 +1263,8 @@ inductive ArsenalEffect where
   | turnFaceUp
   /-- Turn every arsenal card face up, then create tokens if any arsenal has the given color. -/
   | revealAllForColorToken (color : ColorStrip) (token : CardId) (count : Nat)
+  /-- Turn one card in the player's arsenal face up, then banish it if it is a cheap attack. -/
+  | revealAndBanishOpposingBelowDamage (player : PlayerRef)
   /-- Look at the deck top and optionally load an arrow from hand or that position. -/
   | loadFromHandOrDeck
   /-- The controller may put a card from hand face down into their arsenal. -/
