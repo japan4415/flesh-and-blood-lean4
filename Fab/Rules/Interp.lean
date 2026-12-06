@@ -695,6 +695,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     match s.obj? src with
     | some o => decide (n ≤ o.counterCount k)
     | none => false
+  | .weaponZoneCountEq n => decide ((s.zone (.player ctrl .weapon)).length == n)
   | .sourceInArsenal => (s.zone (.player ctrl .arsenal)).contains src
   | .sourceInFaceUpArsenal =>
     s.locate src == some (.player ctrl .arsenal) && (s.obj? src).any (!·.faceDown)
