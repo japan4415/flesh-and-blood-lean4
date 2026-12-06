@@ -2744,22 +2744,49 @@ def weaponShatterController? (s : GameState) (effect : ContinuousEffect) : Optio
   | .weaponAttacks weapon, .weaponDamageMayShatter => (s.characteristics weapon).map (·.controller)
   | _, _ => none
 
+/-- Discard the hand cards paid for optional prevention (CR 6.4.10). -/
+def settlePreventionDiscards (s : GameState) (result : ReplacementState) : GameState × List Event :=
+  match result.event with
+  | .damage target .. => discardManyObjs s target result.discardedCards
+  | _ => (s, [])
+
+/-- Draw `count` cards for one player without replacement effects. -/
+def drawManyCards (s : GameState) (player : PlayerId) : Nat → GameState × List Event
+  | 0 => (s, [])
+  | count + 1 =>
+    let (drawn, first) := drawOne s player
+    let (later, events) := drawManyCards drawn player count
+    (later, first ++ events)
+
+/-- Draw the cards awarded by optional prevention. -/
+def settlePreventionDraws (s : GameState) : List (PlayerId × Nat) → GameState × List Event
+  | [] => (s, [])
+  | (player, count) :: rest =>
+    let (drawn, events) := drawManyCards s player count
+    let (later, more) := settlePreventionDraws drawn rest
+    (later, events ++ more)
+
 /-- Settle costs and consumed effects before making the life change of a damage event. -/
 def settleDamagePrevention (s : GameState) (result : ReplacementState) : GameState × List Event :=
   let (paid, spent) := removeCountersFromObjects (damagePreventionBoard s result) result.counterRemovals
   let (settled, destroyed) := destroyManyObjs paid result.destroyedSources
   let (banished, moved) := banishDamagePreventionSources settled result
-  let (rewarded, created) := settlePreventionRewards banished result.orderedPreventionRewards
+  let rewarded := (settlePreventionRewards banished result.orderedPreventionRewards).1
+  let created := (settlePreventionRewards banished result.orderedPreventionRewards).2
+  let discarded := (settlePreventionDiscards rewarded result).1
+  let discardEvents := (settlePreventionDiscards rewarded result).2
+  let drawnCards := (settlePreventionDraws discarded result.preventionDraws).1
+  let drawEvents := (settlePreventionDraws discarded result.preventionDraws).2
   let shatter := s.activeEffects.findSome? fun effect =>
     if result.usedIds.contains effect.id then weaponShatterController? s effect else none
   let actor := shatter.orElse fun _ => match result.event with
     | .damage target .. => some target
     | _ => none
-  let logged := { rewarded with
+  let logged := { drawnCards with
     destroyedCardsByPlayerThisTurn := playerDestructionHistory paid rewarded destroyed actor }
   let preventionEvents := result.arcanePreventions.map fun (source, amount) =>
     Event.arcaneDamagePrevented source amount
-  (logged, spent ++ destroyed ++ moved ++ created ++ preventionEvents)
+  (logged, spent ++ destroyed ++ moved ++ created ++ discardEvents ++ drawEvents ++ preventionEvents)
 
 /-- Removing counters preserves board, ownership, physical cards, and rollback fields. -/
 theorem removeCountersFromObjects_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
@@ -2829,6 +2856,86 @@ private theorem banishDamagePreventionSources_ttr (s : GameState) (result : Repl
     result.allySourcePreventions
   exact ⟨later.1.trans h.1, later.2.1.trans h.2.1, later.2.2.trans h.2.2⟩
 
+private theorem settlePreventionDiscards_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (result : ReplacementState) :
+    let settled := (settlePreventionDiscards s result).1
+    settled.WF ∧ settled.OwnerOk ∧ settled.physIds.Perm s.physIds ∧ settled.config = s.config ∧
+      settled.playRollback = s.playRollback := by
+  unfold settlePreventionDiscards
+  cases result.event with
+  | damage target kind amount tag => exact discardManyObjs_inv target result.discardedCards hwf hok
+  | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+
+private theorem settlePreventionDiscards_ttr (s : GameState) (result : ReplacementState) :
+    let settled := (settlePreventionDiscards s result).1
+    settled.turn = s.turn ∧ settled.tournament = s.tournament ∧ settled.result = s.result := by
+  unfold settlePreventionDiscards
+  cases result.event with
+  | damage target kind amount tag => exact discardManyObjs_ttr target result.discardedCards s
+  | _ => exact ⟨rfl, rfl, rfl⟩
+
+private theorem drawManyCards_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (player : PlayerId) :
+    ∀ count : Nat,
+      let settled := (drawManyCards s player count).1
+      settled.WF ∧ settled.OwnerOk ∧ settled.physIds.Perm s.physIds ∧ settled.config = s.config ∧
+        settled.playRollback = s.playRollback
+  | 0 => ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | count + 1 => by
+    have hw := drawOne_wf (s := s) (p := player) hwf
+    have ho := drawOne_ownerOk (s := s) (p := player) hwf hok
+    have hp := drawOne_physIds (s := s) (p := player) hwf
+    have hm := drawOne_meta s player
+    obtain ⟨hw', ho', hp', hc', hr'⟩ := drawManyCards_inv hw ho player count
+    exact ⟨hw', ho', hp'.trans hp, hc'.trans hm.1, hr'.trans hm.2⟩
+
+private theorem drawOne_turn_tournament_result_local (s : GameState) (player : PlayerId) :
+    (drawOne s player).1.turn = s.turn ∧ (drawOne s player).1.tournament = s.tournament ∧
+      (drawOne s player).1.result = s.result := by
+  unfold drawOne
+  split
+  · exact ⟨rfl, rfl, rfl⟩
+  · cases s.zone (.player player .deck) with
+    | nil => exact ⟨rfl, rfl, rfl⟩
+    | cons id _ =>
+      dsimp only
+      cases hm : moveObj s id (.player player .hand) .top false with
+      | none => exact ⟨rfl, rfl, rfl⟩
+      | some res =>
+        obtain ⟨next, _⟩ := res
+        exact moveObj_ttr_core (s' := next) hm
+
+private theorem drawManyCards_ttr (s : GameState) (player : PlayerId) :
+    ∀ count : Nat,
+      let settled := (drawManyCards s player count).1
+      settled.turn = s.turn ∧ settled.tournament = s.tournament ∧ settled.result = s.result
+  | 0 => ⟨rfl, rfl, rfl⟩
+  | count + 1 => by
+    have drawn := drawOne_turn_tournament_result_local s player
+    obtain ⟨ht, htn, hr⟩ := drawManyCards_ttr (drawOne s player).1 player count
+    exact ⟨ht.trans drawn.1, htn.trans drawn.2.1, hr.trans drawn.2.2⟩
+
+private theorem settlePreventionDraws_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) :
+    ∀ draws : List (PlayerId × Nat),
+      let settled := (settlePreventionDraws s draws).1
+      settled.WF ∧ settled.OwnerOk ∧ settled.physIds.Perm s.physIds ∧ settled.config = s.config ∧
+        settled.playRollback = s.playRollback
+  | [] => ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | (player, count) :: rest => by
+    obtain ⟨hw, ho, hp, hc, hr⟩ := drawManyCards_inv hwf hok player count
+    obtain ⟨hw', ho', hp', hc', hr'⟩ := settlePreventionDraws_inv hw ho rest
+    exact ⟨hw', ho', hp'.trans hp, hc'.trans hc, hr'.trans hr⟩
+
+private theorem settlePreventionDraws_ttr (s : GameState) :
+    ∀ draws : List (PlayerId × Nat),
+      let settled := (settlePreventionDraws s draws).1
+      settled.turn = s.turn ∧ settled.tournament = s.tournament ∧ settled.result = s.result
+  | [] => ⟨rfl, rfl, rfl⟩
+  | (player, count) :: rest => by
+    obtain ⟨ht, htn, hr⟩ := drawManyCards_ttr s player count
+    obtain ⟨ht', htn', hr'⟩ := settlePreventionDraws_ttr (drawManyCards s player count).1 rest
+    exact ⟨ht'.trans ht, htn'.trans htn, hr'.trans hr⟩
+
 /-- Settling prevention costs preserves the structural and rollback invariants. -/
 theorem settleDamagePrevention_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (result : ReplacementState) :
@@ -2842,9 +2949,13 @@ theorem settleDamagePrevention_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk
   obtain ⟨hw', ho', hp', hc', hr'⟩ := destroyManyObjs_inv result.destroyedSources hw ho
   obtain ⟨hw'', ho'', hp'', hc'', hr''⟩ := banishDamagePreventionSources_inv hw' ho' result
   obtain ⟨hwFinal, hoFinal, hpFinal, hcFinal, hrFinal⟩ := settlePreventionRewards_inv hw'' ho'' result.orderedPreventionRewards
-  exact ⟨GameState.WF.congr hwFinal rfl rfl rfl rfl, GameState.OwnerOk.congr hoFinal rfl rfl,
-    hp ▸ (hpFinal.trans (hp''.trans hp')),
-    hcFinal.trans (hc''.trans (hc'.trans hc)), hrFinal.trans (hr''.trans (hr'.trans hr))⟩
+  obtain ⟨hwD, hoD, hpD, hcD, hrD⟩ := settlePreventionDiscards_inv hwFinal hoFinal result
+  obtain ⟨hwDraw, hoDraw, hpDraw, hcDraw, hrDraw⟩ :=
+    settlePreventionDraws_inv hwD hoD result.preventionDraws
+  exact ⟨GameState.WF.congr hwDraw rfl rfl rfl rfl, GameState.OwnerOk.congr hoDraw rfl rfl,
+    hp ▸ (hpDraw.trans (hpD.trans (hpFinal.trans (hp''.trans hp')))),
+    hcDraw.trans (hcD.trans (hcFinal.trans (hc''.trans (hc'.trans hc)))),
+    hrDraw.trans (hrD.trans (hrFinal.trans (hr''.trans (hr'.trans hr))))⟩
 
 /-- Settling prevention costs preserves turn, tournament, and game result. -/
 theorem settleDamagePrevention_ttr (s : GameState) (result : ReplacementState) :
@@ -2858,8 +2969,13 @@ theorem settleDamagePrevention_ttr (s : GameState) (result : ReplacementState) :
   let banished := (banishDamagePreventionSources destroyed result).1
   obtain ⟨ht'', htn'', hr''⟩ := banishDamagePreventionSources_ttr destroyed result
   obtain ⟨htFinal, htnFinal, hrFinal⟩ := settlePreventionRewards_ttr banished result.orderedPreventionRewards
-  exact ⟨htFinal.trans (ht''.trans (ht'.trans ht)), htnFinal.trans (htn''.trans (htn'.trans htn)),
-    hrFinal.trans (hr''.trans (hr'.trans hr))⟩
+  let rewarded := (settlePreventionRewards banished result.orderedPreventionRewards).1
+  obtain ⟨htD, htnD, hrD⟩ := settlePreventionDiscards_ttr rewarded result
+  let discarded := (settlePreventionDiscards rewarded result).1
+  obtain ⟨htDraw, htnDraw, hrDraw⟩ := settlePreventionDraws_ttr discarded result.preventionDraws
+  exact ⟨htDraw.trans (htD.trans (htFinal.trans (ht''.trans (ht'.trans ht)))),
+    htnDraw.trans (htnD.trans (htnFinal.trans (htn''.trans (htn'.trans htn)))),
+    hrDraw.trans (hrD.trans (hrFinal.trans (hr''.trans (hr'.trans hr))))⟩
 
 /-- Emit damage and its lethal attribution from the exact post-prevention amount. -/
 def heroDamageEvents (s : GameState) (target : PlayerId) (kind : DamageKind) (amount : Nat)
@@ -3659,7 +3775,7 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
         match effect.action with
         -- Redirection must collect prevention effects for the new recipient.
         | .redirectDamageToHero .. => true
-        | .banishPrevent _ | .spellvoidPrevent _ | .spellvoidByEquipmentNamePrevent _
+        | .banishPrevent _ | .discardInstantPrevent .. | .spellvoidPrevent _ | .spellvoidByEquipmentNamePrevent _
         | .quellPrevent _ | .resistPrevent _
         | .permanentPrevent _ | .controlledCounterPrevent .. | .soulCardPrevent ..
         | .mandatorySoulCardPrevent .. => true
@@ -9170,6 +9286,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       { id := s.nextTimestamp, source := src, controller := ctrl, stage := .prevention
         action := .reduceNextPhysicalPrevention 1 }
     ({ s with activeReplacements := s.activeReplacements ++ [modifier], nextTimestamp := s.nextTimestamp + 1 }, [], [])
+  | .equipmentOperation (.installDiscardInstantPrevention amount) =>
+    let candidates := (s.zone (.player ctrl .hand)).filter fun id =>
+      (s.objectFace? id).any (fun face => face.hasType .instant)
+    let modifier : ReplacementEffect :=
+      { id := s.nextTimestamp, source := src, controller := ctrl, stage := .prevention
+        action := .discardInstantPrevent amount candidates, optional := true }
+    ({ s with activeReplacements := s.activeReplacements ++ [modifier], nextTimestamp := s.nextTimestamp + 1 }, [], [])
   | .equipmentOperation (.restoreGraveyardWeapon counter) =>
     let origin := Zone.player ctrl .graveyard
     let destination := Zone.player ctrl .weapon
@@ -13118,7 +13241,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | increaseEvoDefense =>
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | drawWithMatchingSubcards _ _ | wardForDeclaredX _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | preparePermanentDamageAbility _ _ _ _ | reduceNextPhysicalPrevention =>
+    | preparePermanentDamageAbility _ _ _ _ | reduceNextPhysicalPrevention | installDiscardInstantPrevention _ =>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
         List.Perm.refl _, rfl, rfl⟩
     | restoreGraveyardWeapon counter =>
@@ -15139,7 +15262,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       try dsimp only
       split <;> exact ⟨rfl, rfl, id⟩
     | increaseEvoDefense => exact ⟨rfl, rfl, id⟩
-    | drawWithMatchingSubcards _ _ | preparePermanentDamageAbility _ _ _ _ | reduceNextPhysicalPrevention
+    | drawWithMatchingSubcards _ _ | preparePermanentDamageAbility _ _ _ _ | reduceNextPhysicalPrevention | installDiscardInstantPrevention _
     | wardForDeclaredX _ => exact ⟨rfl, rfl, id⟩
     | restoreGraveyardWeapon counter =>
       unfold execPrim

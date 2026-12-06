@@ -76,8 +76,15 @@ def AST_027_B : CardDef :=
         .ifThen (.dealtArcaneDamageThisTurn) (.prim (.draw .controller (.const 1))) .nop ] })
     with status := .full }
 
+/-- Cap of Quick Thinking installs a this-turn discard-instant prevention. -/
+def AST_003 : CardDef :=
+  { WTR.draftCard AST_003_meta [
+      .activated .instant false {} [{ cost := .destroySelf }] none false {
+        body := .prim (.equipmentOperation (.installDiscardInstantPrevention 1)) } ]
+    with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [AST_004, AST_005, AST_006, AST_013_R, AST_015_R, AST_023_Y, AST_027_B]
+def overrides : List CardDef := [AST_003, AST_004, AST_005, AST_006, AST_013_R, AST_015_R, AST_023_Y, AST_027_B]
 
 /-- Logical cards first printed in Armory Deck - Aurora. -/
 def astCards : List CardDef :=
