@@ -1456,6 +1456,38 @@ private theorem untapOne_ttr (s : GameState) (player : PlayerId) (target : Optio
 def turnCardsFaceUp (s : GameState) (ids : List ObjId) : GameState :=
   s.mapObjects (fun object => { object with faceDown := false }) (fun id => !ids.contains id)
 
+theorem banishOne_meta {s s' : GameState} {id id' : ObjId} {fd : Bool} {banisher : Option PlayerId}
+    {es : List Event} (h : banishOne s id fd banisher = some (s', id', es)) :
+    s'.config = s.config ∧ s'.playRollback = s.playRollback := by
+  unfold banishOne at h
+  split at h
+  · rename_i src o _ _
+    dsimp only at h
+    cases hm : moveObj s id (Zone.player o.owner .banished) .top fd with
+    | none => simp only [hm] at h; cases h
+    | some res =>
+      obtain ⟨s1, id1⟩ := res
+      simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl, rfl⟩ := h
+      exact moveObj_config_rollback hm
+  · cases h
+
+theorem banishOne_ttr {s s' : GameState} {id id' : ObjId} {fd : Bool} {banisher : Option PlayerId}
+    {es : List Event} (h : banishOne s id fd banisher = some (s', id', es)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold banishOne at h
+  split at h
+  · rename_i src o _ _
+    dsimp only at h
+    cases hm : moveObj s id (Zone.player o.owner .banished) .top fd with
+    | none => simp only [hm] at h; cases h
+    | some res =>
+      obtain ⟨s1, id1⟩ := res
+      simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl, rfl⟩ := h
+      exact moveObj_ttr_core hm
+  · cases h
+
 private theorem turnCardsFaceUp_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ids : List ObjId) :
     (turnCardsFaceUp s ids).WF ∧ (turnCardsFaceUp s ids).OwnerOk ∧
       (turnCardsFaceUp s ids).physIds.Perm s.physIds ∧
@@ -11385,6 +11417,22 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
             activeEffects := moved.activeEffects ++ modifiers
             nextTimestamp := moved.nextTimestamp + modifiers.length }, [.moved card id origin destination], [])
     else (s, [], [])
+  | .arsenalEffect (.revealAndBanishOpposingBelowDamage pref) =>
+    let target := evalPlayerRef s ctrl pref
+    let damage := ((s.combat.bind CombatChain.activeLink?).map (·.damageDealt)).getD 0
+    let arsenal := s.zone (.player target .arsenal)
+    if arsenal.isEmpty then (s, [], [])
+    else
+      let topId := (arsenal.head?).getD ⟨0⟩
+      let revealed := turnCardsFaceUp s [topId]
+      let qualifies := (revealed.objectFace? topId).any fun face =>
+        face.types.contains .action && face.subtypes.contains .attack &&
+          face.power.any (fun power => decide (power < Int.ofNat damage))
+      if qualifies then
+        match banishOne revealed topId false (some ctrl) with
+        | some (after, _, events) => (after, events, [])
+        | none => (revealed, [], [])
+      else (revealed, [], [])
   | .arsenalEffect (.revealAllForColorToken color token count) =>
     let arsenal := (allPlayers s.playerCount).flatMap (fun player => s.zone (.player player .arsenal))
     let hidden := arsenal.filter fun id => (s.obj? id).any (·.faceDown)
@@ -14348,6 +14396,23 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | paidFaceUpGoAgain _ =>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     | revealAllForColorToken _ _ _ => exact turnCardsFaceUp_inv hwf hok _
+    | revealAndBanishOpposingBelowDamage player =>
+      unfold execPrim
+      try dsimp only
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · split
+        · split
+          · rename_i after id' events hb
+            let topId := (s.zone (.player (evalPlayerRef s ctrl player) .arsenal)).head?.getD ⟨0⟩
+            obtain ⟨hw, ho, hp, hc, hr⟩ := turnCardsFaceUp_inv hwf hok [topId]
+            have hw' := banishOne_wf (s := turnCardsFaceUp s [topId]) (s' := after) hw hb
+            have ho' := banishOne_ownerOk (s := turnCardsFaceUp s [topId]) (s' := after) hw ho hb
+            have hp' := banishOne_physIds (s := turnCardsFaceUp s [topId]) (s' := after) hw hb
+            have hc' := banishOne_meta (s := turnCardsFaceUp s [topId]) (s' := after) hb
+            exact ⟨hw', ho', hp'.trans hp, hc'.1.trans hc, hc'.2.trans hr⟩
+          · exact turnCardsFaceUp_inv hwf hok _
+        · exact turnCardsFaceUp_inv hwf hok _
     | loadSelectedForHero instruction player card _ _ =>
       unfold execPrim
       try dsimp only
@@ -16346,6 +16411,22 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           · rename_i moved id hmove
             have fields := moveObj_ttr_core hmove
             exact ⟨fields.1, fields.2.1, fun h => fields.2.2 ▸ h⟩
+    | revealAndBanishOpposingBelowDamage player =>
+      unfold execPrim
+      try dsimp only
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · split
+        · split
+          · rename_i after id' events hb
+            let topId := (s.zone (.player (evalPlayerRef s ctrl player) .arsenal)).head?.getD ⟨0⟩
+            obtain ⟨ht, htn, hr⟩ := banishOne_ttr (s := turnCardsFaceUp s [topId]) (s' := after) hb
+            have hA : (turnCardsFaceUp s [topId]).turn = s.turn := rfl
+            have hB : (turnCardsFaceUp s [topId]).tournament = s.tournament := rfl
+            have hC : (turnCardsFaceUp s [topId]).result = s.result := rfl
+            exact ⟨ht.trans hA, htn.trans hB, fun hnone => hC.symm.trans (hr.symm.trans hnone)⟩
+          · exact ⟨rfl, rfl, id⟩
+        · exact ⟨rfl, rfl, id⟩
     | _ => exact ⟨rfl, rfl, id⟩
   | lookAtDeckTop who mode =>
     cases mode with
