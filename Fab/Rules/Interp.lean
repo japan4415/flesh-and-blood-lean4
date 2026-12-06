@@ -9870,6 +9870,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s, [], frames)
   | .heroGroup (.draw includeController) =>
     (s, [], (heroEffectOrder s ctrl includeController).map fun player => effectDrawFrame ctrl src player 1)
+  | .heroGroup (.refillHandOf pref) =>
+    let player := evalPlayerRef s ctrl pref
+    let intellect := ((s.heroZoneObjects player).head?.bind s.characteristics).bind (·.intellect)
+    let missing := clampNonNeg (intellect.getD 4) - (s.zone (.player player .hand)).length
+    (s, [], if missing == 0 then [] else [Frame.run ctrl src false env
+      [.prim (.draw (.seated player) (.const missing))]])
   | .heroGroup (.refillHand includeController) =>
     let players := heroEffectOrder s ctrl includeController
     let effects := players.filterMap fun player =>
@@ -12977,6 +12983,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | searchNamedItemIntoArenaForEachHero _ _ _ | finishNamedItemSearchForHero _ _ _ _ _ =>
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | refillHandOf _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | declarePhysicalDamageThreshold _ _ _ =>
       unfold execPrim
       try dsimp only
@@ -15101,6 +15108,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨rfl, rfl, id⟩
     | searchNamedItemIntoArenaForEachHero _ _ _ | finishNamedItemSearchForHero _ _ _ _ _ =>
       exact ⟨rfl, rfl, id⟩
+    | refillHandOf _ => exact ⟨rfl, rfl, id⟩
     | defeatHero player => exact checkHeroDefeat_ttr_core (s.setLife (evalPlayerRef s ctrl player) 0)
     | banishHandForPower minimum remaining losses selected =>
       exact banishHandForPowerStep_ttr s ctrl src env minimum

@@ -44,8 +44,18 @@ def APS_024_B : CardDef :=
         body := .prim (.crowdRespond (.player .controller) .cheer) } ]
     with status := .full }
 
+/-- Standing Ovation takes an extra turn on hit when three suspense auras left this turn. -/
+def APS_019_B : CardDef :=
+  { WTR.draftCard APS_019_B_meta [
+      .triggered .onHitHero false none (some (.aurasLeftArenaThisTurn .suspense 3)) {
+        body := .seqL [
+          .prim (.heroGroup .scheduleExtraTurn),
+          .onPlayerEndPhase .controller
+            (.prim (.heroGroup (.refillHandOf .defendingHero))) ] } ]
+    with status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [APS_003, APS_008_R, APS_024_B]
+def overrides : List CardDef := [APS_003, APS_008_R, APS_019_B, APS_024_B]
 
 /-- Logical cards first printed in Armory Deck - Pleiades. -/
 def apsCards : List CardDef :=
