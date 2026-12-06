@@ -53,6 +53,27 @@ def AHA_003 : CardDef :=
           (equippedOnly := true) (reward := some (.destroySourceThenDraw 1))) } ]
     with status := .full }
 
+/-- Polished Blade spends +1 power counters on the attacking sword for X + 1 modes. -/
+def AHA_009_R : CardDef :=
+  let swordAttack : CardFilter := {
+    isWeaponAttack := true, subtypes := [.sword], requiresOnCombatChain := true }
+  let nextSword : CardFilter := { isWeaponAttack := true, subtypes := [.sword] }
+  let target := [{ kind := .attackOnChainOrQueue, filter := swordAttack }]
+  let sword := ModScope.obj (.slot 0)
+  let play : EffectDef := {
+    variableCounterCost := some .plusOnePower
+    playModesXPlusOne := true
+    modes := [
+      { label := some "Go again", targets := target
+        body := .grant sword (.grantKeyword .goAgain) .thisChainLink },
+      { label := some "Attack again", targets := target
+        body := .grant sword .additionalWeaponAttack .thisTurn },
+      { label := some "Cost less", targets := target
+        body := .grant (.nextAttack nextSword) (.modifyCost (-1)) .thisTurn } ] }
+  { AHA_009_R_meta with
+    front := { AHA_009_R_meta.front with playEffect := some play }
+    status := .full }
+
 /-- Reverent Rerebrace replaces a Zenith Blade sharpen with a paid additional sharpen. -/
 def AHA_005 : CardDef :=
   { WTR.draftCard AHA_005_meta [
@@ -61,7 +82,7 @@ def AHA_005 : CardDef :=
     with status := .full }
 
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [AHA_003, AHA_005, AHA_006, AHA_011_R, AHA_016_Y, AHA_023_B]
+def overrides : List CardDef := [AHA_003, AHA_005, AHA_006, AHA_009_R, AHA_011_R, AHA_016_Y, AHA_023_B]
 
 /-- Logical cards first printed in Armory Deck Origins - Hala. -/
 def ahaCards : List CardDef :=

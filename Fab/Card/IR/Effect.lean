@@ -4143,6 +4143,8 @@ structure EffectDef where
   modes : List ModeSpec := []
   /-- Declare X first, then select up to X + 1 distinct modes in order, sharing their attack target. -/
   playModesXPlusOne : Bool := false
+  /-- Declare X bounded by the attacking weapon's counters and remove that many (Polished Blade). -/
+  variableCounterCost : Option CounterKind := none
   /-- Number of distinct untargeted modes chosen in order when declaring a triggered layer. -/
   triggerModeCount : Option NumExpr := none
   /-- Target slots declared at play/activation time (used when `modes` is empty), referenced via `ObjRef.slot i`. -/

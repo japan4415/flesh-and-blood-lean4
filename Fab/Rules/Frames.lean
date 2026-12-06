@@ -10883,7 +10883,11 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         let counted := (s1.cardDefOf? layerId).any (fun card => (card.front.playEffect.bind (·.countedModes)).isSome)
         let nextFrame :=
           if let some card := selected.filter (fun card => card.front.playEffect.any (·.playModesXPlusOne)) then
-            let limit := if useWaiver then 0 else printedXLimit s1 p card discount fromBanished (some layerId)
+            let limit := match card.front.playEffect.bind (·.variableCounterCost) with
+              | some kind =>
+                ((s1.combat.bind (·.activeLink?)).bind (·.attackSource)).map
+                  (fun weapon => (s1.obj? weapon).map (·.counterCount kind) |>.getD 0) |>.getD 0
+              | none => if useWaiver then 0 else printedXLimit s1 p card discount fromBanished (some layerId)
             Frame.chooseVariableResources p layerId fromArsenal none cost limit false
           else if 0 < modes && !counted then
             Frame.chooseMode p layerId fromArsenal modes cost
@@ -11345,7 +11349,16 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
             .chooseMode p layerId fromArsenal (cardModeCount card) total
           else if allowed.isSome then cardPlayTargetFrame chosen p layerId fromArsenal modeIdx total
           else cardPaymentFrame chosen p layerId fromArsenal modeIdx total
-      some ({ chosen with pending := next :: rest }, [])
+      let counterFrame :=
+        if counted then none else
+        (((s.cardDefOf? layerId).bind (·.front.playEffect)).bind (·.variableCounterCost)).bind fun kind =>
+          ((s.combat.bind (·.activeLink?)).bind (·.attackSource)).map fun weapon =>
+            Frame.run p layerId fromArsenal []
+              [.prim (.removeCounter (.declared weapon) kind (.const count))]
+      let pending := match counterFrame with
+        | some frame => frame :: next :: rest
+        | none => next :: rest
+      some ({ chosen with pending }, [])
     else none
   | .chooseVariableResources p _ _ _ _ _ _ _ :: rest, .player q, .cancelPlay =>
     if p = q then some (rollbackPlay s rest, []) else none
