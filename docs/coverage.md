@@ -4,7 +4,7 @@
 
 データ源は `the-fab-cube/flesh-and-blood-cards@3f16c0b4ad8a`, `the-fab-cube/flesh-and-blood-cards@cd479c9876a9`, `the-fab-cube/flesh-and-blood-cards@3568a0c3d694`, `the-fab-cube/flesh-and-blood-cards@f30ed316a877` です。
 
-全 5,259 枚のうち、実装済み（`full`）は **5,248 枚**、未実装は **11 枚**です。
+全 5,259 枚のうち、実装済み（`full`）は **5,249 枚**、未実装は **10 枚**です。
 
 カードごとのステータスは [未実装カード一覧](unimplemented-cards.md) を参照してください。
 
@@ -41,7 +41,7 @@
 | ARD | 97 | 93 | 353 | 96 | 0 | 0 | 1 | 96/97 (99.0%) | 0 |
 | SPW | 4 | 4 | 0 | 4 | 0 | 0 | 0 | 4/4 (100.0%) | 0 |
 | PRM | 25 | 23 | 0 | 22 | 0 | 0 | 3 | 22/25 (88.0%) | 0 |
-| LSS | 12 | 12 | 0 | 5 | 0 | 0 | 7 | 5/12 (41.7%) | 0 |
+| LSS | 12 | 12 | 0 | 6 | 0 | 0 | 6 | 6/12 (50.0%) | 0 |
 
 ## WTR クラス別内訳
 
@@ -498,5 +498,5 @@
 | Bard | 2 | 1 | 0 | 0 | 1 |
 | Generic | 4 | 2 | 0 | 0 | 2 |
 | Merchant | 3 | 1 | 0 | 0 | 2 |
-| Necromancer | 2 | 1 | 0 | 0 | 1 |
+| Necromancer | 2 | 2 | 0 | 0 | 0 |
 | Shapeshifter | 1 | 0 | 0 | 0 | 1 |

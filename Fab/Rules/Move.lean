@@ -288,6 +288,10 @@ def replacesGraveyardWithBanishment (s : GameState) (id : ObjId) : Bool :=
       | _ => false
   (s.obj? id).any fun obj =>
     (hasReplacement && (s.characteristics id).any (fun chars => !chars.abilitiesLost && chars.controller == obj.owner)) ||
+      ((s.obj? id).any (fun obj =>
+        (s.objectFace? id).any (·.types.contains .equipment) &&
+          (s.zone (.player obj.controller .hero)).any fun hero =>
+            (s.objectFace? hero).any (·.replacesEquipmentGraveyardWithBanishment))) ||
       s.activeEffects.any (fun effect =>
         effect.controller == obj.owner && effect.target == .playTrackedCard id && !effect.waitsForNextTurn &&
           effect.op == .rebanishOnGraveyard)

@@ -74,8 +74,20 @@ def LSS_005_B : CardDef :=
       body := .prim (.heroGroup (.eachOtherHeroChoosesToken tokens
         [CRU.CRU_197.id, EVR.EVR_195.id, DYN.DYN_243.id])) }) with status := .full }
 
+/-- Frankie banishes dying equipment and can equip one from the graveyard at action speed. -/
+def LSS_021 : CardDef :=
+  let equipment : CardFilter := { types := [.equipment] }
+  let card := WTR.draftCard LSS_021_meta [
+    .activated .action true { actionPoints := 1, resources := 3 } []
+      none true {
+        targets := [{ kind := .cardInZone .controller .graveyard, filter := equipment }]
+        body := .prim (.equipFromGraveyard (.slot 0)) } ]
+  { card with
+    front := { card.front with replacesEquipmentGraveyardWithBanishment := true }
+    status := .full }
+
 /-- Cards whose effect IR is transcribed on top of the generated metadata. -/
-def overrides : List CardDef := [LSS_005_B, LSS_008, LSS_009, LSS_022_B, LSS_023_R]
+def overrides : List CardDef := [LSS_005_B, LSS_008, LSS_009, LSS_021, LSS_022_B, LSS_023_R]
 
 /-- Logical cards first printed in the LSS promo set. -/
 def lssCards : List CardDef :=
