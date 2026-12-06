@@ -55,6 +55,15 @@ def AJV_018_B : CardDef :=
           .grant (.nextAttack .any) (.grantKeyword .dominate) .thisTurn ] } ]
     with status := .full }
 
+/-- Unforgetting Unforgiving searches a Mangle when the attacker's equipment is damaged. -/
+def AJV_013_R : CardDef :=
+  { WTR.draftCard AJV_013_R_meta [
+      .triggered .onDefend false none
+        (some (.attackingHeroEquipmentCounterGe .minusOneDefense 1)) {
+        body := .may (.prim (.searchDeck .controller { nameIn := ["Mangle"] } (some 1)
+          .banished false (some .nextActionPhase))) .nop } ]
+    with status := .full }
+
 /-- Summit attacks for six, creates a Frostbite on hit, and gains Heavy power when alone. -/
 def AJV_002 : CardDef :=
   { WTR.draftCard AJV_002_meta [
@@ -75,7 +84,7 @@ def AJV_017_B : CardDef :=
 
 /-- Cards in this product whose effect IR is transcribed. -/
 def overrides : List CardDef :=
-  [AJV_002, AJV_004, AJV_005, AJV_006, AJV_007, AJV_017_B, AJV_018_B]
+  [AJV_002, AJV_004, AJV_005, AJV_006, AJV_007, AJV_013_R, AJV_017_B, AJV_018_B]
 
 /-- Logical cards first printed in Armory Deck Origins - Jarl Vetreiði. -/
 def ajvCards : List CardDef :=
