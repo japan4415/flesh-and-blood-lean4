@@ -5421,6 +5421,32 @@ def performConstructTransformation (s : GameState) (player : PlayerId) (layer : 
   let (attached, events) ← attachTransformationMaterials host selected entered true
   return (attached, events ++ [.moved layer host .stack destination])
 
+/-- Move a resolved construct permanent into its controller's weapon zone and equip it (CR 8.5.36). -/
+def equipTransformedWeapon (s : GameState) (player : PlayerId) (host : ObjId) :
+    Option (GameState × ObjId) := do
+  let (moved, equipped) ← moveObj s host (Zone.player player .weapon) .top false
+  if moved.locate equipped == some (.player player .weapon) then
+    some (rehostSubcards (updateSingleObject moved equipped (installEquipmentObject player false))
+      (evoSubcardIds (updateSingleObject moved equipped (installEquipmentObject player false)) host equipped)
+      equipped, equipped)
+  else none
+
+/-- Resolve a construct, attach its materials, then equip its back face as a weapon (CR 8.5.36). -/
+def performConstructEquippedTransformation (s : GameState) (player : PlayerId) (layer : ObjId)
+    (requirements : List (CardFilter × Nat)) : Option (GameState × List Event) := do
+  let card ← s.cardDefOf? layer
+  let info ← s.layerMeta.get? layer.n
+  let selected := info.playControlledTargets
+  let groups := constructMaterialGroups s player requirements
+  if s.locate layer != some .stack || !card.front.hasSubtype .construct || card.back.isNone ||
+      !decide selected.Nodup || !completeGroupedSelection (groupedMaterialSlots groups) selected selected then none else
+  let arena := Zone.player player .permanent
+  let (entered, host) ← moveObj s layer arena .top false
+  let (attached, materialEvents) ← attachTransformationMaterials host selected entered true
+  let (armed, equipped) ← equipTransformedWeapon attached player host
+  return (armed, materialEvents ++ [.moved layer host .stack arena,
+    .moved host equipped arena (.player player .weapon)])
+
 /-- The Hyper Drivers controlled in the arena or on the stack (CR 1.3.1). -/
 def evoBreakerDrivers (s : GameState) (controller : PlayerId) (source : ObjId) : List ObjId :=
   let driver : CardFilter := { nameIn := ["Hyper Driver"] }
@@ -5781,6 +5807,60 @@ private theorem performConstructTransformation_inv {s s' : GameState} {player : 
       (moveObj_ownerOk hwf hok movement) materials
     exact ⟨result.1, result.2.1, result.2.2.1.trans (moveObj_physIds hwf movement),
       result.2.2.2.1.trans moved.1, result.2.2.2.2.trans moved.2⟩
+
+private theorem equipTransformedWeapon_inv {s s' : GameState} {player : PlayerId} {host newHost : ObjId}
+    (hwf : s.WF) (hok : s.OwnerOk)
+    (run : equipTransformedWeapon s player host = some (s', newHost)) :
+    s'.WF ∧ s'.OwnerOk ∧ s'.physIds.Perm s.physIds ∧
+      s'.config = s.config ∧ s'.playRollback = s.playRollback := by
+  unfold equipTransformedWeapon at run
+  obtain ⟨⟨moved, equipped⟩, movement, run⟩ := Option.bind_eq_some_iff.mp run
+  dsimp only at run
+  split at run
+  · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj run)
+    have movedWF := moveObj_wf hwf movement
+    have movedOk := moveObj_ownerOk hwf hok movement
+    have movedPhys := moveObj_physIds hwf movement
+    have movedMeta := moveObj_config_rollback movement
+    have installedWF := updateSingleObject_wf movedWF equipped (installEquipmentObject player false)
+    have installedOk := updateSingleObject_ownerOk movedOk equipped
+      (f := installEquipmentObject player false) (fun _ => rfl)
+    have installedPhys := updateSingleObject_physIds moved equipped
+      (f := installEquipmentObject player false) (fun _ => rfl)
+    have installedMeta := updateSingleObject_meta moved equipped (installEquipmentObject player false)
+    have rehosted := rehostSubcards_inv
+      (evoSubcardIds (updateSingleObject moved equipped (installEquipmentObject player false)) host equipped)
+      equipped installedWF installedOk
+    refine ⟨rehosted.1, rehosted.2.1, ?_, ?_, ?_⟩
+    · rw [rehosted.2.2.1, installedPhys]; exact movedPhys
+    · rw [rehosted.2.2.2.1, installedMeta.1, movedMeta.1]
+    · rw [rehosted.2.2.2.2, installedMeta.2, movedMeta.2]
+  · cases run
+
+private theorem performConstructEquippedTransformation_inv {s s' : GameState} {player : PlayerId}
+    {layer : ObjId} {requirements : List (CardFilter × Nat)} {events : List Event}
+    (hwf : s.WF) (hok : s.OwnerOk)
+    (run : performConstructEquippedTransformation s player layer requirements = some (s', events)) :
+    s'.WF ∧ s'.OwnerOk ∧ s'.physIds.Perm s.physIds ∧
+      s'.config = s.config ∧ s'.playRollback = s.playRollback := by
+  unfold performConstructEquippedTransformation at run
+  obtain ⟨card, _, run⟩ := Option.bind_eq_some_iff.mp run
+  obtain ⟨info, _, run⟩ := Option.bind_eq_some_iff.mp run
+  dsimp only at run
+  split at run
+  · cases run
+  · obtain ⟨⟨entered, host⟩, movement, run⟩ := Option.bind_eq_some_iff.mp run
+    obtain ⟨⟨attached, materialEvents⟩, materials, run⟩ := Option.bind_eq_some_iff.mp run
+    obtain ⟨⟨armed, equipped⟩, equipment, run⟩ := Option.bind_eq_some_iff.mp run
+    obtain ⟨rfl, _⟩ := Prod.mk.inj (Option.some.inj run)
+    have enteredMeta := moveObj_config_rollback movement
+    have materialInv := attachTransformationMaterials_inv host info.playControlledTargets
+      (moveObj_wf hwf movement) (moveObj_ownerOk hwf hok movement) materials
+    have equipmentInv := equipTransformedWeapon_inv materialInv.1 materialInv.2.1 equipment
+    exact ⟨equipmentInv.1, equipmentInv.2.1,
+      equipmentInv.2.2.1.trans (materialInv.2.2.1.trans (moveObj_physIds hwf movement)),
+      equipmentInv.2.2.2.1.trans (materialInv.2.2.2.1.trans enteredMeta.1),
+      equipmentInv.2.2.2.2.trans (materialInv.2.2.2.2.trans enteredMeta.2)⟩
 
 private theorem performTokenTransformation_inv {s s' : GameState} {player : PlayerId} {id newId : ObjId}
     {filter : CardFilter} {result : CardId} {count : Nat} {events : List Event}
@@ -9595,6 +9675,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     | none => (s, [], [])
   | .transform (.construct requirements) =>
     match performConstructTransformation s ctrl src requirements with
+    | some (transformed, events) => (transformed, events, [])
+    | none =>
+      let info := s.layerMeta.getD src.n { controller := ctrl }
+      ({ s with layerMeta := s.layerMeta.insert src.n { info with attackGoAgainForbidden := true } }, [], [])
+  | .transform (.constructEquipped requirements) =>
+    match performConstructEquippedTransformation s ctrl src requirements with
     | some (transformed, events) => (transformed, events, [])
     | none =>
       let info := s.layerMeta.getD src.n { controller := ctrl }
@@ -13806,6 +13892,16 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       | some outcome =>
         rcases outcome with ⟨transformed, events⟩
         exact performConstructTransformation_inv hwf hok h
+    | constructEquipped requirements =>
+      unfold execPrim
+      try dsimp only
+      cases h : performConstructEquippedTransformation s ctrl src requirements with
+      | none =>
+        exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+          List.Perm.refl _, rfl, rfl⟩
+      | some outcome =>
+        rcases outcome with ⟨transformed, events⟩
+        exact performConstructEquippedTransformation_inv hwf hok h
     | invocation filter target =>
       unfold execPrim
       try dsimp only
@@ -15009,6 +15105,43 @@ private theorem performConstructTransformation_ttr {s s' : GameState} {player : 
     obtain ⟨ht', hc', hr'⟩ := attachTransformationMaterials_ttr host info.playControlledTargets materials
     exact ⟨ht'.trans ht, hc'.trans hc, hr'.trans hr⟩
 
+private theorem equipTransformedWeapon_ttr {s s' : GameState} {player : PlayerId} {host newHost : ObjId}
+    (run : equipTransformedWeapon s player host = some (s', newHost)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold equipTransformedWeapon at run
+  obtain ⟨⟨moved, equipped⟩, movement, run⟩ := Option.bind_eq_some_iff.mp run
+  dsimp only at run
+  split at run
+  · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj run)
+    obtain ⟨ht, hc, hr⟩ := moveObj_ttr_core movement
+    obtain ⟨ht', hc', hr'⟩ := updateTransformationObject_ttr moved equipped
+      (installEquipmentObject player false)
+    obtain ⟨ht'', hc'', hr''⟩ := rehostSubcards_ttr
+      (updateSingleObject moved equipped (installEquipmentObject player false))
+      (evoSubcardIds (updateSingleObject moved equipped (installEquipmentObject player false)) host equipped)
+      equipped
+    exact ⟨ht''.trans (ht'.trans ht), hc''.trans (hc'.trans hc), hr''.trans (hr'.trans hr)⟩
+  · cases run
+
+private theorem performConstructEquippedTransformation_ttr {s s' : GameState} {player : PlayerId}
+    {layer : ObjId} {requirements : List (CardFilter × Nat)} {events : List Event}
+    (run : performConstructEquippedTransformation s player layer requirements = some (s', events)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold performConstructEquippedTransformation at run
+  obtain ⟨_card, _, run⟩ := Option.bind_eq_some_iff.mp run
+  obtain ⟨info, _, run⟩ := Option.bind_eq_some_iff.mp run
+  dsimp only at run
+  split at run
+  · cases run
+  · obtain ⟨⟨entered, host⟩, movement, run⟩ := Option.bind_eq_some_iff.mp run
+    obtain ⟨⟨attached, materialEvents⟩, materials, run⟩ := Option.bind_eq_some_iff.mp run
+    obtain ⟨⟨armed, equipped⟩, equipment, run⟩ := Option.bind_eq_some_iff.mp run
+    obtain ⟨rfl, _⟩ := Prod.mk.inj (Option.some.inj run)
+    obtain ⟨ht, hc, hr⟩ := moveObj_ttr_core movement
+    obtain ⟨ht', hc', hr'⟩ := attachTransformationMaterials_ttr host info.playControlledTargets materials
+    obtain ⟨ht'', hc'', hr''⟩ := equipTransformedWeapon_ttr equipment
+    exact ⟨ht''.trans (ht'.trans ht), hc''.trans (hc'.trans hc), hr''.trans (hr'.trans hr)⟩
+
 private theorem performTokenTransformation_ttr {s s' : GameState} {player : PlayerId} {id newId : ObjId}
     {filter : CardFilter} {result : CardId} {count : Nat} {events : List Event}
     (h : performTokenTransformation s player id filter result = some (s', newId, count, events)) :
@@ -15801,6 +15934,15 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | some outcome =>
         rcases outcome with ⟨transformed, events⟩
         obtain ⟨ht, hc, hr⟩ := performConstructTransformation_ttr h
+        exact ⟨ht, hc, fun result => hr.symm.trans result⟩
+    | constructEquipped requirements =>
+      unfold execPrim
+      try dsimp only
+      cases h : performConstructEquippedTransformation s ctrl src requirements with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some outcome =>
+        rcases outcome with ⟨transformed, events⟩
+        obtain ⟨ht, hc, hr⟩ := performConstructEquippedTransformation_ttr h
         exact ⟨ht, hc, fun result => hr.symm.trans result⟩
     | invocation filter target =>
       unfold execPrim
@@ -17849,6 +17991,22 @@ def destructionDeckTop (s : GameState) (player : PlayerId) (filter : CardFilter)
   let top := (s.zone (.player player .deck)).take 1
   if onlyIfMatching then top.filter (fun id => (s.objectFace? id).any (cardFaceMatches filter)) else top
 
+/-- Offer to banish one physical card under the host, then grant keywords to the current attack. -/
+def banishSubcardFrames (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
+    (env : List (VarId × Int)) (host : ObjRef) (keywords : List KeywordInst) : List Frame :=
+  match evalObjRef src host with
+  | none => []
+  | some hostId =>
+    let materials := (evoSubcards s hostId).filterMap fun
+      | .physical id => some id
+      | .token _ => none
+    if materials.isEmpty then [] else
+      let reward (id : ObjId) : Effect := .seqL <|
+        [.prim (.banish (.declared id) false)] ++
+          keywords.map fun keyword =>
+            .grant (.obj .currentAttack) (.grantKeyword keyword) .thisChainLink
+      [.chooseModal ctrl src fromArsenal env (.nop :: materials.map reward) none]
+
 /-- Execute a single step of `Frame.run ctrl src fromArsenal env todo :: rest` (CR 1.7, 6.0).
 Always succeeds (total), never returning `none`. -/
 def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
@@ -17902,6 +18060,10 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       ({ s with
           pending := .chooseModal ctrl src fromArsenal env ms decisionMaker ::
             .run ctrl src fromArsenal env more :: rest }, [])
+  | .banishSubcardForAttack host keywords :: more =>
+    ({ s with
+        pending := banishSubcardFrames s ctrl src fromArsenal env host keywords ++
+          .run ctrl src fromArsenal env more :: rest }, [])
   | .rollDie6 bindVar branches cont :: more =>
     let extra := s.activeEffects.countP fun effect =>
       effect.target == .player ctrl && effect.op == .extraDieIgnoreLowest && !effect.waitsForNextTurn
@@ -18265,7 +18427,7 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ _ _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | onPlayCardThisTurn _ _ | mayForPlayer _ _ _ | opponentsChoosePermanentToSteal _
     | discardChosen _ _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
-    | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
+    | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ | banishSubcardForAttack _ _ =>
       exact GameState.WF.congr hwf rfl rfl rfl rfl
     | banishChosenHandUntilEndPhase _ =>
       unfold interpRunStep
@@ -18335,7 +18497,7 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ _ _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | onPlayCardThisTurn _ _ | mayForPlayer _ _ _ | opponentsChoosePermanentToSteal _
     | discardChosen _ _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
-    | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
+    | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ | banishSubcardForAttack _ _ =>
       exact GameState.OwnerOk.congr hok rfl rfl
     | banishChosenHandUntilEndPhase _ =>
       unfold interpRunStep
@@ -18406,7 +18568,7 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ _ _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | onPlayCardThisTurn _ _ | mayForPlayer _ _ _ | opponentsChoosePermanentToSteal _
     | discardChosen _ _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
-    | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
+    | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ | banishSubcardForAttack _ _ =>
       exact List.Perm.refl _
     | banishChosenHandUntilEndPhase _ =>
       unfold interpRunStep
@@ -18478,7 +18640,7 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
     | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ _ _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | onPlayCardThisTurn _ _ | mayForPlayer _ _ _ | opponentsChoosePermanentToSteal _
     | discardChosen _ _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
-    | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
+    | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ | banishSubcardForAttack _ _ =>
       exact ⟨rfl, rfl⟩
     | banishChosenHandUntilEndPhase _ =>
       unfold interpRunStep

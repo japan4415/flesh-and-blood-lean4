@@ -1415,6 +1415,8 @@ inductive Transformation where
   | invocation (filter : CardFilter) (target : ObjRef)
   /-- Resolve a construct using one group of declared materials per printed requirement. -/
   | construct (materials : List (CardFilter × Nat))
+  /-- Resolve a construct into its back face equipped in the controller's weapon zone. -/
+  | constructEquipped (materials : List (CardFilter × Nat))
   /-- Flip a controlled Figment to its back face without changing its identity. -/
   | awaken (target : ObjRef)
   /-- Copy the printed face of the card banished by the enclosing choice onto this attack. -/
@@ -3109,6 +3111,8 @@ inductive Effect where
   | heave (cost : Nat) (surge : CardId)
   /-- Generate a delayed effect for one or every later Contract completion this turn. -/
   | onContractCompletedThisTurn (once : Bool) (body : Effect)
+  /-- Optionally banish one card under the host, then grant keywords to the current attack. -/
+  | banishSubcardForAttack (host : ObjRef := .self_) (keywords : List KeywordInst)
 deriving DecidableEq, Repr
 
 /-- Monomorphic list of effects (avoids nested `List Effect` for `DecidableEq`). -/
