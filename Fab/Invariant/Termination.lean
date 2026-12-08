@@ -59,6 +59,7 @@ def effectSize : Effect → Nat
   | .custom _ _ => 1
   | .unlessPayResources _ _ body | .mayPayResources _ _ body => 1 + effectSize body
   | .heave _ _ | .opponentsDestroyPermanent _ | .damageOpposingHeroes _ _ | .chooseGraveyardSplit _ _ => 1
+  | .banishSubcardForAttack _ _ => 1
 
 /-- Structural AST measure of a monomorphic `EffectList` (**I12**). -/
 def effectListSize : EffectList → Nat
@@ -147,7 +148,8 @@ theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : Ob
   | bindBanishTopCount _ _ _ _ _ _ | bindNumber _ _ _ | bindRevealTopPitch _ _ _ _ | discardTopOfHand _ _ _ _ | discardChosen _ _ _ _ _ _
   | banishChosen _ _ _ _ _ _ _ _ | banishChosenHandUntilEndPhase _ | mayForPlayer _ _ _ | opponentsChoosePermanentToSteal _ | decompose _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | chooseGraveyardSplit _ _
   | finishDestroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | destroyThen _ _ | destroyDeckTop _ _ _ _ | pitchTopOfHand _ _ _
-  | payDestroyedPermanents _ _ _ _ _ | mayTapPermanent _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
+  | payDestroyedPermanents _ _ _ _ _ | mayTapPermanent _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _
+  | banishSubcardForAttack _ _ =>
     simp [Effect.isPureAuto] at hpure
 
 /-- **I12b** (`bindRevealTopCount` strict decrease): splitting `bindRevealTopCount` into two

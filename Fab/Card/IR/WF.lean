@@ -370,6 +370,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .transform (.copyAttackFace target none) => target.wfBool numSlots env
   | .transform (.construct requirements) =>
     !requirements.isEmpty && requirements.all (fun (_, count) => decide (0 < count))
+  | .transform (.constructEquipped requirements) =>
+    !requirements.isEmpty && requirements.all (fun (_, count) => decide (0 < count))
   | .transform (.becomeDemiHero _) | .transform (.installInventoryDemiHero _) | .transform .returnToBaseHero
   | .transform (.animateEquipmentAsAlly _ _ _) | .transform (.returnActivationBanishedPermanent _) => true
   | .transform (.becomeLivingLegendHero names chosen) =>
@@ -592,6 +594,8 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
       (!watch.includeFlickedDaggers || (!watch.damageFromAttack && !watch.requirePowerAboveBase)) &&
       body.wfBool 0 [] false
   | .destroyAttackSourceOnCombatClose attack => attack.wfBool numSlots env
+  | .banishSubcardForAttack host keywords =>
+    host.wfBool numSlots env && !keywords.isEmpty
   | .onHeroDamageThisTurn watch body =>
     (match watch with
     | .reflectFromWeapon weapon limit => weapon.wfBool numSlots env && limit.wfBool numSlots env hasX

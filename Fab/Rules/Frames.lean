@@ -1237,7 +1237,8 @@ def canPickCardMode (s : GameState) (p : PlayerId) (layerId : ObjId) (idx : Nat)
 /-- Read the printed target groups of a construction action. -/
 def constructRequirements (card : CardDef) : List (CardFilter × Nat) :=
   match card.front.playEffect.map EffectDef.body with
-  | some (.prim (.transform (.construct requirements))) => requirements
+  | some (.prim (.transform (.construct requirements)))
+  | some (.prim (.transform (.constructEquipped requirements))) => requirements
   | _ => []
 
 /-- A modal card requires at least one available set of object targets before announcement. -/

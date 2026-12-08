@@ -359,7 +359,7 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | onContractCompletedThisTurn _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ | onCombatClose _ | destroyAttackSourceOnCombatClose _ | onGoAgainThisTurn _ _ | chooseArenaOpponent _ _ _
     | onAttackActionHitsThisChain _ | onHeroDamageThisTurn _ _ | onWeaponAttackThisTurn _ _ _ | onAttackMarkedHeroThisTurn _ _
     | onPlayCardThisTurn _ _ | mayForPlayer _ _ _ | opponentsChoosePermanentToSteal _ | onPlayerEndPhase _ _
-    | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onNextArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | heave _ _ | defendWithSourceEquipment _ =>
+    | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onNextArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | heave _ _ | defendWithSourceEquipment _ | banishSubcardForAttack _ _ =>
       exact ⟨rfl, rfl, id⟩
     | banishChosenHandUntilEndPhase _ =>
       unfold interpRunStep

@@ -68,8 +68,23 @@ def AMX_018_R : CardDef :=
         .ifThen (.zoneCountGe .controller .graveyard hyper 1) recycle .nop ] })
     with status := .full }
 
+/-- Construct Bank Breaker transforms an equipped wrench and three Hyper Drivers into a weapon. -/
+def AMX_022_Y : CardDef :=
+  let wrench : CardFilter := { types := [.weapon], subtypes := [.wrench] }
+  let driver : CardFilter := { nameIn := ["Hyper Driver"] }
+  let requirements := [(wrench, 1), (driver, 3)]
+  let back := AMX_022_Y_meta.back.map fun face => { face with
+    activationLimits := [(0, 2)]
+    abilities := [
+      .activated .action true { actionPoints := 1, resources := 1 } [] (some .crankedThisTurn) false {
+        body := .prim (.arenaAttack .wrench) },
+      .triggered .onAttack false none none {
+        body := .banishSubcardForAttack .self_ [.overpower, .goAgain] } ] }
+  { AMX_022_Y_meta with back, front := { AMX_022_Y_meta.front with
+      playEffect := some { body := .prim (.transform (.constructEquipped requirements)) } }, status := .full }
+
 /-- Cards in this product whose effect IR is transcribed. -/
-def overrides : List CardDef := [AMX_003, AMX_004, AMX_005, AMX_006, AMX_018_R, AMX_026_B]
+def overrides : List CardDef := [AMX_003, AMX_004, AMX_005, AMX_006, AMX_018_R, AMX_022_Y, AMX_026_B]
 
 /-- Logical cards first printed in Armory Deck - Maxx. -/
 def amxCards : List CardDef :=
