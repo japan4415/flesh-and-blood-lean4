@@ -14,14 +14,29 @@ private def mainCards : List String :=
 private def registered (hero : String) (extra : List String := []) : String :=
   String.intercalate " " ([hero, "WTR_040", "WTR_155"] ++ mainCards ++ extra)
 
+private def latestGenericCards : List String :=
+  ["IAR_230_R", "IAR_231_R", "IAR_233_R", "IAR_234_Y", "IAR_235_B", "IAR_239_R", "IAR_240_Y",
+   "IAR_241_B", "MPA_147_R", "MPA_148_Y", "MPA_149_B", "WTR_167_R", "WTR_168_Y", "WTR_169_B",
+   "WTR_176_R", "WTR_177_Y", "WTR_178_B", "WTR_179_R", "WTR_180_Y", "WTR_181_B"].flatMap
+    (List.replicate 2)
+
+private def registeredLatest (hero : String) (extra : List String := []) : String :=
+  String.intercalate " " (hero :: latestGenericCards ++ extra)
+
 #guard Format.silverAge.spec.maxCardPool == some 55
 #guard Format.silverAge.spec.maxCopies == some 2
 #guard Format.silverAge.spec.deckSize == .exact 40
 
 #guard browserSilverValidate (registered "WTR_039") == ""
+#guard browserSilverValidate (registered "WTR_039" ["IAR_230_R", "MPA_147_R", "AOL_006"]) == ""
+#guard browserSilverValidate (registeredLatest "MPA_003" ["MPA_137"]) == ""
+#guard browserSilverValidate (registeredLatest "HER_117") == ""
 #guard browserSilverValidate (registered "WTR_038") != ""
 #guard browserSilverValidate (registered "WTR_039" ["WTR_000_B"]) != ""
+#guard browserSilverValidate (registered "WTR_039" ["MPA_132"]) != ""
 #guard browserSilverValidate (registered "WTR_039" ["WTR_215_R"]) != ""
+#guard browserSilverValidate (registered "WTR_039" ["ROS_223_R"]) != ""
+#guard browserSilverValidate (registered "WTR_039" ["LSS_002_Y"]) != ""
 #guard browserSilverValidate (registered "WTR_039" ["WTR_048_R"]) != ""
 #guard browserSilverValidate (registered "WTR_039" ["WTR_115"]) != ""
 #guard browserSilverValidate (registered "WTR_039" (List.replicate 14 "WTR_224_Y")) != ""
@@ -39,7 +54,7 @@ private def fill (duel : BrowserDuel) (seat : Nat) : Option BrowserDuel :=
   browserSilverMove duel (UInt32.ofNat seat) (UInt32.ofNat count)
 
 private def duelSmoke : Option Bool := do
-  let deck := registered "WTR_039" ["WTR_209_R"]
+  let deck := registered "WTR_039" ["WTR_209_R", "IAR_230_R", "MPA_147_R", "AOL_006"]
   let duel ← browserSilverStart deck deck 123
   let chosen ← act duel 0 (fun | .pickFirstPlayer ⟨0⟩ => true | _ => false) <|>
     act duel 1 (fun | .pickFirstPlayer ⟨0⟩ => true | _ => false)
