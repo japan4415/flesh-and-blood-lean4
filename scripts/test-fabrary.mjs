@@ -40,9 +40,27 @@ test("resolves API card identifiers and keeps the main deck ahead of sideboard c
 test("reports ambiguous or unimplemented cards and invalid URLs", () => {
   assert.equal(fabraryDeckId("Hero: Bravo\n2x Snatch"), undefined);
   assert.throws(() => importer.fromText("Hero: Bravo\n2x Snatch"), /色または収録番号/);
-  assert.throws(() => importer.fromText("Hero: Bravo\n2x Bittering Thorns (red)"), /未対応/);
+  assert.throws(() => importer.fromText("Hero: Bravo\n2x Unknown Card (red)"), /未対応/);
   assert.throws(() => fabraryDeckId(share.replace("fabrary.net", "fabrary.net.invalid")), /共有URL/);
   assert.equal(fabraryDeckId(`${share}?matchupId=example`), "01M8K0MGYM9H8P30T31X8DFMYT");
+});
+
+test("imports latest-set cards, reprints, and meld aliases in Silver Age", () => {
+  const text = `Hero: Dr. Mortimer
+Arena cards
+1x Prizeworn Pathfinders
+
+Deck cards
+2x Free of Burdens (red)
+2x Murmur of i'Arathael (red)
+1x Burn Up // Shock (red)
+
+Inventory
+1x PEN311`;
+  assert.equal(importer.fromText(text),
+    "MPA_003 AOL_006 MPA_147_R MPA_147_R IAR_230_R IAR_230_R ROS_012_R WTR_150");
+  assert.equal(importer.fromText("Hero: Blaze, Firemind\n1x Free of Burdens (red)"),
+    "HER_117 MPA_147_R");
 });
 
 test("imports a CC pool above the Silver Age cap and resolves reprints", () => {

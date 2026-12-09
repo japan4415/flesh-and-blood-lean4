@@ -2,7 +2,7 @@ module
 
 import FabCards.ClassicConstructed
 import FabCards.SilverAge
-import FabCards.ThroughMpa
+import FabCards.ThroughArmory
 public import FabDriver.BrowserDuel
 
 public section
@@ -12,7 +12,7 @@ namespace FabDriver
 open Fab
 
 private def rules : UInt32 → Option (GameConfig × CardDB)
-  | 0 => some (.silverAgeDuel FabCards.silverAgeEligible FabCards.silverAgeBans, FabCards.throughArcDB)
+  | 0 => some (.silverAgeDuel FabCards.silverAgeEligible FabCards.silverAgeBans, FabCards.throughArmoryDB)
   | 1 => some (.ccDuel .coreOnly FabCards.classicConstructedBans, FabCards.throughMpaDB)
   | _ => none
 
