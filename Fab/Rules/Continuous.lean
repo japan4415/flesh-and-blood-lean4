@@ -1142,6 +1142,101 @@ def evalCharacteristicsWithSteps (effs : List ContinuousEffect) (o : Object) (fa
       (c', steps + n)) (base, 0)
   (applyCounters o afterStages, totalSteps)
 
+/-- Fast runtime equivalent of `applyStage`: skips all 5 sub-stages when `effs` has no
+effects for `st`, and skips empty sub-stage buckets. -/
+def applyStageFast (oid : ObjId) (effs : List ContinuousEffect) (st : EffectStage)
+    (c : DerivedChars) : DerivedChars × Nat :=
+  let stageEffs := effs.filter fun e => e.op.stage == st
+  if stageEffs.isEmpty then (c, 0)
+  else
+    SubStage.all.foldl (fun (acc, steps) ss =>
+      let bucket := stageEffs.filter fun e => e.op.subStage == ss
+      if bucket.isEmpty then (acc, steps)
+      else
+        let (c', n) := applyBucket oid acc bucket
+        (c', steps + n)) (c, 0)
+
+private theorem applyBucket_nil (oid : ObjId) (c : DerivedChars) :
+    applyBucket oid c [] = (c, 0) := rfl
+
+private theorem filter_stage_substage (effs : List ContinuousEffect) (st : EffectStage)
+    (ss : SubStage) :
+    (effs.filter fun e => e.op.stage == st).filter (fun e => e.op.subStage == ss) =
+    effs.filter (fun e => e.op.stage == st && e.op.subStage == ss) := by
+  induction effs with
+  | nil => rfl
+  | cons e es ih =>
+    cases hst : (e.op.stage == st) <;> cases hss : (e.op.subStage == ss) <;>
+      simp [hst, hss, ih]
+
+private theorem applyStage_eq_fast_aux (oid : ObjId) (effs : List ContinuousEffect)
+    (st : EffectStage) (c : DerivedChars) :
+    applyStage oid effs st c = applyStageFast oid effs st c := by
+  unfold applyStage applyStageFast
+  dsimp only
+  cases h : (effs.filter fun e => e.op.stage == st) with
+  | nil =>
+    simp only [List.isEmpty_nil, ↓reduceIte]
+    have hsub : ∀ ss : SubStage,
+        (effs.filter fun e => e.op.stage == st && e.op.subStage == ss) = [] := by
+      intro ss
+      rw [← filter_stage_substage, h]; rfl
+    simp [SubStage.all, hsub, applyBucket_nil]
+  | cons x xs =>
+    simp only [List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte]
+    have hfn :
+        (fun (acc : DerivedChars × Nat) (ss : SubStage) =>
+          let bucket := effs.filter fun e => e.op.stage == st && e.op.subStage == ss
+          let (c', n) := applyBucket oid acc.1 bucket
+          (c', acc.2 + n)) =
+        (fun (acc : DerivedChars × Nat) (ss : SubStage) =>
+          let bucket := (x :: xs).filter fun e => e.op.subStage == ss
+          if bucket.isEmpty then (acc.1, acc.2)
+          else
+            let (c', n) := applyBucket oid acc.1 bucket
+            (c', acc.2 + n)) := by
+      funext ⟨a, b⟩ ss
+      dsimp only
+      rw [← filter_stage_substage, h]
+      cases ((x :: xs).filter fun e => e.op.subStage == ss) with
+      | nil => simp [applyBucket_nil]
+      | cons y ys => rfl
+    exact congrFun (congrFun (congrArg List.foldl hfn) (c, 0)) SubStage.all
+
+/-- Runtime replacement for `applyStage` (proved equal under standard axioms). -/
+@[csimp] theorem applyStage_csimp : @applyStage = @applyStageFast := by
+  funext oid effs st c
+  exact applyStage_eq_fast_aux oid effs st c
+
+/-- Fast runtime equivalent of `evalCharacteristicsWithSteps`: skips all 8 stages when `effs` is empty. -/
+def evalCharacteristicsWithStepsFast (effs : List ContinuousEffect) (o : Object) (face : CardFace)
+    (oid : ObjId) (observePowerGains : Bool := false)
+    (reductions : List (ContinuousPowerGainKey × Nat) := [])
+    (bonuses : List (ContinuousPowerGainKey × Int) := []) (printedPowerGain : Option Int := none) : DerivedChars × Nat :=
+  let base := { DerivedChars.ofBase o face with
+    powerGainBonus := printedPowerGain.getD (DerivedChars.ofBase o face).powerGainBonus
+    observeContinuousPowerGains := observePowerGains
+    continuousPowerReductions := reductions
+    continuousPowerBonuses := bonuses }
+  if effs.isEmpty then (applyCounters o base, 0)
+  else
+    let (afterStages, totalSteps) :=
+      EffectStage.all.foldl (fun (acc, steps) st =>
+        let (c', n) := applyStageFast oid effs st acc
+        (c', steps + n)) (base, 0)
+    (applyCounters o afterStages, totalSteps)
+
+/-- Runtime replacement for `evalCharacteristicsWithSteps` (proved equal under standard axioms). -/
+@[csimp] theorem evalCharacteristicsWithSteps_csimp :
+    @evalCharacteristicsWithSteps = @evalCharacteristicsWithStepsFast := by
+  funext effs o face oid obs red bon ppg
+  unfold evalCharacteristicsWithSteps evalCharacteristicsWithStepsFast
+  cases effs with
+  | nil =>
+    simp [EffectStage.all, applyStage, SubStage.all, applyBucket_nil]
+  | cons e es =>
+    simp only [List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte, applyStage_csimp]
+
 /-- Full 8-stage continuous-effect evaluator returning `DerivedChars` (CR 6.3.2, 6.3.3). -/
 def evalCharacteristics (effs : List ContinuousEffect) (o : Object) (face : CardFace)
     (oid : ObjId) (observePowerGains : Bool := false)

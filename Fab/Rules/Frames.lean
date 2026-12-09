@@ -664,8 +664,8 @@ def hasPermittedAttackRecipient (s : GameState) (p : PlayerId) (source : ObjId) 
 def ownedCardAnnouncementDenied (s : GameState) (p : PlayerId) (card : ObjId) : Bool :=
   (s.obj? card).any (·.owner == p) && ((activationArenaZones s).flatMap s.zone).any fun source =>
     (s.obj? source).any (!·.faceDown) &&
-      (s.characteristics source).any (fun live => live.controller == p && !live.abilitiesLost) &&
-      (s.objectFace? source).any (·.abilities.contains (.static_ none .self_ .forbidControllerOwnedAnnouncements))
+      (s.objectFace? source).any (·.abilities.contains (.static_ none .self_ .forbidControllerOwnedAnnouncements)) &&
+      (s.characteristics source).any (fun live => live.controller == p && !live.abilitiesLost)
 
 /-- A weapon attack needs a legal recipient in addition to the normal activation conditions. -/
 def canDeclareWeaponAttack (s : GameState) (p : PlayerId) (source : ObjId) : Bool :=
@@ -1370,19 +1370,19 @@ def heroAllowsArsenalInstant (s : GameState) (player : PlayerId) (card : CardFac
 def arenaAllowsInstantPlay (s : GameState) (player : PlayerId) (card : CardFace) : Bool :=
   ((activationArenaZones s).flatMap s.zone).any fun source =>
     (s.obj? source).any (!·.faceDown) &&
-    (s.characteristics source).any (fun chars => chars.controller == player && !chars.abilitiesLost) &&
-    (((s.objectFace? source).map (·.abilities)).getD []).any fun
+    ((((s.objectFace? source).map (·.abilities)).getD []).any fun
       | .static_ none .self_ (.playMatchingCardsAsInstant filter) => cardFaceMatches filter card
-      | _ => false
+      | _ => false) &&
+    (s.characteristics source).any (fun chars => chars.controller == player && !chars.abilitiesLost)
 
 /-- A face-up arena source may prohibit opponents from playing or activating on its controller's turn. -/
 def opposingAnnouncementsProhibited (s : GameState) (p : PlayerId) : Bool :=
   s.active.any fun active => p != active && ((activationArenaZones s).flatMap s.zone).any fun source =>
     (s.obj? source).any (fun obj => !obj.faceDown) &&
-      (s.characteristics source).any (fun chars => chars.controller == active && !chars.abilitiesLost) &&
-      (((s.objectFace? source).map (·.abilities)).getD []).any fun
+      ((((s.objectFace? source).map (·.abilities)).getD []).any fun
         | .static_ none .self_ .prohibitOpposingAnnouncementsOnYourTurn => true
-        | _ => false
+        | _ => false) &&
+      (s.characteristics source).any (fun chars => chars.controller == active && !chars.abilitiesLost)
 
 /-- A functional public attack can stop opposing instant cards and native instant abilities. -/
 def opposingInstantsProhibited (s : GameState) (p : PlayerId) : Bool :=
@@ -1390,10 +1390,10 @@ def opposingInstantsProhibited (s : GameState) (p : PlayerId) : Bool :=
   (stack ++ s.zone .combatChain).any fun id =>
     (stack.contains id || s.isSourceAttacking id) &&
       (s.obj? id).any (!·.faceDown) &&
-      (s.characteristics id).any (fun chars => chars.controller != p && !chars.abilitiesLost) &&
-      (s.objectFace? id).any fun face => face.abilities.any fun
+      ((s.objectFace? id).any fun face => face.abilities.any fun
         | .static_ none .self_ .prohibitOpposingInstantsWhileAttackingOrOnStack => true
-        | _ => false
+        | _ => false) &&
+      (s.characteristics id).any (fun chars => chars.controller != p && !chars.abilitiesLost)
 
 /-- Whether player `p` may announce playing card `id` from an allowed zone while holding priority
 (CR 5.1.1, 4.3, 3.2.2, 7.1, 7.4, 7.6).

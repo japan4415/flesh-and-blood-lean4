@@ -1197,6 +1197,7 @@ def losesOwnedBaseProperty (s : GameState) (owner : PlayerId) (property : OwnedB
 
 /-- Remove owned base properties before independently granted properties are added (CR 6.3.6). -/
 def withOwnedBasePropertyLoss (s : GameState) (object : Object) (face : CardFace) : CardFace :=
+  if s.activeEffects.isEmpty then face else
   let face := if object.kind.cardId?.isSome && s.losesOwnedNames object.owner then
     { face with name := "", splitNames := [] }
     else face
@@ -1210,7 +1211,7 @@ def withOwnedBasePropertyLoss (s : GameState) (object : Object) (face : CardFace
 
 /-- Effects and classes granted to this card by live hero abilities, including outside the arena. -/
 def ownedCardHeroClassGrants (s : GameState) (object : Object) : List (ContinuousEffect × List Supertype) :=
-  if !object.kind.isCard then [] else
+  if !object.kind.isCard || s.activeEffects.isEmpty then [] else
   s.activeEffects.filterMap fun effect =>
     if effect.op != .grantOwnedCardHeroClass then none else
     let hero := effect.source
@@ -1272,8 +1273,8 @@ def suppressesOwnedNonEquipmentAbilities (s : GameState) (owner : PlayerId) : Bo
       (s.zone .combatChain).contains id &&
         (s.obj? id).any fun obj => !obj.faceDown &&
           (s.copiableObjectFace? id).any fun face =>
-            !(evalCharacteristics s.activeEffects obj face id).abilitiesLost &&
-              face.abilities.contains (.static_ none .self_ .suppressDefendingHeroOwnedAbilities)
+            face.abilities.contains (.static_ none .self_ .suppressDefendingHeroOwnedAbilities) &&
+              !(evalCharacteristics s.activeEffects obj face id).abilitiesLost
 
 /-- Hide the functional text of a card while its owner is affected by the attack. -/
 def withOwnedAbilitySuppression (s : GameState) (id : ObjId) (face : CardFace) : CardFace :=
@@ -1503,9 +1504,11 @@ def propertyStaticFace (s : GameState) (object : Object) (face : CardFace) (id :
 /-- Read the base abilities gained by this exact stack or combat-chain object. -/
 def gainedChainAbilities (s : GameState) (id : ObjId) (face : CardFace) : CardFace :=
   let gains := ((s.layerMeta.get? id.n).map (·.replicatedChainFaces)).getD []
-  { face with
-    abilities := face.abilities ++ gains.flatMap (·.abilities)
-    keywords := face.keywords ++ gains.flatMap (·.keywords) }
+  if gains.isEmpty then face
+  else
+    { face with
+      abilities := face.abilities ++ gains.flatMap (·.abilities)
+      keywords := face.keywords ++ gains.flatMap (·.keywords) }
 
 /-- Look up the current rules-visible face, including intrinsic power and defense. -/
 def objectFace? (s : GameState) (id : ObjId) : Option CardFace := do
@@ -3508,10 +3511,10 @@ def revealedObjectFace? (s : GameState) (id : ObjId) : Option CardFace :=
 def hasArenaStaticModifier (s : GameState) (predicate : ContinuousMod → Bool) : Bool :=
   ((activationArenaZones s).flatMap s.zone).any fun source =>
     (s.obj? source).any (fun object => !object.faceDown) &&
-    (s.characteristics source).any (fun chars => !chars.abilitiesLost) &&
-    (s.objectFace? source).any fun face => face.abilities.any fun
+    ((s.objectFace? source).any fun face => face.abilities.any fun
       | .static_ none .self_ modifier => predicate modifier
-      | _ => false
+      | _ => false) &&
+    (s.characteristics source).any (fun chars => !chars.abilitiesLost)
 
 /-- An arena prohibition affects card-library effects for all heroes. -/
 def drawRevealSearchProhibited (s : GameState) : Bool :=
@@ -3523,9 +3526,9 @@ def arsenalCapacity (s : GameState) (p : PlayerId) : Nat :=
   if !arsenal.any (fun id => (s.obj? id).any (!·.faceDown)) then 1 else
     1 + ((activationArenaZones s).flatMap s.zone).countP fun id =>
       (s.obj? id).any (!·.faceDown) &&
-        (s.characteristics id).any (fun chars => chars.controller == p && !chars.abilitiesLost) &&
-        (s.objectFace? id).any fun face =>
-          face.abilities.contains (.static_ none .self_ .extraArsenalWithFaceUpCard)
+        ((s.objectFace? id).any fun face =>
+          face.abilities.contains (.static_ none .self_ .extraArsenalWithFaceUpCard)) &&
+        (s.characteristics id).any (fun chars => chars.controller == p && !chars.abilitiesLost)
 
 /-- Whether at least one of the player's arsenal zones is empty (CR 3.3.2a). -/
 def hasArsenalSpace (s : GameState) (p : PlayerId) : Bool :=
