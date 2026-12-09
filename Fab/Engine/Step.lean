@@ -290,8 +290,10 @@ def recordContinuousPowerGainBonuses (before after : GameState) (origins : List 
     let relevant := !stored.isEmpty || link.isSome || ((after.zone .stack).contains id && isAttackLayer after id) ||
       ((after.copiableObjectFace? id).any (·.hasPrintedPowerGainReplacement) && after.hasPublicFace id)
     if !relevant then none else
-      let prior := priorStackPowerGains before after origins id (rawContinuousPowerChanges before)
       let current := rawContinuousPowerChanges after id
+      if stored.isEmpty && current.isEmpty then none else
+      let prior := if stored.isEmpty then [] else
+        priorStackPowerGains before after origins id (rawContinuousPowerChanges before)
       let bonusFor (amount : Int) := after.printedPowerGainAdjustment id amount - amount
       let previous := stored.map fun (key, bonus) =>
         let next := current.lookup key
@@ -384,7 +386,10 @@ def recordCombatStatGain (before after : GameState) (events : List Event) : Game
   let resets := after.result.isSome || before.turn != after.turn || rolledBack ||
     (before.pending.head?).any (fun | .endTurnCleanup _ | .endTurnFinish => true | _ => false)
   let arena := (activationArenaZones after).flatMap after.zone
-  let gains := if after.combatStatGainedThisTurn || resets then
+  let gains := if after.combatStatGainedThisTurn || resets ||
+      (events.isEmpty && before.activeEffects == after.activeEffects &&
+       before.combat == after.combat && before.layerMeta == after.layerMeta &&
+       before.objects == after.objects && before.zones == after.zones) then
     after.combatStatGainedThisTurn
   else
     let controlled := after.zone .stack ++ arena
