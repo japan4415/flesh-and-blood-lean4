@@ -123,4 +123,4 @@ jobs:
           image=$(node -p 'require("./.cloudflare/output/v1/containers/ai-preview-engine/container.config.json").image.localReference')
           docker save -o "$RUNNER_TEMP/runtime.tar" "$image"
           python3 ../../scripts/ci/check.py --image "$RUNNER_TEMP/runtime.tar"
-          docker run --rm --network none --entrypoint python "$image" -c 'from fab_ai.ui.inspector import GameInspectorSession; s=GameInspectorSession(allow_image_network=False); assert s.step_ai(use_advisor=True)["total_frames"] == 2; s.close()'
+          docker run --rm -i --network none --entrypoint python "$image" - < ../../scripts/ci/image_rollback.py

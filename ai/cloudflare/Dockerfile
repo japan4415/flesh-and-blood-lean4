@@ -43,6 +43,18 @@ ENV FAB_SERVING=1 PYTHONPATH=/srv/ai/src OMP_NUM_THREADS=1 \
     TORCH_NUM_THREADS=1 \
     PYTHONUNBUFFERED=1
 
+# Exercise the actual AI adapter before a staged binary can reach deployment.
+RUN timeout 90 python -B - <<'PYTHON'
+from fab_ai.ui.inspector import GameInspectorSession
+
+session = GameInspectorSession(allow_image_network=False)
+try:
+    if session.step_ai(use_advisor=True)["total_frames"] != 2:
+        raise RuntimeError("Incompatible bridge API")
+finally:
+    session.close()
+PYTHON
+
 EXPOSE 8765
 
 CMD ["fab-ui", "--host", "0.0.0.0", "--port", "8765"]

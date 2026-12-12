@@ -101,10 +101,15 @@ test("old cookies select the approved model without losing saved records", async
 	assert.notEqual(names[0], names[2]);
 	await visit("state", crypto.randomUUID());
 	assert.notEqual(names[2], names[3]);
+	const originalDeck = env.FAB_SERVING_DECK;
 	env.FAB_SERVING_DECK = "changed";
 	await visit("state");
 	assert.notEqual(names[2], names[4]);
-	assert.equal(names.length, 5);
+	env.FAB_SERVING_DECK = originalDeck;
+	env.FAB_MODEL_RELEASE = manifest;
+	await visit("state");
+	assert.equal(names[5], names[0]);
+	assert.equal(names.length, 6);
 	assert.deepEqual(prefixes, Array(2).fill(`sessions/${sid}/kifus/`));
 });
 
