@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cardStatus, decodeDuel, statText } from "../web/duel.js";
+import { cardStatus, combatDifference, decisionPrompt, decodeDuel, statText } from "../web/duel.js";
 import { playerBoard } from "../web/actor.js";
 
 test("practice numbers and WASM text preserve zero, including combat and hand", () => {
@@ -29,5 +29,29 @@ test("card status distinguishes counters from remaining defense and respects vis
   assert.deepEqual(cardStatus({ card, destroyed: true, defense: 0 }), ["破壊済み"]);
   for (const hidden of [null, "?", "-"]) {
     assert.deepEqual(cardStatus({ card: hidden, tapped: true, defense: 1 }), []);
+  }
+});
+
+test("attack minus defense preserves negative values and never guesses hidden damage", () => {
+  assert.equal(combatDifference({ attack: "7", defense: 0 }), "+7");
+  assert.equal(combatDifference({ attack: 4, defense: "4" }), "0");
+  assert.equal(combatDifference({ attack: 2, defense: 5 }), "-3");
+  for (const attack of [null, "", "?", "invalid", undefined]) {
+    assert.equal(combatDifference({ attack, defense: 1 }), "未確定");
+  }
+});
+
+test("priority follows the acting player, independently of the active turn", () => {
+  for (const side of ["0", "1"]) {
+    const other = side === "0" ? "1" : "0";
+    const prompt = (...moves) => decisionPrompt({ active: other, acting: side, zones: {},
+      combat: {}, actions: moves.map(action => ({ action })) }, side);
+    assert.equal(prompt("defend", "defendDone"), "防御を選択・確定");
+    assert.equal(prompt("pitch", "cancel"), "ピッチするカードを選択");
+    assert.equal(prompt("play", "pass"), "応答またはパス");
+    assert.equal(prompt("pass", "concede"), "パスを確認");
+    assert.equal(prompt("objectTarget"), "対象を選択");
+    assert.equal(prompt("select", "confirm"), "カードを選択・確定");
+    assert.equal(decisionPrompt({ active: side, acting: other, actions: [] }, side), "相手が操作中");
   }
 });
