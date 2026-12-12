@@ -7,6 +7,7 @@
 | [tournament-model.md](tournament-model.md) | Flesh and Blood Tournament Rules and Policy（TRP）のうち形式化の対象にする部分（CC / Blitz / LL / Limited / UPF、試合前ロードアウト、Bo1 マッチ、時間切れ、ループ） | エージェント・人間 |
 | [design.md](design.md) | 実装方針（要求の整理、前提とする版、設計原則、全体構成、データモデル、エンジンと `Legal` 仕様、イベント経路と 4 区分置換、効果 IR と Hook、証明の方針、版管理、権利、テストと検証、決定事項・要確認事項、リスク） | エージェント・人間 |
 | [roadmap.md](roadmap.md) | マイルストーン M0〜M10（途中に M3b。M10 は完了判定）と、証明を積み上げる順序、不変条件カタログ（I1〜I20）、カードの実装状況の定義 | エージェント・人間 |
+| [ai-migration.md](ai-migration.md) | AI コードの公開範囲、履歴の取り込み方法、退避・復旧と移行前の検証結果 | エージェント・人間 |
 | [lean-guidelines.md](lean-guidelines.md) | Lean 4 のコーディング規約（ツールチェーン、Lake、module system、命名、証明しやすい書き方、テスト、作業の単位とローカルでの検証） | エージェント・人間 |
 | [card-data.md](card-data.md) | カードデータの取り込み（`the-fab-cube/flesh-and-blood-cards` 等）、Name + Pitch の同一性、効果 IR への写像、FaB 特有の難しいカード、新カード・新キーワード追加手順、LSS の権利面の注意 | エージェント・人間 |
 | [coverage.md](coverage.md) | カードセットごとのルール実装状況 | 自動生成 |
