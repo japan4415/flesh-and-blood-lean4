@@ -1626,6 +1626,7 @@ class GameInspectorSession:
             top_raw = raw_frame["top"]
             top_hidden = {
                 **top_raw,
+                "pitch_stack": [],
                 "hand": {
                     "count": top_raw["hand"]["count"],
                     "items": [

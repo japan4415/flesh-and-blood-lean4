@@ -222,3 +222,21 @@ def test_cloud_r2_sync_endpoints_and_path_safety(tmp_path) -> None:
         server.shutdown()
         server.server_close()
         sess.close()
+
+
+def test_private_deck_bottom_hidden_on_live_and_historical_frames(tmp_path):
+    session = GameInspectorSession(allow_image_network=False, kifu_dir=tmp_path)
+    try:
+        session.history.update([
+            {"kind": "self_deck_bottom", "owner": 0, "card_id": "WTR_057_R"},
+            {"kind": "self_deck_bottom", "owner": 1, "card_id": "WTR_058_Y"},
+        ])
+        live = session.update_settings(reveal_opponent=False)["frame"]
+        assert live["bottom"]["pitch_stack"]
+        assert live["top"]["pitch_stack"] == []
+        session.step_ai(use_advisor=True)
+        assert session.get_state(0)["frame"]["top"]["pitch_stack"] == []
+        session.update_settings(reveal_opponent=True)
+        assert session.get_state(0)["frame"]["top"]["pitch_stack"]
+    finally:
+        session.close()
