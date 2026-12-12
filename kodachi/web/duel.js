@@ -72,8 +72,8 @@ export function decodeDuel(data) {
         board.progress = { kind, resources: Number(first), chi: Number(second), gains };
       }
     } else if (type === "c") {
-      const [attack, defense] = fields;
-      board.combat = { attack, defense };
+      const [attack, defense, step, damage] = fields;
+      board.combat = { attack, defense, step, damage };
     } else if (type === "d") {
       const [roller, faces = ""] = fields;
       const rolls = faces.split(" ");
@@ -143,6 +143,16 @@ export function combatDifference({ attack, defense }) {
   }
   const difference = Number(attack) - Number(defense);
   return difference > 0 ? "+" + difference : String(difference);
+}
+
+const combatSteps = ["攻撃", "防御", "リアクション", "解決待ち"];
+
+export function combatStatus({ step, damage }) {
+  const stage = [["layer", "attack"], ["defend"], ["reaction"], ["damage", "resolution", "close"]]
+    .findIndex(group => group.includes(step));
+  const value = statText(damage);
+  const known = stage >= 0 && /^\d+$/.test(value) && Number.isSafeInteger(Number(value));
+  return { stage, label: stage === 3 ? "実績" : "見込", value: known ? value : "未確定" };
 }
 
 const autoPassDelay = 1800;
@@ -674,6 +684,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     const board = current.board;
     const arena = node("section", "", "duel-arena");
     const header = node("div", "", "duel-arena-header");
+    const slots = node("div", "", "duel-arena-slots");
     if (board.combat) {
       const { attack, defense } = board.combat;
       const total = node("div", "", "duel-combat-total");
@@ -684,9 +695,22 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       }
       const margin = node("div", "", "duel-margin");
       margin.append(node("span", "攻防差"), node("strong", combatDifference(board.combat)));
-      header.append(total, margin, node("p", "軽減などは未反映", "duel-estimate"));
+      const { stage, label, value } = combatStatus(board.combat);
+      const damage = node("div", "", "duel-damage");
+      damage.append(node("span", label), node("strong", value));
+      damage.setAttribute("aria-label", `ダメージ${label} ${value}`);
+      header.append(total, margin, damage);
+      if (stage >= 0) {
+        const trail = node("ol", "", "duel-steps");
+        trail.setAttribute("aria-label", "戦闘の進行");
+        combatSteps.forEach((name, index) => {
+          const item = node("li", name);
+          if (index === stage) item.setAttribute("aria-current", "step");
+          trail.append(item);
+        });
+        slots.append(trail);
+      }
     }
-    const slots = node("div", "", "duel-arena-slots");
     slots.append(...["chain", "stack"].map((key) => zone(key, expanded)).filter(Boolean));
     if (header.childElementCount) arena.append(header);
     arena.append(slots);

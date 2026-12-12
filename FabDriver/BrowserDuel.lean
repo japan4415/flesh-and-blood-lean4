@@ -174,7 +174,7 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
       | some (.prim (.moveCard (.declared id) .deck .bottom true)) =>
         let name := (s.objectFace? id).map (·.name) |>.getD "選んだカード"
         ("mode", some id, name ++ "をデッキの下に置く")
-      | some (.prim (.choosePermanentsToDestroy _ _ selected)) =>
+      | some (.prim (.choosePermanentsToDestroy _ _ selected ..)) =>
         if idx == 0 then ("confirm", none, "") else ("destroySelect", selected.getLast?, "")
       | some (.prim (.arcaneDamageToMany (.livingObjects _ _ (some id))))
       | some (.prim (.attackHitReward (.damageAllAllies _ (some id)))) =>
@@ -495,13 +495,14 @@ def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
       toString assets.resources, toString assets.actionPoints, toString assets.chi, resultName p s.result]
     let progress := match decisionProgress s p actions with
       | none => []
-      | some (.selection count limit automatic) =>
+      | some (.selection count limit automatic _) =>
         [s!"u\tselection\t{count}\t{limit}\t{automatic}"]
       | some (.payment resources chi yields) =>
         let gains := yields.map fun (id, r, c) => s!"{id.n}:{r}:{c}"
         [s!"u\tpayment\t{resources}\t{chi}\t" ++ String.intercalate " " gains]
-    let combat := (s.combat.bind CombatChain.activeLink?).map fun link =>
-      String.intercalate "\t" ["c", toString (observed.attackPower.getD 0), toString (linkTotalDefense s link)]
+    let combat := s.combat.bind fun cc => cc.activeLink?.map fun link =>
+      String.intercalate "\t" ["c", toString (observed.attackPower.getD 0), toString (linkTotalDefense s link),
+        combatStepStr cc.step, ((combatDamage? s cc).map toString).getD "-"]
     let dice := match s.pending with
       | .chooseDieRerollStart _ batch rolled _ :: _ | .chooseDieReroll _ batch rolled _ _ :: _ =>
         ["d\t" ++ toString batch.controller.n ++ "\t" ++ String.intercalate " " (rolled.map toString)]

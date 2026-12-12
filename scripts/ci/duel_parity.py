@@ -110,6 +110,9 @@ def validate(
     for step, frame in enumerate(frames):
         if len(frame) != 2 or not all(v and v[0].startswith("v\t") for v in frame):
             raise ValueError(f"{label}: step {step}: missing observation")
+        combat = [[row for row in view if row.startswith("c\t")] for view in frame]
+        if combat[0] != combat[1]:
+            raise ValueError(f"{label}: step {step}: combat differs between seats")
         for seat, view in enumerate(frame):
             progress = [row for row in view if row.startswith("u\t")]
             pitches = {row.split("\t")[3] for row in view if row.startswith("a\t") and row.split("\t")[2] == "pitch"}
@@ -132,6 +135,10 @@ def validate(
         raise ValueError(f"{label}: step 5: expected only the opponent hand count")
     if not hidden and not any("Fab.Event.pitched" in e for e in events):
         raise ValueError(f"{label}: missing pitch event")
+    if case.name == "classic_constructed" and not hidden:
+        for step, stage in [(10, "attack"), (12, "defend"), (15, "reaction")]:
+            if f"c\t8\t0\t{stage}\t8" not in frames[step][0]:
+                raise ValueError(f"{label}: step {step}: unexpected combat projection")
     return frames
 
 

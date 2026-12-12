@@ -1,5 +1,8 @@
 module
 
+import FabDriver.DecisionProgress
+meta import FabDriver.DecisionProgress
+
 import FabCards.ARC
 import FabCards.HNT
 import FabCards.MST
@@ -58,7 +61,8 @@ private def basic (card : CardDef) (arrow : Bool) (withAim : Bool) (useWard : Bo
   let link ← defending.combat.bind CombatChain.activeLink?
   let dealt ← combatHit defending
   let expected := (card.front.power.getD 0).toNat + if withAim then 1 else 0
-  return !linkDamagePreventable defending link && linkAttackPower defending link == expected &&
+  return defending.combat.bind (FabDriver.combatDamage? defending) == some expected &&
+    !linkDamagePreventable defending link && linkAttackPower defending link == expected &&
     dealt.lifeOf opponent == 30 - Int.ofNat expected &&
     controlledPermanentCount dealt opponent ward.id == 0 &&
     dealt.activeReplacements == (if useWard then [] else [shielding])
@@ -94,6 +98,23 @@ private def batter : Option Bool := do
   return dealt.lifeOf opponent == 20 && dealt.activeReplacements == [shielding]
 
 #guard batter == some true
+
+private def projectedHit : Option Bool := do
+  let (armed, weapon) ← placeCard (board []) payer .weapon dagger
+  let s ← runActions armed (⟨.player payer, .attackWeapon weapon⟩ :: (passBoth ++ passBoth))
+  let cc ← s.combat
+  let fixed := { shielding with id := 501, action := .fixedPrevent 1 }
+  let reduced := { s with activeReplacements := [fixed] }
+  let hidden (cards : List ObjId) := { shielding with action := .discardInstantPrevent 1 cards }
+  let dealt ← combatHit reduced
+  return FabDriver.combatDamage? s cc == some 2 &&
+    FabDriver.combatDamage? { s with activeReplacements := [hidden []] } cc == none &&
+    FabDriver.combatDamage? { s with activeReplacements := [hidden [⟨42⟩]] } cc == none &&
+    FabDriver.combatDamage? reduced cc == some 1 && dealt.lifeOf opponent == 29 &&
+    FabDriver.combatDamage? { s with activeReplacements := [shielding] } cc == some 0 &&
+    FabDriver.combatDamage? { s with activeReplacements := [fixed, shielding] } cc == none
+
+#guard projectedHit == some true
 
 private def jagged : Option Bool := do
   let card := FabCards.HNT.HNT_116_R

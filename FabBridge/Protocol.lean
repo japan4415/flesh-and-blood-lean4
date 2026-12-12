@@ -21,15 +21,6 @@ private def phaseStr : Phase → String
   | .actionPhase => "action_phase"
   | .endPhase => "end_phase"
 
-private def combatStepStr : CombatStep → String
-  | .layer => "layer"
-  | .attack => "attack"
-  | .defend => "defend"
-  | .reaction => "reaction"
-  | .damage => "damage"
-  | .resolution => "resolution"
-  | .close => "close"
-
 private def meldModeStr : MeldMode → String
   | .left => "left"
   | .right => "right"
@@ -344,7 +335,8 @@ def encodeSessionResponse
                atkWeapon)
             | none => (0, false, false, false, false, 0, false)
           Json.mkObj [
-            ("step", Json.str (combatStepStr cc.step)),
+            ("step", Json.str (FabDriver.combatStepStr cc.step)),
+            ("damage", optNatJson (FabDriver.combatDamage? s cc)),
             ("links", Json.num cc.links.length),
             ("attack_power", optNatJson pv.attackPower),
             ("total_defense", Json.num totalDef),
@@ -388,9 +380,11 @@ def encodeSessionResponse
       let zonesObj := Json.mkObj (namedZones.map fun (nm, z) => encodeZone s actor nm z)
       let progress := match FabDriver.decisionProgress s actor sess.cachedActions with
         | none => Json.null
-        | some (.selection count limit automatic) =>
-          Json.mkObj [("kind", Json.str "selection"), ("count", Json.num count),
-            ("limit", Json.num limit), ("automatic", Json.bool automatic)]
+        | some (.selection count limit automatic targets) =>
+          let extra := if targets.isEmpty then [] else
+            [("destroyTargets", Json.arr (targets.map fun id => Json.num id.n).toArray)]
+          Json.mkObj ([("kind", Json.str "selection"), ("count", Json.num count),
+            ("limit", Json.num limit), ("automatic", Json.bool automatic)] ++ extra)
         | some (.payment resources chi yields) =>
           let gains := yields.map fun (id, r, c) =>
             (toString id.n, Json.mkObj [("resources", Json.num r), ("chi", Json.num c)])
