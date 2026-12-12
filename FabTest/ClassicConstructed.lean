@@ -15,6 +15,8 @@ private def registered (hero : String := "WTR_038") (extra : List String := []) 
   String.intercalate " " ([hero, "WTR_040", "WTR_150"] ++ mainCards ++ extra)
 
 #guard browserConstructedValidate 1 (registered) == ""
+-- Armory additions must also be available in the CC catalog.
+#guard browserConstructedValidate 1 (registered (extra := ["AOL_006", "APS_008_R"])) == ""
 #guard browserConstructedValidate 0 (registered) != ""
 #guard browserConstructedValidate 1 (registered "WTR_039") == "成人ヒーローを指定してください。"
 #guard (browserConstructedValidate 1 (registered "ARC_113")).startsWith "Living Legend"

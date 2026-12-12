@@ -7,9 +7,6 @@ __pycache__/
 .ruff_cache/
 .mypy_cache/
 
-# Lean 4 / Lake
-lean_bridge/.lake/
-
 # Training / benchmark outputs & generated catalogs
 artifacts/
 runs/
@@ -43,7 +40,6 @@ build/
 *.json
 *.jsonl
 *.ndjson
-!/lean_bridge/lake-manifest.json
 # Imported decks are local-only. The practice deck is the sole public fixture.
 /decks/**
 !/decks/silver_age/

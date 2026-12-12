@@ -24,40 +24,62 @@ open Lean (Json)
 
 /-- Explicit Start-of-Game default loadout for one seat. -/
 structure DeckLoadout where
+  /-- Registered hero ID. -/
   hero : CardId
+  /-- Registered card pool, excluding the hero. -/
   pool : List CardId
+  /-- Preferred starting equipment. -/
   equip : List CardId
+  /-- Preferred starting deck, including duplicates. -/
   deck : List CardId
 deriving Repr
 
 /-- Session configuration flags. -/
 structure SessionConfig where
+  /-- Constructed format identifier. -/
   format : String := "silver_age"
+  /-- Fill the starting zones from each seat's preferred loadout. -/
   autoLoadout : Bool := true
+  /-- Policy used when the chooser decides who starts. -/
   firstPlayerPolicy : String := "chooser_first"  -- "chooser_first" | "chooser_second" | "agent"
+  /-- Advance past prompts with just one available action. -/
   autoSingleChoice : Bool := true
+  /-- Offer concession in player decision frames. -/
   allowConcede : Bool := false
+  /-- Hide cancellation when another action is available. -/
   suppressCancelPlay : Bool := true
+  /-- Engine fuel per submitted action. -/
   stepFuel : Nat := 2048
+  /-- Turn limit for one episode. -/
   maxTurns : Nat := 100
+  /-- Player decision limit for one episode. -/
   maxDecisions : Nat := 2000
 deriving Repr
 
 /-- Cached validated matchup with pruned `CardDB` and pre-shuffle initial `GameState`. -/
 structure MatchupTemplate where
+  /-- Rules and automation settings for this matchup. -/
   config : SessionConfig
+  /-- Preferred loadout for seat zero. -/
   loadout0 : DeckLoadout
+  /-- Preferred loadout for seat one. -/
   loadout1 : DeckLoadout
+  /-- Validated position before random setup. -/
   initialState : GameState
 
 /-- Four independent PRNG streams for reproducible Duplicate Matches. -/
 structure RngStreams where
+  /-- Random choice of starting player. -/
   firstChooser : Rng
+  /-- Initial shuffle for seat zero. -/
   seat0Deck : Rng
+  /-- Initial shuffle for seat one. -/
   seat1Deck : Rng
+  /-- Random choices after setup. -/
   midgame : Rng
 deriving Repr
 
+/-- Split an episode seed into independent setup and play streams. -/
 def RngStreams.fromSeed (seed : UInt64) : RngStreams :=
   let mix (k : UInt64) : Rng :=
     ⟨(seed ^^^ k) * 6364136223846793005 + 1442695040888963407⟩
@@ -68,27 +90,45 @@ def RngStreams.fromSeed (seed : UInt64) : RngStreams :=
 
 /-- Synthetic / sanitized observable event emitted to Python. -/
 structure BridgeEvent where
+  /-- Wire event discriminator. -/
   kind : String
+  /-- Seat associated with the event, when known. -/
   owner : Option Nat := none
+  /-- Card identity when visible to the observer. -/
   cardId : Option String := none
+  /-- Number of affected cards, when applicable. -/
   count : Option Nat := none
+  /-- Additional event information for the observer. -/
   detail : Option String := none
 deriving Repr
 
 /-- Live mutable game session stored per slot. -/
 structure GameSession where
+  /-- Validated starting position and episode settings. -/
   template : MatchupTemplate
+  /-- Current engine position. -/
   game : GameState
+  /-- Random streams remaining in this episode. -/
   rng : RngStreams
+  /-- Player decisions already submitted. -/
   decisions : Nat := 0
+  /-- Whether a limit stopped the episode. -/
   truncated : Bool := false
+  /-- Actions suppressed after a rollback in this priority window. -/
   blockedActions : List Action := []
+  /-- State and action at the start of the current announcement. -/
   pendingAnchor : Option (GameState × Action) := none
+  /-- Rollback count in the current turn. -/
   rollbacksInTurn : Nat := 0
+  /-- Whether the previous decision triggered a rollback. -/
   lastRolledBack : Bool := false
+  /-- Turn used to reset the rollback counter. -/
   lastTurn : Nat := 0
+  /-- Observable events since the last decision. -/
   pendingEvents : List BridgeEvent := []
+  /-- Ordered actions offered at the current decision. -/
   cachedActions : List Action := []
+  /-- Seat expected to act, absent when the episode stops. -/
   activeActor : Option PlayerId := none
 
 /-- Build a validated, pruned `MatchupTemplate` ready for fast episode resets. -/
@@ -215,6 +255,17 @@ private def stepLegal (fuel : Nat) (s : GameState) (a : Action) :
     let events := es ++ returned
     advance fuel (recordCombatStatGain s settled events) events
   | none => .error (.internal "applyAction")
+
+/-- The fast path preserves the entire result of the checked step, including all events. -/
+private theorem stepLegal_eq_step (fuel : Nat) (s : GameState) (a : Action)
+    (h : Legal s a) : stepLegal fuel s a = step fuel s a := by
+  rw [step, ite_eq_left h]
+  rfl
+
+/-- I6 supplies the precondition for every offered frame action in a live game. -/
+example (fuel : Nat) (s : GameState) (a : Action) (live : s.result = none)
+    (ha : a ∈ legalFrameActions s) : stepLegal fuel s a = step fuel s a :=
+  stepLegal_eq_step fuel s a ⟨live, Or.inl ((legalFrameActions_iff s a).mp ha).1⟩
 
 /-- Remove duplicate identical actions while preserving engine order (e.g. hero scanned twice). -/
 private def dedupActions (acts : List Action) : List Action :=

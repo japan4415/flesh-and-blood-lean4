@@ -127,3 +127,15 @@ def test_temporary_credentials(monkeypatch):
     storage.client()
     assert client.call_args.kwargs["aws_session_token"] == "temporary-token"
     assert "temporary-token" not in storage.model_dump_json()
+
+
+def test_engine_revision_tracks_the_executable(tmp_path, monkeypatch):
+    binary = tmp_path / "fab-env-server"
+    monkeypatch.setattr("fab_ai.model.release.DEFAULT_SERVER_BIN", binary)
+    with pytest.raises(FileNotFoundError):
+        engine_revision()
+    binary.write_bytes(b"first")
+    first = engine_revision()
+    assert first == hashlib.sha256(b"first").hexdigest()[:40]
+    binary.write_bytes(b"second")
+    assert engine_revision() != first
