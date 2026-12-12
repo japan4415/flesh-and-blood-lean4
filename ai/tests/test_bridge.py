@@ -11,6 +11,7 @@ import pytest
 
 from fab_ai.decks.fabrary import load_deck_file
 from fab_ai.env.backend import DEFAULT_SERVER_BIN, SessionConfig, SubprocessFabBackend
+from fab_ai.ui.kodachi import actor_board
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SAMPLE_DECK_PATH = REPO_ROOT / "decks" / "silver_age" / "sample.json"
@@ -70,6 +71,13 @@ def test_sample_mirror_full_game_and_reproducibility() -> None:
 
             while not res.done:
                 assert res.num_actions > 0
+                if any(a["kind"] == "pitch_card" for a in res.legal_actions):
+                    payment = actor_board(res)["progress"]
+                    assert payment["kind"] == "payment"
+                    assert payment["resources"] + payment["chi"] > 0
+                    assert set(payment["gains"]) <= {
+                        str(a["obj1"]) for a in res.legal_actions if a["kind"] == "pitch_card"
+                    }
                 idx = rng.randrange(res.num_actions)
                 chosen.append(idx)
                 res = backend.step(0, idx)
@@ -155,3 +163,35 @@ def test_invalid_requests_leave_cached_decision_unchanged():
         assert actual.oracle is None
         for zone in ("opp_hand", "opp_deck"):
             assert "items" not in actual.view["zones"][zone]
+
+
+def test_selection_inspection_only_includes_visible_legal_choices():
+    deck = load_deck_file(SAMPLE_DECK_PATH)
+    with SubprocessFabBackend() as backend:
+        backend.register_matchup(0, deck, deck, SessionConfig(format="silver_age"))
+        state = backend.reset(0, 0, 42)
+    assert state.view
+    assert "progress" not in actor_board(state)
+    state.view["decision_progress"] = {
+        "kind": "selection",
+        "count": 0,
+        "limit": 1,
+        "automatic": False,
+    }
+    state.view["selection_choices"] = [
+        {"oid": 10001, "card_id": "eligible"},
+        {"oid": 10002, "card_id": "other"},
+    ]
+    state.legal_actions = [
+        {"kind": "pick_shuffle_card", "obj1": 10001},
+        {"kind": "pick_shuffle_card", "obj1": None},
+    ]
+    board = actor_board(state)
+    assert board["zones"]["inspection"] == {
+        "count": 1,
+        "cards": [{"id": "10001", "card": "eligible"}],
+    }
+    assert board["progress"]["count"] == 0
+    state.done = True
+    assert "inspection" not in actor_board(state)["zones"]
+    assert "progress" not in actor_board(state)

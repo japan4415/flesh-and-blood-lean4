@@ -1,6 +1,7 @@
 module
 
 public import FabDriver.Run
+import FabDriver.DecisionProgress
 public import Fab.Tournament.Match
 
 public section
@@ -492,6 +493,13 @@ def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
     let header := String.intercalate "\t" ["v", phase, toString s.turn,
       playerField s.active, playerField acting, toString (s.lifeOf p), toString (s.lifeOf q),
       toString assets.resources, toString assets.actionPoints, toString assets.chi, resultName p s.result]
+    let progress := match decisionProgress s p actions with
+      | none => []
+      | some (.selection count limit automatic) =>
+        [s!"u\tselection\t{count}\t{limit}\t{automatic}"]
+      | some (.payment resources chi yields) =>
+        let gains := yields.map fun (id, r, c) => s!"{id.n}:{r}:{c}"
+        [s!"u\tpayment\t{resources}\t{chi}\t" ++ String.intercalate " " gains]
     let combat := (s.combat.bind CombatChain.activeLink?).map fun link =>
       String.intercalate "\t" ["c", toString (observed.attackPower.getD 0), toString (linkTotalDefense s link)]
     let dice := match s.pending with
@@ -533,7 +541,7 @@ def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
           String.intercalate "\t" ["z", name, toString (s.zone zone).length, s!"{id.n}:{card.val}"]
         | none => zoneRow s known zone name visible
       else zoneRow s known zone name visible
-    String.intercalate "\n" ([header] ++ combat.toList ++ dice ++ rows ++ inspection ++ moves ++ fill)
+    String.intercalate "\n" ([header] ++ progress ++ combat.toList ++ dice ++ rows ++ inspection ++ moves ++ fill)
 
 end FabDriver
 

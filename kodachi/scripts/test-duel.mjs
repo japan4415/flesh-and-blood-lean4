@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { automaticPass, cardStatus, combatDifference, decisionPrompt, decodeDuel, statText } from "../web/duel.js";
-import { playerBoard } from "../web/actor.js";
+import { automaticPass, cardStatus, combatDifference, decisionPrompt, decodeDuel, paymentSummary, selectionSummary, statText } from "../web/duel.js";
+import { move, playerBoard } from "../web/actor.js";
 
 test("practice numbers and WASM text preserve zero, including combat and hand", () => {
   const practice = playerBoard({ phase: "action_phase", actions: [], resources: 0,
@@ -94,4 +94,39 @@ test("WASM frames with an unknown or malformed choice remain manual", () => {
   assert.equal(automaticPass(decode(""), "1", false), 3);
   assert.equal(automaticPass(decode("\na\t4\tfutureAction\t-\t-"), "1", false), undefined);
   assert.equal(automaticPass(decode("\na\t\tplay\t3\tA"), "1", false), undefined);
+});
+
+function progressFrame(row) {
+  return decodeDuel({ seat: 1, revision: 7, heroes: [],
+    board: "v\tactionPhase\t1\t0\t0\t40\t40\t3\t1\t0\t-\n" + row }).board;
+}
+
+test("pitch previews count the live pool, including strict chi, without committing", () => {
+  const board = progressFrame("u\tpayment\t4\t0\t251:1:0 250:2:0");
+  const expected = { required: 4, covered: 3, missing: 1, surplus: 0, chiMissing: 0 };
+  assert.deepEqual(paymentSummary(board), expected);
+  assert.deepEqual(paymentSummary(board, "250"), { ...expected, covered: 4, missing: 0, surplus: 1 });
+  assert.equal(paymentSummary(board, "251").surplus, 0);
+  assert.equal(paymentSummary(board, "unresolved"), undefined);
+  assert.deepEqual(paymentSummary(board), expected);
+  const strict = progressFrame("u\tpayment\t2\t1\t0:0:1");
+  assert.deepEqual(paymentSummary(strict), { required: 3, covered: 2, missing: 1, surplus: 1, chiMissing: 1 });
+  assert.equal(paymentSummary(strict, "0").missing, 0);
+  assert.equal(paymentSummary(progressFrame("u\tpayment\t?\t1\t")), undefined);
+  assert.equal(paymentSummary(progressFrame("")), undefined);
+});
+
+test("multi-select confirmation follows legal moves even below the limit", () => {
+  const board = progressFrame("u\tselection\t1\t3\tfalse\na\t0\tselect\t5\tA");
+  assert.equal(selectionSummary(board), "選択 1 / 3 枚 · 選択を続けてください");
+  assert.deepEqual(board.zones.inspection.cards, [{ id: "5", card: "A" }]);
+  const action = move({ kind: "pick_shuffle_card", idx: 1, obj1: null });
+  assert.equal(action.action, "confirm");
+  assert.equal(move({ kind: "pick_shuffle_card", idx: 0, obj1: 0 }).action, "select");
+  board.actions.push(action);
+  assert.equal(selectionSummary(board), "選択 1 / 3 枚 · 確定できます");
+  assert.equal(selectionSummary(progressFrame("u\tselection\t0\t0\tfalse")), undefined);
+  assert.equal(selectionSummary(progressFrame("u\tselection\t1\t2\tfalse")), "選択 1 / 2 枚");
+  assert.equal(selectionSummary(progressFrame("u\tselection\t0\t2\ttrue\na\t0\tdiscard\t3\tA")), "選択 0 / 2 枚 · 最後の1枚で自動確定");
+  assert.equal(selectionSummary(progressFrame("u\tselection\t3\t2\ttrue")), undefined);
 });

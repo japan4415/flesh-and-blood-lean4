@@ -57,6 +57,20 @@ export function decodeDuel(data) {
         const [id, card] = token.split(":");
         return { id, card };
       }) : [] };
+    } else if (type === "u") {
+      const [kind, first, second, extra = ""] = fields;
+      if (![first, second].every(value => /^\d+$/.test(value) && Number.isSafeInteger(Number(value)))) continue;
+      if (kind === "selection" && Number(first) <= Number(second) && ["true", "false"].includes(extra)) {
+        board.progress = { kind, count: Number(first), limit: Number(second), automatic: extra === "true" };
+      } else if (kind === "payment") {
+        const gains = {};
+        for (const token of extra.split(" ")) {
+          if (!/^\d+:\d+:\d+$/.test(token)) continue;
+          const [id, resources, chi] = token.split(":");
+          gains[id] = { resources: Number(resources), chi: Number(chi) };
+        }
+        board.progress = { kind, resources: Number(first), chi: Number(second), gains };
+      }
     } else if (type === "c") {
       const [attack, defense] = fields;
       board.combat = { attack, defense };
@@ -77,6 +91,15 @@ export function decodeDuel(data) {
       }
     }
   }
+  // A search may expose eligible cards only on the acting seat's legal moves.
+  if (board.progress?.kind === "selection" && !board.zones.inspection) {
+    const visible = new Set(Object.entries(board.zones)
+      .filter(([name]) => !name.endsWith(".deck"))
+      .flatMap(([, zone]) => zone.cards.map(item => item.id)));
+    const cards = board.actions.filter(move => ["select", "discard"].includes(move.action) &&
+      move.card !== "-" && !visible.has(move.object)).map(move => ({ id: move.object, card: move.card }));
+    if (cards.length) board.zones.inspection = { count: cards.length, cards };
+  }
   return { ...data, board };
 }
 
@@ -86,6 +109,32 @@ export function statText(value) {
   if (value == null || value === "" || value === "-") return "未確定";
   if (typeof value !== "number" && typeof value !== "string") return "取得失敗";
   return /^-?\d+$/.test(String(value)) ? String(value) : "取得失敗";
+}
+
+// Chi covers strict chi first. Generic resources cannot cover a strict chi deficit.
+export function paymentSummary(board, id) {
+  const cost = board.progress;
+  if (cost?.kind !== "payment") return;
+  const gain = id == null ? { resources: 0, chi: 0 } : cost.gains?.[id];
+  if (!gain || ![board.resources, board.chi, cost.resources, cost.chi, gain.resources, gain.chi]
+    .every(value => /^\d+$/.test(statText(value)) && Number.isSafeInteger(Number(value)))) return;
+  const chi = Number(board.chi) + gain.chi;
+  const energy = Number(board.resources) + gain.resources + chi;
+  const required = cost.resources + cost.chi;
+  const chiMissing = Math.max(0, cost.chi - chi);
+  const missing = Math.max(chiMissing, required - energy);
+  const covered = required - missing;
+  return { required, covered, missing, surplus: energy - covered, chiMissing };
+}
+
+export function selectionSummary(board) {
+  const progress = board.progress;
+  if (progress?.kind !== "selection" || !progress.limit) return;
+  const count = `選択 ${progress.count} / ${progress.limit} 枚`;
+  if (!board.actions.length) return count;
+  const canConfirm = board.actions.some(move => move.action === "confirm");
+  const condition = progress.automatic ? "最後の1枚で自動確定" : canConfirm ? "確定できます" : "選択を続けてください";
+  return `${count} · ${condition}`;
 }
 
 export function combatDifference({ attack, defense }) {
@@ -274,7 +323,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   function actionButton(move, withCard = false) {
     let label = actionLabels[move.action];
     if (move.action === "fill" && minDeck !== 30) label = `${minDeck}枚まで自動で入れる`;
-    if (move.action === "confirm" && current.board.zones.inspection) label = "確認しました";
+    if (move.action === "confirm" && current.board.zones.inspection && !current.board.progress?.limit) label = "確認しました";
     let detail = move.detail === "-" ? "" : move.detail;
     if (move.action === "nameCard") {
       label = detail;
@@ -333,6 +382,32 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     return group;
   }
 
+  function progressDisplay(board) {
+    const selection = selectionSummary(board);
+    if (selection) return node("p", selection, "duel-progress");
+    if (board.progress?.kind !== "payment") return;
+    const preview = selectedCard?.id;
+    const summary = paymentSummary(board, preview);
+    if (!summary) return node("p", "支払い見込みは未確定", "duel-progress");
+    const row = node("div", "", "duel-progress");
+    if (preview != null) row.append(node("span", "見込"));
+    for (const [label, value] of [["必要", summary.required], ["確保", summary.covered],
+      ["不足", summary.missing], ["余剰", summary.surplus]]) {
+      const cell = node("span", label);
+      cell.append(node("strong", value));
+      if (label === "不足" && value) cell.className = "duel-shortfall";
+      row.append(cell);
+    }
+    if (summary.chiMissing) row.append(node("span", `うち気不足 ${summary.chiMissing}`));
+    return row;
+  }
+
+  function actionObject(move) {
+    if (move.action !== "heroTarget" || !["0", "1"].includes(move.detail)) return move.object;
+    const player = move.detail === side() ? "self" : "opponent";
+    return current.board.zones[player + ".hero"]?.cards[0]?.id ?? move.object;
+  }
+
   function renderControls() {
     const board = current.board;
     if (confirming !== undefined) {
@@ -352,9 +427,11 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       }));
       present.delete("-");
       const names = board.actions.filter(({ action }) => action === "nameCard");
-      const general = board.actions.filter((move) => move.action !== "nameCard" && !present.has(move.object));
-      const options = selectedCard ? board.actions.filter((move) => move.object === selectedCard.id) : [];
+      const general = board.actions.filter((move) => move.action !== "nameCard" && !present.has(actionObject(move)));
+      const options = selectedCard ? board.actions.filter((move) => actionObject(move) === selectedCard.id) : [];
       const groups = [];
+      const progress = progressDisplay(board);
+      if (progress && !selectedCard) groups.push(progress);
       const inspection = zone("inspection", new Set());
       if (inspection) groups.push(inspection);
       if (board.dice) {
@@ -377,9 +454,11 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
           actions.append(button("拡大", "inspect", () => openInspector(card)));
         }
         actions.append(button("解除", "deselect", clearSelection));
-        selection.append(title, actions);
+        selection.append(title);
+        if (progress) selection.append(progress);
+        selection.append(actions);
         groups.push(selection);
-      } else if (board.phase !== "setup" && general.length + names.length < board.actions.length) {
+      } else if (!progress && board.phase !== "setup" && general.length + names.length < board.actions.length) {
         groups.push(node("p", "金枠のカードを選択してください。", "duel-action-hint"));
       }
       if (!selectedCard && names.length) groups.push(cardNameChoices(names));
@@ -402,7 +481,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
         }
         groups.push(actions);
       }
-      if (!selectedCard && board.phase !== "setup" && ["-", "ongoing"].includes(board.result) &&
+      if (!progress && !selectedCard && board.phase !== "setup" && ["-", "ongoing"].includes(board.result) &&
           (board.actions.length || board.acting !== side())) groups.push(preferences);
       controls.replaceChildren(...groups);
     }
@@ -487,7 +566,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       const media = visible ? cardMedia(cardInfo(card), name !== "hand" && name !== "hero")
         : node("div", card === "?" ? "効果" : "", card === "?" ? "card-media" : "card-media duel-back");
       media.setAttribute("aria-hidden", "true");
-      const available = id === "-" ? [] : board.actions.filter((move) => move.object === id);
+      const available = id === "-" ? [] : board.actions.filter((move) => actionObject(move) === id);
       const selectable = available.length > 0 && board.phase !== "setup";
       const cardName = visible ? cardInfo(card).name : card === "?" ? "効果" : "裏向き";
       const face = selectable || visible

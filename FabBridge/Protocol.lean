@@ -1,5 +1,6 @@
 import Fab
 import FabBridge.Session
+import FabDriver.DecisionProgress
 import Lean.Data.Json
 
 /-!
@@ -385,6 +386,16 @@ def encodeSessionResponse
         ("stack", .stack)
       ]
       let zonesObj := Json.mkObj (namedZones.map fun (nm, z) => encodeZone s actor nm z)
+      let progress := match FabDriver.decisionProgress s actor sess.cachedActions with
+        | none => Json.null
+        | some (.selection count limit automatic) =>
+          Json.mkObj [("kind", Json.str "selection"), ("count", Json.num count),
+            ("limit", Json.num limit), ("automatic", Json.bool automatic)]
+        | some (.payment resources chi yields) =>
+          let gains := yields.map fun (id, r, c) =>
+            (toString id.n, Json.mkObj [("resources", Json.num r), ("chi", Json.num c)])
+          Json.mkObj [("kind", Json.str "payment"), ("resources", Json.num resources),
+            ("chi", Json.num chi), ("gains", Json.mkObj gains)]
       let selJson := Json.arr (pv.selectionChoices.map fun (oid, cid) =>
         Json.mkObj [("oid", Json.num oid.n), ("card_id", Json.str cid.val)]).toArray
       let deckTopJson := match pv.deckTop with
@@ -401,6 +412,7 @@ def encodeSessionResponse
         ("combat", combatJson),
         ("active_effects", encodeActiveEffectsSummary s actor opp),
         ("prompt_context", encodePromptContext s actor),
+        ("decision_progress", progress),
         ("deck_top", deckTopJson),
         ("selection_choices", selJson),
         ("zones", zonesObj)

@@ -143,10 +143,24 @@ def actor_board(state: StepResult) -> dict[str, Any]:
         hidden = name in {"opp_hand", "opp_arsenal", "opp_deck", "self_deck"}
         zones[name] = {
             "count": zone["count"],
-            "cards": [
-                _visible_card(item) for item in ([] if hidden else zone.get("items", []))
-            ],
+            "cards": [_visible_card(item) for item in ([] if hidden else zone.get("items", []))],
         }
+    progress = view.get("decision_progress") if not state.done else None
+    if progress and progress["kind"] == "selection":
+        # Only identify actionable cards the engine already exposed to this actor.
+        available = {
+            a["obj1"]
+            for a in state.legal_actions
+            if a["kind"] in {"pick_shuffle_card", "pick_discard_card"}
+        }
+        visible = {c["id"] for zone in zones.values() for c in zone["cards"]}
+        cards = [
+            {"id": str(c["oid"]), "card": c["card_id"]}
+            for c in view.get("selection_choices", [])
+            if c["oid"] in available and str(c["oid"]) not in visible
+        ]
+        if cards:
+            zones["inspection"] = {"count": len(cards), "cards": cards}
     return {
         "turn": state.turn,
         "phase": state.phase,
@@ -158,6 +172,7 @@ def actor_board(state: StepResult) -> dict[str, Any]:
         "chi": str(view["self_chi"]),
         "zones": zones,
         "combat": view["combat"],
+        **({"progress": progress} if progress else {}),
         "actions": [] if state.done else state.legal_actions,
         "result": state.result,
         "winner": state.winner,
