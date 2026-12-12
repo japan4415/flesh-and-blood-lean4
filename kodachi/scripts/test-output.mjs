@@ -44,7 +44,7 @@ test("Workers Builds watches the Worker, browser and normalized inputs only", as
 });
 
 test("AI practice requires an explicit Worker binding and leaves human play available", async () => {
-  const target = process.env.KODACHI_AI_WORKER;
+  const target = process.env.KODACHI_AI_WORKER || undefined;
   assert.ok(config.assets.runWorkerFirst.includes("/api/practice"));
   assert.equal(config.env.PRACTICE?.worker, target);
   if (target) {

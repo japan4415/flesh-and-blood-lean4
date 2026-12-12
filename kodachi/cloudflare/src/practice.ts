@@ -20,15 +20,20 @@ export async function practice(request: Request, env: PracticeEnv): Promise<Resp
 		if (body?.op === "session" && Object.keys(body).length === 1) {
 			const headers = new Headers({ "Cache-Control": "no-store" });
 			if (!sid || !uuid.test(sid)) headers.set("Set-Cookie",
-				cookie + "=" + crypto.randomUUID() + "; Secure; HttpOnly; SameSite=Strict; Path=/");
+				cookie + "=" + crypto.randomUUID() + "; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000");
 			return Response.json({ ok: true }, { headers });
 		}
 		if (!sid || !uuid.test(sid)) return fail(401);
-		if (!body || typeof body.game !== "string" || !uuid.test(body.game) ||
-			!["start", "move", "state"].includes(body.op)) return fail(400);
-		const move = body.op === "move";
-		if (Object.keys(body).length !== (move ? 4 : 2) ||
-			(move && ![body.revision, body.action].every(n => Number.isSafeInteger(n) && Number(n) >= 0))) return fail(400);
+		if (body?.op === "list") {
+			if (Object.keys(body).some(key => key !== "op" && key !== "game") ||
+				("game" in body && (typeof body.game !== "string" || !uuid.test(body.game)))) return fail(400);
+		} else {
+			if (!body || typeof body.game !== "string" || !uuid.test(body.game) ||
+				!["start", "move", "state", "replay"].includes(body.op)) return fail(400);
+			const move = body.op === "move";
+			if (Object.keys(body).length !== (move ? 4 : 2) ||
+				(move && ![body.revision, body.action].every(n => Number.isSafeInteger(n) && Number(n) >= 0))) return fail(400);
+		}
 		const response = await env.PRACTICE.fetch("https://practice.internal/", {
 			method: "POST", body: JSON.stringify(body),
 			headers: { "Content-Type": "application/json", "X-Practice-Session": sid },

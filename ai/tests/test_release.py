@@ -63,9 +63,12 @@ def test_serving(artifact, monkeypatch, tmp_path):
             assert not cfg["can_train"] and cfg["current"]["advisor"] == "active"
             assert cfg["current"]["deck_path"] == "decks/silver_age/runtime.json"
             assert len(cfg["decks"]) == 1 and "private.invalid" not in json.dumps(cfg)
-            assert api.post(
-                "/api/new_game", json={"deck_path": "decks/silver_age/sample.json"}
-            ).status_code == 400
+            assert (
+                api.post(
+                    "/api/new_game", json={"deck_path": "decks/silver_age/sample.json"}
+                ).status_code
+                == 400
+            )
             state = api.get("/api/state")
             assert state.json()["frame"]["evaluation"]["has_neural"]
             assert ".pt" not in state.text and release.sha256 not in state.text
@@ -251,7 +254,7 @@ def test_kodachi_practice_game(artifact, monkeypatch):
     """Run a neural match to completion and verify the stored trace against Lean."""
     import uuid
 
-    from fab_ai.train.kifu import KifuRecord
+    from fab_ai.train.kifu import KifuRecord, extract_kifu_samples
 
     storage, release, _ = artifact
     monkeypatch.setenv("FAB_SERVING", "1")
@@ -300,6 +303,23 @@ def test_kodachi_practice_game(artifact, monkeypatch):
                         server.session._backend, 2, 100, record.replay.identity, oracle=False
                     )
                 )
+                assert record.usage == "private_review"
+                for blocked in (
+                    record.model_copy(update={"kifu_id": "renamed"}),
+                    record.model_copy(update={"usage": "local"}),
+                ):
+                    with pytest.raises(ValueError, match="Private practice"):
+                        extract_kifu_samples([blocked], server.session.catalog)
+                human = [(st, idx) for st, idx in steps if st.active_actor == 0 and not st.done]
+                assert human
+                for frame, (st, idx) in zip(state["frames"], human, strict=True):
+                    assert frame["action"] == idx
+                    assert frame["board"]["actions"] == st.legal_actions
+                    assert frame["board"]["zones"]["opp_hand"]["cards"] == []
+                    assert len(frame["review"]["policy"]) == st.num_actions
+                    assert sum(frame["review"]["policy"]) == pytest.approx(1)
+                assert state["board"]["result"] == steps[-1][0].result
+                assert state["board"]["winner"] == steps[-1][0].winner
                 assert steps[-1][0].done and len(steps) == record.decisions + 1
         finally:
             server.shutdown()

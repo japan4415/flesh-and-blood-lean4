@@ -60,10 +60,7 @@ class NeuralAgent:
         return cls(model, encoder, device=device, greedy=greedy)
 
     @torch.inference_mode()
-    def act_encoded(
-        self, obs: EncodedObservation
-    ) -> tuple[int, float, float]:
-        """Returns `(action_idx, log_prob, pub_value)`."""
+    def _predict(self, obs: EncodedObservation) -> tuple[torch.Tensor, torch.Tensor]:
         g = torch.from_numpy(obs.global_vec).unsqueeze(0).to(self.device)
         cids = torch.from_numpy(obs.entity_card_ids).long().unsqueeze(0).to(self.device)
         ef = torch.from_numpy(obs.entity_state_feats).unsqueeze(0).to(self.device)
@@ -74,6 +71,25 @@ class NeuralAgent:
         am = torch.from_numpy(obs.action_mask).unsqueeze(0).to(self.device)
 
         logits, _, pub_v, _ = self.model(g, cids, ef, em, ak, aos, ap, am)
+        return logits, pub_v
+
+    @torch.inference_mode()
+    def review(self, state: StepResult) -> dict:
+        """Actor perspective. Return policy probabilities, not action values."""
+        logits, value = self._predict(self.encoder.encode(state))
+        policy = logits[0, : state.num_actions].softmax(dim=-1)
+        if (
+            len(policy) != state.num_actions
+            or not torch.isfinite(policy).all()
+            or not torch.isfinite(value).all()
+        ):
+            raise ValueError("Invalid review output")
+        return {"value": value.item(), "policy": policy.tolist()}
+
+    @torch.inference_mode()
+    def act_encoded(self, obs: EncodedObservation) -> tuple[int, float, float]:
+        """Returns `(action_idx, log_prob, pub_value)`."""
+        logits, pub_v = self._predict(obs)
         if self.greedy:
             idx = int(torch.argmax(logits[0]).item())
             log_prob = float(torch.log_softmax(logits[0], dim=-1)[idx].item())
@@ -85,9 +101,7 @@ class NeuralAgent:
             log_prob = float(dist.log_prob(act_t).item())
         return idx, log_prob, float(pub_v[0].item())
 
-    def select_action(
-        self, res: StepResult, history: HistoryTracker | None = None
-    ) -> int:
+    def select_action(self, res: StepResult, history: HistoryTracker | None = None) -> int:
         if res.num_actions <= 1:
             return 0
         obs = self.encoder.encode(res, history)

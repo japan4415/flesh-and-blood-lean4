@@ -10,7 +10,7 @@ import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, Literal, Self
 
 import numpy as np
 import torch
@@ -63,6 +63,7 @@ class KifuRecord(BaseModel):
     actions: list[StrictInt] = Field(default_factory=list)
     moves: list[dict[str, Any]] = Field(default_factory=list)
     note: str = ""
+    usage: Literal["local", "private_review"] = "local"
 
     @model_validator(mode="after")
     def validate_trace(self) -> Self:
@@ -117,7 +118,11 @@ class KifuRecord(BaseModel):
             yield state, index
             state = after
         if (self.done, self.truncated, self.result, self.winner, self.turns) != (
-            state.done, state.truncated, state.result, state.winner, state.turn
+            state.done,
+            state.truncated,
+            state.result,
+            state.winner,
+            state.turn,
         ):
             raise ValueError(f"Replay step {self.decisions}: result mismatch")
         yield state, None
@@ -203,7 +208,9 @@ def list_kifus(kifu_dir: Path = DEFAULT_KIFU_DIR, *, strict: bool = False) -> li
         out.append(
             {
                 "kifu_id": rec.kifu_id,
-                "path": str(p.relative_to(REPO_ROOT)) if str(p).startswith(str(REPO_ROOT)) else str(p),
+                "path": str(p.relative_to(REPO_ROOT))
+                if str(p).startswith(str(REPO_ROOT))
+                else str(p),
                 "created_at": rec.created_at,
                 "deck_name": rec.deck_name,
                 "seed": rec.seed,
@@ -234,6 +241,13 @@ def extract_kifu_samples(
     if not records:
         return []
 
+    # The original practice export predates the usage field. Reserve its UUID namespace.
+    if any(
+        rec.usage != "local"
+        or re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", rec.kifu_id)
+        for rec in records
+    ):
+        raise ValueError("Private practice records cannot be used for training")
     samples: list[KifuSample] = []
     matchup_ids: dict[tuple[str, str, str], tuple[int, float, DeckDefinition, DeckDefinition]] = {}
     next_mid = 1
@@ -441,7 +455,9 @@ def train_from_kifus(
             batch = [samples[int(i)] for i in idxs]
             obs_t, ora_t = _stack_batch(batch, device, use_oracle)
             acts = torch.tensor([b.action for b in batch], dtype=torch.long, device=device)
-            v_targ = torch.tensor([b.value_target for b in batch], dtype=torch.float32, device=device)
+            v_targ = torch.tensor(
+                [b.value_target for b in batch], dtype=torch.float32, device=device
+            )
             aux_t = torch.tensor(
                 [[b.final_life_diff, b.remaining_turns] for b in batch],
                 dtype=torch.float32,
@@ -482,10 +498,14 @@ def train_from_kifus(
                 log_q = F.log_softmax(ref_logits, dim=-1)
                 p = log_p.exp()
                 multi_f = (obs_t[-1].sum(dim=-1) > 1).float()
-                kl_item = torch.where(obs_t[-1], p * (log_p - log_q), torch.zeros_like(p)).sum(dim=-1)
+                kl_item = torch.where(obs_t[-1], p * (log_p - log_q), torch.zeros_like(p)).sum(
+                    dim=-1
+                )
                 loss_kl = (kl_item * multi_f).sum() / multi_f.sum().clamp_min(1.0)
 
-            loss = loss_pi + cfg.value_coef * loss_v + cfg.aux_coef * loss_aux + cfg.kl_coef * loss_kl
+            loss = (
+                loss_pi + cfg.value_coef * loss_v + cfg.aux_coef * loss_aux + cfg.kl_coef * loss_kl
+            )
             opt.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.max_grad_norm)

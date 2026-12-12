@@ -41,3 +41,18 @@ test("practice binds the game to the private cookie and forwards only valid comm
   assert.equal((await practice(request(start, cookie), env)).status, 429);
   assert.equal(calls.length, 1);
 });
+
+test("history cannot select an owner, storage path or training permission", async () => {
+  const env = {
+    PRACTICE_LIMIT: { limit: async () => ({ success: true }) },
+    PRACTICE: { fetch: async () => Response.json({}) },
+  };
+  const cookie = "__Host-kodachi_practice=" + crypto.randomUUID();
+  for (const body of [{ op: "list" }, { op: "list", game }, { op: "replay", game }]) {
+    assert.equal((await practice(request(body), env)).status, 401);
+    assert.equal((await practice(request(body, cookie), env)).status, 200);
+    for (const extra of [{ sid: crypto.randomUUID() }, { game: "../other" }, { training: true }]) {
+      assert.equal((await practice(request({ ...body, ...extra }, cookie), env)).status, 400);
+    }
+  }
+});
