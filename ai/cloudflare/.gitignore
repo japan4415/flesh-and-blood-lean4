@@ -1,0 +1,9 @@
+node_modules/
+public/
+dist/
+.cloudflare/
+.wrangler/
+.bridge/
+!package.json
+!package-lock.json
+!tsconfig.json
