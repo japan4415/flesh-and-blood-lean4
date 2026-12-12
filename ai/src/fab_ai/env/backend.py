@@ -27,9 +27,11 @@ class SessionConfig:
     step_fuel: int = 2048
     max_turns: int = 100
     max_decisions: int = 2000
+    duel_log: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
+            **({"duel_log": True} if self.duel_log else {}),
             "format": self.format,
             "auto_loadout": self.auto_loadout,
             "first_player_policy": self.first_player_policy,
@@ -62,6 +64,7 @@ class StepResult:
     view: dict[str, Any] | None = None
     oracle: dict[str, Any] | None = None
     events: list[dict[str, Any]] = field(default_factory=list)
+    duel_log: list[str] = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> StepResult:
@@ -84,6 +87,7 @@ class StepResult:
             view=d.get("view"),
             oracle=d.get("oracle"),
             events=d.get("events") or [],
+            duel_log=d.get("duel_log") or [],
         )
 
 

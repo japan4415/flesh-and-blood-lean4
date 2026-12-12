@@ -1,6 +1,7 @@
 module
 
 public import FabDriver.Run
+public import FabDriver.DuelLog
 import FabDriver.DecisionProgress
 public import Fab.Tournament.Match
 
@@ -16,6 +17,8 @@ structure BrowserDuel where
   game : GameState
   /-- Randomness for chance frames. -/
   rng : Rng
+  /-- Public transition history for both seats. -/
+  log : DuelLog := {}
 
 private def draftChoice (draft : BoosterDraft.State) (seat : PlayerId)
     (hero : CardId) : Option BoosterDraft.DeckChoice := do
@@ -61,13 +64,13 @@ private def chance : Nat → BrowserDuel → Option BrowserDuel
     | none => some duel
     | some (kind, rng) => do
       let result ← (step 2048 duel.game ⟨.chance, kind⟩).toOption
-      chance n ⟨result.1, rng⟩
+      chance n ⟨result.1, rng, duel.log.record duel.game result.1 result.2⟩
 
 /-- Start a browser game from registered card-pools and an explicit format. -/
 def startConstructedBrowserDuel (cfg : GameConfig) (db : CardDB) (first second : DeckList)
     (seed : UInt32) : Option BrowserDuel := do
   let game ← GameState.initial cfg db [first, second]
-  chance 16 ⟨game, ⟨seed.toUInt64⟩⟩
+  chance 16 ⟨game, ⟨seed.toUInt64⟩, {}⟩
 
 /-- Start a Swiss best-of-one game from two seats' drafted cards and basic supplies. -/
 def startBrowserDuel (draft : BoosterDraft.State) (firstSeat secondSeat : Nat) (first second : String)
@@ -77,7 +80,7 @@ def startBrowserDuel (draft : BoosterDraft.State) (firstSeat secondSeat : Nat) (
   let first ← draftChoice draft a ⟨first⟩
   let second ← draftChoice draft b ⟨second⟩
   let game ← GameState.initialDraft draft (a, first) (b, second) MatchState.swissBo1.gameConfig.ruleSet
-  chance 16 ⟨game, ⟨seed.toUInt64⟩⟩
+  chance 16 ⟨game, ⟨seed.toUInt64⟩, {}⟩
 
 private def triggerModeSummary (s : GameState) (effect : Effect) : Option String := do
   let .seq effects := effect | none
@@ -472,7 +475,8 @@ def browserDuelMove (duel : BrowserDuel) (seat index : UInt32) : Option BrowserD
     else
       let action ← actions[index.toNat]?
       let next ← (step 2048 s action).toOption
-      chance 16 { duel with game := next.1 }
+      let log := duel.log.record s next.1 next.2 (action.kind == .pass)
+      chance 16 { duel with game := next.1, log }
 
 /-- Encode the requesting player's board projection and legal controls for a browser duel. -/
 def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
@@ -542,7 +546,7 @@ def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
           String.intercalate "\t" ["z", name, toString (s.zone zone).length, s!"{id.n}:{card.val}"]
         | none => zoneRow s known zone name visible
       else zoneRow s known zone name visible
-    String.intercalate "\n" ([header] ++ progress ++ combat.toList ++ dice ++ rows ++ inspection ++ moves ++ fill)
+    String.intercalate "\n" ([header] ++ progress ++ combat.toList ++ dice ++ rows ++ inspection ++ duel.log.encode ++ moves ++ fill)
 
 end FabDriver
 

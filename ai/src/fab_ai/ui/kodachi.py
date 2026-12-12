@@ -27,7 +27,7 @@ class PracticeGame:
         )
         self.game = game
         self.backend = session._backend
-        self.backend.register_matchup(100, deck, deck, SessionConfig(format=deck.format))
+        self.backend.register_matchup(100, deck, deck, SessionConfig(format=deck.format, duel_log=True))
         self.seed = secrets.randbits(53)
         self.state = self.backend.reset(1, 100, self.seed)
         self.trace = ReplayTrace.start(identity(session.binary, deck, deck, self.seed), self.state)
@@ -172,6 +172,7 @@ def actor_board(state: StepResult) -> dict[str, Any]:
         "chi": str(view["self_chi"]),
         "zones": zones,
         "combat": view["combat"],
+        **({"duelLog": state.duel_log} if state.duel_log else {}),
         **({"progress": progress} if progress else {}),
         "actions": [] if state.done else state.legal_actions,
         "result": state.result,

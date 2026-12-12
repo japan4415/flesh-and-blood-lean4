@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { automaticPass, cardStatus, combatDifference, combatStatus, decisionPrompt, decodeDuel, paymentSummary, selectionSummary, statText } from "../web/duel.js";
+import { automaticPass, cardStatus, combatDifference, combatStatus, decisionPrompt, decodeDuel, duelHistory, paymentSummary, selectionSummary, statText } from "../web/duel.js";
 import { move, playerBoard } from "../web/actor.js";
 
 test("practice numbers and WASM text preserve zero, including combat and hand", () => {
@@ -154,4 +154,23 @@ test("destruction modes preserve legal action indices and allow early confirmati
   assert.equal(selectionSummary(board), "選択 1 / 2 枚 · 確定できます");
   assert.deepEqual(board.actions.map(a => [a.index, a.action, a.object]), [[0, "destroySelect", "42"], [1, "confirm", "-"]]);
   assert.equal(playerBoard(raw).actions[0].action, "mode");
+});
+
+test("duel log keeps consecutive triggers and uses the server seat, even on reconnect", () => {
+  const rows = ["l\t8\t2\t1\ttrigger\tWTR_057_R\t0", "l\t9\t2\t1\ttrigger\tWTR_057_R\t0",
+    "l\t10\t2\t0\tdamage\t-\t3"];
+  const browser = progressFrame(rows.join("\n"));
+  const server = playerBoard({ phase: "action_phase", zones: {}, actions: [], duelLog: rows }, 1);
+  const expected = duelHistory(browser, "1");
+  assert.deepEqual(duelHistory(server, "0"), expected);
+  assert.deepEqual(expected.map(e => [e.id, e.own, e.label]), [[8, true, "誘発"], [9, true, "誘発"], [10, false, "ダメージ 3"]]);
+  assert.deepEqual(duelHistory({ duelLog: [...rows, ...rows] }, "1"), expected);
+});
+
+test("duel log ignores private faces on draws, malformed rows and absent history", () => {
+  const board = progressFrame("l\t1\t0\t1\tdraw\tSECRET\t1\nl\t2\t1\t1\tunknown\tx\t0\nl\t3\t1\t0\tpitch");
+  const entries = duelHistory(board, "0");
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].card, undefined);
+  assert.deepEqual(duelHistory({}, "0"), []);
 });

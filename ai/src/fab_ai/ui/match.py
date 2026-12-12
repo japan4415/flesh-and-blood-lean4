@@ -29,7 +29,7 @@ class MatchEngine:
         metadata = identity(self.binary, deck, deck, record.seed)
         if not record.replay or record.usage != "private_review":
             raise ValueError("Missing private replay")
-        self.backend.register_matchup(MATCHUP, deck, deck, SessionConfig(format=deck.format))
+        self.backend.register_matchup(MATCHUP, deck, deck, SessionConfig(format=deck.format, duel_log=True))
         steps = record.walk(self.backend, SLOT, MATCHUP, metadata, oracle=False)
         for step, (state, choice) in enumerate(steps):
             if choice is None:
@@ -51,7 +51,7 @@ class MatchEngine:
             if (seat, revision, action) != (None, None, None):
                 raise ValueError("Unexpected move")
             deck = load_deck_file(DEFAULT_DECK_PATH)
-            self.backend.register_matchup(MATCHUP, deck, deck, SessionConfig(format=deck.format))
+            self.backend.register_matchup(MATCHUP, deck, deck, SessionConfig(format=deck.format, duel_log=True))
             seed = secrets.randbits(64)
             state = self.backend.reset(SLOT, MATCHUP, seed)
             trace = ReplayTrace.start(identity(self.binary, deck, deck, seed), state)

@@ -423,7 +423,10 @@ def encodeSessionResponse
   let actionsJson := Json.arr
     (sess.cachedActions.zipIdx.map fun (a, i) => encodeAction s actor i a).toArray
   let eventsJson := Json.arr (sess.pendingEvents.map encodeEvent).toArray
-  Json.mkObj [
+  let history := if includeView && sess.template.config.duelLog then
+      [("duel_log", Json.arr (sess.log.encode.map Json.str).toArray)]
+    else []
+  Json.mkObj (history ++ [
     ("ok", Json.bool true),
     ("slot", Json.num slot),
     ("done", Json.bool done),
@@ -441,7 +444,7 @@ def encodeSessionResponse
     ("view", viewJson),
     ("oracle", oracleJson),
     ("events", eventsJson)
-  ]
+  ])
 
 /-- Parse a `DeckLoadout` from JSON object `{"hero": ..., "pool": [...], "equip": [...], "deck": [...]}`. -/
 def parseDeckLoadout (j : Json) : Except String DeckLoadout := do
@@ -461,6 +464,7 @@ def parseSessionConfig (j : Json) : SessionConfig :=
   { format := (j.getObjValAs? String "format").toOption.getD "silver_age"
     autoLoadout := (j.getObjValAs? Bool "auto_loadout").toOption.getD true
     firstPlayerPolicy := (j.getObjValAs? String "first_player_policy").toOption.getD "chooser_first"
+    duelLog := (j.getObjValAs? Bool "duel_log").toOption.getD false
     autoSingleChoice := (j.getObjValAs? Bool "auto_single_choice").toOption.getD true
     allowConcede := (j.getObjValAs? Bool "allow_concede").toOption.getD false
     suppressCancelPlay := (j.getObjValAs? Bool "suppress_cancel_play").toOption.getD true

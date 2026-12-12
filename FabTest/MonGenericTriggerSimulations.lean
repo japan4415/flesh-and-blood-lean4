@@ -109,7 +109,7 @@ private def scoutScenario (card : CardDef) (arsenal peek : Bool) : Option Bool :
   let looked := (view payer chosen).selectionChoices
   let others := (view opponent chosen).selectionChoices ++ (view ⟨2⟩ chosen).selectionChoices
   let inspection (state : GameState) (seat : UInt32) :=
-    ((FabDriver.browserDuelView ⟨state, ⟨0⟩⟩ seat).splitOn "\n").find? (·.startsWith "z\tinspection\t")
+    ((FabDriver.browserDuelView ⟨state, ⟨0⟩, {}⟩ seat).splitOn "\n").find? (·.startsWith "z\tinspection\t")
   let expected := s!"z\tinspection\t1\t{rival.n}:{candidate.id.val}"
   return looked == (if peek then [(rival, candidate.id)] else []) && others.isEmpty &&
     (view payer resumed).selectionChoices.isEmpty && publish.isEmpty &&

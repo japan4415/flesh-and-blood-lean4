@@ -71,3 +71,19 @@ private def selectionSmoke : Option Bool := do
     check (.chooseDiscard player 1 [second] [first]) true
 
 #guard selectionSmoke == some true
+
+private def logSmoke : Option Bool := do
+  let p : PlayerId := ⟨0⟩
+  let state : GameState := { cards := ⟨[]⟩, config := .ccDuel, phase := .actionPhase, turn := 3 }
+  let hidden : Object := { timestamp := ⟨1⟩, owner := p, controller := p, kind := .createdCard ⟨"SECRET"⟩ }
+  let (s, src) ← addObject state (.player p .hand) hidden .top
+  let layer : Object := { hidden with kind := .layer src none 0 true }
+  let (one, _) ← addObject s .stack layer .top
+  let (two, _) ← addObject one .stack layer .top
+  let log := DuelLog.record {} s two [.drawn p src, .damageDealt p .physical 2]
+  let full := log.record two two (List.replicate 48 (.drawn p src))
+  return log.encode == ["l\t1\t3\t0\tdraw\t-\t1", "l\t2\t3\t0\tdamage\t-\t2",
+      "l\t3\t3\t0\ttrigger\t-\t0", "l\t4\t3\t0\ttrigger\t-\t0"] &&
+    full.rows.length == 48 && full.encode.head? == some "l\t5\t3\t0\tdraw\t-\t1"
+
+#guard logSmoke == some true

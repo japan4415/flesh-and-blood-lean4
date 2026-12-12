@@ -34,6 +34,8 @@ def test_replay_order_and_privacy(game):
     actions = [dict(a, idx=i) for i, a in enumerate(reversed(initial.legal_actions))]
     shuffled = replace(initial, slot=3, oracle=None, legal_actions=actions)
     assert state_key(shuffled) == trace.states[0]
+    assert not initial.duel_log
+    assert state_key(replace(initial, duel_log=["ui-only"])) == trace.states[0]
     assert trace.resolve(shuffled, 0) == initial.num_actions - 1
     assert action_keys(shuffled)[-1] == action_keys(initial)[0]
     actions[0] = dict(actions[-1], idx=0)
