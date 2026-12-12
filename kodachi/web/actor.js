@@ -13,6 +13,7 @@ const actions = {
 
 export function move(a) {
   let action = actions[a.kind] ?? "choose";
+  if (a.kind === "pick_shuffle_card" && a.obj1 == null) action = "confirm";
   if (a.kind === "pick_may") action = a.flag_param ? "yes" : "no";
   if (a.kind === "opt_pick") action = a.flag_param ? "top" : "bottom";
   const detail = a.rel_player ? (a.rel_player === "me" ? "0" : "1") :

@@ -770,3 +770,26 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .duel-pass-settings[data-scheduled] label:first-child::after { animation: none; }
 }
+
+.duel-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-evenly;
+  gap: .1rem .3rem;
+  padding: .2rem .3rem;
+  border-radius: .35rem;
+  background: #183539;
+  color: var(--duel-blue);
+  font-size: .78rem;
+  font-variant-numeric: tabular-nums;
+}
+.duel-progress span { white-space: nowrap; }
+.duel-progress strong { margin-inline-start: .22rem; font-size: 1rem; }
+.duel-progress .duel-shortfall { color: var(--duel-coral); }
+@media (max-width: 63.99rem) {
+  .duel-selection:has(.duel-progress) { row-gap: .1rem; }
+  .duel-selection:has(.duel-progress) > .card-media { grid-row: 1 / 4; }
+  .duel-selection .duel-progress { padding: 0; font-size: .72rem; }
+  .duel-selection .duel-progress strong { font-size: .9rem; }
+}

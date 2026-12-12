@@ -100,7 +100,7 @@ def validate(
             frames.append([[]])
         elif line == "@seat 1" and frames and len(frames[-1]) == 1:
             frames[-1].append([])
-        elif frames and line.startswith(("v\t", "a\t", "z\t", "c\t", "d\t")):
+        elif frames and line.startswith(("v\t", "a\t", "z\t", "c\t", "d\t", "u\t")):
             frames[-1][-1].append(line)
         else:
             raise ValueError(f"{label}: malformed trace at step {len(events)}")
@@ -110,6 +110,17 @@ def validate(
     for step, frame in enumerate(frames):
         if len(frame) != 2 or not all(v and v[0].startswith("v\t") for v in frame):
             raise ValueError(f"{label}: step {step}: missing observation")
+        for seat, view in enumerate(frame):
+            progress = [row for row in view if row.startswith("u\t")]
+            pitches = {row.split("\t")[3] for row in view if row.startswith("a\t") and row.split("\t")[2] == "pitch"}
+            if pitches:
+                if len(progress) != 1 or not progress[0].startswith("u\tpayment\t"):
+                    raise ValueError(f"{label}: step {step}: missing payment")
+                gains = progress[0].split("\t")[4].split()
+                if {gain.split(":")[0] for gain in gains} != pitches:
+                    raise ValueError(f"{label}: step {step}: unexpected pitch preview")
+            if progress and view[0].split("\t")[4] != str(seat):
+                raise ValueError(f"{label}: step {step}: private progress exposed")
         result = tuple(v[0].split("\t")[-1] for v in frame)
         if result != (case.result if step == len(moves) and not hidden else ("-", "-")):
             raise ValueError(f"{label}: step {step}: unexpected result {result}")

@@ -56,3 +56,18 @@ private def duelSmoke : Option Bool := do
     ((browserConstructedView game 1).splitOn "\n").contains "z\topponent.hand\t4\t"
 
 #guard duelSmoke == some true
+
+private def selectionSmoke : Option Bool := do
+  let deck := registered (extra := ["WTR_215_R"])
+  let duel ← browserConstructedStart 1 deck deck 123
+  let player : PlayerId := ⟨0⟩
+  let first :: second :: _ := duel.game.zone (.player player .inventory) | none
+  let check (frame : Frame) (automatic : Bool) :=
+    let test := { duel with game := { duel.game with pending := [frame] } }
+    let row := s!"u\tselection\t1\t2\t{automatic}"
+    ((browserDuelView test 0).splitOn "\n").contains row &&
+      !(browserDuelView test 1).contains "u\tselection"
+  return check (.chooseShuffleCards player 1 [second] [first] false) false &&
+    check (.chooseDiscard player 1 [second] [first]) true
+
+#guard selectionSmoke == some true
