@@ -56,3 +56,26 @@ test("history cannot select an owner, storage path or training permission", asyn
     }
   }
 });
+
+test("server matches require opt-in and reject client authority over seats or randomness", async () => {
+  const env = {
+    PRACTICE_LIMIT: { limit: async () => ({ success: true }) },
+    PRACTICE: { fetch: async url => {
+      assert.equal(new URL(url).pathname, "/match");
+      return Response.json({});
+    } },
+  };
+  const cookie = "__Host-kodachi_practice=" + crypto.randomUUID();
+  const send = body => practice(request({ game, ...body }, cookie), env, true);
+  assert.equal((await send({ op: "create" })).status, 404);
+  env.MATCH_LIMIT = env.PRACTICE_LIMIT;
+  for (const body of [{ op: "create" }, { op: "join", invite: crypto.randomUUID() },
+    { op: "move", action: 0, revision: 0 }, { op: "state" }]) {
+    assert.equal((await send(body)).status, 200);
+    for (const extra of [{ seat: 1 }, { seed: 42 }, { record: "{}" }]) {
+      assert.equal((await send({ ...body, ...extra })).status, 400);
+    }
+  }
+  assert.equal((await send({ op: "join" })).status, 400);
+  assert.equal((await send({ op: "replay" })).status, 400);
+});

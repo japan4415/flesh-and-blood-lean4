@@ -73,6 +73,7 @@ jobs:
       - working-directory: kodachi/cloudflare
         env:
           KODACHI_AI_WORKER: ai-preview
+          KODACHI_MATCHES: "1"
         run: |
           npm ci
           npm run typecheck

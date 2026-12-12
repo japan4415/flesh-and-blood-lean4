@@ -22,6 +22,19 @@
         <h1>{{format}}</h1>
         <p class="draft-intro">Fabraryのデッキを使って、招待した相手と1対1で対戦できます。</p>
       </div>
+      <section class="draft-panel" id="server-match" hidden>
+        <div class="draft-summary">
+          <h2>サーバー管理対戦 · 試験版</h2>
+          <a href="/silver-age">通常の対人戦へ</a>
+        </div>
+        <p>Bravo 固定デッキ · 制限時間は作成から4時間。棋譜は非公開で保存し、学習には使用しません。</p>
+        <div class="draft-actions">
+          <button type="button" id="match-start">招待を作成</button>
+          <button type="button" id="match-retry" hidden>再接続</button>
+          <label id="match-invite" hidden>招待 URL（相手だけに共有）<input readonly></label>
+        </div>
+        <p id="match-status" role="status"></p>
+      </section>
       <section class="draft-panel" id="practice" hidden>
         <div class="draft-summary">
           <h2>AI 練習対戦</h2>
@@ -85,6 +98,7 @@
           <p id="connection-count" role="status">0 / 1 接続</p>
         </div>
         <div class="draft-actions">
+          <a href="/silver-age?match" id="match-link" hidden>サーバー管理対戦</a>
           <a href="/silver-age?practice" id="practice-link" hidden>AI 練習対戦</a>
           <button id="enter" type="button">ルームを作成</button>
           <button id="reconnect" type="button" hidden>再接続</button>

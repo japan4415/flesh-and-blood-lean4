@@ -697,6 +697,7 @@ export default {
 		const url = new URL(request.url);
 		const pathname = url.pathname.replace(/\/+$/, "") || "/";
 
+		if (pathname === "/api/match") return practice(request, env, true);
 		if (pathname === "/api/practice") return practice(request, env);
 
 		const wasmAsset = WASM_ASSETS[pathname];
