@@ -80,7 +80,7 @@ private def traceViews (duel : FabDriver.BrowserDuel) : IO Unit := do
     IO.println s!"@seat {seat}"
     IO.println (FabDriver.browserConstructedView duel seat)
 
--- The browser API discards the event list. Inspect the same pure player step before
+-- The browser API omits raw events. Inspect the same pure player step before
 -- committing through the browser adapter, which also resolves chance and deck fill.
 private def traceEvents (duel : FabDriver.BrowserDuel) (seat index : UInt32) : IO Unit := do
   let actions := legalActionsFor ⟨seat.toNat⟩ duel.game

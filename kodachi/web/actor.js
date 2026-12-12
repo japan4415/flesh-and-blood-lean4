@@ -38,7 +38,7 @@ export function playerBoard(raw, seat = 0) {
   });
   const result = raw.result === "won" ? (raw.winner === seat ? "win" : "loss") : raw.result;
   return {
-    ...raw, zones, result, acting: raw.result === "ongoing" ? "0" : "-",
+    ...raw, zones, result, logSide: String(seat), acting: raw.result === "ongoing" ? "0" : "-",
     active: raw.active == null ? "-" : String(raw.active ^ seat), actions: moves,
     phase: raw.phase.replace(/_p/, "P"),
     combat: raw.combat && { attack: raw.combat.attack_power, defense: raw.combat.total_defense,

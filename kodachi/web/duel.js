@@ -57,6 +57,8 @@ export function decodeDuel(data) {
         const [id, card] = token.split(":");
         return { id, card };
       }) : [] };
+    } else if (type === "l") {
+      (board.duelLog ??= []).push(row);
     } else if (type === "u") {
       const [kind, first, second, extra = ""] = fields;
       if (![first, second].every(value => /^\d+$/.test(value) && Number.isSafeInteger(Number(value)))) continue;
@@ -192,6 +194,30 @@ export function decisionPrompt(board, side) {
   return "行動を選択";
 }
 
+const logLabels = {
+  play: "使用宣言", cancel: "宣言取消", activate: "能力起動", trigger: "誘発", resolve: "解決",
+  draw: "ドロー", pitch: "ピッチ", attack: "攻撃", defend: "防御",
+  damage: "ダメージ", gain: "ライフ回復", loss: "ライフ喪失", token: "トークン生成",
+};
+
+// Replace the window on every observation. Never infer events from hidden zone changes.
+export function duelHistory(board, side) {
+  const entries = [];
+  if (!Array.isArray(board?.duelLog)) return entries;
+  for (const row of board.duelLog.slice(-48)) {
+    if (typeof row !== "string") continue;
+    const [tag, id, turn, player, kind, card, amount, extra] = row.split("\t");
+    if (tag !== "l" || extra !== undefined || !Object.hasOwn(logLabels, kind) || !/^[01]$/.test(player) ||
+        ![id, turn, amount].every(n => /^\d+$/.test(n) && Number.isSafeInteger(+n)) ||
+        +id <= (entries.at(-1)?.id ?? 0)) continue;
+    const own = player === (board.logSide ?? side);
+    const label = logLabels[kind] + (["damage", "loss", "gain"].includes(kind) ? " " + amount : "");
+    const face = ["draw", "damage", "gain", "loss"].includes(kind) || card === "-" ? undefined : card;
+    entries.push({ id: +id, turn: +turn, own, kind, label, card: face });
+  }
+  return entries;
+}
+
 export function cardStatus(item) {
   if (!item.card || item.card === "?" || item.card === "-") return [];
   if (item.destroyed === true) return ["破壊済み"];
@@ -250,6 +276,65 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   const autoLabel = auto.nextElementSibling;
   autoLabel.setAttribute("role", "status");
 
+  const log = node("section", "", "duel-log");
+  const list = node("ol");
+  const motion = node("input");
+  motion.type = "checkbox";
+  motion.checked = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const setting = node("label");
+  setting.append(motion, "移動演出");
+  const heading = node("div");
+  heading.append(node("strong", "対戦ログ"), setting);
+  log.append(heading, list);
+  controls.after(log);
+  log.addEventListener("focusin", cancelPass);
+  log.addEventListener("pointerdown", cancelPass);
+  const drawer = node("dialog", "", "duel-log-drawer");
+  drawer.setAttribute("aria-label", "対戦ログ");
+  drawer.append(button("閉じる", "inspect", () => drawer.close()));
+  panel.append(drawer);
+  const openLog = button("ログ", "inspect", () => {
+    drawer.append(log);
+    drawer.showModal();
+    list.scrollTop = list.scrollHeight;
+  });
+  openLog.className = "duel-log-open";
+  log.hidden = openLog.hidden = true;
+  seats.after(openLog);
+  drawer.addEventListener("close", () => {
+    controls.after(log);
+    list.scrollTop = list.scrollHeight;
+  });
+
+  function renderLog(previous) {
+    const entries = duelHistory(current.board, side());
+    log.hidden = openLog.hidden = !entries.length;
+    if (log.hidden && drawer.open) drawer.close();
+    list.replaceChildren();
+    const last = previous?.seat === current.seat && previous.round === current.round &&
+      previous.revision < current.revision && duelHistory(previous.board, previous.side).at(-1)?.id;
+    const changed = new Set();
+    for (const { id, turn, own, kind, label, card } of entries) {
+      const item = node("li");
+      item.dataset.kind = kind;
+      const who = own ? "自分" : "相手";
+      const actor = node("span", who);
+      actor.dataset.own = String(own);
+      item.append(node("small", turn ? "T" + turn : "準備"), actor, node("span", label));
+      if (card) item.append(button(cardInfo(card).name, "inspect", () => openInspector(card)));
+      list.append(item);
+      if (!last || id <= last || !motion.checked) continue;
+      const player = own ? "self" : "opponent";
+      if (kind === "pitch") changed.add(player + ".pitch");
+      if (kind === "draw") changed.add(player + ".hand");
+      if (kind === "attack" || kind === "defend") changed.add("chain");
+    }
+    list.scrollTop = list.scrollHeight;
+    for (const key of changed) {
+      panel.querySelector(`[data-zone="${key}"]`)?.classList.add("duel-arrival");
+    }
+  }
+
   function cancelPass() {
     if (passTimer === undefined) return;
     clearTimeout(passTimer);
@@ -261,7 +346,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   function passCandidate() {
     if (!current || !auto.checked || !preferences.isConnected || document.hidden ||
         paused || pending || submitted || selectedCard || confirming !== undefined ||
-        inspect.open || panel.querySelector("details[open]")) return;
+        inspect.open || drawer.open || panel.querySelector("details[open]")) return;
     return automaticPass(current.board, side(), hold.checked);
   }
 
@@ -537,7 +622,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       event.preventDefault();
       return;
     }
-    if (event.key !== "Escape" || inspect.open || !selectedCard || paused || pending || submitted) return;
+    if (event.key !== "Escape" || inspect.open || drawer.open || !selectedCard || paused || pending || submitted) return;
     clearSelection();
   });
 
@@ -806,13 +891,22 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
         notice.textContent = "";
       }
       if (changed || (pending && !waiting) || stopped) submitted = false;
+      const previous = current;
       current = data;
       paused = stopped;
       pending = waiting;
       panel.hidden = !data;
       panel.toggleAttribute("data-event-finished", data?.status === "final");
       if ((!data || privateViewEnded) && inspect.open) inspect.close();
-      if (changed && data) draw();
+      if (!data) {
+        if (drawer.open) drawer.close();
+        list.replaceChildren();
+        log.hidden = openLog.hidden = true;
+      }
+      if (changed && data) {
+        draw();
+        renderLog(previous);
+      }
       setDisabled();
       updateStatus();
       if (changed && data) schedulePass();

@@ -1,5 +1,6 @@
 import Fab
 import FabDriver.Run
+import FabDriver.DuelLog
 import FabBridge.Catalog
 import Lean.Data.Json
 
@@ -44,6 +45,8 @@ structure SessionConfig where
   firstPlayerPolicy : String := "chooser_first"  -- "chooser_first" | "chooser_second" | "agent"
   /-- Advance past prompts with just one available action. -/
   autoSingleChoice : Bool := true
+  /-- Include public history only for interactive sessions. -/
+  duelLog : Bool := false
   /-- Offer concession in player decision frames. -/
   allowConcede : Bool := false
   /-- Hide cancellation when another action is available. -/
@@ -108,6 +111,8 @@ structure GameSession where
   template : MatchupTemplate
   /-- Current engine position. -/
   game : GameState
+  /-- UI-only history, separate from per-observer training events. -/
+  log : FabDriver.DuelLog := {}
   /-- Random streams remaining in this episode. -/
   rng : RngStreams
   /-- Player decisions already submitted. -/
@@ -405,9 +410,10 @@ private def advanceLoop : Nat → GameSession → Except String GameSession
       | some (kind, rng', synEvs) =>
         match step cfg.stepFuel s ⟨.chance, kind⟩ with
         | .error e => .error s!"Chance step failed: {repr e}"
-        | .ok (s', _) =>
+        | .ok (s', events) =>
           advanceLoop budget { sess with
             game := s'
+            log := if cfg.duelLog then sess.log.record s s' events else sess.log
             rng := rng'
             blockedActions := []
             pendingEvents := sess.pendingEvents ++ synEvs
@@ -418,8 +424,10 @@ private def advanceLoop : Nat → GameSession → Except String GameSession
         | some a =>
           match step cfg.stepFuel s a with
           | .error e => .error s!"Auto setup step failed ({repr a.kind}): {repr e}"
-          | .ok (s', _) =>
-            advanceLoop budget { sess with game := s', blockedActions := [] }
+          | .ok (s', events) =>
+            advanceLoop budget { sess with
+              game := s', blockedActions := []
+              log := if cfg.duelLog then sess.log.record s s' events else sess.log }
         | none =>
         -- 3. Player decision (compute `legalFrameActions` once)
         let frameActs := legalFrameActions s
@@ -442,6 +450,7 @@ private def advanceLoop : Nat → GameSession → Except String GameSession
                 else
                   advanceLoop budget { sess with
                     game := s'
+                    log := if cfg.duelLog then sess.log.record s s' rawEvs (single.kind == .pass) else sess.log
                     blockedActions := newBlocked
                     pendingAnchor := newAnchor
                     lastRolledBack := sess.lastRolledBack || rolledBack
@@ -485,6 +494,7 @@ def stepSession (sess : GameSession) (actionIdx : Nat) : Except String GameSessi
     let truncatedNow := newRollbacks ≥ 32
     let nextSess : GameSession := { sess with
       game := s'
+      log := if cfg.duelLog then sess.log.record s s' rawEvs (action.kind == .pass) else sess.log
       decisions := sess.decisions + 1
       truncated := truncatedNow
       blockedActions := newBlocked

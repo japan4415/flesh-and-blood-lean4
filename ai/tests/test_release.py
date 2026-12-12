@@ -281,6 +281,10 @@ def test_kodachi_practice_game(artifact, monkeypatch):
                         state = send("state").json()
                         continue
                     board = state["board"]
+                    assert 0 < len(board["duelLog"]) <= 48
+                    for row in board["duelLog"]:
+                        if row.split("\t")[4] == "draw":
+                            assert row.split("\t")[5] == "-"
                     for zone in ("opp_hand", "opp_arsenal", "opp_deck", "self_deck"):
                         assert board["zones"][zone]["cards"] == []
                     if "record" in state:
