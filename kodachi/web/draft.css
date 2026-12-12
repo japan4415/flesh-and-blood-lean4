@@ -671,7 +671,7 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
   #duel[data-stage="play"] .duel-piles .duel-cards { flex-wrap: wrap; }
 }
 @media (max-width: 40rem) {
-  #duel[data-stage="play"] { --duel-face: 3.32rem; }
+  #duel[data-stage="play"] { --duel-face: 3.32rem; --duel-gap: .25rem; }
   #duel[data-stage="play"] .duel-side { padding: .15rem .25rem; }
   #duel[data-stage="play"] .duel-player-field { gap: .2rem .25rem; grid-template-columns: minmax(0, 44fr) minmax(0, 56fr); }
   #duel[data-stage="play"] :is(.duel-gear, .duel-battlefield) { gap: .14rem; }
@@ -691,7 +691,8 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
   #duel-title { font-size: .85rem; }
   .duel-zone-label { column-gap: .1rem; }
   .duel-backs { display: none; }
-  #duel[data-stage="play"] .duel-dock { padding: .2rem; }
+  #duel[data-stage="play"] .duel-dock { padding: 0 .2rem; }
+  #duel[data-stage="play"] #duel-hand { padding-block: .1rem; }
 }
 
 #duel-status:has(.duel-priority) {
