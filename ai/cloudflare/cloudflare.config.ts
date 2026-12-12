@@ -1,21 +1,27 @@
 import { bindings, defineConfig, defineContainer, defineWorker, exports } from "cf/config";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
+import { buildTarget } from "./scripts/target.ts";
+
+declare const process: { env: { FAB_VERIFIED_TARGET?: string } };
+const target = buildTarget(process.env.FAB_VERIFIED_TARGET);
+
 const aiContainer = defineContainer({
-	name: "ai-preview-engine",
+	name: target.container,
 	image: {
 		dockerfile: "./Dockerfile",
 		buildContext: "..",
 	},
 	instanceType: "standard-1",
-	maxInstances: 1,
+	maxInstances: target.maxInstances,
 });
 
 const worker = defineWorker({
-	name: "ai-preview",
+	name: target.worker,
 	compatibilityDate: "2026-10-01",
 	entrypoint,
 	workersDev: false,
+	...(target.domain ? { domains: [target.domain] } : {}),
 	observability: {
 		enabled: true,
 	},
@@ -34,9 +40,9 @@ const worker = defineWorker({
 		FAB_MODEL_READER: bindings.secret(),
 		FAB_MODEL_RELEASE: bindings.secret(),
 		ASSETS: bindings.assets(),
-		STORAGE_BUCKET: bindings.r2({ name: "ai-preview-records" }),
+		STORAGE_BUCKET: bindings.r2({ name: target.bucket }),
 		FAB_AI_SESSION: bindings.durableObject({
-			worker: "ai-preview",
+			worker: target.worker,
 			exportName: "FabAiSession",
 		}),
 	},
