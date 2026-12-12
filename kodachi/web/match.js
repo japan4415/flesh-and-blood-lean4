@@ -31,6 +31,7 @@ async function post(body) {
 async function run(op, action) {
   if (busy) return;
   busy = true;
+  status.removeAttribute("data-ready");
   start.hidden = retry.hidden = true;
   status.textContent = "対戦を確認しています…";
   try {
@@ -56,6 +57,7 @@ async function run(op, action) {
       // Lean provides an actor-relative board. The local side always renders as zero.
       current = { seat: 1, side: "0", revision: state.revision, board: playerBoard(state.board, state.seat) };
       status.textContent = "あなたの手番です。";
+      status.toggleAttribute("data-ready", true);
     } else if (state.invite || state.result === "ongoing") {
       status.textContent = state.invite ? "相手の参加を待っています。" : "相手の手番です。";
       setTimeout(() => run("state"), 4000);

@@ -122,6 +122,17 @@ class PracticeGame:
         return actor_board(state)
 
 
+def _visible_card(item: dict[str, Any]) -> dict[str, Any]:
+    card: dict[str, Any] = {"id": str(item["oid"]), "card": None}
+    if not item["face_down"] and item.get("card_id"):
+        card["card"] = item["card_id"]
+        if item.get("tapped"):
+            card["tapped"] = True
+        if item.get("minus_d"):
+            card["minusDefense"] = item["minus_d"]
+    return card
+
+
 def actor_board(state: StepResult) -> dict[str, Any]:
     """Only for the active seat. Terminal practice views default to seat zero."""
     view = state.view
@@ -133,11 +144,7 @@ def actor_board(state: StepResult) -> dict[str, Any]:
         zones[name] = {
             "count": zone["count"],
             "cards": [
-                {
-                    "id": str(item["oid"]),
-                    "card": item.get("card_id") if not item["face_down"] else None,
-                }
-                for item in ([] if hidden else zone.get("items", []))
+                _visible_card(item) for item in ([] if hidden else zone.get("items", []))
             ],
         }
     return {

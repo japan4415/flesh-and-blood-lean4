@@ -69,7 +69,7 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: node kodachi/scripts/test-fabrary.mjs
-      - run: node --test kodachi/scripts/test-ai-contract.mjs kodachi/scripts/test-practice.mjs
+      - run: node --test kodachi/scripts/test-ai-contract.mjs kodachi/scripts/test-practice.mjs kodachi/scripts/test-duel.mjs
       - working-directory: kodachi/cloudflare
         env:
           KODACHI_AI_WORKER: ai-preview
