@@ -69,10 +69,12 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: node kodachi/scripts/test-fabrary.mjs
+      - run: node --test kodachi/scripts/test-ai-contract.mjs
       - working-directory: kodachi/cloudflare
         run: |
           npm ci
           npm run typecheck
+          npx tsc --ignoreConfig --target es2024 --strict --skipLibCheck --noEmit ../../contracts/ai-v1.ts
           npm run build
           node ../scripts/test-output.mjs
           npx cf deploy --prebuilt --dry-run
