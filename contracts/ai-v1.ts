@@ -51,7 +51,7 @@ function label(s: string) {
 
 // Copy scalar fields explicitly, including inside arrays. StepResult can also carry
 // training-only oracle, events, the result, and extensions unknown to this version.
-export function actorInput({ step, seat, position, engine }: Snapshot) {
+export function actorInput({ step, game, seat, position, engine }: Snapshot) {
   if (seat !== step.active_actor) throw new Error("Wrong actor");
   const { view } = step;
   const zones: Record<string, Zone> = {};
@@ -69,7 +69,7 @@ export function actorInput({ step, seat, position, engine }: Snapshot) {
     };
   }
   return {
-    position, engine, seat, turn: integer(step.turn), phase: label(step.phase),
+    game, position, engine, seat, turn: integer(step.turn), phase: label(step.phase),
     view: { self_life: integer(view.self_life), opp_life: integer(view.opp_life), zones },
     legal_actions: step.legal_actions.map(a => ({
       idx: integer(a.idx), kind: label(a.kind),
@@ -81,6 +81,7 @@ export function actorInput({ step, seat, position, engine }: Snapshot) {
 
 type Candidate = { action: number; value: number };
 interface Prediction {
+  game: string;
   position: string;
   perspective: Seat;
   model: string;
@@ -124,7 +125,7 @@ function check(s: Snapshot | null, subject: string, op: Operation, q: Query) {
 }
 
 // The caller can use the same check after asynchronous delivery, before asking Lean to move.
-export function readAdvice(current: Position, result: Prediction & { game: string }) {
+export function readAdvice(current: Position, result: Prediction) {
   if (result.game !== current.game || result.position !== current.position ||
       result.perspective !== current.seat || result.engine !== current.engine ||
       !Array.isArray(result.candidates) || !result.candidates.length || result.candidates.length > 5) {
@@ -186,12 +187,11 @@ async function dispatch(req: Request, services: Services, signal: AbortSignal) {
   signal.throwIfAborted();
   if (result.model !== services.model) return failure(502, "invalid_prediction");
   if (result.engine !== q.engine) return failure(409, "engine_mismatch");
-  if (result.position !== q.position) return failure(409, "stale_position");
+  if (result.game !== q.game || result.position !== q.position) return failure(409, "stale_position");
   const changed = check(await lookup(), subject, op, q);
   if (changed) return changed;
   try {
-    const advice = readAdvice(q, { game: q.game, position: result.position, perspective: result.perspective,
-      engine: result.engine, model: result.model, candidates: result.candidates });
+    const advice = readAdvice(q, result);
     return Response.json(advice, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return failure(502, "invalid_prediction");

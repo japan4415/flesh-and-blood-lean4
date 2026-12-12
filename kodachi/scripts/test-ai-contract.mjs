@@ -22,7 +22,7 @@ const snapshot = {
   },
 };
 const result = {
-  position: query.position, engine: query.engine, model: "test-v1", perspective: 1,
+  game: query.game, position: query.position, engine: query.engine, model: "test-v1", perspective: 1,
   candidates: [{ action: 1, value: 0.3, url: secret }], weights: secret,
 };
 
@@ -58,6 +58,7 @@ test("only player-visible features enter prediction, only advice leaves", async 
   let input;
   const advice = await call({ api: service({ predict: async x => { input = x; return result; } }) });
   assert.doesNotMatch(JSON.stringify(input), /HIDDEN|oracle|events|private|https:|deck_top/);
+  assert.equal(input.game, query.game);
   assert.deepEqual(input.view.zones.opp_hand, { count: 1 });
   assert.equal(input.view.zones.self_hand.items[0].card_id, "WTR_054_R");
   assert.deepEqual(input.legal_actions.map(a => a.idx), query.actions);
@@ -116,7 +117,8 @@ test("mismatched, stale or illegal decisions fail closed", async () => {
   let reads = 0;
   await call({ api: service({ lookup: async () => ++reads === 1 ? snapshot : { ...snapshot, position: "p8" } }),
     status: 409, error: "stale_position" });
-  for (const [changes, error] of [[{ position: "p6" }, "stale_position"],
+  for (const [changes, error] of [[{ game: "other" }, "stale_position"],
+    [{ position: "p6" }, "stale_position"],
     [{ engine: "b".repeat(64) }, "engine_mismatch"]])
     await call({ api: service({ predict: async () => ({ ...result, ...changes }) }), status: 409, error });
   let revokedReads = 0;
