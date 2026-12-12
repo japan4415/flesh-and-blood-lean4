@@ -30,6 +30,7 @@ async function post(body) {
 async function run(op, action) {
   if (busy) return;
   busy = true;
+  status.removeAttribute("data-ready");
   start.hidden = resume.hidden = true;
   status.textContent = op === "start" ? "AI を起動しています…" : "対戦状況を確認しています…";
   try {
@@ -64,6 +65,7 @@ async function run(op, action) {
       start.hidden = false;
     } else {
       status.textContent = "あなたの手番です。";
+      status.toggleAttribute("data-ready", true);
     }
   } catch (error) {
     const expired = error.message === "410" || error.message === "401";
@@ -137,6 +139,7 @@ function renderFrame() {
 async function browse(op, id) {
   if (busy) return;
   busy = true;
+  status.removeAttribute("data-ready");
   start.disabled = true;
   status.textContent = "棋譜を読み込んでいます…";
   try {

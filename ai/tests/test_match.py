@@ -4,6 +4,7 @@ import pytest
 
 from fab_ai.env.backend import DEFAULT_SERVER_BIN, SubprocessFabBackend
 from fab_ai.train.kifu import KifuRecord
+from fab_ai.ui.kodachi import _visible_card
 from fab_ai.ui.match import MatchEngine
 
 
@@ -90,3 +91,14 @@ def test_http_without_model_and_child_recovery(monkeypatch):
         finally:
             server.shutdown()
             thread.join()
+
+
+def test_card_conditions_only_for_visible_cards():
+    item = {"oid": 5, "card_id": "example", "tapped": True, "minus_d": 1}
+    assert _visible_card({**item, "face_down": True}) == {"id": "5", "card": None}
+    assert _visible_card({**item, "face_down": False}) == {
+        "id": "5",
+        "card": "example",
+        "tapped": True,
+        "minusDefense": 1,
+    }
