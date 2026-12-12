@@ -1,6 +1,7 @@
 import Fab
 import FabBridge.Session
 import FabDriver.DecisionProgress
+import FabDriver.DuelDetails
 import Lean.Data.Json
 
 /-!
@@ -424,7 +425,8 @@ def encodeSessionResponse
     (sess.cachedActions.zipIdx.map fun (a, i) => encodeAction s actor i a).toArray
   let eventsJson := Json.arr (sess.pendingEvents.map encodeEvent).toArray
   let history := if includeView && sess.template.config.duelLog then
-      [("duel_log", Json.arr (sess.log.encode.map Json.str).toArray)]
+      [("duel_log", Json.arr (sess.log.encode.map Json.str).toArray),
+       ("duel_details", Json.arr ((FabDriver.duelDetails s).map Json.str).toArray)]
     else []
   Json.mkObj (history ++ [
     ("ok", Json.bool true),

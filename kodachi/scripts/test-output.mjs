@@ -64,4 +64,5 @@ test("server match route and lobby follow the opt-in together", async () => {
   assert.equal((await asset("silver-age.html")).includes('name="fab-matches"'), enabled);
   assert.match(await asset("match.js"), /createDuelBoard/);
   assert.match(await asset("actor.js"), /playerBoard/);
+  assert.match(await asset("duel-details.js"), /duelDetails/);
 });

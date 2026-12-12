@@ -100,7 +100,7 @@ def validate(
             frames.append([[]])
         elif line == "@seat 1" and frames and len(frames[-1]) == 1:
             frames[-1].append([])
-        elif frames and line.startswith(("v\t", "a\t", "z\t", "c\t", "d\t", "u\t", "l\t")):
+        elif frames and line.startswith(("v\t", "a\t", "z\t", "c\t", "d\t", "u\t", "l\t", "b\t")):
             frames[-1][-1].append(line)
         else:
             raise ValueError(f"{label}: malformed trace at step {len(events)}")
@@ -113,6 +113,9 @@ def validate(
         logs = [[row.split("\t") for row in view if row.startswith("l\t")] for view in frame]
         if logs[0] != logs[1] or any(row[4] == "draw" and row[5] != "-" for row in logs[0]):
             raise ValueError(f"{label}: step {step}: private history exposed")
+        details = [[row for row in view if row.startswith("b\t")] for view in frame]
+        if details[0] != details[1]:
+            raise ValueError(f"{label}: step {step}: public effects differ between seats")
         combat = [[row for row in view if row.startswith("c\t")] for view in frame]
         if combat[0] != combat[1]:
             raise ValueError(f"{label}: step {step}: combat differs between seats")
@@ -143,6 +146,8 @@ def validate(
         if history[-5:] != ["play", "pitch", "pitch", "resolve", "attack"]:
             raise ValueError(f"{label}: step 10: incorrect public history")
         for step, stage in [(10, "attack"), (12, "defend"), (15, "reaction")]:
+            if "b\tattack\tWTR_057_R\t8\t8\t8" not in frames[step][0]:
+                raise ValueError(f"{label}: step {step}: missing attack breakdown")
             if f"c\t8\t0\t{stage}\t8" not in frames[step][0]:
                 raise ValueError(f"{label}: step {step}: unexpected combat projection")
     return frames

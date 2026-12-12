@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { automaticPass, cardStatus, combatDifference, combatStatus, decisionPrompt, decodeDuel, duelHistory, paymentSummary, selectionSummary, statText } from "../web/duel.js";
 import { move, playerBoard } from "../web/actor.js";
+import { duelDetails } from "../web/duel-details.js";
 
 test("practice numbers and WASM text preserve zero, including combat and hand", () => {
   const practice = playerBoard({ phase: "action_phase", actions: [], resources: 0,
@@ -173,4 +174,33 @@ test("duel log ignores private faces on draws, malformed rows and absent history
   assert.equal(entries.length, 1);
   assert.equal(entries[0].card, undefined);
   assert.deepEqual(duelHistory({}, "0"), []);
+});
+
+test("combat details distinguish card adjustments, combat adjustments and final totals", () => {
+  const rows = ["b\tattack\tA\t5\t7\t8", "b\tsource\tB\t1", "b\tdefend\tD\t3\t2\t2",
+    "b\ttotal\t-4\t0", "b\teffect\t0\tB\tcard:A\tpower:2\tlink\tfalse\t1",
+    "b\tcounter\t1\t42\tD\tminus-one-defense\t1"];
+  const browser = progressFrame(rows.join("\n"));
+  const server = playerBoard({ phase: "action_phase", zones: {}, actions: [], duelDetails: rows }, 1);
+  const details = duelDetails(browser, "1", id => id);
+  assert.deepEqual(duelDetails(server, "0", id => id), details);
+  assert.deepEqual(details.combat.map(row => row.value), ["8", "+1", "2", "0"]);
+  assert.match(details.combat[0].description, /基本 5.*カード補正 \+2.*戦闘補正 \+1/);
+  assert.match(details.combat[2].description, /カード補正 -1/);
+  assert.deepEqual(details.effects, [{ title: "攻撃 +2 · A", description: "相手の効果 · B", expiry: "このチェーンリンク中" }]);
+  assert.deepEqual(details.badges.get("42"), ["防御 −1"]);
+  assert.equal(details.counters[0].description, "自分 · 防御 −1");
+});
+
+test("details omit missing numbers and keep pending and anonymous effects separate", () => {
+  const board = progressFrame("b\teffect\t1\t-\tnextBy:1\tdefense:-2\tnextAction\ttrue\t2\n" +
+    "b\tattack\tA\t-\t-\t0\nb\tcounter\t0\t1\t-\tenergy\t1\nb\ttotal\t0\t-");
+  const details = duelDetails(board, "1", id => id);
+  assert.equal(details.combat[0].description, "基本値不明");
+  assert.equal(details.combat.length, 1);
+  assert.equal(details.counters.length, 0);
+  assert.equal(details.effects[0].title, "防御 -2 · 自分の次の攻撃");
+  assert.match(details.effects[0].expiry, /適用待ち.*次のアクションフェーズ中.*残り2回/);
+  assert.match(details.effects[0].description, /発生元不明/);
+  assert.equal(duelDetails({}, "0", id => id).combat.length, 0);
 });
