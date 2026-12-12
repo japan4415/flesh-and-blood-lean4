@@ -28,11 +28,20 @@ export function playerBoard(raw, seat = 0) {
       name.replace(/^self_/, "self.").replace(/^opp_/, "opponent.");
     zones[key] = zone;
   }
+  const targets = raw.progress?.destroyTargets;
+  const moves = raw.actions.map(a => {
+    const original = move(a);
+    if (!targets?.length || a.kind !== "pick_mode") return original;
+    if (a.num_param === 0) return { ...original, action: "confirm", detail: "" };
+    const id = targets[a.num_param - 1];
+    return id == null ? original : { ...original, action: "destroySelect", object: String(id), detail: "" };
+  });
   const result = raw.result === "won" ? (raw.winner === seat ? "win" : "loss") : raw.result;
   return {
     ...raw, zones, result, acting: raw.result === "ongoing" ? "0" : "-",
-    active: raw.active == null ? "-" : String(raw.active ^ seat), actions: raw.actions.map(move),
+    active: raw.active == null ? "-" : String(raw.active ^ seat), actions: moves,
     phase: raw.phase.replace(/_p/, "P"),
-    combat: raw.combat && { attack: raw.combat.attack_power, defense: raw.combat.total_defense },
+    combat: raw.combat && { attack: raw.combat.attack_power, defense: raw.combat.total_defense,
+      step: raw.combat.step, damage: raw.combat.damage },
   };
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { automaticPass, cardStatus, combatDifference, decisionPrompt, decodeDuel, paymentSummary, selectionSummary, statText } from "../web/duel.js";
+import { automaticPass, cardStatus, combatDifference, combatStatus, decisionPrompt, decodeDuel, paymentSummary, selectionSummary, statText } from "../web/duel.js";
 import { move, playerBoard } from "../web/actor.js";
 
 test("practice numbers and WASM text preserve zero, including combat and hand", () => {
@@ -129,4 +129,29 @@ test("multi-select confirmation follows legal moves even below the limit", () =>
   assert.equal(selectionSummary(progressFrame("u\tselection\t1\t2\tfalse")), "選択 1 / 2 枚");
   assert.equal(selectionSummary(progressFrame("u\tselection\t0\t2\ttrue\na\t0\tdiscard\t3\tA")), "選択 0 / 2 枚 · 最後の1枚で自動確定");
   assert.equal(selectionSummary(progressFrame("u\tselection\t3\t2\ttrue")), undefined);
+});
+
+test("both transports separate projected and dealt damage from the raw difference", () => {
+  for (const [step, stage, damage, value] of [
+    ["attack", 0, 3, "3"], ["defend", 1, 0, "0"], ["reaction", 2, null, "未確定"],
+    ["damage", 3, 0, "0"], ["resolution", 3, 1, "1"], ["close", 3, 1, "1"],
+  ]) {
+    const practice = playerBoard({ phase: "action_phase", actions: [], zones: {},
+      combat: { attack_power: 7, total_defense: 2, step, damage } });
+    const wasm = progressFrame(`c\t7\t2\t${step}\t${damage ?? "-"}`);
+    for (const board of [practice, wasm]) {
+      assert.equal(combatDifference(board.combat), "+5");
+      assert.deepEqual(combatStatus(board.combat), { stage, label: stage === 3 ? "実績" : "見込", value });
+    }
+  }
+  assert.equal(combatStatus(progressFrame("c\t7\t2").combat).value, "未確定");
+});
+
+test("destruction modes preserve legal action indices and allow early confirmation", () => {
+  const actions = [1, 0].map((num_param, idx) => ({ idx, kind: "pick_mode", num_param }));
+  const raw = { phase: "action_phase", zones: {}, actions };
+  const board = playerBoard({ ...raw, progress: { kind: "selection", count: 1, limit: 2, destroyTargets: [42] } });
+  assert.equal(selectionSummary(board), "選択 1 / 2 枚 · 確定できます");
+  assert.deepEqual(board.actions.map(a => [a.index, a.action, a.object]), [[0, "destroySelect", "42"], [1, "confirm", "-"]]);
+  assert.equal(playerBoard(raw).actions[0].action, "mode");
 });

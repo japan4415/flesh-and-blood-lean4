@@ -1,5 +1,8 @@
 module
 
+import FabDriver.DecisionProgress
+meta import FabDriver.DecisionProgress
+
 import FabCards.MPW
 import FabTest.CruSimulationFixtures
 meta import FabCards.MPW
@@ -47,6 +50,8 @@ private def destroysDistinct (accept : Bool) : Option Bool := do
     some (after, events, true)
   else do
     let (one, events) ← choose offered [dance]
+    guard (FabDriver.decisionProgress one payer [] == some (.selection 1 2 false [flurry]))
+    guard (FabDriver.decisionProgress one opponent [] == none)
     let (after, resolution) ← choose one [dance, flurry]
     some (after, resolution, events.isEmpty && (choices one).length == 2)
   return offBeat.wfBool && grouped &&

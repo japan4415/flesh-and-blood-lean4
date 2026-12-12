@@ -2,7 +2,7 @@ module
 
 public import Fab
 
-/-! Actor-only decision data shared by the browser and the native bridge. -/
+/-! Combat and actor-only decision data shared by the browser and the native bridge. -/
 
 @[expose] public section
 
@@ -10,10 +10,10 @@ namespace FabDriver
 
 open Fab
 
-/-- Current selection or energy payment. No candidate list or hidden card identities. -/
+/-- Current selection or energy payment. Only public objects or legal pitches. -/
 inductive DecisionProgress where
-  /-- Selected count, upper bound and whether the last pick commits automatically. -/
-  | selection (count limit : Nat) (automatic : Bool)
+  /-- Selected count, upper bound, automatic final pick and public destruction targets in mode order. -/
+  | selection (count limit : Nat) (automatic : Bool) (destroyTargets : List ObjId := [])
   /-- Generic and strict chi cost, plus deterministic yields for legal pitches only. -/
   | payment (resources chi : Nat) (yields : List (ObjId × Nat × Nat))
 deriving BEq
@@ -38,6 +38,13 @@ def decisionProgress (s : GameState) (p : PlayerId) (actions : List Action) : Op
     if q == p then some (.selection selected.length (selected.length + remaining) false) else none
   | .chooseDiscard q remaining _ selected .. :: _ =>
     if q == p then some (.selection selected.length (selected.length + remaining) true) else none
+  | .chooseModal ctrl _ _ _ (.prim (.choosePermanentsToDestroy _ (.const 0) selected ..) :: modes) chooser :: _ => do
+    guard (chooser.getD ctrl == p)
+    let .prim (.choosePermanentsToDestroy _ (.const left) ..) :: _ := modes | none
+    let targets ← modes.mapM fun
+      | .prim (.choosePermanentsToDestroy _ _ picks ..) => picks.getLast?
+      | _ => none
+    return .selection selected.length (selected.length + left.toNat + 1) false targets
   | .choosePitch q layer _ _ cost :: _ =>
     if q == p then payment (attackRecipientPaymentCost s p layer cost) else none
   | .choosePreventionPitch q :: .payEffectResources effect :: _ =>
@@ -45,5 +52,39 @@ def decisionProgress (s : GameState) (p : PlayerId) (actions : List Action) : Op
   | .choosePreventionPitch q :: .arcaneDamage _ _ _ (.pay effect) _ :: _ =>
     if q == p then payment { resources := preventionResourceCost effect } else none
   | _ => none
+
+/-- Stable combat step names for both board protocols. -/
+def combatStepStr : CombatStep → String
+  | .layer => "layer"
+  | .attack => "attack"
+  | .defend => "defend"
+  | .reaction => "reaction"
+  | .damage => "damage"
+  | .resolution => "resolution"
+  | .close => "close"
+
+/-- Resolve just the current hit on an immutable copy. Never choose prevention,
+inspect a held shield, or treat an unresolved decision as zero damage. -/
+def combatDamage? (s : GameState) (cc : CombatChain) : Option Nat := do
+  let link ← cc.activeLink?
+  let attack ← link.attack
+  guard (link.targetsHero && link.additionalAttackRecipients.isEmpty)
+  match cc.step with
+  | .damage | .resolution | .close =>
+    guard (!s.pending.contains (.combatStep .damage attack))
+    return link.damageDealt
+  | .layer => none
+  | _ =>
+    guard (!s.activeReplacements.any fun effect => match effect.action with
+      | .lethalDamageHeldCardShield .. | .discardInstantPrevent .. => true
+      | _ => false)
+    guard (!s.pending.any fun frame => match frame with
+      | .arcaneDamage .. => true
+      | _ => false)
+    guard (linkAttackExists s link)
+    let (next, _) ← microStep { s with pending := [.combatStep .damage attack] }
+    let resolved ← next.combat
+    guard (resolved.step == .damage)
+    return (← resolved.activeLink?).damageDealt
 
 end FabDriver
