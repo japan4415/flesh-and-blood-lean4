@@ -21,18 +21,33 @@ Python 環境とカードカタログの準備は [AI の開発手順](ai/README
 
 ## Linux 実行ファイル（x86-64）
 
-GitHub Releases から `fab-linux-x86_64.tar.gz` をダウンロードして展開すると、
-Lean や Node.js をインストールせずに WTR のパックを開封できます。
-引数は封入枠ごとの0始まりの候補番号16個で、出力は枠順の論理カードIDです。
+glibc を使う Linux x86-64 で、Lean や Node.js を入れずに開封用の `fab` と
+対戦用の `fab-env-server` を実行できます。GitHub Releases から同じリリースの
+`fab-linux-x86_64.tar.gz`、`version.json`、`SHA256SUMS`、`fab.js`、`fab.wasm` を
+空のディレクトリに保存し、以下を実行してください。
 
 ```bash
-tar -xzf fab-linux-x86_64.tar.gz
+sha256sum -c SHA256SUMS
+mkdir linux
+tar -xzf fab-linux-x86_64.tar.gz -C linux
+cd linux
+sha256sum -c SHA256SUMS
 ./fab 0 1 2 3 0 1 2 3 4 5 6 0 1 0 0 1
+printf '%s\n' '{"cmd":"ping"}' '{"cmd":"quit"}' | ./fab-env-server
 ```
 
-`Release Build` を手動実行した場合も、Actions の `fab-linux-x86_64` アーティファクトから
-同じアーカイブを取得できます。ローカルでは `lake build fab-wasm` で
-`.lake/build/bin/fab-wasm` にネイティブ実行ファイルが生成されます。
+`fab` の引数は封入枠ごとの0始まりの候補番号16個で、出力は枠順の論理カードIDです。
+`fab-env-server` は単体で標準入出力から1行1件の JSON を受け付けます。モデルの重みは含みません。
+同梱の `cards_silver_age.json` と `cards_classic_constructed.json` はサーバーが出力した
+カードカタログです。`version.json` にビルド元のコミット、Lean の版、フォーマット別の
+データ元と適用日、各ファイルの SHA-256 を記録します。
+
+`Release Build` の手動実行時とリリース公開時は、Actions の `fab-linux-x86_64` に
+アーカイブと版情報、チェックサムを、`fab-wasm` に JS と WASM を保存します。
+GitHub Releases への添付はリリース公開時のみです。どちらの実行でも R2 の認証情報が
+設定されていれば `kodachi-wasm` の `fab.js` と `fab.wasm` を更新します。
+PR ではビルドと検証のみ行います。ローカルでは `lake build fab-wasm fab-env-server` で
+両実行ファイルを `.lake/build/bin/` に生成できます（開封用のファイル名は `fab-wasm`）。
 
 ## WebAssembly
 
