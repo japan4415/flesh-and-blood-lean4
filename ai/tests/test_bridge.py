@@ -1,4 +1,4 @@
-"""Integration tests for `lean_bridge` (`fab-env-server`) on Silver Age Sample."""
+"""Integration tests for `FabBridge` (`fab-env-server`) on Silver Age Sample."""
 
 from __future__ import annotations
 
@@ -33,18 +33,21 @@ def test_validate_deck_cli_sample() -> None:
     assert proc.stdout.strip() == "ok"
 
 
-def test_export_cards_cli() -> None:
+@pytest.mark.parametrize("fmt", ["silver_age", "classic_constructed"])
+def test_export_matches_browser_catalog(fmt: str) -> None:
     proc = subprocess.run(
-        [str(DEFAULT_SERVER_BIN), "--export-cards", "--format", "silver_age"],
+        [str(DEFAULT_SERVER_BIN), "--export-cards", "--format", fmt],
         capture_output=True,
         text=True,
         check=True,
     )
     data = json.loads(proc.stdout)
-    assert data["format"] == "silver_age"
-    assert data["count"] > 4000
+    assert data["format"] == fmt
+    path = REPO_ROOT.parent / "data" / "normalized" / f"{fmt.replace('_', '-')}-cards.json"
     ids = {c["id"] for c in data["cards"]}
-    assert "BDD_001" in ids
+    assert data["count"] == len(ids)
+    assert ids == json.loads(path.read_text())["cards"].keys()
+    assert {"AOL_006", "APS_008_R"} <= ids
 
 
 def test_sample_mirror_full_game_and_reproducibility() -> None:
@@ -103,3 +106,52 @@ def test_duplicate_match_deck_shuffle_independence() -> None:
         # Opening hands are non-empty and legal
         assert g0_t1.view["zones"]["self_hand"]["count"] == 4
         assert g1_t1.view["zones"]["self_hand"]["count"] == 4
+
+
+@pytest.mark.parametrize(
+    "fmt,hero,copies,banned",
+    [("silver_age", "WTR_039", 2, "WTR_215_R"), ("classic_constructed", "WTR_038", 3, "ARC_040")],
+)
+def test_armory_and_registration_limits(fmt, hero, copies, banned):
+    cards = load_deck_file(SAMPLE_DECK_PATH).default_loadout.deck
+    pool = list(dict.fromkeys(cards)) * copies + ["AOL_006"]
+
+    def accepted(hero_id, *extra):
+        result = subprocess.run(
+            [str(DEFAULT_SERVER_BIN), "--validate-deck", fmt, hero_id, *pool, *extra],
+            check=False,
+            capture_output=True,
+        )
+        assert result.returncode in (0, 1)
+        return result.returncode == 0
+
+    assert accepted(hero)
+    assert not accepted(hero, cards[0])
+    assert not accepted(hero, banned)
+    assert not accepted("WTR_038" if copies == 2 else "WTR_039")
+    if fmt == "classic_constructed":
+        assert accepted(hero, "APS_008_R")
+        assert not accepted("ARC_113")  # Living Legend
+
+
+def test_invalid_requests_leave_cached_decision_unchanged():
+    deck = load_deck_file(SAMPLE_DECK_PATH)
+    with SubprocessFabBackend() as backend:
+        backend.register_matchup(0, deck, deck)
+        start = backend.reset(0, 0, 1)
+        backend.clone_slot(0, 1)
+        assert start.active_actor is not None
+        with pytest.raises(RuntimeError, match="out of bounds"):
+            backend.step(0, start.num_actions)
+        with pytest.raises(RuntimeError, match="out of bounds"):
+            backend.step_batch([(0, start.num_actions)])
+        for observer in (1 - start.active_actor, 2):
+            with pytest.raises(RuntimeError, match="active seat"):
+                backend.determinize_slot(0, 0, observer, 10)
+        actual = backend.step(0, 0)
+        expected = backend.step(1, 0)
+        expected.slot = actual.slot
+        assert actual == expected
+        assert actual.oracle is None
+        for zone in ("opp_hand", "opp_deck"):
+            assert "items" not in actual.view["zones"][zone]

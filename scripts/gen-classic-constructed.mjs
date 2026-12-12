@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { constructedCards } from "./constructed-catalog.mjs";
 
 const [source, date] = process.argv.slice(2);
 if (!source || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) {
@@ -14,31 +15,8 @@ const cards = upstream("card");
 const byId = new Map(cards.map((card) => [card.unique_id, card]));
 const byPrinting = new Map(cards.flatMap((card) => card.printings.map(({ id }) => [id, card])));
 
-// Follow the cumulative Lean database through Mastery Pack Assassin. The early promo IDs are
-// already mapped in the Silver Age snapshot, which contains the same early logical cards.
-const sets = ["wtr", "arc", "cru", "mon", "ele", "evr", "rvd", "upr", "dyn", "out", "dtd", "tcc", "evo",
-  "hvy", "mst", "fst", "ros", "hnt", "sea", "mpg", "sup", "pen", "omn", "mpw", "iar", "mpa"];
-const normalized = sets.flatMap((set) => read(new URL(`data/normalized/${set}_cards.json`, root)).cards);
-const early = read(new URL("data/normalized/silver-age-cards.json", root)).cards;
-for (const [id, card] of Object.entries(early).filter(([id]) => /^(IRA|LSS)_/.test(id))) {
-  normalized.push({ card_id: id, unique_id: byPrinting.get(card.number).unique_id,
-    primary_print_id: card.number, name: card.name, pitch: card.pitch });
-}
-const entries = new Map(normalized.map((entry) => [entry.card_id, entry]));
-const preferred = new Map();
-for (const entry of normalized) {
-  if (!entry.reprint_of && !preferred.has(entry.unique_id)) preferred.set(entry.unique_id, entry.card_id);
-}
-
-function logicalId(entry) {
-  const original = entries.get(entry.reprint_of);
-  return original ? logicalId(original) : preferred.get(entry.unique_id) ?? entry.card_id;
-}
-
 const catalog = new Map();
-for (const entry of normalized) {
-  const id = logicalId(entry);
-  const original = entries.get(id);
+for (const { entry, id, original } of constructedCards(byPrinting)) {
   const sourceCard = byId.get(original.unique_id) ?? byPrinting.get(original.primary_print_id);
   if (!catalog.has(id)) {
     const primary = sourceCard?.printings.find(({ id }) => id === original.primary_print_id);

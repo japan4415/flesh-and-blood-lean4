@@ -16,6 +16,9 @@ Flesh and Blood の公式ルール（Comprehensive Rules / Tournament Rules and 
 ./scripts/verify.sh
 ```
 
+AI のネイティブ対戦サーバーは `lake build fab-env-server` で作成できます。
+Python 環境とカードカタログの準備は [AI の開発手順](ai/README.md) を参照してください。
+
 ## Linux 実行ファイル（x86-64）
 
 GitHub Releases から `fab-linux-x86_64.tar.gz` をダウンロードして展開すると、
@@ -82,7 +85,9 @@ WASM をビルドしてサーバーを起動し、[Silver Age](http://localhost:
 | Silver Age | 若者 | 55枚 | 40枚 | 2枚 |
 | Classic Constructed | 成人 | 80枚 | 60枚以上 | 3枚 |
 
-Lean がフォーマットごとのデッキ構築ルールを検証します。Silver Age はレアリティと禁止カードを2026年12月1日時点のデータで検証し、Welcome to Rathe、Arcane Rising、初期プロモの一部を利用できます。Classic Constructed は2026年12月5日時点の禁止カード、Living Legend ヒーローと固有武器を検証し、Mastery Pack Assassin までのカードデータのうち効果が実装済みのカードを利用できます。再版番号は元のカードに解決し、使用できないカードは登録時に表示します。[公式フォーマット規定](https://rules.fabtcg.com/en/trp/07-constructed-formats/) · [公式カード適用ポリシー](https://fabtcg.com/rules-and-policy-center/card-legality-policy/)
+ブラウザと AI は Armory Deck とプロモを含む同じカードDBを参照し、Lean で登録可否を判定します。
+Silver Age は2026年12月9日時点のレアリティと禁止カード、Classic Constructed は2026年12月5日時点の禁止カード、Living Legend ヒーローと固有武器を確認します。
+再版番号は元のカードに解決し、使用できないカードは登録時に表示します。[公式フォーマット規定](https://rules.fabtcg.com/en/trp/07-constructed-formats/) · [公式カード適用ポリシー](https://fabtcg.com/rules-and-policy-center/card-legality-policy/)
 
 別の端末やネットワークで遊ぶ場合は、両者からアクセスできる HTTPS の同じ URL を使ってください。リバースプロキシ経由でも `Cross-Origin-Opener-Policy` と `Cross-Origin-Embedder-Policy` を維持します。既定の ICE 設定は公開 STUN です。直接接続が難しいネットワークでは、サーバーの `FAB_ICE_SERVERS` にブラウザへ配布できる TURN の設定を JSON 配列で指定します。対戦中はホストのタブを開いたままにします。
 

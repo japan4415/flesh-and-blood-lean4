@@ -98,7 +98,7 @@ class DefaultLoadout(BaseModel):
 
 
 class DeckDefinition(BaseModel):
-    """Normalized deck definition ready for `lean_bridge` validation and RL environments."""
+    """Normalized deck definition ready for `FabBridge` validation and RL environments."""
 
     deck_id: str
     name: str

@@ -133,6 +133,9 @@ private def handleCommand (st : ServerState) (req : Json) : ServerState × Json 
       let includeView := (req.getObjValAs? Bool "include_view").toOption.getD false
       let some sess := st.sessions.get? src
         | throw s!"Unknown src slot: {src}"
+      -- The cached actions belong to this seat. Shuffling its hand would invalidate them.
+      if sess.activeActor != some ⟨obsNum⟩ then
+        throw "Observer must be the active seat."
       let det := determinizeSession sess ⟨obsNum⟩ seed.toUInt64 keepBot
       return (dst, det, includeView)
     match res with
@@ -186,6 +189,7 @@ private partial def serveLoop (stdin stdout : IO.FS.Stream) (st : ServerState) :
     if shouldQuit then return 0
     else serveLoop stdin stdout st'
 
+/-- Serve JSON lines or run a one-shot catalog or deck command. -/
 def main (args : List String) : IO UInt32 := do
   match args with
   | "--export-cards" :: rest =>

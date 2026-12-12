@@ -49,6 +49,13 @@ name = "FabDriver"    # 乱数供給・自動対戦・トレース出力（IO �
 
 [[lean_lib]]
 name = "FabTest"      # テストドライバ
+
+[[lean_lib]]
+name = "FabBridge"    # AI 向けのネイティブ対戦 API（監査対象外）
+
+[[lean_exe]]
+name = "fab-env-server"
+root = "FabBridge.Main"
 ```
 
 設定の意図:
@@ -195,7 +202,7 @@ end
 
 ```bash
 # 1. 全ライブラリのビルド（警告・sorry をエラー化）
-lake build Fab FabCards FabDriver FabTest --wfail
+lake build Fab FabCards FabDriver FabBridge FabTest --wfail
 # 2. テスト実行
 lake test
 # 3. 公理監査（macOS では --inadvisably-no-sandbox を付与）

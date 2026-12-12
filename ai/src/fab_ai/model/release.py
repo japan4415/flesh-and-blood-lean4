@@ -3,14 +3,13 @@
 import argparse
 import hashlib
 import io
-import json
 import os
 from typing import Literal
 
 import torch
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
-from fab_ai.env.backend import REPO_ROOT
+from fab_ai.env.backend import DEFAULT_SERVER_BIN
 
 
 class Storage(BaseModel):
@@ -49,8 +48,9 @@ class Release(BaseModel):
 
 
 def engine_revision() -> str:
-    manifest = json.loads((REPO_ROOT / "lean_bridge/lake-manifest.json").read_text())
-    return next(p["rev"] for p in manifest["packages"] if p["name"] == "fab")
+    """Identify the actual native engine, retaining the v1 field width."""
+    with DEFAULT_SERVER_BIN.open("rb") as binary:
+        return hashlib.file_digest(binary, "sha256").hexdigest()[:40]
 
 
 def publish(storage: Storage, checkpoint: dict, version: str, engine: str) -> Release:

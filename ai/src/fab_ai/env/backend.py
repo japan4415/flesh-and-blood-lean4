@@ -11,12 +11,12 @@ from typing import Any, Protocol, Self
 from fab_ai.decks.fabrary import DeckDefinition
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_SERVER_BIN = REPO_ROOT / "lean_bridge" / ".lake" / "build" / "bin" / "fab-env-server"
+DEFAULT_SERVER_BIN = REPO_ROOT.parent / ".lake" / "build" / "bin" / "fab-env-server"
 
 
 @dataclass(slots=True)
 class SessionConfig:
-    """Configuration forwarded to `lean_bridge` (`FabBridge.SessionConfig`)."""
+    """Configuration forwarded to `FabBridge` (`FabBridge.SessionConfig`)."""
 
     format: str = "silver_age"
     auto_loadout: bool = True

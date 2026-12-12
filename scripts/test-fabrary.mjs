@@ -65,7 +65,9 @@ Inventory
 
 test("imports a CC pool above the Silver Age cap and resolves reprints", () => {
   const cc = JSON.parse(readFileSync(new URL("../data/normalized/classic-constructed-cards.json", import.meta.url)));
+  assert.deepEqual(Object.keys(cc.cards).sort(), Object.keys(cards).sort());
   const importer = createFabraryImporter(cc.cards, 80);
+  assert.equal(importer.fromText("Hero: BVO001\n1x AOL006\n1x APS008"), "WTR_038 AOL_006 APS_008_R");
   const text = "Hero: BVO001\nDeck cards\n79x WTR215\nInventory\n1x PEN311";
   const pool = importer.fromText(text).split(" ");
   assert.equal(pool[0], "WTR_038");
