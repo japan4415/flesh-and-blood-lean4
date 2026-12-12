@@ -1,0 +1,50 @@
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Lean 4 / Lake
+lean_bridge/.lake/
+
+# Training / benchmark outputs & generated catalogs
+artifacts/
+runs/
+checkpoints/
+replays/
+*.pt
+*.ckpt
+*.parquet
+
+# OS / Editor
+.DS_Store
+.env
+.dev.vars*
+.env.*
+*.pth
+*.onnx
+*.safetensors
+*.pkl
+*.bin
+*.pickle
+*.npz
+*.npy
+*.pem
+*.key
+*.p12
+*.log
+credentials*
+secrets*
+dist/
+build/
+*.json
+*.jsonl
+*.ndjson
+!/lean_bridge/lake-manifest.json
+# Imported decks are local-only. The practice deck is the sole public fixture.
+/decks/**
+!/decks/silver_age/
+!/decks/silver_age/sample.json

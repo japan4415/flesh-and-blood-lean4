@@ -1,0 +1,15 @@
+name = "fab_bridge"
+version = "0.1.0"
+defaultTargets = ["fab-env-server"]
+
+[[require]]
+name = "fab"
+git = "https://github.com/japan4415/flesh-and-blood-lean4.git"
+rev = "f2f66336324091e1d160b5c6524a5d8b8d91f0d0"
+
+[[lean_lib]]
+name = "FabBridge"
+
+[[lean_exe]]
+name = "fab-env-server"
+root = "FabBridge.Main"
