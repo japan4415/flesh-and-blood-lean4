@@ -70,8 +70,47 @@ def draftView (state : State) (seat : UInt32) : String :=
       | .complete => ("complete", 0)
     String.intercalate "\n" [phase, toString booster, viewCards view.pack, viewCards view.drafted]
 
-/-- Open a WTR booster from sixteen slot indices and print its logical card IDs in slot order. -/
+private def traceNumber (raw : String) : IO UInt32 := do
+  let some n := raw.toNat? | throw (IO.userError "Expected an unsigned integer")
+  if n ≥ 2^32 then throw (IO.userError "Integer outside UInt32")
+  return n.toUInt32
+
+private def traceViews (duel : FabDriver.BrowserDuel) : IO Unit := do
+  for seat in [0, 1] do
+    IO.println s!"@seat {seat}"
+    IO.println (FabDriver.browserConstructedView duel seat)
+
+-- The browser API discards the event list. Inspect the same pure player step before
+-- committing through the browser adapter, which also resolves chance and deck fill.
+private def traceEvents (duel : FabDriver.BrowserDuel) (seat index : UInt32) : IO Unit := do
+  let actions := legalActionsFor ⟨seat.toNat⟩ duel.game
+  let some action := actions[index.toNat]? | IO.println "@events fill"
+  let .ok (_, events) := step 2048 duel.game action
+    | throw (IO.userError "Cannot trace rejected action")
+  IO.println ("@events " ++ (reprStr events).replace "\n" " ")
+
+private def traceDuel (args : List String) : IO UInt32 := do
+  let fmt :: seed :: first :: second :: moves := args
+    | throw (IO.userError "Expected format, seed, two pools and seat:index moves")
+  let some initial := FabDriver.browserConstructedStart (← traceNumber fmt) first second
+      (← traceNumber seed) | throw (IO.userError "Invalid duel setup")
+  let mut duel := initial
+  traceViews duel
+  for (move, i) in moves.zipIdx do
+    let [who, choice] := move.splitOn ":"
+      | throw (IO.userError s!"Malformed move at step {i+1}")
+    let seat ← traceNumber who
+    let index ← traceNumber choice
+    let some next := FabDriver.browserConstructedMove duel seat index
+      | throw (IO.userError s!"Rejected move at step {i+1}")
+    traceEvents duel seat index
+    traceViews next
+    duel := next
+  return 0
+
+/-- Open a WTR pack, or trace both seats of a local test duel with --duel-trace. -/
 def main (args : List String) : IO UInt32 := do
+  if let "--duel-trace" :: rest := args then return ← traceDuel rest
   let some cards := openWtr args
     | IO.eprintln "Expected sixteen valid WTR booster slot indices."
       return 1
