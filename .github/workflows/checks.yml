@@ -25,6 +25,7 @@ jobs:
           persist-credentials: false
           lfs: false
       - run: python3 scripts/ci/test_check.py
+      - run: python3 scripts/ci/test_duel_parity.py
       - id: plan
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -53,6 +54,7 @@ jobs:
           lake build fab-wasm --wfail
           .lake/build/bin/fab-wasm 0 1 2 3 0 1 2 3 4 5 6 0 1 0 0 1 > "$RUNNER_TEMP/cards.txt"
           test "$(wc -l < "$RUNNER_TEMP/cards.txt")" -eq 16
+          python3 scripts/ci/duel_parity.py .lake/build/bin/fab-wasm
 
   kodachi:
     needs: inspect

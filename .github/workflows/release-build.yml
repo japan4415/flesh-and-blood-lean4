@@ -1,6 +1,15 @@
 name: Release Build
 
 on:
+  pull_request:
+    paths:
+      - 'FabWasm.lean'
+      - 'FabDriver/Browser*.lean'
+      - 'FabDriver/Constructed.lean'
+      - 'web/wasm-bridge.c'
+      - 'scripts/build-wasm.sh'
+      - 'scripts/ci/*duel_parity.py'
+      - '.github/workflows/release-build.yml'
   release:
     types: [published]
   workflow_dispatch:
@@ -61,9 +70,12 @@ jobs:
           node .lake/wasm/output/fab.js "${indices[@]}" > "$RUNNER_TEMP/fab-wasm.txt"
           test "$(wc -l < "$RUNNER_TEMP/fab-wasm.txt")" -eq 16
           diff -u "$RUNNER_TEMP/fab-native.txt" "$RUNNER_TEMP/fab-wasm.txt"
+      - name: Compare both seats, legal actions, events and results
+        run: python3 scripts/ci/duel_parity.py "$RUNNER_TEMP/linux/fab" --wasm .lake/wasm/output/fab.js
       - name: Inspect Linux and WebAssembly files before upload
         run: python3 scripts/ci/check.py fab-linux-x86_64.tar.gz .lake/wasm/output/fab.js .lake/wasm/output/fab.wasm
       - name: Upload WebAssembly artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: fab-wasm
@@ -73,6 +85,7 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
       - name: Upload Linux artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: fab-linux-x86_64
@@ -96,6 +109,7 @@ jobs:
         run: gh release upload "$RELEASE_TAG" fab-linux-x86_64.tar.gz --repo "$GITHUB_REPOSITORY"
 
   deploy-wasm:
+    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
     needs: wasm
     runs-on: ubuntu-latest
     env:
