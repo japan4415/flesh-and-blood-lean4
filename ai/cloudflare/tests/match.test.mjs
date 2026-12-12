@@ -1,29 +1,30 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { match } from "../src/match.ts";
 
-test("exclusive seats and conditional commits survive races, disconnects and retries", async () => {
-  let stored, version = 0, calls = 0;
+test("exclusive seats and conditional commits survive races, disconnects and retries", { timeout: 30000 }, async t => {
+  const mf = new Miniflare(convertV4MiniflareOptions({
+    modules: true, script: "export default {}", r2Buckets: ["STORAGE_BUCKET"],
+  }));
+  t.after(() => mf.dispose());
+  const bucket = await mf.getR2Bucket("STORAGE_BUCKET");
+  let calls = 0;
+  const { promise: bothRead, resolve: release } = Promise.withResolvers();
   const game = crypto.randomUUID();
   const host = crypto.randomUUID(), guest = crypto.randomUUID(), other = crypto.randomUUID();
   const env = {
-    STORAGE_BUCKET: {
-      async get(key) {
-        assert.equal(key, "matches/v1/" + game + ".json");
-        const copy = stored;
-        return stored && { etag: String(version), json: async () => JSON.parse(copy) };
-      },
-      async put(key, value, { onlyIf }) {
-        if (stored ? onlyIf.etagMatches !== String(version) : onlyIf.etagDoesNotMatch !== "*") return null;
-        stored = value;
-        version++;
-        return {};
-      },
-    },
+    STORAGE_BUCKET: bucket,
     FAB_AI_SESSION: { idFromName: String, get: () => ({
       async fetch(req) {
         calls++;
+        assert.equal(req.headers.get("X-Match-Game"), game);
         const input = await req.json();
+        // Make both competing writes use the very same R2 ETag.
+        if (input.revision === 0) {
+          if (calls === 3) release();
+          await bothRead;
+        }
         assert.equal(input.game, game);
         const revision = input.record ? input.revision + 1 : 0;
         if (revision) assert.equal(input.record, "private-" + (revision - 1));
@@ -47,6 +48,7 @@ test("exclusive seats and conditional commits survive races, disconnects and ret
   assert.deepEqual(await joined.json(), { game, seat: 1, board: null, revision: 0, result: "ongoing", winner: null });
   assert.equal((await send(other, "join", { invite })).status, 403);
   assert.equal((await send(other, "state")).status, 403);
+  const stored = await (await bucket.get("matches/v1/" + game + ".json")).text();
   assert.ok(!stored.includes(invite) && !stored.includes(host) && !stored.includes(guest));
   const move = (sid, revision) => send(sid, "move", { revision, action: 0 });
   assert.equal((await move(guest, 0)).status, 409);
@@ -54,7 +56,7 @@ test("exclusive seats and conditional commits survive races, disconnects and ret
   assert.equal(calls, 1);
   const race = await Promise.all([move(host, 0), move(host, 0)]);
   assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
-  assert.equal(version, 3);
+  assert.equal(calls, 3);
   assert.equal((await move(host, 0)).status, 409);
   assert.equal((await (await send(host, "state")).json()).board, null);
   assert.deepEqual((await (await send(guest, "state")).json()).board, { hand: 1 });

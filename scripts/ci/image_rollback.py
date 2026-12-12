@@ -2,7 +2,13 @@
 
 import io
 import os
+import subprocess
+import sys
+import time
+import uuid
 from unittest.mock import Mock, patch
+
+import httpx
 
 from fab_ai.env.backend import DEFAULT_SERVER_BIN
 from fab_ai.model.network import FabPolicyValueNet, ModelConfig
@@ -12,7 +18,40 @@ from fab_ai.ui.kodachi import PracticeGame
 from fab_ai.ui.server import create_server
 
 
+def check_match():
+    """Run the Worker-selected entrypoint without model configuration or external networking."""
+    game = str(uuid.uuid4())
+    env = {k: v for k, v in os.environ.items() if not k.startswith("FAB_")}
+    process = subprocess.Popen([sys.executable, "-m", "fab_ai.ui.match_server"], env=env)
+    try:
+        with httpx.Client(
+            base_url="http://127.0.0.1:8765", headers={"X-Match-Game": game},
+            trust_env=False, timeout=30,
+        ) as client:
+            for _ in range(120):
+                if process.poll() is not None:
+                    raise RuntimeError("Match server exited")
+                try:
+                    start = client.post("/internal/match", json={"game": game})
+                    break
+                except httpx.ConnectError:
+                    time.sleep(0.25)
+            else:
+                raise RuntimeError("Match server startup timed out")
+            state = start.raise_for_status().json()
+            step = client.post("/internal/match", json={
+                "game": game, "record": state["record"], "seat": state["actor"],
+                "revision": 0, "action": 0,
+            })
+            assert step.raise_for_status().json()["revision"] == 1
+            print("Offline match step OK")
+    finally:
+        process.terminate()
+        process.wait(timeout=10)
+
+
 def main():
+    check_match()
     catalog = ensure_catalog(DEFAULT_SERVER_BIN, DEFAULT_CATALOG_PATH)
     config = ModelConfig(vocab_size=catalog.vocab_size, d_model=32, n_layers=1)
     storage = Storage(

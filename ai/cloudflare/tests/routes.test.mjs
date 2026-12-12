@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
-mock.module("@cloudflare/containers", { exports: { Container: class {} } });
-const { default: worker, practice } = await import("../src/index.ts");
+class FakeContainer {
+	constructor(ctx, env) { this.ctx = ctx; this.env = env; }
+	async fetch() { return Response.json({ ok: true }); }
+}
+mock.module("@cloudflare/containers", { exports: { Container: FakeContainer } });
+const { default: worker, practice, FabAiSession } = await import("../src/index.ts");
 
 const release = {
 	schema_version: "fab-inference-v1",
@@ -235,4 +239,46 @@ test("only the owner can replay without inference, version drift hides analysis"
 	assert.deepEqual(old.final, board);
 	objects.set("practice/" + owner + "/" + game + ".json", record);
 	assert.equal((await read(owner)).status, 409);
+});
+
+test("match containers start offline and never receive inference secrets", async () => {
+	const game = crypto.randomUUID();
+	function context(name) {
+		const values = new Map();
+		return {
+			id: { equals: other => name === other },
+			storage: { kv: { get: key => values.get(key), put: (key, value) => values.set(key, value) } },
+		};
+	}
+	const ctx = context("match/v2/" + game);
+	const env = {
+		FAB_AI_SESSION: { idFromName: String },
+		get FAB_MODEL_READER() { throw new Error("must not access model storage"); },
+	};
+	const room = new FabAiSession(ctx, env);
+	const req = new Request("http://container/internal/match", {
+		method: "POST", headers: { "X-Match-Game": game },
+	});
+	const practice = new Request("http://container/internal/practice", { method: "POST" });
+	assert.equal((await room.fetch(new Request(req.url))).status, 403);
+	assert.equal((await room.fetch(req)).status, 200);
+	assert.equal(room.enableInternet, false);
+	assert.deepEqual(room.envVars, {});
+	assert.deepEqual(room.entrypoint, ["python", "-m", "fab_ai.ui.match_server"]);
+	assert.equal((await room.fetch(practice)).status, 403);
+
+	const resumed = new FabAiSession(ctx, env);
+	assert.equal((await resumed.fetch(practice)).status, 403);
+	assert.equal((await resumed.fetch(req)).status, 200);
+
+	const ai = new FabAiSession(context("inference"), {
+		FAB_AI_SESSION: env.FAB_AI_SESSION, FAB_MODEL_READER: "reader",
+		FAB_SERVING_DECK: "sample", FAB_MODEL_RELEASE: manifest,
+	});
+	assert.equal((await ai.fetch(req)).status, 403);
+	assert.equal((await ai.fetch(practice)).status, 200);
+	assert.equal(ai.enableInternet, true);
+	assert.equal(ai.envVars.FAB_MODEL_READER, "reader");
+	assert.equal(ai.entrypoint, undefined);
+	assert.equal((await ai.fetch(req)).status, 403);
 });
