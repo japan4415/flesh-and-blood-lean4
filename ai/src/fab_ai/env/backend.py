@@ -183,7 +183,7 @@ class SubprocessFabBackend:
         return bool(self._request({"cmd": "ping"}).get("pong", False))
 
     @staticmethod
-    def _encode_deck(deck: DeckDefinition) -> dict[str, Any]:
+    def encode_deck(deck: DeckDefinition) -> dict[str, Any]:
         return {
             "hero": deck.hero,
             "pool": deck.pool,
@@ -203,8 +203,8 @@ class SubprocessFabBackend:
             {
                 "cmd": "register_matchup",
                 "matchup_id": matchup_id,
-                "deck0": self._encode_deck(deck0),
-                "deck1": self._encode_deck(deck1),
+                "deck0": self.encode_deck(deck0),
+                "deck1": self.encode_deck(deck1),
                 "config": cfg.to_dict(),
             }
         )

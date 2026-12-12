@@ -54,7 +54,7 @@ def main() -> int:
     if args.kifu_ids:
         records = [load_kifu(kid, kifu_dir=kifu_dir) for kid in args.kifu_ids]
     else:
-        summaries = list_kifus(kifu_dir)
+        summaries = list_kifus(kifu_dir, strict=True)
         records = [load_kifu(s["kifu_id"], kifu_dir=kifu_dir) for s in summaries]
 
     if not records:

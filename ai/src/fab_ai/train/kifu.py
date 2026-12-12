@@ -7,21 +7,29 @@ import datetime as dt
 import json
 import re
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import numpy as np
 import torch
 import torch.nn.functional as F
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt, model_validator
 
 from fab_ai.agents.neural import select_device
 from fab_ai.cards.catalog import CardCatalog
-from fab_ai.decks.fabrary import load_deck_file
+from fab_ai.decks.fabrary import DeckDefinition, load_deck_file
 from fab_ai.encoding.history import HistoryTracker
 from fab_ai.encoding.state import EncodedObservation, StateEncoder
-from fab_ai.env.backend import DEFAULT_SERVER_BIN, REPO_ROOT, SessionConfig, SubprocessFabBackend
+from fab_ai.env.backend import (
+    DEFAULT_SERVER_BIN,
+    REPO_ROOT,
+    SessionConfig,
+    StepResult,
+    SubprocessFabBackend,
+)
+from fab_ai.env.replay import ReplayIdentity, ReplayTrace, identity, state_key
 from fab_ai.model.network import FabPolicyValueNet, ModelConfig
 
 DEFAULT_KIFU_DIR = REPO_ROOT / "replays" / "kifu"
@@ -32,14 +40,15 @@ SAFE_KIFU_ID_RE = re.compile(r"^[A-Za-z0-9_.-]{1,120}$")
 class KifuRecord(BaseModel):
     """Lossless deterministic Flesh and Blood match replay record."""
 
-    schema_version: int = 1
+    schema_version: StrictInt = Field(default=1, ge=1, le=2)
+    replay: ReplayTrace | None = None
     kifu_id: str
     created_at: str
     format: str = "silver_age"
     deck0_path: str
     deck1_path: str
     deck_name: str = ""
-    seed: int
+    seed: int = Field(strict=True, ge=0, lt=2**64)
     seat0: str
     seat1: str
     advisor: str = ""
@@ -49,11 +58,69 @@ class KifuRecord(BaseModel):
     result: str = "ongoing"
     winner: int | None = None
     turns: int = 1
-    decisions: int = 0
+    decisions: StrictInt = Field(default=0, ge=0)
     final_life: list[int] = Field(default_factory=lambda: [20, 20])
-    actions: list[int] = Field(default_factory=list)
+    actions: list[StrictInt] = Field(default_factory=list)
     moves: list[dict[str, Any]] = Field(default_factory=list)
     note: str = ""
+
+    @model_validator(mode="after")
+    def validate_trace(self) -> Self:
+        if (self.schema_version == 2) != (self.replay is not None):
+            raise ValueError("Replay metadata does not match schema")
+        if self.decisions != len(self.actions):
+            raise ValueError("Replay decision count mismatch")
+        if self.replay is not None:
+            if self.replay.identity.seed != self.seed:
+                raise ValueError("Replay seed mismatch")
+            if (
+                len(self.replay.states) != self.decisions + 1
+                or len(self.replay.choices) != self.decisions
+            ):
+                raise ValueError("Incomplete replay trace")
+        return self
+
+    def walk(
+        self,
+        backend: SubprocessFabBackend,
+        slot: int,
+        matchup: int,
+        metadata: ReplayIdentity,
+        *,
+        oracle: bool,
+    ) -> Iterator[tuple[StepResult, int | None]]:
+        """Check each transition before yielding it, including the last boundary."""
+        self.validate_trace()
+        trace = self.replay
+        if trace is not None and trace.identity != metadata:
+            raise ValueError("Incompatible replay engine, rules, cards or decks")
+        state = backend.reset(slot, matchup, self.seed, include_view=True, include_oracle=oracle)
+        if trace is not None and trace.states[0] != state_key(state):
+            raise ValueError("Replay step 0: initial state mismatch")
+        for step, index in enumerate(self.actions):
+            if state.done or not 0 <= index < state.num_actions:
+                raise ValueError(f"Replay step {step + 1}: invalid action index")
+            if self.moves and (
+                len(self.moves) != self.decisions
+                or self.moves[step].get("actor") != state.active_actor
+                or self.moves[step].get("action_idx") != index
+            ):
+                raise ValueError(f"Replay step {step + 1}: move mismatch")
+            if trace is not None:
+                index = trace.resolve(state, step)
+            try:
+                after = backend.step(slot, index, include_view=True, include_oracle=oracle)
+            except RuntimeError as exc:
+                raise ValueError(f"Replay step {step + 1}: engine rejected action") from exc
+            if trace is not None and trace.states[step + 1] != state_key(after):
+                raise ValueError(f"Replay step {step + 1}: state mismatch")
+            yield state, index
+            state = after
+        if (self.done, self.truncated, self.result, self.winner, self.turns) != (
+            state.done, state.truncated, state.result, state.winner, state.turn
+        ):
+            raise ValueError(f"Replay step {self.decisions}: result mismatch")
+        yield state, None
 
 
 @dataclass(slots=True)
@@ -121,7 +188,7 @@ def load_kifu(kifu_id_or_path: str | Path, kifu_dir: Path = DEFAULT_KIFU_DIR) ->
     return KifuRecord.model_validate_json(cand.read_text(encoding="utf-8"))
 
 
-def list_kifus(kifu_dir: Path = DEFAULT_KIFU_DIR) -> list[dict[str, Any]]:
+def list_kifus(kifu_dir: Path = DEFAULT_KIFU_DIR, *, strict: bool = False) -> list[dict[str, Any]]:
     """Return summary dicts for all saved kifus sorted newest-first."""
     if not kifu_dir.exists():
         return []
@@ -130,6 +197,8 @@ def list_kifus(kifu_dir: Path = DEFAULT_KIFU_DIR) -> list[dict[str, Any]]:
         try:
             rec = KifuRecord.model_validate_json(p.read_text(encoding="utf-8"))
         except (OSError, ValueError):
+            if strict:
+                raise
             continue
         out.append(
             {
@@ -166,27 +235,27 @@ def extract_kifu_samples(
         return []
 
     samples: list[KifuSample] = []
-    matchup_ids: dict[tuple[str, str, str], tuple[int, float]] = {}
+    matchup_ids: dict[tuple[str, str, str], tuple[int, float, DeckDefinition, DeckDefinition]] = {}
     next_mid = 1
 
     with SubprocessFabBackend(binary) as backend:
         for rec in records:
-            if not rec.actions:
-                continue
             key = (rec.deck0_path, rec.deck1_path, rec.format)
             if key not in matchup_ids:
                 d0 = load_deck_file(_resolve_repo_path(rec.deck0_path))
                 d1 = load_deck_file(_resolve_repo_path(rec.deck1_path))
+                if rec.format != d0.format or rec.format != d1.format:
+                    raise ValueError("Replay format mismatch")
                 hero_spec = catalog.spec_of(d0.hero)
                 s_life = float(hero_spec.life if (hero_spec and hero_spec.life) else 20)
                 backend.register_matchup(next_mid, d0, d1, SessionConfig(format=rec.format))
-                matchup_ids[key] = (next_mid, s_life)
+                matchup_ids[key] = (next_mid, s_life, d0, d1)
                 next_mid += 1
 
-            mid, starting_life = matchup_ids[key]
+            mid, starting_life, d0, d1 = matchup_ids[key]
             enc = StateEncoder(catalog, starting_life=starting_life)
             hist = HistoryTracker(catalog)
-            res = backend.reset(0, mid, rec.seed, include_view=True, include_oracle=use_oracle)
+            metadata = identity(backend.binary_path, d0, d1, rec.seed)
 
             seat_steps: list[list[tuple[EncodedObservation, np.ndarray | None, int, int, int]]] = [
                 [],
@@ -194,8 +263,8 @@ def extract_kifu_samples(
             ]
             final_life = [starting_life, starting_life]
 
-            for act_idx in rec.actions:
-                if res.done:
+            for res, act_idx in rec.walk(backend, 0, mid, metadata, oracle=use_oracle):
+                if act_idx is None:
                     break
                 view = res.view or {}
                 zones = view.get("zones") or {}
@@ -205,14 +274,11 @@ def extract_kifu_samples(
                 deck_counts = (dc_self, dc_opp) if actor == 0 else (dc_opp, dc_self)
                 hist.update(res.events, deck_counts=deck_counts)
 
-                if act_idx < 0 or act_idx >= res.num_actions:
-                    break
                 obs = enc.encode(res, hist)
                 ora = enc.encode_oracle(res) if use_oracle else None
                 seat_steps[actor].append((obs, ora, act_idx, res.turn, res.num_actions))
                 final_life[actor] = float(view.get("self_life", final_life[actor]))
                 final_life[1 - actor] = float(view.get("opp_life", final_life[1 - actor]))
-                res = backend.step(0, act_idx, include_view=True, include_oracle=use_oracle)
 
             end_turn = res.turn
             completed = bool(res.done and not res.truncated)

@@ -308,10 +308,17 @@ export default {
 			}
 			const obj = await env.STORAGE_BUCKET.get(`${prefix}${id}.json`);
 			if (!obj) return jsonResponse({ error: "Not found" }, 404);
+			// Preserve UInt64 seeds across the JS boundary. Never stringify parsed numbers.
+			const raw = await obj.text();
+			try {
+				if (JSON.parse(raw)?.kifu_id !== id) throw new Error();
+			} catch {
+				return jsonResponse({ error: "Invalid record" }, 400);
+			}
 			const imported = await sessionStub.fetch(new Request("http://container/api/kifu/import", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ record: await obj.json() }),
+				body: `{"record":${raw}}`,
 			}));
 			if (!imported.ok) return jsonResponse({ error: "Invalid record" }, 400);
 		}
