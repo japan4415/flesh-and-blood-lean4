@@ -129,3 +129,26 @@ test("no live session without a configured deck", async () => {
 	const res = await worker.fetch(req, { FAB_MODEL_RELEASE: manifest }, {});
 	assert.equal(res.status, 503);
 });
+
+test("loading a replay preserves a full UInt64 seed and checks its id", async () => {
+	let raw = '{"kifu_id":"game","seed":18446744073709551615}';
+	const calls = [];
+	const env = {
+		FAB_MODEL_RELEASE: manifest, FAB_SERVING_DECK: "demo",
+		STORAGE_BUCKET: { get: async () => new Response(raw) },
+		FAB_AI_SESSION: { idFromName: String, get: () => ({
+			async fetch(req) {
+				calls.push(await req.text());
+				return Response.json({});
+			},
+		}) },
+	};
+	const load = () => worker.fetch(new Request("https://example.org/api/kifu/load", {
+		method: "POST", body: '{"kifu_id":"game"}',
+	}), env, {});
+	assert.equal((await load()).status, 200);
+	assert.deepEqual(calls, [`{"record":${raw}}`, '{"kifu_id":"game"}']);
+	raw = '{"kifu_id":"other"}';
+	assert.equal((await load()).status, 400);
+	assert.equal(calls.length, 2);
+});

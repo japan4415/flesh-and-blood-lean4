@@ -8,6 +8,7 @@ import math
 import re
 import subprocess
 import threading
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,7 @@ from fab_ai.env.backend import (
     StepResult,
     SubprocessFabBackend,
 )
+from fab_ai.env.replay import API_VERSION, ReplayTrace, identity
 from fab_ai.model.network import FabPolicyValueNet, ModelConfig
 from fab_ai.train.kifu import (
     DEFAULT_KIFU_DIR,
@@ -182,12 +184,12 @@ class GameInspectorSession:
             self.deck_path = f"decks/silver_age/{serving_deck.deck_id}.json"
             self.deck = serving_deck
         else:
-            self.deck_path: str = str(
+            self.deck_path = str(
                 Path(default_deck).relative_to(REPO_ROOT)
                 if Path(default_deck).is_absolute() and str(default_deck).startswith(str(REPO_ROOT))
                 else default_deck
             )
-            self.deck: DeckDefinition = load_deck_file(self._resolve_path(self.deck_path))
+            self.deck = load_deck_file(self._resolve_path(self.deck_path))
         self.starting_life: float = self._deck_starting_life(self.deck)
         self.encoder = StateEncoder(self.catalog, starting_life=self.starting_life)
 
@@ -338,6 +340,8 @@ class GameInspectorSession:
             cycle_entries = [f"cycle:{p}" for p in ckpts if p.endswith("best.pt")]
             mcts_entries = [f"mcts:{p}" for p in ckpts if p.endswith("best.pt")]
             return {
+                "engine_api": API_VERSION,
+                "kifu_schema": 2,
                 "decks": self._available_decks(),
                 "can_train": not self.serving,
                 "checkpoints": [] if self.serving else [*mcts_entries, *ckpts],
@@ -372,6 +376,8 @@ class GameInspectorSession:
         show_oracle_value: bool | None = None,
     ) -> dict[str, Any]:
         with self._lock:
+            if seed is not None and (type(seed) is not int or not 0 <= seed < 2**64):
+                raise ValueError("Expected a UInt64 seed")
             self._validate_selection(deck_path, seat0, seat1, advisor)
             if deck_path is not None and deck_path != self.deck_path:
                 self.deck_path = deck_path
@@ -411,6 +417,7 @@ class GameInspectorSession:
             res = self._backend.reset(
                 0, self._matchup_id, self.seed, include_view=True, include_oracle=True
             )
+            self.trace = ReplayTrace.start(identity(self.binary, self.deck, self.deck, self.seed), res)
             self._sync_history(res)
             self.current_step = res
             frame = self._build_frame(res)
@@ -489,6 +496,7 @@ class GameInspectorSession:
 
             self.action_history.append(action_idx)
             nxt = self._backend.step(0, action_idx, include_view=True, include_oracle=True)
+            self.trace.append(res, action_idx, nxt)
             self._sync_history(nxt)
             self.current_step = nxt
             self.frames.append(self._build_frame(nxt))
@@ -535,6 +543,8 @@ class GameInspectorSession:
             | {s for s in (0, 1) if self.seat_controllers[s] == "human"}
         )
         record = KifuRecord(
+            schema_version=2,
+            replay=self.trace,
             kifu_id=kifu_id,
             created_at=dt.datetime.now(dt.UTC).astimezone().isoformat(timespec="seconds"),
             format=self.deck.format,
@@ -608,12 +618,25 @@ class GameInspectorSession:
                         setattr(rec, field, "active")
             else:
                 rec = load_kifu(kifu_id, kifu_dir=self.kifu_dir)
-            if rec.deck0_path != self.deck_path:
-                self.deck_path = rec.deck0_path
-                self.deck = load_deck_file(self._resolve_path(rec.deck0_path))
-                self.starting_life = self._deck_starting_life(self.deck)
-                self.encoder = StateEncoder(self.catalog, starting_life=self.starting_life)
-                self._register_current_matchup()
+            if rec.deck0_path != rec.deck1_path:
+                raise ValueError("Inspector requires the same deck for both seats")
+            deck = self._serving_deck or load_deck_file(self._resolve_path(rec.deck0_path))
+            if rec.format != deck.format:
+                raise ValueError("Replay format mismatch")
+            metadata = identity(self.binary, deck, deck, rec.seed)
+            # Validate on a scratch slot. A corrupt suffix must not replace the live game.
+            mid = 2 if self._matchup_id == 1 else 1
+            self._backend.register_matchup(mid, deck, deck, SessionConfig(format=rec.format))
+            try:
+                timeline = list(rec.walk(self._backend, 1, mid, metadata, oracle=True))
+                self._backend.clone_slot(1, 0)
+            finally:
+                self._backend.drop_slot(1)
+            self._matchup_id = mid
+            self.deck_path = rec.deck0_path
+            self.deck = deck
+            self.starting_life = self._deck_starting_life(deck)
+            self.encoder = StateEncoder(self.catalog, starting_life=self.starting_life)
             self.seat_controllers = [rec.seat0, rec.seat1]
             self.seed = rec.seed
             self._human_seats_played = set(rec.human_seats)
@@ -627,15 +650,14 @@ class GameInspectorSession:
             self._last_known_hand = {0: [], 1: []}
             self._last_known_arsenal = {0: [], 1: []}
 
-            res = self._backend.reset(
-                0, self._matchup_id, self.seed, include_view=True, include_oracle=True
-            )
+            res = timeline[0][0]
+            res.slot = 0
+            self.trace = ReplayTrace.start(metadata, res)
             self._sync_history(res)
             self.current_step = res
             self.frames.append(self._build_frame(res, allow_search=False))
-            for act_idx in rec.actions:
-                if res.done or act_idx < 0 or act_idx >= res.num_actions:
-                    break
+            for (_, act_idx), (nxt, _) in pairwise(timeline):
+                assert act_idx is not None
                 prev_frame = self.frames[-1]
                 actor = res.active_actor if res.active_actor is not None else 0
                 chosen_info = next(
@@ -662,7 +684,9 @@ class GameInspectorSession:
                     }
                 )
                 self.action_history.append(act_idx)
-                res = self._backend.step(0, act_idx, include_view=True, include_oracle=True)
+                nxt.slot = 0
+                self.trace.append(res, act_idx, nxt)
+                res = nxt
                 self._sync_history(res)
                 self.current_step = res
                 self.frames.append(self._build_frame(res, allow_search=False))
@@ -686,7 +710,7 @@ class GameInspectorSession:
             if kifu_ids:
                 records = [load_kifu(kid, kifu_dir=self.kifu_dir) for kid in kifu_ids]
             else:
-                items = list_kifus(self.kifu_dir)
+                items = list_kifus(self.kifu_dir, strict=True)
                 records = [load_kifu(it["kifu_id"], kifu_dir=self.kifu_dir) for it in items]
             if not records:
                 raise ValueError("保存済みの棋譜がありません。対戦して棋譜を保存してから学習してください。")
@@ -758,6 +782,8 @@ class GameInspectorSession:
         with self._lock:
             clamped = max(0, min(int(target_step), len(self.action_history)))
             replay_actions = self.action_history[:clamped]
+            del self.trace.choices[clamped:]
+            del self.trace.states[clamped + 1:]
 
             self.history = HistoryTracker(self.catalog)
             self.action_history = []
