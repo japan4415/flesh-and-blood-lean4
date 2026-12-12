@@ -182,11 +182,57 @@ test("practice uses an isolated session and saves the private record before repo
 	assert.equal(writes[0][1], record);
 	assert.equal(writes[0][2].onlyIf.etagDoesNotMatch, "*");
 	env.STORAGE_BUCKET.put = async () => null;
-	env.STORAGE_BUCKET.get = async () => new Response(record);
+	env.STORAGE_BUCKET.get = async () => new Response(writes[0][1]);
 	assert.equal((await practice(request(), env)).status, 200);
 	env.STORAGE_BUCKET.get = async () => new Response("different record");
 	assert.equal((await practice(request(), env)).status, 503);
 	env.STORAGE_BUCKET.put = async () => { throw new Error("private"); };
 	assert.equal((await practice(request(), env)).status, 503);
 	assert.equal((await worker.fetch(new Request("https://example.org/api/practice", { method: "POST" }), {}, {})).status, 404);
+});
+
+test("only the owner can replay without inference, version drift hides analysis", async () => {
+	const game = crypto.randomUUID();
+	const owner = crypto.randomUUID();
+	const other = crypto.randomUUID();
+	const board = { result: "won", winner: 0 };
+	const record = JSON.stringify({ seed: 81, kifu_id: game });
+	const frames = [{ board: { result: "ongoing" }, action: 0, review: { value: 0.1, policy: [1] } }];
+	const objects = new Map();
+	const env = {
+		FAB_MODEL_RELEASE: manifest,
+		FAB_AI_SESSION: { idFromName: String, get: () => ({
+			fetch: async () => Response.json({ game, revision: 2, board, record, frames }),
+		}) },
+		STORAGE_BUCKET: {
+			async put(key, body) { objects.set(key, body); return {}; },
+			async get(key) { return objects.has(key) ? new Response(objects.get(key)) : null; },
+			async list({ prefix, startAfter }) {
+				const keys = [...objects.keys()].filter(k => k.startsWith(prefix) && (!startAfter || k > startAfter));
+				return { objects: keys.map(key => ({ key })), truncated: false };
+			},
+		},
+	};
+	const send = (sid, body) => practice(new Request("https://practice.internal/", {
+		method: "POST", headers: { "X-Practice-Session": sid }, body: JSON.stringify(body),
+	}), env);
+	assert.deepEqual(await (await send(owner, { game, op: "state" })).json(), {
+		game, revision: 2, saved: true, board,
+	});
+	delete env.FAB_AI_SESSION;
+	assert.deepEqual((await (await send(other, { op: "list" })).json()).games, []);
+	assert.deepEqual((await (await send(owner, { op: "list" })).json()).games, [{ game }]);
+	assert.deepEqual((await (await send(owner, { op: "list", game })).json()).games, []);
+	const read = sid => send(sid, { game, op: "replay" });
+	assert.equal((await read(other)).status, 404);
+	assert.deepEqual(await (await read(owner)).json(), {
+		model: release.version, compatible: true, final: board, frames,
+	});
+	env.FAB_MODEL_RELEASE = JSON.stringify({ ...release, engine: "c".repeat(40) });
+	const old = await (await read(owner)).json();
+	assert.equal(old.compatible, false);
+	assert.equal(old.frames[0].review, null);
+	assert.deepEqual(old.final, board);
+	objects.set("practice/" + owner + "/" + game + ".json", record);
+	assert.equal((await read(owner)).status, 409);
 });

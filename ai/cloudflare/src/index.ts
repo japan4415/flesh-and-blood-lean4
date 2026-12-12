@@ -337,15 +337,49 @@ export default {
 	},
 } satisfies ExportedHandler<Env>;
 
+type Frame = { board: { result: string }; action: number; review: unknown };
+type Archive = {
+	record: string; frames?: Frame[]; final: { result: string }; model: string; release: string;
+};
+
 export async function practice(request: Request, env: Env): Promise<Response> {
 	try {
 		const sid = request.headers.get("X-Practice-Session");
 		const command = await request.json<{ game: string; op: string }>();
 		const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
-		if (request.method !== "POST" || !sid || !uuid.test(sid) || !uuid.test(command.game) ||
-			!["start", "move", "state"].includes(command.op)) return jsonResponse({ error: "invalid" }, 400);
+		const invalid = () => jsonResponse({ error: "invalid" }, 400);
+		if (request.method !== "POST" || !sid || !uuid.test(sid)) return invalid();
+		const prefix = "practice/" + sid + "/";
+		const bucket = env.STORAGE_BUCKET;
+		if (command.op === "list") {
+			if (command.game !== undefined && !uuid.test(command.game)) return invalid();
+			const page = await bucket.list({
+				prefix, limit: 25, startAfter: command.game ? prefix + command.game + ".json" : undefined,
+			});
+			const games = page.objects.map(({ key, uploaded }) => {
+				const game = key.slice(prefix.length, -5);
+				if (!uuid.test(game) || key !== prefix + game + ".json") throw new Error();
+				return { game, uploaded };
+			});
+			return jsonResponse({ games, more: page.truncated });
+		}
+		if (typeof command.game !== "string" || !uuid.test(command.game) ||
+			!["start", "move", "state", "replay"].includes(command.op)) return invalid();
+		const key = prefix + command.game + ".json";
 		const name = await inferenceSessionName("practice:" + sid + ":" + command.game,
 			env.FAB_MODEL_RELEASE, "silver-age-sample");
+		if (command.op === "replay") {
+			const object = await bucket.get(key);
+			if (!object) return jsonResponse({ error: "missing" }, 404);
+			const archive = await object.json<Archive>();
+			if (!archive.frames) return jsonResponse({ error: "legacy" }, 409);
+			const compatible = !!name && archive.release === name;
+			return jsonResponse({
+				model: archive.model, compatible, final: archive.final,
+				frames: archive.frames.map(({ board, action, review }) =>
+					({ board, action, review: compatible ? review : null })),
+			});
+		}
 		if (!name) return jsonResponse({ error: "unavailable" }, 503);
 		const sessions = env.FAB_AI_SESSION;
 		const stub = sessions.get(sessions.idFromName(name));
@@ -353,18 +387,19 @@ export async function practice(request: Request, env: Env): Promise<Response> {
 			method: "POST", body: JSON.stringify(command), headers: { "Content-Type": "application/json" },
 		}));
 		if (!res.ok) return jsonResponse({ error: "request_failed" }, res.status);
-		const { game, revision, board, record, thinking } = await res.json<{
-			game: string; revision: number; board?: { result: string }; record?: string; thinking?: boolean;
+		const { game, revision, board, record, frames, thinking } = await res.json<{
+			game: string; revision: number; board?: { result: string }; record?: string; frames?: Frame[]; thinking?: boolean;
 		}>();
 		if (game !== command.game || !Number.isSafeInteger(revision) ||
 			(!thinking && (!board || (board.result !== "ongoing") !== Boolean(record)))) throw new Error();
 		if (record) {
-			const key = "practice/" + sid + "/" + game + ".json";
-			const bucket = env.STORAGE_BUCKET;
-			const saved = await bucket.put(key, record, {
+			const archive = !frames ? record : JSON.stringify({
+				record, frames, final: board, release: name, model: JSON.parse(env.FAB_MODEL_RELEASE).version,
+			});
+			const saved = await bucket.put(key, archive, {
 				onlyIf: { etagDoesNotMatch: "*" }, httpMetadata: { contentType: "application/json" },
 			});
-			if (!saved && await (await bucket.get(key))?.text() !== record) throw new Error();
+			if (!saved && await (await bucket.get(key))?.text() !== archive) throw new Error();
 		}
 		return jsonResponse({ game, revision, board, thinking, saved: Boolean(record) });
 	} catch {

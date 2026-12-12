@@ -28,11 +28,25 @@
           <a href="/silver-age">対人戦に戻る</a>
         </div>
         <p>Silver Age · Guardian 練習デッキ（Bravo）同士で対戦します。装備とデッキは自動で選択されます。</p>
-        <p>終局時に棋譜を非公開で保存します。練習を中断すると、一定時間後に対戦が終了します。</p>
+        <p>終局時に棋譜と自分の手番の AI 評価を非公開で保存します。学習には使用しません。練習を中断すると、一定時間後に対戦が終了します。</p>
         <div class="draft-actions">
           <button type="button" id="practice-start">Bravo で AI と対戦</button>
           <button type="button" id="practice-resume" hidden>再接続</button>
         </div>
+        <details id="history">
+          <summary>自分の棋譜と AI 解析</summary>
+          <p>このブラウザの Cookie が有効な間だけ閲覧できます。共有端末ではご注意ください。</p>
+          <div class="draft-actions" id="games"></div>
+          <div id="playback" hidden>
+            <div class="draft-actions">
+              <button type="button" id="prev">前の手</button>
+              <input id="position" type="range" min="0" aria-label="自分の手番">
+              <button type="button" id="next">次の手</button>
+            </div>
+            <p id="played"></p>
+            <p id="evaluation"></p>
+          </div>
+        </details>
         <p id="practice-status" role="status"></p>
       </section>
       <section id="duel" class="draft-panel" aria-labelledby="duel-title" hidden>

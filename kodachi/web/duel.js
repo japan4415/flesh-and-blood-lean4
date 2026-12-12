@@ -8,7 +8,7 @@ const zones = {
   inspection: "確認したカード（自分のみ）",
 };
 
-const actionLabels = {
+export const actionLabels = {
   first: "先攻", equip: "装備する", deck: "デッキに入れる", ready: "デッキを確定",
   fill: "30枚まで自動で入れる", pass: "パス", play: "プレイ", instant: "インスタントでプレイ",
   attack: "攻撃", ability: "能力", defend: "防御", defendDone: "防御を確定", pitch: "ピッチ",

@@ -31,6 +31,7 @@ class PracticeGame:
         self.seed = secrets.randbits(53)
         self.state = self.backend.reset(1, 100, self.seed)
         self.trace = ReplayTrace.start(identity(session.binary, deck, deck, self.seed), self.state)
+        self.frames: list[dict[str, Any]] = []
         self.actions: list[int] = []
         self.record: KifuRecord | None = None
 
@@ -45,7 +46,15 @@ class PracticeGame:
             or before.legal_actions[index]["idx"] != index
         ):
             raise ValueError("Stale or illegal decision")
+        if actor == 0:
+            board = self._board()
+            try:
+                review = self.agent.review(replace(before, oracle=None, events=[]))
+            except (RuntimeError, ValueError):
+                review = None
         after = self.backend.step(1, index)
+        if actor == 0:
+            self.frames.append({"board": board, "action": index, "review": review})
         self.trace.append(before, index, after)
         self.actions.append(index)
         self.state = after
@@ -77,6 +86,7 @@ class PracticeGame:
         if state.done and self.record is None:
             self.record = KifuRecord(
                 schema_version=2,
+                usage="private_review",
                 replay=self.trace,
                 kifu_id=self.game,
                 created_at=dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
@@ -100,6 +110,15 @@ class PracticeGame:
         if self.record:
             # Private transport only. The service binding persists this before acknowledging.
             result["record"] = self.record.model_dump_json()
+            result["frames"] = self.frames
+        result["board"] = self._board()
+        return result
+
+    def _board(self) -> dict[str, Any]:
+        state = self.state
+        view = state.view
+        if not view or state.active_actor not in (None, 0):
+            raise RuntimeError("Missing human view")
         zones = {}
         for name, zone in view["zones"].items():
             hidden = name in {"opp_hand", "opp_arsenal", "opp_deck", "self_deck"}
@@ -113,7 +132,7 @@ class PracticeGame:
                     for item in ([] if hidden else zone.get("items", []))
                 ],
             }
-        result["board"] = {
+        return {
             "turn": state.turn,
             "phase": state.phase,
             "active": state.active_player,
@@ -128,4 +147,3 @@ class PracticeGame:
             "result": state.result,
             "winner": state.winner,
         }
-        return result
