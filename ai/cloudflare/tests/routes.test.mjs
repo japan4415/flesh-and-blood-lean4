@@ -1,0 +1,122 @@
+import assert from "node:assert/strict";
+import { mock, test } from "node:test";
+
+mock.module("@cloudflare/containers", { exports: { Container: class {} } });
+const { default: worker } = await import("../src/index.ts");
+
+const release = {
+	schema_version: "fab-inference-v1",
+	version: "test-1",
+	engine: "a".repeat(40),
+	sha256: "b".repeat(64),
+};
+const manifest = JSON.stringify(release);
+
+test("only known routes and methods reach the container", async () => {
+	for (const headers of [{}, { Cookie: "fab_ai_sid=" + crypto.randomUUID() }]) {
+		for (const path of [
+			"checkpoint/raw/test.pt", "checkpoint/import", "kifu/train", "kifu/raw/id",
+			"kifu/import", "unknown", "config/extra", "card-image/a%2Fb",
+		]) {
+			for (const method of ["GET", "POST", "PUT", "DELETE"]) {
+				const req = new Request("https://example.org/api/" + path, { method, headers });
+				assert.equal((await worker.fetch(req, {}, {})).status, 404);
+			}
+		}
+	}
+});
+
+test("public state strips inbound credentials and internal errors", async () => {
+	const stub = {
+		async fetch(req) {
+			assert.equal(req.url, "http://container/api/state?frame=1");
+			assert.equal(req.headers.get("Authorization"), null);
+			return new Response("private.pt", { status: 500 });
+		},
+	};
+	const env = { FAB_MODEL_RELEASE: manifest, FAB_AI_SESSION: { idFromName: String, get: () => stub } };
+	const req = new Request("https://example.org/api/state?frame=1&admin=true", {
+		headers: { Authorization: "private" },
+	});
+	const res = await worker.fetch(req, env, {});
+	assert.equal(res.status, 500);
+	assert.doesNotMatch(await res.text(), /private/);
+});
+
+test("kifu listings are isolated by session", async () => {
+	const prefixes = new Set();
+	const env = {
+		STORAGE_BUCKET: { list: async ({ prefix }) => {
+			prefixes.add(prefix);
+			return { objects: [] };
+		} },
+	};
+	for (let i = 0; i < 2; i++) {
+		const req = new Request("https://example.org/api/kifus");
+		const res = await worker.fetch(req, env, {});
+		assert.equal(res.status, 200);
+		assert.match(res.headers.get("Set-Cookie"), /HttpOnly; Secure/);
+	}
+	assert.equal(prefixes.size, 2);
+});
+
+test("old cookies select the approved model without losing saved records", async () => {
+	const sid = crypto.randomUUID();
+	const names = [];
+	const prefixes = [];
+	const env = {
+		FAB_MODEL_RELEASE: manifest,
+		FAB_AI_SESSION: {
+			idFromName: String,
+			get(name) {
+				names.push(name);
+				return { fetch: async () => Response.json({ ok: true }) };
+			},
+		},
+		STORAGE_BUCKET: { async list({ prefix }) {
+			prefixes.push(prefix);
+			return { objects: [] };
+		} },
+	};
+	async function visit(path, cookie = sid) {
+		const req = new Request("https://example.org/api/" + path, {
+			headers: { Cookie: "fab_ai_sid=" + cookie, "X-Fab-Session": "ignored" },
+		});
+		const res = await worker.fetch(req, env, {});
+		assert.equal(res.status, 200);
+		assert.equal(res.headers.has("Set-Cookie"), false);
+		assert.ok(!(await res.text()).includes(release.sha256));
+	}
+	await visit("config");
+	await visit("kifus");
+	env.FAB_MODEL_RELEASE = JSON.stringify(release, null, 2);
+	await visit("state");
+	assert.match(names[0], /^[a-f0-9]{64}$/);
+	assert.ok(!names[0].includes(sid));
+	assert.ok(!names[0].includes(release.sha256));
+	assert.equal(names[0], names[1]);
+	env.FAB_MODEL_RELEASE = JSON.stringify({ ...release, sha256: "c".repeat(64) });
+	await visit("state");
+	await visit("kifus");
+	assert.notEqual(names[0], names[2]);
+	await visit("state", crypto.randomUUID());
+	assert.notEqual(names[2], names[3]);
+	assert.equal(names.length, 4);
+	assert.deepEqual(prefixes, Array(2).fill(`sessions/${sid}/kifus/`));
+});
+
+test("invalid release never falls back to a legacy container", async () => {
+	for (const value of [
+		undefined, "{", "null", "{}",
+		JSON.stringify({ ...release, sha256: "invalid" }),
+		JSON.stringify({ ...release, extra: true }),
+		JSON.stringify({ ...release, version: "bad/version" }),
+		JSON.stringify({ ...release, engine: "bad-engine" }),
+		JSON.stringify({ ...release, schema_version: "unknown" }),
+	]) {
+		const req = new Request("https://example.org/api/state");
+		const res = await worker.fetch(req, { FAB_MODEL_RELEASE: value }, {});
+		assert.equal(res.status, 503);
+		assert.deepEqual(await res.json(), { error: "Model unavailable" });
+	}
+});

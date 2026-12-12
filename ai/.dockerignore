@@ -1,0 +1,9 @@
+**
+!pyproject.toml
+!README.md
+!src/fab_ai/**/*.py
+!src/fab_ai/ui/static/app.js
+!src/fab_ai/ui/static/index.html
+!src/fab_ai/ui/static/styles.css
+!decks/silver_age/sample.json
+!cloudflare/.bridge/fab-env-server
