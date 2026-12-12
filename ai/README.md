@@ -25,3 +25,16 @@ uv run --no-sync fab-ui
 - `scripts/build_bridge.sh` はネイティブサーバーと Silver Age のカードカタログを生成します。エンジン更新後は再実行してください。
 - `uv run --no-sync python scripts/train.py --help` と `uv run --no-sync python scripts/eval.py --help` で学習と評価の引数を確認できます。
 - 生成物、重み、棋譜、取得したデッキ、秘密情報はコミットしないでください。読み込む重みは信頼できるものに限定してください。
+
+### 既存の推論モデルを新しいエンジンで再検証する
+
+信頼できる非公開の Linux 環境で `scripts/build_bridge.sh` を実行し、配信予定のバイナリと SHA-256 を照合します。承認済みの旧版マニフェストを `FAB_MODEL_RELEASE`、配布用 R2 の読み取り専用設定を `FAB_MODEL_READER` に渡します。対象は配布済みの推論モデルに限定します。
+
+```sh
+uv run --no-sync python scripts/revalidate_release.py \
+  --version "$NEW_VERSION" --target-engine "$APPROVED_ENGINE"
+```
+
+`APPROVED_ENGINE` は配信予定の SHA-256 の先頭40桁です。旧版と異なるバージョン名を指定します。旧版のハッシュとメタデータ、再保存後の設定と重みの一致、練習デッキでの推論と3手の進行を確認し、候補の SHA-256 だけを出力します。元のマニフェストは候補内の `source_release` に保存します。対戦強度や別デッキの互換性は別途検証してください。
+
+候補の承認後に限り、同じ環境で配布用 R2 の書き込み設定を `FAB_MODEL_WRITER` に渡し、上記のコマンドに `--publish-sha256 "$APPROVED_SHA256"` を追加します。再生成した候補が承認値と一致した場合に限り、同一バケットに上書き禁止で登録します。通常の読み込み処理で再取得と検証に成功すると新しいマニフェストが出力されます。書き込み後の検証が失敗した場合は登録済みオブジェクトを確認し、配信を保留します。Worker の設定は自動更新されません。マニフェストや出力は非公開で保管してください。
