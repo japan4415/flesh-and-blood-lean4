@@ -336,3 +336,38 @@ export default {
 		return attachSessionCookie(res, sid, isNew);
 	},
 } satisfies ExportedHandler<Env>;
+
+export async function practice(request: Request, env: Env): Promise<Response> {
+	try {
+		const sid = request.headers.get("X-Practice-Session");
+		const command = await request.json<{ game: string; op: string }>();
+		const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+		if (request.method !== "POST" || !sid || !uuid.test(sid) || !uuid.test(command.game) ||
+			!["start", "move", "state"].includes(command.op)) return jsonResponse({ error: "invalid" }, 400);
+		const name = await inferenceSessionName("practice:" + sid + ":" + command.game,
+			env.FAB_MODEL_RELEASE, "silver-age-sample");
+		if (!name) return jsonResponse({ error: "unavailable" }, 503);
+		const sessions = env.FAB_AI_SESSION;
+		const stub = sessions.get(sessions.idFromName(name));
+		const res = await stub.fetch(new Request("http://container/internal/practice", {
+			method: "POST", body: JSON.stringify(command), headers: { "Content-Type": "application/json" },
+		}));
+		if (!res.ok) return jsonResponse({ error: "request_failed" }, res.status);
+		const { game, revision, board, record, thinking } = await res.json<{
+			game: string; revision: number; board?: { result: string }; record?: string; thinking?: boolean;
+		}>();
+		if (game !== command.game || !Number.isSafeInteger(revision) ||
+			(!thinking && (!board || (board.result !== "ongoing") !== Boolean(record)))) throw new Error();
+		if (record) {
+			const key = "practice/" + sid + "/" + game + ".json";
+			const bucket = env.STORAGE_BUCKET;
+			const saved = await bucket.put(key, record, {
+				onlyIf: { etagDoesNotMatch: "*" }, httpMetadata: { contentType: "application/json" },
+			});
+			if (!saved && await (await bucket.get(key))?.text() !== record) throw new Error();
+		}
+		return jsonResponse({ game, revision, board, thinking, saved: Boolean(record) });
+	} catch {
+		return jsonResponse({ error: "unavailable" }, 503);
+	}
+}

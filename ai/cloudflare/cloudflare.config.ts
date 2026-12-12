@@ -1,5 +1,5 @@
 import { bindings, defineConfig, defineContainer, defineWorker, exports } from "cf/config";
-import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
+import * as entrypoint from "./src/entry.ts" with { type: "cf-worker" };
 
 import { buildTarget } from "./scripts/target.ts";
 
@@ -31,6 +31,7 @@ const worker = defineWorker({
 		runWorkerFirst: ["/api/*", "/healthz"],
 	},
 	exports: {
+		KodachiPractice: exports.worker(),
 		FabAiSession: exports.durableObject({
 			storage: "sqlite",
 			container: aiContainer,

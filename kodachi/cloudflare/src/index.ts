@@ -1,3 +1,4 @@
+import { practice } from "./practice.ts";
 import { DurableObject } from "cloudflare:workers";
 
 type Mode = "silver-age" | "classic-constructed";
@@ -695,6 +696,8 @@ export default {
 	async fetch(request: Request, env: RuntimeEnv): Promise<Response> {
 		const url = new URL(request.url);
 		const pathname = url.pathname.replace(/\/+$/, "") || "/";
+
+		if (pathname === "/api/practice") return practice(request, env);
 
 		const wasmAsset = WASM_ASSETS[pathname];
 		if (wasmAsset) {

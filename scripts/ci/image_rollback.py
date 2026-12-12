@@ -8,6 +8,7 @@ from fab_ai.env.backend import DEFAULT_SERVER_BIN
 from fab_ai.model.network import FabPolicyValueNet, ModelConfig
 from fab_ai.model.release import Storage, engine_revision, publish
 from fab_ai.ui.inspector import DEFAULT_CATALOG_PATH, DEFAULT_DECK_PATH, ensure_catalog
+from fab_ai.ui.kodachi import PracticeGame
 from fab_ai.ui.server import create_server
 
 
@@ -53,6 +54,9 @@ def main():
                     state["total_frames"] == 2
                     and state["frame"]["evaluation"]["has_neural"]
                 )
+                game = PracticeGame(server.session, "image-test")
+                practice = game.play({"op": "start", "game": game.game})
+                assert practice.get("thinking") or "board" in practice
             finally:
                 server.session.close()
         print(f"{release.version}: neural step OK")

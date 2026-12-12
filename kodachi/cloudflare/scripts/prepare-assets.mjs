@@ -20,6 +20,8 @@ const staticWebFiles = [
 	"swiss.js",
 	"draft.css",
 	"constructed.js",
+	"constructed-entry.js",
+	"practice.js",
 	"constructed.css",
 	"fabrary.mjs",
 ];
@@ -60,7 +62,8 @@ await copyFile(
 
 // Render constructed pages with WebSocket signaling enabled
 const constructedTemplate = await readFile(path.join(kodachiRoot, "web/constructed.html"), "utf8");
-const wsMetaTag = '    <meta name="fab-signaling" content="ws">\n';
+const practiceTag = process.env.KODACHI_AI_WORKER ? '<meta name="fab-practice" content="enabled">' : "";
+const wsMetaTag = practiceTag + '    <meta name="fab-signaling" content="ws">\n';
 const renderConstructed = (formatTitle) =>
 	constructedTemplate
 		.replace("</head>", `${wsMetaTag}  </head>`)

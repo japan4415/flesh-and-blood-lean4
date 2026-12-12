@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="/styles.css">
     <link rel="stylesheet" href="/draft.css">
     <link rel="stylesheet" href="/constructed.css">
-    <script type="module" src="/draft.js"></script>
+    <script type="module" src="/constructed-entry.js"></script>
   </head>
   <body>
     <header class="site-header">
@@ -22,6 +22,19 @@
         <h1>{{format}}</h1>
         <p class="draft-intro">Fabraryのデッキを使って、招待した相手と1対1で対戦できます。</p>
       </div>
+      <section class="draft-panel" id="practice" hidden>
+        <div class="draft-summary">
+          <h2>AI 練習対戦</h2>
+          <a href="/silver-age">対人戦に戻る</a>
+        </div>
+        <p>Silver Age · Guardian 練習デッキ（Bravo）同士で対戦します。装備とデッキは自動で選択されます。</p>
+        <p>終局時に棋譜を非公開で保存します。練習を中断すると、一定時間後に対戦が終了します。</p>
+        <div class="draft-actions">
+          <button type="button" id="practice-start">Bravo で AI と対戦</button>
+          <button type="button" id="practice-resume" hidden>再接続</button>
+        </div>
+        <p id="practice-status" role="status"></p>
+      </section>
       <section id="duel" class="draft-panel" aria-labelledby="duel-title" hidden>
         <header class="duel-header">
           <div class="draft-summary">
@@ -58,6 +71,7 @@
           <p id="connection-count" role="status">0 / 1 接続</p>
         </div>
         <div class="draft-actions">
+          <a href="/silver-age?practice" id="practice-link" hidden>AI 練習対戦</a>
           <button id="enter" type="button">ルームを作成</button>
           <button id="reconnect" type="button" hidden>再接続</button>
           <button id="leave" type="button" hidden>退出</button>
