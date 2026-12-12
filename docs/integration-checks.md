@@ -5,7 +5,8 @@
 | 変更 | 検証 |
 |---|---|
 | ルール、カード、データ、ルートの Lake 設定、共通スクリプト、CI、未分類のパス | Engine、Kodachi、AI |
-| `FabWasm.lean`、`web/`、`cloudflare/` | Kodachi |
+| `FabWasm.lean` | Engine、Kodachi |
+| `web/`、`cloudflare/` | Kodachi |
 | `FabBridge.lean`、`FabBridge/`、`ai/` | AI |
 | `docs/`、ルートの README、NOTICE、LICENSE | 混入検査のみ |
 

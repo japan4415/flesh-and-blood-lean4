@@ -48,6 +48,11 @@ jobs:
         with:
           enable-cache: false
       - run: ./scripts/verify.sh
+      - name: Compile the browser entry point and check the native CLI
+        run: |
+          lake build fab-wasm --wfail
+          .lake/build/bin/fab-wasm 0 1 2 3 0 1 2 3 4 5 6 0 1 0 0 1 > "$RUNNER_TEMP/cards.txt"
+          test "$(wc -l < "$RUNNER_TEMP/cards.txt")" -eq 16
 
   kodachi:
     needs: inspect

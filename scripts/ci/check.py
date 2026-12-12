@@ -201,7 +201,9 @@ def targets(paths):
     for path in paths:
         if path.startswith(("ai/", "FabBridge/")) or path == "FabBridge.lean":
             jobs.add("ai")
-        elif path.startswith(("cloudflare/", "web/")) or path == "FabWasm.lean":
+        elif path == "FabWasm.lean":
+            jobs.update(("engine", "kodachi"))
+        elif path.startswith(("cloudflare/", "web/")):
             jobs.add("kodachi")
         elif not (
             path.startswith("docs/") or path in {"README.md", "NOTICE", "LICENSE"}

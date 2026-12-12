@@ -43,6 +43,7 @@ class Checks(unittest.TestCase):
         self.assertEqual(
             check.targets(["ai/tests/x.py", "web/app.js"]), {"ai", "kodachi"}
         )
+        self.assertEqual(check.targets(["FabWasm.lean"]), {"engine", "kodachi"})
         self.assertFalse(check.targets(["docs/design.md"]))
 
     def test_git_intermediate_blob_and_lfs(self):
