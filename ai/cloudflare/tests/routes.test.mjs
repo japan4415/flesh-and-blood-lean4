@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
 mock.module("@cloudflare/containers", { exports: { Container: class {} } });
-const { default: worker } = await import("../src/index.ts");
+const { default: worker, practice } = await import("../src/index.ts");
 
 const release = {
 	schema_version: "fab-inference-v1",
@@ -156,4 +156,37 @@ test("loading a replay preserves a full UInt64 seed and checks its id", async ()
 	raw = '{"kifu_id":"other"}';
 	assert.equal((await load()).status, 400);
 	assert.equal(calls.length, 2);
+});
+
+test("practice uses an isolated session and saves the private record before reporting success", async () => {
+	const game = crypto.randomUUID();
+	const sid = crypto.randomUUID();
+	const record = JSON.stringify({ kifu_id: game, seed: 7 });
+	const writes = [];
+	const env = {
+		FAB_MODEL_RELEASE: manifest,
+		FAB_AI_SESSION: { idFromName: String, get: () => ({
+			async fetch(req) {
+				assert.equal(req.url, "http://container/internal/practice");
+				return Response.json({ game, revision: 10, record, board: { result: "won" } });
+			},
+		}) },
+		STORAGE_BUCKET: { async put(...args) { writes.push(args); return {}; } },
+	};
+	const request = () => new Request("https://practice.internal/", {
+		method: "POST", headers: { "X-Practice-Session": sid }, body: JSON.stringify({ game, op: "state" }),
+	});
+	const res = await practice(request(), env);
+	assert.deepEqual(await res.json(), { game, revision: 10, saved: true, board: { result: "won" } });
+	assert.equal(writes[0][0], "practice/" + sid + "/" + game + ".json");
+	assert.equal(writes[0][1], record);
+	assert.equal(writes[0][2].onlyIf.etagDoesNotMatch, "*");
+	env.STORAGE_BUCKET.put = async () => null;
+	env.STORAGE_BUCKET.get = async () => new Response(record);
+	assert.equal((await practice(request(), env)).status, 200);
+	env.STORAGE_BUCKET.get = async () => new Response("different record");
+	assert.equal((await practice(request(), env)).status, 503);
+	env.STORAGE_BUCKET.put = async () => { throw new Error("private"); };
+	assert.equal((await practice(request(), env)).status, 503);
+	assert.equal((await worker.fetch(new Request("https://example.org/api/practice", { method: "POST" }), {}, {})).status, 404);
 });

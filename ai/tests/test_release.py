@@ -245,3 +245,62 @@ def test_compatibility_publication_requires_reviewed_digest(
     )
     readback.assert_called_once_with(Storage.model_validate_json(storage.model_dump_json()), result)
     assert Release.model_validate_json(capsys.readouterr().out) == result
+
+
+def test_kodachi_practice_game(artifact, monkeypatch):
+    """Run a neural match to completion and verify the stored trace against Lean."""
+    import uuid
+
+    from fab_ai.train.kifu import KifuRecord
+
+    storage, release, _ = artifact
+    monkeypatch.setenv("FAB_SERVING", "1")
+    monkeypatch.setenv("FAB_MODEL_READER", storage.model_dump_json())
+    monkeypatch.setenv("FAB_MODEL_RELEASE", release.model_dump_json())
+    monkeypatch.setenv("FAB_SERVING_DECK", DEFAULT_DECK_PATH.read_text())
+    with create_server(port=0) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            game = str(uuid.uuid4())
+            with httpx.Client(base_url=f"http://127.0.0.1:{server.server_port}") as api:
+
+                def send(op, **kwargs):
+                    return api.post("/internal/practice", json={"op": op, "game": game, **kwargs})
+
+                assert send("state").status_code == 410
+                assert send("start", model="unknown").status_code == 409
+                state = send("start").json()
+                assert send("state", game=str(uuid.uuid4())).status_code == 409
+                first = True
+                for _ in range(2001):
+                    if state.get("thinking"):
+                        state = send("state").json()
+                        continue
+                    board = state["board"]
+                    for zone in ("opp_hand", "opp_arsenal", "opp_deck", "self_deck"):
+                        assert board["zones"][zone]["cards"] == []
+                    if "record" in state:
+                        break
+                    revision = state["revision"]
+                    if first:
+                        assert send("move", revision=revision, action=-1).status_code == 409
+                        assert send("move", revision=revision, action=True).status_code == 409
+                    state = send("move", revision=revision, action=0).json()
+                    if first:
+                        assert send("move", revision=revision, action=0).status_code == 409
+                        assert send("state").json()["revision"] >= state["revision"]
+                        first = False
+                assert not first
+                record = KifuRecord.model_validate_json(state["record"])
+                assert record.done and record.kifu_id == game and record.replay
+                assert send("state").json() == state
+                steps = list(
+                    record.walk(
+                        server.session._backend, 2, 100, record.replay.identity, oracle=False
+                    )
+                )
+                assert steps[-1][0].done and len(steps) == record.decisions + 1
+        finally:
+            server.shutdown()
+            server.session.close()

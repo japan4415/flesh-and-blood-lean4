@@ -42,3 +42,18 @@ test("Workers Builds watches the Worker, browser and normalized inputs only", as
     "data/normalized/silver-age-cards.json", "data/normalized/classic-constructed-cards.json",
   ].sort());
 });
+
+test("AI practice requires an explicit Worker binding and leaves human play available", async () => {
+  const target = process.env.KODACHI_AI_WORKER;
+  assert.ok(config.assets.runWorkerFirst.includes("/api/practice"));
+  assert.equal(config.env.PRACTICE?.worker, target);
+  if (target) {
+    assert.equal(config.env.PRACTICE.exportName, "KodachiPractice");
+    assert.equal(config.env.PRACTICE_LIMIT.simple.limit, 30);
+  }
+  const html = await asset("silver-age.html");
+  assert.equal(html.includes('name="fab-practice"'), Boolean(target));
+  assert.match(html, /id="enter"/);
+  assert.match(await asset("constructed-entry.js"), /import\("\.\/draft\.js"\)/);
+  assert.match(await asset("practice.js"), /createDuelBoard/);
+});

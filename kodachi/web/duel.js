@@ -30,7 +30,7 @@ const actionLabels = {
 };
 
 const phases = { startPhase: "開始フェーズ", actionPhase: "アクション", endPhase: "終了フェーズ" };
-const results = { win: "勝利", loss: "敗北", draw: "引き分け" };
+const results = { win: "勝利", loss: "敗北", draw: "引き分け", truncated: "対戦上限に到達" };
 const equipment = ["head", "chest", "arms", "legs", "weapon"];
 const battlefield = ["hero", "permanent", "arsenal"];
 const piles = ["deck", "graveyard", "pitch", "banished", "soul"];

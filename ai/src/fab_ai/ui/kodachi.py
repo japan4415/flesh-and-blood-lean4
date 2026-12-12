@@ -1,0 +1,131 @@
+"""One Silver Age practice game per isolated Kodachi container."""
+
+import datetime as dt
+import secrets
+from dataclasses import replace
+from typing import Any
+
+from fab_ai.agents.neural import NeuralAgent
+from fab_ai.decks.fabrary import load_deck_file
+from fab_ai.encoding.state import StateEncoder
+from fab_ai.env.backend import SessionConfig
+from fab_ai.env.replay import ReplayTrace, identity, state_key
+from fab_ai.train.kifu import KifuRecord
+from fab_ai.ui.inspector import DEFAULT_DECK_PATH, GameInspectorSession
+
+
+class PracticeGame:
+    """Called under the session lock, including prediction and Lean step."""
+
+    def __init__(self, session: GameInspectorSession, game: str):
+        model = session._get_neural_model("active") if session.serving else None
+        if model is None:
+            raise RuntimeError("No serving model")
+        deck = load_deck_file(DEFAULT_DECK_PATH)
+        self.agent = NeuralAgent(
+            model, StateEncoder(session.catalog, starting_life=session._deck_starting_life(deck))
+        )
+        self.game = game
+        self.backend = session._backend
+        self.backend.register_matchup(100, deck, deck, SessionConfig(format=deck.format))
+        self.seed = secrets.randbits(53)
+        self.state = self.backend.reset(1, 100, self.seed)
+        self.trace = ReplayTrace.start(identity(session.binary, deck, deck, self.seed), self.state)
+        self.actions: list[int] = []
+        self.record: KifuRecord | None = None
+
+    def advance(self, actor: int, position: str, index: int) -> None:
+        before = self.state
+        if (
+            before.done
+            or before.active_actor != actor
+            or position != state_key(before)
+            or type(index) is not int
+            or not 0 <= index < before.num_actions
+            or before.legal_actions[index]["idx"] != index
+        ):
+            raise ValueError("Stale or illegal decision")
+        after = self.backend.step(1, index)
+        self.trace.append(before, index, after)
+        self.actions.append(index)
+        self.state = after
+
+    def play(self, request: dict[str, Any]) -> dict[str, Any]:
+        if request["game"] != self.game:
+            raise ValueError("Different game")
+        if request["op"] == "move":
+            revision = request["revision"]
+            if type(revision) is not int or revision != len(self.actions):
+                raise ValueError("Stale revision")
+            self.advance(0, self.trace.states[-1], request["action"])
+        # A disconnected client resumes from the latest committed step. Bound each batch.
+        for _ in range(16):
+            if self.state.done or self.state.active_actor != 1:
+                break
+            position = self.trace.states[-1]
+            visible = replace(self.state, oracle=None, events=[])
+            self.advance(1, position, self.agent.select_action(visible))
+        state = self.state
+        result: dict[str, Any] = {"game": self.game, "revision": len(self.actions)}
+        if not state.done and state.active_actor == 1:
+            return {**result, "thinking": True}
+        if not state.done and state.active_actor != 0:
+            raise RuntimeError("Missing human turn")
+        view = state.view
+        if not view or state.active_actor not in (None, 0):
+            raise RuntimeError("Missing human view")
+        if state.done and self.record is None:
+            self.record = KifuRecord(
+                schema_version=2,
+                replay=self.trace,
+                kifu_id=self.game,
+                created_at=dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+                deck0_path="decks/silver_age/sample.json",
+                deck1_path="decks/silver_age/sample.json",
+                deck_name="Guardian practice",
+                seed=self.seed,
+                seat0="human",
+                seat1="active",
+                advisor="active",
+                human_seats=[0],
+                done=True,
+                truncated=state.truncated,
+                result=state.result,
+                winner=state.winner,
+                turns=state.turn,
+                decisions=len(self.actions),
+                final_life=[view["self_life"], view["opp_life"]],
+                actions=self.actions,
+            )
+        if self.record:
+            # Private transport only. The service binding persists this before acknowledging.
+            result["record"] = self.record.model_dump_json()
+        zones = {}
+        for name, zone in view["zones"].items():
+            hidden = name in {"opp_hand", "opp_arsenal", "opp_deck", "self_deck"}
+            zones[name] = {
+                "count": zone["count"],
+                "cards": [
+                    {
+                        "id": str(item["oid"]),
+                        "card": item.get("card_id") if not item["face_down"] else None,
+                    }
+                    for item in ([] if hidden else zone.get("items", []))
+                ],
+            }
+        result["board"] = {
+            "turn": state.turn,
+            "phase": state.phase,
+            "active": state.active_player,
+            "life": view["self_life"],
+            "opponentLife": view["opp_life"],
+            "resources": view["self_res"],
+            "points": view["self_ap"],
+            "chi": str(view["self_chi"]),
+            "zones": zones,
+            "combat": view["combat"],
+            "actions": [] if state.done else state.legal_actions,
+            "result": state.result,
+            "winner": state.winner,
+        }
+        return result

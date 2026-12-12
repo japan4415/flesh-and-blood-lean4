@@ -18,6 +18,7 @@ from fab_ai.decks.fabrary import DeckDefinition
 from fab_ai.model.release import Release, Storage, load_release
 from fab_ai.train.kifu import KifuRecord, load_kifu, save_kifu
 from fab_ai.ui.inspector import GameInspectorSession
+from fab_ai.ui.kodachi import PracticeGame
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -29,6 +30,7 @@ class InspectorHTTPServer(ThreadingHTTPServer):
 
     def __init__(self, server_address: tuple[str, int], session: GameInspectorSession) -> None:
         self.session = session
+        self.practice: PracticeGame | None = None
         super().__init__(server_address, InspectorRequestHandler)
 
 
@@ -139,6 +141,27 @@ class InspectorRequestHandler(BaseHTTPRequestHandler):
                 self.send_error(HTTPStatus.NOT_FOUND)
                 return
             body = self._read_json_body()
+            if path == "/internal/practice":
+                try:
+                    game = body.get("game")
+                    op = body.get("op")
+                    keys = {"op", "game", "revision", "action"} if op == "move" else {"op", "game"}
+                    if (not sess.serving or not isinstance(game, str) or not re.fullmatch(r"[a-f0-9-]{36}", game)
+                        or op not in ("start", "state", "move") or set(body) != keys):
+                        raise ValueError("Invalid request")
+                    with sess._lock:
+                        if self.server.practice is None:
+                            if op != "start":
+                                self._send_json({"error": "expired"}, 410)
+                                return
+                            self.server.practice = PracticeGame(sess, game)
+                        reply = self.server.practice.play(body)
+                    self._send_json(reply)
+                except ValueError:
+                    self._send_json({"error": "invalid_move"}, 409)
+                except Exception:  # noqa: BLE001 -- private failures never cross the service boundary
+                    self._send_json({"error": "unavailable"}, 503)
+                return
             if path == "/api/kifu/import":
                 records_raw = body.get("records")
                 if records_raw is None and "record" in body:
