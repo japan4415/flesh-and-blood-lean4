@@ -84,6 +84,37 @@ export function statText(value) {
   return /^-?\d+$/.test(String(value)) ? String(value) : "取得失敗";
 }
 
+export function combatDifference({ attack, defense }) {
+  if (![attack, defense].every(value => /^-?\d+$/.test(statText(value)) && Number.isSafeInteger(Number(value)))) {
+    return "未確定";
+  }
+  const difference = Number(attack) - Number(defense);
+  return difference > 0 ? "+" + difference : String(difference);
+}
+
+// Only name a decision when the legal actions identify it.
+export function decisionPrompt(board, side) {
+  if (board.acting === "-") return board.zones.stack?.count ? "解決待ち" : "操作待ち";
+  if (board.acting !== side) return "相手が操作中";
+  const actions = new Set(board.actions.map(move => move.action));
+  if (!actions.size) return "操作なし";
+  if (actions.has("pitch")) return "ピッチするカードを選択";
+  if (actions.has("defendDone")) return "防御を選択・確定";
+  if (actions.has("arsenal")) return "アーセナルを選択";
+  if (actions.has("pitchReturn")) return "戻す順番を選択";
+  if (["heroTarget", "objectTarget", "weaponTarget", "graveTarget"].some(key => actions.has(key))) {
+    return "対象を選択";
+  }
+  if (actions.has("select") || actions.has("destroySelect")) {
+    return actions.has("confirm") ? "カードを選択・確定" : "カードを選択";
+  }
+  if (actions.has("pass")) {
+    if ([...actions].every(key => ["pass", "concede", "offerDraw"].includes(key))) return "パスを確認";
+    if (board.combat || board.zones.stack?.count) return "応答またはパス";
+  }
+  return "行動を選択";
+}
+
 export function cardStatus(item) {
   if (!item.card || item.card === "?" || item.card === "-") return [];
   if (item.destroyed === true) return ["破壊済み"];
@@ -119,6 +150,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   let current;
   let paused = false;
   let pending = false;
+  let submitted = false;
   let confirming;
   let selectedCard;
   let previewedId;
@@ -131,14 +163,22 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     const item = node("button", label);
     item.type = "button";
     item.dataset.action = action;
-    item.addEventListener("click", click);
+    item.addEventListener("click", event => {
+      // A previous revision may still have a queued click with a reused move index.
+      if (!current || !panel.contains(item) || item.disabled) return;
+      if (event.detail > 1 && (action === "pass" || action === "confirmConcede")) return;
+      click(event);
+    });
     return item;
   }
 
   function send(choice) {
-    if (paused || pending) return;
+    if (paused || pending || submitted) return;
+    submitted = true;
     notice.textContent = "";
     submit(choice);
+    // A local host may already have rendered the next revision synchronously.
+    if (submitted) setDisabled();
   }
 
   function showPreview(id = selectedCard?.card ?? current?.board?.zones["self.hero"]?.cards[0]?.card) {
@@ -213,7 +253,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
         : matching.length > limit ? `候補 ${matching.length} 件。検索で絞り込めます。` : "";
       hint.hidden = !hint.textContent;
       choices.replaceChildren(...matching.slice(0, limit).map((move) => actionButton(move)));
-      for (const choice of choices.children) choice.disabled = paused || pending;
+      for (const choice of choices.children) choice.disabled = paused || pending || submitted;
     }
     search.addEventListener("input", filterChoices);
     filterChoices();
@@ -258,15 +298,21 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
         const title = node("p", visible ? cardInfo(card).name : "選択中の効果", "duel-action-title");
         const actions = node("div", "", "duel-action-row");
         actions.append(...options.map((move) => actionButton(move)));
-        if (visible) actions.append(button("カード詳細", "inspect", () => openInspector(card)));
+        if (visible) {
+          const media = cardMedia(cardInfo(card));
+          media.setAttribute("aria-hidden", "true");
+          selection.append(media);
+          actions.append(button("拡大", "inspect", () => openInspector(card)));
+        }
+        actions.append(button("解除", "deselect", clearSelection));
         selection.append(title, actions);
         groups.push(selection);
       } else if (board.phase !== "setup" && general.length + names.length < board.actions.length) {
         groups.push(node("p", "金枠のカードを選択してください。", "duel-action-hint"));
       }
-      if (names.length) groups.push(cardNameChoices(names));
+      if (!selectedCard && names.length) groups.push(cardNameChoices(names));
       const isMatchOption = (move) => move.action === "concede" || move.action === "offerDraw";
-      if (general.length) {
+      if (general.length && !selectedCard) {
         const actions = node("div", "", "duel-action-row duel-general");
         for (const move of general.filter((move) => !isMatchOption(move))) {
           const control = actionButton(move, true);
@@ -291,7 +337,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
 
   function setDisabled() {
     for (const item of panel.querySelectorAll("button[data-action]:not([data-action='inspect'])")) {
-      item.disabled = paused || pending;
+      item.disabled = paused || pending || submitted;
     }
     panel.toggleAttribute("data-paused", paused);
   }
@@ -299,11 +345,8 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   function selectCard(id, card, opener, keyboard) {
     const previous = panel.querySelector(".duel-card[aria-pressed='true']");
     confirming = undefined;
-    if (previous === opener) {
-      selectedCard = undefined;
-      opener.setAttribute("aria-pressed", "false");
-      showPreview(card);
-      renderControls();
+    if (selectedCard?.id === id) {
+      clearSelection();
       return;
     }
     previous?.setAttribute("aria-pressed", "false");
@@ -315,11 +358,23 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     if (keyboard) controls.querySelector(".duel-selection button:not(:disabled)")?.focus({ preventScroll: true });
   }
 
-  controls.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !selectedCard) return;
-    const { opener } = selectedCard;
-    selectCard(selectedCard.id, selectedCard.card, opener, false);
-    opener.focus({ preventScroll: true });
+  function clearSelection() {
+    const { opener, id } = selectedCard;
+    opener.setAttribute("aria-pressed", "false");
+    selectedCard = undefined;
+    renderControls();
+    showPreview();
+    const target = opener.isConnected ? opener : controls.querySelector(`[data-object="${CSS.escape(id)}"]`);
+    (target ?? status).focus({ preventScroll: true });
+  }
+
+  panel.addEventListener("keydown", event => {
+    if (event.repeat && event.key === "Enter" && event.target.closest("button[data-action]")) {
+      event.preventDefault();
+      return;
+    }
+    if (event.key !== "Escape" || inspect.open || !selectedCard || paused || pending || submitted) return;
+    clearSelection();
   });
 
   function zone(key, expanded, fold = false) {
@@ -367,7 +422,10 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
           })
         : node("div");
       face.className = "duel-card";
-      if (selectable) face.setAttribute("aria-pressed", String(selectedCard?.id === id));
+      if (selectable) {
+        face.dataset.object = id;
+        face.setAttribute("aria-pressed", String(selectedCard?.id === id));
+      }
       const pitch = visible && cardInfo(card).pitch;
       const labels = cardStatus(item);
       if ([1, 2, 3].includes(pitch)) {
@@ -470,7 +528,9 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
         stat.append(node("span", label), node("strong", statText(value)));
         total.append(stat);
       }
-      header.append(total);
+      const margin = node("div", "", "duel-margin");
+      margin.append(node("span", "攻防差"), node("strong", combatDifference(board.combat)));
+      header.append(total, margin, node("p", "軽減などは未反映", "duel-estimate"));
     }
     const slots = node("div", "", "duel-arena-slots");
     slots.append(...["chain", "stack"].map((key) => zone(key, expanded)).filter(Boolean));
@@ -517,6 +577,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     if (!current) return;
     const board = current.board;
     let summary;
+    let decision;
     if (current.status === "final") summary = `${current.rounds}ラウンド完了 · 自分の最終順位 ${current.rank}位`;
     else if (standalone && board && Object.hasOwn(results, board.result)) summary = results[board.result];
     else if (paused) summary = standalone ? "一時停止中 · 相手の再接続を待っています。"
@@ -525,7 +586,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       const waiting = current.status === "review" ? "次のラウンドの開始を待っています。" : "ほかの卓の終了を待っています。";
       summary = `${results[board.result]} · ${waiting}`;
     }
-    else if (pending) summary = "ホストの確認を待っています…";
+    else if (pending) summary = "操作を確認しています…";
     else if (!board) {
       summary = current.selected ? `${cardInfo(current.selected).name}を選択済み · 相手の準備を待っています。`
         : `${current.rounds}ラウンドで使うヒーローを選んでください。`;
@@ -535,10 +596,14 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
         : `装備を選び、${minDeck}枚${exactDeck ? "" : "以上"}のデッキを確定してください。`;
     } else {
       const turn = board.active === "-" ? `ターン ${board.turn}` : `${person(board.active)}のターン ${board.turn}`;
-      const decision = board.acting === "-" ? "" : ` · ${person(board.acting)}が操作`;
-      summary = `${turn} · ${phases[board.phase] ?? "対戦中"}${decision}`;
+      summary = `${turn} · ${phases[board.phase] ?? "対戦中"}`;
+      const own = board.acting === side() && board.actions.length > 0;
+      decision = node("span", (own ? "自分 · " : "") + decisionPrompt(board, side()), "duel-priority");
+      decision.toggleAttribute("data-own", own);
     }
-    if (status.textContent !== summary) status.textContent = summary;
+    if (decision) {
+      if (status.textContent !== summary + " " + decision.textContent) status.replaceChildren(summary + " ", decision);
+    } else if (status.textContent !== summary) status.textContent = summary;
   }
 
   return {
@@ -555,6 +620,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
         selectedCard = undefined;
         notice.textContent = "";
       }
+      if (changed || (pending && !waiting) || stopped) submitted = false;
       current = data;
       paused = stopped;
       pending = waiting;
@@ -575,6 +641,10 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       draw();
       updateStatus();
     },
-    reject() { notice.textContent = "その操作は受け付けられませんでした。"; },
+    reject() {
+      submitted = false;
+      setDisabled();
+      notice.textContent = "その操作は受け付けられませんでした。";
+    },
   };
 }
