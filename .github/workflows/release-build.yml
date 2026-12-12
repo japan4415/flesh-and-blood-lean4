@@ -9,6 +9,7 @@ on:
       - 'web/wasm-bridge.c'
       - 'scripts/build-wasm.sh'
       - 'scripts/ci/*duel_parity.py'
+      - 'scripts/ci/*linux_release.py'
       - '.github/workflows/release-build.yml'
   release:
     types: [published]
@@ -51,12 +52,11 @@ jobs:
           auto-config: false
           use-github-cache: false
           use-mathlib-cache: false
-      - name: Package Linux executable
+      - name: Build Linux executables
         run: |
           test "$(uname -m)" = x86_64
-          lake build fab-wasm --wfail
-          install -Dm755 .lake/build/bin/fab-wasm "$RUNNER_TEMP/linux/fab"
-          tar -czf fab-linux-x86_64.tar.gz NOTICE -C "$RUNNER_TEMP/linux" fab
+          python3 -m unittest discover -s scripts/ci -p test_linux_release.py
+          lake build fab-wasm fab-env-server --wfail
       - name: Set up Emscripten
         uses: emscripten-core/setup-emsdk@v16
         with:
@@ -66,22 +66,27 @@ jobs:
       - name: Check WTR booster opening
         run: |
           indices=(0 1 2 3 0 1 2 3 4 5 6 0 1 0 0 1)
-          "$RUNNER_TEMP/linux/fab" "${indices[@]}" > "$RUNNER_TEMP/fab-native.txt"
+          .lake/build/bin/fab-wasm "${indices[@]}" > "$RUNNER_TEMP/fab-native.txt"
           node .lake/wasm/output/fab.js "${indices[@]}" > "$RUNNER_TEMP/fab-wasm.txt"
           test "$(wc -l < "$RUNNER_TEMP/fab-wasm.txt")" -eq 16
           diff -u "$RUNNER_TEMP/fab-native.txt" "$RUNNER_TEMP/fab-wasm.txt"
       - name: Compare both seats, legal actions, events and results
-        run: python3 scripts/ci/duel_parity.py "$RUNNER_TEMP/linux/fab" --wasm .lake/wasm/output/fab.js
-      - name: Inspect Linux and WebAssembly files before upload
-        run: python3 scripts/ci/check.py fab-linux-x86_64.tar.gz .lake/wasm/output/fab.js .lake/wasm/output/fab.wasm
+        run: python3 scripts/ci/duel_parity.py .lake/build/bin/fab-wasm --wasm .lake/wasm/output/fab.js
+      - name: Package and verify in a clean Linux environment
+        run: |
+          python3 scripts/ci/linux_release.py package "$RUNNER_TEMP/dist"
+          python3 scripts/ci/check.py "$RUNNER_TEMP/dist" "$RUNNER_TEMP/dist/fab-linux-x86_64.tar.gz"
+          docker run --rm --network none --read-only --tmpfs /tmp:exec,size=768m \
+            -v "$PWD/scripts/ci:/checks:ro" -v "$RUNNER_TEMP/dist:/release:ro" \
+            python:3.13-slim-bookworm python -B /checks/linux_release.py verify /release
       - name: Upload WebAssembly artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: fab-wasm
           path: |
-            .lake/wasm/output/fab.js
-            .lake/wasm/output/fab.wasm
+            ${{ runner.temp }}/dist/fab.js
+            ${{ runner.temp }}/dist/fab.wasm
           include-hidden-files: true
           if-no-files-found: error
       - name: Upload Linux artifact
@@ -89,7 +94,10 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: fab-linux-x86_64
-          path: fab-linux-x86_64.tar.gz
+          path: |
+            ${{ runner.temp }}/dist/fab-linux-x86_64.tar.gz
+            ${{ runner.temp }}/dist/version.json
+            ${{ runner.temp }}/dist/SHA256SUMS
           if-no-files-found: error
 
   release-linux:
@@ -102,11 +110,17 @@ jobs:
       - uses: actions/download-artifact@v5
         with:
           name: fab-linux-x86_64
-      - name: Attach Linux executable to GitHub Release
+      - uses: actions/download-artifact@v5
+        with:
+          name: fab-wasm
+      - name: Attach verified Linux and WebAssembly files to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$RELEASE_TAG" fab-linux-x86_64.tar.gz --repo "$GITHUB_REPOSITORY"
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release upload "$RELEASE_TAG" fab-linux-x86_64.tar.gz version.json SHA256SUMS \
+            fab.js fab.wasm --repo "$GITHUB_REPOSITORY"
 
   deploy-wasm:
     if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
