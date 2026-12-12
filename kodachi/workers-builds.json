@@ -1,0 +1,10 @@
+{
+  "root_directory": "/kodachi/cloudflare",
+  "path_includes": [
+    "kodachi/cloudflare/*",
+    "kodachi/web/*",
+    "data/normalized/wtr_cards.json",
+    "data/normalized/silver-age-cards.json",
+    "data/normalized/classic-constructed-cards.json"
+  ]
+}

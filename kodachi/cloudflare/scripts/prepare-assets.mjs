@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const cfRoot = path.resolve(scriptDir, "..");
-const repoRoot = path.resolve(cfRoot, "..");
+const kodachiRoot = path.resolve(cfRoot, "..");
+const repoRoot = path.resolve(kodachiRoot, "..");
 const publicDir = path.join(cfRoot, "public");
 
 const staticWebFiles = [
@@ -28,13 +29,13 @@ await mkdir(path.join(publicDir, "silver-age"), { recursive: true });
 await mkdir(path.join(publicDir, "classic-constructed"), { recursive: true });
 
 for (const file of staticWebFiles) {
-	await copyFile(path.join(repoRoot, "web", file), path.join(publicDir, file));
+	await copyFile(path.join(kodachiRoot, "web", file), path.join(publicDir, file));
 }
 
 // Generate /cards.json (same structure as scripts/serve-wasm.mjs)
 const [wtrSource, cardImages] = await Promise.all([
 	readFile(path.join(repoRoot, "data/normalized/wtr_cards.json"), "utf8").then(JSON.parse),
-	readFile(path.join(repoRoot, "web/card-images.json"), "utf8").then(JSON.parse),
+	readFile(path.join(kodachiRoot, "web/card-images.json"), "utf8").then(JSON.parse),
 ]);
 const cards = Object.fromEntries(
 	wtrSource.cards.map((card) => [
@@ -58,7 +59,7 @@ await copyFile(
 );
 
 // Render constructed pages with WebSocket signaling enabled
-const constructedTemplate = await readFile(path.join(repoRoot, "web/constructed.html"), "utf8");
+const constructedTemplate = await readFile(path.join(kodachiRoot, "web/constructed.html"), "utf8");
 const wsMetaTag = '    <meta name="fab-signaling" content="ws">\n';
 const renderConstructed = (formatTitle) =>
 	constructedTemplate

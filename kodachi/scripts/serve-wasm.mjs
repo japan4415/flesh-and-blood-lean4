@@ -18,10 +18,10 @@ const paths = new Map([
   ["/constructed.js", ["web/constructed.js", "text/javascript; charset=utf-8"]],
   ["/constructed.css", ["web/constructed.css", "text/css; charset=utf-8"]],
   ["/fabrary.mjs", ["web/fabrary.mjs", "text/javascript; charset=utf-8"]],
-  ["/silver-age/cards.json", ["data/normalized/silver-age-cards.json", "application/json"]],
-  ["/classic-constructed/cards.json", ["data/normalized/classic-constructed-cards.json", "application/json"]],
-  ["/wasm/fab.js", [".lake/wasm/output/fab.js", "text/javascript; charset=utf-8"]],
-  ["/wasm/fab.wasm", [".lake/wasm/output/fab.wasm", "application/wasm"]],
+  ["/silver-age/cards.json", ["../data/normalized/silver-age-cards.json", "application/json"]],
+  ["/classic-constructed/cards.json", ["../data/normalized/classic-constructed-cards.json", "application/json"]],
+  ["/wasm/fab.js", ["../.lake/wasm/output/fab.js", "text/javascript; charset=utf-8"]],
+  ["/wasm/fab.wasm", ["../.lake/wasm/output/fab.wasm", "application/wasm"]],
 ]);
 const constructedPages = new Map([
   ["/silver-age", "Silver Age"],
@@ -30,7 +30,7 @@ const constructedPages = new Map([
 const constructedPage = await readFile(new URL("web/constructed.html", root), "utf8");
 
 const [source, images] = await Promise.all(
-  ["data/normalized/wtr_cards.json", "web/card-images.json"].map(async (path) =>
+  ["../data/normalized/wtr_cards.json", "web/card-images.json"].map(async (path) =>
     JSON.parse(await readFile(new URL(path, root), "utf8"))),
 );
 const cards = JSON.stringify(Object.fromEntries(source.cards.map((card) => [

@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
+import test from "node:test";
+
+const worker = new URL("../cloudflare/.cloudflare/output/v1/workers/default/", import.meta.url);
+const asset = name => readFile(new URL("assets/" + name, worker), "utf8");
+const config = JSON.parse(await readFile(new URL("worker.config.json", worker)));
+
+test("Kodachi keeps its public routes, signaling room and WASM bucket", async () => {
+  assert.equal(config.name, "kodachi");
+  assert.deepEqual(config.domains, ["kodachi.discord.jp"]);
+  assert.equal(config.env.WASM_BUCKET.name, "kodachi-wasm");
+  assert.equal(config.env.SIGNALING_ROOM.exportName, "SignalingRoom");
+  assert.equal(config.env.SIGNALING_ROOM.worker, config.name);
+  for (const route of ["/draft", "/wasm/*", "/silver-age/ws", "/classic-constructed/ws"]) {
+    assert.ok(config.assets.runWorkerFirst.includes(route), route);
+  }
+  const files = await readdir(new URL("assets/", worker));
+  assert.ok(!files.includes("draft.html") && !files.includes("draft"));
+  const headers = await asset("_headers");
+  assert.match(headers, /Cross-Origin-Opener-Policy: same-origin/);
+  assert.match(headers, /Cross-Origin-Embedder-Policy: credentialless/);
+  assert.match(await asset("wasm.js"), /\/wasm\/fab\.js/);
+});
+
+test("both constructed pages use signaling and the shared card catalogs", async () => {
+  for (const format of ["silver-age", "classic-constructed"]) {
+    const page = await asset(format + ".html");
+    assert.match(page, /name="fab-signaling" content="ws"/);
+    assert.ok(!page.includes("{{format}}"));
+    assert.equal(await asset(format + "/cards.json"),
+      await readFile(new URL("../../data/normalized/" + format + "-cards.json", import.meta.url), "utf8"));
+  }
+  assert.ok(Object.keys(JSON.parse(await asset("cards.json"))).length > 0);
+});
+
+test("Workers Builds watches the Worker, browser and normalized inputs only", async () => {
+  const settings = JSON.parse(await readFile(new URL("../workers-builds.json", import.meta.url)));
+  assert.equal(settings.root_directory, "/kodachi/cloudflare");
+  assert.deepEqual(settings.path_includes.toSorted(), [
+    "kodachi/cloudflare/*", "kodachi/web/*", "data/normalized/wtr_cards.json",
+    "data/normalized/silver-age-cards.json", "data/normalized/classic-constructed-cards.json",
+  ].sort());
+});

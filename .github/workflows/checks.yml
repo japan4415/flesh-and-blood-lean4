@@ -68,14 +68,15 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - run: node scripts/test-fabrary.mjs
-      - working-directory: cloudflare
+      - run: node kodachi/scripts/test-fabrary.mjs
+      - working-directory: kodachi/cloudflare
         run: |
           npm ci
           npm run typecheck
           npm run build
+          node ../scripts/test-output.mjs
           npx cf deploy --prebuilt --dry-run
-          python3 ../scripts/ci/check.py .cloudflare/output
+          python3 ../../scripts/ci/check.py .cloudflare/output
 
   ai:
     needs: inspect

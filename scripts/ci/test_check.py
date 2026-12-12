@@ -38,10 +38,13 @@ class Checks(unittest.TestCase):
         ):
             self.assertEqual(check.targets([path]), {"ai"})
         self.assertEqual(
-            check.targets(["web/app.js", "cloudflare/package-lock.json"]), {"kodachi"}
+            check.targets(
+                ["kodachi/web/app.js", "kodachi/cloudflare/package-lock.json"]
+            ),
+            {"kodachi"},
         )
         self.assertEqual(
-            check.targets(["ai/tests/x.py", "web/app.js"]), {"ai", "kodachi"}
+            check.targets(["ai/tests/x.py", "kodachi/web/app.js"]), {"ai", "kodachi"}
         )
         self.assertEqual(check.targets(["FabWasm.lean"]), {"engine", "kodachi"})
         self.assertFalse(check.targets(["docs/design.md"]))

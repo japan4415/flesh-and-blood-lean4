@@ -62,16 +62,22 @@ node fab.js 0 1 2 3 0 1 2 3 4 5 6 0 1 0 0 1
 ローカルでは、`lean-toolchain` のLean、CMake、Emscripten 4.0.23をPATHに置いて
 `bash scripts/build-wasm.sh` を実行すると `.lake/wasm/output/` に生成されます。
 
+### Kodachi の開発
+
+プレイヤー向け画面と WASM 連携は `kodachi/web/`、Worker と配信用ファイル生成は
+`kodachi/cloudflare/`、ローカルサーバーは `kodachi/scripts/` にあります。
+[単独ビルド・配信と切り戻し](kodachi/README.md) を参照してください。
+
 ### ブラウザでパックを開封
 
-WASMをビルドしてから `node scripts/serve-wasm.mjs` を実行し、
+WASMをビルドしてから `node kodachi/scripts/serve-wasm.mjs` を実行し、
 [ローカルの開封画面](http://127.0.0.1:4173/) を開きます。
 開封に使う候補数とカードIDはWASMから取得し、ブラウザが各枠の候補を均等に抽選します。
 カード画像は [公式Card Vault](https://cardvault.fabtcg.com/) のWTR収録番号ごとの画像URLを参照します。
 
 ### ブラウザで8人ドラフト
 
-WASMをビルドしてから `node scripts/serve-wasm.mjs` を実行し、[ドラフト画面](http://127.0.0.1:4173/draft)を開きます。
+WASMをビルドしてから `node kodachi/scripts/serve-wasm.mjs` を実行し、[ドラフト画面](http://127.0.0.1:4173/draft)を開きます。
 ホストがルームを作成し、参加用リンクを7つのタブまたはブラウザに渡します。
 `7 / 7 接続` になったらホストが「ドラフトを開始」を押します。各席はカードを選んで「選んだカードをピック」を押し、全席が確定すると次のパックが回ります。
 1・2パック目を取り切ると自分の取得カードを確認できます。ホストが「次のパックを開く」を押すと再開し、3パック終了後は各席の取得カード45枚が表示されます。
@@ -85,7 +91,7 @@ WASMをビルドしてから `node scripts/serve-wasm.mjs` を実行し、[ド�
 ホストのLean/WASMがドラフトと対戦を進行し、各参加者には自席の表示情報と操作候補をWebRTC DataChannelで送ります。
 一人でも切断すると、ドラフト操作・デッキ準備・全卓の対戦が一時停止し、全員が元の席に戻ると再開します。自動で戻れない場合は「再接続」、参加者が画面を再読み込みした場合は「同じ席に再接続」を押します。
 状態を保持するホストのブラウザタブは開いたままにします。「通信テストを送信」でDataChannelの往復を確認できます。
-同じLANの端末で試す場合は `FAB_HOST=0.0.0.0 node scripts/serve-wasm.mjs` で起動し、ホストは `localhost` を使います。参加用リンクの `localhost` をホストのLAN側IPアドレスに置き換えて共有します。
+同じLANの端末で試す場合は `FAB_HOST=0.0.0.0 node kodachi/scripts/serve-wasm.mjs` で起動し、ホストは `localhost` を使います。参加用リンクの `localhost` をホストのLAN側IPアドレスに置き換えて共有します。
 
 ### ブラウザで構築フォーマットの1対1対戦
 
