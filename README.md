@@ -16,6 +16,21 @@ Flesh and Blood の公式ルール（Comprehensive Rules / Tournament Rules and 
 ./scripts/verify.sh
 ```
 
+## Linux 実行ファイル（x86-64）
+
+GitHub Releases から `fab-linux-x86_64.tar.gz` をダウンロードして展開すると、
+Lean や Node.js をインストールせずに WTR のパックを開封できます。
+引数は封入枠ごとの0始まりの候補番号16個で、出力は枠順の論理カードIDです。
+
+```bash
+tar -xzf fab-linux-x86_64.tar.gz
+./fab 0 1 2 3 0 1 2 3 4 5 6 0 1 0 0 1
+```
+
+`Release Build` を手動実行した場合も、Actions の `fab-linux-x86_64` アーティファクトから
+同じアーカイブを取得できます。ローカルでは `lake build fab-wasm` で
+`.lake/build/bin/fab-wasm` にネイティブ実行ファイルが生成されます。
+
 ## WebAssembly
 
 リリース公開時の `Release Build` に `fab-wasm` アーティファクトが生成されます。

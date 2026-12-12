@@ -27,6 +27,7 @@ jobs:
           use-mathlib-cache: false
 
   wasm:
+    name: Build WebAssembly and Linux x86-64
     runs-on: ubuntu-latest
     env:
       LEAN_NUM_THREADS: 4
@@ -41,6 +42,12 @@ jobs:
           auto-config: false
           use-github-cache: false
           use-mathlib-cache: false
+      - name: Package Linux executable
+        run: |
+          test "$(uname -m)" = x86_64
+          lake build fab-wasm --wfail
+          install -Dm755 .lake/build/bin/fab-wasm "$RUNNER_TEMP/linux/fab"
+          tar -czf fab-linux-x86_64.tar.gz NOTICE -C "$RUNNER_TEMP/linux" fab
       - name: Set up Emscripten
         uses: emscripten-core/setup-emsdk@v16
         with:
@@ -50,7 +57,7 @@ jobs:
       - name: Check WTR booster opening
         run: |
           indices=(0 1 2 3 0 1 2 3 4 5 6 0 1 0 0 1)
-          lake exe fab-wasm "${indices[@]}" > "$RUNNER_TEMP/fab-native.txt"
+          "$RUNNER_TEMP/linux/fab" "${indices[@]}" > "$RUNNER_TEMP/fab-native.txt"
           node .lake/wasm/output/fab.js "${indices[@]}" > "$RUNNER_TEMP/fab-wasm.txt"
           test "$(wc -l < "$RUNNER_TEMP/fab-wasm.txt")" -eq 16
           diff -u "$RUNNER_TEMP/fab-native.txt" "$RUNNER_TEMP/fab-wasm.txt"
@@ -63,6 +70,28 @@ jobs:
             .lake/wasm/output/fab.wasm
           include-hidden-files: true
           if-no-files-found: error
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: fab-linux-x86_64
+          path: fab-linux-x86_64.tar.gz
+          if-no-files-found: error
+
+  release-linux:
+    if: github.event_name == 'release'
+    needs: [build, wasm]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: fab-linux-x86_64
+      - name: Attach Linux executable to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$RELEASE_TAG" fab-linux-x86_64.tar.gz --repo "$GITHUB_REPOSITORY"
 
   deploy-wasm:
     needs: wasm
