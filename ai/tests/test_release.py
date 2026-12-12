@@ -164,3 +164,84 @@ def test_engine_revision_tracks_the_executable(tmp_path, monkeypatch):
     assert first == hashlib.sha256(b"first").hexdigest()[:40]
     binary.write_bytes(b"second")
     assert engine_revision() != first
+
+
+@pytest.fixture
+def revalidator(monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    import revalidate_release
+
+    return revalidate_release
+
+
+def test_compatibility_preserves_source_and_weights(artifact, revalidator, monkeypatch):
+    storage, source, client = artifact
+    raw = client.put_object.call_args.kwargs["Body"]
+    original = verified_checkpoint(raw, source.sha256)
+    client.reset_mock()
+    target = "a" * 40
+    monkeypatch.setattr(revalidator, "engine_revision", lambda: target)
+    result, data = revalidator.prepare(storage, source, "new", target)
+    client.put_object.assert_not_called()
+    assert result.engine == target and result.version == "new"
+    restored = verified_checkpoint(data, result.sha256)
+    assert restored["source_release"] == source.model_dump()
+    assert restored["model_config"] == original["model_config"]
+    assert "optimizer_state_dict" not in restored
+    for key, value in original["model_state_dict"].items():
+        assert torch.equal(value, restored["model_state_dict"][key])
+    with pytest.raises(ValueError, match="Incompatible engine"):
+        load_release(storage, result)
+
+
+def test_compatibility_rejects_untrusted_source(artifact, revalidator, monkeypatch):
+    storage, source, client = artifact
+    target = "b" * 40
+    monkeypatch.setattr(revalidator, "engine_revision", lambda: target)
+    for version, engine in [(source.version, target), ("new", source.engine), ("new", "0" * 40)]:
+        with pytest.raises(ValueError, match="new version"):
+            revalidator.prepare(storage, source, version, engine)
+    client.get_object.assert_not_called()
+    with pytest.raises(ValueError, match="manifest"):
+        revalidator.prepare(storage, source.model_copy(update={"version": "other"}), "new", target)
+    client.get_object.return_value = {"Body": io.BytesIO(b"tampered")}
+    monkeypatch.setattr(torch, "load", lambda *a, **kw: pytest.fail("unverified load"))
+    with pytest.raises(ValueError, match="digest"):
+        revalidator.prepare(storage, source, "new", target)
+
+
+def test_compatibility_publication_requires_reviewed_digest(
+    artifact, revalidator, monkeypatch, capsys
+):
+    storage, source, client = artifact
+    data = client.put_object.call_args.kwargs["Body"]
+    result = source.model_copy(update={"version": "new", "engine": "c" * 40})
+    client.reset_mock()
+    monkeypatch.setattr(revalidator, "prepare", lambda *args: (result, data))
+    monkeypatch.setenv("FAB_MODEL_READER", storage.model_dump_json())
+    monkeypatch.setenv("FAB_MODEL_RELEASE", source.model_dump_json())
+    monkeypatch.delenv("FAB_MODEL_WRITER", raising=False)
+    argv = ["script", "--version", "new", "--target-engine", result.engine]
+    monkeypatch.setattr("sys.argv", argv)
+    revalidator.main()
+    assert capsys.readouterr().out.strip() == result.sha256
+    readback = Mock()
+    monkeypatch.setattr(revalidator, "load_release", readback)
+    argv.extend(["--publish-sha256", "0" * 64])
+    with pytest.raises(ValueError, match="digest"):
+        revalidator.main()
+    argv[-1] = result.sha256
+    other = storage.model_copy(update={"bucket": "other"})
+    monkeypatch.setenv("FAB_MODEL_WRITER", other.model_dump_json())
+    with pytest.raises(ValueError, match="Destination"):
+        revalidator.main()
+    client.put_object.assert_not_called()
+    monkeypatch.setenv("FAB_MODEL_WRITER", storage.model_dump_json())
+    revalidator.main()
+    client.put_object.assert_called_once_with(
+        Bucket=storage.bucket, Key=result.key, Body=data, IfNoneMatch="*"
+    )
+    readback.assert_called_once_with(Storage.model_validate_json(storage.model_dump_json()), result)
+    assert Release.model_validate_json(capsys.readouterr().out) == result
