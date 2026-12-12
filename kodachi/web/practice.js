@@ -103,7 +103,14 @@ async function run(op, action) {
     }
   } catch (error) {
     const expired = error.message === "410" || error.message === "401";
-    if (expired) sessionStorage.removeItem(storageSlot);
+    if (expired) {
+      sessionStorage.removeItem(storageSlot);
+      game = undefined;
+      loaded = false;
+      view = undefined;
+      board.show(undefined, false, false);
+      start.textContent = "新しく対戦";
+    }
     status.textContent = expired ? "対戦の有効期限が切れました。新しく開始してください。" :
       error.message === "429" ? "利用上限に達しました。1分後にお試しください。" :
       "対戦状況を取得できませんでした。時間をおいてお試しください。";
