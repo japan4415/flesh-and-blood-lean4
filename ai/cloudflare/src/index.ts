@@ -1,3 +1,4 @@
+import { matchName } from "./match.ts";
 import { Container } from "@cloudflare/containers";
 
 const SESSION_COOKIE = "fab_ai_sid";
@@ -151,13 +152,34 @@ function summaryFromMetadata(meta: Record<string, string> | undefined): KifuSumm
 export class FabAiSession extends Container<Env> {
 	defaultPort = 8765;
 	sleepAfter = "10m";
-	enableInternet = true;
+	enableInternet = false;
+	// A Durable Object may be evicted while its container is still running.
+	private role = this.ctx.storage.kv.get<string>("kodachi-container-role");
 
-	envVars = {
-		FAB_MODEL_READER: this.env.FAB_MODEL_READER,
-		FAB_SERVING_DECK: this.env.FAB_SERVING_DECK,
-		FAB_MODEL_RELEASE: this.env.FAB_MODEL_RELEASE,
-	};
+	override async fetch(request: Request): Promise<Response> {
+		const isMatch = new URL(request.url).pathname === "/internal/match";
+		const role = isMatch ? "match" : "inference";
+		if (this.role && this.role !== role) return jsonResponse({ error: "invalid" }, 403);
+		if (isMatch) {
+			const game = request.headers.get("X-Match-Game");
+			if (!game || !this.ctx.id.equals(this.env.FAB_AI_SESSION.idFromName(matchName(game))))
+				return jsonResponse({ error: "invalid" }, 403);
+			this.entrypoint = ["python", "-m", "fab_ai.ui.match_server"];
+			this.envVars = {};
+		} else {
+			this.enableInternet = true;
+			this.envVars = {
+				FAB_MODEL_READER: this.env.FAB_MODEL_READER,
+				FAB_SERVING_DECK: this.env.FAB_SERVING_DECK,
+				FAB_MODEL_RELEASE: this.env.FAB_MODEL_RELEASE,
+			};
+		}
+		if (!this.role) {
+			this.ctx.storage.kv.put("kodachi-container-role", role);
+			this.role = role;
+		}
+		return super.fetch(request);
+	}
 }
 
 async function syncSavedKifuToR2(

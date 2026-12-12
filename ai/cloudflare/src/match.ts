@@ -17,6 +17,9 @@ async function token(game: string, sid: string) {
 	return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
 }
 
+// Use a fresh container namespace so no inference process is reused after rollout.
+export const matchName = (game: string) => "match/v2/" + game;
+
 export async function match(request: Request, env: Env): Promise<Response> {
 	try {
 		const sid = request.headers.get("X-Practice-Session");
@@ -52,9 +55,9 @@ export async function match(request: Request, env: Env): Promise<Response> {
 			!Number.isSafeInteger(action) || Number(action) < 0)) return fail(409);
 		if ((op === "join" && !position) || op === "move") {
 			const sessions = env.FAB_AI_SESSION;
-			const engine = sessions.get(sessions.idFromName("match/v1/" + game));
+			const engine = sessions.get(sessions.idFromName(matchName(game)));
 			const response = await engine.fetch(new Request("http://container/internal/match", {
-				method: "POST", headers: { "Content-Type": "application/json" },
+				method: "POST", headers: { "Content-Type": "application/json", "X-Match-Game": game },
 				body: JSON.stringify(position ? { game, record: position.record, seat, revision, action } : { game }),
 			}));
 			if (!response.ok) return fail(response.status === 409 ? 409 : 503);

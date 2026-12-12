@@ -48,3 +48,45 @@ def test_authoritative_match_restart_and_verification():
         final.replay.states[-1] = "0" * 64
         with pytest.raises(ValueError, match="state mismatch"):
             engine.verify(final)
+
+
+def test_http_without_model_and_child_recovery(monkeypatch):
+    from threading import Thread
+
+    import httpx
+
+    from fab_ai.ui.match_server import MatchServer
+
+    for name in ("FAB_MODEL_RELEASE", "FAB_MODEL_READER", "FAB_SERVING_DECK"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("FAB_SERVING", "1")
+    game = str(uuid.uuid4())
+    with MatchServer(("127.0.0.1", 0)) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with httpx.Client(
+                base_url=f"http://127.0.0.1:{server.server_port}",
+                headers={"X-Match-Game": game},
+                timeout=30,
+            ) as client:
+                path = "/internal/match"
+                assert client.post("/internal/practice", json={}).status_code == 404
+                assert client.post("/api/kifu/import", json={}).status_code == 404
+                assert client.post(path, json={"game": "other"}).status_code == 409
+                state = client.post(path, json={"game": game}).raise_for_status().json()
+                move = {
+                    "game": game,
+                    "seat": state["actor"],
+                    "record": state["record"],
+                    "revision": 0,
+                    "action": 0,
+                }
+                server.engine.backend.close()
+                failure = client.post(path, json=move)
+                assert failure.status_code == 503 and failure.json() == {"error": "unavailable"}
+                restored = client.post(path, json=move).raise_for_status().json()
+                assert restored["revision"] == 1
+        finally:
+            server.shutdown()
+            thread.join()
