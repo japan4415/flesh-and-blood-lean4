@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cardStatus, combatDifference, decisionPrompt, decodeDuel, statText } from "../web/duel.js";
+import { automaticPass, cardStatus, combatDifference, decisionPrompt, decodeDuel, statText } from "../web/duel.js";
 import { playerBoard } from "../web/actor.js";
 
 test("practice numbers and WASM text preserve zero, including combat and hand", () => {
@@ -54,4 +54,44 @@ test("priority follows the acting player, independently of the active turn", () 
     assert.equal(prompt("select", "confirm"), "カードを選択・確定");
     assert.equal(decisionPrompt({ active: side, acting: other, actions: [] }, side), "相手が操作中");
   }
+});
+
+const pass = { action: "pass", index: 0, object: "-" };
+const priority = {
+  phase: "actionPhase", acting: "0", active: "1", result: "ongoing",
+  zones: { chain: { count: 0 }, stack: { count: 0 } },
+  actions: [pass, { action: "concede", index: 1 }, { action: "offerDraw", index: 2 }],
+};
+
+test("auto-pass preserves index zero and never skips another decision", () => {
+  assert.equal(automaticPass(priority, "0", true), 0);
+  assert.equal(automaticPass({ ...priority, acting: "1" }, "1", true), 0);
+  assert.equal(automaticPass(priority, "1", false), undefined);
+  for (const action of ["pitch", "cancel", "defend", "defendDone", "acceptDraw", "declineDraw",
+    "confirm", "heroTarget", "pass", "instant", "ability", "unknown"]) {
+    const board = { ...priority, actions: [pass, { action, index: 1 }] };
+    assert.equal(automaticPass(board, "0", false), undefined, action);
+  }
+  for (const change of [{ phase: "setup" }, { result: "draw" }, { actions: [] },
+    { zones: { inspection: {} } }, { dice: {} }, { actions: [{ ...pass, index: -1 }] }]) {
+    assert.equal(automaticPass({ ...priority, ...change }, "0", false), undefined);
+  }
+});
+
+test("reaction hold also stops before a combat total is available", () => {
+  for (const change of [{ combat: { attack: 0 } }, { zones: {} },
+    { zones: { ...priority.zones, stack: { count: 1 } } },
+    { zones: { ...priority.zones, chain: { count: 1 } } }]) {
+    const board = { ...priority, ...change };
+    assert.equal(automaticPass(board, "0", true), undefined);
+    assert.equal(automaticPass(board, "0", false), 0);
+  }
+});
+
+test("WASM frames with an unknown or malformed choice remain manual", () => {
+  const decode = extra => decodeDuel({ seat: 1, heroes: [], revision: 4,
+    board: "v\tactionPhase\t1\t0\t1\t20\t20\t0\t1\t0\t-\na\t3\tpass\t-\t-\t" + extra }).board;
+  assert.equal(automaticPass(decode(""), "1", false), 3);
+  assert.equal(automaticPass(decode("\na\t4\tfutureAction\t-\t-"), "1", false), undefined);
+  assert.equal(automaticPass(decode("\na\t\tplay\t3\tA"), "1", false), undefined);
 });

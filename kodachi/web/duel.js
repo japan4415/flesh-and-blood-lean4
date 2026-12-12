@@ -68,8 +68,12 @@ export function decodeDuel(data) {
       }
     } else if (type === "a") {
       const [index, action, object, card, detail = ""] = fields;
-      if (Object.hasOwn(actionLabels, action) && Number.isSafeInteger(Number(index))) {
+      if (Object.hasOwn(actionLabels, action) && object && card &&
+          /^\d+$/.test(index) && Number.isSafeInteger(Number(index))) {
         board.actions.push({ index: Number(index), action, object, card, detail });
+      } else {
+        // An older client may not understand every choice in a newer WASM frame.
+        board.incompleteActions = true;
       }
     }
   }
@@ -90,6 +94,20 @@ export function combatDifference({ attack, defense }) {
   }
   const difference = Number(attack) - Number(defense);
   return difference > 0 ? "+" + difference : String(difference);
+}
+
+const autoPassDelay = 1800;
+const isMatchOption = move => move.action === "concede" || move.action === "offerDraw";
+
+export function automaticPass(board, side, holdReactions) {
+  if (!board || board.acting !== side || !["0", "1"].includes(side) ||
+      !Object.hasOwn(phases, board.phase) || !["-", "ongoing"].includes(board.result) ||
+      board.incompleteActions || board.zones.inspection || board.dice) return;
+  if (holdReactions && (board.combat || board.zones.chain?.count !== 0 || board.zones.stack?.count !== 0)) return;
+  const moves = board.actions.filter(move => !isMatchOption(move));
+  const [pass] = moves;
+  if (moves.length === 1 && pass.action === "pass" && pass.object === "-" &&
+      Number.isSafeInteger(pass.index) && pass.index >= 0) return pass.index;
 }
 
 // Only name a decision when the legal actions identify it.
@@ -154,6 +172,59 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   let confirming;
   let selectedCard;
   let previewedId;
+  let passTimer;
+
+  const preferences = node("div", "", "duel-pass-settings");
+  preferences.style.setProperty("--pass-delay", autoPassDelay + "ms");
+  function preference(text, checked) {
+    const label = node("label");
+    const input = node("input");
+    input.type = "checkbox";
+    input.checked = checked;
+    input.addEventListener("change", schedulePass);
+    label.append(input, node("span", text));
+    preferences.append(label);
+    return input;
+  }
+  const auto = preference("自動パス", false);
+  const hold = preference("戦闘・解決待ちで停止", true);
+  const autoLabel = auto.nextElementSibling;
+  autoLabel.setAttribute("role", "status");
+
+  function cancelPass() {
+    if (passTimer === undefined) return;
+    clearTimeout(passTimer);
+    passTimer = undefined;
+    autoLabel.textContent = "自動パス";
+    preferences.removeAttribute("data-scheduled");
+  }
+
+  function passCandidate() {
+    if (!current || !auto.checked || !preferences.isConnected || document.hidden ||
+        paused || pending || submitted || selectedCard || confirming !== undefined ||
+        inspect.open || panel.querySelector("details[open]")) return;
+    return automaticPass(current.board, side(), hold.checked);
+  }
+
+  function schedulePass() {
+    cancelPass();
+    const index = passCandidate();
+    if (index === undefined) return;
+    const revision = current.revision;
+    autoLabel.textContent = "自動パス予定";
+    preferences.toggleAttribute("data-scheduled", true);
+    passTimer = setTimeout(() => {
+      cancelPass();
+      if (current?.revision === revision && passCandidate() === index) send({ index });
+    }, autoPassDelay);
+  }
+
+  // Opening a card, pile or match menu defers this decision to the player.
+  preferences.addEventListener("pointerdown", cancelPass);
+  panel.addEventListener("click", event => {
+    if (event.target.closest("summary, [data-action=inspect]")) cancelPass();
+  }, true);
+  document.addEventListener("visibilitychange", cancelPass);
 
   function cardInfo(id) {
     return Object.hasOwn(catalog, id) ? catalog[id] : { name: id, number: id };
@@ -174,6 +245,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
 
   function send(choice) {
     if (paused || pending || submitted) return;
+    cancelPass();
     submitted = true;
     notice.textContent = "";
     submit(choice);
@@ -311,7 +383,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
         groups.push(node("p", "金枠のカードを選択してください。", "duel-action-hint"));
       }
       if (!selectedCard && names.length) groups.push(cardNameChoices(names));
-      const isMatchOption = (move) => move.action === "concede" || move.action === "offerDraw";
+
       if (general.length && !selectedCard) {
         const actions = node("div", "", "duel-action-row duel-general");
         for (const move of general.filter((move) => !isMatchOption(move))) {
@@ -330,6 +402,8 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
         }
         groups.push(actions);
       }
+      if (!selectedCard && board.phase !== "setup" && ["-", "ongoing"].includes(board.result) &&
+          (board.actions.length || board.acting !== side())) groups.push(preferences);
       controls.replaceChildren(...groups);
     }
     setDisabled();
@@ -339,6 +413,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     for (const item of panel.querySelectorAll("button[data-action]:not([data-action='inspect'])")) {
       item.disabled = paused || pending || submitted;
     }
+    auto.disabled = hold.disabled = paused || pending || submitted;
     panel.toggleAttribute("data-paused", paused);
   }
 
@@ -607,7 +682,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   }
 
   return {
-    show(data, stopped, waiting) {
+    show(data, stopped, waiting, { betweenTurns = false } = {}) {
       const opened = Boolean(data && !current);
       const changed = data?.seat !== current?.seat || data?.revision !== current?.revision ||
         data?.selected !== current?.selected || data?.round !== current?.round;
@@ -615,6 +690,13 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
         [grid, hand, controls].some((region) => region.contains(document.activeElement));
       const privateViewEnded = current?.board?.zones?.inspection &&
         (current.seat !== data?.seat || !data?.board?.zones?.inspection);
+      if (changed || stopped || waiting) cancelPass();
+      // Server matches hide the board while the other seat acts.
+      if ((!data && !betweenTurns) || stopped || current?.round !== data?.round ||
+          (current && data && current.seat !== data.seat) || Object.hasOwn(results, data?.board?.result)) {
+        auto.checked = false;
+        hold.checked = true;
+      }
       if (changed) {
         confirming = undefined;
         selectedCard = undefined;
@@ -630,6 +712,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       if (changed && data) draw();
       setDisabled();
       updateStatus();
+      if (changed && data) schedulePass();
       if (opened) status.focus();
       else if (advanceFocus && data) {
         (controls.querySelector(".duel-name-search") ?? status).focus({ preventScroll: true });
@@ -642,6 +725,8 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       updateStatus();
     },
     reject() {
+      cancelPass();
+      auto.checked = false;
       submitted = false;
       setDisabled();
       notice.textContent = "その操作は受け付けられませんでした。";

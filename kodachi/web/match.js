@@ -66,7 +66,7 @@ async function run(op, action) {
         state.result === "truncated" ? "対戦上限に達しました。" : "引き分け";
       start.hidden = false;
     }
-    board.show(current, false, false);
+    board.show(current, false, false, { betweenTurns: state.result === "ongoing" });
   } catch (error) {
     current = undefined;
     board.show(undefined, false, false);

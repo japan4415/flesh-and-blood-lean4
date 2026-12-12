@@ -671,7 +671,7 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
   #duel[data-stage="play"] .duel-piles .duel-cards { flex-wrap: wrap; }
 }
 @media (max-width: 40rem) {
-  #duel[data-stage="play"] { --duel-face: 3.32rem; }
+  #duel[data-stage="play"] { --duel-face: 3.32rem; --duel-gap: .25rem; }
   #duel[data-stage="play"] .duel-side { padding: .15rem .25rem; }
   #duel[data-stage="play"] .duel-player-field { gap: .2rem .25rem; grid-template-columns: minmax(0, 44fr) minmax(0, 56fr); }
   #duel[data-stage="play"] :is(.duel-gear, .duel-battlefield) { gap: .14rem; }
@@ -691,7 +691,8 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
   #duel-title { font-size: .85rem; }
   .duel-zone-label { column-gap: .1rem; }
   .duel-backs { display: none; }
-  #duel[data-stage="play"] .duel-dock { padding: .2rem; }
+  #duel[data-stage="play"] .duel-dock { padding: 0 .2rem; }
+  #duel[data-stage="play"] #duel-hand { padding-block: .1rem; }
 }
 
 #duel-status:has(.duel-priority) {
@@ -735,4 +736,37 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
   #duel[data-standalone] #duel-title::before { display: none; }
   #duel[data-standalone] #duel-status:has(.duel-priority) { flex: 1; width: auto; margin-left: .3rem; }
   .duel-priority { padding-inline: .35rem; }
+}
+
+.duel-pass-settings {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 .45rem;
+  color: var(--duel-muted);
+  font-size: .76rem;
+}
+.duel-pass-settings label {
+  display: flex;
+  align-items: center;
+  gap: .32rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+.duel-pass-settings input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--duel-blue); }
+.duel-pass-settings input:checked + span { color: var(--duel-blue); }
+.duel-pass-settings[data-scheduled] label:first-child span { color: var(--duel-gold); font-weight: 700; }
+.duel-pass-settings label:first-child { min-width: 8em; position: relative; }
+.duel-pass-settings[data-scheduled] label:first-child::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 .2rem;
+  height: 2px;
+  background: var(--duel-gold);
+  transform-origin: left;
+  animation: duel-pass-countdown var(--pass-delay) linear forwards;
+}
+@keyframes duel-pass-countdown { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .duel-pass-settings[data-scheduled] label:first-child::after { animation: none; }
 }
