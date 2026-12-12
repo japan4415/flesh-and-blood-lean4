@@ -11,9 +11,13 @@ const root = fileURLToPath(new URL("../../../", import.meta.url));
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 const digest = /^[a-f0-9]{64}$/;
 
+const libraries = ["Fab", "FabCards", "FabDriver", "FabBridge"];
+const config = ["lean-toolchain", "lake-manifest.json", "lakefile.toml"];
+export const sourcePaths = [...config, ...libraries.flatMap(lib => [lib, lib + ".lean"])];
+
 export async function sourceDigest(dir = root) {
-	const files = ["lean-toolchain", "lake-manifest.json", "lakefile.toml"];
-	for (const lib of ["Fab", "FabCards", "FabDriver", "FabBridge"]) {
+	const files = [...config];
+	for (const lib of libraries) {
 		files.push(lib + ".lean");
 		for (const path of await readdir(join(dir, lib), { recursive: true })) {
 			if (path.endsWith(".lean")) files.push(join(lib, path));

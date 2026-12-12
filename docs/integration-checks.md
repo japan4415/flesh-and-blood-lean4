@@ -43,18 +43,26 @@
 | `FAB_BRIDGE_PIN` | 承認済みの Lean 入力の `source` と展開後の実行ファイルの `sha256` を指定する JSON |
 | `FAB_BRIDGE_READER` | バイナリ専用 R2 の読み取りに限定したシークレット。JSON のキーは `account`、`bucket`、`access_key`、`secret_key`、必要なら `session_token` |
 
-1. 信頼できる Linux x86-64 環境のクリーンなチェックアウトで `./ai/scripts/build_bridge.sh` を実行します。モデル互換性の確認後、次のコマンドで両方のハッシュを記録します。Lean の入力ディレクトリや外部データを追加した場合は `sourceDigest` の対象も見直します。
+1. 配信用には、承認した Release Build の `fab-linux-x86_64.tar.gz` を使います。信頼できる Linux x86-64 環境で、対象コミットが取得済みのクリーンな配信元チェックアウトを使います。`ARCHIVE` は絶対パス、`APPROVED_SHA256` は承認時に別途記録したアーカイブ全体の SHA-256、`RELEASE_COMMIT` はそのビルドのコミット全40桁です。未検証のダウンロードから承認値を作らないでください。
 
    ```sh
-   sha256sum .lake/build/bin/fab-env-server
    cd ai/cloudflare
    npm ci
-   node --input-type=module -e 'import {sourceDigest} from "./scripts/build-ci.mjs"; console.log(await sourceDigest())'
+   out=$(mktemp -d)
+   node scripts/import-release.mjs "$ARCHIVE" "$APPROVED_SHA256" "$RELEASE_COMMIT" "$out"
    ```
 
-2. バイナリを gzip 圧縮し、専用 R2 の `linux-amd64/<sha256>.gz` に上書き禁止で登録します。書き込み資格情報はビルド環境に渡しません。モデル用のシークレットも Worker の実行時に限定します。
+   アーカイブ検証後にコミット、プラットフォーム、実行ファイルのハッシュと ELF 形式、リリース時と現在の Lean 入力の一致を確認します。成功すると `$out/<sha256>.gz` と、標準出力に `FAB_BRIDGE_PIN` 用 JSON が生成されます。Lean のインストールも再コンパイルも不要です。入力を追加するときは `sourcePaths` と `sourceDigest` も確認してください。
+
+2. モデルとの互換性を確認後、生成した gzip をバイナリ専用 R2 の `linux-amd64/<sha256>.gz` に上書き禁止で登録します。書き込み資格情報はビルド環境に渡しません。保護されたビルド設定に新しい `FAB_BRIDGE_PIN` を設定します。取得失敗、ハッシュや入力の不一致時は停止し、ローカルビルドには切り替えません。Docker ビルド中に AI アダプター経由で対戦開始と一手を実行し、API 非互換やタイムアウトも配信前に検出します。
 3. `npm run build:ci` が成功した場合だけ、同じジョブで `npx cf deploy --prebuilt --dry-run` を実行し、既存のリソースと照合します。`FAB_VERIFIED_TARGET` は子プロセス用の内部変数なので環境に設定しません。入力の変更や照合失敗時は古いビルド結果を配信せず、再検証します。
 4. このビルドは公開用の練習デッキを使います。本番デッキ、モデル、棋譜の互換性を確認し、上記の切り替え手順に従ってから配信します。
+
+### エンジンとモデルの切り戻し
+
+- エンジンを戻す場合は、旧版の Lean 入力を含む配信元、保存した `FAB_BRIDGE_PIN`、互換性のあるモデル設定を組にして復元し、同じ手順で再配信します。旧版の gzip は保持してください。
+- モデルはイメージに入れません。Worker の実行時シークレット `FAB_MODEL_READER` はモデル専用の非公開 R2 の読み取り専用とし、`FAB_MODEL_RELEASE` で版、SHA-256、互換エンジンを指定します。起動時にエンジンの SHA-256 の先頭40桁、重みのハッシュ、内部の版とエンジンを照合します。
+- 同じエンジンでモデルだけ戻す場合は `FAB_MODEL_RELEASE` を保管済みの旧マニフェストに戻して Worker に反映し、新規セッションで推論と一手を確認します。イメージの再ビルドは不要です。CI は同一の完成イメージ上で、読み取り専用の模擬ストレージと合成モデルを使い、旧版→新版→旧版の起動と推論を検証します。
 
 ### AI の実行時デッキと既存棋譜
 
