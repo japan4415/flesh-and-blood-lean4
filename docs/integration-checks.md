@@ -6,7 +6,7 @@
 |---|---|
 | ルール、カード、データ、ルートの Lake 設定、共通スクリプト、CI、未分類のパス | Engine、Kodachi、AI |
 | `FabWasm.lean` | Engine、Kodachi |
-| `web/`、`cloudflare/` | Kodachi |
+| `kodachi/` | Kodachi |
 | `FabBridge.lean`、`FabBridge/`、`ai/` | AI |
 | `docs/`、ルートの README、NOTICE、LICENSE | 混入検査のみ |
 
@@ -14,7 +14,7 @@
 
 ## 検証環境
 
-- Kodachi は `cloudflare/` からビルドします。Web 資材と正規化したカードデータを参照します。対戦エンジンの更新時には Release Build とカード一覧の配信時期を合わせます。
+- Kodachi は `kodachi/cloudflare/` からビルドします。Web 資材と正規化したカードデータを参照します。対戦エンジンの更新時には Release Build とカード一覧の配信時期を合わせます。
 - AI は Linux x86-64 上でルートから `./ai/scripts/build_bridge.sh` を実行します。CI が `.lake/build/bin/fab-env-server` を `ai/cloudflare/.bridge/` に配置し、`ai/cloudflare/` をビルドします。Docker のコンテキストは `ai/` で、送信対象を `ai/.dockerignore` で限定します。Cloudflare 上では Lean をコンパイルしません。
 - 各ディレクトリで `npm ci`、`npm run typecheck`、`npm run build`、`npx cf deploy --prebuilt --dry-run` を実行します。AI のプレビュー設定には本番ドメインを設定していません。Worker のルーティングはモック、コンテナの対戦は外部通信なしで確認します。
 

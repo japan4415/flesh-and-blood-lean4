@@ -6,7 +6,7 @@ on:
       - 'FabWasm.lean'
       - 'FabDriver/Browser*.lean'
       - 'FabDriver/Constructed.lean'
-      - 'web/wasm-bridge.c'
+      - 'kodachi/web/wasm-bridge.c'
       - 'scripts/build-wasm.sh'
       - 'scripts/ci/*duel_parity.py'
       - 'scripts/ci/*linux_release.py'

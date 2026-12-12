@@ -203,7 +203,7 @@ def targets(paths):
             jobs.add("ai")
         elif path == "FabWasm.lean":
             jobs.update(("engine", "kodachi"))
-        elif path.startswith(("cloudflare/", "web/")):
+        elif path.startswith("kodachi/"):
             jobs.add("kodachi")
         elif not (
             path.startswith("docs/") or path in {"README.md", "NOTICE", "LICENSE"}
