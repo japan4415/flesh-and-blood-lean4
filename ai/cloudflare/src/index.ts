@@ -53,7 +53,7 @@ function getOrCreateSessionId(request: Request): { sid: string; isNew: boolean }
 
 // A running container retains the model loaded at startup. Keep saved games
 // keyed by the cookie, but never reuse a live game across model releases.
-async function inferenceSessionName(sid: string, manifest: string): Promise<string | null> {
+async function inferenceSessionName(sid: string, manifest: string, deck: string): Promise<string | null> {
 	try {
 		const release = JSON.parse(manifest);
 		const { schema_version, version, engine, sha256 } = release;
@@ -64,7 +64,7 @@ async function inferenceSessionName(sid: string, manifest: string): Promise<stri
 			typeof sha256 !== "string" || !/^[a-f0-9]{64}$/.test(sha256)
 		) return null;
 		// Keep both the session cookie and release details out of object names.
-		const input = new TextEncoder().encode(JSON.stringify([schema_version, version, engine, sha256, sid]));
+		const input = new TextEncoder().encode(JSON.stringify([schema_version, version, engine, sha256, sid, deck]));
 		const digest = await crypto.subtle.digest("SHA-256", input);
 		return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 	} catch {
@@ -155,6 +155,7 @@ export class FabAiSession extends Container<Env> {
 
 	envVars = {
 		FAB_MODEL_READER: this.env.FAB_MODEL_READER,
+		FAB_SERVING_DECK: this.env.FAB_SERVING_DECK,
 		FAB_MODEL_RELEASE: this.env.FAB_MODEL_RELEASE,
 	};
 }
@@ -272,7 +273,8 @@ export default {
 			return attachSessionCookie(res, sid, isNew);
 		}
 
-		const name = await inferenceSessionName(sid, env.FAB_MODEL_RELEASE);
+		if (!env.FAB_SERVING_DECK) return jsonResponse({ error: "Deck unavailable" }, 503);
+		const name = await inferenceSessionName(sid, env.FAB_MODEL_RELEASE, env.FAB_SERVING_DECK);
 		if (!name) return jsonResponse({ error: "Model unavailable" }, 503);
 		const sessionStub = env.FAB_AI_SESSION.get(env.FAB_AI_SESSION.idFromName(name));
 		// Only forward the canonical route, frame selector and JSON body.

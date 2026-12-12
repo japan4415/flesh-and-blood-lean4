@@ -6,6 +6,7 @@ import argparse
 import json
 import mimetypes
 import os
+import re
 import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -13,6 +14,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from fab_ai.decks.fabrary import DeckDefinition
 from fab_ai.model.release import Release, Storage, load_release
 from fab_ai.train.kifu import KifuRecord, load_kifu, save_kifu
 from fab_ai.ui.inspector import GameInspectorSession
@@ -246,9 +248,13 @@ def create_server(
         try:
             storage = Storage.model_validate_json(os.environ.pop("FAB_MODEL_READER"))
             release = Release.model_validate_json(os.environ.pop("FAB_MODEL_RELEASE"))
+            deck = DeckDefinition.model_validate_json(os.environ.pop("FAB_SERVING_DECK"))
+            if deck.format != "silver_age" or not re.fullmatch(r"[a-zA-Z0-9_-]{1,120}", deck.deck_id):
+                raise ValueError("Invalid deck")
+            kwargs["serving_deck"] = deck
             kwargs["release"] = load_release(storage, release)
         except Exception:  # noqa: BLE001 -- never log credentials or storage details
-            raise RuntimeError("Failed to load approved model") from None
+            raise RuntimeError("Failed to load approved model or deck") from None
     session = GameInspectorSession(**kwargs)
     return InspectorHTTPServer((host, port), session)
 

@@ -38,6 +38,7 @@ const worker = defineWorker({
 	},
 	env: {
 		FAB_MODEL_READER: bindings.secret(),
+		FAB_SERVING_DECK: bindings.secret(),
 		FAB_MODEL_RELEASE: bindings.secret(),
 		ASSETS: bindings.assets(),
 		STORAGE_BUCKET: bindings.r2({ name: target.bucket }),
