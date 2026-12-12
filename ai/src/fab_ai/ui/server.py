@@ -19,6 +19,7 @@ from fab_ai.model.release import Release, Storage, load_release
 from fab_ai.train.kifu import KifuRecord, load_kifu, save_kifu
 from fab_ai.ui.inspector import GameInspectorSession
 from fab_ai.ui.kodachi import PracticeGame
+from fab_ai.ui.match import MatchEngine
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -30,6 +31,7 @@ class InspectorHTTPServer(ThreadingHTTPServer):
 
     def __init__(self, server_address: tuple[str, int], session: GameInspectorSession) -> None:
         self.session = session
+        self.matches = MatchEngine(session._backend, session.binary)
         self.practice: PracticeGame | None = None
         super().__init__(server_address, InspectorRequestHandler)
 
@@ -141,6 +143,16 @@ class InspectorRequestHandler(BaseHTTPRequestHandler):
                 self.send_error(HTTPStatus.NOT_FOUND)
                 return
             body = self._read_json_body()
+            if path == "/internal/match" and sess.serving:
+                try:
+                    with sess._lock:
+                        reply = self.server.matches.apply(**body)
+                    self._send_json(reply)
+                except (TypeError, ValueError):
+                    self._send_json({"error": "invalid_move"}, 409)
+                except Exception:  # noqa: BLE001 -- keep private state inside the service
+                    self._send_json({"error": "unavailable"}, 503)
+                return
             if path == "/internal/practice":
                 try:
                     game = body.get("game")

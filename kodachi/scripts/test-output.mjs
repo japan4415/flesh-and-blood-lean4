@@ -57,3 +57,11 @@ test("AI practice requires an explicit Worker binding and leaves human play avai
   assert.match(await asset("constructed-entry.js"), /import\("\.\/draft\.js"\)/);
   assert.match(await asset("practice.js"), /createDuelBoard/);
 });
+
+test("server match route and lobby follow the opt-in together", async () => {
+  const enabled = Boolean(process.env.KODACHI_AI_WORKER) && process.env.KODACHI_MATCHES === "1";
+  assert.equal(Boolean(config.env.MATCH_LIMIT), enabled);
+  assert.equal((await asset("silver-age.html")).includes('name="fab-matches"'), enabled);
+  assert.match(await asset("match.js"), /createDuelBoard/);
+  assert.match(await asset("actor.js"), /playerBoard/);
+});

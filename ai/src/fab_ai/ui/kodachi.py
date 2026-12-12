@@ -8,7 +8,7 @@ from typing import Any
 from fab_ai.agents.neural import NeuralAgent
 from fab_ai.decks.fabrary import load_deck_file
 from fab_ai.encoding.state import StateEncoder
-from fab_ai.env.backend import SessionConfig
+from fab_ai.env.backend import SessionConfig, StepResult
 from fab_ai.env.replay import ReplayTrace, identity, state_key
 from fab_ai.train.kifu import KifuRecord
 from fab_ai.ui.inspector import DEFAULT_DECK_PATH, GameInspectorSession
@@ -119,31 +119,39 @@ class PracticeGame:
         view = state.view
         if not view or state.active_actor not in (None, 0):
             raise RuntimeError("Missing human view")
-        zones = {}
-        for name, zone in view["zones"].items():
-            hidden = name in {"opp_hand", "opp_arsenal", "opp_deck", "self_deck"}
-            zones[name] = {
-                "count": zone["count"],
-                "cards": [
-                    {
-                        "id": str(item["oid"]),
-                        "card": item.get("card_id") if not item["face_down"] else None,
-                    }
-                    for item in ([] if hidden else zone.get("items", []))
-                ],
-            }
-        return {
-            "turn": state.turn,
-            "phase": state.phase,
-            "active": state.active_player,
-            "life": view["self_life"],
-            "opponentLife": view["opp_life"],
-            "resources": view["self_res"],
-            "points": view["self_ap"],
-            "chi": str(view["self_chi"]),
-            "zones": zones,
-            "combat": view["combat"],
-            "actions": [] if state.done else state.legal_actions,
-            "result": state.result,
-            "winner": state.winner,
+        return actor_board(state)
+
+
+def actor_board(state: StepResult) -> dict[str, Any]:
+    """Only for the active seat. Terminal practice views default to seat zero."""
+    view = state.view
+    if not view:
+        raise ValueError("Missing observation")
+    zones = {}
+    for name, zone in view["zones"].items():
+        hidden = name in {"opp_hand", "opp_arsenal", "opp_deck", "self_deck"}
+        zones[name] = {
+            "count": zone["count"],
+            "cards": [
+                {
+                    "id": str(item["oid"]),
+                    "card": item.get("card_id") if not item["face_down"] else None,
+                }
+                for item in ([] if hidden else zone.get("items", []))
+            ],
         }
+    return {
+        "turn": state.turn,
+        "phase": state.phase,
+        "active": state.active_player,
+        "life": view["self_life"],
+        "opponentLife": view["opp_life"],
+        "resources": view["self_res"],
+        "points": view["self_ap"],
+        "chi": str(view["self_chi"]),
+        "zones": zones,
+        "combat": view["combat"],
+        "actions": [] if state.done else state.legal_actions,
+        "result": state.result,
+        "winner": state.winner,
+    }
