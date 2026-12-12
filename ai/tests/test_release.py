@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import json
 import threading
 from unittest.mock import Mock
 
@@ -19,7 +20,7 @@ from fab_ai.model.release import (
     publish,
     verified_checkpoint,
 )
-from fab_ai.ui.inspector import DEFAULT_CATALOG_PATH, ensure_catalog
+from fab_ai.ui.inspector import DEFAULT_CATALOG_PATH, DEFAULT_DECK_PATH, ensure_catalog
 from fab_ai.ui.server import create_server
 
 
@@ -48,6 +49,9 @@ def test_serving(artifact, monkeypatch, tmp_path):
     monkeypatch.setenv("FAB_SERVING", "1")
     monkeypatch.setenv("FAB_MODEL_READER", storage.model_dump_json())
     monkeypatch.setenv("FAB_MODEL_RELEASE", release.model_dump_json())
+    deck = json.loads(DEFAULT_DECK_PATH.read_text())
+    deck.update(deck_id="runtime", source_url="https://private.invalid")
+    monkeypatch.setenv("FAB_SERVING_DECK", json.dumps(deck))
     server = create_server(port=0)
     client.get_object.assert_called_once_with(Bucket=storage.bucket, Key=release.key)
     server.session.kifu_dir = tmp_path
@@ -57,6 +61,11 @@ def test_serving(artifact, monkeypatch, tmp_path):
         with httpx.Client(base_url=f"http://127.0.0.1:{server.server_port}") as api:
             cfg = api.get("/api/config").json()
             assert not cfg["can_train"] and cfg["current"]["advisor"] == "active"
+            assert cfg["current"]["deck_path"] == "decks/silver_age/runtime.json"
+            assert len(cfg["decks"]) == 1 and "private.invalid" not in json.dumps(cfg)
+            assert api.post(
+                "/api/new_game", json={"deck_path": "decks/silver_age/sample.json"}
+            ).status_code == 400
             state = api.get("/api/state")
             assert state.json()["frame"]["evaluation"]["has_neural"]
             assert ".pt" not in state.text and release.sha256 not in state.text
@@ -78,6 +87,22 @@ def test_serving(artifact, monkeypatch, tmp_path):
         server.shutdown()
         server.server_close()
         server.session.close()
+
+
+@pytest.mark.parametrize("deck_id", [None, "../invalid", ""])
+def test_missing_or_invalid_serving_deck(artifact, monkeypatch, deck_id):
+    storage, release, client = artifact
+    monkeypatch.setenv("FAB_SERVING", "1")
+    monkeypatch.setenv("FAB_MODEL_READER", storage.model_dump_json())
+    monkeypatch.setenv("FAB_MODEL_RELEASE", release.model_dump_json())
+    monkeypatch.delenv("FAB_SERVING_DECK", raising=False)
+    if deck_id is not None:
+        deck = json.loads(DEFAULT_DECK_PATH.read_text())
+        deck["deck_id"] = deck_id
+        monkeypatch.setenv("FAB_SERVING_DECK", json.dumps(deck))
+    with pytest.raises(RuntimeError, match="approved model or deck"):
+        create_server(port=0)
+    client.get_object.assert_not_called()
 
 
 def test_invalid_metadata(artifact, monkeypatch):

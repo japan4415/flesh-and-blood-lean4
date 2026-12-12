@@ -142,6 +142,7 @@ class GameInspectorSession:
         default_deck: str | Path = DEFAULT_DECK_PATH,
         default_checkpoint: str | None = None,
         release: dict[str, Any] | None = None,
+        serving_deck: DeckDefinition | None = None,
         allow_image_network: bool = True,
         kifu_dir: str | Path = DEFAULT_KIFU_DIR,
         kifu_out_dir: str | Path = DEFAULT_KIFU_OUT_DIR,
@@ -175,12 +176,18 @@ class GameInspectorSession:
             else:
                 advisor = ckpts[0] if ckpts else "heuristic"
 
-        self.deck_path: str = str(
-            Path(default_deck).relative_to(REPO_ROOT)
-            if Path(default_deck).is_absolute() and str(default_deck).startswith(str(REPO_ROOT))
-            else default_deck
-        )
-        self.deck: DeckDefinition = load_deck_file(self._resolve_path(self.deck_path))
+        self._serving_deck = serving_deck
+        if serving_deck is not None:
+            # Legacy replay identifiers remain logical names, never filesystem inputs.
+            self.deck_path = f"decks/silver_age/{serving_deck.deck_id}.json"
+            self.deck = serving_deck
+        else:
+            self.deck_path: str = str(
+                Path(default_deck).relative_to(REPO_ROOT)
+                if Path(default_deck).is_absolute() and str(default_deck).startswith(str(REPO_ROOT))
+                else default_deck
+            )
+            self.deck: DeckDefinition = load_deck_file(self._resolve_path(self.deck_path))
         self.starting_life: float = self._deck_starting_life(self.deck)
         self.encoder = StateEncoder(self.catalog, starting_life=self.starting_life)
 
@@ -249,10 +256,22 @@ class GameInspectorSession:
         model.eval()
         return model
 
+    def _available_decks(self) -> list[dict[str, str]]:
+        if self._serving_deck is None:
+            return discover_decks()
+        return [
+            {
+                "path": self.deck_path,
+                "name": self.deck.name,
+                "hero": self.deck.hero,
+                "format": self.deck.format,
+            }
+        ]
+
     def _validate_selection(self, deck: str | None, *specs: str | None) -> None:
         if not self.serving:
             return
-        if deck is not None and deck not in {d["path"] for d in discover_decks()}:
+        if deck is not None and deck not in {d["path"] for d in self._available_decks()}:
             raise ValueError("Unknown deck")
         for spec in specs:
             if spec is not None and spec not in SERVING_CONTROLLERS:
@@ -319,7 +338,7 @@ class GameInspectorSession:
             cycle_entries = [f"cycle:{p}" for p in ckpts if p.endswith("best.pt")]
             mcts_entries = [f"mcts:{p}" for p in ckpts if p.endswith("best.pt")]
             return {
-                "decks": discover_decks(),
+                "decks": self._available_decks(),
                 "can_train": not self.serving,
                 "checkpoints": [] if self.serving else [*mcts_entries, *ckpts],
                 "controllers": (

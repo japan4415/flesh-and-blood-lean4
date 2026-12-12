@@ -34,7 +34,7 @@ test("public state strips inbound credentials and internal errors", async () => 
 			return new Response("private.pt", { status: 500 });
 		},
 	};
-	const env = { FAB_MODEL_RELEASE: manifest, FAB_AI_SESSION: { idFromName: String, get: () => stub } };
+	const env = { FAB_SERVING_DECK: "demo", FAB_MODEL_RELEASE: manifest, FAB_AI_SESSION: { idFromName: String, get: () => stub } };
 	const req = new Request("https://example.org/api/state?frame=1&admin=true", {
 		headers: { Authorization: "private" },
 	});
@@ -65,7 +65,7 @@ test("old cookies select the approved model without losing saved records", async
 	const names = [];
 	const prefixes = [];
 	const env = {
-		FAB_MODEL_RELEASE: manifest,
+		FAB_SERVING_DECK: "demo", FAB_MODEL_RELEASE: manifest,
 		FAB_AI_SESSION: {
 			idFromName: String,
 			get(name) {
@@ -101,7 +101,10 @@ test("old cookies select the approved model without losing saved records", async
 	assert.notEqual(names[0], names[2]);
 	await visit("state", crypto.randomUUID());
 	assert.notEqual(names[2], names[3]);
-	assert.equal(names.length, 4);
+	env.FAB_SERVING_DECK = "changed";
+	await visit("state");
+	assert.notEqual(names[2], names[4]);
+	assert.equal(names.length, 5);
 	assert.deepEqual(prefixes, Array(2).fill(`sessions/${sid}/kifus/`));
 });
 
@@ -115,8 +118,14 @@ test("invalid release never falls back to a legacy container", async () => {
 		JSON.stringify({ ...release, schema_version: "unknown" }),
 	]) {
 		const req = new Request("https://example.org/api/state");
-		const res = await worker.fetch(req, { FAB_MODEL_RELEASE: value }, {});
+		const res = await worker.fetch(req, { FAB_SERVING_DECK: "demo", FAB_MODEL_RELEASE: value }, {});
 		assert.equal(res.status, 503);
 		assert.deepEqual(await res.json(), { error: "Model unavailable" });
 	}
+});
+
+test("no live session without a configured deck", async () => {
+	const req = new Request("https://example.org/api/state");
+	const res = await worker.fetch(req, { FAB_MODEL_RELEASE: manifest }, {});
+	assert.equal(res.status, 503);
 });
