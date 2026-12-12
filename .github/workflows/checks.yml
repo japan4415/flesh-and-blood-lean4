@@ -1,0 +1,124 @@
+name: Integration checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    outputs:
+      engine: ${{ steps.plan.outputs.engine }}
+      ai: ${{ steps.plan.outputs.ai }}
+      kodachi: ${{ steps.plan.outputs.kodachi }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          lfs: false
+      - run: python3 scripts/ci/test_check.py
+      - id: plan
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 scripts/ci/check.py --git "$BASE" "$HEAD" >> "$GITHUB_OUTPUT"
+
+  engine:
+    needs: inspect
+    if: needs.inspect.outputs.engine == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          use-github-cache: false
+          use-mathlib-cache: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+      - run: ./scripts/verify.sh
+      - name: Compile the browser entry point and check the native CLI
+        run: |
+          lake build fab-wasm --wfail
+          .lake/build/bin/fab-wasm 0 1 2 3 0 1 2 3 4 5 6 0 1 0 0 1 > "$RUNNER_TEMP/cards.txt"
+          test "$(wc -l < "$RUNNER_TEMP/cards.txt")" -eq 16
+
+  kodachi:
+    needs: inspect
+    if: needs.inspect.outputs.kodachi == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: node scripts/test-fabrary.mjs
+      - working-directory: cloudflare
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+          npx cf deploy --prebuilt --dry-run
+          python3 ../scripts/ci/check.py .cloudflare/output
+
+  ai:
+    needs: inspect
+    if: needs.inspect.outputs.ai == 'true'
+    runs-on: ubuntu-latest
+    env:
+      OMP_NUM_THREADS: 1
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: ai/cloudflare/.node-version
+          package-manager-cache: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          use-github-cache: false
+          use-mathlib-cache: false
+      - name: Build the native bridge outside Cloudflare
+        run: ./ai/scripts/build_bridge.sh
+      - name: Test with synthetic data and inspect Python packages
+        working-directory: ai
+        run: |
+          uv sync --locked --extra dev --extra serving --python 3.12
+          uv pip install --index-url https://download.pytorch.org/whl/cpu "torch==2.15.0"
+          uv run --no-sync ruff check src tests scripts
+          uv run --no-sync pytest -q -ra
+          uv build
+          python3 ../scripts/ci/check.py dist/*
+      - name: Verify Worker bindings and the exact local container image
+        working-directory: ai/cloudflare
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          install -Dm755 ../../.lake/build/bin/fab-env-server .bridge/fab-env-server
+          npm run build
+          npx cf deploy --prebuilt --dry-run
+          python3 ../../scripts/ci/check.py .cloudflare/output
+          image=$(node -p 'require("./.cloudflare/output/v1/containers/ai-preview-engine/container.config.json").image.localReference')
+          docker save -o "$RUNNER_TEMP/runtime.tar" "$image"
+          python3 ../../scripts/ci/check.py --image "$RUNNER_TEMP/runtime.tar"
+          docker run --rm --network none --entrypoint python "$image" -c 'from fab_ai.ui.inspector import GameInspectorSession; s=GameInspectorSession(allow_image_network=False); assert s.step_ai(use_advisor=True)["total_frames"] == 2; s.close()'

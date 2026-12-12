@@ -44,3 +44,15 @@ pythonpath = ["src"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src/fab_ai/**/*.py",
+    "/src/fab_ai/ui/static/*.js",
+    "/src/fab_ai/ui/static/*.css",
+    "/src/fab_ai/ui/static/*.html",
+    "/decks/silver_age/sample.json",
+    "/scripts/*.py",
+    "/tests/*.py",
+    "/uv.lock",
+]

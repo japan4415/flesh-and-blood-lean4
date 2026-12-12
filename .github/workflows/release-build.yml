@@ -22,7 +22,7 @@ jobs:
         with:
           auto-config: false
           build: true
-          build-args: Fab FabCards FabDriver FabTest --wfail
+          build-args: Fab FabCards FabDriver FabBridge FabTest --wfail
           use-github-cache: false
           use-mathlib-cache: false
 
@@ -61,6 +61,8 @@ jobs:
           node .lake/wasm/output/fab.js "${indices[@]}" > "$RUNNER_TEMP/fab-wasm.txt"
           test "$(wc -l < "$RUNNER_TEMP/fab-wasm.txt")" -eq 16
           diff -u "$RUNNER_TEMP/fab-native.txt" "$RUNNER_TEMP/fab-wasm.txt"
+      - name: Inspect Linux and WebAssembly files before upload
+        run: python3 scripts/ci/check.py fab-linux-x86_64.tar.gz .lake/wasm/output/fab.js .lake/wasm/output/fab.wasm
       - name: Upload WebAssembly artifact
         uses: actions/upload-artifact@v7
         with:

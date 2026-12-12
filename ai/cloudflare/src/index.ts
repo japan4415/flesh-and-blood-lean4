@@ -1,0 +1,329 @@
+import { Container } from "@cloudflare/containers";
+
+const SESSION_COOKIE = "fab_ai_sid";
+const SAFE_ID_RE = /^[A-Za-z0-9_.-]{1,120}$/;
+const CARD_IMAGE_PREFIX = "card-images/";
+const GET_ROUTES = new Set(["/api/kifus", "/api/state", "/api/config"]);
+const POST_ROUTES = new Set([
+	"/api/kifu/save", "/api/kifu/load", "/api/action", "/api/step_ai",
+	"/api/new_game", "/api/settings", "/api/undo", "/api/branch",
+]);
+
+interface KifuSummary {
+	kifu_id: string;
+	created_at: string;
+	deck_name: string;
+	seed: number;
+	seat0: string;
+	seat1: string;
+	human_seats: number[];
+	done: boolean;
+	result: string;
+	winner: number | null;
+	turns: number;
+	decisions: number;
+	final_life: number[];
+	note: string;
+}
+
+interface KifuRecordLike extends KifuSummary {
+	actions?: number[];
+}
+
+function jsonResponse(body: unknown, status = 200, extraHeaders?: HeadersInit): Response {
+	const headers = new Headers(extraHeaders);
+	headers.set("Content-Type", "application/json; charset=utf-8");
+	headers.set("Cache-Control", "no-store");
+	return new Response(JSON.stringify(body), { status, headers });
+}
+
+function getOrCreateSessionId(request: Request): { sid: string; isNew: boolean } {
+	const cookie = request.headers.get("Cookie") ?? "";
+	for (const part of cookie.split(";")) {
+		const [rawKey, ...rest] = part.trim().split("=");
+		if (rawKey === SESSION_COOKIE) {
+			const val = rest.join("=");
+			if (/^[0-9a-f-]{36}$/.test(val)) {
+				return { sid: val, isNew: false };
+			}
+		}
+	}
+	return { sid: crypto.randomUUID(), isNew: true };
+}
+
+// A running container retains the model loaded at startup. Keep saved games
+// keyed by the cookie, but never reuse a live game across model releases.
+async function inferenceSessionName(sid: string, manifest: string): Promise<string | null> {
+	try {
+		const release = JSON.parse(manifest);
+		const { schema_version, version, engine, sha256 } = release;
+		if (
+			Object.keys(release).length !== 4 || schema_version !== "fab-inference-v1" ||
+			typeof version !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(version) ||
+			typeof engine !== "string" || !/^[a-f0-9]{40}$/.test(engine) ||
+			typeof sha256 !== "string" || !/^[a-f0-9]{64}$/.test(sha256)
+		) return null;
+		// Keep both the session cookie and release details out of object names.
+		const input = new TextEncoder().encode(JSON.stringify([schema_version, version, engine, sha256, sid]));
+		const digest = await crypto.subtle.digest("SHA-256", input);
+		return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+	} catch {
+		return null;
+	}
+}
+
+function attachSessionCookie(response: Response, sid: string, isNew: boolean): Response {
+	if (!isNew) return response;
+	const headers = new Headers(response.headers);
+	headers.append(
+		"Set-Cookie",
+		`${SESSION_COOKIE}=${encodeURIComponent(sid)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`,
+	);
+	return new Response(response.body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers,
+	});
+}
+
+function kifuSummaryFromRecord(rec: KifuRecordLike): KifuSummary {
+	return {
+		kifu_id: String(rec.kifu_id ?? ""),
+		created_at: String(rec.created_at ?? ""),
+		deck_name: String(rec.deck_name ?? ""),
+		seed: Number(rec.seed ?? 0),
+		seat0: String(rec.seat0 ?? ""),
+		seat1: String(rec.seat1 ?? ""),
+		human_seats: Array.isArray(rec.human_seats) ? rec.human_seats.map(Number) : [],
+		done: Boolean(rec.done),
+		result: String(rec.result ?? "ongoing"),
+		winner: rec.winner == null ? null : Number(rec.winner),
+		turns: Number(rec.turns ?? 1),
+		decisions: Number(rec.decisions ?? 0),
+		final_life: Array.isArray(rec.final_life) ? rec.final_life.map(Number) : [20, 20],
+		note: String(rec.note ?? ""),
+	};
+}
+
+function summaryToMetadata(summary: KifuSummary): Record<string, string> {
+	return {
+		kifu_id: summary.kifu_id,
+		created_at: summary.created_at,
+		deck_name: summary.deck_name,
+		seed: String(summary.seed),
+		seat0: summary.seat0,
+		seat1: summary.seat1,
+		human_seats: JSON.stringify(summary.human_seats),
+		done: summary.done ? "1" : "0",
+		result: summary.result,
+		winner: summary.winner === null ? "" : String(summary.winner),
+		turns: String(summary.turns),
+		decisions: String(summary.decisions),
+		final_life: JSON.stringify(summary.final_life),
+		note: summary.note.slice(0, 256),
+	};
+}
+
+function summaryFromMetadata(meta: Record<string, string> | undefined): KifuSummary | null {
+	if (!meta || !meta.kifu_id) return null;
+	try {
+		return {
+			kifu_id: meta.kifu_id,
+			created_at: meta.created_at ?? "",
+			deck_name: meta.deck_name ?? "",
+			seed: Number(meta.seed ?? 0),
+			seat0: meta.seat0 ?? "",
+			seat1: meta.seat1 ?? "",
+			human_seats: JSON.parse(meta.human_seats || "[]") as number[],
+			done: meta.done === "1",
+			result: meta.result ?? "ongoing",
+			winner: meta.winner === "" || meta.winner === undefined ? null : Number(meta.winner),
+			turns: Number(meta.turns ?? 1),
+			decisions: Number(meta.decisions ?? 0),
+			final_life: JSON.parse(meta.final_life || "[20,20]") as number[],
+			note: meta.note ?? "",
+		};
+	} catch {
+		return null;
+	}
+}
+
+export class FabAiSession extends Container<Env> {
+	defaultPort = 8765;
+	sleepAfter = "10m";
+	enableInternet = true;
+
+	envVars = {
+		FAB_MODEL_READER: this.env.FAB_MODEL_READER,
+		FAB_MODEL_RELEASE: this.env.FAB_MODEL_RELEASE,
+	};
+}
+
+async function syncSavedKifuToR2(
+	sessionStub: DurableObjectStub,
+	bucket: R2Bucket,
+	prefix: string,
+	kifuId: string,
+): Promise<void> {
+	if (!SAFE_ID_RE.test(kifuId)) return;
+	const rawRes = await sessionStub.fetch(
+		new Request(`http://container/api/kifu/raw/${encodeURIComponent(kifuId)}`),
+	);
+	if (!rawRes.ok) return;
+	const rawText = await rawRes.text();
+	const rec = JSON.parse(rawText) as KifuRecordLike;
+	const summary = kifuSummaryFromRecord(rec);
+	await bucket.put(`${prefix}${kifuId}.json`, rawText, {
+		httpMetadata: { contentType: "application/json; charset=utf-8" },
+		customMetadata: summaryToMetadata(summary),
+	});
+}
+
+async function handleListKifusFromR2(bucket: R2Bucket, prefix: string): Promise<Response> {
+	const listed = await bucket.list({
+		prefix,
+		limit: 200,
+		include: ["customMetadata"],
+	});
+	const summaries: KifuSummary[] = [];
+	for (const item of listed.objects) {
+		if (!item.key.endsWith(".json")) continue;
+		const fromMeta = summaryFromMetadata(item.customMetadata);
+		if (fromMeta) {
+			summaries.push(fromMeta);
+			continue;
+		}
+		const obj = await bucket.get(item.key);
+		if (!obj) continue;
+		try {
+			const rec = (await obj.json()) as KifuRecordLike;
+			summaries.push(kifuSummaryFromRecord(rec));
+		} catch {
+			// Skip malformed object
+		}
+	}
+	summaries.sort((a, b) => b.created_at.localeCompare(a.created_at));
+	return jsonResponse({ kifus: summaries });
+}
+
+async function handleCardImage(
+	request: Request,
+	cardId: string,
+	sessionStub: DurableObjectStub,
+	bucket: R2Bucket,
+	ctx: ExecutionContext,
+): Promise<Response> {
+	if (!SAFE_ID_RE.test(cardId)) {
+		return new Response("Invalid card_id", { status: 400 });
+	}
+	const key = `${CARD_IMAGE_PREFIX}${cardId}`;
+	const cached = await bucket.get(key);
+	if (cached) {
+		const headers = new Headers();
+		headers.set("Content-Type", cached.httpMetadata?.contentType ?? "image/webp");
+		headers.set("Cache-Control", "public, max-age=86400");
+		headers.set("X-Fab-Image-Cache", "r2-hit");
+		return new Response(cached.body, { status: 200, headers });
+	}
+
+	const originRes = await sessionStub.fetch(request);
+	if (!originRes.ok) return originRes;
+
+	const contentType = originRes.headers.get("Content-Type") ?? "image/webp";
+	const buf = await originRes.arrayBuffer();
+	ctx.waitUntil(
+		bucket.put(key, buf, {
+			httpMetadata: { contentType },
+		}),
+	);
+	return new Response(buf, {
+		status: 200,
+		headers: {
+			"Content-Type": contentType,
+			"Cache-Control": "public, max-age=86400",
+			"X-Fab-Image-Cache": "r2-miss",
+		},
+	});
+}
+
+export default {
+	async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+		const url = new URL(request.url);
+		const path = url.pathname;
+
+		if (path === "/healthz") {
+			return jsonResponse({ ok: true, runtime: "cloudflare-workers" });
+		}
+
+		if (!path.startsWith("/api/")) {
+			return env.ASSETS.fetch(request);
+		}
+
+		const allowed = request.method === "GET"
+			? GET_ROUTES.has(path) || /^\/api\/card-image\/[A-Za-z0-9_.-]{1,120}$/.test(path)
+			: request.method === "POST" && POST_ROUTES.has(path);
+		if (!allowed) return jsonResponse({ error: "Not found" }, 404);
+
+		const { sid, isNew } = getOrCreateSessionId(request);
+		const prefix = `sessions/${sid}/kifus/`;
+		// Saved records survive model changes and do not require a live container.
+		if (path === "/api/kifus") {
+			const res = await handleListKifusFromR2(env.STORAGE_BUCKET, prefix);
+			return attachSessionCookie(res, sid, isNew);
+		}
+
+		const name = await inferenceSessionName(sid, env.FAB_MODEL_RELEASE);
+		if (!name) return jsonResponse({ error: "Model unavailable" }, 503);
+		const sessionStub = env.FAB_AI_SESSION.get(env.FAB_AI_SESSION.idFromName(name));
+		// Only forward the canonical route, frame selector and JSON body.
+		const target = new URL(path, "http://container");
+		const frame = url.searchParams.get("frame");
+		if (path === "/api/state" && frame !== null) target.searchParams.set("frame", frame);
+		const post = request.method === "POST";
+		const body = post ? await request.text() : undefined;
+		const internal = new Request(target, {
+			method: request.method,
+			headers: post ? { "Content-Type": "application/json" } : {},
+			body,
+		});
+
+		// Card images: R2 edge cache first (no container wakeup on hit!)
+		if (request.method === "GET" && path.startsWith("/api/card-image/")) {
+			const cardId = decodeURIComponent(path.slice("/api/card-image/".length).replace(/\/+$/, ""));
+			const imgRes = await handleCardImage(internal, cardId, sessionStub, env.STORAGE_BUCKET, ctx);
+			return attachSessionCookie(imgRes, sid, isNew);
+		}
+
+		if (path === "/api/kifu/load") {
+			let id: unknown;
+			try {
+				id = JSON.parse(body ?? "").kifu_id;
+			} catch {
+				return jsonResponse({ error: "Invalid record" }, 400);
+			}
+			if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(id)) {
+				return jsonResponse({ error: "Invalid record" }, 400);
+			}
+			const obj = await env.STORAGE_BUCKET.get(`${prefix}${id}.json`);
+			if (!obj) return jsonResponse({ error: "Not found" }, 404);
+			const imported = await sessionStub.fetch(new Request("http://container/api/kifu/import", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ record: await obj.json() }),
+			}));
+			if (!imported.ok) return jsonResponse({ error: "Invalid record" }, 400);
+		}
+
+		const res = await sessionStub.fetch(internal);
+		if (!res.ok) return jsonResponse({ error: "Request failed" }, res.status);
+		if (["/api/kifu/save", "/api/action", "/api/step_ai"].includes(path)) {
+			const payload = await res.clone().json<{
+				saved?: { kifu_id?: string };
+				last_saved_kifu?: { kifu_id?: string };
+			}>();
+			const id = payload.saved?.kifu_id ?? payload.last_saved_kifu?.kifu_id;
+			if (id) await syncSavedKifuToR2(sessionStub, env.STORAGE_BUCKET, prefix, id);
+		}
+		return attachSessionCookie(res, sid, isNew);
+	},
+} satisfies ExportedHandler<Env>;
