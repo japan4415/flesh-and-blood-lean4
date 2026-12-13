@@ -214,7 +214,10 @@ test("only the owner can replay without inference, version drift hides analysis"
 		}) },
 		STORAGE_BUCKET: {
 			async put(key, body, options) { metadata = options.customMetadata; objects.set(key, body); return {}; },
-			async get(key) { return objects.has(key) ? new Response(objects.get(key)) : null; },
+			async get(key) {
+				if (!objects.has(key)) return null;
+				return Object.assign(new Response(objects.get(key)), { customMetadata: metadata });
+			},
 			async list({ prefix, startAfter, include }) {
 				assert.deepEqual(include, ["customMetadata"]);
 				const keys = [...objects.keys()].filter(k => k.startsWith(prefix) && (!startAfter || k > startAfter));
@@ -229,12 +232,13 @@ test("only the owner can replay without inference, version drift hides analysis"
 		game, revision: 2, saved: true, board,
 	});
 	delete env.FAB_AI_SESSION;
-	assert.deepEqual(metadata, { outcome: "win", turns: "17", hero: "BDD_001", opponent: "BDD_001" });
+	assert.deepEqual(metadata, { engine: release.engine, outcome: "win", turns: "17", hero: "BDD_001", opponent: "BDD_001" });
 	metadata.private = "hidden";
 	assert.deepEqual((await (await send(owner, { op: "list" })).json()).games, [
 		{ game, outcome: "win", turns: 17, hero: "BDD_001", opponent: "BDD_001" },
 	]);
 	assert.deepEqual((await (await send(other, { op: "list" })).json()).games, []);
+	const savedMetadata = metadata;
 	metadata = undefined;
 	assert.deepEqual((await (await send(owner, { op: "list" })).json()).games, [{ game }]);
 	assert.deepEqual((await (await send(owner, { op: "list", game })).json()).games, []);
@@ -243,11 +247,26 @@ test("only the owner can replay without inference, version drift hides analysis"
 	assert.deepEqual(await (await read(owner)).json(), {
 		model: release.version, compatible: true, final: board, frames,
 	});
-	env.FAB_MODEL_RELEASE = JSON.stringify({ ...release, engine: "c".repeat(40) });
-	const old = await (await read(owner)).json();
-	assert.equal(old.compatible, false);
-	assert.equal(old.frames[0].review, null);
-	assert.deepEqual(old.final, board);
+	const drift = async (changes, mismatch) => {
+		env.FAB_MODEL_RELEASE = JSON.stringify({ ...release, ...changes });
+		assert.deepEqual(await (await read(owner)).json(), {
+			model: release.version, compatible: false, mismatch, final: board,
+			frames: [{ ...frames[0], review: null }],
+		});
+		assert.equal((await read(other)).status, 404);
+		assert.equal((await send(owner, { game, op: "branch", frame: 0, action: 1 })).status, 409);
+	};
+	const engine = "c".repeat(40);
+	await drift({ engine }, "unknown");
+	await drift({ version: "new" }, "model");
+	metadata = savedMetadata;
+	await drift({ engine }, "engine");
+	await drift({ version: "new" }, "model");
+	await drift({ engine, version: "new" }, "model-engine");
+	await drift({ sha256: "c".repeat(64) }, "release");
+	await drift({ engine: "invalid" }, "unavailable");
+	metadata = { engine: "invalid" };
+	await drift({ engine }, "unknown");
 	objects.set("practice/" + owner + "/" + game + ".json", record);
 	assert.equal((await read(owner)).status, 409);
 });

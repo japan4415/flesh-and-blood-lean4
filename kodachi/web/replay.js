@@ -1,6 +1,19 @@
+// Older Workers return only the compatibility flag. Never render arbitrary server text.
+export function replayNotice({ compatible, mismatch }) {
+  if (compatible === true) return "";
+  switch (mismatch) {
+    case "model": return "対戦時とモデルの版が異なります。";
+    case "engine": return "対戦時とエンジンの版が異なります。";
+    case "model-engine": return "対戦時とモデル・エンジンの両方の版が異なります。";
+    case "release": return "版の表記は同じですが、配信内容が異なります。";
+    case "unavailable": return "現在の配信設定を確認できません。";
+    default: return "対戦時と現在の版の互換性を確認できません。";
+  }
+}
+
 // Each sample precedes a human decision. Never interpolate across missing reviews.
 export function reviewTimeline({ frames, compatible }) {
-  const values = frames.map(({ review }) => compatible && Number.isFinite(review?.value) &&
+  const values = frames.map(({ review }) => compatible === true && Number.isFinite(review?.value) &&
     Math.abs(review.value) <= 1 ? review.value : null);
   const changes = [];
   for (let i = 1; i < values.length; i++) {

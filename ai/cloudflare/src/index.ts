@@ -54,7 +54,9 @@ function getOrCreateSessionId(request: Request): { sid: string; isNew: boolean }
 
 // A running container retains the model loaded at startup. Keep saved games
 // keyed by the cookie, but never reuse a live game across model releases.
-async function inferenceSessionName(sid: string, manifest: string, deck: string): Promise<string | null> {
+type InferenceSession = { name: string; model: string; engine: string };
+
+async function inferenceSession(sid: string, manifest: string, deck: string): Promise<InferenceSession | null> {
 	try {
 		const release = JSON.parse(manifest);
 		const { schema_version, version, engine, sha256 } = release;
@@ -67,7 +69,8 @@ async function inferenceSessionName(sid: string, manifest: string, deck: string)
 		// Keep both the session cookie and release details out of object names.
 		const input = new TextEncoder().encode(JSON.stringify([schema_version, version, engine, sha256, sid, deck]));
 		const digest = await crypto.subtle.digest("SHA-256", input);
-		return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+		const name = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+		return { name, model: version, engine };
 	} catch {
 		return null;
 	}
@@ -296,7 +299,7 @@ export default {
 		}
 
 		if (!env.FAB_SERVING_DECK) return jsonResponse({ error: "Deck unavailable" }, 503);
-		const name = await inferenceSessionName(sid, env.FAB_MODEL_RELEASE, env.FAB_SERVING_DECK);
+		const name = (await inferenceSession(sid, env.FAB_MODEL_RELEASE, env.FAB_SERVING_DECK))?.name;
 		if (!name) return jsonResponse({ error: "Model unavailable" }, 503);
 		const sessionStub = env.FAB_AI_SESSION.get(env.FAB_AI_SESSION.idFromName(name));
 		// Only forward the canonical route, frame selector and JSON body.
@@ -392,6 +395,16 @@ type Archive = {
 	record: string; frames?: Frame[]; final: { result: string }; model: string; release: string;
 };
 
+// Diagnostic metadata can explain a rejected replay, never authorize it.
+// Older saves only have the session digest and model label.
+function replayMismatch(archive: Archive, engine: string | undefined, session: InferenceSession | null) {
+	if (!session) return "unavailable";
+	const modelChanged = archive.model !== session.model;
+	if (!engine || !/^[a-f0-9]{40}$/.test(engine)) return modelChanged ? "model" : "unknown";
+	if (engine !== session.engine) return modelChanged ? "model-engine" : "engine";
+	return modelChanged ? "model" : "release";
+}
+
 export async function practice(request: Request, env: Env): Promise<Response> {
 	try {
 		const sid = request.headers.get("X-Practice-Session");
@@ -416,7 +429,7 @@ export async function practice(request: Request, env: Env): Promise<Response> {
 		if (typeof command.game !== "string" || !uuid.test(command.game) ||
 			!["start", "move", "state", "replay", "branch"].includes(command.op)) return invalid();
 		const key = prefix + command.game + ".json";
-		const name = await inferenceSessionName("practice:" + sid + ":" + command.game,
+		const session = await inferenceSession("practice:" + sid + ":" + command.game,
 			env.FAB_MODEL_RELEASE, "silver-age-sample");
 		let payload: unknown = command;
 		if (command.op === "replay" || command.op === "branch") {
@@ -424,10 +437,11 @@ export async function practice(request: Request, env: Env): Promise<Response> {
 			if (!object) return jsonResponse({ error: "missing" }, 404);
 			const archive = await object.json<Archive>();
 			if (!archive.frames) return jsonResponse({ error: "legacy" }, 409);
-			const compatible = !!name && archive.release === name;
+			const compatible = !!session && archive.release === session.name;
 			if (command.op === "replay") {
 				return jsonResponse({
 					model: archive.model, compatible, final: archive.final,
+					...(!compatible && { mismatch: replayMismatch(archive, object.customMetadata?.engine, session) }),
 					frames: archive.frames.map(({ board, action, review }) =>
 						({ board, action, review: compatible ? review : null })),
 				});
@@ -442,9 +456,9 @@ export async function practice(request: Request, env: Env): Promise<Response> {
 			// Preserve the private record verbatim. The browser cannot supply a seed or a position.
 			payload = { ...command, record: archive.record, choices, played: source.action };
 		}
-		if (!name) return jsonResponse({ error: "unavailable" }, 503);
+		if (!session) return jsonResponse({ error: "unavailable" }, 503);
 		const sessions = env.FAB_AI_SESSION;
-		const stub = sessions.get(sessions.idFromName(name));
+		const stub = sessions.get(sessions.idFromName(session.name));
 		const res = await stub.fetch(new Request("http://container/internal/practice", {
 			method: "POST", body: JSON.stringify(payload), headers: { "Content-Type": "application/json" },
 		}));
@@ -461,10 +475,11 @@ export async function practice(request: Request, env: Env): Promise<Response> {
 			(!thinking && (!board || (board.result !== "ongoing") !== Boolean(record)))) throw new Error();
 		if (record) {
 			const archive = !frames ? record : JSON.stringify({
-				record, frames, final: board, release: name, model: JSON.parse(env.FAB_MODEL_RELEASE).version,
+				record, frames, final: board, release: session.name, model: session.model,
 			});
 			const saved = await bucket.put(key, archive, {
-				customMetadata: board ? practiceMetadata(board) : {},
+				// Keep the archive body byte-identical for retries of pre-upgrade saves.
+				customMetadata: board ? { ...practiceMetadata(board), engine: session.engine } : {},
 				onlyIf: { etagDoesNotMatch: "*" }, httpMetadata: { contentType: "application/json" },
 			});
 			if (!saved && await (await bucket.get(key))?.text() !== archive) throw new Error();

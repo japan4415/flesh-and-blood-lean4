@@ -85,10 +85,14 @@
                 <button type="button" id="next">次の手</button>
                 <button type="button" id="back-games">一覧へ</button>
               </div>
+              <div id="replay-notice" role="status" hidden>
+                <strong></strong>
+                <span>解析と分岐は利用できません。棋譜は再生できます。</span>
+              </div>
               <div class="review-chart">
                 <svg aria-hidden="true" preserveAspectRatio="none" fill="none" stroke-linecap="round"></svg>
                 <span></span>
-                <input id="position" type="range" min="0" aria-label="評価推移から局面を選択">
+                <input id="position" type="range" min="0" aria-label="再生する局面を選択">
               </div>
               <div class="review-caption">
                 <strong id="score"></strong>

@@ -4,7 +4,7 @@ import { setText, uiOption } from "./page-text.js";
 import { connectionError } from "./duel-controls.js";
 import { actionLabels, createDuelBoard } from "./duel.js";
 
-import { filterGames, reviewTimeline, comparisons, drawTimeline } from "./replay.js";
+import { filterGames, replayNotice, reviewTimeline, comparisons, drawTimeline } from "./replay.js";
 import { playerBoard } from "./actor.js";
 
 const opponent = document.querySelector("#practice-opponent");
@@ -132,20 +132,30 @@ function describePosition() {
   const missing = language === "en" ? "Missing" : "欠測";
   const score = value == null ? missing : value.toFixed(3);
   const prefix = language === "en" ? " · Evaluation " : " · 評価 ";
-  position.setAttribute("aria-valuetext", jump.selectedOptions[0].text + (archive.frames[index] ? prefix + score : ""));
+  position.setAttribute("aria-valuetext", jump.selectedOptions[0].text + (archive.compatible && archive.frames[index] ? prefix + score : ""));
 }
 onLanguageChange(describePosition);
 
 function prepareTimeline() {
   timeline = reviewTimeline(archive);
   const { values, changes } = timeline;
-  drawTimeline(chart.querySelector("svg"), values);
+  const notice = document.querySelector("#replay-notice");
+  const reason = replayNotice(archive);
+  notice.hidden = !reason;
+  if (reason) position.setAttribute("aria-describedby", notice.id);
+  else position.removeAttribute("aria-describedby");
+  setText(notice.querySelector("strong"), reason);
+  drawTimeline(chart.querySelector("svg"), archive.compatible ? values : []);
   jump.replaceChildren(...values.map((_, i) => uiOption(`第${i + 1}手 / ${values.length}`, i)),
     uiOption("終局", values.length));
   swings.hidden = !changes.length;
   swings.replaceChildren(uiOption("評価の変化が大きい区間 · AI の応手も含む", ""),
     ...changes.map(({ i, delta }) => uiOption(
       `第${i} → ${i + 1}手　${delta > 0 ? "+" : ""}${delta.toFixed(3)}`, i)));
+  if (!archive.compatible) {
+    setText(document.querySelector("#scale"), "対戦時のモデル · " + archive.model, "Recorded model · " + archive.model);
+    return;
+  }
   setText(document.querySelector("#scale"), `${archive.model} · 自分視点 −1 ～ +1` +
     (values.includes(null) ? " · 灰色は欠測" : ""),
     `${archive.model} · Your perspective −1 to +1` + (values.includes(null) ? " · Gray indicates missing data" : ""));
@@ -222,8 +232,9 @@ function renderFrame() {
   chart.style.setProperty("--progress", (100 * i / Math.max(1, archive.frames.length)) + "%");
   const value = timeline.values[i];
   describePosition();
-  setText(document.querySelector("#score"), "局面評価 " + (value == null ? "—" : value.toFixed(3)));
-  setText(document.querySelector("#played"), frame ? "実際の手と他の候補" : "終局");
+  setText(document.querySelector("#score"), archive.compatible
+    ? "局面評価 " + (value == null ? "—" : value.toFixed(3)) : "再生のみ");
+  setText(document.querySelector("#played"), !frame ? "終局" : archive.compatible ? "実際の手と他の候補" : "実際の手");
   const comparison = document.querySelector("#comparison");
   comparison.replaceChildren();
   const note = document.querySelector("#policy-note");
@@ -244,9 +255,8 @@ function renderFrame() {
     setText(branchNote, "次の自分の判断か終局まで · 保存なし");
   }
   const rows = archive.compatible ? comparisons(frame) : [];
-  if (!archive.compatible) setText(note, "モデル・エンジンの版の互換性を確認できないため、解析は非表示です。");
-  else if (!rows.length) setText(note, "この手の方策データはありません。");
-  else setText(note, "方策確率 · AI が選ぶ確率（勝率とは異なります）");
+  if (archive.compatible) setText(note, rows.length
+    ? "方策確率 · AI が選ぶ確率（勝率とは異なります）" : "この手の方策データはありません。");
   if (!rows.length) rows.push({ j: frame.action });
   for (const { j, p } of rows) {
     const row = document.createElement("div");
@@ -320,7 +330,7 @@ async function browse(op, id) {
       setText(status, records.length ? "" : "保存された棋譜はありません。");
     } else {
       replayId = id;
-      archive = data;
+      archive = { ...data, compatible: data.compatible === true };
       view = undefined;
       board.show(undefined, false, false);
       position.max = archive.frames.length;
