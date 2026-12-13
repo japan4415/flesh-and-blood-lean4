@@ -505,6 +505,71 @@ def check_hold(page, session):
     page.tap("[data-action=deselect]")
 
 
+def check_replay_access(browser):
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    page.set_default_timeout(5000)
+    sessions = []
+    pending = []
+    failures = {"branch": 503}
+
+    def history(route):
+        op = route.request.post_data_json["op"]
+        if op == "branch" and op not in failures:
+            pending.append(route)
+            return
+        if op in failures:
+            return route.fulfill(status=failures[op], json={"error": "request_failed"})
+        if op == "session":
+            sessions.append(op)
+            return route.fulfill(json={})
+        if op == "list":
+            return route.fulfill(json={"games": [{"game": "test", "uploaded": "2026-01-01"}]})
+        assert op == "replay"
+        return route.fulfill(json={
+            "model": "test-model", "compatible": True,
+            "frames": [{"board": practice_board(), "action": 0, "review": {"value": .4, "policy": [.6, .4]}}],
+            "final": {**practice_board(), "result": "draw"},
+        })
+
+    page.route("**/*", serve)
+    page.route(ORIGIN + "api/practice", history)
+    page.goto(ORIGIN + "silver-age?practice&history")
+    page.click("#games button")
+    page.click("#try-move")
+    page.wait_for_function("document.querySelector('#branch-note').textContent.includes('引き続き')")
+    assert page.is_visible("#duel") and "60.0%" in page.inner_text("#comparison")
+
+    def cleared():
+        page.wait_for_selector("#history > summary:focus")
+        assert not page.is_visible("#duel") and not page.is_visible("#playback")
+        assert not page.locator("#games button, #comparison div, #duel-hand img, #duel-board img, #alternative option").count()
+        assert "test-model" not in page.text_content("#history")
+        assert "Cookie" in page.inner_text("#practice-status")
+
+    del failures["branch"]
+    with page.expect_request(lambda r: r.url == ORIGIN + "api/practice"):
+        page.click("#try-move")
+    page.click("#return-frame")
+    pending.pop().fulfill(status=401, json={"error": "request_failed"})
+    cleared()
+    failures["replay"] = 404
+    page.click("#history > summary")
+    page.click("#games button")
+    cleared()
+    failures["list"] = 403
+    page.click("#history > summary")
+    page.wait_for_function("!document.querySelector('#history').open")
+    cleared()
+    failures.clear()
+    page.click("#history > summary")
+    page.click("#games button")
+    page.wait_for_selector("#duel")
+    assert len(sessions) == 4
+    assert "60.0%" in page.inner_text("#comparison")
+    page.close()
+    print("Replay access loss, transient failure and session recovery passed")
+
+
 def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which("chromium"))
@@ -536,6 +601,7 @@ def main():
             page.wait_for_selector("#duel-controls [data-action=pass]:enabled")
             print(f"{width}x{height} passed")
         page.close()
+        check_replay_access(browser)
         check_desktop(browser)
         check_keyboard(browser)
         check_language(browser)

@@ -1236,7 +1236,12 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
         movesByObject.clear();
         if (details.open) details.close();
         if (drawer.open) drawer.close();
-        list.replaceChildren();
+        // A hidden panel can outlive the seat or replay it was showing.
+        for (const region of [grid, hand, controls, status, list, contents, inspectTitle,
+          inspectImage, explanation, previewTitle, previewImage]) region.replaceChildren();
+        previewedId = undefined;
+        badges.clear();
+        gear.clear();
         log.hidden = openLog.hidden = true;
       }
       if (changed && data) {

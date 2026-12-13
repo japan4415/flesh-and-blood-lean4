@@ -279,6 +279,7 @@ const english = {
   "ターン未登録": "Unknown turns",
   "棋譜を読み込んでいます…": "Loading replays…",
   "保存された棋譜はありません。": "No saved replays.",
+  "このブラウザでは棋譜を開けません。対戦時のブラウザで Cookie を確認し、棋譜一覧を開き直してください。": "Replay access unavailable. Check cookies in the browser you played in, then reopen your replay list.",
   "旧形式の棋譜には再生用の盤面がありません。": "Older replays lack board data.",
   "棋譜を取得できませんでした。時間をおいてお試しください。": "Unable to load replays. Try again later.",
   "再生する対戦を選んでください。": "Select a game to replay.",
