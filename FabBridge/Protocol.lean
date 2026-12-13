@@ -426,7 +426,8 @@ def encodeSessionResponse
   let eventsJson := Json.arr (sess.pendingEvents.map encodeEvent).toArray
   let history := if includeView && sess.template.config.duelLog then
       [("duel_log", Json.arr (sess.log.encode.map Json.str).toArray),
-       ("duel_details", Json.arr ((FabDriver.duelDetails s).map Json.str).toArray)]
+       ("duel_details", Json.arr ((FabDriver.duelDetails s ++
+         FabDriver.handDecisions s actor sess.cachedActions).map Json.str).toArray)]
     else []
   Json.mkObj (history ++ [
     ("ok", Json.bool true),

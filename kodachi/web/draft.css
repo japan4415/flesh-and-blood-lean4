@@ -980,3 +980,19 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
   .duel-priority[data-own], #duel-feedback:not(:empty) { animation: duel-notify .65s ease-out; }
   @keyframes duel-notify { from { box-shadow: 0 0 0 .22rem #90eed68c; } }
 }
+
+.duel-explanation:not([hidden]) {
+  display: flex;
+  align-items: baseline;
+  gap: .65rem;
+  margin-top: .6rem;
+  padding: .65rem .75rem;
+  color: #f3ede1;
+  background: #101c21;
+  border-radius: .45rem;
+  font-size: .88rem;
+  line-height: 1.55;
+}
+.duel-explanation strong { color: #ffc19e; white-space: nowrap; }
+.duel-explanation[data-allowed] strong { color: var(--duel-blue); }
+#duel-inspect:has(.duel-explanation:not([hidden])) #duel-inspect-image { width: min(100%, 36dvh); }

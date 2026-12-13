@@ -122,3 +122,20 @@ private def detailFixture : Option GameState := do
   "b\teffect\t0\tWTR_038\tcard:WTR_057_R\tpower:2\tlink\tfalse\t1",
   "b\teffect\t1\t-\tcard:-\tdefense:1\tturn\tfalse\t1",
   "b\tcounter\t1\t2\tWTR_051_R\tminus-one-defense\t1"]
+
+-- Same face in both hands. Only the acting seat receives a decision for its own object.
+private def decisionFixture (points : Nat) : Option (List String × List String) := do
+  let p : PlayerId := ⟨0⟩
+  let q : PlayerId := ⟨1⟩
+  let base : GameState := {
+    config := .ccDuel, phase := .actionPhase, active := some p, turnOrder := [p, q],
+    pending := [.priority p 0], cards := ⟨[FabCards.WTR.WTR_057_R]⟩ }
+  let card (who : PlayerId) : Object :=
+    { owner := who, controller := who, timestamp := ⟨0⟩, kind := .createdCard ⟨"WTR_057_R"⟩ }
+  let (s, _) ← addObject base (.player p .hand) (card p)
+  let (s, _) ← addObject s (.player q .hand) (card q)
+  let s := s.setPool p { actionPoints := points }
+  return (handDecisions s p (legalActionsFor p s), handDecisions s q (legalActionsFor q s))
+
+#guard decisionFixture 0 == some (["h\t0\tplay\tpoints"], [])
+#guard decisionFixture 1 == some (["h\t0\tplay\tallowed"], [])
