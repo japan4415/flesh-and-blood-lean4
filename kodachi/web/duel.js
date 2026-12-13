@@ -1,6 +1,6 @@
 import { choiceText } from "./choice-text.js";
 import { language, onLanguageChange, setDuelLanguage, t } from "./duel-language.js";
-import { shortcuts, shortcutAction, importantEvent, notificationSound } from "./duel-controls.js";
+import { shortcuts, shortcutAction, importantEvent, notificationSound, defaultSettings, duelSettings, saveDuelSettings } from "./duel-controls.js";
 import { duelDetails, handDecision } from "./duel-details.js";
 import { cardMedia, collectImages } from "./cards.js";
 
@@ -296,14 +296,14 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   let lastEvent;
   let replay = false;
 
+  let settings = duelSettings();
   const soundLabel = node("label", "", "duel-sound");
   const sound = node("input");
   sound.type = "checkbox";
   soundLabel.append(sound, bind(node("span"), "通知音"));
-  soundLabel.hidden = true;
+  sound.checked = settings.sound;
   soundLabel.addEventListener("pointerdown", cancelPass);
-  const chime = notificationSound(sound);
-  seats.after(soundLabel);
+  const chime = notificationSound(sound, () => settings.volume);
 
   let feedback;
   function showFeedback(message) {
@@ -332,13 +332,13 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     const input = node("input");
     input.type = "checkbox";
     input.checked = checked;
-    input.addEventListener("change", schedulePass);
+
     label.append(input, bind(node("span"), text));
     preferences.append(label);
     return input;
   }
-  const auto = preference("自動パス", false);
-  const hold = preference("戦闘・解決待ちで停止", true);
+  const auto = preference("自動パス", settings.auto);
+  const hold = preference("戦闘・解決待ちで停止", settings.hold);
   const autoLabel = auto.nextElementSibling;
   autoLabel.setAttribute("role", "status");
 
@@ -347,10 +347,81 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   const motion = node("input");
   motion.type = "checkbox";
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  motion.checked = !reducedMotion.matches;
+  const dialog = bind(node("dialog", "", "duel-settings"), "対戦設定", "aria-label");
+  const openSettings = bind(button("", "inspect", () => dialog.showModal()), "設定");
+  openSettings.className = "duel-settings-open";
+  openSettings.setAttribute("aria-haspopup", "dialog");
+  openSettings.addEventListener("pointerdown", cancelPass);
+  seats.after(openSettings);
+  const header = node("header");
+  header.append(bind(node("h3"), "対戦設定"), bind(button("", "inspect", () => dialog.close()), "閉じる"));
+  const scale = node("select");
+  for (const value of [100, 110, 125]) scale.append(new Option(value + "%", value));
+  const scaleLabel = node("label");
+  scaleLabel.append(bind(node("span"), "表示倍率"), scale);
+  const volume = node("input");
+  volume.type = "range";
+  const level = node("span");
+  const volumeLabel = node("label");
+  volumeLabel.append(bind(node("span"), "音量"), volume, level);
+  const saved = node("div");
+  saved.setAttribute("role", "status");
+  const reset = bind(button("", "inspect", () => {
+    cancelPass();
+    settings = defaultSettings();
+    applySettings();
+    persist(true);
+  }), "初期状態に戻す");
+  dialog.append(header, scaleLabel, soundLabel, volumeLabel,
+    bind(node("small"), "自動パス・停止条件・移動演出も初期化します。"), reset, saved);
+  panel.append(dialog);
+
+  // Restoring a preference never authorizes a move on a fresh or resumed board.
+  let manualFirst = true;
+  function updateAutoLabel() {
+    autoLabel.textContent = t(auto.checked && manualFirst ? "自動パス（初回は手動）" : "自動パス");
+  }
+  function applySettings() {
+    scale.value = String(settings.scale);
+    panel.dataset.scale = scale.value;
+    volume.value = String(settings.volume);
+    level.textContent = volume.value + "%";
+    sound.checked = settings.sound && !sound.disabled;
+    motion.checked = settings.motion && !reducedMotion.matches;
+    auto.checked = settings.auto;
+    hold.checked = settings.hold;
+    updateAutoLabel();
+  }
+  function persist(clear = false) {
+    const ok = saveDuelSettings(clear ? undefined : settings);
+    saved.textContent = ok ? (clear ? t("対戦設定を初期化しました") : "") : t("設定を保存できません");
+  }
+  applySettings();
   reducedMotion.addEventListener("change", () => {
-    if (reducedMotion.matches) motion.checked = false;
+    motion.checked = settings.motion && !reducedMotion.matches;
   });
+  for (const [key, input] of Object.entries({ sound, motion, auto, hold })) {
+    input.addEventListener("change", () => {
+      settings[key] = input.checked;
+      persist();
+      if (input === auto) {
+        manualFirst = false;
+        updateAutoLabel();
+      }
+      if (input === auto || input === hold) schedulePass();
+    });
+  }
+  scale.addEventListener("change", () => {
+    settings.scale = Number(scale.value);
+    panel.dataset.scale = scale.value;
+    persist();
+  });
+  volume.addEventListener("input", () => {
+    settings.volume = volume.valueAsNumber;
+    level.textContent = volume.value + "%";
+    persist();
+  });
+  volume.addEventListener("change", () => chime(false));
   const setting = node("label");
   setting.append(motion, bind(node("span"), "移動演出"));
   const heading = node("div");
@@ -408,6 +479,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     toggle.textContent = language === "en" ? "日本語" : "EN";
     toggle.setAttribute("aria-label", language === "en" ? "日本語に切り替える" : "Switch to English");
     for (const update of bindings) update();
+    updateAutoLabel();
   }
   refreshLanguage();
   toggle.addEventListener("click", () => setDuelLanguage(toggle.lang));
@@ -491,7 +563,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   }
 
   function passCandidate() {
-    if (!current || !auto.checked || !preferences.isConnected || document.hidden ||
+    if (manualFirst || replay || dialog.open || !current || !auto.checked || !preferences.isConnected || document.hidden ||
         paused || pending || submitted || selectedCard || confirming !== undefined ||
         inspect.open || drawer.open || details.open || panel.querySelector("details[open]")) return;
     return automaticPass(current.board, side(), hold.checked);
@@ -546,6 +618,8 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     if (paused || pending || submitted) return;
     cancelPass();
     submitted = true;
+    manualFirst = false;
+    updateAutoLabel();
     showFeedback();
     submit(choice);
     // A local host may already have rendered the next revision synchronously.
@@ -1086,7 +1160,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       const resumed = restored || (paused && !stopped && Boolean(current));
       aiThinking = thinking;
       replay = playback;
-      soundLabel.hidden = !data?.board || replay || data.board.phase === "setup";
+
       if ((!data && !betweenTurns) || current?.round !== data?.round ||
           (current && data && current.seat !== data.seat)) lastEvent = undefined;
       const opened = Boolean(data && !current);
@@ -1098,10 +1172,13 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
         (current.seat !== data?.seat || !data?.board?.zones?.inspection);
       if (changed || stopped || waiting) cancelPass();
       // Server matches hide the board while the other seat acts.
-      if ((!data && !betweenTurns) || stopped || current?.round !== data?.round ||
-          (current && data && current.seat !== data.seat) || Object.hasOwn(results, data?.board?.result)) {
-        auto.checked = false;
-        hold.checked = true;
+      if ((!data && !betweenTurns) || stopped || resumed || replay ||
+          (current && data && (current.round !== data.round || current.seat !== data.seat)) ||
+          Object.hasOwn(results, data?.board?.result)) {
+        cancelPass();
+        manualFirst = true;
+        auto.checked = settings.auto;
+        updateAutoLabel();
       }
       if (changed) {
         confirming = undefined;
@@ -1117,6 +1194,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       panel.toggleAttribute("data-event-finished", data?.status === "final");
       if ((!data || privateViewEnded || (changed && !explanation.hidden)) && inspect.open) inspect.close();
       if (!data) {
+        if (dialog.open) dialog.close();
         movesByObject.clear();
         if (details.open) details.close();
         if (drawer.open) drawer.close();
@@ -1144,6 +1222,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     reject() {
       cancelPass();
       auto.checked = false;
+      updateAutoLabel();
       submitted = false;
       setDisabled();
       showFeedback(() => t("その操作は受け付けられませんでした。"));

@@ -22,7 +22,33 @@ export function importantEvent(entries, cursor) {
 }
 
 // Audio is initialized only by a user gesture. Gameplay must also work without Web Audio.
-export function notificationSound(toggle) {
+const settingsKey = "kodachi.duel.settings.v1";
+export function defaultSettings() {
+  return { scale: 100, volume: 50, sound: false, auto: false, hold: true, motion: true };
+}
+
+export function duelSettings() {
+  const values = defaultSettings();
+  try {
+    const saved = JSON.parse(localStorage.getItem(settingsKey));
+    if ([100, 110, 125].includes(saved?.scale)) values.scale = saved.scale;
+    if (Number.isInteger(saved?.volume) && saved.volume >= 0 && saved.volume <= 100) values.volume = saved.volume;
+    for (const key of ["sound", "auto", "hold", "motion"]) {
+      if (typeof saved?.[key] === "boolean") values[key] = saved[key];
+    }
+  } catch { /* Storage may be blocked or corrupt. */ }
+  return values;
+}
+
+export function saveDuelSettings(values) {
+  try {
+    if (values) localStorage.setItem(settingsKey, JSON.stringify(values));
+    else localStorage.removeItem(settingsKey);
+    return true;
+  } catch { return false; }
+}
+
+export function notificationSound(toggle, level = () => 50) {
   let context;
   function unavailable() {
     toggle.checked = false;
@@ -30,28 +56,37 @@ export function notificationSound(toggle) {
     toggle.parentElement.title = t("このブラウザでは通知音を使えません");
   }
   function play(important) {
-    if (!toggle.checked || context?.state !== "running") return;
+    if (!toggle.checked || !level() || context?.state !== "running") return;
     try {
       const tone = context.createOscillator();
       const volume = context.createGain();
       const now = context.currentTime;
       tone.frequency.value = important ? 440 : 740;
       volume.gain.setValueAtTime(0, now);
-      volume.gain.linearRampToValueAtTime(.08, now + .012);
+      volume.gain.linearRampToValueAtTime(.08 * level() / 50, now + .012);
       volume.gain.exponentialRampToValueAtTime(.0001, now + .21);
       tone.connect(volume).connect(context.destination);
       tone.start(now);
       tone.stop(now + .22);
     } catch { unavailable(); }
   }
-  toggle.addEventListener("change", async () => {
+  async function enable(preview) {
     if (!toggle.checked) return;
     try {
       context ??= new AudioContext();
       await context.resume();
-      play(false);
+      if (preview) play(false);
     } catch { unavailable(); }
-  });
+  }
+  toggle.addEventListener("change", () => enable(true));
+  // Browsers require a user gesture before playing restored notifications.
+  if (toggle.checked) {
+    const activate = () => {
+      if (context?.state !== "running") enable(false);
+    };
+    toggle.ownerDocument.addEventListener("click", activate);
+    toggle.ownerDocument.addEventListener("keydown", activate);
+  }
   return play;
 }
 
