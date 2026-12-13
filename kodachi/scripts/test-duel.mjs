@@ -208,6 +208,36 @@ test("combat details distinguish card adjustments, combat adjustments and final 
   assert.equal(details.counters[0].description, "自分 · 防御 −1");
 });
 
+test("combat context follows the exact copy and distinguishes the floor from a bonus", () => {
+  const rows = ["b\tattack\tA\t5\t5\t5", "b\tcontext\tA\teffect\tpower:2\tB",
+    "b\tdefend\tD\t1\t1\t1", "b\tdefend\tD\t1\t-2\t0",
+    "b\tcontext\tD\tcounter\tminus-one-defense\t3", "b\tcontext\tD\tfloor\t-2",
+    "b\tcontext\tD\teffect\tbaseDefense:1\t-", "b\tcontext\tX\teffect\tdefense:2\tX"];
+  const browser = progressFrame(rows.join("\n"));
+  const server = playerBoard({ phase: "action_phase", zones: {}, actions: [], duelDetails: rows }, 0);
+  const details = duelDetails(browser, "0", id => id);
+  assert.deepEqual(duelDetails(server, "0", id => id), details);
+  assert.deepEqual(details.combat.map(row => row.value), ["5", "1", "0"]);
+  assert.deepEqual(details.combat[0].notes, ["効果値 攻撃 +2 · B"]);
+  assert.equal(details.combat[1].notes, undefined);
+  assert.deepEqual(details.combat[2].notes, ["防御 −1 カウンター ×3", "効果値 基本防御 1 · 発生元不明"]);
+  assert.equal(details.combat[2].description, "基本 1　カード補正 -3　防御の下限 -2 → 0");
+});
+
+test("new effect descriptions preserve numeric signs, language and unknown operations", () => {
+  const board = { duelDetails: ["intellect:-1", "actionsLeft:0", "halfPower", "noDraw", "unknown"]
+    .map(op => "b\teffect\t0\t-\tactionBy:0\t" + op + "\tturn\tfalse\t1") };
+  const labels = () => duelDetails(board, "0", id => id).effects.map(row => row.title);
+  assert.equal(labels()[0], "知性 -1 · 自分の次のアクション");
+  try {
+    setDuelLanguage("en");
+    assert.deepEqual(labels(), ["Intellect -1", "Remaining action limit 0", "Halve base power, rounded up",
+      "Cannot draw cards", "Other continuous effect"].map(label => label + " · You · Next action"));
+  } finally {
+    setDuelLanguage("ja");
+  }
+});
+
 test("details omit missing numbers and keep pending and anonymous effects separate", () => {
   const board = progressFrame("b\teffect\t1\t-\tnextBy:1\tdefense:-2\tnextAction\ttrue\t2\n" +
     "b\tattack\tA\t-\t-\t0\nb\tcounter\t0\t1\t-\tenergy\t1\nb\ttotal\t0\t-");

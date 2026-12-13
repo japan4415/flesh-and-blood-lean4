@@ -165,7 +165,7 @@ private def equipmentSmoke : Option Bool := do
 
 #guard equipmentSmoke == some true
 
-private def detailFixture : Option GameState := do
+private def detailFixture (damage : Nat) : Option GameState := do
   let p : PlayerId := ⟨0⟩
   let q : PlayerId := ⟨1⟩
   let s : GameState := {
@@ -175,7 +175,7 @@ private def detailFixture : Option GameState := do
     { owner := who, controller := who, timestamp := ⟨0⟩, kind := .createdCard ⟨name⟩ }
   let (s, hero) ← addObject s (.player p .hero) (card p "WTR_038")
   let (s, atk) ← addObject s .combatChain (card p "WTR_057_R")
-  let (s, block) ← addObject s .combatChain ((card q "WTR_051_R").addCounterVal .minusOneDefense 1)
+  let (s, block) ← addObject s .combatChain ((card q "WTR_051_R").addCounterVal .minusOneDefense damage)
   let (s, secret) ← addObject s (.player q .arsenal)
     { card q "SECRET" with faceDown := true, extraCounters := [("SECRET", 1)] }
   let link : ChainLink := {
@@ -190,11 +190,30 @@ private def detailFixture : Option GameState := do
       id := 2, controller := q, source := secret,
       target := .obj secret, op := .addDefense 1, duration := .thisTurn }] }
 
-#guard detailFixture.map duelDetails == some [
-  "b\tattack\tWTR_057_R\t8\t10\t10", "b\ttotal\t0\t6", "b\tdefend\tWTR_051_R\t7\t6\t6",
+#guard (detailFixture 1).map duelDetails == some [
+  "b\tattack\tWTR_057_R\t8\t10\t10", "b\tcontext\tWTR_057_R\teffect\tpower:2\tWTR_038",
+  "b\ttotal\t0\t6", "b\tdefend\tWTR_051_R\t7\t6\t6",
+  "b\tcontext\tWTR_051_R\tcounter\tminus-one-defense\t1",
   "b\teffect\t0\tWTR_038\tcard:WTR_057_R\tpower:2\tlink\tfalse\t1",
   "b\teffect\t1\t-\tcard:-\tdefense:1\tturn\tfalse\t1",
   "b\tcounter\t1\t2\tWTR_051_R\tminus-one-defense\t1"]
+
+#guard (detailFixture 9).any fun s =>
+  (duelDetails s).take 6 == [
+    "b\tattack\tWTR_057_R\t8\t10\t10", "b\tcontext\tWTR_057_R\teffect\tpower:2\tWTR_038",
+    "b\ttotal\t0\t0", "b\tdefend\tWTR_051_R\t7\t-2\t0",
+    "b\tcontext\tWTR_051_R\tcounter\tminus-one-defense\t9", "b\tcontext\tWTR_051_R\tfloor\t-2"]
+
+-- A future buff must not appear on the current attack.
+#guard (detailFixture 1).any fun s =>
+  match s.activeEffects with
+  | [buff, hidden] =>
+    let future := { buff with waitsForNextTurn := true }
+    let restriction := { hidden with op := .cantDrawCards, target := .player hidden.controller }
+    let rows := duelDetails { s with activeEffects := [future, restriction] }
+    !rows.contains "b\tcontext\tWTR_057_R\teffect\tpower:2\tWTR_038" &&
+      rows.contains "b\teffect\t1\t-\tplayer:1\tnoDraw\tturn\tfalse\t1"
+  | _ => false
 
 -- Same face in both hands. Only the acting seat receives a decision for its own object.
 private def decisionFixture (points : Nat) : Option (List String × List String) := do

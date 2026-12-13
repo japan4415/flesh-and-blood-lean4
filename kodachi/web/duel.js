@@ -517,10 +517,11 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       if (!rows.length) continue;
       const section = node("section");
       section.append(node("h4", label));
-      for (const { title, description, value, expiry } of rows) {
+      for (const { title, description, value, expiry, notes } of rows) {
         const line = node("div", "", "duel-detail-row");
         line.append(node("strong", title), node("span", description));
         if (value != null) line.append(node("b", value));
+        for (const note of notes ?? []) line.append(node("small", note));
         if (expiry) line.append(node("small", expiry));
         section.append(line);
       }
