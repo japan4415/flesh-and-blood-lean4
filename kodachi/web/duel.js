@@ -248,6 +248,24 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   const controls = document.querySelector("#duel-controls");
   const grid = document.querySelector("#duel-board");
   const hand = document.querySelector("#duel-hand");
+  const jumps = node("nav", "", "duel-jumps");
+  jumps.setAttribute("aria-label", "対戦中の移動");
+  status.after(jumps);
+  for (const [label, region] of [["手札へ", hand], ["操作へ", controls], ["盤面へ", grid]]) {
+    const jump = node("button", label);
+    jump.type = "button";
+    jump.addEventListener("click", () => {
+      cancelPass();
+      const target = [...region.querySelectorAll("button:enabled, input:enabled, summary")]
+        .find(item => item.getClientRects().length);
+      if (target) target.focus();
+      else if (region.getClientRects().length) {
+        region.tabIndex = -1;
+        region.focus();
+      } else status.focus();
+    });
+    jumps.append(jump);
+  }
   const previewTitle = document.querySelector("#duel-preview-title");
   const previewImage = document.querySelector("#duel-preview-image");
   const inspect = document.querySelector("#duel-inspect");
@@ -309,7 +327,11 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   const list = node("ol");
   const motion = node("input");
   motion.type = "checkbox";
-  motion.checked = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  motion.checked = !reducedMotion.matches;
+  reducedMotion.addEventListener("change", () => {
+    if (reducedMotion.matches) motion.checked = false;
+  });
   const setting = node("label");
   setting.append(motion, "移動演出");
   const heading = node("div");
@@ -641,7 +663,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
         selection.append(actions);
         groups.push(selection);
       } else if (!progress && board.phase !== "setup" && general.length + names.length < board.actions.length) {
-        groups.push(node("p", "金枠のカードを選択してください。", "duel-action-hint"));
+        groups.push(node("p", "◆ のあるカードを選択してください。", "duel-action-hint"));
       }
       if (!selectedCard && names.length) groups.push(cardNameChoices(names));
 
@@ -671,6 +693,12 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   }
 
   function setDisabled() {
+    // Disabling a focused control would otherwise restart Tab at the page header.
+    const active = document.activeElement;
+    if ((paused || pending || submitted) && panel.contains(active) && active.matches(":focus-visible") &&
+        (active === auto || active === hold || active.matches("button[data-action]:not([data-action='inspect'])"))) {
+      status.focus();
+    }
     for (const item of panel.querySelectorAll("button[data-action]:not([data-action='inspect'])")) {
       item.disabled = paused || pending || submitted;
     }
@@ -691,7 +719,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     renderControls();
     controls.scrollTop = 0;
     showPreview();
-    if (keyboard) controls.querySelector(".duel-selection button:not(:disabled)")?.focus({ preventScroll: true });
+    if (keyboard) controls.querySelector(".duel-selection button:not(:disabled)")?.focus();
   }
 
   function clearSelection() {
@@ -701,7 +729,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     renderControls();
     showPreview();
     const target = opener.isConnected ? opener : controls.querySelector(`[data-object="${CSS.escape(id)}"]`);
-    (target ?? status).focus({ preventScroll: true });
+    (target ?? status).focus();
   }
 
   panel.addEventListener("keydown", event => {
@@ -905,6 +933,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     const board = current.board;
     renderDetails(board);
     panel.toggleAttribute("data-standalone", standalone);
+    jumps.hidden = !board || board.phase === "setup";
     panel.dataset.stage = !board ? "hero" : board.phase === "setup" ? "setup" : "play";
     seats.textContent = standalone ? "1対1 · 1ゲーム先取"
       : `第${current.round} / ${current.rounds}ラウンド · 自分 席 ${current.seat} ／ 相手 席 ${current.opponent}`;
@@ -1020,7 +1049,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       if (changed && data && !replay) schedulePass();
       if (opened) status.focus();
       else if (advanceFocus && data) {
-        (controls.querySelector(".duel-name-search") ?? status).focus({ preventScroll: true });
+        (controls.querySelector(".duel-name-search") ?? status).focus();
       }
     },
     setCatalog(data) {
