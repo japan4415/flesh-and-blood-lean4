@@ -17,13 +17,14 @@ from fab_ai.ui.inspector import DEFAULT_DECK_PATH, GameInspectorSession
 class PracticeGame:
     """Called under the session lock, including prediction and Lean step."""
 
-    def __init__(self, session: GameInspectorSession, game: str):
+    def __init__(self, session: GameInspectorSession, game: str, *, sample: bool = False):
         model = session._get_neural_model("active") if session.serving else None
         if model is None:
             raise RuntimeError("No serving model")
         deck = load_deck_file(DEFAULT_DECK_PATH)
         self.agent = NeuralAgent(
-            model, StateEncoder(session.catalog, starting_life=session._deck_starting_life(deck))
+            model, StateEncoder(session.catalog, starting_life=session._deck_starting_life(deck)),
+            greedy=not sample,
         )
         self.game = game
         self.backend = session._backend
@@ -95,7 +96,7 @@ class PracticeGame:
                 deck_name="Guardian practice",
                 seed=self.seed,
                 seat0="human",
-                seat1="active",
+                seat1="active" if self.agent.greedy else "active-sampled",
                 advisor="active",
                 human_seats=[0],
                 done=True,

@@ -1,9 +1,10 @@
 import { connectionError } from "./duel-controls.js";
 import { actionLabels, createDuelBoard } from "./duel.js";
 
-import { reviewTimeline, comparisons, drawTimeline } from "./replay.js";
+import { filterGames, reviewTimeline, comparisons, drawTimeline } from "./replay.js";
 import { playerBoard } from "./actor.js";
 
+const opponent = document.querySelector("#practice-opponent");
 const start = document.querySelector("#practice-start");
 const resume = document.querySelector("#practice-resume");
 const status = document.querySelector("#practice-status");
@@ -32,6 +33,7 @@ async function post(body) {
 async function run(op, action) {
   if (busy) return;
   busy = true;
+  const sample = op === "start" && opponent.value === "sample";
   status.removeAttribute("data-ready");
   start.hidden = resume.hidden = true;
   status.textContent = op === "start" ? "AI を起動しています…" :
@@ -50,6 +52,7 @@ async function run(op, action) {
     }
     if (view && op === "move") board.show(view, false, true);
     const body = op === "move" ? { op, game, revision: view.revision, action } : { op, game };
+    if (sample) body.opponent = "sample";
     let state = await post(body);
     while (state.thinking && state.game === game) {
       status.textContent = "AI が考えています…";
@@ -73,7 +76,8 @@ async function run(op, action) {
     }
   } catch (error) {
     const code = error.name === "TimeoutError" ? error.name : error.message;
-    const expired = ["410", "401", "403", "404"].includes(code);
+    const unsupported = sample && ["400", "409"].includes(code);
+    const expired = unsupported || ["410", "401", "403", "404"].includes(code);
     // A failed response can follow a committed move. Never resend the move on retry.
     board.show(undefined, false, false);
     if (expired) {
@@ -84,7 +88,8 @@ async function run(op, action) {
       start.textContent = "新しく対戦";
     }
     resume.hidden = !game;
-    status.textContent = connectionError(code, !resume.hidden);
+    status.textContent = unsupported ? "抽選方式を開始できません。最も確率が高い手を選ぶ方式でお試しください。"
+      : connectionError(code, !resume.hidden);
     start.hidden = !resume.hidden;
     historyPanel.hidden = start.hidden;
   } finally {
@@ -171,6 +176,43 @@ function renderFrame() {
   }
 }
 
+const library = document.querySelector("#library");
+const filters = document.querySelector("#filters");
+const more = document.querySelector("#more-games");
+const outcomes = { win: "勝利", loss: "敗北", draw: "引き分け", truncated: "上限到達" };
+let records = [];
+
+function showGames() {
+  const matches = filterGames(records, Object.fromEntries(new FormData(filters)), catalog);
+  document.querySelector("#game-count").textContent =
+    `読み込み済み ${records.length} 件中 ${matches.length} 件 · 保存日時の新しい順` +
+    (more.hidden ? "" : " · 未読込の棋譜があります");
+  games.replaceChildren();
+  const heroName = id => catalog[id]?.name ?? id ?? "未登録";
+  for (const item of matches) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.onclick = () => browse("replay", item.game);
+    button.dataset.outcome = item.outcome ?? "unknown";
+    for (const text of [outcomes[item.outcome] ?? "未登録",
+      `${heroName(item.hero)} vs ${heroName(item.opponent)}`,
+      item.turns == null ? "ターン未登録" : `${item.turns} ターン`,
+      new Date(item.uploaded).toLocaleString("ja-JP")]) {
+      const span = document.createElement("span");
+      span.textContent = text;
+      button.append(span);
+    }
+    games.append(button);
+  }
+}
+filters.oninput = showGames;
+filters.querySelector("button").onclick = () => {
+  filters.reset();
+  showGames();
+};
+filters.onsubmit = event => event.preventDefault();
+more.onclick = () => browse("list", records.at(-1)?.game);
+
 async function browse(op, id) {
   if (busy) return;
   busy = true;
@@ -182,20 +224,11 @@ async function browse(op, id) {
     const data = await post({ op, game: id });
     if (!historyPanel.open) return;
     if (op === "list") {
-      games.replaceChildren();
-      const add = (text, callback) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.textContent = text;
-        button.onclick = callback;
-        games.append(button);
-      };
-      for (const item of data.games) {
-        add(new Date(item.uploaded).toLocaleString("ja-JP"), () => browse("replay", item.game));
-      }
-      if (id) add("先頭へ", () => browse("list"));
-      if (data.more) add("次の一覧", () => browse("list", data.games.at(-1).game));
-      status.textContent = data.games.length ? "再生する対戦を選んでください。" : "保存された棋譜はありません。";
+      records = id ? records.concat(data.games) : data.games;
+      more.hidden = !data.more;
+      library.hidden = false;
+      showGames();
+      status.textContent = records.length ? "" : "保存された棋譜はありません。";
     } else {
       archive = data;
       view = undefined;
@@ -203,7 +236,7 @@ async function browse(op, id) {
       position.max = archive.frames.length;
       position.value = 0;
       prepareTimeline();
-      games.hidden = true;
+      library.hidden = true;
       playback.hidden = false;
       renderFrame();
       status.textContent = "棋譜再生中 · AI の手番は省略しています。";
@@ -220,7 +253,9 @@ async function browse(op, id) {
 
 historyPanel.ontoggle = () => {
   if (historyPanel.open) {
-    games.hidden = false;
+    library.hidden = true;
+    records = [];
+    games.replaceChildren();
     void browse("list");
   } else if (archive) {
     archive = undefined;
@@ -232,7 +267,7 @@ historyPanel.ontoggle = () => {
 document.querySelector("#back-games").onclick = () => {
   archive = undefined;
   playback.hidden = true;
-  games.hidden = false;
+  library.hidden = false;
   board.show(undefined, false, false);
   status.textContent = "再生する対戦を選んでください。";
   games.querySelector("button")?.focus();

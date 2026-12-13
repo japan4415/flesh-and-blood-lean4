@@ -199,7 +199,11 @@ test("only the owner can replay without inference, version drift hides analysis"
 	const game = crypto.randomUUID();
 	const owner = crypto.randomUUID();
 	const other = crypto.randomUUID();
-	const board = { result: "won", winner: 0 };
+	const board = { result: "won", winner: 0, turn: 17, zones: {
+		self_hero: { cards: [{ card: "BDD_001" }] }, opp_hero: { cards: [{ card: "BDD_001" }] },
+		self_hand: { cards: [{ card: "PRIVATE" }] },
+	} };
+	let metadata;
 	const record = JSON.stringify({ seed: 81, kifu_id: game });
 	const frames = [{ board: { result: "ongoing" }, action: 0, review: { value: 0.1, policy: [1] } }];
 	const objects = new Map();
@@ -209,11 +213,12 @@ test("only the owner can replay without inference, version drift hides analysis"
 			fetch: async () => Response.json({ game, revision: 2, board, record, frames }),
 		}) },
 		STORAGE_BUCKET: {
-			async put(key, body) { objects.set(key, body); return {}; },
+			async put(key, body, options) { metadata = options.customMetadata; objects.set(key, body); return {}; },
 			async get(key) { return objects.has(key) ? new Response(objects.get(key)) : null; },
-			async list({ prefix, startAfter }) {
+			async list({ prefix, startAfter, include }) {
+				assert.deepEqual(include, ["customMetadata"]);
 				const keys = [...objects.keys()].filter(k => k.startsWith(prefix) && (!startAfter || k > startAfter));
-				return { objects: keys.map(key => ({ key })), truncated: false };
+				return { objects: keys.map(key => ({ key, customMetadata: metadata })), truncated: false };
 			},
 		},
 	};
@@ -224,7 +229,13 @@ test("only the owner can replay without inference, version drift hides analysis"
 		game, revision: 2, saved: true, board,
 	});
 	delete env.FAB_AI_SESSION;
+	assert.deepEqual(metadata, { outcome: "win", turns: "17", hero: "BDD_001", opponent: "BDD_001" });
+	metadata.private = "hidden";
+	assert.deepEqual((await (await send(owner, { op: "list" })).json()).games, [
+		{ game, outcome: "win", turns: 17, hero: "BDD_001", opponent: "BDD_001" },
+	]);
 	assert.deepEqual((await (await send(other, { op: "list" })).json()).games, []);
+	metadata = undefined;
 	assert.deepEqual((await (await send(owner, { op: "list" })).json()).games, [{ game }]);
 	assert.deepEqual((await (await send(owner, { op: "list", game })).json()).games, []);
 	const read = sid => send(sid, { game, op: "replay" });

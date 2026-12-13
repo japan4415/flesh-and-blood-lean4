@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { practice } from "../cloudflare/src/practice.ts";
-import { comparisons, reviewTimeline } from "../web/replay.js";
+import { comparisons, filterGames, reviewTimeline } from "../web/replay.js";
 
 const origin = "https://test.invalid";
 const game = crypto.randomUUID();
@@ -104,4 +104,36 @@ test("compare the played action with distinct alternatives without changing stor
   for (const review of [null, { policy: [1] }, { policy: [0, 0, NaN, 1, 0] }]) {
     assert.deepEqual(comparisons({ ...frame, review }), []);
   }
+});
+
+test("only practice start may opt into policy sampling", async () => {
+  const cookie = "__Host-kodachi_practice=" + crypto.randomUUID();
+  const env = {
+    PRACTICE_LIMIT: { limit: async () => ({ success: true }) },
+    PRACTICE: { fetch: async (_, init) => Response.json(JSON.parse(init.body)) },
+  };
+  const start = { op: "start", game, opponent: "sample" };
+  assert.deepEqual(await (await practice(request(start, cookie), env)).json(), start);
+  for (const change of [{ opponent: "unknown" }, { op: "state" }, { op: "list" },
+    { op: "move", revision: 1, action: 0 }, { model: "test" }]) {
+    assert.equal((await practice(request({ ...start, ...change }, cookie), env)).status, 400);
+  }
+});
+
+test("history combines local date, either hero, outcome and turn bounds without reordering the cursor", () => {
+  const catalog = { BDD_001: { name: "Bravo, Flattering Showman" } };
+  const items = [
+    { uploaded: new Date(2026, 0, 2, 23, 59), hero: "BDD_001", outcome: "loss", turns: 15 },
+    { uploaded: new Date(2026, 0, 3, 0, 0), opponent: "BDD_001", outcome: "win", turns: 12 },
+    { uploaded: new Date(2026, 0, 1, 12) },
+  ];
+  const [loss, win, legacy] = items;
+  const filter = options => filterGames(items, { hero: "", ...options }, catalog);
+  assert.deepEqual(filter({}), [win, loss, legacy]);
+  assert.deepEqual(filter({ hero: " BRAVO ", from: "2026-01-03", until: "2026-01-03" }), [win]);
+  assert.deepEqual(filter({ hero: "bdd_001", outcome: "loss", minTurns: "15", maxTurns: "15" }), [loss]);
+  assert.deepEqual(filter({ outcome: "unknown" }), [legacy]);
+  assert.deepEqual(filter({ maxTurns: "11" }), []);
+  assert.deepEqual(filter({ minTurns: "0" }), [win, loss]);
+  assert.deepEqual(items, [loss, win, legacy]);
 });

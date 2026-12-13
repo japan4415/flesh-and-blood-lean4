@@ -40,16 +40,42 @@
           <h2>AI 練習対戦</h2>
           <a href="/silver-age">対人戦に戻る</a>
         </div>
-        <p>Silver Age · Guardian 練習デッキ（Bravo）同士で対戦します。装備とデッキは自動で選択されます。</p>
+        <p>Silver Age · 自分と AI はともに Bravo（Guardian）。デッキと装備は固定です。</p>
         <p>終局時に棋譜と自分の手番の AI 評価を非公開で保存します。学習には使用しません。練習を中断すると、一定時間後に対戦が終了します。</p>
         <div class="draft-actions">
+          <label id="practice-choice">対戦 AI の手の選び方
+            <select id="practice-opponent">
+              <option value="greedy">最も確率が高い手</option>
+              <option value="sample">方策確率に沿って抽選</option>
+            </select>
+          </label>
           <button type="button" id="practice-start">Bravo で AI と対戦</button>
           <button type="button" id="practice-resume" hidden>再接続</button>
         </div>
         <details id="history">
           <summary>自分の棋譜と AI 解析</summary>
           <p>このブラウザの Cookie が有効な間だけ閲覧できます。共有端末ではご注意ください。</p>
-          <div class="draft-actions" id="games"></div>
+          <div id="library" hidden>
+            <form id="filters">
+              <label>ヒーロー名・ID<input type="search" name="hero" placeholder="自分または相手"></label>
+              <label>勝敗<select name="outcome">
+                <option value="">すべて</option>
+                <option value="win">勝利</option>
+                <option value="loss">敗北</option>
+                <option value="draw">引き分け</option>
+                <option value="truncated">上限到達</option>
+                <option value="unknown">未登録</option>
+              </select></label>
+              <label>保存日（開始）<input type="date" name="from"></label>
+              <label>保存日（終了）<input type="date" name="until"></label>
+              <label>最短ターン<input type="number" min="0" name="minTurns"></label>
+              <label>最長ターン<input type="number" min="0" name="maxTurns"></label>
+              <button type="button">条件をクリア</button>
+            </form>
+            <p id="game-count" role="status"></p>
+            <div id="games"></div>
+            <button type="button" id="more-games" hidden>さらに読み込む</button>
+          </div>
           <div id="playback" hidden>
             <div class="review-nav">
               <div class="draft-actions">

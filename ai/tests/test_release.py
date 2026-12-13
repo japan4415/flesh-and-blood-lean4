@@ -250,7 +250,8 @@ def test_compatibility_publication_requires_reviewed_digest(
     assert Release.model_validate_json(capsys.readouterr().out) == result
 
 
-def test_kodachi_practice_game(artifact, monkeypatch):
+@pytest.mark.parametrize("sample", [False, True])
+def test_kodachi_practice_game(artifact, monkeypatch, sample):
     """Run a neural match to completion and verify the stored trace against Lean."""
     import uuid
 
@@ -273,7 +274,12 @@ def test_kodachi_practice_game(artifact, monkeypatch):
 
                 assert send("state").status_code == 410
                 assert send("start", model="unknown").status_code == 409
-                state = send("start").json()
+                assert send("start", opponent="invalid").status_code == 409
+                options = {"opponent": "sample"} if sample else {}
+                state = send("start", **options).json()
+                assert server.practice.agent.greedy is not sample
+                assert send("start", **({} if sample else {"opponent": "sample"})).status_code == 409
+                assert send("state", opponent="sample").status_code == 409
                 assert send("state", game=str(uuid.uuid4())).status_code == 409
                 first = True
                 for _ in range(2001):
@@ -303,6 +309,7 @@ def test_kodachi_practice_game(artifact, monkeypatch):
                         first = False
                 assert not first
                 record = KifuRecord.model_validate_json(state["record"])
+                assert record.seat1 == ("active-sampled" if sample else "active")
                 assert record.done and record.kifu_id == game and record.replay
                 assert send("state").json() == state
                 steps = list(

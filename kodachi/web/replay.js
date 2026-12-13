@@ -44,3 +44,20 @@ export function drawTimeline(svg, values) {
   if (missing) path(missing, "#a8afb3", 3);
   if (curve) path(curve, "#74dfcc", 2.5);
 }
+
+// Compare the same local calendar date that is displayed in the history.
+export function filterGames(items, filters, catalog) {
+  const query = filters.hero.trim().toLowerCase();
+  return items.filter(item => {
+    const date = new Date(item.uploaded);
+    const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+      .map(part => String(part).padStart(2, "0")).join("-");
+    const heroes = [item.hero, item.opponent].filter(Boolean)
+      .map(id => [id, catalog[id]?.name].join(" ").toLowerCase());
+    return (!query || heroes.some(hero => hero.includes(query))) &&
+      (!filters.outcome || (item.outcome ?? "unknown") === filters.outcome) &&
+      (!filters.from || day >= filters.from) && (!filters.until || day <= filters.until) &&
+      (!filters.minTurns || item.turns >= Number(filters.minTurns)) &&
+      (!filters.maxTurns || item.turns <= Number(filters.maxTurns));
+  }).sort((a, b) => Date.parse(b.uploaded) - Date.parse(a.uploaded));
+}
