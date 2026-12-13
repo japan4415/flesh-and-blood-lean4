@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { practice } from "../cloudflare/src/practice.ts";
-import { comparisons, filterGames, reviewTimeline } from "../web/replay.js";
+import { comparisons, filterGames, replayNotice, reviewTimeline } from "../web/replay.js";
 
 const origin = "https://test.invalid";
 const game = crypto.randomUUID();
@@ -150,5 +150,21 @@ test("practice branches accept only a frame and action in an authenticated repla
   for (const change of [{ frame: -1 }, { action: true }, { action: 1.1 }, { seed: 12 }, { record: "x" },
     { sid: crypto.randomUUID() }, { revision: 0 }, { choices: [] }]) {
     assert.equal((await practice(request({ ...branch, ...change }, cookie), env)).status, 400);
+  }
+});
+
+test("replay notices explain verified mismatches without echoing unknown reasons", () => {
+  const notice = mismatch => replayNotice({ compatible: false, mismatch });
+  assert.match(notice("model"), /モデルの版/);
+  assert.match(notice("engine"), /エンジンの版/);
+  assert.match(notice("model-engine"), /両方/);
+  assert.match(notice("release"), /配信内容/);
+  assert.match(notice("unavailable"), /配信設定/);
+  assert.match(notice(), /互換性/);
+  assert.equal(notice("private"), notice());
+  assert.equal(replayNotice({ compatible: true }), "");
+  for (const compatible of [undefined, "false", 1]) {
+    assert.equal(replayNotice({ compatible }), notice());
+    assert.deepEqual(reviewTimeline({ frames: [{ review: { value: .3 } }], compatible }).values, [null]);
   }
 });
