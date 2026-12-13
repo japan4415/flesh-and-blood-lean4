@@ -1214,3 +1214,8 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
   .duel-settings header { padding-block: .3rem; }
   #duel .duel-settings label { margin-block: .25rem; }
 }
+
+#duel .duel-card[data-action="selectCard"] {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
