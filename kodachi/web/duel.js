@@ -1,5 +1,5 @@
 import { shortcuts, shortcutAction, importantEvent, notificationSound } from "./duel-controls.js";
-import { duelDetails } from "./duel-details.js";
+import { duelDetails, handDecision } from "./duel-details.js";
 import { cardMedia } from "./cards.js";
 
 const zones = {
@@ -59,7 +59,7 @@ export function decodeDuel(data) {
         const [id, card] = token.split(":");
         return { id, card };
       }) : [] };
-    } else if (type === "b") {
+    } else if (type === "b" || type === "h") {
       (board.duelDetails ??= []).push(row);
     } else if (type === "l") {
       (board.duelLog ??= []).push(row);
@@ -482,7 +482,16 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     previewImage.replaceChildren(...(card ? [cardMedia(card)] : []));
   }
 
-  function openInspector(id) {
+  const explanation = node("div", "", "duel-explanation");
+  explanation.hidden = true;
+  inspectImage.before(explanation);
+  function openInspector(id, decision) {
+    explanation.hidden = !decision;
+    explanation.replaceChildren();
+    if (decision) {
+      explanation.toggleAttribute("data-allowed", decision.allowed);
+      explanation.append(node("strong", decision.label), node("span", decision.message));
+    }
     const card = cardInfo(id);
     inspectTitle.textContent = card.name;
     inspectImage.replaceChildren(cardMedia(card));
@@ -623,7 +632,8 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
           const media = cardMedia(cardInfo(card));
           media.setAttribute("aria-hidden", "true");
           selection.append(media);
-          actions.append(button("拡大", "inspect", () => openInspector(card)));
+          const decision = handDecision(board, side(), selectedCard.id);
+          actions.append(button("拡大", "inspect", () => openInspector(card, decision)));
         }
         actions.append(button("解除", "deselect", clearSelection));
         selection.append(title);
@@ -749,10 +759,11 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       const available = id === "-" ? [] : board.actions.filter((move) => actionObject(move) === id);
       const selectable = available.length > 0 && board.phase !== "setup";
       const cardName = visible ? cardInfo(card).name : card === "?" ? "効果" : "裏向き";
+      const decision = key === "self.hand" && visible && handDecision(board, side(), id);
       const face = selectable || visible
         ? button("", selectable ? "selectCard" : "inspect", (event) => {
             if (selectable) selectCard(id, card, face, event.detail === 0);
-            else openInspector(card);
+            else openInspector(card, decision);
           })
         : node("div");
       face.className = "duel-card";
@@ -778,7 +789,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       if (visible) face.append(node("span", cardName, "duel-card-name"));
       if (!visible && !selectable) face.append(node("span", cardName, "duel-visually-hidden"));
       if (face.tagName === "BUTTON") {
-        face.title = [cardName, pitch && "ピッチ " + pitch, ...labels].filter(Boolean).join(" · ");
+        face.title = [cardName, pitch && "ピッチ " + pitch, ...labels, decision?.label, decision?.message].filter(Boolean).join(" · ");
         face.setAttribute("aria-label", face.title + (selectable ? "の操作を選ぶ" : ""));
       }
       if (visible && board.phase !== "setup") {
@@ -992,7 +1003,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       pending = waiting;
       panel.hidden = !data;
       panel.toggleAttribute("data-event-finished", data?.status === "final");
-      if ((!data || privateViewEnded) && inspect.open) inspect.close();
+      if ((!data || privateViewEnded || (changed && !explanation.hidden)) && inspect.open) inspect.close();
       if (!data) {
         if (details.open) details.close();
         if (drawer.open) drawer.close();

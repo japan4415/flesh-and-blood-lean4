@@ -107,4 +107,61 @@ public def duelDetails (s : GameState) : List String :=
   let combat := (s.combat.bind CombatChain.activeLink?).toList.flatMap (combatRows s)
   combat ++ effects ++ objects.flatMap (counters s)
 
+/-- One blocking condition for an ordinary play, only after all legal play modes
+have been ruled out. Never expose an effect source or a hidden target. -/
+private def playBlock (s : GameState) (p : PlayerId) (id : ObjId) : String := Id.run do
+  if s.isFrozen id then return "frozen"
+  if opposingAnnouncementsProhibited s p || ownedCardAnnouncementDenied s p id then return "announcement"
+  let some card := s.baseCardDefOf? id | return "restricted"
+  if card.splitRight.isSome then return "restricted"
+  let face := card.front
+  if face.hasSubtype .arrow then return "arrow"
+  if face.playRequirement.any (· == .arsenalOnly) then return "arsenal"
+  if face.playRequirement.any (· == .outsideHand) then return "outsideHand"
+  if face.cost.any (s.prohibitsPitchOrPlayCost p) then return "cost"
+  if face.hasType .instant then return "restricted"
+  if face.hasType .action then
+    if !s.canTakeAction p then return "limit"
+    if s.active != some p then return "turn"
+    if s.phase != .actionPhase then return "phase"
+    if !(s.zone .stack).isEmpty then return "stack"
+    if s.combat.any (·.step != .resolution) then return "chain"
+    if (s.poolOf p).actionPoints == 0 then return "points"
+  if (face.hasType .attackReaction || face.hasType .defenseReaction) &&
+      !s.combat.any (·.step == .reaction) then return "reaction"
+  return "restricted"
+
+private def defenseBlock (s : GameState) (id : ObjId) : String := Id.run do
+  let some link := s.combat.bind CombatChain.activeLink? | return "restricted"
+  let some face := s.objectFace? id | return "restricted"
+  if face.hasType .defenseReaction then return "reaction"
+  if face.defense.isNone then return "noDefense"
+  if link.handDefenseForbiddenAtDeclaration then return "hand"
+  if linkHasKeyword s link .dominate && !link.defendingFromHand.isEmpty then return "dominate"
+  if face.hasType .action && linkHasKeyword s link .overpower && link.defendedActionCount > 0 then
+    return "overpower"
+  return "restricted"
+
+/-- Private decision rows belong only to the acting seat. Keep them separate from
+the public log and combat details. The supplied legal actions decide availability. -/
+public def handDecisions (s : GameState) (p : PlayerId) (actions : List Action) : List String := Id.run do
+  if s.result.isSome || s.phase == .setup then return []
+  let (actor, kind) ← match s.pending with
+    | .priority who _ :: _ => pure (who, "play")
+    | .defendPick who :: _ => pure (who, "defend")
+    | .choosePitch who .. :: _ | .choosePreventionPitch who :: _ => pure (who, "pitch")
+    | _ => return []
+  if actor != p then return []
+  return (s.zone (.player p .hand)).map fun id =>
+    let allowed := actions.any fun a => a.actor == .player p && match a.kind with
+      | .playCard obj .. => kind == "play" && obj == id
+      | .defendCard obj => kind == "defend" && obj == id
+      | .pitchCard obj => kind == "pitch" && obj == id
+      | _ => false
+    let reason := if allowed then "allowed" else match kind with
+      | "play" => playBlock s p id
+      | "defend" => defenseBlock s id
+      | _ => if !canPitchCard s p id then "pitchRule" else "payment"
+    String.intercalate "\t" ["h", toString id.n, kind, reason]
+
 end FabDriver

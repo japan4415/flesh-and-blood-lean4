@@ -547,7 +547,8 @@ def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
           String.intercalate "\t" ["z", name, toString (s.zone zone).length, s!"{id.n}:{card.val}"]
         | none => zoneRow s known zone name visible
       else zoneRow s known zone name visible
-    String.intercalate "\n" ([header] ++ progress ++ combat.toList ++ dice ++ rows ++ inspection ++ duelDetails s ++ duel.log.encode ++ moves ++ fill)
+    String.intercalate "\n" ([header] ++ progress ++ combat.toList ++ dice ++ rows ++ inspection ++ duelDetails s ++
+      handDecisions s p actions ++ duel.log.encode ++ moves ++ fill)
 
 end FabDriver
 

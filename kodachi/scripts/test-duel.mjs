@@ -3,7 +3,7 @@ import test from "node:test";
 import { shortcutAction, importantEvent, connectionError, notificationSound } from "../web/duel-controls.js";
 import { automaticPass, cardStatus, combatDifference, combatStatus, decisionPrompt, decodeDuel, duelHistory, paymentSummary, selectionSummary, statText } from "../web/duel.js";
 import { move, playerBoard } from "../web/actor.js";
-import { duelDetails } from "../web/duel-details.js";
+import { duelDetails, handDecision } from "../web/duel-details.js";
 
 test("practice numbers and WASM text preserve zero, including combat and hand", () => {
   const practice = playerBoard({ phase: "action_phase", actions: [], resources: 0,
@@ -256,4 +256,32 @@ test("connection messages distinguish recovery, stale state and expired sessions
   assert.match(connectionError("410", false), /有効期限/);
   assert.match(connectionError("401", false), /再読み込み/);
   assert.match(connectionError("network", false), /もう一度開始/);
+});
+
+test("private Lean hand decisions distinguish copies and are never public combat details", () => {
+  const { board } = decodeDuel({ seat: 1, revision: 2, heroes: [], board: [
+    "v\tactionPhase\t1\t0\t0\t20\t20\t0\t0\t0\t-",
+    "z\tself.hand\t2\t11:WTR_057_R 12:WTR_057_R",
+    "h\t11\tplay\tallowed", "h\t12\tplay\tfrozen", "a\t0\tplay\t11\tWTR_057_R\t",
+  ].join("\n") });
+  assert.equal(handDecision(board, "0", "11").allowed, true);
+  assert.match(handDecision(board, "0", "12").message, /凍結/);
+  assert.equal(handDecision(board, "1", "11"), undefined);
+  assert.equal(handDecision(board, "0", "13"), undefined);
+  assert.deepEqual(duelDetails(board, "0", id => id), { combat: [], effects: [], counters: [], badges: new Map() });
+});
+
+test("practice and replay display only known reasons on the acting hand, including zero IDs", () => {
+  const raw = { phase: "action_phase", result: "ongoing", actions: [],
+    zones: { self_hand: { cards: [{ id: "0", card: "WTR_057_R" }, { id: "1", card: null }] } } };
+  const check = (row, id = "0") => handDecision(playerBoard({ ...raw, duelDetails: [row] }, 1), "0", id);
+  assert.match(check("h\t0\tplay\tpoints").message, /アクションポイント/);
+  assert.match(check("h\t0\tdefend\tdominate").message, /Dominate/);
+  assert.match(check("h\t0\tpitch\tpayment").message, /支払い/);
+  assert.equal(check("h\t1\tpitch\tpayment", "1"), undefined);
+  for (const row of [null, "h\t0\tplay\tunknown", "h\t0\tplay\tfrozen\textra",
+    "h\t0\tconstructor\tallowed", "h\t0\tdefend\tpoints", "h\t0\tplay\t__proto__"]) {
+    assert.equal(check(row), undefined);
+  }
+  assert.equal(handDecision(playerBoard(raw), "0", "0"), undefined);
 });

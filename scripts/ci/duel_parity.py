@@ -100,7 +100,7 @@ def validate(
             frames.append([[]])
         elif line == "@seat 1" and frames and len(frames[-1]) == 1:
             frames[-1].append([])
-        elif frames and line.startswith(("v\t", "a\t", "z\t", "c\t", "d\t", "u\t", "l\t", "b\t")):
+        elif frames and line.startswith(("v\t", "a\t", "z\t", "c\t", "d\t", "u\t", "l\t", "b\t", "h\t")):
             frames[-1][-1].append(line)
         else:
             raise ValueError(f"{label}: malformed trace at step {len(events)}")
@@ -120,6 +120,18 @@ def validate(
         if combat[0] != combat[1]:
             raise ValueError(f"{label}: step {step}: combat differs between seats")
         for seat, view in enumerate(frame):
+            hand_ids = {card.split(":")[0] for row in view if row.startswith("z\tself.hand\t")
+                        for card in row.split("\t")[3].split()}
+            decisions = [row.split("\t") for row in view if row.startswith("h\t")]
+            if decisions and (view[0].split("\t")[4] != str(seat) or
+                              {row[1] for row in decisions} != hand_ids):
+                raise ValueError(f"{label}: step {step}: wrong hand for private explanations")
+            for _, obj, kind, reason in decisions:
+                modes = {"play", "instant", "play-right", "meld"} if kind == "play" else {kind}
+                allowed = any(row.startswith("a\t") and row.split("\t")[2] in modes
+                              and row.split("\t")[3] == obj for row in view)
+                if allowed != (reason == "allowed"):
+                    raise ValueError(f"{label}: step {step}: explanation disagrees with legal actions")
             progress = [row for row in view if row.startswith("u\t")]
             pitches = {row.split("\t")[3] for row in view if row.startswith("a\t") and row.split("\t")[2] == "pitch"}
             if pitches:
@@ -142,6 +154,9 @@ def validate(
     if not hidden and not any("Fab.Event.pitched" in e for e in events):
         raise ValueError(f"{label}: missing pitch event")
     if case.name == "classic_constructed" and not hidden:
+        for step, seat, kind in [(5, 0, "play"), (6, 0, "pitch"), (12, 1, "defend")]:
+            if not any(row.startswith("h\t") and row.split("\t")[2] == kind for row in frames[step][seat]):
+                raise ValueError(f"{label}: step {step}: missing {kind} decision")
         history = [row.split("\t")[4] for row in frames[10][0] if row.startswith("l\t")]
         if history[-5:] != ["play", "pitch", "pitch", "resolve", "attack"]:
             raise ValueError(f"{label}: step 10: incorrect public history")

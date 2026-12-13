@@ -86,3 +86,49 @@ export function duelDetails(board, side, name) {
   if (result.total) result.combat.push(result.total);
   return result;
 }
+
+// Only translate a private row for the matching hand object. Card IDs can repeat.
+const decisions = {
+  play: {
+    frozen: "凍結中のカードはプレイできません。",
+    announcement: "場の効果により、プレイの宣言が禁止されています。",
+    arrow: "矢は弓をコントロールし、アーセナルからプレイします。",
+    arsenal: "アーセナルからのみプレイできます。",
+    outsideHand: "手札以外の領域からプレイする必要があります。",
+    cost: "このコストのカードは効果で制限されています。",
+    limit: "現在の効果でアクションが制限されています。",
+    turn: "通常のアクションは自分のターンにプレイします。",
+    phase: "通常のアクションはアクションフェーズにプレイします。",
+    stack: "通常のアクションはスタックが空になるまで待ちます。",
+    chain: "戦闘チェーンのこのステップでは通常のアクションをプレイできません。",
+    points: "通常のアクションにはアクションポイントが1点必要です。",
+    reaction: "リアクションカードは戦闘のリアクションステップでプレイします。",
+    restricted: "現在のプレイ条件を満たしていません。",
+  },
+  defend: {
+    reaction: "防御リアクションは防御カードの選択後、リアクションステップでプレイします。",
+    noDefense: "このカードには防御値がありません。",
+    hand: "この攻撃は手札からの防御を禁止しています。",
+    dominate: "Dominate により、手札から防御に使えるのは1枚までです。",
+    overpower: "Overpower により、防御に使えるアクションカードは1枚までです。",
+    restricted: "この攻撃の防御条件を満たしていません。",
+  },
+  pitch: {
+    pitchRule: "ピッチ値がないか、カード名・コスト・色の制限を受けています。",
+    payment: "今回の支払い条件ではこのカードをピッチできません。",
+  },
+};
+export function handDecision(board, side, id) {
+  if (!board || board.acting !== side || !["0", "1"].includes(side) ||
+      !["-", "ongoing"].includes(board.result) || !Array.isArray(board.duelDetails) ||
+      !board.zones?.["self.hand"]?.cards.some(item => item.id === id && item.card && !["?", "-"].includes(item.card))) return;
+  for (const row of board.duelDetails) {
+    if (typeof row !== "string") continue;
+    const [tag, object, kind, reason, extra] = row.split("\t");
+    if (tag !== "h" || object !== id || extra !== undefined || !Object.hasOwn(decisions, kind)) continue;
+    const label = { play: "プレイ", defend: "防御", pitch: "ピッチ" }[kind];
+    if (reason === "allowed") return { label: label + "可能", allowed: true, message: "この局面で選べる操作です。" };
+    const message = lookup(decisions[kind], reason);
+    if (message) return { label: label + "不可", allowed: false, message };
+  }
+}
