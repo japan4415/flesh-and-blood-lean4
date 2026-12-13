@@ -22,6 +22,21 @@ const count = document.querySelector("#connection-count");
 const table = document.querySelector("#connections");
 const invitedRoom = new URL(location.href).searchParams.get("room");
 const savedSeat = `${roomPath.slice(1)}-seat:${invitedRoom}`;
+const copyResult = document.querySelector("#copy-result");
+const newRoom = document.querySelector("#new-room");
+document.querySelector("#copy-invite")?.addEventListener("click", async () => {
+  const current = session;
+  if (!current || current.seat !== 1) return;
+  try {
+    await navigator.clipboard.writeText(inviteUrl.value);
+    if (current === session) copyResult.textContent = "参加用リンクをコピーしました。";
+  } catch {
+    if (current !== session) return;
+    inviteUrl.focus();
+    inviteUrl.select();
+    copyResult.textContent = "選択したリンクを手動でコピーしてください。";
+  }
+});
 const batchSize = 10;
 const connectTimeout = 20_000;
 const links = new Map();
@@ -303,7 +318,17 @@ function render() {
   const active = connected().length;
   reconnect.hidden = !session || host || active > 0;
   reconnect.disabled = reconnecting;
-  const total = `${active} / ${seats.length} 接続`;
+  const total = !constructed ? `${active} / ${seats.length} 接続`
+    : !session ? "未接続" : active ? "接続済み" : reconnecting ? "再接続中"
+      : host && !links.size ? "参加待ち" : "接続中";
+  if (constructed) {
+    count.dataset.connected = String(active > 0);
+    const title = document.querySelector("#room-title");
+    title.textContent = session ? (host ? "ホスト" : "ゲスト") : invitedRoom ? "対戦への招待" : "対戦ルーム";
+    leave.textContent = host ? "ルームを終了" : "退出";
+    newRoom.hidden = !invitedRoom || Boolean(session);
+    newRoom.href = roomPath;
+  }
   if (count.textContent !== total) count.textContent = total;
   if (probe) probe.disabled = active === 0;
   table?.replaceChildren(...seats.map((seat) => {
@@ -373,7 +398,7 @@ function connectionChanged(link) {
   if (links.get(link.id) !== link) return;
   if (ready(link)) {
     clearTimeout(reconnectTimer);
-    if (session?.seat !== 1) status.textContent = `席 ${session.seat} として参加中`;
+    if (session?.seat !== 1) status.textContent = constructed ? "" : `席 ${session.seat} として参加中`;
   } else if (session?.seat !== 1 && !reconnecting &&
              (["closed", "failed", "disconnected"].includes(link.pc.connectionState) ||
               link.channel?.readyState === "closed")) {
@@ -550,6 +575,7 @@ function stop(notify) {
   enter.disabled = false;
   enter.hidden = false;
   invite.hidden = true;
+  if (copyResult) copyResult.textContent = "";
   leave.hidden = true;
   if (invitedRoom) enter.textContent = sessionStorage.getItem(savedSeat) ? "同じ席に再接続" : "ルームに参加";
   render();
@@ -604,7 +630,7 @@ enter.addEventListener("click", async () => {
     socketResumeAttempt = 0;
     enter.hidden = true;
     leave.hidden = false;
-    status.textContent = room.seat === 1 ? "ホストとして参加中" : `席 ${room.seat} として参加中`;
+    status.textContent = constructed ? "" : room.seat === 1 ? "ホストとして参加中" : `席 ${room.seat} として参加中`;
     if (room.seat === 1) {
       const url = new URL(roomPath, location.origin);
       url.searchParams.set("room", room.roomId);
@@ -617,7 +643,9 @@ enter.addEventListener("click", async () => {
   } catch (error) {
     if (wsSignaling) closeSocket(1000, "enter-failed");
     enter.disabled = false;
-    status.textContent = error.message;
+    status.textContent = constructed && invitedRoom && error.status === 404
+      ? "ルームが見つかりません。ホストに新しい参加用リンクを依頼してください。"
+      : error.message;
   }
 });
 
@@ -645,7 +673,9 @@ window.addEventListener("pagehide", (event) => {
 });
 if (invitedRoom) {
   enter.textContent = sessionStorage.getItem(savedSeat) ? "同じ席に再接続" : "ルームに参加";
-  status.textContent = "参加するとホストとの接続を開始します。";
+  status.textContent = constructed && sessionStorage.getItem(savedSeat)
+    ? "前回の席への再接続を試みます。席が残っていない場合は新しく参加します。"
+    : "参加するとホストとの接続を開始します。";
 }
 if (!globalThis.RTCPeerConnection) {
   enter.disabled = true;
