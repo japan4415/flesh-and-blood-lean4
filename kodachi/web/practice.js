@@ -1,3 +1,5 @@
+import { language, onLanguageChange, t } from "./duel-language.js";
+import { setText, uiOption } from "./page-text.js";
 import { connectionError } from "./duel-controls.js";
 import { actionLabels, createDuelBoard } from "./duel.js";
 
@@ -38,9 +40,9 @@ async function run(op, action) {
   const sample = op === "start" && opponent.value === "sample";
   status.removeAttribute("data-ready");
   start.hidden = resume.hidden = true;
-  resume.textContent = "再接続";
-  status.textContent = op === "start" ? "AI を起動しています…" :
-    op === "move" ? "操作を送信中…" : "最新の対戦状況を取得中…";
+  setText(resume, "再接続");
+  setText(status, op === "start" ? "AI を起動しています…" :
+    op === "move" ? "操作を送信中…" : "最新の対戦状況を取得中…");
   try {
     historyPanel.open = false;
     historyPanel.hidden = true;
@@ -60,7 +62,7 @@ async function run(op, action) {
     if (sample) body.opponent = "sample";
     let state = await post(body);
     while (state.thinking && state.game === game) {
-      status.textContent = "AI が考えています…";
+      setText(status, "AI が考えています…");
       if (view && op === "move") board.show(view, false, true, { thinking: true });
       state = await post({ op: "state", game });
     }
@@ -71,17 +73,17 @@ async function run(op, action) {
     if (state.saved) {
       sessionStorage.removeItem(storageSlot);
       sessionStorage.removeItem(opponentSlot);
-      status.textContent = (state.board.result === "truncated" ? "対戦上限に達しました。" : "") +
-        "棋譜を保存しました。";
+      setText(status, (state.board.result === "truncated" ? "対戦上限に達しました。" : "") +
+        "棋譜を保存しました。");
       const previous = opponent.value;
       opponent.onchange = () => {
-        start.textContent = opponent.value === previous ? "同じ条件で再戦" : "変更した条件で対戦";
+        setText(start, opponent.value === previous ? "同じ条件で再戦" : "変更した条件で対戦");
       };
-      start.textContent = "同じ条件で再戦";
+      setText(start, "同じ条件で再戦");
       historyPanel.hidden = false;
       start.hidden = false;
     } else {
-      status.textContent = "あなたの手番です。";
+      setText(status, "あなたの手番です。");
       status.toggleAttribute("data-ready", true);
     }
   } catch (error) {
@@ -97,11 +99,11 @@ async function run(op, action) {
       loaded = false;
       view = undefined;
       opponent.onchange = null;
-      start.textContent = "新しく対戦";
+      setText(start, "新しく対戦");
     }
     resume.hidden = !game;
-    status.textContent = unsupported ? "抽選方式を開始できません。最も確率が高い手を選ぶ方式でお試しください。"
-      : connectionError(code, !resume.hidden);
+    setText(status, unsupported ? "抽選方式を開始できません。最も確率が高い手を選ぶ方式でお試しください。"
+      : connectionError(code, !resume.hidden));
     start.hidden = !resume.hidden;
     historyPanel.hidden = start.hidden;
   } finally {
@@ -122,18 +124,30 @@ const swings = document.querySelector("#swings");
 const chart = document.querySelector(".review-chart");
 let catalog, archive, timeline;
 
+function describePosition() {
+  if (!archive || !timeline || !jump.selectedOptions.length) return;
+  const index = position.valueAsNumber;
+  const value = timeline.values[index];
+  const missing = language === "en" ? "Missing" : "欠測";
+  const score = value == null ? missing : value.toFixed(3);
+  const prefix = language === "en" ? " · Evaluation " : " · 評価 ";
+  position.setAttribute("aria-valuetext", jump.selectedOptions[0].text + (archive.frames[index] ? prefix + score : ""));
+}
+onLanguageChange(describePosition);
+
 function prepareTimeline() {
   timeline = reviewTimeline(archive);
   const { values, changes } = timeline;
   drawTimeline(chart.querySelector("svg"), values);
-  jump.replaceChildren(...values.map((_, i) => new Option(`第${i + 1}手 / ${values.length}`, i)),
-    new Option("終局", values.length));
+  jump.replaceChildren(...values.map((_, i) => uiOption(`第${i + 1}手 / ${values.length}`, i)),
+    uiOption("終局", values.length));
   swings.hidden = !changes.length;
-  swings.replaceChildren(new Option("評価の変化が大きい区間 · AI の応手も含む", ""),
-    ...changes.map(({ i, delta }) => new Option(
+  swings.replaceChildren(uiOption("評価の変化が大きい区間 · AI の応手も含む", ""),
+    ...changes.map(({ i, delta }) => uiOption(
       `第${i} → ${i + 1}手　${delta > 0 ? "+" : ""}${delta.toFixed(3)}`, i)));
-  document.querySelector("#scale").textContent = `${archive.model} · 自分視点 −1 ～ +1` +
-    (values.includes(null) ? " · 灰色は欠測" : "");
+  setText(document.querySelector("#scale"), `${archive.model} · 自分視点 −1 ～ +1` +
+    (values.includes(null) ? " · 灰色は欠測" : ""),
+    `${archive.model} · Your perspective −1 to +1` + (values.includes(null) ? " · Gray indicates missing data" : ""));
 }
 
 async function prepare() {
@@ -161,7 +175,7 @@ tryMove.onclick = async () => {
   alternative.disabled = true;
   tryMove.hidden = true;
   restore.hidden = false;
-  branchNote.textContent = "局面を復元しています…";
+  setText(branchNote, "局面を復元しています…");
   try {
     const result = await post(request);
     if (trial !== request || !historyPanel.open) return;
@@ -169,16 +183,16 @@ tryMove.onclick = async () => {
     snapshot.actions = [];
     board.show({ seat: 1, side: "0", revision: -1, board: snapshot }, false, false, { playback: true });
     playback.dataset.trial = "";
-    branchNote.textContent = snapshot.result === "ongoing" ? "分岐 · 次の自分の判断まで進めました。" : "分岐 · 終局しました。";
-    status.textContent = `第${frame + 1}手から分岐 · 元の棋譜は変更されません。`;
+    setText(branchNote, snapshot.result === "ongoing" ? "分岐 · 次の自分の判断まで進めました。" : "分岐 · 終局しました。");
+    setText(status, `第${frame + 1}手から分岐 · 元の棋譜は変更されません。`);
     restore.focus({ preventScroll: true });
   } catch (error) {
     if (trial !== request) return;
     trial = undefined;
     alternative.disabled = tryMove.hidden = false;
     restore.hidden = true;
-    branchNote.textContent = error.message === "409" ? "この局面は復元できません。元の棋譜を表示しています。" :
-      "分岐を取得できません。元の棋譜は引き続き再生できます。";
+    setText(branchNote, error.message === "409" ? "この局面は復元できません。元の棋譜を表示しています。" :
+      "分岐を取得できません。元の棋譜は引き続き再生できます。");
   }
 };
 restore.onclick = () => {
@@ -191,7 +205,7 @@ restore.onclick = () => {
 function renderFrame() {
   trial = undefined;
   delete playback.dataset.trial;
-  status.textContent = "棋譜再生中 · AI の手番は省略しています。";
+  setText(status, "棋譜再生中 · AI の手番は省略しています。");
   branch.hidden = restore.hidden = true;
   alternative.disabled = tryMove.hidden = false;
   const i = position.valueAsNumber;
@@ -206,36 +220,38 @@ function renderFrame() {
   jump.value = i;
   chart.style.setProperty("--progress", (100 * i / Math.max(1, archive.frames.length)) + "%");
   const value = timeline.values[i];
-  position.setAttribute("aria-valuetext", jump.selectedOptions[0].text + (frame ? " · 評価 " + (value == null ? "欠測" : value.toFixed(3)) : ""));
-  document.querySelector("#score").textContent = "局面評価 " + (value == null ? "—" : value.toFixed(3));
-  document.querySelector("#played").textContent = frame ? "実際の手と他の候補" : "終局";
+  describePosition();
+  setText(document.querySelector("#score"), "局面評価 " + (value == null ? "—" : value.toFixed(3)));
+  setText(document.querySelector("#played"), frame ? "実際の手と他の候補" : "終局");
   const comparison = document.querySelector("#comparison");
   comparison.replaceChildren();
   const note = document.querySelector("#policy-note");
-  note.textContent = "";
+  setText(note, "");
   if (!frame) return;
   const cards = Object.values(raw.zones).flatMap(zone => zone.cards);
   const labels = choices.map((choice, j) => {
     const id = cards.find(card => card.id === choice.object)?.card;
-    return [actionLabels[choice.action], catalog[id]?.name, choice.detail, "#" + (j + 1)]
-      .filter(Boolean).join(" ");
+    const action = actionLabels[choice.action];
+    const en = choice.action === "defend" ? "Defend" : t(action, "en");
+    const suffix = [catalog[id]?.name, choice.detail, "#" + (j + 1)].filter(Boolean);
+    return { ja: [action, ...suffix].join(" "), en: [en, ...suffix].join(" ") };
   });
   if (archive.compatible && choices.length > 1) {
     branch.hidden = false;
-    alternative.replaceChildren(...labels.flatMap((label, j) => j === frame.action ? [] : [new Option(label, j)]));
-    branchNote.textContent = "次の自分の判断か終局まで · 保存なし";
+    alternative.replaceChildren(...labels.flatMap((label, j) => j === frame.action ? [] : [uiOption(label.ja, j, label.en)]));
+    setText(branchNote, "次の自分の判断か終局まで · 保存なし");
   }
   const rows = archive.compatible ? comparisons(frame) : [];
-  if (!archive.compatible) note.textContent = "モデル・エンジンの版の互換性を確認できないため、解析は非表示です。";
-  else if (!rows.length) note.textContent = "この手の方策データはありません。";
-  else note.textContent = "方策確率 · AI が選ぶ確率（勝率とは異なります）";
+  if (!archive.compatible) setText(note, "モデル・エンジンの版の互換性を確認できないため、解析は非表示です。");
+  else if (!rows.length) setText(note, "この手の方策データはありません。");
+  else setText(note, "方策確率 · AI が選ぶ確率（勝率とは異なります）");
   if (!rows.length) rows.push({ j: frame.action });
   for (const { j, p } of rows) {
     const row = document.createElement("div");
     const name = document.createElement("span");
     const probability = document.createElement("strong");
     const actual = j === frame.action;
-    name.textContent = (actual ? "実際 " : "候補 ") + labels[j];
+    setText(name, (actual ? "実際 " : "候補 ") + labels[j].ja, (actual ? "Played " : "Alternative ") + labels[j].en);
     probability.textContent = p == null ? "—" : (100 * p).toFixed(1) + "%";
     row.style.setProperty("--weight", (100 * (p ?? 0)) + "%");
     row.append(name, probability);
@@ -251,9 +267,10 @@ let records = [];
 
 function showGames() {
   const matches = filterGames(records, Object.fromEntries(new FormData(filters)), catalog);
-  document.querySelector("#game-count").textContent =
+  setText(document.querySelector("#game-count"),
     `読み込み済み ${records.length} 件中 ${matches.length} 件 · 保存日時の新しい順` +
-    (more.hidden ? "" : " · 未読込の棋譜があります");
+    (more.hidden ? "" : " · 未読込の棋譜があります"),
+    `${matches.length} of ${records.length} loaded · Newest first` + (more.hidden ? "" : " · More replays available"));
   games.replaceChildren();
   const heroName = id => catalog[id]?.name ?? id ?? "未登録";
   for (const item of matches) {
@@ -261,12 +278,15 @@ function showGames() {
     button.type = "button";
     button.onclick = () => browse("replay", item.game);
     button.dataset.outcome = item.outcome ?? "unknown";
-    for (const text of [outcomes[item.outcome] ?? "未登録",
+    const date = new Date(item.uploaded);
+    const fields = [outcomes[item.outcome] ?? "未登録",
       `${heroName(item.hero)} vs ${heroName(item.opponent)}`,
       item.turns == null ? "ターン未登録" : `${item.turns} ターン`,
-      new Date(item.uploaded).toLocaleString("ja-JP")]) {
+      date.toLocaleString("ja-JP")];
+    for (const [index, text] of fields.entries()) {
       const span = document.createElement("span");
-      span.textContent = text;
+      if (index === 1) span.textContent = text;
+      else setText(span, text, index === 3 ? date.toLocaleString("en-US") : undefined);
       button.append(span);
     }
     games.append(button);
@@ -285,7 +305,7 @@ async function browse(op, id) {
   busy = true;
   status.removeAttribute("data-ready");
   start.disabled = resume.disabled = true;
-  status.textContent = "棋譜を読み込んでいます…";
+  setText(status, "棋譜を読み込んでいます…");
   try {
     await prepare();
     const data = await post({ op, game: id });
@@ -295,7 +315,7 @@ async function browse(op, id) {
       more.hidden = !data.more;
       library.hidden = false;
       showGames();
-      status.textContent = records.length ? "" : "保存された棋譜はありません。";
+      setText(status, records.length ? "" : "保存された棋譜はありません。");
     } else {
       replayId = id;
       archive = data;
@@ -311,8 +331,8 @@ async function browse(op, id) {
       historyPanel.scrollIntoView({ block: "nearest" });
     }
   } catch (error) {
-    status.textContent = error.message === "409" ? "旧形式の棋譜には再生用の盤面がありません。" :
-      "棋譜を取得できませんでした。時間をおいてお試しください。";
+    setText(status, error.message === "409" ? "旧形式の棋譜には再生用の盤面がありません。" :
+      "棋譜を取得できませんでした。時間をおいてお試しください。");
   } finally {
     start.disabled = resume.disabled = busy = false;
   }
@@ -334,7 +354,7 @@ historyPanel.ontoggle = () => {
     archive = undefined;
     playback.hidden = true;
     board.show(undefined, false, false);
-    status.textContent = "";
+    setText(status, "");
   }
 };
 document.querySelector("#back-games").onclick = () => {
@@ -343,7 +363,7 @@ document.querySelector("#back-games").onclick = () => {
   playback.hidden = true;
   library.hidden = false;
   board.show(undefined, false, false);
-  status.textContent = "再生する対戦を選んでください。";
+  setText(status, "再生する対戦を選んでください。");
   games.querySelector("button")?.focus();
 };
 jump.onchange = swings.onchange = event => {
@@ -360,7 +380,7 @@ if (new URL(location.href).searchParams.has("history")) {
   if (game) {
     start.hidden = true;
     resume.hidden = false;
-    resume.textContent = "中断した対戦に戻る";
+    setText(resume, "中断した対戦に戻る");
   }
   historyPanel.open = true;
 } else if (game) void run("state");

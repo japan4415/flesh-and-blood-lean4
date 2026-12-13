@@ -224,6 +224,7 @@ function serveDraftNotice(): Response {
     <meta name="color-scheme" content="dark">
     <title>8人ドラフト | 準備中</title>
     <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/page-language.js"></script>
   </head>
   <body>
     <header class="site-header">

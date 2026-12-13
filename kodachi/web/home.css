@@ -7,7 +7,7 @@ body {
 .brand { display: flex; align-items: center; gap: 1rem; font: 1.65rem Georgia, serif; letter-spacing: .05em; }
 .mark { margin-left: .25rem; }
 .reference { color: #c4cec4; font-size: .83rem; text-decoration: none; }
-.reference span { margin-left: .25rem; color: var(--accent); }
+.reference span { display: inline-block; transform: rotate(-45deg); margin-left: .25rem; color: var(--accent); }
 .reference:hover { text-decoration: underline; }
 .arena {
   isolation: isolate;
@@ -65,7 +65,7 @@ nav strong { display: block; margin: .75rem 0 .3rem; font-size: 1.2rem; }
 nav span { color: #b7c5bc; font-size: .82rem; }
 nav a[href]:hover { border-color: #b3976a; background: #20352e; }
 nav a[href]:not(:has(small))::after, nav small { position: absolute; right: 1.1rem; top: 1.1rem; color: var(--muted); }
-nav a[href]:not(:has(small))::after { content: "↗"; font-size: 1.1rem; }
+nav a[href]:not(:has(small))::after { content: "→"; transform: rotate(-45deg); font-size: 1.1rem; }
 nav small { font-size: .73rem; border: 1px solid #53625c; padding: .15rem .45rem; border-radius: .35rem; }
 nav [aria-disabled] { background: #131c1a; color: var(--muted); }
 nav [aria-disabled] svg { stroke: #89998f; }

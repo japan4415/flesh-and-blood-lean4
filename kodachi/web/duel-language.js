@@ -271,13 +271,19 @@ try {
   if (globalThis.localStorage?.getItem(key) === "en") language = "en";
 } catch { /* Storage may be blocked. */ }
 
+const listeners = new Set();
+export function onLanguageChange(listener) {
+  listeners.add(listener);
+}
+
 export function setDuelLanguage(value) {
   language = value === "en" ? "en" : "ja";
   try {
     globalThis.localStorage?.setItem(key, language);
   } catch { /* The switch still works for this page. */ }
+  for (const listener of listeners) listener();
 }
 
-export function t(label) {
-  return language === "en" && Object.hasOwn(english, label) ? english[label] : label;
+export function t(label, locale = language) {
+  return locale === "en" && Object.hasOwn(english, label) ? english[label] : label;
 }

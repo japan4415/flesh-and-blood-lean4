@@ -1,3 +1,4 @@
+import { setText } from "./page-text.js";
 export function finished(view) {
   return ["win", "loss", "draw"].includes(view?.board?.result);
 }
@@ -49,7 +50,7 @@ export function rematchPanel(submit) {
       : mine ? "相手の返答を待っています。"
       : current.from ? "相手から再戦の申し込みが届きました。"
       : notices[current.notice] ?? "同じ席と登録デッキで、先攻選択からやり直します。";
-    if (status.textContent !== prompt) status.textContent = prompt;
+    if (status.textContent !== prompt) setText(status, prompt);
     const actions = !current || current.start ? [] : !current.from ? ["offer"] : mine ? ["cancel"] : ["accept", "decline"];
     for (const button of buttons) button.hidden = !actions.includes(button.dataset.rematch);
     if (opened) document.querySelector("#duel-status").focus();

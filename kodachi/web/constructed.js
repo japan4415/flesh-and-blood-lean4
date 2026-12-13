@@ -1,3 +1,4 @@
+import { setText } from "./page-text.js";
 import { decideRematch, finished, rematchPanel } from "./rematch.mjs";
 import { setupLibrary, showPool } from "./deck-library.mjs";
 import { createDuelBoard, decodeDuel } from "./duel.js";
@@ -152,7 +153,7 @@ export function createConstructedPlay({
   function refresh() {
     const other = peer();
     if (link !== other) {
-      startError.textContent = "";
+      setText(startError, "");
       link = other;
       supportsRematch = false;
       if (host() && finalGuest) clearOffer();
@@ -162,7 +163,7 @@ export function createConstructedPlay({
       if (!other && !host() && registering && pendingDeck) {
         registering = false;
         pendingDeck = undefined;
-        feedback.textContent = "接続が切れました。再接続後にデッキを登録してください。";
+        setText(feedback, "接続が切れました。再接続後にデッキを登録してください。");
       }
       if (other) {
         if (host()) sync(other);
@@ -187,25 +188,25 @@ export function createConstructedPlay({
     seats.hidden = next.hidden = !inRoom;
     help.hidden = !session() || (started && Boolean(other));
     if (inRoom) {
-      hostRole.textContent = host() ? "ホスト · 自分" : "ホスト";
-      guestRole.textContent = host() ? "ゲスト" : "ゲスト · 自分";
-      hostSeat.textContent = state.hostLabel;
-      guestSeat.textContent = state.guestLabel;
+      setText(hostRole, host() ? "ホスト · 自分" : "ホスト");
+      setText(guestRole, host() ? "ゲスト" : "ゲスト · 自分");
+      setText(hostSeat, state.hostLabel);
+      setText(guestSeat, state.guestLabel);
       hostSeat.dataset.ready = String(Boolean(hostRegistered));
       guestSeat.dataset.ready = String(guestRegistered);
-      if (step.textContent !== state.step) step.textContent = state.step;
+      if (step.textContent !== state.step) setText(step, state.step);
       toDeck.hidden = Boolean(registeredHero) || (!host() && !other);
     }
     if (!help.hidden) {
-      help.textContent = host()
+      setText(help, host()
         ? "このタブを閉じたり更新したりするとルームが終了します。切断時はこのまま相手の再接続をお待ちください。"
-        : "切断時は自動で再接続します。戻れない場合はこのタブで「同じ席に再接続」を押してください。";
+        : "切断時は自動で再接続します。戻れない場合はこのタブで「同じ席に再接続」を押してください。");
     }
     start.hidden = !inRoom || !host();
     start.disabled = !state.canStart;
     const status = !session() ? "ルームに接続すると登録できます。"
       : !host() && !other ? "ホストに接続すると登録できます。" : ownStatus();
-    if (ready.textContent !== status) ready.textContent = status;
+    if (ready.textContent !== status) setText(ready, status);
     board.show(view, !other, waiting);
     showRematch(view, supportsRematch ? offer : undefined, Boolean(other));
   }
@@ -252,8 +253,9 @@ export function createConstructedPlay({
   const check = document.querySelector("#deck-check");
   const result = document.querySelector("#deck-result");
   const hint = document.querySelector("#deck-hint");
-  document.querySelector("#deck-rules").textContent =
-    `${exactDeck ? "若者" : "成人"}ヒーロー · 山札 ${minDeck}枚${exactDeck ? "" : "以上"} · プール上限 ${maxPool}枚`;
+  setText(document.querySelector("#deck-rules"),
+    `${exactDeck ? "若者" : "成人"}ヒーロー · 山札 ${minDeck}枚${exactDeck ? "" : "以上"} · プール上限 ${maxPool}枚`,
+    `${exactDeck ? "Young" : "Adult"} hero · Deck ${minDeck}${exactDeck ? "" : "+"} cards · Pool limit ${maxPool}`);
   let checked;
   const setSavedDeck = setupLibrary(roomPath, maxPool, (text) => {
     input.value = text;
@@ -265,7 +267,7 @@ export function createConstructedPlay({
     result.hidden = true;
     hint.hidden = false;
     setSavedDeck(undefined);
-    feedback.textContent = "";
+    setText(feedback, "");
     delete feedback.dataset.error;
   }
   input.addEventListener("input", clearPreview);
@@ -287,7 +289,7 @@ export function createConstructedPlay({
   async function inspect(submit) {
     const current = session();
     if ((submit && !current) || registering || starting || started) return;
-    startError.textContent = "";
+    setText(startError, "");
     const attempt = ++registration;
     const active = () => attempt === registration && (!submit || session() === current) && !started;
     registering = true;
@@ -295,7 +297,7 @@ export function createConstructedPlay({
     const snapshot = submit && checked?.text === input.value ? checked.deck : undefined;
     if (!snapshot) clearPreview();
     delete feedback.dataset.error;
-    feedback.textContent = "デッキを確認中…";
+    setText(feedback, "デッキを確認中…");
     refresh();
     try {
       const deck = snapshot ?? await readDeck();
@@ -304,7 +306,7 @@ export function createConstructedPlay({
       result.hidden = false;
       hint.hidden = true;
       if (!submit || host()) {
-        feedback.textContent = "対戦エンジンで使用可否を確認中…";
+        setText(feedback, "対戦エンジンで使用可否を確認中…");
         wasm = await loadWasm();
         if (!active()) return;
         const reason = validate(deck);
@@ -315,9 +317,9 @@ export function createConstructedPlay({
           ownDeck = deck;
           if (peer()) sync(peer());
           registeredHero = deck.split(" ")[0];
-          feedback.textContent = "デッキを登録しました。";
+          setText(feedback, "デッキを登録しました。");
         } else {
-          feedback.textContent = "使用できます。確認だけではルームの登録内容は変わりません。";
+          setText(feedback, "使用できます。確認だけではルームの登録内容は変わりません。");
         }
       } else if (peer() && send(peer(), { kind: "constructed-register", attempt, deck })) {
         pendingDeck = deck;
@@ -328,7 +330,7 @@ export function createConstructedPlay({
     } catch (error) {
       if (active()) {
         feedback.dataset.error = "true";
-        feedback.textContent = error.message;
+        setText(feedback, error.message);
       }
     }
     if (active()) {
@@ -342,7 +344,7 @@ export function createConstructedPlay({
     const opponent = peer();
     if (!host() || registering || starting || started || !ownDeck || !opponent || guestDeck?.id !== opponent.id) return;
     starting = true;
-    startError.textContent = "";
+    setText(startError, "");
     refresh();
     try {
       if (!startGame()) {
@@ -355,7 +357,7 @@ export function createConstructedPlay({
     } catch (error) {
       if (session() === current) {
         call("reset", null);
-        startError.textContent = error.message;
+        setText(startError, error.message);
       }
     } finally {
       if (session() === current) {
@@ -369,7 +371,7 @@ export function createConstructedPlay({
     refresh,
     reset() {
       if (wasm) call("reset", null);
-      startError.textContent = "";
+      setText(startError, "");
       registration++;
       ownDeck = undefined;
       registeredHero = undefined;
@@ -385,7 +387,7 @@ export function createConstructedPlay({
       finalGuest = offer = undefined;
       supportsRematch = false;
       link = undefined;
-      feedback.textContent = "";
+      setText(feedback, "");
       refresh();
     },
     async receive(other, message) {
@@ -437,7 +439,7 @@ export function createConstructedPlay({
         } else if (message.kind === "constructed-registered" && registering && pendingDeck &&
             message.attempt === registration && typeof message.reason === "string") {
           registering = false;
-          feedback.textContent = message.reason || "デッキを登録しました。";
+          setText(feedback, message.reason || "デッキを登録しました。");
           if (!message.reason) {
             registeredHero = pendingDeck.split(" ")[0];
             checked = { text: input.value, deck: pendingDeck };

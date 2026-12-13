@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { decideRematch, finished } from "../web/rematch.mjs";
 import { roomState } from "../web/constructed.js";
+import { translate } from "../web/page-text.js";
 import { setDuelLanguage, t } from "../web/duel-language.js";
 import { shortcutAction, importantEvent, connectionError, notificationSound } from "../web/duel-controls.js";
 import { automaticPass, cardStatus, combatDifference, combatStatus, decisionPrompt, decodeDuel, duelHistory, paymentSummary, selectionSummary, statText } from "../web/duel.js";
@@ -362,4 +363,16 @@ test("duel language changes labels without translating private cards or catalog 
     setDuelLanguage("ja");
   }
   assert.equal(decisionPrompt(board, "0"), "ピッチするカードを選択");
+});
+
+test("deck validation preserves names and connection guidance retains recovery steps", () => {
+  try {
+    setDuelLanguage("en");
+    assert.equal(translate("Silver Ageの禁止カードです（勝利）。"), "勝利 is banned in Silver Age.");
+    assert.equal(translate("同じ名前・ピッチのカードは3枚までです。"), "Maximum 3 copies with the same name and pitch.");
+    assert.equal(translate(connectionError("429", true)), "Rate limit reached. Wait a minute. Reconnect to get the latest state.");
+    assert.equal(translate("unknown message"), "unknown message");
+  } finally {
+    setDuelLanguage("ja");
+  }
 });

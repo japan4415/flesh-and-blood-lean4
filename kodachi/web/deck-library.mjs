@@ -1,3 +1,5 @@
+import { setText, uiOption } from "./page-text.js";
+import { language } from "./duel-language.js";
 // Keep only an ordered snapshot. Neither the original URL nor the pasted text
 // (which may contain author names and comments) belongs in persistent storage.
 export function deckLibrary(storage, roomPath, maxPool) {
@@ -27,7 +29,7 @@ export function deckLibrary(storage, roomPath, maxPool) {
 export function showPool(deck, catalog, maxPool) {
   const [hero, ...pool] = deck.split(" ");
   document.querySelector("#deck-hero").textContent = catalog[hero].name;
-  document.querySelector("#deck-count").textContent = `プール ${pool.length} / ${maxPool} 枚`;
+  setText(document.querySelector("#deck-count"), `プール ${pool.length} / ${maxPool} 枚`);
   const counts = new Map();
   for (const id of pool) counts.set(id, (counts.get(id) ?? 0) + 1);
   const list = document.querySelector("#deck-cards");
@@ -37,7 +39,7 @@ export function showPool(deck, catalog, maxPool) {
     const row = document.createElement("li");
     const pitch = document.createElement("span");
     pitch.dataset.pitch = card.pitch ?? "";
-    pitch.textContent = ["—", "赤", "黄", "青"][card.pitch ?? 0];
+    setText(pitch, ["—", "赤", "黄", "青"][card.pitch ?? 0]);
     const copies = document.createElement("b");
     copies.textContent = "×" + count;
     row.append(pitch, card.name, copies);
@@ -58,7 +60,7 @@ export function setupLibrary(roomPath, maxPool, onLoad) {
 
   function update() {
     entries = library.list();
-    saved.replaceChildren(new Option(entries.length ? "保存済みから選ぶ" : "保存したデッキはありません", ""));
+    saved.replaceChildren(uiOption(entries.length ? "保存済みから選ぶ" : "保存したデッキはありません", ""));
     for (const item of entries) saved.add(new Option(item.name, item.name));
     saved.disabled = !entries.length;
     remove.disabled = true;
@@ -68,7 +70,7 @@ export function setupLibrary(roomPath, maxPool, onLoad) {
     update();
   } catch {
     saved.disabled = save.disabled = remove.disabled = true;
-    status.textContent = "保存データを読み込めません。この画面では保存せずに利用できます。";
+    setText(status, "保存データを読み込めません。この画面では保存せずに利用できます。");
   }
   document.querySelector("#constructed-deck").addEventListener("input", () => {
     saved.value = "";
@@ -80,24 +82,24 @@ export function setupLibrary(roomPath, maxPool, onLoad) {
     remove.disabled = !item;
     if (!item) return;
     name.value = item.name;
-    status.textContent = "";
+    setText(status, "");
     onLoad(item.deck.split(" ").join("\n"));
   };
   remove.onclick = () => {
     const item = entries.find(entry => entry.name === saved.value);
-    if (!item || !confirm(`「${item.name}」をこのブラウザから削除しますか？`)) return;
+    if (!item || !confirm(language === "en" ? `Delete “${item.name}” from this browser?` : `「${item.name}」をこのブラウザから削除しますか？`)) return;
     try {
       library.remove(item.name, item.deck);
       update();
-      status.textContent = "保存したデッキを削除しました。";
+      setText(status, "保存したデッキを削除しました。");
     } catch {
-      status.textContent = "削除できませんでした。ブラウザの設定を確認してください。";
+      setText(status, "削除できませんでした。ブラウザの設定を確認してください。");
     }
   };
   save.onclick = () => {
     if (!checked) return;
     if (!name.value.trim()) {
-      status.textContent = "保存名を入力してください。";
+      setText(status, "保存名を入力してください。");
       name.focus();
       return;
     }
@@ -106,14 +108,14 @@ export function setupLibrary(roomPath, maxPool, onLoad) {
       update();
       saved.value = name.value.trim();
       remove.disabled = false;
-      status.textContent = "このブラウザに保存しました。";
+      setText(status, "このブラウザに保存しました。");
     } catch (error) {
-      status.textContent = error instanceof DOMException ? "保存できませんでした。空き容量と設定を確認してください。" : error.message;
+      setText(status, error instanceof DOMException ? "保存できませんでした。空き容量と設定を確認してください。" : error.message);
     }
   };
   return (deck) => {
     checked = deck;
     document.querySelector("#deck-save-row").hidden = !deck;
-    if (entries) status.textContent = "";
+    if (entries) setText(status, "");
   };
 }

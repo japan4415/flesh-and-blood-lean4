@@ -1,3 +1,4 @@
+import { setText } from "./page-text.js";
 import { cardMedia, loadCards } from "./cards.js";
 import { createDuelBoard, decodeDuel } from "./duel.js";
 import { createSwissResults, decodeSwiss, decodeSwissSeat } from "./swiss.js";
@@ -156,7 +157,7 @@ export function createDraftPlay({ session, connected, lock, send }) {
         ? `${view.booster}パック目 · 残り ${view.pack.length}枚`
         : `${view.booster}パック目 · ピック済み。ほかの席を待っています。`;
     }
-    if (summary !== phase.textContent) phase.textContent = summary;
+    if (summary !== phase.textContent) setText(phase, summary);
   }
 
   function show(projection) {
@@ -165,7 +166,7 @@ export function createDraftPlay({ session, connected, lock, send }) {
     view = projection;
     selected = undefined;
     pending = false;
-    feedback.textContent = "";
+    setText(feedback, "");
     renderCards();
     if (moveFocus) phase.focus({ preventScroll: true });
   }
@@ -238,7 +239,7 @@ export function createDraftPlay({ session, connected, lock, send }) {
     const peers = connected();
     if (room?.seat !== 1 || peers.length !== 7 || starting || pod) return;
     starting = true;
-    feedback.textContent = "";
+    setText(feedback, "");
     refresh();
     let engine;
     try {
@@ -250,7 +251,7 @@ export function createDraftPlay({ session, connected, lock, send }) {
       pod = { engine, ids: peers.map((peer) => peer.id), live: [], sent: new WeakMap(), paused: false, epoch: 0, eventStarted: false };
       refresh();
     } catch (error) {
-      if (room === session()) feedback.textContent = error.message;
+      if (room === session()) setText(feedback, error.message);
     } finally {
       if (engine && !pod) engine.reset();
       starting = false;
@@ -271,10 +272,10 @@ export function createDraftPlay({ session, connected, lock, send }) {
     if (!view?.pack || selected === undefined || pending || paused || awaitingView) return;
     const message = { kind: "draft-pick", epoch, booster: view.booster, size: view.pack.length, card: view.pack[selected] };
     if (pod) {
-      if (!acceptPick(1, message)) feedback.textContent = "ピックを受け付けられませんでした。";
+      if (!acceptPick(1, message)) setText(feedback, "ピックを受け付けられませんでした。");
     } else {
       pending = send(connected()[0], message);
-      if (!pending) feedback.textContent = "ホストとの接続を確認してください。";
+      if (!pending) setText(feedback, "ホストとの接続を確認してください。");
       refresh();
     }
   });
@@ -316,7 +317,7 @@ export function createDraftPlay({ session, connected, lock, send }) {
       } else if (peer.seat === 1 && session()?.seat !== 1 && connected().includes(peer)) {
         if (message.kind === "draft-rejected" && message.epoch === epoch) {
           pending = false;
-          feedback.textContent = "そのピックは受け付けられませんでした。";
+          setText(feedback, "そのピックは受け付けられませんでした。");
           refresh();
         } else if (message.kind === "draft-duel-rejected" && message.epoch === epoch &&
                    message.round === duelView?.round && message.revision === duelView?.revision) {
