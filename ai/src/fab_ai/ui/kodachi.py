@@ -173,6 +173,7 @@ def actor_board(state: StepResult) -> dict[str, Any]:
         "zones": zones,
         "combat": view["combat"],
         **({"duelLog": state.duel_log} if state.duel_log else {}),
+        **({"duelDetails": state.duel_details} if state.duel_details else {}),
         **({"progress": progress} if progress else {}),
         "actions": [] if state.done else state.legal_actions,
         "result": state.result,

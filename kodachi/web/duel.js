@@ -1,3 +1,4 @@
+import { duelDetails } from "./duel-details.js";
 import { cardMedia } from "./cards.js";
 
 const zones = {
@@ -57,6 +58,8 @@ export function decodeDuel(data) {
         const [id, card] = token.split(":");
         return { id, card };
       }) : [] };
+    } else if (type === "b") {
+      (board.duelDetails ??= []).push(row);
     } else if (type === "l") {
       (board.duelLog ??= []).push(row);
     } else if (type === "u") {
@@ -306,6 +309,46 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     list.scrollTop = list.scrollHeight;
   });
 
+  const details = node("dialog", "", "duel-details");
+  details.setAttribute("aria-label", "効果と攻防の内訳");
+  const headingBar = node("header");
+  headingBar.append(node("h3", "効果と攻防の内訳"), button("閉じる", "inspect", () => details.close()));
+  const contents = node("div");
+  details.append(headingBar, contents);
+  panel.append(details);
+  const openDetails = button("", "inspect", () => {
+    details.showModal();
+    details.scrollTop = 0;
+  });
+  openDetails.hidden = true;
+  openDetails.className = "duel-details-open";
+  openDetails.setAttribute("aria-haspopup", "dialog");
+  seats.after(openDetails);
+  let badges = new Map();
+
+  function renderDetails(board) {
+    const data = duelDetails(board, side(), id => cardInfo(id).name);
+    badges = data.badges;
+    const count = data.effects.length + data.counters.length;
+    openDetails.hidden = !count && !data.combat.length;
+    openDetails.textContent = count ? "効果・内訳 " + count : "攻防内訳";
+    contents.replaceChildren();
+    if (openDetails.hidden && details.open) details.close();
+    for (const [label, rows] of [["攻防の内訳", data.combat], ["継続効果", data.effects], ["カウンター", data.counters]]) {
+      if (!rows.length) continue;
+      const section = node("section");
+      section.append(node("h4", label));
+      for (const { title, description, value, expiry } of rows) {
+        const line = node("div", "", "duel-detail-row");
+        line.append(node("strong", title), node("span", description));
+        if (value != null) line.append(node("b", value));
+        if (expiry) line.append(node("small", expiry));
+        section.append(line);
+      }
+      contents.append(section);
+    }
+  }
+
   function renderLog(previous) {
     const entries = duelHistory(current.board, side());
     log.hidden = openLog.hidden = !entries.length;
@@ -346,7 +389,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   function passCandidate() {
     if (!current || !auto.checked || !preferences.isConnected || document.hidden ||
         paused || pending || submitted || selectedCard || confirming !== undefined ||
-        inspect.open || drawer.open || panel.querySelector("details[open]")) return;
+        inspect.open || drawer.open || details.open || panel.querySelector("details[open]")) return;
     return automaticPass(current.board, side(), hold.checked);
   }
 
@@ -622,7 +665,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       event.preventDefault();
       return;
     }
-    if (event.key !== "Escape" || inspect.open || drawer.open || !selectedCard || paused || pending || submitted) return;
+    if (event.key !== "Escape" || inspect.open || drawer.open || details.open || !selectedCard || paused || pending || submitted) return;
     clearSelection();
   });
 
@@ -676,7 +719,9 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
         face.setAttribute("aria-pressed", String(selectedCard?.id === id));
       }
       const pitch = visible && cardInfo(card).pitch;
-      const labels = cardStatus(item);
+      const counters = visible && badges.get(id);
+      const labels = cardStatus(counters ? { ...item, minusDefense: undefined } : item);
+      if (counters) labels.push(...counters);
       if ([1, 2, 3].includes(pitch)) {
         const badge = node("span", pitch, "duel-pitch");
         badge.dataset.pitch = pitch;
@@ -805,6 +850,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   function draw() {
     if (!current) return;
     const board = current.board;
+    renderDetails(board);
     panel.toggleAttribute("data-standalone", standalone);
     panel.dataset.stage = !board ? "hero" : board.phase === "setup" ? "setup" : "play";
     seats.textContent = standalone ? "1対1 · 1ゲーム先取"
@@ -899,6 +945,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       panel.toggleAttribute("data-event-finished", data?.status === "final");
       if ((!data || privateViewEnded) && inspect.open) inspect.close();
       if (!data) {
+        if (details.open) details.close();
         if (drawer.open) drawer.close();
         list.replaceChildren();
         log.hidden = openLog.hidden = true;

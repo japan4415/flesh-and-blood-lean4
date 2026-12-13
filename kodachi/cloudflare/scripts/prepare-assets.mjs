@@ -17,6 +17,7 @@ const staticWebFiles = [
 	"draft.js",
 	"draft-play.js",
 	"duel.js",
+	"duel-details.js",
 	"swiss.js",
 	"draft.css",
 	"constructed.js",

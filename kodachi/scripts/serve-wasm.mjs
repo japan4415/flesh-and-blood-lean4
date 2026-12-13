@@ -13,6 +13,7 @@ const paths = new Map([
   ["/draft.js", ["web/draft.js", "text/javascript; charset=utf-8"]],
   ["/draft-play.js", ["web/draft-play.js", "text/javascript; charset=utf-8"]],
   ["/duel.js", ["web/duel.js", "text/javascript; charset=utf-8"]],
+  ["/duel-details.js", ["web/duel-details.js", "text/javascript; charset=utf-8"]],
   ["/swiss.js", ["web/swiss.js", "text/javascript; charset=utf-8"]],
   ["/draft.css", ["web/draft.css", "text/css; charset=utf-8"]],
   ["/constructed-entry.js", ["web/constructed-entry.js", "text/javascript; charset=utf-8"]],

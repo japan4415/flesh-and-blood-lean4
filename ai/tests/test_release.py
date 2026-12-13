@@ -281,6 +281,9 @@ def test_kodachi_practice_game(artifact, monkeypatch):
                         state = send("state").json()
                         continue
                     board = state["board"]
+                    if board["combat"] and board["combat"]["attack_power"] is not None:
+                        attack = next(r for r in board["duelDetails"] if r.startswith("b\tattack\t"))
+                        assert int(attack.split("\t")[-1]) == board["combat"]["attack_power"]
                     assert 0 < len(board["duelLog"]) <= 48
                     for row in board["duelLog"]:
                         if row.split("\t")[4] == "draw":

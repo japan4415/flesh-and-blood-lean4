@@ -1,5 +1,9 @@
 module
 
+import FabDriver.DuelDetails
+import FabCards.WTR
+meta import FabDriver.DuelDetails
+meta import FabCards.WTR
 import FabDriver.BrowserConstructed
 meta import FabDriver.BrowserConstructed
 
@@ -87,3 +91,34 @@ private def logSmoke : Option Bool := do
     full.rows.length == 48 && full.encode.head? == some "l\t5\t3\t0\tdraw\t-\t1"
 
 #guard logSmoke == some true
+
+private def detailFixture : Option GameState := do
+  let p : PlayerId := ⟨0⟩
+  let q : PlayerId := ⟨1⟩
+  let s : GameState := {
+    config := .ccDuel, phase := .actionPhase, turn := 3, active := some p,
+    cards := ⟨[FabCards.WTR.WTR_057_R, FabCards.WTR.WTR_051_R, FabCards.WTR.WTR_038]⟩ }
+  let card (who : PlayerId) (name : String) : Object :=
+    { owner := who, controller := who, timestamp := ⟨0⟩, kind := .createdCard ⟨name⟩ }
+  let (s, hero) ← addObject s (.player p .hero) (card p "WTR_038")
+  let (s, atk) ← addObject s .combatChain (card p "WTR_057_R")
+  let (s, block) ← addObject s .combatChain ((card q "WTR_051_R").addCounterVal .minusOneDefense 1)
+  let (s, secret) ← addObject s (.player q .arsenal)
+    { card q "SECRET" with faceDown := true, extraCounters := [("SECRET", 1)] }
+  let link : ChainLink := {
+    linkId := ⟨1⟩, attacker := p, defender := q, attack := some atk,
+    defending := [block], attackLki := captureLki s atk p }
+  let buff : ContinuousEffect := {
+    id := 1, controller := p, source := hero, target := .obj atk,
+    op := .addPower 2, timestamp := ⟨1⟩, duration := .thisChainLink }
+  return { s with
+    combat := some { step := .reaction, links := [link] },
+    activeEffects := [buff, { buff with
+      id := 2, controller := q, source := secret,
+      target := .obj secret, op := .addDefense 1, duration := .thisTurn }] }
+
+#guard detailFixture.map duelDetails == some [
+  "b\tattack\tWTR_057_R\t8\t10\t10", "b\ttotal\t0\t6", "b\tdefend\tWTR_051_R\t7\t6\t6",
+  "b\teffect\t0\tWTR_038\tcard:WTR_057_R\tpower:2\tlink\tfalse\t1",
+  "b\teffect\t1\t-\tcard:-\tdefense:1\tturn\tfalse\t1",
+  "b\tcounter\t1\t2\tWTR_051_R\tminus-one-defense\t1"]

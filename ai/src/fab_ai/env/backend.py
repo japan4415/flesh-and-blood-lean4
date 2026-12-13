@@ -65,6 +65,7 @@ class StepResult:
     oracle: dict[str, Any] | None = None
     events: list[dict[str, Any]] = field(default_factory=list)
     duel_log: list[str] = field(default_factory=list)
+    duel_details: list[str] = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> StepResult:
@@ -88,6 +89,7 @@ class StepResult:
             oracle=d.get("oracle"),
             events=d.get("events") or [],
             duel_log=d.get("duel_log") or [],
+            duel_details=d.get("duel_details") or [],
         )
 
 

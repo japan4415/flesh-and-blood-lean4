@@ -76,7 +76,7 @@ def state_key(state: StepResult) -> str:
     data = {
         f.name: getattr(state, f.name)
         for f in fields(state)
-        if f.name not in {"slot", "oracle", "legal_actions", "duel_log"}
+        if f.name not in {"slot", "oracle", "legal_actions", "duel_log", "duel_details"}
     }
     data["legal_actions"] = sorted(action_keys(state))
     return digest(data)
