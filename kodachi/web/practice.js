@@ -180,6 +180,7 @@ let replayId, trial;
 // A late result must never replace a different frame, archive or live game.
 tryMove.onclick = async () => {
   if (!archive || trial || branch.hidden) return;
+  const source = archive;
   const frame = position.valueAsNumber;
   const request = { op: "branch", game: replayId, frame, action: Number(alternative.value) };
   trial = request;
@@ -198,6 +199,8 @@ tryMove.onclick = async () => {
     setText(status, `第${frame + 1}手から分岐 · 元の棋譜は変更されません。`);
     restore.focus({ preventScroll: true });
   } catch (error) {
+    // Moving to another frame cancels the trial, but not an access denial for this archive.
+    if (archive === source && accessLost(error)) return;
     if (trial !== request) return;
     trial = undefined;
     alternative.disabled = tryMove.hidden = false;
@@ -312,6 +315,37 @@ filters.querySelector("button").onclick = () => {
 filters.onsubmit = event => event.preventDefault();
 more.onclick = () => browse("list", records.at(-1)?.game);
 
+function clearReplay() {
+  trial = archive = timeline = replayId = undefined;
+  playback.hidden = true;
+  delete playback.dataset.trial;
+  for (const element of [alternative, jump, swings, chart.querySelector("svg"),
+    document.querySelector("#comparison")]) element.replaceChildren();
+  for (const id of ["score", "scale", "played", "policy-note", "branch-note"])
+    setText(document.getElementById(id), "");
+  position.max = position.value = "0";
+  chart.style.removeProperty("--progress");
+  position.removeAttribute("aria-valuetext");
+  board.show(undefined, false, false);
+}
+
+// Losing access invalidates the whole loaded library, including an open branch.
+function accessLost(error) {
+  if (!["401", "403", "404", "410"].includes(error.message)) return false;
+  loaded = false;
+  view = undefined;
+  clearReplay();
+  records = [];
+  games.replaceChildren();
+  filters.reset();
+  setText(document.querySelector("#game-count"), "");
+  library.hidden = true;
+  historyPanel.open = false;
+  setText(status, "このブラウザでは棋譜を開けません。対戦時のブラウザで Cookie を確認し、棋譜一覧を開き直してください。");
+  historyPanel.querySelector("summary").focus();
+  return true;
+}
+
 async function browse(op, id) {
   if (busy) return;
   busy = true;
@@ -343,6 +377,7 @@ async function browse(op, id) {
       historyPanel.scrollIntoView({ block: "nearest" });
     }
   } catch (error) {
+    if (accessLost(error)) return;
     setText(status, error.message === "409" ? "旧形式の棋譜には再生用の盤面がありません。" :
       "棋譜を取得できませんでした。時間をおいてお試しください。");
   } finally {
@@ -362,19 +397,13 @@ historyPanel.ontoggle = () => {
     games.replaceChildren();
     void browse("list");
   } else if (archive) {
-    trial = undefined;
-    archive = undefined;
-    playback.hidden = true;
-    board.show(undefined, false, false);
+    clearReplay();
     setText(status, "");
   }
 };
 document.querySelector("#back-games").onclick = () => {
-  trial = undefined;
-  archive = undefined;
-  playback.hidden = true;
+  clearReplay();
   library.hidden = false;
-  board.show(undefined, false, false);
   setText(status, "再生する対戦を選んでください。");
   games.querySelector("button")?.focus();
 };

@@ -57,7 +57,7 @@ async function run(op, action) {
     url.hash = "";
     history.replaceState(null, "", url);
     invite.hidden = !state.invite;
-    if (state.invite) field.value = url.href + "#" + state.invite;
+    field.value = state.invite ? url.href + "#" + state.invite : "";
     current = undefined;
     if (state.board) {
       // Lean provides an actor-relative board. The local side always renders as zero.
@@ -80,6 +80,7 @@ async function run(op, action) {
     const code = error.name === "TimeoutError" ? error.name : error.message;
     if (code === "401") ready = false;
     invite.hidden = true;
+    field.value = "";
     retry.hidden = op === "create" || !game || ["401", "403", "404", "410"].includes(code);
     setText(status, connectionError(code, !retry.hidden));
     start.hidden = !retry.hidden;
