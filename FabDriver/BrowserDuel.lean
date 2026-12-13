@@ -64,8 +64,8 @@ private def chance : Nat → BrowserDuel → Option BrowserDuel
     match chanceInput duel with
     | none => some duel
     | some (kind, rng) => do
-      let result ← (step 2048 duel.game ⟨.chance, kind⟩).toOption
-      chance n ⟨result.1, rng, duel.log.record duel.game result.1 result.2⟩
+      let ((game, _), log) ← (duel.log.step 2048 duel.game ⟨.chance, kind⟩).toOption
+      chance n ⟨game, rng, log⟩
 
 /-- Start a browser game from registered card-pools and an explicit format. -/
 def startConstructedBrowserDuel (cfg : GameConfig) (db : CardDB) (first second : DeckList)
@@ -477,9 +477,8 @@ def browserDuelMove (duel : BrowserDuel) (seat index : UInt32) : Option BrowserD
       return { duel with game := next }
     else
       let action ← actions[index.toNat]?
-      let next ← (step 2048 s action).toOption
-      let log := duel.log.record s next.1 next.2 (action.kind == .pass)
-      chance 16 { duel with game := next.1, log }
+      let ((game, _), log) ← (duel.log.step 2048 s action).toOption
+      chance 16 { duel with game, log }
 
 /-- Encode the requesting player's board projection and legal controls for a browser duel. -/
 def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=

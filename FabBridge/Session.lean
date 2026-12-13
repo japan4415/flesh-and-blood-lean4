@@ -392,6 +392,15 @@ private def updateRollbackState
     else
       (false, [], none)
 
+/-- Observe interactive sessions only. Training keeps the fast path for known legal actions. -/
+private def sessionStep (sess : GameSession) (action : Action) (knownLegal := false) :
+    FabDriver.LoggedResult :=
+  let cfg := sess.template.config
+  if cfg.duelLog then sess.log.step cfg.stepFuel sess.game action
+  else
+    let run := if knownLegal then stepLegal else step
+    (run cfg.stepFuel sess.game action).map (·, sess.log)
+
 /-- Advance automatic frames (chance, auto-setup, optional single-choice) until a real player
 decision or terminal/truncated state is reached. -/
 private def advanceLoop : Nat → GameSession → Except String GameSession
@@ -408,12 +417,12 @@ private def advanceLoop : Nat → GameSession → Except String GameSession
       -- 1. Chance frames
       match resolveChance? s sess.rng with
       | some (kind, rng', synEvs) =>
-        match step cfg.stepFuel s ⟨.chance, kind⟩ with
+        match sessionStep sess ⟨.chance, kind⟩ with
         | .error e => .error s!"Chance step failed: {repr e}"
-        | .ok (s', events) =>
+        | .ok ((s', _), log) =>
           advanceLoop budget { sess with
             game := s'
-            log := if cfg.duelLog then sess.log.record s s' events else sess.log
+            log
             rng := rng'
             blockedActions := []
             pendingEvents := sess.pendingEvents ++ synEvs
@@ -422,12 +431,12 @@ private def advanceLoop : Nat → GameSession → Except String GameSession
         -- 2. Automatic setup / loadout
         match autoSetupAction? cfg sess.template.loadout0 sess.template.loadout1 s with
         | some a =>
-          match step cfg.stepFuel s a with
+          match sessionStep sess a with
           | .error e => .error s!"Auto setup step failed ({repr a.kind}): {repr e}"
-          | .ok (s', events) =>
+          | .ok ((s', _), log) =>
             advanceLoop budget { sess with
               game := s', blockedActions := []
-              log := if cfg.duelLog then sess.log.record s s' events else sess.log }
+              log }
         | none =>
         -- 3. Player decision (compute `legalFrameActions` once)
         let frameActs := legalFrameActions s
@@ -440,9 +449,9 @@ private def advanceLoop : Nat → GameSession → Except String GameSession
           | [single] =>
             if cfg.autoSingleChoice then
               let synEvs := syntheticBottomEvents s single
-              match stepLegal cfg.stepFuel s single with
+              match sessionStep sess single true with
               | .error e => .error s!"Auto single-choice step failed: {repr e}"
-              | .ok (s', rawEvs) =>
+              | .ok ((s', rawEvs), log) =>
                 let sanEvs := rawEvs.filterMap (sanitizeEvent actor)
                 let (rolledBack, newBlocked, newAnchor) := updateRollbackState sess s s' single
                 if rolledBack && newAnchor.isNone && sess.pendingAnchor.isNone then
@@ -450,7 +459,7 @@ private def advanceLoop : Nat → GameSession → Except String GameSession
                 else
                   advanceLoop budget { sess with
                     game := s'
-                    log := if cfg.duelLog then sess.log.record s s' rawEvs (single.kind == .pass) else sess.log
+                    log
                     blockedActions := newBlocked
                     pendingAnchor := newAnchor
                     lastRolledBack := sess.lastRolledBack || rolledBack
@@ -481,11 +490,10 @@ def stepSession (sess : GameSession) (actionIdx : Nat) : Except String GameSessi
   let some action := sess.cachedActions[actionIdx]?
     | throw s!"Action index {actionIdx} out of bounds (len={sess.cachedActions.length})."
   let s := sess.game
-  let cfg := sess.template.config
   let synEvs := syntheticBottomEvents s action
-  match stepLegal cfg.stepFuel s action with
+  match sessionStep sess action true with
   | .error e => throw s!"step failed for action {repr action.kind}: {repr e}"
-  | .ok (s', rawEvs) =>
+  | .ok ((s', rawEvs), log) =>
     let sanEvs := rawEvs.filterMap (sanitizeEvent actor)
     let (rolledBack, newBlocked, newAnchor) := updateRollbackState sess s s' action
     let newRollbacks :=
@@ -494,7 +502,7 @@ def stepSession (sess : GameSession) (actionIdx : Nat) : Except String GameSessi
     let truncatedNow := newRollbacks ≥ 32
     let nextSess : GameSession := { sess with
       game := s'
-      log := if cfg.duelLog then sess.log.record s s' rawEvs (action.kind == .pass) else sess.log
+      log
       decisions := sess.decisions + 1
       truncated := truncatedNow
       blockedActions := newBlocked

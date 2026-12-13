@@ -53,6 +53,7 @@ private def duelSmoke : Option Bool := do
   let first ← act first 0 (· == .loadoutDone)
   let second ← fill first 1
   let game ← act second 1 (· == .loadoutDone)
+  guard (second.log.rows.isEmpty && (game.log.rows.filter (·.endsWith "\tdraw\t-\t1")).length == 8)
   return firstSize == 60 && game.game.config.format == .classicConstructed &&
     game.game.lifeOf ⟨0⟩ == 40 && game.game.lifeOf ⟨1⟩ == 40 &&
     (game.game.zone (.player ⟨0⟩ .deck)).length == 57 &&
@@ -91,6 +92,54 @@ private def logSmoke : Option Bool := do
     full.rows.length == 48 && full.encode.head? == some "l\t5\t3\t0\tdraw\t-\t1"
 
 #guard logSmoke == some true
+
+private def triggerSample (hidden : Bool) : Option (GameState × Action) := do
+  let p : PlayerId := ⟨0⟩
+  let q : PlayerId := ⟨1⟩
+  let base : GameState := {
+    config := .ccDuel, phase := .endPhase, turn := 3, active := some p, turnOrder := [p, q]
+    cards := ⟨[FabCards.WTR.WTR_038]⟩ }
+  let arena := (base.setLife p 20).setLife q 20
+  let (s, id) ← addObject arena (if hidden then .player p .hand else .player p .hero)
+    { timestamp := ⟨0⟩, owner := p, controller := p, kind := .createdCard ⟨"WTR_038"⟩ }
+  let trigger : PendingTrigger := {
+    id := 1, controller := p, source := id, sourceLki := captureLki s id p
+    effect := .prim (.gainLife .controller (.const 2)) }
+  let ready := { s with
+    pendingTriggers := [trigger],
+    pending := [.chooseTriggerOrder p [], .resolveStack, .priority p 0] }
+  return (ready, ⟨.player p, .pickTrigger 1⟩)
+
+-- No player sees the intermediate stack in the end phase. Both seats still need
+-- the public order, without an identity for a source in hand.
+private def transientLog (hidden : Bool) : Option Bool := do
+  let (s, action) ← triggerSample hidden
+  let index ← (legalActionsFor ⟨0⟩ s).findIdx? (· == action)
+  let next ← browserDuelMove ⟨s, ⟨0⟩, {}⟩ 0 index.toUInt32
+  let card := if hidden then "-" else "WTR_038"
+  let expected := [s!"l\t1\t3\t0\ttrigger\t{card}\t0", "l\t2\t3\t0\tgain\t-\t2",
+    s!"l\t3\t3\t0\tresolve\t{card}\t0"]
+  let rows (seat : UInt32) := ((browserDuelView next seat).splitOn "\n").filter (·.startsWith "l\t")
+  return (s.zone .stack).isEmpty && (next.game.zone .stack).isEmpty &&
+    next.game.lifeOf ⟨0⟩ == 22 && rows 0 == expected && rows 1 == expected
+
+#guard transientLog false == some true
+#guard transientLog true == some true
+
+-- Two stacked triggers resolve in reverse order, even when one action drains both.
+private def triggerPair : Option Bool := do
+  let (s, first) ← triggerSample false
+  let [trigger] := s.pendingTriggers | none
+  let second := { trigger with id := 2, effect := .prim (.gainLife .controller (.const 1)) }
+  let start := { s with pendingTriggers := [trigger, second] }
+  let ((waiting, _), log) ← (DuelLog.step {} 2048 start first).toOption
+  let ((_, _), done) ← (log.step 2048 waiting ⟨.player ⟨0⟩, .pickTrigger 2⟩).toOption
+  return log.count == 1 && done.rows == [
+    "3\t0\ttrigger\tWTR_038\t0", "3\t0\ttrigger\tWTR_038\t0",
+    "3\t0\tgain\t-\t1", "3\t0\tresolve\tWTR_038\t0",
+    "3\t0\tgain\t-\t2", "3\t0\tresolve\tWTR_038\t0"]
+
+#guard triggerPair == some true
 
 private def equipmentSmoke : Option Bool := do
   let p : PlayerId := ⟨0⟩
