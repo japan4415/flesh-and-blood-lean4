@@ -109,6 +109,22 @@
   cursor: pointer;
 }
 #practice #playback button:enabled { background: #314845; color: #e2f5ef; }
+#playback .draft-actions :is(button, select) { min-width: 44px; min-height: 44px; }
+#practice #playback #review-focus:enabled { background: var(--accent); color: #23190c; }
+
+/* Fit replay navigation in the row reserved above the touch board. */
+.draft-main #practice:has(#history #playback[data-compact]) {
+  margin: 0;
+  padding: 0;
+  & > .draft-summary, & > #practice-status, & #history > summary { display: none; }
+}
+#playback[data-compact]:not([hidden]) {
+  display: block;
+  margin: 0;
+  & :is(#evaluation, #branch, #back-games), & .review-nav > :not(.draft-actions) { display: none; }
+  & .draft-actions { justify-content: center; }
+  & #jump { flex: 1 1 44px; max-width: 9rem; }
+}
 #playback button:disabled { opacity: .5; cursor: default; }
 #playback #swings { width: 100%; margin-top: .25rem; color: var(--accent); }
 .review-nav { min-width: 0; }

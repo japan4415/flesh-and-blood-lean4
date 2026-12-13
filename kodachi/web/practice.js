@@ -125,6 +125,19 @@ const swings = document.querySelector("#swings");
 const chart = document.querySelector(".review-chart");
 let catalog, archive, timeline;
 
+const reviewFocus = document.querySelector("#review-focus");
+function setCompact(compact) {
+  playback.toggleAttribute("data-compact", compact);
+  reviewFocus.setAttribute("aria-expanded", String(!compact));
+  setText(reviewFocus, compact ? "詳細へ" : "盤面を広げる", compact ? "Details" : "Expand board");
+  setText(previous, compact ? "前へ" : "前の手", compact ? "Prev" : undefined);
+  setText(next, compact ? "次へ" : "次の手", compact ? "Next" : undefined);
+}
+reviewFocus.onclick = () => {
+  setCompact(!playback.hasAttribute("data-compact"));
+  reviewFocus.scrollIntoView({ block: "nearest" });
+};
+
 function describePosition() {
   if (!archive || !timeline || !jump.selectedOptions.length) return;
   const index = position.valueAsNumber;
@@ -184,7 +197,7 @@ tryMove.onclick = async () => {
   const frame = position.valueAsNumber;
   const request = { op: "branch", game: replayId, frame, action: Number(alternative.value) };
   trial = request;
-  alternative.disabled = true;
+  reviewFocus.disabled = alternative.disabled = true;
   tryMove.hidden = true;
   restore.hidden = false;
   setText(branchNote, "局面を復元しています…");
@@ -203,7 +216,7 @@ tryMove.onclick = async () => {
     if (archive === source && accessLost(error)) return;
     if (trial !== request) return;
     trial = undefined;
-    alternative.disabled = tryMove.hidden = false;
+    reviewFocus.disabled = alternative.disabled = tryMove.hidden = false;
     restore.hidden = true;
     setText(branchNote, error.message === "409" ? "この局面は復元できません。元の棋譜を表示しています。" :
       "分岐を取得できません。元の棋譜は引き続き再生できます。");
@@ -221,7 +234,7 @@ function renderFrame() {
   delete playback.dataset.trial;
   setText(status, "棋譜再生中 · AI の手番は省略しています。");
   branch.hidden = restore.hidden = true;
-  alternative.disabled = tryMove.hidden = false;
+  reviewFocus.disabled = alternative.disabled = tryMove.hidden = false;
   const i = position.valueAsNumber;
   const frame = archive.frames[i];
   const raw = frame?.board ?? archive.final;
@@ -318,6 +331,7 @@ more.onclick = () => browse("list", records.at(-1)?.game);
 function clearReplay() {
   trial = archive = timeline = replayId = undefined;
   playback.hidden = true;
+  playback.removeAttribute("data-compact");
   delete playback.dataset.trial;
   for (const element of [alternative, jump, swings, chart.querySelector("svg"),
     document.querySelector("#comparison")]) element.replaceChildren();
@@ -369,6 +383,7 @@ async function browse(op, id) {
       board.show(undefined, false, false);
       position.max = archive.frames.length;
       position.value = 0;
+      setCompact(false);
       prepareTimeline();
       library.hidden = true;
       playback.hidden = false;
@@ -414,8 +429,13 @@ jump.onchange = swings.onchange = event => {
   renderFrame();
 };
 position.oninput = renderFrame;
-previous.onclick = () => { position.stepDown(); renderFrame(); };
-next.onclick = () => { position.stepUp(); renderFrame(); };
+function stepFrame(delta) {
+  position.stepUp(delta);
+  renderFrame();
+  if ((delta < 0 ? previous : next).disabled) jump.focus({ preventScroll: true });
+}
+previous.onclick = () => stepFrame(-1);
+next.onclick = () => stepFrame(1);
 // A history deep link must not resume or replace a game in the same tab.
 if (new URL(location.href).searchParams.has("history")) {
   if (game) {
