@@ -148,7 +148,10 @@ test("both transports separate projected and dealt damage from the raw differenc
     const wasm = progressFrame(`c\t7\t2\t${step}\t${damage ?? "-"}`);
     for (const board of [practice, wasm]) {
       assert.equal(combatDifference(board.combat), "+5");
-      assert.deepEqual(combatStatus(board.combat), { stage, label: stage === 3 ? "実績" : "見込", value });
+      assert.deepEqual(combatStatus(board.combat), {
+        stage, known: damage != null, label: stage === 3 ? "実績" : "見込",
+        title: stage === 3 ? "ダメージ実績" : "ダメージ見込み", value,
+      });
     }
   }
   assert.equal(combatStatus(progressFrame("c\t7\t2").combat).value, "未確定");
