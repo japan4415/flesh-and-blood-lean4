@@ -1057,10 +1057,10 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     const hero = board.zones[`${who}.hero`]?.cards[0]?.card;
     const section = node("section", "", "duel-side");
     section.dataset.player = who;
-    section.toggleAttribute("data-active", board.active === (own ? side() : String(1 - Number(side()))));
     const header = node("div", "", "duel-player");
     const identity = node("div");
-    identity.append(node("h3", name), node("p", hero ? cardInfo(hero).name : "", "duel-player-hero"));
+    identity.append(node("h3", name), node("span", t("操作中"), "duel-acting"),
+      node("p", hero ? cardInfo(hero).name : "", "duel-player-hero"));
     header.append(identity, playerStats(own ? board.life : board.opponentLife, own && board.phase !== "setup" ? board : undefined));
     if (own && board.phase !== "setup") {
       const count = node("div", "", "duel-hand-count");
@@ -1162,6 +1162,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     const board = current.board;
     let summary;
     let decision;
+    let actor;
     if (current.status === "final") summary = (language === "en" ? `${current.rounds} rounds complete · Your rank ${current.rank}` : `${current.rounds}ラウンド完了 · 自分の最終順位 ${current.rank}位`);
     else if (standalone && board && Object.hasOwn(results, board.result)) summary = t(results[board.result]);
     else if (paused) summary = standalone ? t("一時停止中 · 相手の再接続を待っています。")
@@ -1184,9 +1185,17 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
         : (board.active === "-" ? "" : person(board.active) + "の") + `ターン ${board.turn}`;
       summary = `${turn} · ${t(phases[board.phase]) ?? t("対戦中")}`;
       const own = board.acting === side() && board.actions.length > 0;
+      if (!replay) {
+        if (own) actor = "self";
+        else if (board.acting === String(1 - Number(side()))) actor = "opponent";
+      }
       const prompt = replay ? t("棋譜再生") : (own ? t("自分 · ") : "") + decisionPrompt(board, side());
       decision = node("span", prompt, "duel-priority");
       decision.toggleAttribute("data-own", own);
+    }
+    // Pausing or submitting can change the prompt without redrawing the board.
+    for (const field of grid.querySelectorAll(".duel-side")) {
+      field.toggleAttribute("data-acting", field.dataset.player === actor);
     }
     if (decision) {
       if (status.textContent !== summary + " " + decision.textContent) status.replaceChildren(summary + " ", decision);
