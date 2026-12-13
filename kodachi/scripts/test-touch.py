@@ -1,4 +1,4 @@
-"""Exercise the built practice UI offline with touch input and unavailable images."""
+"""Exercise the built practice UI offline with touch and keyboard input and unavailable images."""
 
 from pathlib import Path
 from shutil import which
@@ -74,6 +74,61 @@ def check_layout(page):
     assert not small, small
 
 
+def check_keyboard(browser):
+    for width, height in [(390, 844), (844, 390), (1366, 768), (1920, 1080)]:
+        page = browser.new_page(viewport={"width": width, "height": height})
+        page.set_default_timeout(5000)
+        page.route("**/*", serve)
+        page.goto(ORIGIN + "silver-age?practice")
+        page.add_style_tag(content=":root {font-size: 200%}")
+        press = page.keyboard.press
+        for _ in range(40):
+            if page.locator("#practice-start:focus").count():
+                break
+            press("Tab")
+        assert page.locator("#practice-start:focus").count()
+        press("Enter")
+        page.wait_for_selector("#duel-status:focus")
+        page.emulate_media(reduced_motion="reduce", forced_colors="active")
+        page.wait_for_function("!document.querySelector('.duel-log input').checked")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+        def focused(selector):
+            assert page.locator(selector + ":focus-visible").evaluate("""element => {
+                const r = element.getBoundingClientRect();
+                return element.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
+            }""")
+
+        press("Tab")
+        focused(".duel-jumps button:first-child")
+        press("Enter")
+        card = "#duel-hand [data-action=selectCard]"
+        focused(card)
+        press("Enter")
+        focused(".duel-selection [data-action=play]")
+        press("Tab")
+        focused(".duel-selection [data-action=inspect]")
+        press("Enter")
+        page.wait_for_selector("#duel-inspect[open]")
+        press("Escape")
+        page.wait_for_selector("#duel-inspect", state="hidden")
+        focused(".duel-selection [data-action=inspect]")
+        press("Escape")
+        focused(card)
+        press("Enter")
+        with page.expect_request(lambda r: r.url == ORIGIN + "api/practice") as move:
+            press("Enter")
+        assert move.value.post_data_json["action"] == 1
+        page.wait_for_selector("#duel-controls [data-action=pass]:enabled")
+        focused("#duel-status")
+        press("Tab")
+        press("Tab")
+        press("Enter")
+        focused("#duel-controls [data-action=pass]")
+        page.close()
+        print(f"{width}x{height} keyboard passed")
+
+
 def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which("chromium"))
@@ -102,6 +157,8 @@ def main():
             assert move.value.post_data_json["action"] == 1
             page.wait_for_selector("#duel-controls [data-action=pass]:enabled")
             print(f"{width}x{height} passed")
+        page.close()
+        check_keyboard(browser)
         browser.close()
 
 
