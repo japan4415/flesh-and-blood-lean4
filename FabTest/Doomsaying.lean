@@ -1,5 +1,8 @@
 module
 
+import FabDriver.DecisionProgress
+meta import FabDriver.DecisionProgress
+
 import FabCards.PEN
 import FabTest.CruSimulationFixtures
 meta import FabCards.PEN
@@ -56,6 +59,10 @@ private def multiple : Option Bool := do
   let choosing ← prepare preset
   let first ← choose choosing payer a
   let second ← choose first payer b
+  let some (.selection 1 2 true options) := FabDriver.decisionProgress first payer [] | none
+  guard (options.contains b && !options.contains a)
+  guard ((FabDriver.decisionProgress second payer []).isNone)
+  let some (.selection 0 2 true _) := FabDriver.decisionProgress second opponent [] | none
   let rivalFirst ← choose second opponent token
   let finished ← choose rivalFirst opponent other
   return prophecy.wfBool && (played.poolOf payer).actionPoints == 1 &&
@@ -71,6 +78,7 @@ private def fewerThanRequired : Option Bool := do
   let (s, rival) ← placeCard s opponent .permanent (fixture true)
   let before := updateSingleObject s source (·.addCounterVal doom 3)
   let choosing ← prepare before
+  let some (.selection 0 1 true _) := FabDriver.decisionProgress choosing payer [] | none
   let selected ← choose choosing payer source
   let finished ← choose selected opponent rival
   return (finished.locate source).isNone && (finished.locate rival).isNone

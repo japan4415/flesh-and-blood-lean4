@@ -383,7 +383,8 @@ def encodeSessionResponse
         | none => Json.null
         | some (.selection count limit automatic targets) =>
           let extra := if targets.isEmpty then [] else
-            [("destroyTargets", Json.arr (targets.map fun id => Json.num id.n).toArray)]
+            -- Older clients reserve mode zero for confirmation. Keep automatic choices separate.
+            [(if automatic then "requiredDestroyTargets" else "destroyTargets", Json.arr (targets.map fun id => Json.num id.n).toArray)]
           Json.mkObj ([("kind", Json.str "selection"), ("count", Json.num count),
             ("limit", Json.num limit), ("automatic", Json.bool automatic)] ++ extra)
         | some (.payment resources chi yields) =>

@@ -1,5 +1,8 @@
 module
 
+import FabDriver.DecisionProgress
+meta import FabDriver.DecisionProgress
+
 import FabCards.SUP
 import FabTest.CruSimulationFixtures
 meta import FabCards.SUP
@@ -140,7 +143,10 @@ private def cutting : Option Bool := do
   let firstIndex ← initial.findIdx? fun
     | .prim (.destroyCards _ (.namedAuraTokensForAttack _ [id])) => (s.cardDefOf? id).any (·.id == TCC.TCC_105.id)
     | _ => false
+  let some (.selection 0 2 true targets) := FabDriver.decisionProgress choose payer [] | none
+  guard (targets.length == 3 && (FabDriver.decisionProgress choose opponent []).isNone)
   let first ← runActions choose [act (.pickMode firstIndex)]
+  let some (.selection 1 2 true [_]) := FabDriver.decisionProgress first payer [] | none
   let .chooseModal _ _ _ _ remaining _ :: _ := first.pending | none
   let secondIndex ← remaining.findIdx? fun
     | .prim (.destroyCards _ (.namedAuraTokensForAttack _ [_, id])) => (s.cardDefOf? id).any (·.id == TCC.TCC_107.id)
