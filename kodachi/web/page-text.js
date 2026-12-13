@@ -97,6 +97,8 @@ const english = {
   "Fabrary のリスト・共有 URL": "Fabrary list or share link",
   "Deck actions → Copy card list を貼り付けてください。URL 取り込みにはサーバーの API 設定が必要です。": "Paste the list from Deck actions → Copy card list. Link imports require server API configuration.",
   "取り込んで確認": "Import and check",
+  "ピッチ別の枚数で絞り込み": "Filter by pitch and see copy counts",
+  "なし": "None",
   "カードプール": "Card pool",
   "ルームに入る前に、カードの内容と使用可否を確認できます。": "Check your cards and deck legality before joining a room.",
   "保存名": "Deck name",

@@ -55,7 +55,7 @@ def serve(route):
         return route.fulfill(json={
             "game": body["game"], "revision": body.get("revision", 0) + 1, "board": practice_board(),
         })
-    asset = ASSETS / {"": "index.html", "silver-age": "silver-age.html"}.get(path, path)
+    asset = ASSETS / {"": "index.html", "silver-age": "silver-age.html", "classic-constructed": "classic-constructed.html"}.get(path, path)
     if not asset.resolve().is_relative_to(ASSETS) or not asset.is_file():
         return route.abort()
     return route.fulfill(path=asset)
@@ -505,6 +505,42 @@ def check_hold(page, session):
     page.tap("[data-action=deselect]")
 
 
+def check_deck_preview(browser):
+    page = browser.new_page(viewport={"width": 320, "height": 568}, has_touch=True)
+    page.set_default_timeout(5000)
+    page.route("**/*", serve)
+    # Even without WASM or image service, the imported pool remains inspectable.
+    for path, hero in [("silver-age", "WTR_039"), ("classic-constructed", "WTR_038")]:
+        page.goto(ORIGIN + path)
+        deck = "\n".join([hero, "WTR_040", "WTR_060_R", "WTR_060_R", "WTR_065_B"])
+        page.fill("#constructed-deck", deck)
+        page.tap("#deck-check")
+        page.wait_for_selector("#deck-editor:not([disabled]) #deck-result")
+        assert page.inner_text("#deck-pitches [data-pitch=all] b") == "4"
+        red = page.locator('#deck-pitches [data-pitch="1"]')
+        assert red.locator("b").inner_text() == "2"
+        red.tap()
+        row = page.locator("#deck-cards li:visible button")
+        assert row.count() == 1 and "×2" in row.inner_text()
+        row.tap()
+        page.wait_for_selector("#deck-detail[open]")
+        assert "WTR060" in page.inner_text("#deck-detail-info")
+        page.keyboard.press("Escape")
+        assert row.evaluate("el => el === document.activeElement")
+        page.click("#page-language")
+        assert "Red" in red.inner_text() and red.get_attribute("aria-pressed") == "true"
+        page.tap("#deck-hero")
+        assert "No pitch" in page.inner_text("#deck-detail-info")
+        page.tap("#deck-detail button")
+        assert page.input_value("#constructed-deck") == deck
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.fill("#constructed-deck", "")
+        assert page.is_hidden("#deck-result")
+        page.click("#page-language")
+    page.close()
+    print("Deck pitch counts, filters and offline card details passed")
+
+
 def check_replay_access(browser):
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.set_default_timeout(5000)
@@ -601,6 +637,7 @@ def main():
             page.wait_for_selector("#duel-controls [data-action=pass]:enabled")
             print(f"{width}x{height} passed")
         page.close()
+        check_deck_preview(browser)
         check_replay_access(browser)
         check_desktop(browser)
         check_keyboard(browser)

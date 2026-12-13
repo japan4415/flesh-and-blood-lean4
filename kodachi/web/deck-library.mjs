@@ -1,3 +1,4 @@
+import { cardMedia } from "./cards.js";
 import { setText, uiOption } from "./page-text.js";
 import { language } from "./duel-language.js";
 // Keep only an ordered snapshot. Neither the original URL nor the pasted text
@@ -26,24 +27,77 @@ export function deckLibrary(storage, roomPath, maxPool) {
   return { list, save, remove };
 }
 
+// Count copies in the pool only. Preserve first appearance and the original deck snapshot.
+export function poolBreakdown(pool, catalog) {
+  const copies = new Map();
+  const pitches = new Map();
+  for (const id of pool) {
+    const pitch = catalog[id].pitch ?? 0;
+    copies.set(id, (copies.get(id) ?? 0) + 1);
+    pitches.set(pitch, (pitches.get(pitch) ?? 0) + 1);
+  }
+  return { copies, pitches };
+}
+
+function inspectCard(card) {
+  const dialog = document.querySelector("#deck-detail");
+  document.querySelector("#deck-detail-name").textContent = card.name;
+  const art = document.querySelector("#deck-art");
+  art.replaceChildren(cardMedia(card, false, { retry: true, priority: "high" }));
+  const info = [card.number, ...(card.types ?? [])].filter(Boolean).join(" · ");
+  setText(document.querySelector("#deck-detail-info"),
+    info + " · " + (card.pitch ? "ピッチ " + card.pitch : "ピッチなし"),
+    info + " · " + (card.pitch ? "Pitch " + card.pitch : "No pitch"));
+  dialog.onclose = () => art.replaceChildren();
+  dialog.showModal();
+}
+
 export function showPool(deck, catalog, maxPool) {
   const [hero, ...pool] = deck.split(" ");
-  document.querySelector("#deck-hero").textContent = catalog[hero].name;
+  const heroButton = document.querySelector("#deck-hero");
+  heroButton.textContent = catalog[hero].name;
+  heroButton.onclick = () => inspectCard(catalog[hero]);
   setText(document.querySelector("#deck-count"), `プール ${pool.length} / ${maxPool} 枚`);
-  const counts = new Map();
-  for (const id of pool) counts.set(id, (counts.get(id) ?? 0) + 1);
+  const { copies, pitches } = poolBreakdown(pool, catalog);
   const list = document.querySelector("#deck-cards");
+  const filters = document.querySelector("#deck-pitches");
+  const colors = ["なし", "赤", "黄", "青"];
   list.replaceChildren();
-  for (const [id, count] of counts) {
+  filters.replaceChildren();
+  for (const [id, count] of copies) {
     const card = catalog[id];
     const row = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-haspopup", "dialog");
+    button.onclick = () => inspectCard(card);
     const pitch = document.createElement("span");
-    pitch.dataset.pitch = card.pitch ?? "";
-    setText(pitch, ["—", "赤", "黄", "青"][card.pitch ?? 0]);
-    const copies = document.createElement("b");
-    copies.textContent = "×" + count;
-    row.append(pitch, card.name, copies);
+    row.dataset.pitch = card.pitch ?? 0;
+    setText(pitch, card.pitch ? colors[card.pitch] ?? String(card.pitch) : "—");
+    const amount = document.createElement("b");
+    amount.textContent = "×" + count;
+    button.append(pitch, card.name, amount);
+    row.append(button);
     list.append(row);
+  }
+  // Put non-pitch cards last, including weapons and equipment.
+  const values = [...pitches.keys()].sort((a, b) => (a || Infinity) - (b || Infinity));
+  for (const value of [null, ...values]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.pitch = value ?? "all";
+    button.setAttribute("aria-pressed", String(value === null));
+    const label = document.createElement("span");
+    setText(label, value === null ? "すべて" : colors[value] ?? String(value));
+    const count = document.createElement("b");
+    count.textContent = value === null ? pool.length : pitches.get(value);
+    button.append(label, count);
+    button.onclick = () => {
+      for (const item of filters.children) item.setAttribute("aria-pressed", String(item === button));
+      for (const row of list.children) row.hidden = value !== null && row.dataset.pitch !== String(value);
+      list.scrollTop = 0;
+    };
+    filters.append(button);
   }
   list.scrollTop = 0;
 }

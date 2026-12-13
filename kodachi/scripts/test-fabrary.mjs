@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { deckLibrary } from "../web/deck-library.mjs";
+import { deckLibrary, poolBreakdown } from "../web/deck-library.mjs";
 import { createFabraryImporter, fabraryDeckId } from "../web/fabrary.mjs";
 
 const { cards } = JSON.parse(readFileSync(new URL("../../data/normalized/silver-age-cards.json", import.meta.url)));
@@ -102,4 +102,12 @@ test("invalid stored data is not overwritten or interpreted as a URL", () => {
   }, "/silver-age", 55);
   assert.throws(() => library.list(), /読み込めません/);
   assert.throws(() => library.save("Bravo", "WTR_039 WTR_040"), /読み込めません/);
+});
+
+test("pool breakdown counts copies by pitch without rearranging the deck", () => {
+  const pool = Object.freeze(["WTR_040", "WTR_060_R", "WTR_060_R", "IAR_000", "WTR_052_Y", "WTR_065_B"]);
+  const { copies, pitches } = poolBreakdown(pool, cards);
+  assert.deepEqual([...copies.keys()], [...new Set(pool)]);
+  assert.equal(copies.get("WTR_060_R"), 2);
+  assert.deepEqual([...pitches], [[0, 1], [1, 2], [4, 1], [2, 1], [3, 1]]);
 });
