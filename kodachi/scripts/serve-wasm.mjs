@@ -26,6 +26,7 @@ const paths = new Map([
   ["/actor.js", ["web/actor.js", "text/javascript; charset=utf-8"]],
   ["/match.js", ["web/match.js", "text/javascript; charset=utf-8"]],
   ["/constructed.js", ["web/constructed.js", "text/javascript; charset=utf-8"]],
+  ["/rematch.mjs", ["web/rematch.mjs", "text/javascript; charset=utf-8"]],
   ["/constructed.css", ["web/constructed.css", "text/css; charset=utf-8"]],
   ["/fabrary.mjs", ["web/fabrary.mjs", "text/javascript; charset=utf-8"]],
   ["/deck-library.mjs", ["web/deck-library.mjs", "text/javascript; charset=utf-8"]],

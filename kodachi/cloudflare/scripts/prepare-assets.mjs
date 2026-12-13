@@ -24,6 +24,7 @@ const staticWebFiles = [
 	"swiss.js",
 	"draft.css",
 	"constructed.js",
+	"rematch.mjs",
 	"constructed-entry.js",
 	"practice.js",
 	"replay.js",

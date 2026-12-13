@@ -329,3 +329,24 @@
 #room #leave { min-height: 2.25rem; padding: .35rem .7rem; font-size: .85rem; }
 #room-error { color: #ffac99; }
 #room-error:empty, #room #draft-status:empty, .draft-main:has(#duel:not([hidden])) #room #invite { display: none; }
+
+#rematch:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem 1rem;
+  padding: .8rem 1rem;
+  border-block: 1px solid #756642;
+  background: linear-gradient(110deg, #27392f, #16272a);
+}
+#rematch strong { color: var(--accent); }
+#rematch p { font-size: .9rem; color: #d1e1da; }
+#rematch button:is([data-rematch="offer"], [data-rematch="accept"]) {
+  color: #1a211d;
+  background: var(--accent);
+}
+@media (max-width: 35rem) {
+  #rematch .draft-actions { width: 100%; }
+  #rematch button { flex: auto; padding-inline: .5rem; }
+}

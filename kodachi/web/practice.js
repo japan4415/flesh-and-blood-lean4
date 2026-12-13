@@ -13,7 +13,9 @@ document.querySelector(".draft-intro").hidden = true;
 document.querySelector("#constructed-lobby").hidden = true;
 document.querySelector("#enter").closest("section").hidden = true;
 const storageSlot = "kodachi-practice-v1";
+const opponentSlot = storageSlot + "-opponent";
 let game = sessionStorage.getItem(storageSlot);
+if (game) opponent.value = sessionStorage.getItem(opponentSlot) === "sample" ? "sample" : "greedy";
 let view;
 let busy = false;
 let loaded = false;
@@ -49,6 +51,7 @@ async function run(op, action) {
     if (op === "start") {
       game = crypto.randomUUID();
       sessionStorage.setItem(storageSlot, game);
+      sessionStorage.setItem(opponentSlot, opponent.value);
       board.show(undefined, false, false);
       view = undefined;
     }
@@ -67,9 +70,14 @@ async function run(op, action) {
     board.show(view, false, false, { restored: op === "state" });
     if (state.saved) {
       sessionStorage.removeItem(storageSlot);
+      sessionStorage.removeItem(opponentSlot);
       status.textContent = (state.board.result === "truncated" ? "対戦上限に達しました。" : "") +
         "棋譜を保存しました。";
-      start.textContent = "もう一度対戦";
+      const previous = opponent.value;
+      opponent.onchange = () => {
+        start.textContent = opponent.value === previous ? "同じ条件で再戦" : "変更した条件で対戦";
+      };
+      start.textContent = "同じ条件で再戦";
       historyPanel.hidden = false;
       start.hidden = false;
     } else {
@@ -84,9 +92,11 @@ async function run(op, action) {
     board.show(undefined, false, false);
     if (expired) {
       sessionStorage.removeItem(storageSlot);
+      sessionStorage.removeItem(opponentSlot);
       game = undefined;
       loaded = false;
       view = undefined;
+      opponent.onchange = null;
       start.textContent = "新しく対戦";
     }
     resume.hidden = !game;
