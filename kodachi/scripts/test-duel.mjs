@@ -5,7 +5,7 @@ import { decideRematch, finished } from "../web/rematch.mjs";
 import { roomState } from "../web/constructed.js";
 import { translate } from "../web/page-text.js";
 import { setDuelLanguage, t } from "../web/duel-language.js";
-import { shortcutAction, importantEvent, connectionError, notificationSound } from "../web/duel-controls.js";
+import { shortcutAction, importantEvent, connectionError, notificationSound, defaultSettings, duelSettings, saveDuelSettings } from "../web/duel-controls.js";
 import { automaticPass, cardStatus, combatDifference, combatStatus, decisionPrompt, decodeDuel, duelHistory, paymentSummary, selectionSummary, statText } from "../web/duel.js";
 import { move, playerBoard } from "../web/actor.js";
 import { duelDetails, handDecision } from "../web/duel-details.js";
@@ -414,4 +414,27 @@ test("Meld choices keep the indices supplied by the engine and prevent automatic
     [["pass", 3], ["play-right", 6], ["meld", 7]]);
   assert.ok(!board.incompleteActions);
   assert.equal(automaticPass(board, "0", false), undefined);
+});
+
+test("duel settings only restore supported values and tolerate storage failures", () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  let raw = "{";
+  try {
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+      getItem: () => raw, setItem: (_, value) => { raw = value; }, removeItem: () => { raw = null; },
+    } });
+    assert.deepEqual(duelSettings(), defaultSettings());
+    raw = '{"scale":900,"auto":"true","hold":0,"volume":-1,"sound":true,"game":"other"}';
+    assert.deepEqual(duelSettings(), { ...defaultSettings(), sound: true });
+    assert.ok(saveDuelSettings({ scale: 110, volume: 0, auto: true }));
+    assert.deepEqual(duelSettings(), { ...defaultSettings(), scale: 110, volume: 0, auto: true });
+    assert.ok(saveDuelSettings());
+    assert.equal(raw, null);
+    Object.defineProperty(globalThis, "localStorage", { get() { throw new Error("blocked"); } });
+    assert.deepEqual(duelSettings(), defaultSettings());
+    assert.equal(saveDuelSettings(defaultSettings()), false);
+  } finally {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else delete globalThis.localStorage;
+  }
 });

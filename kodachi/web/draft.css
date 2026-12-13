@@ -680,7 +680,7 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
 }
 .duel-jumps button { min-height: 44px; }
 .duel-jumps:not(:focus-within) { clip-path: inset(50%); pointer-events: none; }
-#duel :is(button, summary, input, [tabindex]):focus-visible {
+#duel :is(button, summary, input, select, [tabindex]):focus-visible {
   outline: 3px solid #7ef4ff;
   outline-offset: -3px;
   box-shadow: inset 0 0 0 4px #061114;
@@ -691,7 +691,7 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
   box-shadow: 0 0 0 2px #061114;
 }
 @media (forced-colors: active) {
-  #duel :is(button, summary, input, [tabindex]):focus-visible,
+  #duel :is(button, summary, input, select, [tabindex]):focus-visible,
   #duel button.duel-card:focus-visible { outline-color: Highlight; }
 }
 
@@ -924,7 +924,7 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
   }
 }
 
-.duel-details-open, .duel-details button {
+.duel-settings button, .duel-details-open, .duel-details button {
   padding: .32rem .6rem;
   border: 1px solid #6eaca280;
   background: #1b353a;
@@ -935,7 +935,7 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
   cursor: pointer;
   white-space: nowrap;
 }
-.duel-details {
+.duel-settings, .duel-details {
   width: min(30rem, 92vw);
   max-height: 80dvh;
   overflow-y: auto;
@@ -946,8 +946,8 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
   border-radius: .9rem;
   padding: 0 1rem 1rem;
 }
-.duel-details::backdrop { background: #080d14ce; }
-.duel-details header {
+.duel-settings::backdrop, .duel-details::backdrop { background: #080d14ce; }
+.duel-settings header, .duel-details header {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -957,7 +957,7 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
   padding-block: .95rem;
   border-bottom: 1px solid var(--duel-line);
 }
-.duel-details h3 { font-size: 1rem; margin: 0; }
+.duel-settings h3, .duel-details h3 { font-size: 1rem; margin: 0; }
 .duel-details h4 { font-size: .82rem; color: var(--duel-gold); margin: .85rem 0 .35rem; }
 .duel-detail-row {
   display: grid;
@@ -1005,9 +1005,9 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
   #duel-controls kbd { display: none; }
 }
 @media (max-width: 40rem) {
-  .duel-header .draft-summary:has(.duel-sound:not([hidden])) { gap: .35rem; width: 100%; }
+  .duel-header .draft-summary:has(.duel-settings-open) { gap: .35rem; width: 100%; }
   .duel-header .duel-log-open { padding-inline: .3rem; }
-  #duel[data-standalone] .duel-header:has(.duel-sound:not([hidden])) #duel-status:has(.duel-priority) {
+  #duel[data-standalone] .duel-header:has(.duel-settings-open) #duel-status:has(.duel-priority) {
     flex: auto;
     width: 100%;
     margin-left: 0;
@@ -1169,7 +1169,7 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
   .duel-selection .duel-action-title { overflow-wrap: anywhere; }
 }
 
-#duel .duel-language {
+#duel .duel-settings-open, #duel .duel-language {
   min-width: 44px;
   min-height: 44px;
   padding: .25rem;
@@ -1186,4 +1186,31 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
 #duel:lang(en) .duel-log li {
   grid-template-columns: 2.1rem 5rem minmax(0, 1fr);
   overflow-wrap: anywhere;
+}
+
+:where(:root:has(#duel[data-scale="110"]:not([hidden]))) { font-size: 110%; }
+:where(:root:has(#duel[data-scale="125"]:not([hidden]))) { font-size: 125%; }
+#duel .duel-settings label {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-height: 44px;
+  margin-block: .65rem;
+  font-size: .95rem;
+}
+.duel-settings select, .duel-settings input[type=range] {
+  min-width: 0;
+  margin-left: auto;
+  min-height: 44px;
+  accent-color: var(--duel-blue);
+}
+.duel-settings select { font: inherit; }
+.duel-settings label span:last-child { min-width: 3em; text-align: end; }
+.duel-settings [role=status]:not(:empty) { margin-top: .6rem; color: var(--duel-blue); }
+.duel-settings button { min-height: 44px; min-width: 44px; }
+.duel-settings small { display: block; margin-bottom: .6rem; color: var(--duel-muted); }
+@media (max-height: 30rem) {
+  .duel-settings { max-height: 95dvh; padding-bottom: .5rem; }
+  .duel-settings header { padding-block: .3rem; }
+  #duel .duel-settings label { margin-block: .25rem; }
 }

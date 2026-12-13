@@ -169,6 +169,66 @@ def check_language(browser):
     page.close()
 
 
+def check_settings(browser):
+    moves = []
+    def pass_only(route):
+        body = route.request.post_data_json
+        if body["op"] == "session":
+            return serve(route)
+        if body["op"] == "move":
+            moves.append(body)
+        board = practice_board()
+        board["actions"] = board["actions"][:1]
+        route.fulfill(json={"game": body["game"], "revision": len(moves) + 1, "board": board})
+
+    page = browser.new_page(viewport={"width": 1366, "height": 768})
+    page.set_default_timeout(5000)
+    page.route("**/*", serve)
+    page.route("**/api/practice", pass_only)
+    page.goto(ORIGIN + "silver-age?practice")
+    page.click("#practice-start")
+    page.click(".duel-language")
+    page.uncheck(".duel-log input")
+    page.click(".duel-settings-open")
+    scale = page.locator(".duel-settings select")
+    sound = page.locator(".duel-sound input")
+    volume = page.locator(".duel-settings input[type=range]")
+    scale.select_option("125")
+    volume.fill("20")
+    sound.check()
+    page.keyboard.press("Escape")
+    auto = page.locator(".duel-pass-settings input").first
+    hold = page.locator(".duel-pass-settings input").last
+    hold.uncheck()
+    auto.check()
+    scheduled = ".duel-pass-settings[data-scheduled]"
+    page.wait_for_selector(scheduled)
+    page.click(".duel-settings-open")
+    assert not page.locator(scheduled).count()
+    page.reload()
+    page.wait_for_selector("#duel")
+    assert auto.is_checked() and not hold.is_checked()
+    assert not page.is_checked(".duel-log input")
+    assert "after first move" in page.inner_text(".duel-pass-settings")
+    assert not page.locator(scheduled).count() and not moves
+    page.click('#duel-controls [data-action=pass]')
+    page.wait_for_selector(scheduled)
+    page.click(".duel-settings-open")
+    assert scale.input_value() == "125" and sound.is_checked() and volume.input_value() == "20"
+    for width, height in [(390, 844), (844, 390), (1366, 768), (1920, 1080)]:
+        page.set_viewport_size({"width": width, "height": height})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.locator(".duel-settings").evaluate("e => e.scrollWidth <= e.clientWidth")
+    page.get_by_role("button", name="Reset to defaults").click()
+    assert scale.input_value() == "100" and not sound.is_checked() and volume.input_value() == "50"
+    page.reload()
+    page.wait_for_selector("#duel")
+    assert not auto.is_checked() and hold.is_checked() and page.is_checked(".duel-log input")
+    assert page.locator("#duel").get_attribute("lang") == "en" and len(moves) == 1
+    page.close()
+    print("Settings, manual first move and pass cancellation passed")
+
+
 def check_page_language(browser):
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.set_default_timeout(5000)
@@ -364,6 +424,7 @@ def main():
         page.close()
         check_keyboard(browser)
         check_language(browser)
+        check_settings(browser)
         check_page_language(browser)
         check_wasm_choices(browser)
         check_images(browser)
