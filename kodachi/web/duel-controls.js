@@ -1,3 +1,5 @@
+import { t } from "./duel-language.js";
+
 // Only dispatch actions whose corresponding button is currently available.
 export const shortcuts = { pass: "P", defendDone: "D", confirm: "C", deselect: "Escape" };
 
@@ -16,7 +18,7 @@ export function importantEvent(entries, cursor) {
   const fresh = entries.filter(entry => entry.id > cursor);
   const hit = fresh.findLast(entry => ["damage", "loss"].includes(entry.kind));
   const event = hit ?? fresh.findLast(entry => entry.kind === "trigger");
-  if (event) return (event.own ? "自分" : "相手") + " · " + event.label;
+  if (event) return (event.own ? t("自分") : t("相手")) + " · " + event.label;
 }
 
 // Audio is initialized only by a user gesture. Gameplay must also work without Web Audio.
@@ -25,7 +27,7 @@ export function notificationSound(toggle) {
   function unavailable() {
     toggle.checked = false;
     toggle.disabled = true;
-    toggle.parentElement.title = "このブラウザでは通知音を使えません";
+    toggle.parentElement.title = t("このブラウザでは通知音を使えません");
   }
   function play(important) {
     if (!toggle.checked || context?.state !== "running") return;

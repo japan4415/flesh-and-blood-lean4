@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { decideRematch, finished } from "../web/rematch.mjs";
 import { roomState } from "../web/constructed.js";
+import { setDuelLanguage, t } from "../web/duel-language.js";
 import { shortcutAction, importantEvent, connectionError, notificationSound } from "../web/duel-controls.js";
 import { automaticPass, cardStatus, combatDifference, combatStatus, decisionPrompt, decodeDuel, duelHistory, paymentSummary, selectionSummary, statText } from "../web/duel.js";
 import { move, playerBoard } from "../web/actor.js";
@@ -340,4 +341,25 @@ test("both seats can propose but only the other seat can agree to the current of
       assert.equal(decideRematch(retry, other, accept), undefined);
     }
   }
+});
+
+test("duel language changes labels without translating private cards or catalog names", () => {
+  const board = {
+    acting: "0", result: "ongoing", actions: [{ action: "pitch" }],
+    zones: { "self.hand": { cards: [{ id: "1", card: "A" }] } },
+    duelDetails: ["b\tattack\tA\t5\t7\t7", "h\t1\tplay\tfrozen"],
+    duelLog: ["l\t1\t1\t0\tdraw\tSECRET\t0"],
+  };
+  try {
+    setDuelLanguage("en");
+    assert.equal(decisionPrompt(board, "0"), "Choose a card to pitch");
+    assert.equal(statText("?"), "Hidden");
+    assert.equal(duelDetails(board, "0", () => "手札").combat[0].title, "Attack · 手札");
+    assert.equal(handDecision(board, "0", "1").message, "Frozen cards cannot be played.");
+    assert.equal(duelHistory(board, "0")[0].card, undefined);
+    assert.equal(t("constructor"), "constructor");
+  } finally {
+    setDuelLanguage("ja");
+  }
+  assert.equal(decisionPrompt(board, "0"), "ピッチするカードを選択");
 });

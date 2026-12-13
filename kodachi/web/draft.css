@@ -1168,3 +1168,22 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
   .duel-selection > .card-media { display: none; }
   .duel-selection .duel-action-title { overflow-wrap: anywhere; }
 }
+
+#duel .duel-language {
+  min-width: 44px;
+  min-height: 44px;
+  padding: .25rem;
+  font-size: .8rem;
+  color: var(--duel-blue);
+  background: transparent;
+  border: 1px solid var(--duel-edge);
+  border-radius: .4rem;
+  cursor: pointer;
+}
+#duel:lang(en) :is(.duel-zone-label, .duel-priority, .duel-action-row button, .duel-detail-row, .duel-player-stats) {
+  overflow-wrap: anywhere;
+}
+#duel:lang(en) .duel-log li {
+  grid-template-columns: 2.1rem 5rem minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}

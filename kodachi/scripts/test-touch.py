@@ -45,7 +45,7 @@ def serve(route):
         body = route.request.post_data_json
         if body["op"] == "session":
             return route.fulfill(json={})
-        assert body["op"] in ("start", "move")
+        assert body["op"] in ("start", "move", "state")
         return route.fulfill(json={
             "game": body["game"], "revision": body.get("revision", 0) + 1, "board": practice_board(),
         })
@@ -129,6 +129,46 @@ def check_keyboard(browser):
         print(f"{width}x{height} keyboard passed")
 
 
+def check_language(browser):
+    page = browser.new_page(has_touch=True, is_mobile=True)
+    page.set_default_timeout(5000)
+    page.route("**/*", serve)
+    page.goto(ORIGIN + "silver-age?practice")
+    page.tap("#practice-start")
+    page.wait_for_selector("#duel")
+    toggle = page.locator(".duel-language")
+    card = page.locator("#duel-hand [data-action=selectCard]")
+    play = page.locator(".duel-selection [data-action=play]")
+    for width, height in [(390, 844), (844, 390), (1366, 768), (1920, 1080)]:
+        page.set_viewport_size({"width": width, "height": height})
+        card.tap()
+        toggle.tap()
+        assert page.locator("#duel").get_attribute("lang") == "en"
+        assert play.inner_text() == "Play"
+        assert card.get_attribute("aria-pressed") == "true"
+        assert "Pitch" in card.get_attribute("aria-label")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.keyboard.press("Escape")
+        assert card.get_attribute("aria-pressed") == "false"
+        assert card.evaluate("e => document.activeElement === e")
+        page.tap(".duel-details-open")
+        assert "Combat breakdown" in page.locator(".duel-details").inner_text()
+        page.keyboard.press("Escape")
+        card.tap()
+        toggle.tap()
+        assert play.inner_text() == "プレイ"
+        page.tap("[data-action=deselect]")
+        print(f"{width}x{height} language passed")
+    toggle.tap()
+    page.reload()
+    page.wait_for_selector('#duel[lang="en"]')
+    with page.expect_request(lambda r: r.url == ORIGIN + "api/practice") as move:
+        card.tap()
+        play.tap()
+    assert move.value.post_data_json["action"] == 1
+    page.close()
+
+
 def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which("chromium"))
@@ -159,6 +199,7 @@ def main():
             print(f"{width}x{height} passed")
         page.close()
         check_keyboard(browser)
+        check_language(browser)
         browser.close()
 
 
