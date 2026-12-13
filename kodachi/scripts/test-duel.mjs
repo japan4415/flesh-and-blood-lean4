@@ -273,7 +273,7 @@ test("private Lean hand decisions distinguish copies and are never public combat
   assert.match(handDecision(board, "0", "12").message, /凍結/);
   assert.equal(handDecision(board, "1", "11"), undefined);
   assert.equal(handDecision(board, "0", "13"), undefined);
-  assert.deepEqual(duelDetails(board, "0", id => id), { combat: [], effects: [], counters: [], badges: new Map() });
+  assert.deepEqual(duelDetails(board, "0", id => id), { combat: [], effects: [], counters: [], gear: new Map(), badges: new Map() });
 });
 
 test("practice and replay display only known reasons on the acting hand, including zero IDs", () => {
@@ -437,4 +437,32 @@ test("duel settings only restore supported values and tolerate storage failures"
     if (original) Object.defineProperty(globalThis, "localStorage", original);
     else delete globalThis.localStorage;
   }
+});
+
+test("public equipment uses matching IDs and effective defense in both protocols", () => {
+  const rows = [
+    "b\tcounter\t1\t0\tWTR_042\tminus-one-defense\t1",
+    "b\tgear\t1\t0\tWTR_042\tfalse\tfalse\t0",
+    "b\tgear\t0\t2\tWTR_038\ttrue\ttrue\t-",
+    "b\tgear\t0\t3\tSECRET\ttrue\ttrue\t9",
+    "b\tgear\t1\t0\tOTHER\ttrue\tfalse\t2",
+    "b\tgear\t1\t0\tWTR_042\tfalse\tfalse\t-1",
+  ];
+  const browser = progressFrame(["z\tself.head\t1\t0:WTR_042", "z\topponent.hero\t1\t2:WTR_038",
+    "z\topponent.head\t1\t3:?", ...rows].join("\n"));
+  const server = playerBoard({ phase: "action_phase", actions: [], duelDetails: rows, zones: {
+    self_head: { cards: [{ id: "0", card: "WTR_042" }] },
+    opp_hero: { cards: [{ id: "2", card: "WTR_038" }] },
+    opp_head: { cards: [{ id: "3", card: null }] },
+  } }, 1);
+  const result = duelDetails(browser, "1", id => id);
+  assert.deepEqual(duelDetails(server, "0", id => id), result);
+  assert.equal(result.gear.size, 2);
+  assert.equal(result.gear.get("0").description, "自分 · 防御 0");
+  assert.match(result.gear.get("2").description, /相手.*タップ済み.*起動済み/);
+  assert.equal(result.badges.size, 0);
+  assert.equal(result.counters.length, 1);
+  const [entry] = duelHistory({ duelLog: ["l\t1\t3\t1\tgearDestroyed\tWTR_042\t0"] }, "1");
+  assert.equal(entry.label, "装備破壊");
+  assert.equal(entry.card, "WTR_042");
 });

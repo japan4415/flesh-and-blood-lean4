@@ -52,6 +52,12 @@ def DuelLog.record (log : DuelLog) (before after : GameState) (events : List Eve
     guard resolving
     return row obj.controller "resolve" (publicLogCard before id)
   let facts := events.filterMap fun
+    | .destroyed id => do
+      let card ← publicLogCard before id
+      let face ← before.objectFace? id
+      guard (face.hasType .equipment || face.hasType .weapon)
+      let obj ← before.obj? id
+      return row obj.controller "gearDestroyed" (some card)
     | .drawn p _ => some (row p "draw" none 1)
     | .pitched p id energy _ => some (row p "pitch" (publicLogCard after id) energy)
     | .damageDealt p _ amount => some (row p "damage" none amount)

@@ -37,8 +37,9 @@ function describeOperation(code) {
 }
 
 export function duelDetails(board, side, name) {
-  const result = { combat: [], effects: [], counters: [], badges: new Map() };
+  const result = { combat: [], effects: [], counters: [], gear: new Map(), badges: new Map() };
   if (!Array.isArray(board?.duelDetails)) return result;
+  const pendingBadges = [];
   const person = p => p === (board.logSide ?? side) ? t("自分") : t("相手");
   const face = id => id && id !== "-" ? name(id) : t("カード不明");
   function target(code) {
@@ -75,15 +76,37 @@ export function duelDetails(board, side, name) {
         (numeric(uses) && Number(uses) > 1 ? t(" · 残り") + uses + t("回") : "");
       result.effects.push({ title: describeOperation(op) + " · " + target(scope),
         description: person(p) + t("の効果 · ") + (source === "-" ? t("発生元不明") : face(source)), expiry });
+    } else if (type === "gear" && v.length === 6) {
+      const [p, id, card, tapped, used, defense] = v;
+      if (!/^[01]$/.test(p) || !numeric(id) || Number(id) < 0 ||
+          ![tapped, used].every(flag => flag === "true" || flag === "false") ||
+          (defense !== "-" && (!numeric(defense) || Number(defense) < 0))) continue;
+      // Bind public facts to a visible object, never to every copy of a face.
+      if (!card || card === "-" || card === "?" || !Object.entries(board.zones ?? {}).some(([zone, area]) =>
+        /^(chain|(self|opponent)\.(hero|weapon|head|chest|arms|legs|permanent))$/.test(zone) &&
+        area.cards?.some(item => item.id === id && item.card === card))) continue;
+      const labels = [];
+      if (tapped === "true") labels.push(t("タップ済み"));
+      if (used === "true") labels.push(t("このターンに能力を起動済み"));
+      if (defense !== "-") labels.push(t("防御 ") + defense);
+      if (labels.length) result.gear.set(id, {
+        title: face(card), description: person(p) + " · " + labels.join(" · "),
+        tapped: tapped === "true", used: used === "true", defense: defense === "-" ? undefined : defense,
+      });
     } else if (type === "counter" && v.length === 5) {
       const [p, id, card, key, n] = v;
       if (!numeric(n) || Number(n) <= 0 || card === "-") continue;
       const label = lookup(counters, key, key);
       result.counters.push({ title: face(card), description: person(p) + " · " + label, value: "×" + n });
-      const badges = result.badges.get(id) ?? [];
-      badges.push(label + (n === "1" ? "" : " ×" + n));
-      result.badges.set(id, badges);
+      pendingBadges.push({ id, key, label, n });
     }
+  }
+  for (const { id, key, label, n } of pendingBadges) {
+    // Effective defense includes these counters. Keep their breakdown in the dialog.
+    if (result.gear.get(id)?.defense != null && ["minus-one-defense", "plus-one-defense"].includes(key)) continue;
+    const badges = result.badges.get(id) ?? [];
+    badges.push(label + (n === "1" ? "" : " ×" + n));
+    result.badges.set(id, badges);
   }
   if (result.total) result.combat.push(result.total);
   return result;

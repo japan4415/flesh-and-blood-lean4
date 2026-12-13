@@ -24,6 +24,7 @@ def practice_board():
     for side in ("self", "opp"):
         for key in ("deck", "graveyard", "pitch", "banished", "arsenal", "permanent"):
             zones.setdefault(f"{side}_{key}", zone())
+        zones[f"{side}_head"] = zone((8 if side == "self" else 9, "WTR_042"))
         zones[f"{side}_hero"] = zone((f"{side}H", "WTR_039"))
         zones[f"{side}_weapon"] = zone((f"{side}W", "WTR_040"))
     return {
@@ -31,7 +32,12 @@ def practice_board():
         "life": 20, "opponentLife": 20, "points": 1, "resources": 0, "zones": zones,
         "combat": {"attack_power": 7, "total_defense": 0, "step": "defend", "damage": 0},
         "duelLog": ["l\t1\t1\t0\tattack\tWTR_040\t0"],
-        "duelDetails": ["b\tattack\tWTR_040\t5\t7\t7"],
+        "duelDetails": [
+            "b\tattack\tWTR_040\t5\t7\t7",
+            "b\tgear\t0\t8\tWTR_042\tfalse\tfalse\t0",
+            "b\tcounter\t0\t8\tWTR_042\tminus-one-defense\t1",
+            "b\tgear\t1\t9\tWTR_042\tfalse\tfalse\t1",
+        ],
         "actions": [{"idx": 0, "kind": "pass"}, {"idx": 1, "kind": "play_card", "obj1": 1}],
     }
 
@@ -152,7 +158,11 @@ def check_language(browser):
         assert card.get_attribute("aria-pressed") == "false"
         assert card.evaluate("e => document.activeElement === e")
         page.tap(".duel-details-open")
-        assert "Combat breakdown" in page.locator(".duel-details").inner_text()
+        details = page.locator(".duel-details").inner_text()
+        assert "Combat breakdown" in details and "Hero and equipment" in details
+        assert "Defense −1" in details
+        assert page.inner_text('[data-zone="self.head"] .duel-condition') == "Defense 0"
+        assert page.inner_text('[data-zone="opponent.head"] .duel-condition') == "Defense 1"
         page.keyboard.press("Escape")
         card.tap()
         toggle.tap()
