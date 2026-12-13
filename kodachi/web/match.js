@@ -1,3 +1,4 @@
+import { connectionError } from "./duel-controls.js";
 import { createDuelBoard } from "./duel.js";
 import { playerBoard } from "./actor.js";
 
@@ -32,8 +33,12 @@ async function run(op, action) {
   if (busy) return;
   busy = true;
   status.removeAttribute("data-ready");
+  const restoring = op === "state" && !retry.hidden;
   start.hidden = retry.hidden = true;
-  status.textContent = "対戦を確認しています…";
+  if (op !== "state" || restoring || !status.textContent) {
+    status.textContent = op === "move" ? "操作を送信中…" :
+      op === "create" ? "招待を作成中…" : op === "join" ? "参加中…" : "対戦状況を取得中…";
+  }
   try {
     if (!ready) {
       await post({ op: "session" });
@@ -59,21 +64,23 @@ async function run(op, action) {
       status.textContent = "あなたの手番です。";
       status.toggleAttribute("data-ready", true);
     } else if (state.invite || state.result === "ongoing") {
-      status.textContent = state.invite ? "相手の参加を待っています。" : "相手の手番です。";
+      status.textContent = (restoring ? "再接続しました。 " : "") +
+        (state.invite ? "招待 URL を共有して相手の参加を待ってください。" : "相手の手番です。自動で更新します。");
       setTimeout(() => run("state"), 4000);
     } else {
       status.textContent = state.result === "won" ? (state.winner === state.seat ? "勝利" : "敗北") :
         state.result === "truncated" ? "対戦上限に達しました。" : "引き分け";
       start.hidden = false;
     }
-    board.show(current, false, false, { betweenTurns: state.result === "ongoing" });
+    board.show(current, false, false, { betweenTurns: state.result === "ongoing", restored: restoring });
   } catch (error) {
     current = undefined;
     board.show(undefined, false, false);
-    status.textContent = ["401", "403", "404", "410"].includes(error.message) ?
-      "この席に接続できません。招待 URL と Cookie、有効期限をご確認ください。" :
-      "操作を確認できませんでした。再接続して最新の状態を取得してください。";
-    retry.hidden = op === "create" || !game;
+    const code = error.name === "TimeoutError" ? error.name : error.message;
+    if (code === "401") ready = false;
+    invite.hidden = true;
+    retry.hidden = op === "create" || !game || ["401", "403", "404", "410"].includes(code);
+    status.textContent = connectionError(code, !retry.hidden);
     start.hidden = !retry.hidden;
   } finally {
     busy = false;

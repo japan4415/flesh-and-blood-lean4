@@ -943,3 +943,40 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
   #duel[data-standalone] .duel-header:has(.duel-details-open:not([hidden])) #duel-status:has(.duel-priority) { flex: auto; width: 100%; margin-left: 0; }
   .duel-details-open { padding: .24rem .35rem; }
 }
+
+.duel-sound:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  cursor: pointer;
+  font-size: .79rem;
+  white-space: nowrap;
+  color: var(--duel-muted);
+}
+.duel-sound input { margin: 0; accent-color: var(--duel-blue); width: 1rem; height: 1rem; }
+.duel-sound:has(:checked) { color: var(--duel-blue); }
+#duel-controls kbd {
+  display: inline-block;
+  margin-inline-start: .45rem;
+  padding: .12rem .3rem;
+  border: 1px solid currentColor;
+  border-radius: .27rem;
+  font: 600 .72rem/1.1 monospace;
+  opacity: .8;
+}
+@media (hover: none) and (pointer: coarse) {
+  #duel-controls kbd { display: none; }
+}
+@media (max-width: 40rem) {
+  .duel-header .draft-summary:has(.duel-sound:not([hidden])) { gap: .35rem; width: 100%; }
+  .duel-header .duel-log-open { padding-inline: .3rem; }
+  #duel[data-standalone] .duel-header:has(.duel-sound:not([hidden])) #duel-status:has(.duel-priority) {
+    flex: auto;
+    width: 100%;
+    margin-left: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .duel-priority[data-own], #duel-feedback:not(:empty) { animation: duel-notify .65s ease-out; }
+  @keyframes duel-notify { from { box-shadow: 0 0 0 .22rem #90eed68c; } }
+}

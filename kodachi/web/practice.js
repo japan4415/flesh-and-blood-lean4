@@ -1,3 +1,4 @@
+import { connectionError } from "./duel-controls.js";
 import { actionLabels, createDuelBoard } from "./duel.js";
 
 import { move, playerBoard } from "./actor.js";
@@ -32,7 +33,8 @@ async function run(op, action) {
   busy = true;
   status.removeAttribute("data-ready");
   start.hidden = resume.hidden = true;
-  status.textContent = op === "start" ? "AI を起動しています…" : "対戦状況を確認しています…";
+  status.textContent = op === "start" ? "AI を起動しています…" :
+    op === "move" ? "操作を送信中…" : "最新の対戦状況を取得中…";
   try {
     historyPanel.open = false;
     historyPanel.hidden = true;
@@ -45,17 +47,18 @@ async function run(op, action) {
       board.show(undefined, false, false);
       view = undefined;
     }
-    if (view) board.show(view, false, true);
+    if (view && op === "move") board.show(view, false, true);
     const body = op === "move" ? { op, game, revision: view.revision, action } : { op, game };
     let state = await post(body);
     while (state.thinking && state.game === game) {
       status.textContent = "AI が考えています…";
+      if (view && op === "move") board.show(view, false, true, { thinking: true });
       state = await post({ op: "state", game });
     }
     if (state.game !== game || !Number.isSafeInteger(state.revision) ||
         (view && state.revision < view.revision)) throw new Error("stale");
     view = { seat: 1, side: "0", revision: state.revision, board: playerBoard(state.board) };
-    board.show(view, false, false);
+    board.show(view, false, false, { restored: op === "state" });
     if (state.saved) {
       sessionStorage.removeItem(storageSlot);
       status.textContent = (state.board.result === "truncated" ? "対戦上限に達しました。" : "") +
@@ -68,19 +71,19 @@ async function run(op, action) {
       status.toggleAttribute("data-ready", true);
     }
   } catch (error) {
-    const expired = error.message === "410" || error.message === "401";
+    const code = error.name === "TimeoutError" ? error.name : error.message;
+    const expired = ["410", "401", "403", "404"].includes(code);
+    // A failed response can follow a committed move. Never resend the move on retry.
+    board.show(undefined, false, false);
     if (expired) {
       sessionStorage.removeItem(storageSlot);
       game = undefined;
       loaded = false;
       view = undefined;
-      board.show(undefined, false, false);
       start.textContent = "新しく対戦";
     }
-    status.textContent = expired ? "対戦の有効期限が切れました。新しく開始してください。" :
-      error.message === "429" ? "利用上限に達しました。1分後にお試しください。" :
-      "対戦状況を取得できませんでした。時間をおいてお試しください。";
-    resume.hidden = !game || expired;
+    resume.hidden = !game;
+    status.textContent = connectionError(code, !resume.hidden);
     start.hidden = !resume.hidden;
     historyPanel.hidden = start.hidden;
   } finally {
@@ -113,7 +116,7 @@ function renderFrame() {
   const raw = frame?.board ?? archive.final;
   const snapshot = playerBoard(raw);
   snapshot.actions = [];
-  board.show({ seat: 1, side: "0", revision: i, board: snapshot }, false, false);
+  board.show({ seat: 1, side: "0", revision: i, board: snapshot }, false, false, { playback: true });
   previous.disabled = i === 0;
   next.disabled = !frame;
   const cards = Object.values(raw.zones).flatMap(zone => zone.cards);
