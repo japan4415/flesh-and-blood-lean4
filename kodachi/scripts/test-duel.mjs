@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { roomState } from "../web/constructed.js";
 import { shortcutAction, importantEvent, connectionError, notificationSound } from "../web/duel-controls.js";
 import { automaticPass, cardStatus, combatDifference, combatStatus, decisionPrompt, decodeDuel, duelHistory, paymentSummary, selectionSummary, statText } from "../web/duel.js";
 import { move, playerBoard } from "../web/actor.js";
@@ -284,4 +285,27 @@ test("practice and replay display only known reasons on the acting hand, includi
     assert.equal(check(row), undefined);
   }
   assert.equal(handDecision(playerBoard(raw), "0", "0"), undefined);
+});
+
+test("only a connected host with two registered decks can start", () => {
+  const ready = { host: true, connected: true, hostReady: true, guestReady: true };
+  assert.equal(roomState(ready).canStart, true);
+  for (const missing of ["host", "connected", "hostReady", "guestReady"]) {
+    assert.equal(roomState({ ...ready, [missing]: false }).canStart, false);
+  }
+  for (const pending of ["busy", "starting"]) {
+    assert.equal(roomState({ ...ready, [pending]: true }).canStart, false);
+  }
+  const disconnected = roomState({ ...ready, connected: false });
+  assert.equal(disconnected.guestLabel, "参加待ち");
+  assert.match(disconnected.step, /参加用リンク/);
+});
+
+test("guest guidance distinguishes missing sync, registration and waiting for the host", () => {
+  const guest = { host: false, connected: true, guestReady: true };
+  assert.equal(roomState(guest).hostLabel, "確認中");
+  assert.match(roomState({ ...guest, connected: false }).step, /接続/);
+  assert.match(roomState({ ...guest, guestReady: false }).step, /自分のデッキ/);
+  assert.match(roomState({ ...guest, hostReady: false }).step, /相手のデッキ/);
+  assert.match(roomState({ ...guest, hostReady: true }).step, /ホストが対戦を開始/);
 });

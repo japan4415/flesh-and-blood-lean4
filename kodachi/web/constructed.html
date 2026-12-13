@@ -141,22 +141,41 @@
           <div id="duel-inspect-image"></div>
         </dialog>
       </section>
-      <section class="draft-panel" aria-label="ルーム操作">
+      <section id="room" class="draft-panel" aria-label="ルーム操作">
         <div class="draft-summary">
-          <h2>ルーム</h2>
-          <p id="connection-count" role="status">0 / 1 接続</p>
+          <h2 id="room-title">対戦ルーム</h2>
+          <div class="draft-actions">
+            <p id="connection-count" role="status">未接続</p>
+            <button id="leave" type="button" hidden>退出</button>
+          </div>
         </div>
         <div class="draft-actions">
+          <button id="enter" type="button">ルームを作成</button>
+          <button id="reconnect" type="button" hidden>同じ席に再接続</button>
           <a href="/silver-age?match" id="match-link" hidden>サーバー管理対戦</a>
           <a href="/silver-age?practice" id="practice-link" hidden>AI 練習対戦</a>
-          <button id="enter" type="button">ルームを作成</button>
-          <button id="reconnect" type="button" hidden>再接続</button>
-          <button id="leave" type="button" hidden>退出</button>
         </div>
-        <label id="invite" hidden>参加用リンク
-          <input id="invite-url" type="url" readonly>
-        </label>
+        <div id="invite" hidden>
+          <label for="invite-url">参加用リンク</label>
+          <div class="draft-actions">
+            <input id="invite-url" type="url" readonly>
+            <button id="copy-invite" type="button">リンクをコピー</button>
+          </div>
+          <p id="copy-result" role="status"></p>
+        </div>
         <p id="draft-status" role="status">ルームを作成して、参加用リンクを共有します。</p>
+        <a id="new-room" hidden>新しいルームを作成する画面へ</a>
+        <div id="room-seats" hidden>
+          <div><span id="host-role">ホスト</span><strong id="host-ready"></strong></div>
+          <div><span id="guest-role">ゲスト</span><strong id="guest-ready"></strong></div>
+        </div>
+        <div id="room-next" class="draft-actions" hidden>
+          <p id="room-step" role="status"></p>
+          <a id="to-deck" href="#constructed-lobby">デッキ登録へ ↓</a>
+          <button id="constructed-start" type="button" hidden disabled>対戦を開始</button>
+        </div>
+        <p id="room-error" role="alert"></p>
+        <p id="room-help" hidden></p>
       </section>
       <section id="constructed-lobby" class="draft-panel" aria-labelledby="constructed-lobby-title">
         <div class="draft-summary">
@@ -197,7 +216,6 @@
         <p id="deck-storage" role="status"></p>
         <div class="draft-actions">
           <button id="constructed-register" type="button" disabled>デッキを登録</button>
-          <button id="constructed-start" type="button" hidden disabled>対戦を開始</button>
         </div>
         <p id="constructed-ready" role="status">ルームに接続すると登録できます。</p>
       </section>
