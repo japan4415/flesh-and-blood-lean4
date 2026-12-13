@@ -350,3 +350,11 @@
   #rematch .draft-actions { width: 100%; }
   #rematch button { flex: auto; padding-inline: .5rem; }
 }
+
+@media (max-width: 63.99rem), (any-pointer: coarse) {
+  #room #leave, #practice :is(button, select, summary, input), #match-invite input {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  #practice summary { align-content: center; }
+}

@@ -44,6 +44,15 @@ python3 ../../scripts/ci/check.py .cloudflare/output
 
 ローカル対戦では、同じ版の `fab.js` と `fab.wasm` をリポジトリ直下の `.lake/wasm/output/` に配置し、直下から `node kodachi/scripts/serve-wasm.mjs` を実行します。自分で生成する場合は [WASM のビルド手順](../README.md#webassembly) を参照してください。ローカルでは HTTP で接続情報を交換し、公開版では WebSocket と SignalingRoom を使います。
 
+### タッチ操作の回帰テスト
+
+Python 版 Playwright と Chromium が利用できる環境で、リポジトリ直下から以下を実行します。AI と画像への通信はテスト内で置き換えます。実際の Worker や API キーは不要です。
+
+```sh
+KODACHI_AI_WORKER=ai-preview node kodachi/cloudflare/scripts/prepare-assets.mjs
+python3 kodachi/scripts/test-touch.py
+```
+
 ## Workers Builds と切り戻し
 
 1. 移行 PR をマージする直前に、Kodachi の main 用トリガーの設定を保存し、[workers-builds.json](workers-builds.json) の2項目を反映します。このファイルは設定変更用の差分です。Cloudflare は自動で読み込みません。既存の `npm run build`、`npx cf deploy --prebuilt`、main の指定、シークレットは維持します。マージが中止されたらすぐ保存した設定に戻します。
