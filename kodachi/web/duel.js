@@ -650,6 +650,34 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     inspect.showModal();
   }
 
+  // Keep tap for selection. A hold only inspects the original, still visible face.
+  function allowHold(face, card, decision) {
+    face.addEventListener("contextmenu", event => {
+      if (event.pointerType === "touch") event.preventDefault();
+    });
+    face.addEventListener("pointerdown", start => {
+      if (start.pointerType !== "touch" || !start.isPrimary) return;
+      cancelPass();
+      const gesture = new AbortController();
+      const options = { signal: gesture.signal, capture: true };
+      const stop = () => gesture.abort();
+      const timer = setTimeout(() => {
+        stop();
+        if (document.hidden || !face.getClientRects().length || !panel.contains(face) ||
+            panel.querySelector("dialog[open]")) return;
+        openInspector(card, decision);
+      }, 450);
+      gesture.signal.addEventListener("abort", () => clearTimeout(timer));
+      for (const type of ["pointerup", "pointercancel", "pointerdown", "scroll", "visibilitychange"]) {
+        document.addEventListener(type, stop, options);
+      }
+      document.addEventListener("pointermove", event => {
+        if (event.pointerId === start.pointerId &&
+            Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > 10) stop();
+      }, options);
+    });
+  }
+
   const side = () => current.side;
   const person = (id) => id === side() ? t("自分") : t("相手");
 
@@ -809,7 +837,9 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
         selection.append(actions);
         groups.push(selection);
       } else if (!progress && board.phase !== "setup" && general.length + names.length < board.actions.length) {
-        groups.push(node("p", t("◆ のあるカードを選択してください。"), "duel-action-hint"));
+        const hint = matchMedia("(any-pointer: coarse)").matches
+          ? "◆ をタップで選択・長押しで拡大" : "◆ のあるカードを選択してください。";
+        groups.push(node("p", t(hint), "duel-action-hint"));
       }
       if (!selectedCard && names.length) groups.push(cardNameChoices(names));
 
@@ -943,6 +973,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       const decision = key === "self.hand" && visible && handDecision(board, side(), id);
       const face = selectable || visible
         ? button("", selectable ? "selectCard" : "inspect", (event) => {
+            if (inspect.open) return;
             if (selectable) selectCard(id, card, face, event.detail === 0);
             else openInspector(card, decision);
           })
@@ -974,6 +1005,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
         face.setAttribute("aria-label", face.title + (selectable ? t("の操作を選ぶ") : ""));
       }
       if (visible && board.phase !== "setup") {
+        if (selectable) allowHold(face, card, decision);
         face.addEventListener("pointerenter", (event) => {
           if (event.pointerType === "mouse") showPreview(card);
         });

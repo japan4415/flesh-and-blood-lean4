@@ -300,6 +300,23 @@ def check_wasm_choices(browser):
     print("WASM choice language and Meld passed")
 
 
+def selection_latency(page):
+    page.evaluate("""() => {
+      window.responseMs = undefined;
+      document.addEventListener("click", event => {
+        const start = event.timeStamp;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (document.querySelector(".duel-selection [data-action=play]")) {
+            window.responseMs = performance.now() - start;
+          }
+        }));
+      }, {once: true, capture: true});
+    }""")
+    page.click("#duel-hand [data-action=selectCard]")
+    page.wait_for_function("window.responseMs !== undefined")
+    return page.evaluate("responseMs")
+
+
 def check_images(browser):
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.set_default_timeout(5000)
@@ -342,19 +359,15 @@ def check_images(browser):
         """))
     page.goto(ORIGIN + "silver-age", wait_until="domcontentloaded")
     page.wait_for_selector("#duel-hand button")
-    page.evaluate("""() => {
-      document.addEventListener("click", event => {
-        const start = event.timeStamp;
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          if (document.querySelector(".duel-selection [data-action=play]")) {
-            window.responseMs = performance.now() - start;
-          }
-        }));
-      }, {once: true, capture: true});
-    }""")
+    for width, height in [(1920, 1080), (1366, 768), (844, 390), (390, 844)]:
+        page.set_viewport_size({"width": width, "height": height})
+        samples = []
+        for _ in range(5):
+            samples.append(selection_latency(page))
+            page.click("[data-action=deselect]")
+        print(f"{width}x{height} images pending, two frames, 5 clicks "
+              f"median {sorted(samples)[2]:.1f} ms, max {max(samples):.1f} ms")
     page.click("#duel-hand [data-action=selectCard]")
-    page.wait_for_function("window.responseMs !== undefined")
-    print(f"Selection with images pending, two animation frames {page.evaluate('responseMs'):.1f} ms")
     assert pending
     target = page.locator(".duel-selection [data-action=play]")
     initial = target.bounding_box()
@@ -367,11 +380,15 @@ def check_images(browser):
     }""")
     assert target.bounding_box() == initial
     page.click("[data-action=deselect]")
+    page.dispatch_event("#duel-hand [data-action=selectCard]", "pointerdown",
+                        {"pointerType": "touch", "isPrimary": True})
     page.evaluate("""() => {
       const old = [...document.querySelectorAll('#duel-hand img')];
       showFrame(2, "5:A 6:A", 9);
       if (!old.every(img => img.isConnected)) throw Error("Recreated image");
     }""")
+    page.wait_for_timeout(550)
+    assert not page.is_visible("#duel-inspect")
     page.click("#duel-hand [data-action=selectCard]")
     page.click(".duel-selection [data-action=play]")
     assert page.evaluate("window.played") == 9
@@ -389,8 +406,61 @@ def check_images(browser):
     page.wait_for_function("document.querySelector('#duel-inspect img')?.naturalWidth > 0")
     assert images.count(ORIGIN + "art/B") == 2
     assert ORIGIN + "art/SECRET" not in images
+    assert "SECRET" not in page.inner_html("#duel")
     page.close()
     print("Image reuse, action refresh, hidden cards and retry passed")
+
+
+def check_desktop(browser):
+    page = browser.new_page()
+    page.set_default_timeout(5000)
+    page.route("**/*", serve)
+    page.goto(ORIGIN + "silver-age?practice")
+    page.click("#practice-start")
+    page.wait_for_selector("#duel-hand button")
+    for width, height in [(1366, 768), (1920, 1080)]:
+        page.set_viewport_size({"width": width, "height": height})
+        assert page.evaluate("""() => {
+          const root = document.documentElement;
+          return root.scrollWidth <= innerWidth && root.scrollHeight <= innerHeight;
+        }""")
+        for selector in ["#duel-board", "#duel-hand", ".duel-log", "#duel-controls", ".duel-priority"]:
+            assert page.locator(selector).evaluate("""element => {
+              const r = element.getBoundingClientRect();
+              return r.width && r.height && r.top >= 0 && r.bottom <= innerHeight &&
+                element.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
+            }"""), selector
+        page.hover("#duel-hand [data-action=selectCard]")
+        assert page.locator("#duel-preview").is_visible()
+        assert page.inner_text("#duel-preview-title") in page.inner_text("#duel-hand")
+        print(f"{width}x{height} desktop passed")
+    page.close()
+
+
+def check_hold(page, session):
+    card = page.locator("#duel-hand [data-action=selectCard]")
+    card.scroll_into_view_if_needed()
+    box = card.bounding_box()
+    point = {"x": box["x"] + box["width"]/2, "y": box["y"] + box["height"]/2}
+
+    def touch(event, points):
+        session.send("Input.dispatchTouchEvent", {"type": event, "touchPoints": points})
+
+    dialog = page.locator("#duel-inspect")
+    touch("touchStart", [point])
+    touch("touchCancel", [])
+    page.wait_for_timeout(550)
+    assert not dialog.is_visible()
+    for selected in ["false", "true"]:
+        if selected == "true":
+            card.tap()
+        touch("touchStart", [point])
+        dialog.wait_for(state="visible", timeout=2000)
+        touch("touchEnd", [])
+        assert page.inner_text("#duel-inspect-title") in card.get_attribute("aria-label")
+        page.tap("#duel-inspect button")
+        assert card.get_attribute("aria-pressed") == selected
+    page.tap("[data-action=deselect]")
 
 
 def main():
@@ -402,9 +472,11 @@ def main():
         page.goto(ORIGIN + "silver-age?practice")
         page.tap("#practice-start")
         page.wait_for_selector("#duel")
+        session = page.context.new_cdp_session(page)
         for width, height in [(390, 844), (844, 390), (320, 568), (667, 375)]:
             page.set_viewport_size({"width": width, "height": height})
             page.evaluate("scrollTo(0, 0)")
+            check_hold(page, session)
             check_layout(page)
             page.tap("#duel-hand [data-action=selectCard]")
             check_layout(page)
@@ -422,6 +494,7 @@ def main():
             page.wait_for_selector("#duel-controls [data-action=pass]:enabled")
             print(f"{width}x{height} passed")
         page.close()
+        check_desktop(browser)
         check_keyboard(browser)
         check_language(browser)
         check_settings(browser)

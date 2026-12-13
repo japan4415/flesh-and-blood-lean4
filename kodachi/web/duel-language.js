@@ -165,6 +165,7 @@ const english = {
   "選択中の効果": "Selected effect",
   "拡大": "Inspect",
   "解除": "Clear",
+  "◆ をタップで選択・長押しで拡大": "Tap ◆ to select. Hold to zoom.",
   "◆ のあるカードを選択してください。": "Choose a card marked ◆.",
   "対戦メニュー": "Game menu",
   "登録カード": "Registered cards",
