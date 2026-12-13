@@ -453,6 +453,68 @@ def check_images(browser):
     print("Image reuse, action refresh, hidden cards and retry passed")
 
 
+def priority_page(browser):
+    page = browser.new_page(reduced_motion="reduce")
+    page.set_default_timeout(5000)
+    page.route("**/*", serve)
+    page.route("**/constructed-entry.js", lambda route: route.fulfill(content_type="text/javascript", body="""
+        import { createDuelBoard } from "./duel.js";
+        import { playerBoard } from "./actor.js";
+        for (const el of document.querySelectorAll(".draft-heading,#room,#constructed-lobby")) el.hidden = true;
+        const view = createDuelBoard(() => {}, { standalone: true });
+        let frame;
+        window.priority = (seat, active, acting, revision) => {
+          const board = playerBoard(window.fixture);
+          Object.assign(board, { active, acting });
+          if (acting !== seat) board.actions = [];
+          frame = { seat: Number(seat) + 1, side: seat, revision, heroes: [], board };
+          view.show(frame, false, false);
+        };
+        window.refresh = (paused, pending, playback) => view.show(frame, paused, pending, { playback });
+        window.catalog = data => view.setCatalog(data);
+    """))
+    page.goto(ORIGIN + "silver-age")
+    page.evaluate("data => window.fixture = data", practice_board())
+    return page
+
+
+def check_priority(browser):
+    page = priority_page(browser)
+    page.set_viewport_size({"width": 390, "height": 844})
+    marker = page.locator(".duel-acting:visible")
+    revision = 0
+    for seat, other in [("0", "1"), ("1", "0")]:
+        for active in [seat, other]:
+            for acting in [seat, other, "-"]:
+                revision += 1
+                page.evaluate("args => priority(...args)", [seat, active, acting, revision])
+                turn = "自分" if active == seat else "相手"
+                assert f"{turn}のターン" in page.inner_text("#duel-status")
+                if acting == "-":
+                    assert not marker.count()
+                    continue
+                player = "self" if acting == seat else "opponent"
+                assert marker.count() == 1 and marker.inner_text() == "操作中"
+                assert page.is_visible(f'[data-player="{player}"] .duel-acting')
+                for state in [[True, False, False], [False, True, False], [False, False, True]]:
+                    page.evaluate("args => refresh(...args)", state)
+                    assert not marker.count()
+                page.evaluate("refresh(false,false,false)")
+                assert marker.count() == 1
+    page.evaluate("priority('1','0','1',20)")
+    page.evaluate("catalog({})")
+    assert marker.inner_text() == "操作中"
+    page.click(".duel-language")
+    assert marker.inner_text() == "Acting"
+    assert page.evaluate("""() => {
+      const field = document.querySelector("[data-player=self]");
+      return field.querySelector(".duel-hand-count").getBoundingClientRect().top <
+        field.querySelector(".duel-life").getBoundingClientRect().bottom;
+    }""")
+    page.close()
+    print("Turn owner and priority on both seats passed")
+
+
 def check_desktop(browser):
     page = browser.new_page()
     page.set_default_timeout(5000)
@@ -571,6 +633,7 @@ def check_replay_access(browser):
     page.route(ORIGIN + "api/practice", history)
     page.goto(ORIGIN + "silver-age?practice&history")
     page.click("#games button")
+    page.wait_for_selector("#review-focus:enabled")
     page.focus("#review-focus")
     page.keyboard.press("Enter")
     assert page.is_visible("#review-focus:focus") and not page.is_visible("#evaluation")
@@ -742,6 +805,7 @@ def main():
         check_deck_preview(browser)
         check_match_invitation(browser)
         check_replay_access(browser)
+        check_priority(browser)
         check_desktop(browser)
         check_keyboard(browser)
         check_language(browser)

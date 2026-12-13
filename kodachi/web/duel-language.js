@@ -90,6 +90,7 @@ const english = {
   "実績": "Actual",
   "見込": "Estimate",
   "操作待ち": "Waiting",
+  "操作中": "Acting",
   "相手が操作中": "Opponent acting",
   "操作なし": "No actions",
   "ピッチするカードを選択": "Choose a card to pitch",
