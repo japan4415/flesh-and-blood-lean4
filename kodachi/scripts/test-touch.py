@@ -206,6 +206,40 @@ def check_page_language(browser):
     print("Home, deck, practice and duel language passed")
 
 
+def check_wasm_choices(browser):
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    page.set_default_timeout(5000)
+    page.route("**/*", serve)
+    # Feed a synthetic BrowserDuel frame directly to the shared UI without a peer.
+    page.route("**/constructed-entry.js", lambda route: route.fulfill(
+        content_type="text/javascript", body=r"""
+        import { createDuelBoard, decodeDuel } from "./duel.js";
+        for (const node of document.querySelectorAll(".draft-heading,#room,#constructed-lobby")) node.hidden = true;
+        const view = createDuelBoard(({index}) => window.played = index, {standalone: true});
+        view.show(decodeDuel({seat: 1, side: "0", revision: 1, heroes: [], board: [
+          "v\tactionPhase\t1\t0\t0\t20\t20\t0\t1\t0\t-",
+          "z\tself.hand\t1\t5:A",
+          "a\t3\tplay\t5\tA",
+          "a\t6\tplay-right\t5\tA",
+          "a\t7\tmeld\t5\tA",
+          "a\t9\tmode\t-\t-\t攻撃力の増加を減らす効果を先に適用",
+        ].join("\n")}), false, false);
+        """))
+    page.goto(ORIGIN + "silver-age")
+    page.click(".duel-language")
+    assert "Reduce the power bonus first" in page.inner_text('[data-index="9"]')
+    page.click("#duel-hand [data-action=selectCard]")
+    assert page.locator(".duel-selection [data-index]").all_text_contents() == [
+        "Play left half", "Play right half", "Play both halves (Meld)",
+    ]
+    page.click(".duel-language")
+    assert page.inner_text('[data-index="7"]') == "両側をプレイ（Meld）"
+    page.click('[data-index="7"]')
+    assert page.evaluate("window.played") == 7
+    page.close()
+    print("WASM choice language and Meld passed")
+
+
 def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which("chromium"))
@@ -238,6 +272,7 @@ def main():
         check_keyboard(browser)
         check_language(browser)
         check_page_language(browser)
+        check_wasm_choices(browser)
         browser.close()
 
 

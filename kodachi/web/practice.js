@@ -1,3 +1,4 @@
+import { choiceText } from "./choice-text.js";
 import { language, onLanguageChange, t } from "./duel-language.js";
 import { setText, uiOption } from "./page-text.js";
 import { connectionError } from "./duel-controls.js";
@@ -233,8 +234,9 @@ function renderFrame() {
     const id = cards.find(card => card.id === choice.object)?.card;
     const action = actionLabels[choice.action];
     const en = choice.action === "defend" ? "Defend" : t(action, "en");
-    const suffix = [catalog[id]?.name, choice.detail, "#" + (j + 1)].filter(Boolean);
-    return { ja: [action, ...suffix].join(" "), en: [en, ...suffix].join(" ") };
+    const label = (title, locale) => [title, catalog[id]?.name, choiceText(choice.action, choice.detail, locale), "#" + (j + 1)]
+      .filter(Boolean).join(" ");
+    return { ja: label(action, "ja"), en: label(en, "en") };
   });
   if (archive.compatible && choices.length > 1) {
     branch.hidden = false;

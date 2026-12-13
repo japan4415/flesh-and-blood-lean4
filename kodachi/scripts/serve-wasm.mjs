@@ -17,6 +17,7 @@ const paths = new Map([
   ["/draft-play.js", ["web/draft-play.js", "text/javascript; charset=utf-8"]],
   ["/duel.js", ["web/duel.js", "text/javascript; charset=utf-8"]],
   ["/duel-language.js", ["web/duel-language.js", "text/javascript; charset=utf-8"]],
+  ["/choice-text.js", ["web/choice-text.js", "text/javascript; charset=utf-8"]],
   ["/page-text.js", ["web/page-text.js", "text/javascript; charset=utf-8"]],
   ["/page-language.js", ["web/page-language.js", "text/javascript; charset=utf-8"]],
   ["/duel-details.js", ["web/duel-details.js", "text/javascript; charset=utf-8"]],

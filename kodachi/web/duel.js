@@ -1,3 +1,4 @@
+import { choiceText } from "./choice-text.js";
 import { language, onLanguageChange, setDuelLanguage, t } from "./duel-language.js";
 import { shortcuts, shortcutAction, importantEvent, notificationSound } from "./duel-controls.js";
 import { duelDetails, handDecision } from "./duel-details.js";
@@ -12,6 +13,7 @@ const zones = {
 };
 
 export const actionLabels = {
+  "play-right": "右側をプレイ", meld: "両側をプレイ（Meld）",
   first: "先攻", equip: "装備する", deck: "デッキに入れる", ready: "デッキを確定",
   fill: "30枚まで自動で入れる", pass: "パス", play: "プレイ", instant: "インスタントでプレイ",
   attack: "攻撃", ability: "能力", defend: "防御", defendDone: "防御を確定", pitch: "ピッチ",
@@ -579,9 +581,13 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
 
   function actionButton(move, withCard = false) {
     let label = move.action === "defend" && language === "en" ? "Defend" : t(actionLabels[move.action]);
+    if (["play", "instant"].includes(move.action) && current.board.actions.some(other =>
+      other.object === move.object && ["play-right", "meld"].includes(other.action))) {
+      label = move.action === "instant" ? t("左側をインスタントでプレイ") : t("左側をプレイ");
+    }
     if (move.action === "fill" && minDeck !== 30) label = (language === "en" ? `Fill to ${minDeck} cards` : `${minDeck}枚まで自動で入れる`);
     if (move.action === "confirm" && current.board.zones.inspection && !current.board.progress?.limit) label = t("確認しました");
-    let detail = move.detail === "-" ? "" : move.detail;
+    let detail = move.detail === "-" ? "" : choiceText(move.action, move.detail, language);
     if (move.action === "nameCard") {
       label = detail;
       detail = "";
