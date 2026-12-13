@@ -63,14 +63,22 @@ private def targetCode (s : GameState) : EffectTarget → String
 
 private def detail (fields : List String) : String := String.intercalate "\t" ("b" :: fields)
 
-private def counters (s : GameState) (id : ObjId) : List String := Id.run do
+private def arenaRows (s : GameState) (id : ObjId) : List String := Id.run do
   let some obj := s.obj? id | return []
   let some card := publicLogCard s id | return []
   let values := [("plus-one-power", obj.plusPowerCounters), ("minus-one-defense", obj.minusDefenseCounters)] ++
     obj.extraCounters
-  return values.filterMap fun (key, n) =>
+  let counters := values.filterMap fun (key, n) =>
     if n == 0 || key.contains '\t' || key.contains '\n' then none else
       some (detail ["counter", toString obj.controller.n, toString id.n, card.val, key, toString n])
+
+  let some face := s.objectFace? id | return counters
+  unless face.hasType .hero || face.hasType .weapon || face.hasType .equipment do return counters
+  let used := s.activatedThisTurn.any (fun entry => entry.1 == id)
+  let defense := if face.hasType .equipment then (objEffectiveDefense s id).map clampNonNeg else none
+  unless obj.tapped || used || defense.isSome do return counters
+  return detail ["gear", toString obj.controller.n, toString id.n, card.val,
+    toString obj.tapped, toString used, (defense.map toString).getD "-"] :: counters
 
 private def combatRows (s : GameState) (link : ChainLink) : List String := Id.run do
   let some id := link.attack | return []
@@ -97,7 +105,7 @@ private def combatRows (s : GameState) (link : ChainLink) : List String := Id.ru
   return [attack, total] ++ defenders ++ sources
 
 /-- Shared current-state projection. Unavailable sources and targets carry no object IDs.
-Only public arena objects expose counter identities for matching the displayed cards. -/
+Only public arena objects expose identities for matching the displayed cards. -/
 public def duelDetails (s : GameState) : List String :=
   if s.phase == .setup then [] else
   let effects := s.activeEffects.map fun e =>
@@ -105,7 +113,7 @@ public def duelDetails (s : GameState) : List String :=
       operation e.op, durationCode e.duration, toString e.waitsForNextTurn, toString e.usesRemaining]
   let objects := ((activationArenaZones s).flatMap s.zone).eraseDups
   let combat := (s.combat.bind CombatChain.activeLink?).toList.flatMap (combatRows s)
-  combat ++ effects ++ objects.flatMap (counters s)
+  combat ++ effects ++ objects.flatMap (arenaRows s)
 
 /-- One blocking condition for an ordinary play, only after all legal play modes
 have been ruled out. Never expose an effect source or a hidden target. -/

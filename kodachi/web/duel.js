@@ -202,7 +202,7 @@ export function decisionPrompt(board, side) {
 }
 
 const logLabels = {
-  play: "使用宣言", cancel: "宣言取消", activate: "能力起動", trigger: "誘発", resolve: "解決",
+  gearDestroyed: "装備破壊", play: "使用宣言", cancel: "宣言取消", activate: "能力起動", trigger: "誘発", resolve: "解決",
   draw: "ドロー", pitch: "ピッチ", attack: "攻撃", defend: "防御",
   damage: "ダメージ", gain: "ライフ回復", loss: "ライフ喪失", token: "トークン生成",
 };
@@ -464,6 +464,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   openDetails.setAttribute("aria-haspopup", "dialog");
   seats.after(openDetails);
   let badges = new Map();
+  let gear = new Map();
   const toggle = node("button", "", "duel-language");
   toggle.type = "button";
   seats.before(toggle);
@@ -505,12 +506,14 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   function renderDetails(board) {
     const data = duelDetails(board, side(), id => cardInfo(id).name);
     badges = data.badges;
-    const count = data.effects.length + data.counters.length;
+    gear = data.gear;
+    const count = data.effects.length + data.counters.length + gear.size;
     openDetails.hidden = !count && !data.combat.length;
     openDetails.textContent = count ? t("効果・内訳 ") + count : t("攻防内訳");
     contents.replaceChildren();
     if (openDetails.hidden && details.open) details.close();
-    for (const [label, rows] of [[t("攻防の内訳"), data.combat], [t("継続効果"), data.effects], [t("カウンター"), data.counters]]) {
+    for (const [label, rows] of [[t("攻防の内訳"), data.combat], [t("ヒーローと装備"), [...gear.values()]],
+      [t("継続効果"), data.effects], [t("カウンター"), data.counters]]) {
       if (!rows.length) continue;
       const section = node("section");
       section.append(node("h4", label));
@@ -985,7 +988,9 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       }
       const pitch = visible && cardInfo(card).pitch;
       const counters = visible && badges.get(id);
-      const labels = cardStatus(counters ? { ...item, minusDefense: undefined } : item);
+      const state = visible && gear.get(id);
+      const statusItem = counters ? { ...item, minusDefense: undefined } : item;
+      const labels = cardStatus(state ? { ...statusItem, ...state } : statusItem);
       if (counters) labels.push(...counters);
       if ([1, 2, 3].includes(pitch)) {
         const badge = node("span", pitch, "duel-pitch");
@@ -995,7 +1000,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       }
       if (labels.length) {
         media.append(node("span", labels.join(" · "), "duel-condition"));
-        face.toggleAttribute("data-spent", Boolean(item.tapped || item.used || item.destroyed));
+        face.toggleAttribute("data-spent", Boolean(state?.tapped || state?.used || item.tapped || item.used || item.destroyed));
       }
       face.append(media);
       if (visible) face.append(node("span", cardName, "duel-card-name"));

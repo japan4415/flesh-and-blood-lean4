@@ -92,6 +92,30 @@ private def logSmoke : Option Bool := do
 
 #guard logSmoke == some true
 
+private def equipmentSmoke : Option Bool := do
+  let p : PlayerId := ⟨0⟩
+  let q : PlayerId := ⟨1⟩
+  let base : GameState := {
+    config := .ccDuel, phase := .actionPhase, turn := 3, active := some p,
+    cards := ⟨[FabCards.WTR.WTR_042, FabCards.WTR.WTR_038]⟩ }
+  let helm : Object := {
+    owner := q, controller := q, timestamp := ⟨0⟩, kind := .createdCard ⟨"WTR_042"⟩ }
+  let (s, armor) ← addObject base (.player q .head) (helm.addCounterVal .minusOneDefense 1)
+  let (s, hidden) ← addObject s (.player p .head) { helm with
+    owner := p, controller := p, faceDown := true, tapped := true }
+  let (s, hero) ← addObject s (.player p .hero) { helm with
+    owner := p, controller := p, kind := .createdCard ⟨"WTR_038"⟩, tapped := true }
+  let s := { s with activatedThisTurn := [(hero, 0), (hidden, 0)] }
+  let rows := duelDetails s
+  let log := DuelLog.record {} s base [.destroyed hidden, .destroyed armor]
+  return rows.length == 3 && rows.contains "b\tgear\t1\t0\tWTR_042\tfalse\tfalse\t0" &&
+    rows.contains "b\tgear\t0\t2\tWTR_038\ttrue\ttrue\t-" &&
+    (duelDetails { s with phase := .setup }).isEmpty &&
+    log.encode == ["l\t1\t3\t1\tgearDestroyed\tWTR_042\t0"] &&
+    (DuelLog.record {} s base []).encode.isEmpty
+
+#guard equipmentSmoke == some true
+
 private def detailFixture : Option GameState := do
   let p : PlayerId := ⟨0⟩
   let q : PlayerId := ⟨1⟩
