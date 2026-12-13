@@ -21,6 +21,7 @@ test("Kodachi keeps its public routes, signaling room and WASM bucket", async ()
   assert.match(headers, /Cross-Origin-Opener-Policy: same-origin/);
   assert.match(headers, /Cross-Origin-Embedder-Policy: credentialless/);
   assert.match(await asset("wasm.js"), /\/wasm\/fab\.js/);
+  assert.match(await asset("deck-library.mjs"), /export function deckLibrary/);
 });
 
 test("both constructed pages use signaling and the shared card catalogs", async () => {
@@ -28,6 +29,8 @@ test("both constructed pages use signaling and the shared card catalogs", async 
     const page = await asset(format + ".html");
     assert.match(page, /name="fab-signaling" content="ws"/);
     assert.ok(!page.includes("{{format}}"));
+    assert.match(page, /id="deck-check"/);
+    assert.match(page, /id="deck-saved"/);
     assert.equal(await asset(format + "/cards.json"),
       await readFile(new URL("../../data/normalized/" + format + "-cards.json", import.meta.url), "utf8"));
   }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { deckLibrary } from "../web/deck-library.mjs";
 import { createFabraryImporter, fabraryDeckId } from "../web/fabrary.mjs";
 
 const { cards } = JSON.parse(readFileSync(new URL("../../data/normalized/silver-age-cards.json", import.meta.url)));
@@ -75,4 +76,30 @@ test("imports a CC pool above the Silver Age cap and resolves reprints", () => {
   assert.ok(pool.slice(1, -1).every((id) => id === "WTR_215_R"));
   assert.equal(pool.at(-1), "WTR_150");
   assert.throws(() => importer.fromText(text.replace("79x", "80x")), /80枚まで/);
+});
+
+test("saved decks round-trip in pool order and stay separate by format", () => {
+  const data = new Map();
+  const storage = { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value) };
+  const silver = deckLibrary(storage, "/silver-age", 55);
+  const classic = deckLibrary(storage, "/classic-constructed", 80);
+  const deck = importer.fromText("Author: Private\nHero: Bravo\n2x Snatch (red)\nInventory\n1x Pummel (blue)");
+  silver.save("Bravo", deck);
+  assert.deepEqual(classic.list(), []);
+  assert.deepEqual(silver.list(), [{ name: "Bravo", deck }]);
+  assert.equal(importer.fromText(silver.list()[0].deck.replaceAll(" ", "\n")), deck);
+  assert.throws(() => silver.save("Bravo", deck), /同じ名前/);
+  assert.throws(() => silver.save("URL", share), /保存内容/);
+  silver.save("Second", deck);
+  silver.remove("Bravo", deck);
+  assert.deepEqual(silver.list(), [{ name: "Second", deck }]);
+});
+
+test("invalid stored data is not overwritten or interpreted as a URL", () => {
+  const library = deckLibrary({
+    getItem: () => JSON.stringify([{ name: "test", deck: share }]),
+    setItem: () => assert.fail("unexpected write"),
+  }, "/silver-age", 55);
+  assert.throws(() => library.list(), /読み込めません/);
+  assert.throws(() => library.save("Bravo", "WTR_039 WTR_040"), /読み込めません/);
 });

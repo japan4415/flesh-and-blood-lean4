@@ -28,6 +28,7 @@ const paths = new Map([
   ["/constructed.js", ["web/constructed.js", "text/javascript; charset=utf-8"]],
   ["/constructed.css", ["web/constructed.css", "text/css; charset=utf-8"]],
   ["/fabrary.mjs", ["web/fabrary.mjs", "text/javascript; charset=utf-8"]],
+  ["/deck-library.mjs", ["web/deck-library.mjs", "text/javascript; charset=utf-8"]],
   ["/silver-age/cards.json", ["../data/normalized/silver-age-cards.json", "application/json"]],
   ["/classic-constructed/cards.json", ["../data/normalized/classic-constructed-cards.json", "application/json"]],
   ["/wasm/fab.js", ["../.lake/wasm/output/fab.js", "text/javascript; charset=utf-8"]],

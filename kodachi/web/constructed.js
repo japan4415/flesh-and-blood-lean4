@@ -1,3 +1,4 @@
+import { setupLibrary, showPool } from "./deck-library.mjs";
 import { createDuelBoard, decodeDuel } from "./duel.js";
 import { createFabraryImporter, fabraryDeckId } from "./fabrary.mjs";
 import { loadWasm } from "./wasm.js";
@@ -69,7 +70,7 @@ export function createConstructedPlay({
     if (link !== other) {
       link = other;
       waiting = false;
-      if (!other && !host() && registering) {
+      if (!other && !host() && registering && pendingDeck) {
         registering = false;
         pendingDeck = undefined;
         feedback.textContent = "接続が切れました。再接続後にデッキを登録してください。";
@@ -84,7 +85,8 @@ export function createConstructedPlay({
     }
     lobby.hidden = started;
     register.disabled = !session() || registering || starting || (!host() && !other);
-    input.disabled = registering || starting;
+    document.querySelector("#deck-editor").disabled = registering || starting;
+    document.querySelector("#deck-saved").closest("fieldset").disabled = registering || starting;
     start.hidden = !host();
     start.disabled = starting || registering || !ownDeck || !other || guestDeck?.id !== other.id;
     const status = !session()
@@ -129,50 +131,91 @@ export function createConstructedPlay({
     encoding.test(deck);
   const validate = (deck) => call("validate", "string", ["number", "string"], [format, deck]);
 
-  register.addEventListener("click", async () => {
+  const check = document.querySelector("#deck-check");
+  const result = document.querySelector("#deck-result");
+  const hint = document.querySelector("#deck-hint");
+  document.querySelector("#deck-rules").textContent =
+    `${exactDeck ? "若者" : "成人"}ヒーロー · 山札 ${minDeck}枚${exactDeck ? "" : "以上"} · プール上限 ${maxPool}枚`;
+  let checked;
+  const setSavedDeck = setupLibrary(roomPath, maxPool, (text) => {
+    input.value = text;
+    void inspect(false);
+  });
+
+  function clearPreview() {
+    checked = undefined;
+    result.hidden = true;
+    hint.hidden = false;
+    setSavedDeck(undefined);
+    feedback.textContent = "";
+    delete feedback.dataset.error;
+  }
+  input.addEventListener("input", clearPreview);
+  check.onclick = () => inspect(false);
+  register.onclick = () => inspect(true);
+
+  async function readDeck() {
+    const text = input.value.trim();
+    if (!text) throw new Error("Fabrary のカードリストまたは共有 URL を入力してください。");
+    const id = fabraryDeckId(text);
+    const importer = createFabraryImporter(await getCatalog(), maxPool);
+    if (!id) return importer.fromText(text);
+    const response = await fetch(`${roomPath}/fabrary/${id}`);
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error);
+    return importer.fromApi(payload);
+  }
+
+  async function inspect(submit) {
     const current = session();
-    if (!current || registering || starting || started) return;
+    if ((submit && !current) || registering || starting || started) return;
     const attempt = ++registration;
+    const active = () => attempt === registration && (!submit || session() === current) && !started;
     registering = true;
+    // Register the exact snapshot shown, even if the remote URL has since changed.
+    const snapshot = submit && checked?.text === input.value ? checked.deck : undefined;
+    if (!snapshot) clearPreview();
+    delete feedback.dataset.error;
     feedback.textContent = "デッキを確認中…";
     refresh();
     try {
-      const text = input.value.trim();
-      if (!text) throw new Error("Fabraryのカードリストまたは共有URLを入力してください。");
-      const importer = createFabraryImporter(await getCatalog(), maxPool);
-      const id = fabraryDeckId(text);
-      let deck;
-      if (id) {
-        const response = await fetch(`${roomPath}/fabrary/${id}`);
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.error);
-        deck = importer.fromApi(payload);
-      } else {
-        deck = importer.fromText(text);
-      }
-      if (session() !== current || attempt !== registration) return;
-      if (host()) {
+      const deck = snapshot ?? await readDeck();
+      if (!active()) return;
+      showPool(deck, catalog, maxPool);
+      result.hidden = false;
+      hint.hidden = true;
+      if (!submit || host()) {
+        feedback.textContent = "対戦エンジンで使用可否を確認中…";
         wasm = await loadWasm();
-        if (session() !== current || attempt !== registration) return;
+        if (!active()) return;
         const reason = validate(deck);
         if (reason) throw new Error(reason);
-        ownDeck = deck;
-        registeredHero = deck.split(" ")[0];
-        feedback.textContent = "デッキを登録しました。";
-      } else if (send(peer(), { kind: "constructed-register", attempt, deck })) {
+        checked = { text: input.value, deck };
+        setSavedDeck(deck);
+        if (submit) {
+          ownDeck = deck;
+          registeredHero = deck.split(" ")[0];
+          feedback.textContent = "デッキを登録しました。";
+        } else {
+          feedback.textContent = "使用できます。確認だけではルームの登録内容は変わりません。";
+        }
+      } else if (peer() && send(peer(), { kind: "constructed-register", attempt, deck })) {
         pendingDeck = deck;
         return;
       } else {
         throw new Error("ホストに接続してから登録してください。");
       }
     } catch (error) {
-      if (session() === current && attempt === registration) feedback.textContent = error.message;
+      if (active()) {
+        feedback.dataset.error = "true";
+        feedback.textContent = error.message;
+      }
     }
-    if (session() === current && attempt === registration) {
+    if (active()) {
       registering = false;
       refresh();
     }
-  });
+  }
 
   start.addEventListener("click", async () => {
     const current = session();
@@ -207,6 +250,7 @@ export function createConstructedPlay({
     refresh,
     reset() {
       if (wasm) call("reset", null);
+      registration++;
       ownDeck = undefined;
       registeredHero = undefined;
       guestDeck = undefined;
@@ -254,11 +298,15 @@ export function createConstructedPlay({
           started = true;
           waiting = false;
           registering = false;
-        } else if (message.kind === "constructed-registered" && registering &&
+        } else if (message.kind === "constructed-registered" && registering && pendingDeck &&
             message.attempt === registration && typeof message.reason === "string") {
           registering = false;
           feedback.textContent = message.reason || "デッキを登録しました。";
-          if (!message.reason) registeredHero = pendingDeck?.split(" ")[0];
+          if (!message.reason) {
+            registeredHero = pendingDeck.split(" ")[0];
+            checked = { text: input.value, deck: pendingDeck };
+            setSavedDeck(pendingDeck);
+          }
           pendingDeck = undefined;
         } else if (message.kind === "constructed-lobby" && !started &&
             (message.hero === null || typeof message.hero === "string")) {
