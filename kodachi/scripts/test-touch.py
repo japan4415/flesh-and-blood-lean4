@@ -1,0 +1,109 @@
+"""Exercise the built practice UI offline with touch input and unavailable images."""
+
+from pathlib import Path
+from shutil import which
+
+from playwright.sync_api import sync_playwright
+
+ASSETS = Path(__file__).resolve().parents[1] / "cloudflare/public"
+ORIGIN = "http://localhost:4261/"
+
+
+def zone(*cards):
+    return {"count": len(cards), "cards": [{"id": str(i), "card": c} for i, c in cards]}
+
+
+def practice_board():
+    hand = ["WTR_060_R", "WTR_065_B", "WTR_069_R", "WTR_058_Y"]
+    zones = {
+        "self_hand": zone(*enumerate(hand, 1)),
+        "combat_chain": zone((5, "WTR_040"), (6, "WTR_054_R")),
+        "self_graveyard": zone((7, "WTR_042")),
+        "opp_hand": {"count": 4, "cards": []},
+    }
+    for side in ("self", "opp"):
+        for key in ("deck", "graveyard", "pitch", "banished", "arsenal", "permanent"):
+            zones.setdefault(f"{side}_{key}", zone())
+        zones[f"{side}_hero"] = zone((f"{side}H", "WTR_039"))
+        zones[f"{side}_weapon"] = zone((f"{side}W", "WTR_040"))
+    return {
+        "phase": "action_phase", "turn": 2, "active": 0, "result": "ongoing",
+        "life": 20, "opponentLife": 20, "points": 1, "resources": 0, "zones": zones,
+        "combat": {"attack_power": 7, "total_defense": 0, "step": "defend", "damage": 0},
+        "duelLog": ["l\t1\t1\t0\tattack\tWTR_040\t0"],
+        "duelDetails": ["b\tattack\tWTR_040\t5\t7\t7"],
+        "actions": [{"idx": 0, "kind": "pass"}, {"idx": 1, "kind": "play_card", "obj1": 1}],
+    }
+
+
+def serve(route):
+    url = route.request.url
+    if not url.startswith(ORIGIN):
+        return route.abort()
+    path = url.removeprefix(ORIGIN).split("?")[0]
+    if path == "api/practice":
+        body = route.request.post_data_json
+        if body["op"] == "session":
+            return route.fulfill(json={})
+        assert body["op"] in ("start", "move")
+        return route.fulfill(json={
+            "game": body["game"], "revision": body.get("revision", 0) + 1, "board": practice_board(),
+        })
+    asset = ASSETS / ("silver-age.html" if path == "silver-age" else path)
+    if not asset.resolve().is_relative_to(ASSETS) or not asset.is_file():
+        return route.abort()
+    return route.fulfill(path=asset)
+
+
+def check_layout(page):
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert page.evaluate("""() => {
+        const rect = selector => document.querySelector(selector).getBoundingClientRect();
+        const board = rect('#duel-board');
+        const hand = rect('#duel-hand');
+        const controls = rect('#duel-controls');
+        return board.height > 0 && hand.bottom <= innerHeight + 1 &&
+          hand.bottom <= controls.top + 1 &&
+          (board.right <= hand.left + 1 || board.bottom <= hand.top + 1);
+    }""")
+    small = page.locator("#duel :is(button, summary, label):visible").evaluate_all("""nodes =>
+        nodes.filter(node => {
+          const box = node.getBoundingClientRect();
+          return box.width < 44 || box.height < 44;
+        }).map(node => node.outerHTML.slice(0, 120))""")
+    assert not small, small
+
+
+def main():
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=which("chromium"))
+        page = browser.new_page(has_touch=True, is_mobile=True)
+        page.set_default_timeout(8000)
+        page.route("**/*", serve)
+        page.goto(ORIGIN + "silver-age?practice")
+        page.tap("#practice-start")
+        page.wait_for_selector("#duel")
+        for width, height in [(390, 844), (844, 390), (320, 568), (667, 375)]:
+            page.set_viewport_size({"width": width, "height": height})
+            page.evaluate("scrollTo(0, 0)")
+            check_layout(page)
+            page.tap("#duel-hand [data-action=selectCard]")
+            check_layout(page)
+            page.tap(".duel-selection [data-action=inspect]")
+            page.tap("#duel-inspect button")
+            page.tap("[data-action=deselect]")
+            page.tap(".duel-log-open")
+            page.tap(".duel-log-drawer > button")
+            page.tap(".duel-details-open")
+            page.tap(".duel-details header button")
+            with page.expect_request(lambda r: r.url == ORIGIN + "api/practice") as move:
+                page.tap("#duel-hand [data-action=selectCard]")
+                page.tap(".duel-selection [data-action=play]")
+            assert move.value.post_data_json["action"] == 1
+            page.wait_for_selector("#duel-controls [data-action=pass]:enabled")
+            print(f"{width}x{height} passed")
+        browser.close()
+
+
+if __name__ == "__main__":
+    main()
