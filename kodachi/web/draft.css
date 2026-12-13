@@ -237,7 +237,18 @@ details.duel-zone[open] > summary { margin-bottom: .15rem; }
   gap: .4rem .6rem;
   background: linear-gradient(90deg, #202c34, #263039 56%, #202832);
 }
-.duel-arena-header { grid-column: 2; grid-row: 1; }
+.duel-arena-header {
+  grid-column: 2;
+  grid-row: 1;
+  padding: .15rem;
+  border: 1px solid #53665f;
+  border-radius: .45rem;
+  background: #0d1d20;
+  font: inherit;
+  cursor: pointer;
+}
+.duel-arena-header:is(:hover, :focus-visible) { border-color: var(--duel-gold); }
+.duel-margin span::after { content: " ⓘ"; }
 .duel-combat-total { display: flex; gap: .35rem; }
 .duel-combat-total > span {
   display: grid;
@@ -768,7 +779,7 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
   font-size: .76rem;
 }
 .duel-margin strong { font-size: 1rem; }
-.duel-damage { margin-top: 0; color: var(--duel-muted); }
+.duel-damage { flex-wrap: wrap; column-gap: .25rem; margin-top: 0; color: var(--duel-muted); }
 .duel-damage strong { color: #99eee0; font-size: .88rem; }
 .duel-steps {
   grid-column: 1 / -1;

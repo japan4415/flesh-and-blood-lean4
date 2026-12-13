@@ -515,6 +515,35 @@ def check_priority(browser):
     print("Turn owner and priority on both seats passed")
 
 
+def check_combat_details(browser):
+    page = priority_page(browser)
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.evaluate("delete fixture.duelDetails")
+    page.evaluate("priority('0','1','0',1)")
+    summary = page.locator(".duel-arena-header")
+    rows = page.locator(".duel-details .duel-detail-row")
+    assert "ダメージ見込み 0" in summary.get_attribute("aria-label")
+    summary.press("Enter")
+    assert "攻撃 7 − 防御 0" in rows.first.inner_text()
+    assert rows.locator("b").all_text_contents() == ["+7", "0"]
+    page.keyboard.press("Escape")
+    assert page.is_visible(".duel-arena-header:focus")
+    page.click(".duel-language")
+    page.evaluate("fixture.combat.damage = null; priority('1','0','1',2)")
+    page.set_viewport_size({"width": 667, "height": 375})
+    assert summary.evaluate("el => el.scrollWidth <= el.clientWidth")
+    summary.click()
+    assert "Damage is unknown" in rows.nth(1).inner_text()
+    assert rows.locator("b").all_text_contents() == ["+7", "Unknown"]
+    page.evaluate("Object.assign(fixture.combat, {step:'resolution', damage:3}); priority('1','0','1',3)")
+    assert "Damage dealt" in rows.nth(1).inner_text()
+    assert rows.locator("b").all_text_contents() == ["+7", "3"]
+    page.evaluate("delete fixture.combat; priority('1','0','1',4)")
+    assert not page.is_visible(".duel-details") and not summary.count()
+    page.close()
+    print("Projected, unknown and dealt damage in combat details passed")
+
+
 def check_desktop(browser):
     page = browser.new_page()
     page.set_default_timeout(5000)
@@ -795,6 +824,8 @@ def main():
             page.tap(".duel-log-drawer > button")
             page.tap(".duel-details-open")
             page.tap(".duel-details header button")
+            page.tap(".duel-arena-header")
+            page.tap(".duel-details header button")
             with page.expect_request(lambda r: r.url == ORIGIN + "api/practice") as move:
                 page.tap("#duel-hand [data-action=selectCard]")
                 page.tap(".duel-selection [data-action=play]")
@@ -805,6 +836,7 @@ def main():
         check_deck_preview(browser)
         check_match_invitation(browser)
         check_replay_access(browser)
+        check_combat_details(browser)
         check_priority(browser)
         check_desktop(browser)
         check_keyboard(browser)

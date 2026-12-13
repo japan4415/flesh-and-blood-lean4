@@ -161,7 +161,11 @@ export function combatStatus({ step, damage }) {
     .findIndex(group => group.includes(step));
   const value = statText(damage);
   const known = stage >= 0 && /^\d+$/.test(value) && Number.isSafeInteger(Number(value));
-  return { stage, label: stage === 3 ? t("実績") : t("見込"), value: known ? value : t("未確定") };
+  return {
+    stage, known, label: t(stage === 3 ? "実績" : "見込"),
+    title: t(stage === 3 ? "ダメージ実績" : "ダメージ見込み"),
+    value: known ? value : t("未確定"),
+  };
 }
 
 const autoPassDelay = 1800;
@@ -455,10 +459,11 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   const contents = node("div");
   details.append(headingBar, contents);
   panel.append(details);
-  const openDetails = button("", "inspect", () => {
+  function showDetails() {
     details.showModal();
     details.scrollTop = 0;
-  });
+  }
+  const openDetails = button("", "inspect", showDetails);
   openDetails.hidden = true;
   openDetails.className = "duel-details-open";
   openDetails.setAttribute("aria-haspopup", "dialog");
@@ -505,6 +510,17 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
 
   function renderDetails(board) {
     const data = duelDetails(board, side(), id => cardInfo(id).name);
+    if (board?.combat) {
+      const { attack, defense } = board.combat;
+      const { stage, known, title, value } = combatStatus(board.combat);
+      const description = !known ? t("ダメージは未確定です。攻防差だけでは判断できません。")
+        : stage === 3 ? t("この攻撃で実際に与えたダメージです。")
+        : t("今の状態で軽減などを反映した見込みです。防御やリアクションで変わります。");
+      data.combat.unshift({
+        title: t("攻防差"), value: combatDifference(board.combat),
+        description: `${t("攻撃")} ${statText(attack)} − ${t("防御")} ${statText(defense)}`,
+      }, { title, description, value });
+    }
     badges = data.badges;
     gear = data.gear;
     const count = data.effects.length + data.counters.length + gear.size;
@@ -1085,23 +1101,31 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   function arenaField(frame) {
     const board = current.board;
     const arena = node("section", "", "duel-arena");
-    const header = node("div", "", "duel-arena-header");
     const slots = node("div", "", "duel-arena-slots");
     if (board.combat) {
       const { attack, defense } = board.combat;
-      const total = node("div", "", "duel-combat-total");
+      const header = button("", "inspect", showDetails);
+      header.className = "duel-arena-header";
+      header.setAttribute("aria-haspopup", "dialog");
+      header.title = t("攻防内訳");
+      const total = node("span", "", "duel-combat-total");
       for (const [label, value] of [[t("攻撃"), attack], [t("防御"), defense]]) {
         const stat = node("span");
         stat.append(node("span", label), node("strong", statText(value)));
         total.append(stat);
       }
-      const margin = node("div", "", "duel-margin");
+      const margin = node("span", "", "duel-margin");
       margin.append(node("span", t("攻防差")), node("strong", combatDifference(board.combat)));
-      const { stage, label, value } = combatStatus(board.combat);
-      const damage = node("div", "", "duel-damage");
+      const { stage, label, title, value } = combatStatus(board.combat);
+      const damage = node("span", "", "duel-damage");
       damage.append(node("span", label), node("strong", value));
-      damage.setAttribute("aria-label", (language === "en" ? `${label} damage ${value}` : `ダメージ${label} ${value}`));
+      header.setAttribute("aria-label", [
+        header.title, t("攻撃") + " " + statText(attack), t("防御") + " " + statText(defense),
+        t("攻防差") + " " + combatDifference(board.combat),
+        title + " " + value,
+      ].join(" · "));
       header.append(total, margin, damage);
+      arena.append(header);
       if (stage >= 0) {
         const trail = node("ol", "", "duel-steps");
         trail.setAttribute("aria-label", t("戦闘の進行"));
@@ -1114,7 +1138,6 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       }
     }
     slots.append(...["chain", "stack"].map((key) => zone(key, frame)).filter(Boolean));
-    if (header.childElementCount) arena.append(header);
     arena.append(slots);
     return arena;
   }
