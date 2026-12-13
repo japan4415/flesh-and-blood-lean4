@@ -31,10 +31,19 @@
         <p>Bravo 固定デッキ · 制限時間は作成から4時間。棋譜は非公開で保存し、学習には使用しません。</p>
         <div class="draft-actions">
           <button type="button" id="match-start">招待を作成</button>
+          <button type="button" id="match-join" hidden>招待を受けて対戦</button>
           <button type="button" id="match-retry" hidden>再接続</button>
-          <label id="match-invite" hidden>招待 URL（相手だけに共有）<input readonly></label>
+        </div>
+        <div id="match-invite" hidden>
+          <label for="match-url">招待 URL（相手だけに共有）</label>
+          <div class="draft-actions">
+            <input id="match-url" type="url" readonly>
+            <button id="match-copy" type="button">リンクをコピー</button>
+          </div>
+          <p id="match-copy-result" role="status"></p>
         </div>
         <p id="match-status" role="status"></p>
+        <p id="match-help" hidden>参加後は同じブラウザでこのページを開き直すと、元の席に戻れます。Cookie は削除しないでください。</p>
       </section>
       <section class="draft-panel" id="practice" hidden>
         <div class="draft-summary">
