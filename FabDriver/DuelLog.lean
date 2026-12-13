@@ -28,8 +28,7 @@ def publicLogCard (s : GameState) (id : ObjId) : Option CardId := do
 
 /-- Record one accepted transition, including chance steps. Stack additions are
 listed in placement order. Drawn card identities never enter the history. -/
-def DuelLog.record (log : DuelLog) (before after : GameState) (events : List Event)
-    (passed : Bool := false) : DuelLog := Id.run do
+def DuelLog.record (log : DuelLog) (before after : GameState) (events : List Event) : DuelLog := Id.run do
   if after.phase == .setup then return log
   let row (p : PlayerId) (kind : String) (card : Option CardId) (amount : Nat := 0) :=
     String.intercalate "\t" [toString before.turn, toString p.n, kind, (card.map (·.val)).getD "-", toString amount]
@@ -48,7 +47,7 @@ def DuelLog.record (log : DuelLog) (before after : GameState) (events : List Eve
     guard (!stack.contains id)
     let obj ← before.obj? id
     let resolving := before.pending.contains (.finishResolve id) ||
-      (passed && (resolvableStack before).head? == some id)
+      before.pending.head? == some (.combatStep .attack id)
     guard resolving
     return row obj.controller "resolve" (publicLogCard before id)
   let facts := events.filterMap fun
@@ -84,6 +83,84 @@ def DuelLog.record (log : DuelLog) (before after : GameState) (events : List Eve
   if fresh.isEmpty then return log
   let rows := log.rows ++ fresh
   return { count := log.count + fresh.length, rows := rows.drop (rows.length - 48) }
+
+/-- A logged step returns the unmodified game result and the updated public history. -/
+abbrev LoggedResult := Except RuleError ((GameState × List Event) × DuelLog)
+
+/-- Observe each automatic frame before the next one can remove a newly stacked trigger.
+The projection theorem below keeps this loop in sync with the engine's fuel and error behavior. -/
+def DuelLog.advance : Nat → GameState → List Event → DuelLog → LoggedResult
+  | 0, s, es, log => (Fab.advance 0 s es).map (·, log)
+  | n + 1, s, es, log =>
+    match arsenalOverflowChoice? s with
+    | some choice => .ok (({ s with pending := arsenalOverflowFrame choice :: s.pending }, es), log)
+    | none =>
+      match s.pending with
+      | f :: _ =>
+        if f.isWork then
+          match microStep s with
+          | some (s', es') =>
+            let (settled, returned) := settleTemporaryBanishments s'
+            let events := es' ++ returned
+            let next := recordCombatStatGain s settled events
+            DuelLog.advance n next (es ++ events) (log.record s next events)
+          | none => .error (.internal "microStep")
+        else .ok ((s, es), log)
+      | [] => .ok ((s, es), log)
+
+/-- Observing the work frames does not change the engine result, even on fuel exhaustion. -/
+theorem DuelLog.advance_eq (fuel : Nat) (s : GameState) (es : List Event) (log : DuelLog) :
+    (DuelLog.advance fuel s es log).map Prod.fst = Fab.advance fuel s es := by
+  induction fuel generalizing s es log with
+  | zero =>
+    rw [DuelLog.advance]
+    cases Fab.advance 0 s es <;> rfl
+  | succ n ih =>
+    rw [DuelLog.advance, Fab.advance]
+    cases arsenalOverflowChoice? s with
+    | some => rfl
+    | none =>
+      cases s.pending with
+      | nil => rfl
+      | cons f fs =>
+        cases h : f.isWork
+        · simp only [h]; rfl
+        · simp only [h, ↓reduceIte]
+          cases microStep s with
+          | none => rfl
+          | some result =>
+            cases result
+            exact ih _ _ _
+
+/-- Execute a checked interactive action, keeping transient stack changes in the public log. -/
+def DuelLog.step (log : DuelLog) (fuel : Nat) (s : GameState) (a : Action) : LoggedResult :=
+  -- Opening draws happen during setup. Publish them together only once setup ends.
+  if s.phase == .setup then
+    (Fab.step fuel s a).map fun result => (result, log.record s result.1 result.2)
+  else if Legal s a then
+    match applyAction s a with
+    | some (s1, es) =>
+      let (settled, returned) := settleTemporaryBanishments s1
+      let events := es ++ returned
+      let next := recordCombatStatGain s settled events
+      DuelLog.advance fuel next events (log.record s next events)
+    | none => .error (.internal "applyAction")
+  else .error .illegal
+
+/-- The log observer preserves every accepted action, event, and rejection. -/
+theorem DuelLog.step_eq (log : DuelLog) (fuel : Nat) (s : GameState) (a : Action) :
+    (log.step fuel s a).map Prod.fst = Fab.step fuel s a := by
+  rw [DuelLog.step]
+  split
+  · cases Fab.step fuel s a <;> rfl
+  rw [Fab.step]
+  split
+  · cases applyAction s a with
+    | none => rfl
+    | some result =>
+      cases result
+      exact DuelLog.advance_eq _ _ _ _
+  · rfl
 
 /-- Sequence numbers distinguish identical consecutive triggers from repeated observations. -/
 def DuelLog.encode (log : DuelLog) : List String :=
