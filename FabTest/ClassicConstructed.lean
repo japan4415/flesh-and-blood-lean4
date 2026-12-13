@@ -204,6 +204,19 @@ private def detailFixture (damage : Nat) : Option GameState := do
     "b\ttotal\t0\t0", "b\tdefend\tWTR_051_R\t7\t-2\t0",
     "b\tcontext\tWTR_051_R\tcounter\tminus-one-defense\t9", "b\tcontext\tWTR_051_R\tfloor\t-2"]
 
+-- Group and tracked targets attach only to public cards, never to their hidden siblings.
+#guard (detailFixture 1).any fun s =>
+  match s.activeEffects with
+  | [buff, hidden] =>
+    let group := { buff with target := .objects [⟨1⟩, hidden.source] }
+    let tracked := { hidden with target := .playTrackedCard ⟨2⟩ }
+    let rows := duelDetails { s with activeEffects := [group, tracked] }
+    rows.contains "b\tcontext\tWTR_057_R\teffect\tpower:2\tWTR_038" &&
+      rows.contains "b\tcontext\tWTR_051_R\teffect\tdefense:1\t-" &&
+      rows.contains "b\teffect\t0\tWTR_038\tgroup\tpower:2\tlink\tfalse\t1" &&
+      !rows.any (·.contains "SECRET")
+  | _ => false
+
 -- A future buff must not appear on the current attack.
 #guard (detailFixture 1).any fun s =>
   match s.activeEffects with

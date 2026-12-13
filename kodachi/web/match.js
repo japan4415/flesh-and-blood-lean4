@@ -71,7 +71,12 @@ async function run(op, action) {
       board.setCatalog((await (await fetch("/silver-age/cards.json")).json()).cards);
       ready = true;
     }
-    if (op === "create") game = crypto.randomUUID();
+    if (op === "create") {
+      game = crypto.randomUUID();
+      help.hidden = true;
+      setText(help, "参加後は同じブラウザでこのページを開き直すと、元の席に戻れます。Cookie は削除しないでください。");
+      setText(start, "招待を作成");
+    }
     if (current) board.show(current, false, true);
     const state = await post({
       op, game, ...(op === "join" ? { invite: url.hash.slice(1) } : {}),
@@ -100,6 +105,11 @@ async function run(op, action) {
     } else {
       setText(status, state.result === "won" ? (state.winner === state.seat ? "勝利" : "敗北") :
         state.result === "truncated" ? "対戦上限に達しました。" : "引き分け");
+      // A new match needs a new single-use invitation and explicit acceptance.
+      setText(start, "同じ条件で再戦の招待を作成", "Create a rematch invite");
+      setText(help, "新しいリンクを相手に送り、相手が参加すると再戦が始まります。",
+        "Share the new link. The rematch starts when your opponent accepts.");
+      help.hidden = false;
       start.hidden = false;
     }
     board.show(current, false, false, { betweenTurns: state.result === "ongoing", restored: restoring });
