@@ -31,6 +31,7 @@ const staticWebFiles = [
 	"match.js",
 	"constructed.css",
 	"fabrary.mjs",
+	"deck-library.mjs",
 ];
 
 await rm(publicDir, { recursive: true, force: true });

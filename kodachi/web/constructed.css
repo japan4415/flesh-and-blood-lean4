@@ -1,8 +1,4 @@
-#constructed-lobby label {
-  display: block;
-  margin-top: 1rem;
-  font-weight: 600;
-}
+#constructed-lobby label { display: block; font-weight: 600; }
 
 #constructed-deck-help {
   margin-block: .35rem .7rem;
@@ -218,4 +214,64 @@
 @media (max-width: 48rem) {
   #branch:not([hidden]) { grid-row: auto; flex-wrap: wrap; }
   #branch-note { width: 100%; }
+}
+
+#constructed-lobby { overflow-wrap: anywhere; }
+#constructed-lobby fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+#constructed-lobby :is(select, input) {
+  min-width: 0;
+  max-width: 100%;
+  padding: .6rem;
+  border-radius: .45rem;
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--line);
+  background: #111b18;
+}
+#constructed-lobby select { flex: 1; max-width: 17rem; }
+#constructed-lobby .draft-summary fieldset { max-width: 100%; }
+#constructed-lobby #deck-editor {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+#deck-editor > div { min-width: 0; }
+#constructed-deck-help, #deck-save-row p, #deck-hint, #deck-rules, #constructed-ready {
+  font-size: .85rem;
+  margin-top: .45rem;
+  color: var(--muted);
+}
+.deck-preview {
+  background: linear-gradient(140deg, #13231f, #101917);
+  border: 1px solid #405248;
+  border-radius: .65rem;
+  padding: 1rem;
+}
+.deck-format { font: 1.25rem Georgia, serif; color: var(--accent); }
+#deck-hint { margin-top: 1.5rem; }
+#deck-result { margin-top: .7rem; }
+#deck-count { font-size: .83rem; }
+#deck-cards { margin: .5rem 0 0; padding: 0; overflow-y: auto; max-height: 11rem; }
+#deck-cards li {
+  display: grid;
+  gap: .55rem;
+  grid-template-columns: auto 1fr auto;
+  padding: .35rem .25rem;
+  font-size: .87rem;
+  border-top: 1px solid var(--line);
+}
+#deck-cards [data-pitch="1"], #constructed-feedback[data-error] { color: #ffac99; }
+#deck-cards [data-pitch="2"] { color: #ffda86; }
+#deck-cards [data-pitch="3"] { color: #90cfff; }
+#constructed-feedback, #deck-storage { color: #9edbc5; }
+#deck-save-row { margin-bottom: .5rem; }
+#constructed-lobby :is(#deck-check, #constructed-register, #constructed-start):enabled {
+  color: #1c2119;
+  background: var(--accent);
+}
+@media (max-width: 46rem) {
+  #constructed-lobby #deck-editor { grid-template-columns: 1fr; }
+  #constructed-lobby .draft-summary fieldset { width: 100%; }
+  #constructed-lobby select { max-width: none; }
 }

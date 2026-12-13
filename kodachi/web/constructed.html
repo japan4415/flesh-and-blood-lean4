@@ -159,16 +159,46 @@
         <p id="draft-status" role="status">ルームを作成して、参加用リンクを共有します。</p>
       </section>
       <section id="constructed-lobby" class="draft-panel" aria-labelledby="constructed-lobby-title">
-        <h2 id="constructed-lobby-title">デッキ登録</h2>
-        <label for="constructed-deck">Fabraryのカードリスト</label>
-        <p id="constructed-deck-help">Fabraryで「Deck actions」から「Copy card list」を選び、貼り付けてください。共有URLからの取り込みは、サーバーにAPIキーがある場合に使えます。</p>
-        <textarea id="constructed-deck" rows="7" maxlength="12000" spellcheck="false"
-                  aria-describedby="constructed-deck-help constructed-feedback"></textarea>
+        <div class="draft-summary">
+          <h2 id="constructed-lobby-title">デッキ登録</h2>
+          <fieldset class="draft-actions">
+            <select id="deck-saved" aria-label="このブラウザに保存したデッキ" disabled></select>
+            <button id="deck-remove" type="button" disabled>削除</button>
+          </fieldset>
+        </div>
+        <fieldset id="deck-editor">
+          <div>
+            <label for="constructed-deck">Fabrary のリスト・共有 URL</label>
+            <p id="constructed-deck-help">Deck actions → Copy card list を貼り付けてください。URL 取り込みにはサーバーの API 設定が必要です。</p>
+            <textarea id="constructed-deck" rows="5" maxlength="12000" spellcheck="false"
+                      aria-describedby="constructed-deck-help constructed-feedback" placeholder="Hero: …"></textarea>
+            <div class="draft-actions">
+              <button id="deck-check" type="button">取り込んで確認</button>
+            </div>
+          </div>
+          <div class="deck-preview">
+            <div class="deck-format">{{format}}</div>
+            <p id="deck-rules"></p>
+            <div id="deck-result" hidden>
+              <div class="draft-summary"><strong id="deck-hero"></strong><span id="deck-count"></span></div>
+              <ul id="deck-cards" tabindex="0" aria-label="カードプール"></ul>
+            </div>
+            <p id="deck-hint">ルームに入る前に、カードの内容と使用可否を確認できます。</p>
+          </div>
+        </fieldset>
+        <p id="constructed-feedback" role="status"></p>
+        <div id="deck-save-row" hidden>
+          <div class="draft-actions">
+            <input id="deck-name" aria-label="保存名" maxlength="48" placeholder="保存名">
+            <button id="deck-save" type="button">このブラウザに保存</button>
+          </div>
+          <p>保存したデッキは、同じブラウザの利用者も閲覧できます。</p>
+        </div>
+        <p id="deck-storage" role="status"></p>
         <div class="draft-actions">
           <button id="constructed-register" type="button" disabled>デッキを登録</button>
           <button id="constructed-start" type="button" hidden disabled>対戦を開始</button>
         </div>
-        <p id="constructed-feedback" role="status"></p>
         <p id="constructed-ready" role="status">ルームに接続すると登録できます。</p>
       </section>
     </main>
