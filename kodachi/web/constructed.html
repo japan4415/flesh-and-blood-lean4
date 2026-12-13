@@ -216,8 +216,9 @@
             <div class="deck-format">{{format}}</div>
             <p id="deck-rules"></p>
             <div id="deck-result" hidden>
-              <div class="draft-summary"><strong id="deck-hero"></strong><span id="deck-count"></span></div>
-              <ul id="deck-cards" tabindex="0" aria-label="カードプール"></ul>
+              <div class="draft-summary"><button type="button" id="deck-hero" aria-haspopup="dialog"></button><span id="deck-count"></span></div>
+              <div id="deck-pitches" role="group" aria-label="ピッチ別の枚数で絞り込み"></div>
+              <ul id="deck-cards" aria-label="カードプール"></ul>
             </div>
             <p id="deck-hint">ルームに入る前に、カードの内容と使用可否を確認できます。</p>
           </div>
@@ -236,6 +237,14 @@
         </div>
         <p id="constructed-ready" role="status">ルームに接続すると登録できます。</p>
       </section>
+      <dialog id="deck-detail" aria-labelledby="deck-detail-name">
+        <div class="draft-actions">
+          <strong id="deck-detail-name"></strong>
+          <form method="dialog"><button autofocus>閉じる</button></form>
+        </div>
+        <div id="deck-art"></div>
+        <p id="deck-detail-info"></p>
+      </dialog>
     </main>
   </body>
 </html>
