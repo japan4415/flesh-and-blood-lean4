@@ -81,7 +81,12 @@ test("home links to public modes without loading WASM and respects the practice 
     assert.ok(home.includes(`href="${route}"`), route);
   }
   assert.match(home, /href="\/draft"[^]*?<small>準備中<\/small>/);
-  assert.doesNotMatch(home, /<script|\?match|\/wasm\//);
+  const languageScript = '<script type="module" src="/page-language.js"></script>';
+  assert.ok(home.includes(languageScript));
+  for (const name of ["page-language.js", "page-text.js", "duel-language.js"]) {
+    assert.doesNotMatch(await asset(name), /\/wasm\/|wasm\.js|fetch\(/i);
+  }
+  assert.doesNotMatch(home.replace(languageScript, ""), /<script|\?match|\/wasm\//);
   assert.ok((await asset("arena.svg")).startsWith("<svg"));
   assert.match(await asset("home.css"), /\.arena/);
   assert.match(await asset("packs.html"), /id="open-pack"/);

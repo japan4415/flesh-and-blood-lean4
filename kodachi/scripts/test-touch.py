@@ -49,7 +49,7 @@ def serve(route):
         return route.fulfill(json={
             "game": body["game"], "revision": body.get("revision", 0) + 1, "board": practice_board(),
         })
-    asset = ASSETS / ("silver-age.html" if path == "silver-age" else path)
+    asset = ASSETS / {"": "index.html", "silver-age": "silver-age.html"}.get(path, path)
     if not asset.resolve().is_relative_to(ASSETS) or not asset.is_file():
         return route.abort()
     return route.fulfill(path=asset)
@@ -169,6 +169,43 @@ def check_language(browser):
     page.close()
 
 
+def check_page_language(browser):
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    page.set_default_timeout(5000)
+    page.route("**/*", serve)
+    requests = []
+    page.on("request", lambda req: requests.append(req.url))
+    page.goto(ORIGIN)
+    page.click("#page-language")
+    assert page.inner_text("h1") == "Play online"
+    assert not any("/wasm/" in url or "/api/" in url for url in requests)
+    page.evaluate("""localStorage.setItem("kodachi-decks-v1/silver-age",
+        JSON.stringify([{name: "勝利", deck: "WTR_039 WTR_040"}]))""")
+    page.click('a[href="/silver-age"]')
+    page.wait_for_selector('#deck-saved option[value="勝利"]', state="attached")
+    assert "Young hero" in page.inner_text("#deck-rules")
+    page.click("#deck-check")
+    page.wait_for_selector('#constructed-feedback[data-error]')
+    assert "Enter a Fabrary" in page.inner_text("#constructed-feedback")
+    page.click("#page-language")
+    assert "Fabrary の" in page.inner_text("#constructed-feedback")
+    page.fill("#constructed-deck", "Hero: Bravo\n勝利")
+    page.click("#page-language")
+    assert page.input_value("#constructed-deck") == "Hero: Bravo\n勝利"
+    assert page.text_content('#deck-saved option[value="勝利"]') == "勝利"
+    page.click("#practice-link")
+    page.select_option("#practice-opponent", "sample")
+    page.click("#page-language")
+    assert page.input_value("#practice-opponent") == "sample"
+    page.click("#practice-start")
+    page.wait_for_selector("#duel")
+    page.click(".duel-language")
+    assert page.get_attribute("html", "lang") == "en"
+    assert page.text_content("#practice-status") == "Your turn."
+    page.close()
+    print("Home, deck, practice and duel language passed")
+
+
 def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which("chromium"))
@@ -200,6 +237,7 @@ def main():
         page.close()
         check_keyboard(browser)
         check_language(browser)
+        check_page_language(browser)
         browser.close()
 
 

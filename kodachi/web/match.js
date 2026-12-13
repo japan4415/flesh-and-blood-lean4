@@ -1,3 +1,4 @@
+import { setText } from "./page-text.js";
 import { connectionError } from "./duel-controls.js";
 import { createDuelBoard } from "./duel.js";
 import { playerBoard } from "./actor.js";
@@ -36,8 +37,8 @@ async function run(op, action) {
   const restoring = op === "state" && !retry.hidden;
   start.hidden = retry.hidden = true;
   if (op !== "state" || restoring || !status.textContent) {
-    status.textContent = op === "move" ? "操作を送信中…" :
-      op === "create" ? "招待を作成中…" : op === "join" ? "参加中…" : "対戦状況を取得中…";
+    setText(status, op === "move" ? "操作を送信中…" :
+      op === "create" ? "招待を作成中…" : op === "join" ? "参加中…" : "対戦状況を取得中…");
   }
   try {
     if (!ready) {
@@ -61,15 +62,15 @@ async function run(op, action) {
     if (state.board) {
       // Lean provides an actor-relative board. The local side always renders as zero.
       current = { seat: 1, side: "0", revision: state.revision, board: playerBoard(state.board, state.seat) };
-      status.textContent = "あなたの手番です。";
+      setText(status, "あなたの手番です。");
       status.toggleAttribute("data-ready", true);
     } else if (state.invite || state.result === "ongoing") {
-      status.textContent = (restoring ? "再接続しました。 " : "") +
-        (state.invite ? "招待 URL を共有して相手の参加を待ってください。" : "相手の手番です。自動で更新します。");
+      setText(status, (restoring ? "再接続しました。 " : "") +
+        (state.invite ? "招待 URL を共有して相手の参加を待ってください。" : "相手の手番です。自動で更新します。"));
       setTimeout(() => run("state"), 4000);
     } else {
-      status.textContent = state.result === "won" ? (state.winner === state.seat ? "勝利" : "敗北") :
-        state.result === "truncated" ? "対戦上限に達しました。" : "引き分け";
+      setText(status, state.result === "won" ? (state.winner === state.seat ? "勝利" : "敗北") :
+        state.result === "truncated" ? "対戦上限に達しました。" : "引き分け");
       start.hidden = false;
     }
     board.show(current, false, false, { betweenTurns: state.result === "ongoing", restored: restoring });
@@ -80,7 +81,7 @@ async function run(op, action) {
     if (code === "401") ready = false;
     invite.hidden = true;
     retry.hidden = op === "create" || !game || ["401", "403", "404", "410"].includes(code);
-    status.textContent = connectionError(code, !retry.hidden);
+    setText(status, connectionError(code, !retry.hidden));
     start.hidden = !retry.hidden;
   } finally {
     busy = false;

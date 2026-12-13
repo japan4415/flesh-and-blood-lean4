@@ -1,3 +1,4 @@
+import { setText } from "./page-text.js";
 const isSeat = (n) => Number.isInteger(n) && n >= 1 && n <= 8;
 
 export function decodeSwiss(encoded) {
@@ -47,7 +48,7 @@ function setRows(body, rows) {
     for (const [index, label] of values.entries()) {
       const cell = document.createElement(index === 0 ? "th" : "td");
       if (index === 0) cell.scope = "row";
-      cell.textContent = label;
+      setText(cell, label);
       row.append(cell);
     }
     return row;
@@ -84,9 +85,9 @@ export function createSwissResults(nextRound) {
       if (previous?.status !== event.status || previous?.round !== event.round) details.open = complete;
       previous = event;
       const decided = event.tables.filter((table) => table.result !== "-").length;
-      summary.textContent = finished ? "最終順位と対戦結果" : `対戦表・順位 · ${decided} / 4卓終了`;
+      setText(summary, finished ? "最終順位と対戦結果" : `対戦表・順位 · ${decided} / 4卓終了`);
       const scored = complete ? event.round : event.round - 1;
-      caption.textContent = finished ? "最終順位" : scored > 0 ? `第${scored}ラウンド終了時点の順位` : "順位はラウンド終了時に集計";
+      setText(caption, finished ? "最終順位" : scored > 0 ? `第${scored}ラウンド終了時点の順位` : "順位はラウンド終了時に集計");
       setRows(tables, event.tables.map(({ first, second, result }, i) => ({
         values: [`卓 ${i + 1}`, `席 ${first}`, `席 ${second}`,
           result === "-" ? "未確定" : result === "draw" ? "引き分け" : `席 ${result === "first" ? first : second}の勝利`],

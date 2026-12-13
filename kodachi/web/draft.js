@@ -1,3 +1,4 @@
+import { setText } from "./page-text.js";
 import { createDraftPlay } from "./draft-play.js";
 import { createConstructedPlay } from "./constructed.js";
 
@@ -29,12 +30,12 @@ document.querySelector("#copy-invite")?.addEventListener("click", async () => {
   if (!current || current.seat !== 1) return;
   try {
     await navigator.clipboard.writeText(inviteUrl.value);
-    if (current === session) copyResult.textContent = "参加用リンクをコピーしました。";
+    if (current === session) setText(copyResult, "参加用リンクをコピーしました。");
   } catch {
     if (current !== session) return;
     inviteUrl.focus();
     inviteUrl.select();
-    copyResult.textContent = "選択したリンクを手動でコピーしてください。";
+    setText(copyResult, "選択したリンクを手動でコピーしてください。");
   }
 });
 const batchSize = 10;
@@ -99,12 +100,12 @@ function handleSocketMessage(msg) {
       pending.reject(Object.assign(new Error(msg.error || "エラーが発生しました"), { status: msg.status }));
       return;
     }
-    status.textContent = msg.error || "通信エラーが発生しました";
+    setText(status, msg.error || "通信エラーが発生しました");
     if (msg.status === 403 || msg.status === 404) stop(false);
     return;
   }
   if (msg.kind === "closed") {
-    status.textContent = msg.error || "ルームが終了しました";
+    setText(status, msg.error || "ルームが終了しました");
     stop(false);
     return;
   }
@@ -135,7 +136,7 @@ function scheduleSocketResume(current) {
     } catch (error) {
       if (session !== current || reconnecting) return;
       if (error.status === 403 || error.status === 404) {
-        status.textContent = error.status === 404 ? "ルームが終了しました" : error.message;
+        setText(status, error.status === 404 ? "ルームが終了しました" : error.message);
         stop(false);
       } else {
         scheduleSocketResume(current);
@@ -222,7 +223,7 @@ function openSignalSocket(params) {
       clearPendingAcks();
       if (!session || reconnecting) return;
       if (event.code === 4000 || event.code === 4003 || event.code === 4004) {
-        status.textContent = event.reason || "ルームが終了しました";
+        setText(status, event.reason || "ルームが終了しました");
         stop(false);
         return;
       }
@@ -324,12 +325,12 @@ function render() {
   if (constructed) {
     count.dataset.connected = String(active > 0);
     const title = document.querySelector("#room-title");
-    title.textContent = session ? (host ? "ホスト" : "ゲスト") : invitedRoom ? "対戦への招待" : "対戦ルーム";
-    leave.textContent = host ? "ルームを終了" : "退出";
+    setText(title, session ? (host ? "ホスト" : "ゲスト") : invitedRoom ? "対戦への招待" : "対戦ルーム");
+    setText(leave, host ? "ルームを終了" : "退出");
     newRoom.hidden = !invitedRoom || Boolean(session);
     newRoom.href = roomPath;
   }
-  if (count.textContent !== total) count.textContent = total;
+  if (count.textContent !== total) setText(count, total);
   if (probe) probe.disabled = active === 0;
   table?.replaceChildren(...seats.map((seat) => {
     const link = [...links.values()].find((peer) => peer.seat === seat);
@@ -343,7 +344,7 @@ function render() {
       link?.sent ? `${link.acked} / ${link.sent}` : "—", link?.received || "—",
     ]) {
       const cell = document.createElement("td");
-      cell.textContent = value;
+      setText(cell, value);
       row.append(cell);
     }
     return row;
@@ -398,7 +399,7 @@ function connectionChanged(link) {
   if (links.get(link.id) !== link) return;
   if (ready(link)) {
     clearTimeout(reconnectTimer);
-    if (session?.seat !== 1) status.textContent = constructed ? "" : `席 ${session.seat} として参加中`;
+    if (session?.seat !== 1) setText(status, constructed ? "" : `席 ${session.seat} として参加中`);
   } else if (session?.seat !== 1 && !reconnecting &&
              (["closed", "failed", "disconnected"].includes(link.pc.connectionState) ||
               link.channel?.readyState === "closed")) {
@@ -480,7 +481,7 @@ async function handleEvent(event, current) {
     if (session === current && link?.generation === event.generation) {
       link.state = "failed";
       link.pc.close();
-      status.textContent = error.message;
+      setText(status, error.message);
       connectionChanged(link);
     }
   }
@@ -496,7 +497,7 @@ async function poll(current) {
     }
   } catch (error) {
     if (session !== current || reconnecting) return;
-    status.textContent = error.status === 404 ? "ルームが終了しました" : error.message;
+    setText(status, error.status === 404 ? "ルームが終了しました" : error.message);
     if (error.status === 403 || error.status === 404) stop(false);
   }
   if (session === current) pollTimer = setTimeout(() => poll(current), 350);
@@ -515,7 +516,7 @@ async function reconnectGuest() {
   clearTimeout(reconnectTimer);
   clearTimeout(pollTimer);
   clearLinks();
-  status.textContent = "元の席に再接続中…";
+  setText(status, "元の席に再接続中…");
   render();
   try {
     if (wsSignaling) {
@@ -553,7 +554,7 @@ async function reconnectGuest() {
     void poll(room);
   } catch (error) {
     if (session !== current) return;
-    status.textContent = error.message;
+    setText(status, error.message);
     reconnecting = false;
     if (error.status === 403 || error.status === 404) stop(false);
     else scheduleReconnect(2200);
@@ -575,15 +576,15 @@ function stop(notify) {
   enter.disabled = false;
   enter.hidden = false;
   invite.hidden = true;
-  if (copyResult) copyResult.textContent = "";
+  if (copyResult) setText(copyResult, "");
   leave.hidden = true;
-  if (invitedRoom) enter.textContent = sessionStorage.getItem(savedSeat) ? "同じ席に再接続" : "ルームに参加";
+  if (invitedRoom) setText(enter, sessionStorage.getItem(savedSeat) ? "同じ席に再接続" : "ルームに参加");
   render();
 }
 
 enter.addEventListener("click", async () => {
   enter.disabled = true;
-  status.textContent = "ルームに接続中…";
+  setText(status, "ルームに接続中…");
   try {
     let room;
     let openedWs;
@@ -630,7 +631,7 @@ enter.addEventListener("click", async () => {
     socketResumeAttempt = 0;
     enter.hidden = true;
     leave.hidden = false;
-    status.textContent = constructed ? "" : room.seat === 1 ? "ホストとして参加中" : `席 ${room.seat} として参加中`;
+    setText(status, constructed ? "" : room.seat === 1 ? "ホストとして参加中" : `席 ${room.seat} として参加中`);
     if (room.seat === 1) {
       const url = new URL(roomPath, location.origin);
       url.searchParams.set("room", room.roomId);
@@ -643,9 +644,9 @@ enter.addEventListener("click", async () => {
   } catch (error) {
     if (wsSignaling) closeSocket(1000, "enter-failed");
     enter.disabled = false;
-    status.textContent = constructed && invitedRoom && error.status === 404
+    setText(status, constructed && invitedRoom && error.status === 404
       ? "ルームが見つかりません。ホストに新しい参加用リンクを依頼してください。"
-      : error.message;
+      : error.message);
   }
 });
 
@@ -664,7 +665,7 @@ probe?.addEventListener("click", () => {
 
 leave.addEventListener("click", () => {
   stop(true);
-  status.textContent = "ルームから退出しました";
+  setText(status, "ルームから退出しました");
 });
 reconnect.addEventListener("click", reconnectGuest);
 inviteUrl.addEventListener("click", () => inviteUrl.select());
@@ -672,13 +673,13 @@ window.addEventListener("pagehide", (event) => {
   if (!event.persisted) stop(true);
 });
 if (invitedRoom) {
-  enter.textContent = sessionStorage.getItem(savedSeat) ? "同じ席に再接続" : "ルームに参加";
-  status.textContent = constructed && sessionStorage.getItem(savedSeat)
+  setText(enter, sessionStorage.getItem(savedSeat) ? "同じ席に再接続" : "ルームに参加");
+  setText(status, constructed && sessionStorage.getItem(savedSeat)
     ? "前回の席への再接続を試みます。席が残っていない場合は新しく参加します。"
-    : "参加するとホストとの接続を開始します。";
+    : "参加するとホストとの接続を開始します。");
 }
 if (!globalThis.RTCPeerConnection) {
   enter.disabled = true;
-  status.textContent = "このブラウザではWebRTCを利用できません。";
+  setText(status, "このブラウザではWebRTCを利用できません。");
 }
 render();

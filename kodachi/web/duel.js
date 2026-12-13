@@ -1,4 +1,4 @@
-import { language, setDuelLanguage, t } from "./duel-language.js";
+import { language, onLanguageChange, setDuelLanguage, t } from "./duel-language.js";
 import { shortcuts, shortcutAction, importantEvent, notificationSound } from "./duel-controls.js";
 import { duelDetails, handDecision } from "./duel-details.js";
 import { cardMedia } from "./cards.js";
@@ -408,11 +408,11 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     for (const update of bindings) update();
   }
   refreshLanguage();
-  toggle.addEventListener("click", () => {
+  toggle.addEventListener("click", () => setDuelLanguage(toggle.lang));
+  onLanguageChange(() => {
     cancelPass();
     const menuOpen = controls.querySelector(".duel-match-menu")?.open;
     const query = controls.querySelector(".duel-name-search")?.value;
-    setDuelLanguage(toggle.lang);
     refreshLanguage();
     if (!current) return;
     previewedId = null;
