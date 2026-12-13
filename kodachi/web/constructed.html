@@ -95,6 +95,13 @@
               </div>
               <select id="swings" aria-label="評価変化の大きい局面"></select>
             </div>
+            <div id="branch" hidden>
+              <label for="alternative">別の手</label>
+              <select id="alternative"></select>
+              <button type="button" id="try-move">この手を試す</button>
+              <button type="button" id="return-frame" hidden>元の局面に戻る</button>
+              <span role="status" id="branch-note"></span>
+            </div>
             <details id="evaluation" open>
               <summary><strong id="played"></strong></summary>
               <span id="policy-note"></span>

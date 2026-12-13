@@ -270,7 +270,10 @@ def test_kodachi_practice_game(artifact, monkeypatch, sample):
             with httpx.Client(base_url=f"http://127.0.0.1:{server.server_port}") as api:
 
                 def send(op, **kwargs):
-                    return api.post("/internal/practice", json={"op": op, "game": game, **kwargs})
+                    return api.post(
+                        "/internal/practice", json={"op": op, "game": game, **kwargs},
+                        timeout=45 if op == "branch" else 5,
+                    )
 
                 assert send("state").status_code == 410
                 assert send("start", model="unknown").status_code == 409
@@ -335,6 +338,26 @@ def test_kodachi_practice_game(artifact, monkeypatch, sample):
                 assert state["board"]["result"] == steps[-1][0].result
                 assert state["board"]["winner"] == steps[-1][0].winner
                 assert steps[-1][0].done and len(steps) == record.decisions + 1
+                available = [i for i, (st, _) in enumerate(human) if st.num_actions > 1]
+                assert available
+                i = available[len(available) // 2]
+                st, played = human[i]
+                branch = {
+                    "record": state["record"], "frame": i, "choices": st.legal_actions,
+                    "played": played, "action": (played + 1) % st.num_actions,
+                }
+                trial = send("branch", **branch)
+                assert trial.status_code == 200
+                assert set(trial.json()) == {"board"}
+                trial_board = trial.json()["board"]
+                for zone in ("opp_hand", "opp_arsenal", "opp_deck", "self_deck"):
+                    assert trial_board["zones"][zone]["cards"] == []
+                for change in ({"action": played}, {"action": True}, {"frame": len(human)},
+                               {"choices": []}, {"game": str(uuid.uuid4())}, {"action": -1}):
+                    assert send("branch", **(branch | change)).status_code == 409
+                record.replay.states[0] = "0" * 64
+                assert send("branch", **(branch | {"record": record.model_dump_json()})).status_code == 409
+                assert send("state").json() == state
         finally:
             server.shutdown()
             server.session.close()

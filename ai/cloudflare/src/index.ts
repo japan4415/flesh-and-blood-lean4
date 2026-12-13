@@ -387,7 +387,7 @@ function practiceSummary(meta?: Record<string, string>) {
 	};
 }
 
-type Frame = { board: { result: string }; action: number; review: unknown };
+type Frame = { board: { result: string; actions?: unknown[] }; action: number; review: unknown };
 type Archive = {
 	record: string; frames?: Frame[]; final: { result: string }; model: string; release: string;
 };
@@ -395,7 +395,7 @@ type Archive = {
 export async function practice(request: Request, env: Env): Promise<Response> {
 	try {
 		const sid = request.headers.get("X-Practice-Session");
-		const command = await request.json<{ game: string; op: string }>();
+		const command = await request.json<{ game: string; op: string; frame?: number; action?: number }>();
 		const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 		const invalid = () => jsonResponse({ error: "invalid" }, 400);
 		if (request.method !== "POST" || !sid || !uuid.test(sid)) return invalid();
@@ -414,29 +414,46 @@ export async function practice(request: Request, env: Env): Promise<Response> {
 			return jsonResponse({ games, more: page.truncated });
 		}
 		if (typeof command.game !== "string" || !uuid.test(command.game) ||
-			!["start", "move", "state", "replay"].includes(command.op)) return invalid();
+			!["start", "move", "state", "replay", "branch"].includes(command.op)) return invalid();
 		const key = prefix + command.game + ".json";
 		const name = await inferenceSessionName("practice:" + sid + ":" + command.game,
 			env.FAB_MODEL_RELEASE, "silver-age-sample");
-		if (command.op === "replay") {
+		let payload: unknown = command;
+		if (command.op === "replay" || command.op === "branch") {
 			const object = await bucket.get(key);
 			if (!object) return jsonResponse({ error: "missing" }, 404);
 			const archive = await object.json<Archive>();
 			if (!archive.frames) return jsonResponse({ error: "legacy" }, 409);
 			const compatible = !!name && archive.release === name;
-			return jsonResponse({
-				model: archive.model, compatible, final: archive.final,
-				frames: archive.frames.map(({ board, action, review }) =>
-					({ board, action, review: compatible ? review : null })),
-			});
+			if (command.op === "replay") {
+				return jsonResponse({
+					model: archive.model, compatible, final: archive.final,
+					frames: archive.frames.map(({ board, action, review }) =>
+						({ board, action, review: compatible ? review : null })),
+				});
+			}
+			if (!compatible) return jsonResponse({ error: "incompatible" }, 409);
+			const { frame, action } = command;
+			if (Object.keys(command).length !== 4 || typeof frame !== "number" || !Number.isSafeInteger(frame) ||
+				typeof action !== "number" || !Number.isSafeInteger(action)) return invalid();
+			const source = archive.frames[frame];
+			const choices = source?.board.actions;
+			if (!choices || action < 0 || action >= choices.length || action === source.action) return invalid();
+			// Preserve the private record verbatim. The browser cannot supply a seed or a position.
+			payload = { ...command, record: archive.record, choices, played: source.action };
 		}
 		if (!name) return jsonResponse({ error: "unavailable" }, 503);
 		const sessions = env.FAB_AI_SESSION;
 		const stub = sessions.get(sessions.idFromName(name));
 		const res = await stub.fetch(new Request("http://container/internal/practice", {
-			method: "POST", body: JSON.stringify(command), headers: { "Content-Type": "application/json" },
+			method: "POST", body: JSON.stringify(payload), headers: { "Content-Type": "application/json" },
 		}));
 		if (!res.ok) return jsonResponse({ error: "request_failed" }, res.status);
+		if (command.op === "branch") {
+			const { board } = await res.json<{ board?: PracticeBoard }>();
+			if (!board) throw new Error();
+			return jsonResponse({ board });
+		}
 		const { game, revision, board, record, frames, thinking } = await res.json<{
 			game: string; revision: number; board?: PracticeBoard; record?: string; frames?: Frame[]; thinking?: boolean;
 		}>();

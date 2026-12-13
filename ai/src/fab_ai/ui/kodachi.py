@@ -123,6 +123,62 @@ class PracticeGame:
         return actor_board(state)
 
 
+def try_alternative(session: GameInspectorSession, request: dict[str, Any]) -> dict[str, Any]:
+    """Replay a private record in a scratch slot under the session lock."""
+    frame, action = request["frame"], request["action"]
+    record = KifuRecord.model_validate_json(request["record"])
+    trace = record.replay
+    if (
+        not session.serving or not record.done or record.usage != "private_review"
+        or record.kifu_id != request["game"] or record.human_seats != [0]
+        or trace is None or type(frame) is not int or not 0 <= frame < record.decisions
+        or type(action) is not int or action < 0
+    ):
+        raise ValueError("Invalid branch")
+    deck = load_deck_file(DEFAULT_DECK_PATH)
+    if trace.identity != identity(session.binary, deck, deck, record.seed):
+        raise ValueError("Incompatible replay")
+    backend = session._backend
+    slot, matchup = 2, 101
+    backend.register_matchup(matchup, deck, deck, SessionConfig(format=deck.format, duel_log=True))
+    state = backend.reset(slot, matchup, record.seed)
+    # The archive numbers human decisions, while the trace also includes AI decisions.
+    for step in range(record.decisions):
+        if state.done or state_key(state) != trace.states[step]:
+            raise ValueError("Replay diverged")
+        original = trace.resolve(state, step)
+        if state.active_actor == 0:
+            if frame == 0:
+                if (
+                    state.legal_actions != request["choices"] or action >= state.num_actions
+                    or action == original or original != request["played"]
+                ):
+                    raise ValueError("Invalid alternative")
+                break
+            frame -= 1
+        state = backend.step(slot, original)
+    else:
+        raise ValueError("Missing decision")
+
+    state = backend.step(slot, action)
+    if not state.done and state.active_actor == 1:
+        model = session._get_neural_model("active")
+        if model is None:
+            raise RuntimeError("No serving model")
+        agent = NeuralAgent(
+            model, StateEncoder(session.catalog, starting_life=session._deck_starting_life(deck)),
+            greedy=record.seat1 != "active-sampled",
+        )
+        for _ in range(64):
+            if state.done or state.active_actor != 1:
+                break
+            visible = replace(state, oracle=None, events=[])
+            state = backend.step(slot, agent.select_action(visible))
+    if state.active_actor not in (None, 0) or (not state.done and state.active_actor != 0):
+        raise RuntimeError("No human decision reached")
+    return {"board": actor_board(state)}
+
+
 def _visible_card(item: dict[str, Any]) -> dict[str, Any]:
     card: dict[str, Any] = {"id": str(item["oid"]), "card": None}
     if not item["face_down"] and item.get("card_id"):

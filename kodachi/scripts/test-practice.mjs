@@ -137,3 +137,18 @@ test("history combines local date, either hero, outcome and turn bounds without 
   assert.deepEqual(filter({ minTurns: "0" }), [win, loss]);
   assert.deepEqual(items, [loss, win, legacy]);
 });
+
+test("practice branches accept only a frame and action in an authenticated replay", async () => {
+  const cookie = "__Host-kodachi_practice=" + crypto.randomUUID();
+  const env = {
+    PRACTICE_LIMIT: { limit: async () => ({ success: true }) },
+    PRACTICE: { fetch: async (_, init) => Response.json(JSON.parse(init.body)) },
+  };
+  const branch = { op: "branch", game, frame: 0, action: 1 };
+  assert.equal((await practice(request(branch), env)).status, 401);
+  assert.deepEqual(await (await practice(request(branch, cookie), env)).json(), branch);
+  for (const change of [{ frame: -1 }, { action: true }, { action: 1.1 }, { seed: 12 }, { record: "x" },
+    { sid: crypto.randomUUID() }, { revision: 0 }, { choices: [] }]) {
+    assert.equal((await practice(request({ ...branch, ...change }, cookie), env)).status, 400);
+  }
+});
