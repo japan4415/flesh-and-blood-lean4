@@ -1,3 +1,5 @@
+import { t } from "./duel-language.js";
+
 // Presentation only. Combat totals come from Lean, never from adding effect descriptions.
 const durations = {
   link: "このチェーンリンク中", chain: "この戦闘チェーン中", turn: "このターン中",
@@ -21,32 +23,32 @@ const counters = {
   "plus-one-defense": "防御 +1", "minus-one-defense": "防御 −1",
   energy: "エネルギー", steam: "蒸気", aim: "照準",
 };
-const lookup = (table, key, fallback) => Object.hasOwn(table, key) ? table[key] : fallback;
+const lookup = (table, key, fallback) => Object.hasOwn(table, key) ? t(table[key]) : fallback;
 const numeric = value => /^-?\d+$/.test(value) && Number.isSafeInteger(Number(value));
 const signed = value => Number(value) > 0 ? "+" + value : String(value);
 
 function describeOperation(code) {
   const [key, n] = code.split(":");
-  if (!numeric(n)) return lookup(operations, key, "その他の継続効果");
+  if (!numeric(n)) return lookup(operations, key, t("その他の継続効果"));
   const stat = lookup({ power: "攻撃", defense: "防御", cost: "コスト" }, key);
   if (stat) return stat + " " + signed(n);
   const prefix = lookup({ basePower: "基本攻撃 ", baseDefense: "基本防御 ", multiply: "攻撃 ×", divide: "攻撃 ÷" }, key);
-  return prefix ? prefix + n : "その他の継続効果";
+  return prefix ? prefix + n : t("その他の継続効果");
 }
 
 export function duelDetails(board, side, name) {
   const result = { combat: [], effects: [], counters: [], badges: new Map() };
   if (!Array.isArray(board?.duelDetails)) return result;
-  const person = p => p === (board.logSide ?? side) ? "自分" : "相手";
-  const face = id => id && id !== "-" ? name(id) : "カード不明";
+  const person = p => p === (board.logSide ?? side) ? t("自分") : t("相手");
+  const face = id => id && id !== "-" ? name(id) : t("カード不明");
   function target(code) {
     const [kind, id] = code.split(":");
     if (kind === "card") return face(id);
-    if (kind === "weapon") return face(id) + "の攻撃";
+    if (kind === "weapon") return face(id) + t("の攻撃");
     if (kind === "player") return person(id);
-    if (kind === "attacksBy") return person(id) + "の攻撃";
-    if (kind === "nextBy") return person(id) + "の次の攻撃";
-    return lookup(targets, kind, "条件付き対象");
+    if (kind === "attacksBy") return person(id) + t("の攻撃");
+    if (kind === "nextBy") return person(id) + t("の次の攻撃");
+    return lookup(targets, kind, t("条件付き対象"));
   }
   for (const row of board.duelDetails) {
     if (typeof row !== "string") continue;
@@ -55,24 +57,24 @@ export function duelDetails(board, side, name) {
     if (type === "attack" || type === "defend") {
       const [card, base, effective, final] = v;
       if (!numeric(final)) continue;
-      const stages = [numeric(base) ? "基本 " + base : "基本値不明"];
+      const stages = [numeric(base) ? t("基本 ") + base : t("基本値不明")];
       if (numeric(effective) && numeric(base) && effective !== base)
-        stages.push("カード補正 " + signed(effective - base));
+        stages.push(t("カード補正 ") + signed(effective - base));
       if (numeric(effective) && effective !== final)
-        stages.push("戦闘補正 " + signed(final - effective));
-      result.combat.push({ title: (type === "attack" ? "攻撃" : "防御") + " · " + face(card),
+        stages.push(t("戦闘補正 ") + signed(final - effective));
+      result.combat.push({ title: (type === "attack" ? t("攻撃") : t("防御")) + " · " + face(card),
         description: stages.join("　"), value: final });
     } else if (type === "source" && numeric(v[1])) {
-      result.combat.push({ title: "攻撃補正 · " + face(v[0]), description: "戦闘補正の内訳", value: signed(v[1]) });
+      result.combat.push({ title: t("攻撃補正 · ") + face(v[0]), description: t("戦闘補正の内訳"), value: signed(v[1]) });
     } else if (type === "total" && v.length === 2 && v.every(numeric)) {
-      result.total = { title: "防御合計", description: "リンク全体の補正 " + signed(v[0]), value: v[1] };
+      result.total = { title: t("防御合計"), description: t("リンク全体の補正 ") + signed(v[0]), value: v[1] };
     } else if (type === "effect" && v.length === 7) {
       const [p, source, scope, op, duration, waiting, uses] = v;
-      const span = lookup(durations, duration, "期間不明");
-      const expiry = (waiting === "true" ? "適用待ち · " : "") + span +
-        (numeric(uses) && Number(uses) > 1 ? " · 残り" + uses + "回" : "");
+      const span = lookup(durations, duration, t("期間不明"));
+      const expiry = (waiting === "true" ? t("適用待ち · ") : "") + span +
+        (numeric(uses) && Number(uses) > 1 ? t(" · 残り") + uses + t("回") : "");
       result.effects.push({ title: describeOperation(op) + " · " + target(scope),
-        description: person(p) + "の効果 · " + (source === "-" ? "発生元不明" : face(source)), expiry });
+        description: person(p) + t("の効果 · ") + (source === "-" ? t("発生元不明") : face(source)), expiry });
     } else if (type === "counter" && v.length === 5) {
       const [p, id, card, key, n] = v;
       if (!numeric(n) || Number(n) <= 0 || card === "-") continue;
@@ -126,9 +128,9 @@ export function handDecision(board, side, id) {
     if (typeof row !== "string") continue;
     const [tag, object, kind, reason, extra] = row.split("\t");
     if (tag !== "h" || object !== id || extra !== undefined || !Object.hasOwn(decisions, kind)) continue;
-    const label = { play: "プレイ", defend: "防御", pitch: "ピッチ" }[kind];
-    if (reason === "allowed") return { label: label + "可能", allowed: true, message: "この局面で選べる操作です。" };
+    const label = { play: t("プレイ"), defend: t("防御"), pitch: t("ピッチ") }[kind];
+    if (reason === "allowed") return { label: label + t("可能"), allowed: true, message: t("この局面で選べる操作です。") };
     const message = lookup(decisions[kind], reason);
-    if (message) return { label: label + "不可", allowed: false, message };
+    if (message) return { label: label + t("不可"), allowed: false, message };
   }
 }
