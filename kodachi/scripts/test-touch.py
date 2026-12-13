@@ -1,4 +1,4 @@
-"""Exercise the built practice UI offline with touch and keyboard input and unavailable images."""
+"""Exercise the built practice UI offline with touch, keyboard and controlled image responses."""
 
 from pathlib import Path
 from shutil import which
@@ -240,6 +240,99 @@ def check_wasm_choices(browser):
     print("WASM choice language and Meld passed")
 
 
+def check_images(browser):
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    page.set_default_timeout(5000)
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" width="63" height="88"/>'
+    images = []
+    pending = []
+    delay = True
+    fail = False
+
+    def respond(route):
+        request = route.request
+        if request.resource_type == "image":
+            images.append(request.url)
+            if delay:
+                pending.append(route)
+                return
+            if fail:
+                return route.abort()
+            return route.fulfill(content_type="image/svg+xml", body=svg)
+        return serve(route)
+
+    page.route("**/*", respond)
+    # Use the real frame decoder with a private hand, duplicate faces and changing actions.
+    page.route("**/constructed-entry.js", lambda route: route.fulfill(
+        content_type="text/javascript", body=r"""
+        import { createDuelBoard, decodeDuel } from "./duel.js";
+        for (const node of document.querySelectorAll(".draft-heading,#room,#constructed-lobby")) node.hidden = true;
+        const view = createDuelBoard(({index}) => window.played = index, {standalone: true});
+        const card = id => ({ name: id, number: id, image: "/art/" + id });
+        view.setCatalog({ A: card("A"), B: card("B"), SECRET: card("SECRET") });
+        window.showFrame = (revision, hand, index) => view.show(decodeDuel({
+          seat: 1, side: "0", revision, heroes: [], board: [
+            "v\tactionPhase\t1\t0\t0\t20\t20\t0\t1\t0\t-",
+            "z\topponent.hand\t1\t4:SECRET",
+            "z\tself.hand\t2\t" + hand,
+            "a\t" + index + "\tplay\t5\tA",
+          ].join("\n")
+        }), false, false);
+        showFrame(1, "5:A 6:A", 1);
+        """))
+    page.goto(ORIGIN + "silver-age", wait_until="domcontentloaded")
+    page.wait_for_selector("#duel-hand button")
+    page.evaluate("""() => {
+      document.addEventListener("click", event => {
+        const start = event.timeStamp;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (document.querySelector(".duel-selection [data-action=play]")) {
+            window.responseMs = performance.now() - start;
+          }
+        }));
+      }, {once: true, capture: true});
+    }""")
+    page.click("#duel-hand [data-action=selectCard]")
+    page.wait_for_function("window.responseMs !== undefined")
+    print(f"Selection with images pending, two animation frames {page.evaluate('responseMs'):.1f} ms")
+    assert pending
+    target = page.locator(".duel-selection [data-action=play]")
+    initial = target.bounding_box()
+    delay = False
+    for route in pending:
+        route.fulfill(content_type="image/svg+xml", body=svg)
+    page.wait_for_function("""() => {
+      const nodes = [...document.querySelectorAll('#duel-hand img')];
+      return nodes.length === 2 && nodes.every(img => img.naturalWidth && img.fetchPriority === 'high');
+    }""")
+    assert target.bounding_box() == initial
+    page.click("[data-action=deselect]")
+    page.evaluate("""() => {
+      const old = [...document.querySelectorAll('#duel-hand img')];
+      showFrame(2, "5:A 6:A", 9);
+      if (!old.every(img => img.isConnected)) throw Error("Recreated image");
+    }""")
+    page.click("#duel-hand [data-action=selectCard]")
+    page.click(".duel-selection [data-action=play]")
+    assert page.evaluate("window.played") == 9
+    fail = True
+    page.evaluate('showFrame(3, "5:B 6:-", 10)')
+    page.wait_for_function("!document.querySelector('#duel-hand img')")
+    assert images.count(ORIGIN + "art/B") == 1
+    page.evaluate('showFrame(4, "5:B 6:-", 11)')
+    assert page.locator("#duel-hand img").count() == 0
+    assert page.locator("#duel-hand .card-fallback").inner_text() == "B"
+    assert images.count(ORIGIN + "art/B") == 1
+    fail = False
+    page.click("#duel-hand [data-action=selectCard]")
+    page.click(".duel-selection [data-action=inspect]")
+    page.wait_for_function("document.querySelector('#duel-inspect img')?.naturalWidth > 0")
+    assert images.count(ORIGIN + "art/B") == 2
+    assert ORIGIN + "art/SECRET" not in images
+    page.close()
+    print("Image reuse, action refresh, hidden cards and retry passed")
+
+
 def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which("chromium"))
@@ -273,6 +366,7 @@ def main():
         check_language(browser)
         check_page_language(browser)
         check_wasm_choices(browser)
+        check_images(browser)
         browser.close()
 
 

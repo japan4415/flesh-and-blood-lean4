@@ -44,9 +44,11 @@ python3 ../../scripts/ci/check.py .cloudflare/output
 
 ローカル対戦では、同じ版の `fab.js` と `fab.wasm` をリポジトリ直下の `.lake/wasm/output/` に配置し、直下から `node kodachi/scripts/serve-wasm.mjs` を実行します。自分で生成する場合は [WASM のビルド手順](../README.md#webassembly) を参照してください。ローカルでは HTTP で接続情報を交換し、公開版では WebSocket と SignalingRoom を使います。
 
-### タッチ操作の回帰テスト
+### 対戦操作と画像表示の回帰テスト
 
 Python 版 Playwright と Chromium が利用できる環境で、リポジトリ直下から以下を実行します。AI と画像への通信はテスト内で置き換えます。実際の Worker や API キーは不要です。
+
+タッチ、キーボード、日英切り替えに加え、画像の遅延・取得失敗、局面更新時の画像再利用、非公開手札の画像を要求しないことを検証します。画像を保留した状態での選択応答はクリックから操作欄の表示を確認する2回目のアニメーションフレームまでの参考値です。
 
 ```sh
 KODACHI_AI_WORKER=ai-preview node kodachi/cloudflare/scripts/prepare-assets.mjs
