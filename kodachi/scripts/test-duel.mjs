@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { decideRematch, finished } from "../web/rematch.mjs";
 import { roomState } from "../web/constructed.js";
 import { shortcutAction, importantEvent, connectionError, notificationSound } from "../web/duel-controls.js";
 import { automaticPass, cardStatus, combatDifference, combatStatus, decisionPrompt, decodeDuel, duelHistory, paymentSummary, selectionSummary, statText } from "../web/duel.js";
@@ -308,4 +309,35 @@ test("guest guidance distinguishes missing sync, registration and waiting for th
   assert.match(roomState({ ...guest, guestReady: false }).step, /自分のデッキ/);
   assert.match(roomState({ ...guest, hostReady: false }).step, /相手のデッキ/);
   assert.match(roomState({ ...guest, hostReady: true }).step, /ホストが対戦を開始/);
+});
+
+test("only a finished constructed game can offer a rematch", () => {
+  assert.equal(finished(undefined), false);
+  for (const result of ["-", "ongoing", "win", "loss", "draw"]) {
+    assert.equal(finished({ board: { result } }), ["win", "loss", "draw"].includes(result));
+  }
+});
+
+test("both seats can propose but only the other seat can agree to the current offer", () => {
+  const idle = { revision: 12, serial: 1, from: 0 };
+  for (const seat of [1, 2]) {
+    const other = 3 - seat;
+    const offer = decideRematch(idle, seat, { ...idle, action: "offer" });
+    const accept = { ...offer, action: "accept" };
+    assert.equal(offer.from, seat);
+    assert.equal(decideRematch(offer, seat, accept), undefined);
+    assert.equal(decideRematch(offer, other, { ...accept, revision: 11 }), undefined);
+    assert.equal(decideRematch(offer, other, { ...idle, action: "offer" }), undefined);
+    assert.equal(decideRematch(offer, other, { ...offer, action: "offer" }), undefined);
+    assert.equal(decideRematch(offer, other, { ...offer, action: "cancel" }), undefined);
+    const starting = decideRematch(offer, other, accept);
+    assert.equal(starting.start, true);
+    assert.equal(decideRematch(starting, seat, { ...starting, action: "offer" }), undefined);
+    for (const [actor, action] of [[seat, "cancel"], [other, "decline"]]) {
+      const cleared = decideRematch(offer, actor, { ...offer, action });
+      assert.equal(cleared.from, 0);
+      const retry = decideRematch(cleared, seat, { ...cleared, action: "offer" });
+      assert.equal(decideRematch(retry, other, accept), undefined);
+    }
+  }
 });

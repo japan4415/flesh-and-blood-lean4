@@ -119,6 +119,18 @@
           </div>
           <p id="duel-status" role="status" tabindex="-1"></p>
         </header>
+        <section id="rematch" aria-label="同じ条件で再戦" hidden>
+          <div>
+            <strong>同じ条件で再戦</strong>
+            <p role="status"></p>
+          </div>
+          <div class="draft-actions">
+            <button type="button" data-rematch="offer" hidden>再戦を申し込む</button>
+            <button type="button" data-rematch="cancel" hidden>申し込みを取り消す</button>
+            <button type="button" data-rematch="decline" hidden>見送る</button>
+            <button type="button" data-rematch="accept" hidden>同意して再戦</button>
+          </div>
+        </section>
         <div class="duel-layout">
           <div id="duel-board"></div>
           <div class="duel-bottom">

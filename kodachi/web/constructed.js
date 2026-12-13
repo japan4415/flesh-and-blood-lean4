@@ -1,3 +1,4 @@
+import { decideRematch, finished, rematchPanel } from "./rematch.mjs";
 import { setupLibrary, showPool } from "./deck-library.mjs";
 import { createDuelBoard, decodeDuel } from "./duel.js";
 import { createFabraryImporter, fabraryDeckId } from "./fabrary.mjs";
@@ -55,6 +56,7 @@ export function createConstructedPlay({
   let registering = false;
   let waiting = false;
   let revision = 0;
+  let gameNumber = 1;
   let registration = 0;
   let link;
 
@@ -74,6 +76,57 @@ export function createConstructedPlay({
       refresh();
     }
   }, { standalone: true, minDeck, exactDeck });
+
+  // Keep the two end screens separate, including when the WASM state has
+  // already been released for a restart that failed.
+  let finalGuest;
+  let offer;
+  let supportsRematch = false;
+  const showRematch = rematchPanel((request) => {
+    const other = peer();
+    if (!other || !finished(view)) return;
+    if (host()) respond(1, request);
+    else send(other, request);
+  });
+
+  function clearOffer() {
+    offer = { revision, serial: (offer?.serial ?? 0) + 1, from: 0 };
+  }
+
+  function startGame() {
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+    return call("start", "number", ["number", "string", "string", "number"],
+      [format, ownDeck, guestDeck.deck, seed]);
+  }
+
+  function respond(seat, request) {
+    const other = peer();
+    if (!other || other.id !== guestDeck?.id || !supportsRematch || !finalGuest || !finished(view)) return;
+    const next = decideRematch(offer, seat, request);
+    if (!next) return;
+    offer = next;
+    publish();
+    refresh();
+    if (!next.start) return;
+
+    // Let both clients show the acknowledgement before synchronous WASM work.
+    // A disconnect, room reset or new link invalidates this exact agreement.
+    setTimeout(() => {
+      if (offer !== next || peer() !== other || !host()) return;
+      call("reset", null);
+      if (startGame()) {
+        // Keep the room locked and revisions increasing across games. An old
+        // move must never apply to a new game with a reused action index.
+        revision++;
+        gameNumber++;
+        finalGuest = offer = undefined;
+      } else {
+        offer = { revision, serial: next.serial, from: 0, notice: "failed" };
+      }
+      publish();
+      refresh();
+    }, 50);
+  }
 
   let loadingCatalog;
   function getCatalog() {
@@ -101,6 +154,9 @@ export function createConstructedPlay({
     if (link !== other) {
       startError.textContent = "";
       link = other;
+      supportsRematch = false;
+      if (host() && finalGuest) clearOffer();
+      else offer = undefined;
       hostReady = undefined;
       waiting = false;
       if (!other && !host() && registering && pendingDeck) {
@@ -111,7 +167,7 @@ export function createConstructedPlay({
       if (other) {
         if (host()) sync(other);
         else {
-          send(other, { kind: "constructed-sync" });
+          send(other, { kind: "constructed-sync", rematch: true });
           void getCatalog().catch(() => {});
         }
       }
@@ -151,18 +207,25 @@ export function createConstructedPlay({
       : !host() && !other ? "ホストに接続すると登録できます。" : ownStatus();
     if (ready.textContent !== status) ready.textContent = status;
     board.show(view, !other, waiting);
+    showRematch(view, supportsRematch ? offer : undefined, Boolean(other));
   }
 
   function packet(seat) {
     const state = call("view", "string", ["number"], [seat - 1]);
     return { kind: "constructed-view", revision, seat, side: String(seat - 1), opponent: 3 - seat,
-      round: 1, rounds: 1, heroes: [], board: state };
+      round: gameNumber, rounds: gameNumber, heroes: [], board: state };
   }
 
   function publish() {
     if (!started) return;
-    view = decodeDuel(packet(1));
-    if (peer()) send(peer(), packet(2));
+    if (!finalGuest) {
+      view = decodeDuel(packet(1));
+      if (finished(view)) {
+        finalGuest = packet(2);
+        clearOffer();
+      }
+    }
+    if (peer()) send(peer(), finalGuest ? { ...finalGuest, rematch: offer } : packet(2));
   }
 
   function sync(other) {
@@ -172,7 +235,7 @@ export function createConstructedPlay({
   }
 
   function move(seat, message) {
-    if (!started || !peer() || message.revision !== revision ||
+    if (!started || finalGuest || !peer() || message.revision !== revision ||
         !Number.isSafeInteger(message.index) || message.index < 0 || message.index > 100000) return false;
     if (!call("move", "number", ["number", "number"], [seat, message.index])) return false;
     revision++;
@@ -282,8 +345,7 @@ export function createConstructedPlay({
     startError.textContent = "";
     refresh();
     try {
-      const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-      if (!call("start", "number", ["number", "string", "string", "number"], [format, ownDeck, guestDeck.deck, seed])) {
+      if (!startGame()) {
         throw new Error("対戦を開始できませんでした。デッキの登録を確認してください。");
       }
       await lock(current, [opponent]);
@@ -319,6 +381,9 @@ export function createConstructedPlay({
       registering = false;
       waiting = false;
       revision = 0;
+      gameNumber = 1;
+      finalGuest = offer = undefined;
+      supportsRematch = false;
       link = undefined;
       feedback.textContent = "";
       refresh();
@@ -326,7 +391,16 @@ export function createConstructedPlay({
     async receive(other, message) {
       if (peer() !== other) return;
       if (host()) {
-        if (message.kind === "constructed-sync") sync(other);
+        if (message.kind === "constructed-sync") {
+          supportsRematch = message.rematch === true;
+          sync(other);
+          refresh();
+          return;
+        }
+        if (message.kind === "constructed-rematch") {
+          respond(2, message);
+          return;
+        }
         if (message.kind === "constructed-move" && !move(1, message)) {
           send(other, { kind: "constructed-rejected", revision: message.revision });
         }
@@ -353,6 +427,10 @@ export function createConstructedPlay({
           const next = decodeDuel(message);
           if (!next?.board) return;
           view = next;
+          const proposal = next.rematch;
+          supportsRematch = finished(next) && proposal?.revision === next.revision &&
+            Number.isSafeInteger(proposal.serial) && [0, 1, 2].includes(proposal.from);
+          offer = supportsRematch ? proposal : undefined;
           started = true;
           waiting = false;
           registering = false;
