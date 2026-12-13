@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { shortcutAction, importantEvent, connectionError, notificationSound } from "../web/duel-controls.js";
 import { automaticPass, cardStatus, combatDifference, combatStatus, decisionPrompt, decodeDuel, duelHistory, paymentSummary, selectionSummary, statText } from "../web/duel.js";
 import { move, playerBoard } from "../web/actor.js";
 import { duelDetails } from "../web/duel-details.js";
@@ -203,4 +204,56 @@ test("details omit missing numbers and keep pending and anonymous effects separa
   assert.match(details.effects[0].expiry, /適用待ち.*次のアクションフェーズ中.*残り2回/);
   assert.match(details.effects[0].description, /発生元不明/);
   assert.equal(duelDetails({}, "0", id => id).combat.length, 0);
+});
+
+test("shortcuts require a unique legal move on the active side without editing or modifiers", () => {
+  const board = { acting: "1", phase: "action", result: "-", actions: [
+    { action: "pass", index: 0 }, { action: "confirm" }, { action: "defendDone" },
+  ] };
+  const key = (key, flags = {}, changes = {}) => shortcutAction({ key, ...flags }, { ...board, ...changes }, "1");
+  assert.equal(key("p"), "pass");
+  assert.equal(key("C"), "confirm");
+  assert.equal(key("d"), "defendDone");
+  assert.equal(key("Escape"), "deselect");
+  for (const flag of ["repeat", "isComposing", "defaultPrevented", "altKey", "ctrlKey", "metaKey", "shiftKey"]) {
+    assert.equal(key("p", { [flag]: true }), undefined);
+  }
+  assert.equal(key("p", { keyCode: 229 }), undefined);
+  for (const changes of [{ acting: "0" }, { phase: "setup" }, { result: "won" }, { incompleteActions: true },
+    { actions: [] }, { actions: [...board.actions, board.actions[0]] }]) {
+    assert.equal(key("p", {}, changes), undefined);
+  }
+});
+
+test("one notification per update prioritizes new damage over triggers and skips historical events", () => {
+  const entries = [
+    { id: 1, kind: "damage", label: "ダメージ 3", own: true },
+    { id: 2, kind: "trigger", label: "誘発", own: false },
+    { id: 3, kind: "draw", label: "ドロー", own: false },
+  ];
+  assert.equal(importantEvent(entries), undefined);
+  assert.equal(importantEvent(entries, 0), "自分 · ダメージ 3");
+  assert.equal(importantEvent(entries, 1), "相手 · 誘発");
+  assert.equal(importantEvent(entries, 2), undefined);
+  assert.equal(importantEvent(entries, 3), undefined);
+});
+
+test("sound remains optional when Web Audio is unavailable", async () => {
+  const toggle = { parentElement: {}, addEventListener(_, cb) { this.change = cb; } };
+  const play = notificationSound(toggle);
+  play(false);
+  assert.equal(toggle.disabled, undefined);
+  toggle.checked = true;
+  await toggle.change();
+  assert.equal(toggle.checked, false);
+  assert.equal(toggle.disabled, true);
+  play(true);
+});
+
+test("connection messages distinguish recovery, stale state and expired sessions", () => {
+  assert.match(connectionError("TimeoutError", true), /応答.*再接続/);
+  assert.match(connectionError("409", true), /更新.*再接続/);
+  assert.match(connectionError("410", false), /有効期限/);
+  assert.match(connectionError("401", false), /再読み込み/);
+  assert.match(connectionError("network", false), /もう一度開始/);
 });

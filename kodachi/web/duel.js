@@ -1,3 +1,4 @@
+import { shortcuts, shortcutAction, importantEvent, notificationSound } from "./duel-controls.js";
 import { duelDetails } from "./duel-details.js";
 import { cardMedia } from "./cards.js";
 
@@ -261,6 +262,31 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   let selectedCard;
   let previewedId;
   let passTimer;
+  let pendingLabel;
+  let lastEvent;
+  let replay = false;
+
+  const soundLabel = node("label", "", "duel-sound");
+  const sound = node("input");
+  sound.type = "checkbox";
+  soundLabel.append(sound, "通知音");
+  soundLabel.hidden = true;
+  soundLabel.addEventListener("pointerdown", cancelPass);
+  const chime = notificationSound(sound);
+  seats.after(soundLabel);
+
+  function notify(previous, restored) {
+    const board = current.board;
+    if (!board || paused || pending || replay) return;
+    const entries = duelHistory(board, side());
+    const event = importantEvent(entries, restored ? undefined : lastEvent);
+    lastEvent = entries.at(-1)?.id ?? 0;
+    const own = board.acting === side() && board.actions.length > 0;
+    const returned = own && (previous?.board?.acting !== side() || current.revision > previous.revision + 1);
+    if (restored) notice.textContent = "再接続しました。最新の盤面を表示しています。";
+    else if (event) notice.textContent = event;
+    if (event || returned) chime(Boolean(event));
+  }
 
   const preferences = node("div", "", "duel-pass-settings");
   preferences.style.setProperty("--pass-delay", autoPassDelay + "ms");
@@ -421,6 +447,14 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     const item = node("button", label);
     item.type = "button";
     item.dataset.action = action;
+    if (Object.hasOwn(shortcuts, action) && current?.board?.phase !== "setup" &&
+        (action === "deselect" || current?.board?.actions.filter(move => move.action === action).length === 1)) {
+      const key = shortcuts[action];
+      item.setAttribute("aria-keyshortcuts", key);
+      const hint = node("kbd", key === "Escape" ? "Esc" : key);
+      hint.setAttribute("aria-hidden", "true");
+      item.append(hint);
+    }
     item.addEventListener("click", event => {
       // A previous revision may still have a queued click with a reused move index.
       if (!current || !panel.contains(item) || item.disabled) return;
@@ -665,8 +699,16 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       event.preventDefault();
       return;
     }
-    if (event.key !== "Escape" || inspect.open || drawer.open || details.open || !selectedCard || paused || pending || submitted) return;
-    clearSelection();
+    if (!current || panel.hidden || document.hidden || paused || pending || submitted || replay ||
+        confirming !== undefined || event.target.isContentEditable ||
+        event.target.closest("input, textarea, select, [role=textbox], dialog, summary") ||
+        panel.querySelector("dialog[open], .duel-match-menu[open]")) return;
+    const action = shortcutAction(event, current.board, side());
+    if (!action || Boolean(selectedCard) !== (action === "deselect")) return;
+    const target = controls.querySelector(`button[data-action="${action}"][aria-keyshortcuts]:enabled`);
+    if (!target) return;
+    event.preventDefault();
+    target.click();
   });
 
   function zone(key, expanded, fold = false) {
@@ -895,7 +937,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       const waiting = current.status === "review" ? "次のラウンドの開始を待っています。" : "ほかの卓の終了を待っています。";
       summary = `${results[board.result]} · ${waiting}`;
     }
-    else if (pending) summary = "操作を確認しています…";
+    else if (pending) summary = pendingLabel ?? "操作を送信中…";
     else if (!board) {
       summary = current.selected ? `${cardInfo(current.selected).name}を選択済み · 相手の準備を待っています。`
         : `${current.rounds}ラウンドで使うヒーローを選んでください。`;
@@ -916,7 +958,13 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   }
 
   return {
-    show(data, stopped, waiting, { betweenTurns = false } = {}) {
+    show(data, stopped, waiting, { betweenTurns = false, restored = false, thinking = false, playback = false } = {}) {
+      const resumed = restored || (paused && !stopped && Boolean(current));
+      pendingLabel = thinking ? "AI が考えています…" : undefined;
+      replay = playback;
+      soundLabel.hidden = !data?.board || replay || data.board.phase === "setup";
+      if ((!data && !betweenTurns) || current?.round !== data?.round ||
+          (current && data && current.seat !== data.seat)) lastEvent = undefined;
       const opened = Boolean(data && !current);
       const changed = data?.seat !== current?.seat || data?.revision !== current?.revision ||
         data?.selected !== current?.selected || data?.round !== current?.round;
@@ -956,7 +1004,8 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       }
       setDisabled();
       updateStatus();
-      if (changed && data) schedulePass();
+      if (data && (changed || resumed)) notify(previous, resumed);
+      if (changed && data && !replay) schedulePass();
       if (opened) status.focus();
       else if (advanceFocus && data) {
         (controls.querySelector(".duel-name-search") ?? status).focus({ preventScroll: true });
