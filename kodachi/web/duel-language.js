@@ -1,5 +1,9 @@
 // Only look up UI literals. Card names, IDs and protocol values stay unchanged.
 const english = {
+  "左側をプレイ": "Play left half",
+  "左側をインスタントでプレイ": "Play left half as an instant",
+  "右側をプレイ": "Play right half",
+  "両側をプレイ（Meld）": "Play both halves (Meld)",
   "ヒーロー": "Hero",
   "武器": "Weapon",
   "頭": "Head",

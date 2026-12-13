@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { choiceText } from "../web/choice-text.js";
 import { decideRematch, finished } from "../web/rematch.mjs";
 import { roomState } from "../web/constructed.js";
 import { translate } from "../web/page-text.js";
@@ -375,4 +376,42 @@ test("deck validation preserves names and connection guidance retains recovery s
   } finally {
     setDuelLanguage("ja");
   }
+});
+
+test("translated WASM details keep names, costs, targets and effect order", () => {
+  for (const [action, detail, expected] of [
+    ["ability", "Hungry Slaughterbeastを捨てる", "Discard Hungry Slaughterbeast"],
+    ["mode", "Bravo · 全員が Gold を作る・1枚引く・ライフを1得る", "Bravo · All heroes — create Gold · draw a card · gain 1 life"],
+    ["mode", "Aを 2 個作成（1 個の Crank を適用）・Bを 1 個作成", "Create 2 A (Crank 1) · Create 1 B"],
+    ["mode", "赤ではないと思う", "Guess not red"],
+    ["mode", "このカードを一番下に置く（Aと一緒に）", "Put this card and A on the bottom of the deck"],
+    ["mode", "ライフを3点支払う", "Pay 3 life"],
+    ["mode", "Crown（頭）", "Crown (Head)"],
+    ["confirm", "宣言する値 0", "Declare 0"],
+    ["objectTarget", "2つ目", "Target 2"],
+    ["yes", "ゴールド 2枚を破壊", "Destroy 2 × Gold"],
+    ["replacement", "プレイヤー 2（Bravo）のトークン置換を先に適用", "Apply token replacement for player 2 (Bravo) first"],
+    ["replacement", "ダメージを 3 減らす", "Reduce damage by 3"],
+    ["replacement", "Crownのカウンターを取り除いて防ぐ", "Remove a counter from Crown to prevent damage"],
+  ]) {
+    assert.equal(choiceText(action, detail, "en"), expected);
+    assert.equal(choiceText(action, detail, "ja"), detail);
+  }
+});
+
+test("mode combinations change language as a unit and names are not instructions", () => {
+  assert.equal(choiceText("mode", "Equip a Proto / Evos +1 defense", "ja"), "Proto を装備する / Evo の防御 +1");
+  for (const detail of ["Draw / Unknown", "Bravo · 全員が 1枚引く・新効果", "0", "constructor"]) {
+    for (const lang of ["en", "ja"]) assert.equal(choiceText("mode", detail, lang), detail);
+  }
+  assert.equal(choiceText("nameCard", "Draw", "ja"), "Draw");
+  assert.equal(choiceText("nameCard", "赤", "en"), "赤");
+});
+
+test("Meld choices keep the indices supplied by the engine and prevent automatic passing", () => {
+  const board = progressFrame("a\t3\tpass\t-\t-\na\t6\tplay-right\t1\tA\na\t7\tmeld\t1\tA");
+  assert.deepEqual(board.actions.map(({ action, index }) => [action, index]),
+    [["pass", 3], ["play-right", 6], ["meld", 7]]);
+  assert.ok(!board.incompleteActions);
+  assert.equal(automaticPass(board, "0", false), undefined);
 });

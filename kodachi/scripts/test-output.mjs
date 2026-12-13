@@ -72,6 +72,7 @@ test("server match route and lobby follow the opt-in together", async () => {
   assert.match(await asset("actor.js"), /playerBoard/);
   assert.match(await asset("duel-details.js"), /duelDetails/);
   assert.match(await asset("duel-language.js"), /setDuelLanguage/);
+  assert.match(await asset("choice-text.js"), /choiceText/);
   assert.match(await asset("duel-controls.js"), /shortcutAction/);
 });
 
