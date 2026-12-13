@@ -5,6 +5,9 @@ import { draftSignal } from "./draft-signaling.mjs";
 const root = new URL("../", import.meta.url);
 const paths = new Map([
   ["/", ["web/index.html", "text/html; charset=utf-8"]],
+  ["/packs", ["web/packs.html", "text/html; charset=utf-8"]],
+  ["/home.css", ["web/home.css", "text/css; charset=utf-8"]],
+  ["/arena.svg", ["web/arena.svg", "image/svg+xml"]],
   ["/app.js", ["web/app.js", "text/javascript; charset=utf-8"]],
   ["/wasm.js", ["web/wasm.js", "text/javascript; charset=utf-8"]],
   ["/cards.js", ["web/cards.js", "text/javascript; charset=utf-8"]],

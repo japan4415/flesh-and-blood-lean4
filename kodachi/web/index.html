@@ -4,49 +4,56 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="dark">
-    <title>パック開封シミュレーター | Welcome to Rathe</title>
+    <title>Kodachi | Flesh and Blood 対戦・練習</title>
     <link rel="stylesheet" href="/styles.css">
-    <script type="module" src="/app.js"></script>
+    <link rel="stylesheet" href="/home.css">
   </head>
   <body>
     <header class="site-header">
       <div class="frame header-inner">
-        <div class="identity">
-          <span class="mark" aria-hidden="true"></span>
-          <span>パック開封シミュレーター</span>
-        </div>
-        <div class="runtime" id="runtime" role="status">WASMを読み込み中</div>
+        <div class="brand"><span class="mark" aria-hidden="true"></span>Kodachi</div>
+        <a class="reference" href="https://cardvault.fabtcg.com/" target="_blank" rel="noopener noreferrer">公式カードデータベース <span aria-hidden="true">↗</span></a>
       </div>
     </header>
     <main class="frame">
-      <section class="hero" aria-labelledby="set-title">
-        <div class="hero-copy">
-          <p class="set-code">WTR <span>•</span> 16枚入り</p>
-          <h1 id="set-title">Welcome<br>to Rathe</h1>
-          <p class="description">ブースターを1パック開封して、封入枠ごとのカードを確認できます。</p>
-          <button id="open-pack" type="button" aria-controls="cards" disabled>
-            <span id="button-label">パックを開封</span><span aria-hidden="true">↗</span>
-          </button>
-          <p class="sampling">各枠の候補から均等に抽選します。</p>
+      <section class="arena" aria-labelledby="duel-title">
+        <div class="arena-copy">
+          <p class="eyebrow">Flesh and Blood</p>
+          <h1 id="duel-title">オンライン対戦</h1>
+          <p>Fabrary のデッキで、友達と 1 対 1。<br>フォーマットを選んで招待リンクを作成します。</p>
+          <div class="formats">
+            <a href="/silver-age">Silver Age <span aria-hidden="true">→</span></a>
+            <a href="/classic-constructed">Classic Constructed <span aria-hidden="true">→</span></a>
+          </div>
         </div>
-        <div class="pack-stage" aria-hidden="true">
-          <div class="pack"><div class="pack-emblem"></div></div>
-        </div>
+        <img src="/arena.svg" width="620" height="420" alt="">
       </section>
-      <section class="results" aria-labelledby="result-title">
-        <header class="results-header">
-          <h2 id="result-title">開封結果</h2>
-          <p id="result-status" role="status">パックを開封すると、ここにカードが並びます。</p>
-        </header>
-        <ol id="cards" class="cards" role="list" aria-label="封入枠順のカード"></ol>
-      </section>
+      <nav aria-label="練習とその他のモード">
+        <a data-entry="practice" aria-disabled="true">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="14" cy="18" r="11"/><circle cx="14" cy="18" r="6"/><path d="M14 18 28 4m-6 6 1-5 5-3v5l-3 3z"/></svg>
+          <strong>AI 練習</strong>
+          <span>Silver Age · Bravo 同士で対戦</span>
+          <small>利用不可</small>
+        </a>
+        <a data-entry="history" aria-disabled="true">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 5v8h8M5 13a12 12 0 1 1 1 10M17 9v8l5 3"/></svg>
+          <strong>棋譜・解析</strong>
+          <span>自分の AI 戦を再生して振り返る</span>
+          <small>利用不可</small>
+        </a>
+        <a href="/draft">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="10" y="6" width="12" height="20" rx="2"/><path d="m7 9-5 2 5 16m18-18 5 2-5 16M16 12l3 4-3 4-3-4z"/></svg>
+          <strong>8人ドラフト</strong>
+          <span>Welcome to Rathe · 1人3パック</span>
+          <!-- draft availability -->
+        </a>
+        <a href="/packs">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 3h20v26H6zM6 7h20M6 25h20M16 10l2 4 4 2-4 2-2 4-2-4-4-2 4-2z"/></svg>
+          <strong>パック開封</strong>
+          <span>Welcome to Rathe · 16枚入り</span>
+        </a>
+      </nav>
     </main>
-    <footer class="frame site-footer">
-      <a href="/draft">8人ドラフト</a>
-      <a href="/silver-age">Silver Age対戦</a>
-      <a href="/classic-constructed">Classic Constructed対戦</a>
-      <a href="https://cardvault.fabtcg.com/" target="_blank" rel="noopener noreferrer">公式カードデータベース ↗</a>
-      <span>Flesh and Bloodの非公式シミュレーター</span>
-    </footer>
+    <footer class="frame">Kodachi は Flesh and Blood の非公式シミュレーターです。</footer>
   </body>
 </html>

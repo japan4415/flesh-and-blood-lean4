@@ -228,7 +228,7 @@ function serveDraftNotice(): Response {
   <body>
     <header class="site-header">
       <div class="frame header-inner">
-        <a href="/">パック開封</a>
+        <a href="/">Kodachi ホーム</a>
         <a href="/silver-age">Silver Age対戦</a>
         <a href="/classic-constructed">Classic Constructed対戦</a>
       </div>

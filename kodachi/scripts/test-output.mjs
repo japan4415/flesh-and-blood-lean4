@@ -68,3 +68,23 @@ test("server match route and lobby follow the opt-in together", async () => {
   assert.match(await asset("duel-details.js"), /duelDetails/);
   assert.match(await asset("duel-controls.js"), /shortcutAction/);
 });
+
+test("home links to public modes without loading WASM and respects the practice binding", async () => {
+  const home = await asset("index.html");
+  for (const route of ["/silver-age", "/classic-constructed", "/draft", "/packs"]) {
+    assert.ok(home.includes(`href="${route}"`), route);
+  }
+  assert.match(home, /href="\/draft"[^]*?<small>準備中<\/small>/);
+  assert.doesNotMatch(home, /<script|\?match|\/wasm\//);
+  assert.ok((await asset("arena.svg")).startsWith("<svg"));
+  assert.match(await asset("home.css"), /\.arena/);
+  assert.match(await asset("packs.html"), /id="open-pack"/);
+  for (const page of ["packs", "silver-age", "classic-constructed"]) {
+    assert.match(await asset(page + ".html"), /href="\/">[^]*?Kodachi ホーム[^]*?<\/a>/);
+  }
+  const enabled = Boolean(process.env.KODACHI_AI_WORKER);
+  assert.equal(home.includes('href="/silver-age?practice"'), enabled);
+  assert.equal(home.includes('href="/silver-age?practice&amp;history"'), enabled);
+  assert.equal((home.match(/aria-disabled="true"/g) ?? []).length, enabled ? 0 : 2);
+  assert.equal(home.includes("利用不可"), !enabled);
+});
