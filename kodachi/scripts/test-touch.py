@@ -606,6 +606,87 @@ def check_replay_access(browser):
     print("Replay access loss, transient failure and session recovery passed")
 
 
+def check_match_invitation(browser):
+    page = browser.new_page(viewport={"width": 320, "height": 568})
+    page.set_default_timeout(6000)
+    page.route("**/*", serve)
+    page.add_init_script("""Object.defineProperty(navigator, "clipboard", { value: {
+      writeText: async text => {
+        if (window.denyCopy) throw new Error();
+        window.copied = text;
+      }
+    } });""")
+    calls = []
+    joined = False
+    expired = False
+    token = "test-invite"
+
+    def match(route):
+        body = route.request.post_data_json
+        calls.append(body)
+        op = body["op"]
+        if op == "session":
+            return route.fulfill(json={})
+        game = body["game"]
+        if op == "join":
+            if expired:
+                return route.fulfill(status=410, json={"error": "request_failed"})
+            return route.fulfill(json={"game": game, "seat": 1, "result": "ongoing", "board": None})
+        if joined:
+            seat = int(any(call["op"] == "join" for call in calls))
+            return route.fulfill(json={"game": game, "seat": seat, "result": "ongoing",
+                                       "revision": 0, "board": practice_board()})
+        return route.fulfill(json={"game": game, "seat": 0, "invite": token})
+
+    page.route(ORIGIN + "api/match", match)
+    page.goto(ORIGIN + "silver-age?match&extra=private")
+    if not page.locator('meta[name="fab-matches"]').count():
+        page.close()
+        return
+    page.click("#match-start")
+    page.wait_for_selector("#match-url")
+    link = page.input_value("#match-url")
+    game = next(call["game"] for call in calls if call["op"] == "create")
+    assert link == ORIGIN + "silver-age?match=" + game + "#" + token
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click("#match-copy")
+    assert page.evaluate("window.copied") == link
+    page.evaluate("window.denyCopy = true")
+    page.click("#match-copy")
+    page.wait_for_selector("#match-url:focus")
+    assert page.locator("#match-url").evaluate("el => el.selectionEnd - el.selectionStart") == len(link)
+    joined = True
+    page.wait_for_selector("#duel")
+    assert not page.input_value("#match-url") and not page.text_content("#match-copy-result")
+
+    page.close()
+    page = browser.new_page()
+    page.set_default_timeout(6000)
+    page.route("**/*", serve)
+    page.route(ORIGIN + "api/match", match)
+    calls.clear()
+    page.goto(link)
+    page.wait_for_selector("#match-join")
+    assert not calls
+    page.click("#match-join")
+    page.wait_for_function("!location.hash")
+    assert calls[-1] == {"op": "join", "game": game, "invite": token}
+    page.reload()
+    page.wait_for_selector("#duel")
+    assert calls[-1]["op"] == "state" and "invite" not in calls[-1]
+    expired = True
+    page.goto(ORIGIN + "silver-age?match")
+    page.goto(link)
+    page.click("#match-join")
+    page.wait_for_selector("#match-start")
+    assert page.is_hidden("#match-retry")
+    assert "新しいリンク" in page.inner_text("#match-status")
+    page.click("#page-language")
+    assert "new link" in page.inner_text("#match-status")
+    page.close()
+    print("Server match invitation, copy fallback, seat recovery and expiry passed")
+
+
 def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which("chromium"))
@@ -638,6 +719,7 @@ def main():
             print(f"{width}x{height} passed")
         page.close()
         check_deck_preview(browser)
+        check_match_invitation(browser)
         check_replay_access(browser)
         check_desktop(browser)
         check_keyboard(browser)

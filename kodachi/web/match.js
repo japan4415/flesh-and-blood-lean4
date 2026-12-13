@@ -5,15 +5,40 @@ import { playerBoard } from "./actor.js";
 
 const url = new URL(location.href);
 const start = document.querySelector("#match-start");
+const join = document.querySelector("#match-join");
 const retry = document.querySelector("#match-retry");
 const invite = document.querySelector("#match-invite");
-const field = invite.querySelector("input");
+const field = document.querySelector("#match-url");
+const copyResult = document.querySelector("#match-copy-result");
+const help = document.querySelector("#match-help");
 const status = document.querySelector("#match-status");
 document.querySelector("#server-match").hidden = false;
 document.querySelector(".draft-intro").hidden = true;
 document.querySelector("#constructed-lobby").hidden = true;
 document.querySelector("#enter").closest("section").hidden = true;
 field.onclick = () => field.select();
+
+function showInvite(link) {
+  invite.hidden = !link;
+  // Polling must preserve the selection for manual copy.
+  if (field.value === link) return;
+  field.value = link;
+  setText(copyResult, "");
+}
+
+document.querySelector("#match-copy").onclick = async () => {
+  const link = field.value;
+  if (!link) return;
+  try {
+    await navigator.clipboard.writeText(link);
+    if (field.value === link) setText(copyResult, "参加用リンクをコピーしました。");
+  } catch {
+    if (field.value !== link) return;
+    field.focus();
+    field.select();
+    setText(copyResult, "選択したリンクを手動でコピーしてください。");
+  }
+};
 
 let game = url.searchParams.get("match");
 let current, busy = false, ready = false;
@@ -35,7 +60,7 @@ async function run(op, action) {
   busy = true;
   status.removeAttribute("data-ready");
   const restoring = op === "state" && !retry.hidden;
-  start.hidden = retry.hidden = true;
+  start.hidden = join.hidden = retry.hidden = true;
   if (op !== "state" || restoring || !status.textContent) {
     setText(status, op === "move" ? "操作を送信中…" :
       op === "create" ? "招待を作成中…" : op === "join" ? "参加中…" : "対戦状況を取得中…");
@@ -56,8 +81,12 @@ async function run(op, action) {
     url.searchParams.set("match", game);
     url.hash = "";
     history.replaceState(null, "", url);
-    invite.hidden = !state.invite;
-    field.value = state.invite ? url.href + "#" + state.invite : "";
+    // Do not include unrelated page parameters in the shared link.
+    const link = new URL(url.pathname, url.origin);
+    link.searchParams.set("match", game);
+    link.hash = state.invite ?? "";
+    showInvite(state.invite ? link.href : "");
+    help.hidden = !state.invite && state.result !== "ongoing";
     current = undefined;
     if (state.board) {
       // Lean provides an actor-relative board. The local side always renders as zero.
@@ -66,7 +95,7 @@ async function run(op, action) {
       status.toggleAttribute("data-ready", true);
     } else if (state.invite || state.result === "ongoing") {
       setText(status, (restoring ? "再接続しました。 " : "") +
-        (state.invite ? "招待 URL を共有して相手の参加を待ってください。" : "相手の手番です。自動で更新します。"));
+        (state.invite ? "相手の参加待ちです。一度だけ使えるリンクを相手に送ってください。" : "相手の手番です。自動で更新します。"));
       setTimeout(() => run("state"), 4000);
     } else {
       setText(status, state.result === "won" ? (state.winner === state.seat ? "勝利" : "敗北") :
@@ -79,10 +108,12 @@ async function run(op, action) {
     board.show(undefined, false, false);
     const code = error.name === "TimeoutError" ? error.name : error.message;
     if (code === "401") ready = false;
-    invite.hidden = true;
-    field.value = "";
-    retry.hidden = op === "create" || !game || ["401", "403", "404", "410"].includes(code);
-    setText(status, connectionError(code, !retry.hidden));
+    showInvite("");
+    help.hidden = true;
+    const unavailable = ["400", "403", "404", "410"].includes(code);
+    retry.hidden = op === "create" || !game || unavailable || code === "401";
+    setText(status, (op === "join" && unavailable) || (op === "state" && code === "400") ? "この招待は利用できません。ホストに新しいリンクを依頼してください。"
+      : connectionError(code, !retry.hidden));
     start.hidden = !retry.hidden;
   } finally {
     busy = false;
@@ -93,5 +124,11 @@ function reconnect() {
   void run(url.hash ? "join" : "state");
 }
 start.onclick = () => run("create");
+join.onclick = () => run("join");
 retry.onclick = reconnect;
-if (game) reconnect();
+if (game && url.hash) {
+  // Only an explicit gesture should redeem a single-use invite.
+  start.hidden = true;
+  join.hidden = help.hidden = false;
+  setText(status, "参加すると対戦が始まります。招待は一度だけ使えます。");
+} else if (game) reconnect();
