@@ -183,6 +183,14 @@ export function automaticPass(board, side, holdReactions) {
 }
 
 // Only name a decision when the legal actions identify it.
+const choicePrompts = {
+  discard: "捨てるカードを選択", handToDeck: "山札に戻すカードを選択",
+  handCost: "コストに使うカードを選択", graveCost: "コストに使うカードを選択",
+  mode: "モードを選択", replacement: "置換効果を選択", trigger: "誘発効果を選択",
+  resources: "追加リソースを選択", top: "カードの順序を選択", yes: "実行するか選択",
+  nameCard: "宣言するカード名", copyHeroTarget: "対象を選択", triggerLivingTarget: "対象を選択",
+};
+
 export function decisionPrompt(board, side) {
   if (board.acting === "-") return board.zones.stack?.count ? t("解決待ち") : t("操作待ち");
   if (board.acting !== side) return t("相手が操作中");
@@ -197,6 +205,9 @@ export function decisionPrompt(board, side) {
   }
   if (actions.has("select") || actions.has("destroySelect")) {
     return actions.has("confirm") ? t("カードを選択・確定") : t("カードを選択");
+  }
+  for (const action of actions) {
+    if (Object.hasOwn(choicePrompts, action)) return t(choicePrompts[action]);
   }
   if (actions.has("pass")) {
     if ([...actions].every(key => ["pass", "concede", "offerDraw"].includes(key))) return t("パスを確認");
@@ -295,6 +306,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   let confirming;
   let selectedCard;
   let previewedId;
+  let replayCard;
   let passTimer;
   let aiThinking;
   let lastEvent;
@@ -523,13 +535,19 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     }
     badges = data.badges;
     gear = data.gear;
-    const count = data.effects.length + data.counters.length + gear.size;
+    // A destroyed object may already have left play. Use the public event, never an empty slot.
+    const destroyed = duelHistory(board, side()).filter(entry => entry.kind === "gearDestroyed" && entry.card)
+      .reverse().map(entry => ({
+        title: cardInfo(entry.card).name, value: t("破壊済み"),
+        description: (entry.own ? t("自分") : t("相手")) + " · T" + entry.turn,
+      }));
+    const count = data.effects.length + data.counters.length + gear.size + destroyed.length;
     openDetails.hidden = !count && !data.combat.length;
     openDetails.textContent = count ? t("効果・内訳 ") + count : t("攻防内訳");
     contents.replaceChildren();
     if (openDetails.hidden && details.open) details.close();
     for (const [label, rows] of [[t("攻防の内訳"), data.combat], [t("ヒーローと装備"), [...gear.values()]],
-      [t("継続効果"), data.effects], [t("カウンター"), data.counters]]) {
+      [t("直近の装備・武器の破壊"), destroyed], [t("継続効果"), data.effects], [t("カウンター"), data.counters]]) {
       if (!rows.length) continue;
       const section = node("section");
       section.append(node("h4", label));
@@ -550,8 +568,9 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     log.hidden = openLog.hidden = !entries.length;
     if (log.hidden && drawer.open) drawer.close();
     list.replaceChildren();
-    const last = previous && previous.seat === current.seat && previous.round === current.round &&
-      previous.revision < current.revision && duelHistory(previous.board, previous.side).at(-1)?.id;
+    const continuing = !replay && previous?.board && previous.seat === current.seat &&
+      previous.round === current.round && previous.revision < current.revision;
+    const last = continuing ? (duelHistory(previous.board, previous.side).at(-1)?.id ?? 0) : undefined;
     const changed = new Set();
     for (const { id, turn, own, kind, label, card } of entries) {
       const item = node("li");
@@ -562,7 +581,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       item.append(node("small", turn ? "T" + turn : t("準備")), actor, node("span", label));
       if (card) item.append(button(cardInfo(card).name, "inspect", () => openInspector(card)));
       list.append(item);
-      if (!last || id <= last || !motion.checked) continue;
+      if (last == null || id <= last || !motion.checked) continue;
       const player = own ? "self" : "opponent";
       if (kind === "pitch") changed.add(player + ".pitch");
       if (kind === "draw") changed.add(player + ".hand");
@@ -646,7 +665,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     if (submitted) setDisabled();
   }
 
-  function showPreview(id = selectedCard?.card ?? current?.board?.zones["self.hero"]?.cards[0]?.card) {
+  function showPreview(id = selectedCard?.card ?? replayCard ?? current?.board?.zones["self.hero"]?.cards[0]?.card) {
     if (id === previewedId) return;
     previewedId = id;
     const card = id && id !== "?" ? cardInfo(id) : undefined;
@@ -788,8 +807,10 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   }
 
   function actionObject(move) {
-    if (move.action !== "heroTarget" || !["0", "1"].includes(move.detail)) return move.object;
-    const player = move.detail === side() ? "self" : "opponent";
+    if (!["heroTarget", "copyHeroTarget"].includes(move.action)) return move.object;
+    const seat = move.detail.split(" ")[0];
+    if (!["0", "1"].includes(seat)) return move.object;
+    const player = seat === side() ? "self" : "opponent";
     return current.board.zones[player + ".hero"]?.cards[0]?.id ?? move.object;
   }
 
@@ -803,6 +824,23 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       if (!movesByObject.has(id)) movesByObject.set(id, []);
       movesByObject.get(id).push(move);
     }
+  }
+
+  function cardDecision(id) {
+    const board = current.board;
+    const reason = handDecision(board, side(), id);
+    if (replay || board.phase === "setup" || board.acting !== side() ||
+        !board.actions.length || board.incompleteActions || !["ongoing", "-"].includes(board.result)) return reason;
+    const moves = movesByObject.get(id) ?? [];
+    // Some cards have multiple legal uses even when ordinary play is blocked.
+    const labels = [...new Set(moves.map(move => move.action === "defend" && language === "en"
+      ? "Defend" : t(actionLabels[move.action])))];
+    if (labels.length) {
+      const message = labels.join(" · ");
+      if (reason && !reason.allowed) return { ...reason, message: reason.message + " " + t("この局面で選べる操作") + " · " + message };
+      return { label: t("この局面で選べる操作"), allowed: true, message };
+    }
+    return reason ?? { label: t("操作対象外"), allowed: false, message: t("このカードを選ぶ操作はありません。") };
   }
 
   function renderControls() {
@@ -848,7 +886,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
           const media = cardMedia(cardInfo(card));
           media.setAttribute("aria-hidden", "true");
           selection.append(media);
-          const decision = handDecision(board, side(), selectedCard.id);
+          const decision = cardDecision(selectedCard.id);
           actions.append(button(t("拡大"), "inspect", () => openInspector(card, decision)));
         }
         actions.append(button(t("解除"), "deselect", clearSelection));
@@ -990,7 +1028,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       const available = movesByObject.get(id) ?? [];
       const selectable = available.length > 0 && board.phase !== "setup";
       const cardName = visible ? cardInfo(card).name : card === "?" ? t("効果") : t("裏向き");
-      const decision = key === "self.hand" && visible && handDecision(board, side(), id);
+      const decision = visible && cardDecision(id);
       const face = selectable || visible
         ? button("", selectable ? "selectCard" : "inspect", (event) => {
             if (inspect.open) return;
@@ -1002,6 +1040,10 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       if (selectable) {
         face.dataset.object = id;
         face.setAttribute("aria-pressed", String(selectedCard?.id === id));
+      }
+      if (replay && visible && id === board.playedObject && id != null) {
+        replayCard = card;
+        face.dataset.played = t("実際の手");
       }
       const pitch = visible && cardInfo(card).pitch;
       const counters = visible && badges.get(id);
@@ -1023,7 +1065,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       if (visible) face.append(node("span", cardName, "duel-card-name"));
       if (!visible && !selectable) face.append(node("span", cardName, "duel-visually-hidden"));
       if (face.tagName === "BUTTON") {
-        face.title = [cardName, pitch && t("ピッチ ") + pitch, ...labels, decision?.label, decision?.message].filter(Boolean).join(" · ");
+        face.title = [face.dataset.played, cardName, pitch && t("ピッチ ") + pitch, ...labels, decision?.label, decision?.message].filter(Boolean).join(" · ");
         face.setAttribute("aria-label", face.title + (selectable ? t("の操作を選ぶ") : ""));
       }
       if (visible && board.phase !== "setup") {
@@ -1145,6 +1187,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   function draw() {
     if (!current) return;
     const board = current.board;
+    replayCard = undefined;
     indexMoves(board);
     renderDetails(board);
     panel.toggleAttribute("data-standalone", standalone);
@@ -1271,7 +1314,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
         // A hidden panel can outlive the seat or replay it was showing.
         for (const region of [grid, hand, controls, status, list, contents, inspectTitle,
           inspectImage, explanation, previewTitle, previewImage]) region.replaceChildren();
-        previewedId = undefined;
+        previewedId = replayCard = undefined;
         badges.clear();
         gear.clear();
         log.hidden = openLog.hidden = true;

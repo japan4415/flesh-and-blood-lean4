@@ -226,6 +226,7 @@ restore.onclick = () => {
   const action = alternative.value;
   renderFrame();
   alternative.value = action;
+  markAlternative();
   tryMove.focus({ preventScroll: true });
 };
 
@@ -241,6 +242,9 @@ function renderFrame() {
   const snapshot = playerBoard(raw);
   const choices = snapshot.actions;
   snapshot.actions = [];
+  // Track the exact played copy, not every card with the same name.
+  const played = choices[frame?.action]?.object;
+  if (played && played !== "-") snapshot.playedObject = played;
   board.show({ seat: 1, side: "0", revision: i, board: snapshot }, false, false, { playback: true });
   previous.disabled = i === 0;
   next.disabled = !frame;
@@ -256,9 +260,12 @@ function renderFrame() {
   const note = document.querySelector("#policy-note");
   setText(note, "");
   if (!frame) return;
-  const cards = Object.values(raw.zones).flatMap(zone => zone.cards);
+  // Only label moves with faces visible to this player, even for older recordings.
+  const cards = Object.entries(snapshot.zones)
+    .filter(([zone]) => !zone.endsWith(".deck") && !["opponent.hand", "opponent.inventory"].includes(zone))
+    .flatMap(([, zone]) => zone.cards);
   const labels = choices.map((choice, j) => {
-    const id = cards.find(card => card.id === choice.object)?.card;
+    const id = choice.object === "-" ? undefined : cards.find(card => card.id === choice.object)?.card;
     const action = actionLabels[choice.action];
     const en = choice.action === "defend" ? "Defend" : t(action, "en");
     const label = (title, locale) => [title, catalog[id]?.name, choiceText(choice.action, choice.detail, locale), "#" + (j + 1)]
@@ -282,10 +289,30 @@ function renderFrame() {
     setText(name, (actual ? "実際 " : "候補 ") + labels[j].ja, (actual ? "Played " : "Alternative ") + labels[j].en);
     probability.textContent = p == null ? "—" : (100 * p).toFixed(1) + "%";
     row.style.setProperty("--weight", (100 * (p ?? 0)) + "%");
-    row.append(name, probability);
+    if (!actual && !branch.hidden) {
+      const choose = document.createElement("button");
+      choose.type = "button";
+      choose.dataset.choice = j;
+      choose.onclick = () => {
+        if (trial || branch.hidden) return;
+        alternative.value = String(j);
+        markAlternative();
+        tryMove.focus();
+      };
+      choose.append(name);
+      row.append(choose, probability);
+    } else row.append(name, probability);
     comparison.append(row);
   }
+  markAlternative();
 }
+
+function markAlternative() {
+  for (const button of document.querySelectorAll("#comparison button[data-choice]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.choice === alternative.value));
+  }
+}
+alternative.onchange = markAlternative;
 
 const library = document.querySelector("#library");
 const filters = document.querySelector("#filters");

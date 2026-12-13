@@ -515,6 +515,83 @@ def check_priority(browser):
     print("Turn owner and priority on both seats passed")
 
 
+def check_decision_history(browser):
+    page = priority_page(browser)
+    page.evaluate("""() => {
+        fixture.duelLog = [];
+        fixture.actions = [{idx:0, kind:'attack_weapon', obj1:'selfW'}];
+        priority('0','0','0',1);
+    }""")
+    page.click('[data-zone="self.weapon"] button')
+    page.click('.duel-selection [data-action="inspect"]')
+    assert "攻撃" in page.inner_text(".duel-explanation")
+    page.keyboard.press("Escape")
+    page.click('[data-action="deselect"]')
+    page.click('[data-zone="self.hero"] button')
+    assert "操作対象外" in page.inner_text(".duel-explanation")
+    page.keyboard.press("Escape")
+    page.evaluate(r"""() => {
+        fixture.duelLog = ['l\t1\t2\t1\tgearDestroyed\tWTR_042\t0'];
+        priority('0','1','1',2);
+    }""")
+    page.click(".duel-details-open")
+    assert "直近の装備" in page.inner_text(".duel-details")
+    assert "破壊済み" in page.inner_text(".duel-details")
+    page.evaluate("fixture.duelLog=[]; priority('0','1','1',3)")
+    assert "破壊済み" not in page.inner_text(".duel-details")
+    page.close()
+    print("Card actions and public gear destruction history passed")
+
+
+def check_swiss_rounds(browser):
+    # The draft shell is intentionally absent from the Worker build.
+    page = browser.new_page(viewport={"width": 1366, "height": 768})
+    page.set_default_timeout(5000)
+    page.route("**/*", serve)
+    page.route(ORIGIN + "draft", lambda r: r.fulfill(path=ASSETS.parents[1] / "web/draft.html"))
+    page.route("**/draft.js", lambda r: r.fulfill(content_type="text/javascript", body=r"""
+        import { createSwissResults, decodeSwiss, decodeSwissSeat } from "./swiss.js";
+        import { createDuelBoard, decodeDuel } from "./duel.js";
+        const results = createSwissResults(() => window.advanced = true);
+        const board = createDuelBoard(() => {});
+        window.roundView = ([round, status, me]) => {
+          const seats = [1,2,3,4,5,6,7,8];
+          const scored = status === "playing" ? round - 1 : round;
+          const pairs = [0,1,2,3].map(i => [i+1, 5+(i+round-1)%4]);
+          const event = decodeSwiss([
+            "v\t" + round + "\t3\t" + status,
+            ...pairs.map(pair => "p\t" + pair.join("\t") + "\t" + (status === "playing" ? "-" : "draw")),
+            ...seats.map(i => "s\t" + i + "\t0\t0\t" + scored)
+          ].join("\n"));
+          const pair = pairs.find(pair => pair.includes(me));
+          const side = pair.indexOf(me);
+          const state = decodeSwissSeat(pair[1-side] + "\t" + side + "\t" + round + "\tH\nH\n" +
+            "v\tactionPhase\t1\t0\t0\t20\t20\t0\t1\t0\t" + (status === "playing" ? "-" : "draw"), me, event);
+          board.show(decodeDuel(state), false, false);
+          results.show(event, me, false);
+        };
+    """))
+    page.goto(ORIGIN + "draft")
+    for round_no in range(1, 4):
+        for seat in range(1, 9):
+            page.evaluate("roundView", [round_no, "playing", seat])
+            assert page.locator("#swiss-tables tr[data-mine]").count() == 1
+            assert page.is_visible("#duel-board")
+            final = round_no == 3
+            page.evaluate("roundView", [round_no, "final" if final else "review", seat])
+            assert page.locator("#swiss-standings tr").count() == 8
+            assert page.inner_text("#swiss-standings tr[data-mine] th") == str(seat)
+            assert page.is_visible("#swiss-next") == (not final and seat == 1)
+            if not final and seat == 1:
+                page.click("#swiss-next")
+                assert page.evaluate("window.advanced")
+                page.evaluate("window.advanced=false")
+            if final:
+                assert f"{seat}位" in page.inner_text("#duel-status")
+    page.close()
+    print("Eight Swiss seats, three rounds and final standings passed")
+
+
 def check_combat_details(browser):
     page = priority_page(browser)
     page.set_viewport_size({"width": 390, "height": 844})
@@ -652,9 +729,12 @@ def check_replay_access(browser):
         if op == "list":
             return route.fulfill(json={"games": [{"game": "test", "uploaded": "2026-01-01"}]})
         assert op == "replay"
+        recorded = practice_board()
+        recorded["zones"]["self_hand"] = zone((1, "WTR_060_R"), (2, "WTR_060_R"))
+        recorded["actions"].append({"idx": 2, "kind": "play_card", "obj1": 2})
         return route.fulfill(json={
             "model": "test-model", "compatible": True,
-            "frames": [{"board": practice_board(), "action": 0, "review": {"value": .4, "policy": [.6, .4]}}],
+            "frames": [{"board": recorded, "action": 2, "review": {"value": .4, "policy": [.1, .3, .6]}}],
             "final": {**practice_board(), "result": "draw"},
         })
 
@@ -663,6 +743,21 @@ def check_replay_access(browser):
     page.goto(ORIGIN + "silver-age?practice&history")
     page.click("#games button")
     page.wait_for_selector("#review-focus:enabled")
+    for width, height in [(1366, 768), (1920, 1080)]:
+        page.set_viewport_size({"width": width, "height": height})
+        assert page.evaluate("""() => {
+          const rect = selector => document.querySelector(selector).getBoundingClientRect();
+          return rect("#duel-hand").bottom <= innerHeight && rect("#comparison").left >= rect("#duel").right &&
+            document.documentElement.scrollWidth <= innerWidth;
+        }""")
+        assert page.is_visible("#duel-preview") and page.is_visible(".duel-log")
+    assert page.locator("#duel-hand [data-played]").count() == 1
+    assert page.locator("#duel-hand .duel-card").nth(1).get_attribute("data-played") == "実際の手"
+    assert page.input_value("#alternative") == "0"
+    page.press("#comparison button[data-choice='1']", "Enter")
+    assert page.is_visible("#try-move:focus") and page.input_value("#alternative") == "1"
+    assert page.is_visible("#comparison [data-choice='1'][aria-pressed=true]")
+    page.set_viewport_size({"width": 390, "height": 844})
     page.focus("#review-focus")
     page.keyboard.press("Enter")
     assert page.is_visible("#review-focus:focus") and not page.is_visible("#evaluation")
@@ -678,6 +773,7 @@ def check_replay_access(browser):
                 assert box["y"] >= 0 and round(box["y"] + box["height"]) <= height, (selector, box)
     page.press("#next", "Enter")
     assert page.is_visible("#jump:focus") and page.input_value("#jump") == "1"
+    assert not page.locator("#duel-hand [data-played]").count()
     page.press("#review-focus", "Space")
     assert page.inner_text("#played") == "終局" and not page.is_visible("#branch")
     page.press("#prev", "Enter")
@@ -731,6 +827,7 @@ def check_match_invitation(browser):
     } });""")
     calls = []
     joined = False
+    finished = False
     expired = False
     token = "test-invite"
 
@@ -745,6 +842,8 @@ def check_match_invitation(browser):
             if expired:
                 return route.fulfill(status=410, json={"error": "request_failed"})
             return route.fulfill(json={"game": game, "seat": 1, "result": "ongoing", "board": None})
+        if finished:
+            return route.fulfill(json={"game": game, "seat": 0, "result": "won", "winner": 0})
         if joined:
             seat = int(any(call["op"] == "join" for call in calls))
             return route.fulfill(json={"game": game, "seat": seat, "result": "ongoing",
@@ -771,6 +870,18 @@ def check_match_invitation(browser):
     joined = True
     page.wait_for_selector("#duel")
     assert not page.input_value("#match-url") and not page.text_content("#match-copy-result")
+    finished = True
+    page.reload()
+    page.wait_for_selector("#match-start")
+    assert "再戦" in page.inner_text("#match-start")
+    assert "相手が参加" in page.inner_text("#match-help")
+    assert sum(call["op"] == "create" for call in calls) == 1
+    finished = joined = False
+    page.click("#match-start")
+    page.wait_for_selector("#match-url")
+    assert game not in page.input_value("#match-url")
+    assert "再戦" not in page.inner_text("#match-help")
+    joined = True
 
     page.close()
     page = browser.new_page()
@@ -836,6 +947,8 @@ def main():
         check_deck_preview(browser)
         check_match_invitation(browser)
         check_replay_access(browser)
+        check_decision_history(browser)
+        check_swiss_rounds(browser)
         check_combat_details(browser)
         check_priority(browser)
         check_desktop(browser)

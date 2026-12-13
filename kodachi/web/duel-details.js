@@ -1,4 +1,4 @@
-import { t } from "./duel-language.js";
+import { language, t } from "./duel-language.js";
 
 // Presentation only. Combat totals come from Lean, never from adding effect descriptions.
 const durations = {
@@ -8,12 +8,30 @@ const durations = {
   nextTurnEnd: "次のターン終了まで", arena: "発生元が場にある間", permanent: "期限なし",
 };
 const targets = {
+  group: "指定された複数の対象",
+  matching: "条件を満たすカード",
+  defenderPlay: "防御側の次の該当プレイ",
+  heroEnd: "次のヒーロー終了フェーズ",
+  faceUpArsenal: "表向きのアーセナルからの攻撃",
   arsenal: "次の該当するアーセナル攻撃", nextCard: "次の該当する攻撃カード",
   nextAttack: "次の該当する攻撃", nextWeapon: "次の武器攻撃", nextPermanent: "次のパーマネントの攻撃",
   nextDefend: "次の該当する防御", attacks: "条件を満たす攻撃", defenders: "条件を満たす防御",
   heroes: "全ヒーロー", chainAttacks: "この戦闘チェーンの攻撃",
 };
 const operations = {
+  lockPower: "攻撃値を固定",
+  noPhysicalPrevention: "物理ダメージの軽減不可",
+  runeUnpreventable: "次のルーン陣のダメージは軽減不可",
+  noOwnReactionPower: "自身や攻撃リアクションによる強化不可",
+  noOpponentWeapons: "相手は武器で攻撃不可",
+  arsenalOnly: "アーセナルからのみプレイ可",
+  arsenalDefense: "アーセナルの攻撃アクションで防御可能",
+  weaponAttack: "武器攻撃が可能",
+  graveyardPlay: "墓地からプレイ可能",
+  oneBanished: "追放領域から1回プレイ可能",
+  noPhantasm: "幻影を無効化",
+  extraTurn: "追加ターンを予定",
+  skipUntap: "次の終了フェーズのアンタップを省略",
   goAgain: "Go again", dominate: "Dominate", overpower: "Overpower", noAbilities: "能力を失う",
   noPower: "攻撃アクションの強化不可", noDefense: "防御の強化不可", noGoAgain: "Go again 付与不可",
   halfPower: "基本攻撃を半分にする（切り上げ）", halfDefense: "基本防御を半分にする（切り上げ）",
@@ -33,9 +51,15 @@ const numeric = value => /^-?\d+$/.test(value) && Number.isSafeInteger(Number(va
 const signed = value => Number(value) > 0 ? "+" + value : String(value);
 
 function describeOperation(code) {
-  const [key, n] = code.split(":");
+  const [key, n, amount] = code.split(":");
   if (!numeric(n)) return lookup(operations, key, t("その他の継続効果"));
-  const stat = lookup({ power: "攻撃", defense: "防御", cost: "コスト", intellect: "知性" }, key);
+  if (key === "scalePower" && numeric(amount) && +amount > 0) return t("基本攻撃 ×") + n + "/" + amount;
+  if (key === "fewDefenders" && numeric(amount)) return language === "en"
+    ? `Power ${signed(amount)} with fewer than ${n} defenders` : `防御カードが${n}枚未満なら攻撃 ${signed(amount)}`;
+  if (key === "noPreventionFrom") return language === "en"
+    ? `Cannot prevent damage of ${n} or more from this source` : `この発生元からの${n}点以上のダメージは軽減不可`;
+  const stat = lookup({ runeCost: "ルーン陣1つごとのコスト", participantPower: "該当する戦闘参加カードの攻撃",
+    power: "攻撃", defense: "防御", cost: "コスト", intellect: "知性" }, key);
   if (stat) return stat + " " + signed(n);
   const prefix = lookup({ basePower: "基本攻撃 ", baseDefense: "基本防御 ",
     baseCost: "基本コスト ", baseIntellect: "基本知性 ", actionsLeft: "残りアクション上限 ",
@@ -54,6 +78,7 @@ export function duelDetails(board, side, name) {
     if (kind === "card") return face(id);
     if (kind === "weapon") return face(id) + t("の攻撃");
     if (kind === "player") return person(id);
+    if (kind === "playsBy") return person(id) + t("の該当プレイ");
     if (kind === "attacksBy") return person(id) + t("の攻撃");
     if (kind === "actionBy") return person(id) + t("の次のアクション");
     if (kind === "nextBy") return person(id) + t("の次の攻撃");

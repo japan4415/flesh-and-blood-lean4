@@ -363,7 +363,9 @@ button.duel-card:disabled { cursor: default; opacity: .64; }
 }
 #duel-hand .duel-cards > li { flex: 0 0 clamp(4.2rem, min(17vw, 14dvh), 10rem); }
 .duel-dock { padding: .4rem .62rem; min-width: 0; }
-.duel-dock:has(#duel-controls:empty):has(#duel-feedback:empty) { display: none; }
+@media (max-width: 63.99rem) {
+  .duel-dock:has(#duel-controls:empty):has(#duel-feedback:empty) { display: none; }
+}
 #duel-controls { display: grid; gap: .4rem; max-height: min(40dvh, 17rem); overflow: auto; padding: .25rem; }
 #duel-controls [data-zone="inspection"] .duel-cards { flex-wrap: nowrap; overflow-x: auto; padding: .2rem; }
 #duel-controls [data-zone="inspection"] .duel-cards > li { flex: 0 0 4rem; }
@@ -652,6 +654,18 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
 .duel-pitch[data-pitch="2"] { background: #ffcf53; color: #231702; }
 .duel-pitch[data-pitch="3"] { background: #134d9c; }
 .duel-condition { bottom: 0; left: 0; right: 0; padding-block: .16rem; }
+.duel-card[data-played] { outline: 2px solid #cdb4ff; }
+.duel-card[data-played]::after {
+  content: attr(data-played);
+  position: absolute;
+  top: 22%;
+  inset-inline: 0;
+  background: #3c2367ed;
+  color: white;
+  font-size: .72rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
 .duel-card[data-spent] img { filter: grayscale(.85) brightness(.65); }
 #duel button.duel-card[aria-pressed] { outline: 2px solid var(--duel-gold); outline-offset: 0; }
 #duel button.duel-card[aria-pressed="true"] { outline-color: white; box-shadow: 0 0 .8rem #ffcd72aa; }
@@ -901,6 +915,9 @@ body:has(#duel[data-stage="play"]:not([hidden])) .site-header { display: none; }
 .duel-log li:last-child { background: #b8dccc10; }
 .duel-log [data-own="true"] { color: #92e4d6; }
 .duel-log [data-own="false"], .duel-log [data-kind="damage"] { color: #ffb699; }
+.duel-log [data-kind="gain"] { color: #95e5a6; }
+.duel-log [data-kind="defend"] { color: #9bd8ff; }
+.duel-log :is([data-kind="attack"], [data-kind="gearDestroyed"]) { color: #ffb699; }
 .duel-log button {
   grid-column: 2 / -1;
   padding: .12rem 0;

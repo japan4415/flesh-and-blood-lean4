@@ -17,7 +17,7 @@ export function importantEvent(entries, cursor) {
   if (cursor == null) return;
   const fresh = entries.filter(entry => entry.id > cursor);
   const hit = fresh.findLast(entry => ["damage", "loss"].includes(entry.kind));
-  const event = hit ?? fresh.findLast(entry => entry.kind === "trigger");
+  const event = hit ?? fresh.findLast(entry => ["trigger", "gearDestroyed", "gain"].includes(entry.kind));
   if (event) return (event.own ? t("自分") : t("相手")) + " · " + event.label;
 }
 

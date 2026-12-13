@@ -509,3 +509,33 @@ test("public equipment uses matching IDs and effective defense in both protocols
   assert.equal(entry.label, "装備破壊");
   assert.equal(entry.card, "WTR_042");
 });
+
+test("public multi-card effects retain conditions, expiry and redacted sources in both languages", () => {
+  const board = { duelDetails: [
+    "b\teffect\t0\t-\tgroup\tfewDefenders:3:2\tlink\tfalse\t1",
+    "b\teffect\t0\t-\tmatching\tscalePower:2:3\tchain\tfalse\t1",
+    "b\teffect\t0\t-\tplaysBy:1\tarsenalOnly\tturn\tfalse\t1",
+    "b\teffect\t1\t-\tgroup\tnoPreventionFrom:4\tlink\tfalse\t1",
+  ] };
+  const effects = () => duelDetails(board, "0", () => assert.fail("hidden source")).effects;
+  assert.match(effects()[0].title, /3枚未満なら攻撃 \+2/);
+  assert.match(effects()[1].title, /2\/3/);
+  assert.match(effects()[2].title, /アーセナル.*相手/);
+  assert.match(effects()[3].title, /4点以上/);
+  try {
+    setDuelLanguage("en");
+    assert.match(effects()[0].title, /Power \+2 with fewer than 3 defenders.*Selected objects/);
+    assert.match(effects()[1].title, /Base power ×2\/3/);
+    assert.match(effects()[2].title, /Play only from arsenal.*Opponent/);
+    assert.match(effects()[3].title, /damage of 4 or more/);
+  } finally { setDuelLanguage("ja"); }
+});
+
+test("cost skips and forced decisions keep their action and prompt", () => {
+  assert.equal(move({ idx: 0, kind: "pick_graveyard_cost", obj1: null }).action, "no");
+  assert.equal(move({ idx: 1, kind: "pick_graveyard_cost", obj1: 0 }).action, "graveCost");
+  for (const [action, text] of [["discard", "捨てる"], ["graveCost", "コスト"], ["mode", "モード"],
+    ["replacement", "置換"], ["copyHeroTarget", "対象"], ["trigger", "誘発"]]) {
+    assert.ok(decisionPrompt({ acting: "1", actions: [{ action }] }, "1").includes(text));
+  }
+});
