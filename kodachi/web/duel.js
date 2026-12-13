@@ -2,7 +2,7 @@ import { choiceText } from "./choice-text.js";
 import { language, onLanguageChange, setDuelLanguage, t } from "./duel-language.js";
 import { shortcuts, shortcutAction, importantEvent, notificationSound } from "./duel-controls.js";
 import { duelDetails, handDecision } from "./duel-details.js";
-import { cardMedia } from "./cards.js";
+import { cardMedia, collectImages } from "./cards.js";
 
 const zones = {
   hero: "ヒーロー", weapon: "武器", head: "頭", chest: "胴", arms: "腕", legs: "脚",
@@ -572,7 +572,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     }
     const card = cardInfo(id);
     inspectTitle.textContent = card.name;
-    inspectImage.replaceChildren(cardMedia(card));
+    inspectImage.replaceChildren(cardMedia(card, false, { retry: true, priority: "high" }));
     inspect.showModal();
   }
 
@@ -581,8 +581,8 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
 
   function actionButton(move, withCard = false) {
     let label = move.action === "defend" && language === "en" ? "Defend" : t(actionLabels[move.action]);
-    if (["play", "instant"].includes(move.action) && current.board.actions.some(other =>
-      other.object === move.object && ["play-right", "meld"].includes(other.action))) {
+    if (["play", "instant"].includes(move.action) && movesByObject.get(move.object)?.some(other =>
+      ["play-right", "meld"].includes(other.action))) {
       label = move.action === "instant" ? t("左側をインスタントでプレイ") : t("左側をプレイ");
     }
     if (move.action === "fill" && minDeck !== 30) label = (language === "en" ? `Fill to ${minDeck} cards` : `${minDeck}枚まで自動で入れる`);
@@ -671,6 +671,18 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     return current.board.zones[player + ".hero"]?.cards[0]?.id ?? move.object;
   }
 
+  // Keep the engine's ordering and indices while avoiding a full scan per card.
+  const movesByObject = new Map();
+  function indexMoves(board) {
+    movesByObject.clear();
+    for (const move of board?.actions ?? []) {
+      const id = actionObject(move);
+      if (id === "-") continue;
+      if (!movesByObject.has(id)) movesByObject.set(id, []);
+      movesByObject.get(id).push(move);
+    }
+  }
+
   function renderControls() {
     const board = current.board;
     if (confirming !== undefined) {
@@ -691,11 +703,11 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       present.delete("-");
       const names = board.actions.filter(({ action }) => action === "nameCard");
       const general = board.actions.filter((move) => move.action !== "nameCard" && !present.has(actionObject(move)));
-      const options = selectedCard ? board.actions.filter((move) => actionObject(move) === selectedCard.id) : [];
+      const options = movesByObject.get(selectedCard?.id) ?? [];
       const groups = [];
       const progress = progressDisplay(board);
       if (progress && !selectedCard) groups.push(progress);
-      const inspection = zone("inspection", new Set());
+      const inspection = zone("inspection", {});
       if (inspection) groups.push(inspection);
       if (board.dice) {
         const { roller, rolls } = board.dice;
@@ -755,14 +767,15 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   function setDisabled() {
     // Disabling a focused control would otherwise restart Tab at the page header.
     const active = document.activeElement;
-    if ((paused || pending || submitted) && panel.contains(active) && active.matches(":focus-visible") &&
+    const disabled = paused || pending || submitted;
+    if (disabled && panel.contains(active) && active.matches(":focus-visible") &&
         (active === auto || active === hold || active.matches("button[data-action]:not([data-action='inspect'])"))) {
       status.focus();
     }
     for (const item of panel.querySelectorAll("button[data-action]:not([data-action='inspect'])")) {
-      item.disabled = paused || pending || submitted;
+      if (item.disabled !== disabled) item.disabled = disabled;
     }
-    auto.disabled = hold.disabled = paused || pending || submitted;
+    auto.disabled = hold.disabled = disabled;
     panel.toggleAttribute("data-paused", paused);
   }
 
@@ -809,7 +822,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     target.click();
   });
 
-  function zone(key, expanded, fold = false) {
+  function zone(key, { expanded, images }, fold = false) {
     const board = current.board;
     const area = board.zones[key];
     if (!area) return null;
@@ -828,7 +841,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     section.append(label);
     if (section.tagName === "DETAILS") {
       section.open = expanded.has(key) ||
-        area.cards.some(({ id }) => id !== "-" && board.actions.some((move) => move.object === id));
+        area.cards.some(({ id }) => id !== "-" && movesByObject.has(id));
     }
     if (key === "opponent.hand") {
       const backs = node("div", "", "duel-backs");
@@ -843,10 +856,14 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       const { id, card } = item;
       const entry = node("li");
       const visible = card && card !== "?" && card !== "-";
-      const media = visible ? cardMedia(cardInfo(card), name !== "hand" && name !== "hero")
+      // Start fetching revealed hand and combat cards while building the detached board.
+      const urgent = key === "self.hand" || key === "chain" || key === "stack";
+      const media = visible ? cardMedia(cardInfo(card), !urgent && name !== "hero", {
+        images, priority: urgent ? "high" : "auto",
+      })
         : node("div", card === "?" ? t("効果") : "", card === "?" ? "card-media" : "card-media duel-back");
       media.setAttribute("aria-hidden", "true");
-      const available = id === "-" ? [] : board.actions.filter((move) => actionObject(move) === id);
+      const available = movesByObject.get(id) ?? [];
       const selectable = available.length > 0 && board.phase !== "setup";
       const cardName = visible ? cardInfo(card).name : card === "?" ? t("効果") : t("裏向き");
       const decision = key === "self.hand" && visible && handDecision(board, side(), id);
@@ -921,7 +938,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
     return stats;
   }
 
-  function playerField(who, expanded) {
+  function playerField(who, frame) {
     const board = current.board;
     const own = who === "self";
     const name = own ? t("自分") : t("相手");
@@ -938,22 +955,22 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       count.append(node("span", t("手札")), node("strong", statText(board.zones["self.hand"]?.count)));
       header.append(count);
     }
-    const opponentHand = !own && zone("opponent.hand", expanded);
+    const opponentHand = !own && zone("opponent.hand", frame);
     if (opponentHand) header.append(opponentHand);
     const field = node("div", "", "duel-player-field");
     const gear = node("div", "", "duel-gear");
     const center = node("div", "", "duel-battlefield");
     const storage = node("div", "", "duel-piles");
-    gear.append(...equipment.map((key) => zone(`${who}.${key}`, expanded)).filter(Boolean));
-    center.append(...battlefield.map((key) => zone(`${who}.${key}`, expanded)).filter(Boolean));
-    storage.append(...piles.map((key) => zone(`${who}.${key}`, expanded, true)).filter(Boolean));
+    gear.append(...equipment.map((key) => zone(`${who}.${key}`, frame)).filter(Boolean));
+    center.append(...battlefield.map((key) => zone(`${who}.${key}`, frame)).filter(Boolean));
+    storage.append(...piles.map((key) => zone(`${who}.${key}`, frame, true)).filter(Boolean));
     field.append(gear, center, storage);
     section.append(header);
     section.append(field);
     return section;
   }
 
-  function arenaField(expanded) {
+  function arenaField(frame) {
     const board = current.board;
     const arena = node("section", "", "duel-arena");
     const header = node("div", "", "duel-arena-header");
@@ -984,7 +1001,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
         slots.append(trail);
       }
     }
-    slots.append(...["chain", "stack"].map((key) => zone(key, expanded)).filter(Boolean));
+    slots.append(...["chain", "stack"].map((key) => zone(key, frame)).filter(Boolean));
     if (header.childElementCount) arena.append(header);
     arena.append(slots);
     return arena;
@@ -993,6 +1010,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
   function draw() {
     if (!current) return;
     const board = current.board;
+    indexMoves(board);
     renderDetails(board);
     panel.toggleAttribute("data-standalone", standalone);
     jumps.hidden = !board || board.phase === "setup";
@@ -1012,18 +1030,19 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       controls.replaceChildren();
       hand.replaceChildren();
       grid.replaceChildren(...(current.selected ? [] : [cards]));
+      setDisabled();
     } else {
       const expanded = new Set([...grid.querySelectorAll("details[open]")].map((item) => item.dataset.zone));
-      const opponent = playerField("opponent", expanded);
-      const self = playerField("self", expanded);
-      const inventory = board.phase === "setup" && zone("self.inventory", expanded);
-      const ownHand = board.phase !== "setup" && zone("self.hand", expanded);
-      grid.replaceChildren(opponent, arenaField(expanded), self, ...(inventory ? [inventory] : []));
+      const frame = { expanded, images: collectImages(grid, hand) };
+      const opponent = playerField("opponent", frame);
+      const self = playerField("self", frame);
+      const inventory = board.phase === "setup" && zone("self.inventory", frame);
+      const ownHand = board.phase !== "setup" && zone("self.hand", frame);
+      grid.replaceChildren(opponent, arenaField(frame), self, ...(inventory ? [inventory] : []));
       hand.replaceChildren(...(ownHand ? [ownHand] : []));
       renderControls();
     }
     showPreview();
-    setDisabled();
   }
 
   function updateStatus() {
@@ -1098,6 +1117,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       panel.toggleAttribute("data-event-finished", data?.status === "final");
       if ((!data || privateViewEnded || (changed && !explanation.hidden)) && inspect.open) inspect.close();
       if (!data) {
+        movesByObject.clear();
         if (details.open) details.close();
         if (drawer.open) drawer.close();
         list.replaceChildren();
@@ -1106,8 +1126,7 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       if (changed && data) {
         draw();
         renderLog(previous);
-      }
-      setDisabled();
+      } else setDisabled();
       updateStatus();
       if (data && (changed || resumed)) notify(previous, resumed);
       if (changed && data && !replay) schedulePass();
