@@ -24,6 +24,7 @@ const staticWebFiles = [
 	"constructed.js",
 	"constructed-entry.js",
 	"practice.js",
+	"replay.js",
 	"actor.js",
 	"match.js",
 	"constructed.css",

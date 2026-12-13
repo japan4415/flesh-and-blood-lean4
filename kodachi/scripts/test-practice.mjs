@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { practice } from "../cloudflare/src/practice.ts";
+import { comparisons, reviewTimeline } from "../web/replay.js";
 
 const origin = "https://test.invalid";
 const game = crypto.randomUUID();
@@ -78,4 +79,29 @@ test("server matches require opt-in and reject client authority over seats or ra
   }
   assert.equal((await send({ op: "join" })).status, 400);
   assert.equal((await send({ op: "replay" })).status, 400);
+});
+
+test("replay highlights only adjacent measured decisions and never bridges missing reviews", () => {
+  const frames = [0, -.5, null, 1, .75, .75, -1, -.875, 3, NaN]
+    .map(value => ({ review: value === null ? null : { value } }));
+  const timeline = reviewTimeline({ frames, compatible: true });
+  assert.deepEqual(timeline.values, [0, -.5, null, 1, .75, .75, -1, -.875, null, null]);
+  assert.deepEqual(timeline.changes, [
+    { i: 6, delta: -1.75 }, { i: 1, delta: -.5 }, { i: 4, delta: -.25 },
+  ]);
+  const hidden = reviewTimeline({ frames, compatible: false });
+  assert.ok(hidden.values.every(v => v === null));
+  assert.deepEqual(hidden.changes, []);
+  assert.deepEqual(reviewTimeline({ frames: [], compatible: true }), { values: [], changes: [] });
+});
+
+test("compare the played action with distinct alternatives without changing stored action order", () => {
+  const policy = Object.freeze([0, .1, .2, .4, .3]);
+  const frame = { action: 0, review: { policy }, board: { actions: Array(5) } };
+  assert.deepEqual(comparisons(frame).map(({ j }) => j), [0, 3, 4, 2]);
+  assert.equal(comparisons(frame)[0].p, 0);
+  assert.deepEqual(comparisons({ ...frame, action: 3 }).map(({ j }) => j), [3, 4, 2, 1]);
+  for (const review of [null, { policy: [1] }, { policy: [0, 0, NaN, 1, 0] }]) {
+    assert.deepEqual(comparisons({ ...frame, review }), []);
+  }
 });

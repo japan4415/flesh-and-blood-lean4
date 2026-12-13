@@ -56,6 +56,7 @@ test("AI practice requires an explicit Worker binding and leaves human play avai
   assert.match(html, /id="enter"/);
   assert.match(await asset("constructed-entry.js"), /import\("\.\/draft\.js"\)/);
   assert.match(await asset("practice.js"), /createDuelBoard/);
+  assert.match(await asset("replay.js"), /reviewTimeline/);
 });
 
 test("server match route and lobby follow the opt-in together", async () => {

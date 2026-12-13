@@ -949,7 +949,8 @@ export function createDuelBoard(submit, { standalone = false, minDeck = 30, exac
       const turn = board.active === "-" ? `ターン ${board.turn}` : `${person(board.active)}のターン ${board.turn}`;
       summary = `${turn} · ${phases[board.phase] ?? "対戦中"}`;
       const own = board.acting === side() && board.actions.length > 0;
-      decision = node("span", (own ? "自分 · " : "") + decisionPrompt(board, side()), "duel-priority");
+      const prompt = replay ? "棋譜再生" : (own ? "自分 · " : "") + decisionPrompt(board, side());
+      decision = node("span", prompt, "duel-priority");
       decision.toggleAttribute("data-own", own);
     }
     if (decision) {
