@@ -359,6 +359,34 @@ export default {
 	},
 } satisfies ExportedHandler<Env>;
 
+type PracticeBoard = {
+	result: string; winner?: number; turn?: number;
+	zones?: Record<string, { cards: { card?: string }[] }>;
+};
+
+// Only terminal, public fields go into the owner-scoped list index.
+function practiceMetadata(board: PracticeBoard): Record<string, string> {
+	const outcome = board.result === "won" ?
+		(board.winner === 0 ? "win" : board.winner === 1 ? "loss" : "") : board.result;
+	return {
+		outcome, turns: String(board.turn ?? ""),
+		hero: board.zones?.self_hero?.cards[0]?.card ?? "",
+		opponent: board.zones?.opp_hero?.cards[0]?.card ?? "",
+	};
+}
+
+function practiceSummary(meta?: Record<string, string>) {
+	if (!meta) return {};
+	const { outcome, turns, hero, opponent } = meta;
+	const card = /^[A-Z0-9_]{1,48}$/;
+	return {
+		...(["win", "loss", "draw", "truncated"].includes(outcome) && { outcome }),
+		...(/^\d{1,8}$/.test(turns) && { turns: Number(turns) }),
+		...(card.test(hero) && { hero }),
+		...(card.test(opponent) && { opponent }),
+	};
+}
+
 type Frame = { board: { result: string }; action: number; review: unknown };
 type Archive = {
 	record: string; frames?: Frame[]; final: { result: string }; model: string; release: string;
@@ -376,12 +404,12 @@ export async function practice(request: Request, env: Env): Promise<Response> {
 		if (command.op === "list") {
 			if (command.game !== undefined && !uuid.test(command.game)) return invalid();
 			const page = await bucket.list({
-				prefix, limit: 25, startAfter: command.game ? prefix + command.game + ".json" : undefined,
+				prefix, limit: 25, include: ["customMetadata"], startAfter: command.game ? prefix + command.game + ".json" : undefined,
 			});
-			const games = page.objects.map(({ key, uploaded }) => {
+			const games = page.objects.map(({ key, uploaded, customMetadata }) => {
 				const game = key.slice(prefix.length, -5);
 				if (!uuid.test(game) || key !== prefix + game + ".json") throw new Error();
-				return { game, uploaded };
+				return { game, uploaded, ...practiceSummary(customMetadata) };
 			});
 			return jsonResponse({ games, more: page.truncated });
 		}
@@ -410,7 +438,7 @@ export async function practice(request: Request, env: Env): Promise<Response> {
 		}));
 		if (!res.ok) return jsonResponse({ error: "request_failed" }, res.status);
 		const { game, revision, board, record, frames, thinking } = await res.json<{
-			game: string; revision: number; board?: { result: string }; record?: string; frames?: Frame[]; thinking?: boolean;
+			game: string; revision: number; board?: PracticeBoard; record?: string; frames?: Frame[]; thinking?: boolean;
 		}>();
 		if (game !== command.game || !Number.isSafeInteger(revision) ||
 			(!thinking && (!board || (board.result !== "ongoing") !== Boolean(record)))) throw new Error();
@@ -419,6 +447,7 @@ export async function practice(request: Request, env: Env): Promise<Response> {
 				record, frames, final: board, release: name, model: JSON.parse(env.FAB_MODEL_RELEASE).version,
 			});
 			const saved = await bucket.put(key, archive, {
+				customMetadata: board ? practiceMetadata(board) : {},
 				onlyIf: { etagDoesNotMatch: "*" }, httpMetadata: { contentType: "application/json" },
 			});
 			if (!saved && await (await bucket.get(key))?.text() !== archive) throw new Error();

@@ -128,3 +128,62 @@
   #policy-note { display: block; text-align: right; }
   #comparison { clear: both; }
 }
+
+#practice-choice:has(+ [hidden]) { display: none; }
+#practice-choice, #filters label {
+  display: grid;
+  gap: .22rem;
+  font-size: .8rem;
+  color: #c2d3ca;
+  min-width: 0;
+}
+#practice-choice select, #filters :is(input, select), #library button {
+  background: #111e1b;
+  color: inherit;
+  border: 1px solid #455e53;
+  border-radius: .45rem;
+  padding: .5rem;
+  min-width: 0;
+  font: inherit;
+}
+#practice-choice select { font-size: .94rem; color: #f4eee0; }
+#practice .draft-actions:has(#practice-start) { align-items: end; margin-bottom: .8rem; }
+#practice .draft-actions:has(#practice-start[hidden]):has(#practice-resume[hidden]) { margin: 0; }
+#filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.7rem, 1fr));
+  align-items: end;
+  gap: .55rem;
+}
+#library button { cursor: pointer; }
+#library button:hover { background: #243d35; border-color: #77a28d; }
+#library #game-count { color: var(--muted); font-size: .82rem; margin-block: .7rem; }
+#library #games button {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 5rem 1fr 7rem 11rem;
+  text-align: left;
+  gap: .25rem;
+  margin-bottom: .35rem;
+  width: 100%;
+  padding: .65rem;
+  font-size: .9rem;
+}
+#games span { overflow-wrap: anywhere; }
+#games span:first-child { color: var(--accent); font-weight: bold; }
+#games [data-outcome="win"] span:first-child { color: #76e6cd; }
+#games [data-outcome="loss"] span:first-child { color: #ffa88e; }
+#games span:nth-last-child(-n+2) { color: #b2c6bd; font-size: .82rem; }
+#library #more-games { width: 100%; color: var(--accent); }
+@media (max-width: 42rem) {
+  #filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #filters input { width: 100%; }
+  #library #games button { grid-template-columns: 5.6rem 1fr; }
+}
+.draft-main:has(#history[open]):not(:has(#duel:not([hidden]))) { padding-block: 1rem; }
+#practice:has(#history[open]) > :is(.draft-actions, p:not(#practice-status)) { display: none; }
+@media (min-width: 46rem) {
+  #filters { grid-template-columns: 1.4fr 1fr 1.25fr 1.25fr .9fr .9fr; }
+  #filters input { width: 100%; }
+  #filters button { grid-column: 1 / 3; }
+}

@@ -146,6 +146,9 @@ class InspectorRequestHandler(BaseHTTPRequestHandler):
                     game = body.get("game")
                     op = body.get("op")
                     keys = {"op", "game", "revision", "action"} if op == "move" else {"op", "game"}
+                    sample = op == "start" and body.get("opponent") == "sample"
+                    if sample:
+                        keys.add("opponent")
                     if (not sess.serving or not isinstance(game, str) or not re.fullmatch(r"[a-f0-9-]{36}", game)
                         or op not in ("start", "state", "move") or set(body) != keys):
                         raise ValueError("Invalid request")
@@ -154,7 +157,9 @@ class InspectorRequestHandler(BaseHTTPRequestHandler):
                             if op != "start":
                                 self._send_json({"error": "expired"}, 410)
                                 return
-                            self.server.practice = PracticeGame(sess, game)
+                            self.server.practice = PracticeGame(sess, game, sample=sample)
+                        elif op == "start" and sample == self.server.practice.agent.greedy:
+                            raise ValueError("Cannot change opponent during practice")
                         reply = self.server.practice.play(body)
                     self._send_json(reply)
                 except ValueError:
