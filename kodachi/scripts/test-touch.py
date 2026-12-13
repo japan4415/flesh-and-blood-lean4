@@ -571,6 +571,25 @@ def check_replay_access(browser):
     page.route(ORIGIN + "api/practice", history)
     page.goto(ORIGIN + "silver-age?practice&history")
     page.click("#games button")
+    page.focus("#review-focus")
+    page.keyboard.press("Enter")
+    assert page.is_visible("#review-focus:focus") and not page.is_visible("#evaluation")
+    for label in ["Details", "詳細へ"]:
+        page.click(".duel-language")
+        assert page.inner_text("#review-focus") == label
+        for width, height in [(320, 568), (844, 390), (390, 844)]:
+            page.set_viewport_size({"width": width, "height": height})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            for selector in ["#prev", "#jump", "#next", "#review-focus", "#duel-board", "#duel-hand"]:
+                box = page.locator(selector).bounding_box()
+                assert box and min(box["width"], box["height"]) >= 44, (selector, box)
+                assert box["y"] >= 0 and round(box["y"] + box["height"]) <= height, (selector, box)
+    page.press("#next", "Enter")
+    assert page.is_visible("#jump:focus") and page.input_value("#jump") == "1"
+    page.press("#review-focus", "Space")
+    assert page.inner_text("#played") == "終局" and not page.is_visible("#branch")
+    page.press("#prev", "Enter")
+    assert page.is_visible("#jump:focus")
     page.click("#try-move")
     page.wait_for_function("document.querySelector('#branch-note').textContent.includes('引き続き')")
     assert page.is_visible("#duel") and "60.0%" in page.inner_text("#comparison")
@@ -585,7 +604,9 @@ def check_replay_access(browser):
     del failures["branch"]
     with page.expect_request(lambda r: r.url == ORIGIN + "api/practice"):
         page.click("#try-move")
+    assert page.is_disabled("#review-focus")
     page.click("#return-frame")
+    assert page.is_enabled("#review-focus")
     pending.pop().fulfill(status=401, json={"error": "request_failed"})
     cleared()
     failures["replay"] = 404
