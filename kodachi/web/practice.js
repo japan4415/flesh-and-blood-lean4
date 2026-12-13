@@ -1,7 +1,8 @@
 import { connectionError } from "./duel-controls.js";
 import { actionLabels, createDuelBoard } from "./duel.js";
 
-import { move, playerBoard } from "./actor.js";
+import { reviewTimeline, comparisons, drawTimeline } from "./replay.js";
+import { playerBoard } from "./actor.js";
 
 const start = document.querySelector("#practice-start");
 const resume = document.querySelector("#practice-resume");
@@ -99,7 +100,24 @@ const playback = document.querySelector("#playback");
 const position = document.querySelector("#position");
 const previous = document.querySelector("#prev");
 const next = document.querySelector("#next");
-let catalog, archive;
+const jump = document.querySelector("#jump");
+const swings = document.querySelector("#swings");
+const chart = document.querySelector(".review-chart");
+let catalog, archive, timeline;
+
+function prepareTimeline() {
+  timeline = reviewTimeline(archive);
+  const { values, changes } = timeline;
+  drawTimeline(chart.querySelector("svg"), values);
+  jump.replaceChildren(...values.map((_, i) => new Option(`第${i + 1}手 / ${values.length}`, i)),
+    new Option("終局", values.length));
+  swings.hidden = !changes.length;
+  swings.replaceChildren(new Option("評価の変化が大きい区間 · AI の応手も含む", ""),
+    ...changes.map(({ i, delta }) => new Option(
+      `第${i} → ${i + 1}手　${delta > 0 ? "+" : ""}${delta.toFixed(3)}`, i)));
+  document.querySelector("#scale").textContent = `${archive.model} · 自分視点 −1 ～ +1` +
+    (values.includes(null) ? " · 灰色は欠測" : "");
+}
 
 async function prepare() {
   if (loaded) return;
@@ -115,28 +133,42 @@ function renderFrame() {
   const frame = archive.frames[i];
   const raw = frame?.board ?? archive.final;
   const snapshot = playerBoard(raw);
+  const choices = snapshot.actions;
   snapshot.actions = [];
   board.show({ seat: 1, side: "0", revision: i, board: snapshot }, false, false, { playback: true });
   previous.disabled = i === 0;
   next.disabled = !frame;
+  jump.value = i;
+  chart.style.setProperty("--progress", (100 * i / Math.max(1, archive.frames.length)) + "%");
+  const value = timeline.values[i];
+  position.setAttribute("aria-valuetext", jump.selectedOptions[0].text + (frame ? " · 評価 " + (value == null ? "欠測" : value.toFixed(3)) : ""));
+  document.querySelector("#score").textContent = "局面評価 " + (value == null ? "—" : value.toFixed(3));
+  document.querySelector("#played").textContent = frame ? "実際の手と他の候補" : "終局";
+  const comparison = document.querySelector("#comparison");
+  comparison.replaceChildren();
+  const note = document.querySelector("#policy-note");
+  note.textContent = "";
+  if (!frame) return;
   const cards = Object.values(raw.zones).flatMap(zone => zone.cards);
-  function label(index) {
-    const choice = move(raw.actions[index]);
+  const rows = archive.compatible ? comparisons(frame) : [];
+  if (!archive.compatible) note.textContent = "モデル・エンジンの版の互換性を確認できないため、解析は非表示です。";
+  else if (!rows.length) note.textContent = "この手の方策データはありません。";
+  else note.textContent = "方策確率 · AI が選ぶ確率（勝率とは異なります）";
+  if (!rows.length) rows.push({ j: frame.action });
+  for (const { j, p } of rows) {
+    const choice = choices[j];
     const id = cards.find(card => card.id === choice.object)?.card;
-    return [actionLabels[choice.action], catalog[id]?.name, choice.detail, "#" + (index + 1)]
-      .filter(Boolean).join(" ");
+    const row = document.createElement("div");
+    const name = document.createElement("span");
+    const probability = document.createElement("strong");
+    const actual = j === frame.action;
+    name.textContent = [actual ? "実際" : "候補", actionLabels[choice.action], catalog[id]?.name,
+      choice.detail, "#" + (j + 1)].filter(Boolean).join(" ");
+    probability.textContent = p == null ? "—" : (100 * p).toFixed(1) + "%";
+    row.style.setProperty("--weight", (100 * (p ?? 0)) + "%");
+    row.append(name, probability);
+    comparison.append(row);
   }
-  document.querySelector("#played").textContent = frame ?
-    `自分の手番 ${i + 1} / ${archive.frames.length} · 実際の手　${label(frame.action)}` : "終局";
-  const review = frame?.review;
-  let evaluation = "";
-  if (!archive.compatible) evaluation = "現在のモデルまたはエンジンと版が異なるため解析を表示できません。";
-  else if (review) {
-    const top = review.policy.map((p, j) => ({ p, j })).sort((a, b) => b.p - a.p).slice(0, 3)
-      .map(({ p, j }) => label(j) + " " + (100 * p).toFixed(1) + "%");
-    evaluation = `局面評価 ${review.value.toFixed(3)} · 候補（方策確率） ${top.join(" ／ ")}`;
-  } else if (frame) evaluation = "この手の評価は取得できませんでした。";
-  document.querySelector("#evaluation").textContent = `${archive.model} · 自分視点　${evaluation}`;
 }
 
 async function browse(op, id) {
@@ -170,10 +202,13 @@ async function browse(op, id) {
       board.show(undefined, false, false);
       position.max = archive.frames.length;
       position.value = 0;
+      prepareTimeline();
+      games.hidden = true;
       playback.hidden = false;
       renderFrame();
       status.textContent = "棋譜再生中 · AI の手番は省略しています。";
       position.focus({ preventScroll: true });
+      historyPanel.scrollIntoView({ block: "nearest" });
     }
   } catch (error) {
     status.textContent = error.message === "409" ? "旧形式の棋譜には再生用の盤面がありません。" :
@@ -184,13 +219,29 @@ async function browse(op, id) {
 }
 
 historyPanel.ontoggle = () => {
-  if (historyPanel.open) void browse("list");
-  else if (archive) {
+  if (historyPanel.open) {
+    games.hidden = false;
+    void browse("list");
+  } else if (archive) {
     archive = undefined;
     playback.hidden = true;
     board.show(undefined, false, false);
     status.textContent = "";
   }
+};
+document.querySelector("#back-games").onclick = () => {
+  archive = undefined;
+  playback.hidden = true;
+  games.hidden = false;
+  board.show(undefined, false, false);
+  status.textContent = "再生する対戦を選んでください。";
+  games.querySelector("button")?.focus();
+};
+jump.onchange = swings.onchange = event => {
+  if (event.target.value === "") return;
+  position.value = event.target.value;
+  swings.value = "";
+  renderFrame();
 };
 position.oninput = renderFrame;
 previous.onclick = () => { position.stepDown(); renderFrame(); };

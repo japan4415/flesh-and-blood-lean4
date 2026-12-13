@@ -51,13 +51,29 @@
           <p>このブラウザの Cookie が有効な間だけ閲覧できます。共有端末ではご注意ください。</p>
           <div class="draft-actions" id="games"></div>
           <div id="playback" hidden>
-            <div class="draft-actions">
-              <button type="button" id="prev">前の手</button>
-              <input id="position" type="range" min="0" aria-label="自分の手番">
-              <button type="button" id="next">次の手</button>
+            <div class="review-nav">
+              <div class="draft-actions">
+                <button type="button" id="prev">前の手</button>
+                <select id="jump" aria-label="局面を指定"></select>
+                <button type="button" id="next">次の手</button>
+                <button type="button" id="back-games">一覧へ</button>
+              </div>
+              <div class="review-chart">
+                <svg aria-hidden="true" preserveAspectRatio="none" fill="none" stroke-linecap="round"></svg>
+                <span></span>
+                <input id="position" type="range" min="0" aria-label="評価推移から局面を選択">
+              </div>
+              <div class="review-caption">
+                <strong id="score"></strong>
+                <span id="scale"></span>
+              </div>
+              <select id="swings" aria-label="評価変化の大きい局面"></select>
             </div>
-            <p id="played"></p>
-            <p id="evaluation"></p>
+            <details id="evaluation" open>
+              <summary><strong id="played"></strong></summary>
+              <span id="policy-note"></span>
+              <div id="comparison" aria-live="polite"></div>
+            </details>
           </div>
         </details>
         <p id="practice-status" role="status"></p>
