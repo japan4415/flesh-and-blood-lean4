@@ -54,6 +54,24 @@ private def operation : EffectOp → String
   | .cantGainGoAgain => "noGoAgain"
   | .cantGainLife => "noLife"
   | .freeze => "freeze"
+  | .lockPower => "lockPower"
+  | .scaleBasePower a b => s!"scalePower:{a}:{b}"
+  | .addCostPerRunechant n => s!"runeCost:{n}"
+  | .addPowerIfFewerDefenders n d => s!"fewDefenders:{n}:{d}"
+  | .combatParticipantPower _ d _ => s!"participantPower:{d}"
+  | .denyPhysicalPreventionThisCombatChain => "noPhysicalPrevention"
+  | .denyPreventionAtLeast n => s!"noPreventionFrom:{n}"
+  | .nextRunechantDamageUnpreventable => "runeUnpreventable"
+  | .cantGainOwnOrReactionPower => "noOwnReactionPower"
+  | .forbidOpponentWeaponAttacks => "noOpponentWeapons"
+  | .onlyPlayFromArsenal => "arsenalOnly"
+  | .allowAttackActionDefendFromArsenal => "arsenalDefense"
+  | .allowWeaponAttack => "weaponAttack"
+  | .allowGraveyardPlay => "graveyardPlay"
+  | .allowOneBanishedPlay => "oneBanished"
+  | .suppressPhantasm => "noPhantasm"
+  | .scheduledExtraTurn => "extraTurn"
+  | .skipHeroEndPhaseUntap => "skipUntap"
   | _ => "other"
 
 private def publicCard (s : GameState) (id : ObjId) : String :=
@@ -76,7 +94,15 @@ private def targetCode (s : GameState) : EffectTarget → String
   | .attackDefenders .. | .matchingDefenders .. | .controlledDefenders .. => "defenders"
   | .playerAttacks p => s!"attacksBy:{p.n}"
   | .allHeroes => "heroes"
-  | _ => "other"
+  | .objects _ => "group"
+  | .matching .. | .matchingCard .. | .matchingControlledCard .. | .matchingAllCards ..
+  | .matchingOwnedCard .. | .matchingOpposingCards .. => "matching"
+  | .cardPlaysBy p .. => s!"playsBy:{p.n}"
+  | .nextDefendingHeroPlay .. => "defenderPlay"
+  | .nextHeroEndPhase .. => "heroEnd"
+  | .attacksTargetingHero .. | .attacksByPlayerTargetingHero .. | .opposingAttacks ..
+  | .attackSubtypeOrdinal .. => "attacks"
+  | .allFaceUpArsenalAttacks .. => "faceUpArsenal"
 
 private def detail (fields : List String) : String := String.intercalate "\t" ("b" :: fields)
 
@@ -108,11 +134,15 @@ private def combatContext (s : GameState) (id : ObjId) (attack : Bool) (raw : In
   let counters := counts.filterMap fun (key, count) =>
     if count == 0 then none else some (detail ["context", card.val, "counter", key, toString count])
   let effects := s.activeEffects.filterMap fun e => do
-    let .obj target := e.target | none
-    guard (target == id && !e.waitsForNextTurn)
+    -- Match only explicit object references. Never emit the other members of a group.
+    guard (!e.waitsForNextTurn)
+    match e.target with
+    | .obj target | .playTrackedCard target => guard (target == id)
+    | .objects targets => guard (targets.contains id)
+    | _ => none
     match e.op with
     | .addPower _ | .subPower _ | .setBasePower _ | .mulPower _ | .divPower _
-    | .halveBasePowerRoundedUp => guard attack
+    | .halveBasePowerRoundedUp | .scaleBasePower .. | .lockPower => guard attack
     | .addDefense _ | .subDefense _ | .setBaseDefense _ | .halveBaseDefenseRoundedUp => guard (!attack)
     | _ => none
     return detail ["context", card.val, "effect", operation e.op, publicCard s e.source]
