@@ -18,7 +18,7 @@ from fab_ai.decks.fabrary import DeckDefinition
 from fab_ai.model.release import Release, Storage, load_release
 from fab_ai.train.kifu import KifuRecord, load_kifu, save_kifu
 from fab_ai.ui.inspector import GameInspectorSession
-from fab_ai.ui.kodachi import PracticeGame
+from fab_ai.ui.kodachi import PracticeGame, try_alternative
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -145,6 +145,13 @@ class InspectorRequestHandler(BaseHTTPRequestHandler):
                 try:
                     game = body.get("game")
                     op = body.get("op")
+                    if op == "branch":
+                        if set(body) != {"op", "game", "frame", "action", "record", "choices", "played"}:
+                            raise ValueError("Invalid branch request")
+                        with sess._lock:
+                            reply = try_alternative(sess, body)
+                        self._send_json(reply)
+                        return
                     keys = {"op", "game", "revision", "action"} if op == "move" else {"op", "game"}
                     sample = op == "start" and body.get("opponent") == "sample"
                     if sample:

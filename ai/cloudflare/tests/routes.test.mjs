@@ -293,3 +293,47 @@ test("match containers start offline and never receive inference secrets", async
 	assert.equal(ai.entrypoint, undefined);
 	assert.equal((await ai.fetch(req)).status, 403);
 });
+
+test("branch restores only the owner's compatible archive and never writes or returns the record", async () => {
+	const game = crypto.randomUUID();
+	const owner = crypto.randomUUID();
+	const choices = [{ idx: 0 }, { idx: 1 }];
+	const board = { result: "ongoing", actions: choices };
+	const record = '{"seed":18446744073709551615}';
+	const frames = [{ board, action: 0 }];
+	let stored, writes = 0, calls = 0;
+	const env = {
+		FAB_MODEL_RELEASE: manifest,
+		FAB_AI_SESSION: { idFromName: String, get: () => ({
+			fetch: async req => {
+				const input = await req.json();
+				if (input.op === "state") {
+					return Response.json({ game, revision: 3, board: { result: "draw" }, record, frames });
+				}
+				calls++;
+				assert.deepEqual(input, { op: "branch", game, action: 1, frame: 0, choices, played: 0, record });
+				return Response.json({ board, record, frames, seed: 123 });
+			},
+		}) },
+		STORAGE_BUCKET: {
+			async put(_, body) { writes++; stored = body; return {}; },
+			async get(key) { return key === "practice/" + owner + "/" + game + ".json" ? new Response(stored) : null; },
+		},
+	};
+	const send = (sid, body) => practice(new Request("https://practice.internal/", {
+		method: "POST", headers: { "X-Practice-Session": sid }, body: JSON.stringify(body),
+	}), env);
+	const branch = { op: "branch", game, action: 1, frame: 0 };
+	assert.equal((await send(owner, { game, op: "state" })).status, 200);
+	const original = stored;
+	assert.equal((await send(crypto.randomUUID(), branch)).status, 404);
+	for (const change of [{ frame: 1 }, { action: 0 }, { action: 2 }, { record }, { choices }]) {
+		assert.equal((await send(owner, { ...branch, ...change })).status, 400);
+	}
+	assert.deepEqual(await (await send(owner, branch)).json(), { board });
+	env.FAB_MODEL_RELEASE = JSON.stringify({ ...release, engine: "c".repeat(40) });
+	assert.equal((await send(owner, branch)).status, 409);
+	assert.equal(calls, 1);
+	assert.equal(writes, 1);
+	assert.equal(stored, original);
+});

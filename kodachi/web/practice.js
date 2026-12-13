@@ -42,6 +42,7 @@ async function run(op, action) {
     historyPanel.open = false;
     historyPanel.hidden = true;
     playback.hidden = true;
+    trial = undefined;
     archive = undefined;
     await prepare();
     if (op === "start") {
@@ -133,7 +134,55 @@ async function prepare() {
   loaded = true;
 }
 
+const branch = document.querySelector("#branch");
+const alternative = document.querySelector("#alternative");
+const tryMove = document.querySelector("#try-move");
+const restore = document.querySelector("#return-frame");
+const branchNote = document.querySelector("#branch-note");
+let replayId, trial;
+
+// A late result must never replace a different frame, archive or live game.
+tryMove.onclick = async () => {
+  if (!archive || trial || branch.hidden) return;
+  const frame = position.valueAsNumber;
+  const request = { op: "branch", game: replayId, frame, action: Number(alternative.value) };
+  trial = request;
+  alternative.disabled = true;
+  tryMove.hidden = true;
+  restore.hidden = false;
+  branchNote.textContent = "局面を復元しています…";
+  try {
+    const result = await post(request);
+    if (trial !== request || !historyPanel.open) return;
+    const snapshot = playerBoard(result.board);
+    snapshot.actions = [];
+    board.show({ seat: 1, side: "0", revision: -1, board: snapshot }, false, false, { playback: true });
+    playback.dataset.trial = "";
+    branchNote.textContent = snapshot.result === "ongoing" ? "分岐 · 次の自分の判断まで進めました。" : "分岐 · 終局しました。";
+    status.textContent = `第${frame + 1}手から分岐 · 元の棋譜は変更されません。`;
+    restore.focus({ preventScroll: true });
+  } catch (error) {
+    if (trial !== request) return;
+    trial = undefined;
+    alternative.disabled = tryMove.hidden = false;
+    restore.hidden = true;
+    branchNote.textContent = error.message === "409" ? "この局面は復元できません。元の棋譜を表示しています。" :
+      "分岐を取得できません。元の棋譜は引き続き再生できます。";
+  }
+};
+restore.onclick = () => {
+  const action = alternative.value;
+  renderFrame();
+  alternative.value = action;
+  tryMove.focus({ preventScroll: true });
+};
+
 function renderFrame() {
+  trial = undefined;
+  delete playback.dataset.trial;
+  status.textContent = "棋譜再生中 · AI の手番は省略しています。";
+  branch.hidden = restore.hidden = true;
+  alternative.disabled = tryMove.hidden = false;
   const i = position.valueAsNumber;
   const frame = archive.frames[i];
   const raw = frame?.board ?? archive.final;
@@ -155,20 +204,27 @@ function renderFrame() {
   note.textContent = "";
   if (!frame) return;
   const cards = Object.values(raw.zones).flatMap(zone => zone.cards);
+  const labels = choices.map((choice, j) => {
+    const id = cards.find(card => card.id === choice.object)?.card;
+    return [actionLabels[choice.action], catalog[id]?.name, choice.detail, "#" + (j + 1)]
+      .filter(Boolean).join(" ");
+  });
+  if (archive.compatible && choices.length > 1) {
+    branch.hidden = false;
+    alternative.replaceChildren(...labels.flatMap((label, j) => j === frame.action ? [] : [new Option(label, j)]));
+    branchNote.textContent = "次の自分の判断か終局まで · 保存なし";
+  }
   const rows = archive.compatible ? comparisons(frame) : [];
   if (!archive.compatible) note.textContent = "モデル・エンジンの版の互換性を確認できないため、解析は非表示です。";
   else if (!rows.length) note.textContent = "この手の方策データはありません。";
   else note.textContent = "方策確率 · AI が選ぶ確率（勝率とは異なります）";
   if (!rows.length) rows.push({ j: frame.action });
   for (const { j, p } of rows) {
-    const choice = choices[j];
-    const id = cards.find(card => card.id === choice.object)?.card;
     const row = document.createElement("div");
     const name = document.createElement("span");
     const probability = document.createElement("strong");
     const actual = j === frame.action;
-    name.textContent = [actual ? "実際" : "候補", actionLabels[choice.action], catalog[id]?.name,
-      choice.detail, "#" + (j + 1)].filter(Boolean).join(" ");
+    name.textContent = (actual ? "実際 " : "候補 ") + labels[j];
     probability.textContent = p == null ? "—" : (100 * p).toFixed(1) + "%";
     row.style.setProperty("--weight", (100 * (p ?? 0)) + "%");
     row.append(name, probability);
@@ -230,6 +286,7 @@ async function browse(op, id) {
       showGames();
       status.textContent = records.length ? "" : "保存された棋譜はありません。";
     } else {
+      replayId = id;
       archive = data;
       view = undefined;
       board.show(undefined, false, false);
@@ -239,7 +296,6 @@ async function browse(op, id) {
       library.hidden = true;
       playback.hidden = false;
       renderFrame();
-      status.textContent = "棋譜再生中 · AI の手番は省略しています。";
       position.focus({ preventScroll: true });
       historyPanel.scrollIntoView({ block: "nearest" });
     }
@@ -258,6 +314,7 @@ historyPanel.ontoggle = () => {
     games.replaceChildren();
     void browse("list");
   } else if (archive) {
+    trial = undefined;
     archive = undefined;
     playback.hidden = true;
     board.show(undefined, false, false);
@@ -265,6 +322,7 @@ historyPanel.ontoggle = () => {
   }
 };
 document.querySelector("#back-games").onclick = () => {
+  trial = undefined;
   archive = undefined;
   playback.hidden = true;
   library.hidden = false;
