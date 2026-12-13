@@ -36,6 +36,7 @@ async function run(op, action) {
   const sample = op === "start" && opponent.value === "sample";
   status.removeAttribute("data-ready");
   start.hidden = resume.hidden = true;
+  resume.textContent = "再接続";
   status.textContent = op === "start" ? "AI を起動しています…" :
     op === "move" ? "操作を送信中…" : "最新の対戦状況を取得中…";
   try {
@@ -273,7 +274,7 @@ async function browse(op, id) {
   if (busy) return;
   busy = true;
   status.removeAttribute("data-ready");
-  start.disabled = true;
+  start.disabled = resume.disabled = true;
   status.textContent = "棋譜を読み込んでいます…";
   try {
     await prepare();
@@ -303,11 +304,16 @@ async function browse(op, id) {
     status.textContent = error.message === "409" ? "旧形式の棋譜には再生用の盤面がありません。" :
       "棋譜を取得できませんでした。時間をおいてお試しください。";
   } finally {
-    start.disabled = busy = false;
+    start.disabled = resume.disabled = busy = false;
   }
 }
 
 historyPanel.ontoggle = () => {
+  const url = new URL(location.href);
+  if (!historyPanel.open && url.searchParams.has("history")) {
+    url.searchParams.delete("history");
+    history.replaceState(history.state, "", url);
+  }
   if (historyPanel.open) {
     library.hidden = true;
     records = [];
@@ -339,4 +345,12 @@ jump.onchange = swings.onchange = event => {
 position.oninput = renderFrame;
 previous.onclick = () => { position.stepDown(); renderFrame(); };
 next.onclick = () => { position.stepUp(); renderFrame(); };
-if (game) void run("state");
+// A history deep link must not resume or replace a game in the same tab.
+if (new URL(location.href).searchParams.has("history")) {
+  if (game) {
+    start.hidden = true;
+    resume.hidden = false;
+    resume.textContent = "中断した対戦に戻る";
+  }
+  historyPanel.open = true;
+} else if (game) void run("state");

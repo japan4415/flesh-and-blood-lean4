@@ -2,6 +2,9 @@
 
 `web/` に画面と WASM 用 C コード、`cloudflare/` に配信と WebRTC の接続を仲介する Worker、`scripts/` にローカルサーバーとテストがあります。対戦の進行はホスト側の WASM が担当します。人間同士の対戦に AI の起動やモデルは不要です。
 
+ホームは `/`、パック開封は `/packs` です。ホームは WASM を読み込まずに表示できます。
+`KODACHI_AI_WORKER` を指定したビルドでは、AI 練習 `/silver-age?practice` と本人用の棋譜一覧 `/silver-age?practice&history` に移動できます。
+
 ## 単独ビルド
 
 リポジトリ直下から Node.js 24 で実行します。ビルドには共通の `data/normalized/` が必要です。Lean のビルドは行いません。

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 420" fill="none">
+  <defs>
+    <radialGradient id="glow"><stop stop-color="#99cf96" stop-opacity=".47"/><stop offset="1" stop-color="#65bd9e" stop-opacity="0"/></radialGradient>
+    <linearGradient id="leaf" x2=".7" y2="1"><stop stop-color="#448372"/><stop offset=".42" stop-color="#175055"/><stop offset="1" stop-color="#0a2329"/></linearGradient>
+    <linearGradient id="wine" x2=".8" y2="1"><stop stop-color="#a44d3c"/><stop offset=".52" stop-color="#632c31"/><stop offset="1" stop-color="#321e28"/></linearGradient>
+    <linearGradient id="foil" x2=".55" y2="1"><stop stop-color="#ffeeac"/><stop offset=".32" stop-color="#c38b4d"/><stop offset=".62" stop-color="#ffdf96"/><stop offset="1" stop-color="#b17942"/></linearGradient>
+    <filter id="shadow" x="-50%" y="-40%" width="210%" height="200%"><feDropShadow dx="4" dy="15" stdDeviation="12" flood-color="#020b0c" flood-opacity=".8"/></filter>
+    <pattern id="lattice" width="20" height="32" patternUnits="userSpaceOnUse"><path stroke="#e7ce88" opacity=".16" stroke-width=".65" d="M10 0 20 16 10 32 0 16Z"/></pattern>
+    <path id="star" fill="#ffe6a2" d="M0-10 2-2 8 0 2 2 0 10-2 2-8 0-2-2Z"/>
+    <g id="quadrant" stroke="url(#foil)">
+      <path d="M-88-130H-14L0-116M-88-130V-12L-76 0M-81-105Q-65-107-65-123H-23L0-100M-81-105V-36L-60-15"/>
+      <path d="M-83-124L-71-121-80-112Z" fill="#f0cd7c"/>
+      <path d="M0-110-6-90-52-55-26-89ZM-76-99Q-69-72-40-70Q-66-63-70-40Q-72-75-76-99Z"/>
+    </g>
+    <g id="rays" stroke="#ebc178" stroke-width="1.5">
+      <path d="M0-42V-63M6-42 8-51M-6-42-8-51"/>
+    </g>
+    <g id="fan">
+      <use href="#rays"/><use href="#rays" transform="rotate(18)"/><use href="#rays" transform="rotate(36)"/><use href="#rays" transform="rotate(54)"/><use href="#rays" transform="rotate(72)"/>
+    </g>
+    <g id="frame">
+      <rect x="-96" y="-138" width="192" height="276" rx="11" stroke="#091615" stroke-width="9"/>
+      <rect x="-95" y="-137" width="190" height="274" rx="9" fill="url(#lattice)" stroke="url(#foil)" stroke-width="2.5"/>
+      <use href="#quadrant"/><use href="#quadrant" transform="scale(-1 1)"/>
+      <use href="#quadrant" transform="scale(1 -1)"/><use href="#quadrant" transform="scale(-1)"/>
+      <path d="M0-100 72 0 0 100-72 0Z" stroke="url(#foil)" stroke-width="2"/>
+      <circle r="69" fill="#081e21" fill-opacity=".55" stroke="url(#foil)" stroke-width="2"/>
+      <circle r="65" stroke="#f2c87d"/>
+      <use href="#fan"/><use href="#fan" transform="rotate(90)"/><use href="#fan" transform="rotate(180)"/><use href="#fan" transform="rotate(270)"/>
+      <circle r="40" stroke="#f0be77"/>
+      <use href="#star" y="-84"/><use href="#star" y="84"/>
+    </g>
+  </defs>
+  <ellipse cx="311" cy="210" rx="305" ry="288" fill="url(#glow)"/>
+  <g stroke="#c7bb84" opacity=".32">
+    <circle cx="323" cy="215" r="194"/>
+    <circle cx="323" cy="215" r="201" stroke-dasharray="1 7" stroke-width="4"/>
+    <circle cx="323" cy="215" r="232" stroke-width=".6"/>
+    <path d="M323-28 566 215 323 458 80 215Z"/>
+    <path d="M46 215H605M323 0V420"/>
+  </g>
+  <g transform="translate(253 197) rotate(-18)" filter="url(#shadow)">
+    <rect x="-96" y="-138" width="192" height="276" rx="11" fill="url(#wine)"/>
+    <use href="#frame"/>
+    <circle r="30" fill="url(#foil)"/>
+    <path d="M0-24 6-6 24 0 6 6 0 24-6 6-24 0-6-6Z" fill="#76372b"/>
+  </g>
+  <g transform="translate(395 225) rotate(14)" filter="url(#shadow)">
+    <rect x="-96" y="-138" width="192" height="276" rx="11" fill="url(#leaf)"/>
+    <use href="#frame"/>
+    <path d="M9-31A32 32 0 1 0 31 8A29 29 0 0 1 9-31Z" fill="url(#foil)"/>
+    <use href="#star" x="13" y="-13"/>
+  </g>
+  <use href="#star" x="110" y="121"/><use href="#star" x="510" y="64"/><use href="#star" x="144" y="333"/><use href="#star" x="548" y="270"/>
+  <g fill="#f2deab"><circle cx="99" cy="140" r="2"/><circle cx="116" cy="82" r="1.5"/><circle cx="151" cy="340" r="1.5"/><circle cx="533" cy="123" r="2"/><circle cx="529" cy="280" r="2"/></g>
+</svg>

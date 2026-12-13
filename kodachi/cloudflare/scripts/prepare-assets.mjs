@@ -9,7 +9,9 @@ const repoRoot = path.resolve(kodachiRoot, "..");
 const publicDir = path.join(cfRoot, "public");
 
 const staticWebFiles = [
-	"index.html",
+	"packs.html",
+	"home.css",
+	"arena.svg",
 	"app.js",
 	"wasm.js",
 	"cards.js",
@@ -68,6 +70,16 @@ await copyFile(
 // Render constructed pages with WebSocket signaling enabled
 const constructedTemplate = await readFile(path.join(kodachiRoot, "web/constructed.html"), "utf8");
 const practiceTag = process.env.KODACHI_AI_WORKER ? '<meta name="fab-practice" content="enabled">' : "";
+// The static local server supports draft but has no practice binding.
+let home = await readFile(path.join(kodachiRoot, "web/index.html"), "utf8");
+home = home.replace("<!-- draft availability -->", "<small>準備中</small>");
+if (practiceTag) {
+	home = home
+		.replace('data-entry="practice" aria-disabled="true"', 'data-entry="practice" href="/silver-age?practice"')
+		.replace('data-entry="history" aria-disabled="true"', 'data-entry="history" href="/silver-age?practice&amp;history"')
+		.replaceAll("<small>利用不可</small>", "");
+}
+await writeFile(path.join(publicDir, "index.html"), home);
 const matchTag = practiceTag && process.env.KODACHI_MATCHES === "1" ? '<meta name="fab-matches" content="enabled">' : "";
 const wsMetaTag = practiceTag + matchTag + '    <meta name="fab-signaling" content="ws">\n';
 const renderConstructed = (formatTitle) =>

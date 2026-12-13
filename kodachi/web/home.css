@@ -1,0 +1,95 @@
+body {
+  --frame: min(100% - 3rem, 72rem);
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 65% 12%, #18302a, transparent 58%), #0c1413;
+  color: #f5efe1;
+}
+.brand { display: flex; align-items: center; gap: 1rem; font: 1.65rem Georgia, serif; letter-spacing: .05em; }
+.mark { margin-left: .25rem; }
+.reference { color: #c4cec4; font-size: .83rem; text-decoration: none; }
+.reference span { margin-left: .25rem; color: var(--accent); }
+.reference:hover { text-decoration: underline; }
+.arena {
+  isolation: isolate;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-block: clamp(1.25rem, 4vh, 3rem) 1.25rem;
+  min-height: clamp(22rem, 35vw, 27rem);
+  border: 1px solid #495747;
+  border-radius: 1rem;
+  background: linear-gradient(105deg, #14231f 18%, #1b3831 68%, #102123);
+}
+.arena img { position: absolute; right: 0; width: 55%; height: 100%; object-fit: cover; z-index: -1; }
+.arena-copy { padding: clamp(1.6rem, 4vw, 3.25rem); }
+.eyebrow {
+  font: bold .82rem Georgia, serif;
+  letter-spacing: .21em;
+  text-transform: uppercase;
+  color: #e6bf83;
+}
+.eyebrow::before { content: ""; display: inline-block; vertical-align: middle; width: 2.5rem; margin-right: .8rem; border-top: 1px solid; }
+h1 { margin: .95rem 0; font: 700 clamp(2rem, 4vw, 3.5rem)/1.25 system-ui, sans-serif; letter-spacing: .02em; }
+.arena-copy > p:not(.eyebrow) { line-height: 1.9; color: #c2d1c8; font-size: .95rem; }
+.formats { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }
+.formats a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.45rem;
+  min-height: 3.25rem;
+  padding: .65rem 1.15rem;
+  border-radius: .5rem;
+  border: 1px solid #d5b884;
+  background: #12231f;
+  color: #ffdead;
+  text-decoration: none;
+  font-weight: 650;
+}
+.formats a:first-child { background: #edc384; color: #1a211d; }
+.formats a:hover { background: #ffdaa2; color: #12231f; }
+.formats span { font-size: 1.2rem; }
+nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+nav a {
+  position: relative;
+  padding: clamp(1rem, 2vw, 1.6rem);
+  background: linear-gradient(115deg, #1a2b26, #14201e);
+  border: 1px solid #344840;
+  border-radius: .85rem;
+  text-decoration: none;
+}
+nav svg { width: 2rem; fill: none; stroke: #92d8c2; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+nav a:nth-child(n+3) svg { stroke: var(--accent); }
+nav strong { display: block; margin: .75rem 0 .3rem; font-size: 1.2rem; }
+nav span { color: #b7c5bc; font-size: .82rem; }
+nav a[href]:hover { border-color: #b3976a; background: #20352e; }
+nav a[href]:not(:has(small))::after, nav small { position: absolute; right: 1.1rem; top: 1.1rem; color: var(--muted); }
+nav a[href]:not(:has(small))::after { content: "↗"; font-size: 1.1rem; }
+nav small { font-size: .73rem; border: 1px solid #53625c; padding: .15rem .45rem; border-radius: .35rem; }
+nav [aria-disabled] { background: #131c1a; color: var(--muted); }
+nav [aria-disabled] svg { stroke: #89998f; }
+a:focus-visible { outline: 3px solid #9ef3dc; outline-offset: 3px; }
+footer { padding-block: 1.65rem; color: #93a79b; font-size: .78rem; }
+@media (max-width: 65rem) {
+  nav { grid-template-columns: repeat(2, 1fr); }
+  .arena img { right: -5%; object-fit: contain; }
+  .formats { flex-direction: column; max-width: 17rem; margin-top: 1.3rem; }
+}
+@media (max-width: 48rem) {
+  body { --frame: calc(100% - 2rem); }
+  .brand { font-size: 1.25rem; gap: .65rem; }
+  .reference { font-size: .7rem; }
+  .header-inner { min-height: 3.5rem; }
+  .arena { flex-direction: column-reverse; margin-block: 1rem; }
+  .arena img { position: static; width: 100%; height: clamp(10rem, 46vw, 14rem); object-fit: contain; }
+  .arena-copy { width: 100%; padding: .5rem 1.2rem 1.3rem; }
+  h1 { font-size: clamp(1.45rem, 6.8vw, 2rem); margin-block: .5rem; }
+  .arena-copy > p:not(.eyebrow) { font-size: .82rem; line-height: 1.65; }
+  .formats { max-width: none; margin-top: 1rem; gap: .55rem; }
+  .formats a { min-height: 2.85rem; padding: .45rem .9rem; }
+  nav { gap: .65rem; }
+  nav strong { font-size: 1rem; margin-top: .3rem; }
+  nav span { display: block; font-size: .74rem; }
+  nav small { right: .6rem; top: .9rem; }
+}
