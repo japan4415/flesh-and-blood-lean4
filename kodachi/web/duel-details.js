@@ -11,11 +11,16 @@ const targets = {
   arsenal: "次の該当するアーセナル攻撃", nextCard: "次の該当する攻撃カード",
   nextAttack: "次の該当する攻撃", nextWeapon: "次の武器攻撃", nextPermanent: "次のパーマネントの攻撃",
   nextDefend: "次の該当する防御", attacks: "条件を満たす攻撃", defenders: "条件を満たす防御",
-  heroes: "全ヒーロー",
+  heroes: "全ヒーロー", chainAttacks: "この戦闘チェーンの攻撃",
 };
 const operations = {
   goAgain: "Go again", dominate: "Dominate", overpower: "Overpower", noAbilities: "能力を失う",
   noPower: "攻撃アクションの強化不可", noDefense: "防御の強化不可", noGoAgain: "Go again 付与不可",
+  halfPower: "基本攻撃を半分にする（切り上げ）", halfDefense: "基本防御を半分にする（切り上げ）",
+  noDraw: "ドロー不可", noBanished: "追放領域からのプレイ不可", noDefend: "防御不可",
+  noReaction: "防御リアクションのプレイ不可", noUntap: "アンタップ不可", noEquipment: "装備の起動不可",
+  actionAgain: "次のアクションに Go again", nonAttackAgain: "次の非攻撃アクションに Go again",
+  secondAttack: "武器での2回目の攻撃が可能",
   noLife: "ライフ回復不可", freeze: "凍結",
 };
 const counters = {
@@ -30,9 +35,11 @@ const signed = value => Number(value) > 0 ? "+" + value : String(value);
 function describeOperation(code) {
   const [key, n] = code.split(":");
   if (!numeric(n)) return lookup(operations, key, t("その他の継続効果"));
-  const stat = lookup({ power: "攻撃", defense: "防御", cost: "コスト" }, key);
+  const stat = lookup({ power: "攻撃", defense: "防御", cost: "コスト", intellect: "知性" }, key);
   if (stat) return stat + " " + signed(n);
-  const prefix = lookup({ basePower: "基本攻撃 ", baseDefense: "基本防御 ", multiply: "攻撃 ×", divide: "攻撃 ÷" }, key);
+  const prefix = lookup({ basePower: "基本攻撃 ", baseDefense: "基本防御 ",
+    baseCost: "基本コスト ", baseIntellect: "基本知性 ", actionsLeft: "残りアクション上限 ",
+    multiply: "攻撃 ×", divide: "攻撃 ÷" }, key);
   return prefix ? prefix + n : t("その他の継続効果");
 }
 
@@ -48,10 +55,11 @@ export function duelDetails(board, side, name) {
     if (kind === "weapon") return face(id) + t("の攻撃");
     if (kind === "player") return person(id);
     if (kind === "attacksBy") return person(id) + t("の攻撃");
+    if (kind === "actionBy") return person(id) + t("の次のアクション");
     if (kind === "nextBy") return person(id) + t("の次の攻撃");
     return lookup(targets, kind, t("条件付き対象"));
   }
-  for (const row of board.duelDetails) {
+  for (const [index, row] of board.duelDetails.entries()) {
     if (typeof row !== "string") continue;
     const [tag, type, ...v] = row.split("\t");
     if (tag !== "b") continue;
@@ -61,10 +69,25 @@ export function duelDetails(board, side, name) {
       const stages = [numeric(base) ? t("基本 ") + base : t("基本値不明")];
       if (numeric(effective) && numeric(base) && effective !== base)
         stages.push(t("カード補正 ") + signed(effective - base));
-      if (numeric(effective) && effective !== final)
-        stages.push(t("戦闘補正 ") + signed(final - effective));
+      // Context immediately follows its own card, including when two copies defend.
+      const notes = [];
+      let raw = final;
+      for (let i = index + 1; i < board.duelDetails.length; i++) {
+        const next = board.duelDetails[i];
+        if (typeof next !== "string" || !next.startsWith("b\tcontext\t" + card + "\t")) break;
+        const [, , , kind, key, value] = next.split("\t");
+        if (kind === "floor" && type === "defend" && final === "0" && numeric(key) && Number(key) < 0)
+          raw = key;
+        if (kind === "counter" && Object.hasOwn(counters, key) && numeric(value) && Number(value) > 0)
+          notes.push(t(counters[key]) + t(" カウンター ×") + value);
+        if (kind === "effect" && key && value)
+          notes.push(t("効果値 ") + describeOperation(key) + " · " + (value === "-" ? t("発生元不明") : face(value)));
+      }
+      if (numeric(effective) && effective !== raw)
+        stages.push(t("戦闘補正 ") + signed(raw - effective));
+      if (raw !== final) stages.push(t("防御の下限 ") + raw + " → 0");
       result.combat.push({ title: (type === "attack" ? t("攻撃") : t("防御")) + " · " + face(card),
-        description: stages.join("　"), value: final });
+        description: stages.join("　"), value: final, ...(notes.length && { notes }) });
     } else if (type === "source" && numeric(v[1])) {
       result.combat.push({ title: t("攻撃補正 · ") + face(v[0]), description: t("戦闘補正の内訳"), value: signed(v[1]) });
     } else if (type === "total" && v.length === 2 && v.every(numeric)) {

@@ -28,6 +28,21 @@ private def operation : EffectOp → String
   | .subCostRes n => s!"cost:-{n}"
   | .setBasePower n => s!"basePower:{n}"
   | .setBaseDefense n => s!"baseDefense:{n}"
+  | .setBaseCostRes n => s!"baseCost:{n}"
+  | .setBaseIntellect n => s!"baseIntellect:{n}"
+  | .addIntellect n => s!"intellect:{n}"
+  | .halveBasePowerRoundedUp => "halfPower"
+  | .halveBaseDefenseRoundedUp => "halfDefense"
+  | .limitActions n => s!"actionsLeft:{n}"
+  | .cantDrawCards => "noDraw"
+  | .cantPlayFromBanished => "noBanished"
+  | .preventDefending => "noDefend"
+  | .forbidDefenseReactionCardPlays => "noReaction"
+  | .cantUntap => "noUntap"
+  | .disableEquipmentActivations => "noEquipment"
+  | .nextActionGoAgain => "actionAgain"
+  | .nextNonAttackActionGoAgain => "nonAttackAgain"
+  | .allowSecondWeaponAttack => "secondAttack"
   | .mulPower n => s!"multiply:{n}"
   | .divPower n => s!"divide:{n}"
   | .grantKeyword .goAgain => "goAgain"
@@ -48,6 +63,8 @@ private def targetCode (s : GameState) : EffectTarget → String
   | .obj id | .playTrackedCard id => "card:" ++ publicCard s id
   | .player p => s!"player:{p.n}"
   | .weaponAttacks id => "weapon:" ++ publicCard s id
+  | .nextActionBy p => s!"actionBy:{p.n}"
+  | .chainAttacks => "chainAttacks"
   | .nextAttackBy p => s!"nextBy:{p.n}"
   | .nextAttackCard _ true => "arsenal"
   | .nextAttackCard .. => "nextCard"
@@ -80,20 +97,45 @@ private def arenaRows (s : GameState) (id : ObjId) : List String := Id.run do
   return detail ["gear", toString obj.controller.n, toString id.n, card.val,
     toString obj.tapped, toString used, (defense.map toString).getD "-"] :: counters
 
+/-- Attach nominal effects to the exact public combat object. Replacements and
+restrictions can change their contribution, so these are not additional deltas. -/
+private def combatContext (s : GameState) (id : ObjId) (attack : Bool) (raw : Int) : List String := Id.run do
+  let some card := publicLogCard s id | return []
+  let some obj := s.obj? id | return []
+  let counts := if attack then
+      [("plus-one-power", obj.plusPowerCounters), ("minus-one-power", obj.counterCount .minusOnePower)]
+    else [("plus-one-defense", obj.counterCount .plusOneDefense), ("minus-one-defense", obj.minusDefenseCounters)]
+  let counters := counts.filterMap fun (key, count) =>
+    if count == 0 then none else some (detail ["context", card.val, "counter", key, toString count])
+  let effects := s.activeEffects.filterMap fun e => do
+    let .obj target := e.target | none
+    guard (target == id && !e.waitsForNextTurn)
+    match e.op with
+    | .addPower _ | .subPower _ | .setBasePower _ | .mulPower _ | .divPower _
+    | .halveBasePowerRoundedUp => guard attack
+    | .addDefense _ | .subDefense _ | .setBaseDefense _ | .halveBaseDefenseRoundedUp => guard (!attack)
+    | _ => none
+    return detail ["context", card.val, "effect", operation e.op, publicCard s e.source]
+  let floor := if !attack && raw < 0 then [detail ["context", card.val, "floor", toString raw]] else []
+  return counters ++ effects ++ floor
+
 private def combatRows (s : GameState) (link : ChainLink) : List String := Id.run do
   let some id := link.attack | return []
   let power := linkAttackPower s link
   let base := linkBasePower s link
   let effective := ((objEffectivePower s id).map toString).getD "-"
-  let attack := detail ["attack", publicCard s id, toString base, effective, toString power]
-  let defenders := link.defending.map fun card =>
+  let attack := detail ["attack", publicCard s id, toString base, effective, toString power] ::
+    combatContext s id true power
+  let defenders := link.defending.flatMap fun card =>
     let base := (s.characteristics card).bind (·.baseDefense)
     let effective := objEffectiveDefense s card
+    let raw := cardDefenseOnLink s link card
     detail ["defend", publicCard s card, (base.map toString).getD "-",
-      (effective.map toString).getD "-", toString (clampNonNeg (cardDefenseOnLink s link card))]
+      (effective.map toString).getD "-", toString (clampNonNeg raw)] ::
+      combatContext s card false raw
   let total := detail ["total", toString link.defenseBonus, toString (linkTotalDefense s link)]
   let fixed := ((link.attackSource.or link.attack).bind s.characteristics).map (·.fixedCombatValues)
-  if fixed.getD link.fixedCombatValuesAtEntry then return [attack, total] ++ defenders
+  if fixed.getD link.fixedCombatValuesAtEntry then return attack ++ [total] ++ defenders
   let before := linkAttackPowerWithGoAgain s link false
   let again := linkPowerConditionalGoAgain s link (fun _ => before) &&
     !linkHasKeywordBeforePowerComparison s link .goAgain
@@ -102,7 +144,7 @@ private def combatRows (s : GameState) (link : ChainLink) : List String := Id.ru
   let sources := changes.filterMap fun (key, raw) =>
     let delta := linkPowerAfterReplacements s link key raw
     if delta == 0 then none else some (detail ["source", publicCard s key.1, toString delta])
-  return [attack, total] ++ defenders ++ sources
+  return attack ++ [total] ++ defenders ++ sources
 
 /-- Shared current-state projection. Unavailable sources and targets carry no object IDs.
 Only public arena objects expose identities for matching the displayed cards. -/
