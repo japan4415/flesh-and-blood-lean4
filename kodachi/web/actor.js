@@ -28,13 +28,18 @@ export function playerBoard(raw, seat = 0) {
       name.replace(/^self_/, "self.").replace(/^opp_/, "opponent.");
     zones[key] = zone;
   }
-  const targets = raw.progress?.destroyTargets;
+  // Optional destruction reserves mode 0 for confirmation. Required picks start at 0.
+  const required = raw.progress?.requiredDestroyTargets;
+  const targets = required ?? raw.progress?.destroyTargets;
+  const offset = required ? 0 : 1;
   const moves = raw.actions.map(a => {
     const original = move(a);
-    if (!targets?.length || a.kind !== "pick_mode") return original;
-    if (a.num_param === 0) return { ...original, action: "confirm", detail: "" };
-    const id = targets[a.num_param - 1];
-    return id == null ? original : { ...original, action: "destroySelect", object: String(id), detail: "" };
+    if (!Array.isArray(targets) || !targets.length || a.kind !== "pick_mode" ||
+        !Number.isSafeInteger(a.num_param) || a.num_param < 0) return original;
+    if (offset && a.num_param === 0) return { ...original, action: "confirm", detail: "" };
+    const id = targets[a.num_param - offset];
+    if (!Number.isSafeInteger(id) || id < 0) return original;
+    return { ...original, action: "destroySelect", object: String(id), detail: "" };
   });
   const result = raw.result === "won" ? (raw.winner === seat ? "win" : "loss") : raw.result;
   return {

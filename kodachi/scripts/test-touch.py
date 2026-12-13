@@ -276,6 +276,38 @@ def check_page_language(browser):
     print("Home, deck, practice and duel language passed")
 
 
+def check_required_destruction(browser):
+    page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
+    page.set_default_timeout(5000)
+    moves = []
+
+    def destroy(route):
+        body = route.request.post_data_json
+        if body["op"] == "session":
+            return serve(route)
+        if body["op"] == "move":
+            moves.append(body["action"])
+        board = practice_board()
+        board["zones"]["opp_permanent"] = zone((2, "TCC_107"), (1, "TCC_105"), (0, "TCC_105"))
+        board["progress"] = {"kind": "selection", "count": 1, "limit": 2,
+                             "automatic": True, "requiredDestroyTargets": [2]}
+        board["actions"] = [{"idx": 0, "kind": "pick_mode", "num_param": 0}]
+        route.fulfill(json={"game": body["game"], "revision": len(moves) + 1, "board": board})
+
+    page.route("**/*", serve)
+    page.route("**/api/practice", destroy)
+    page.goto(ORIGIN + "silver-age?practice")
+    page.tap("#practice-start")
+    assert "1 / 2" in page.inner_text(".duel-progress")
+    assert not page.locator("#duel-controls [data-action=confirm]").count()
+    page.tap('[data-zone="opponent.permanent"] [data-object="2"]')
+    page.tap(".duel-selection [data-action=destroySelect]")
+    page.wait_for_selector('[data-object="2"]:enabled[aria-pressed=false]')
+    assert moves == [0]
+    page.close()
+    print("Required destruction preserves mode zero passed")
+
+
 def check_wasm_choices(browser):
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.set_default_timeout(5000)
@@ -509,6 +541,7 @@ def main():
         check_language(browser)
         check_settings(browser)
         check_page_language(browser)
+        check_required_destruction(browser)
         check_wasm_choices(browser)
         check_images(browser)
         browser.close()

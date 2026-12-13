@@ -1,5 +1,8 @@
 module
 
+import FabDriver.DecisionProgress
+meta import FabDriver.DecisionProgress
+
 import FabCards.ROS
 import FabCards.ARC
 import FabTest.CruSimulationFixtures
@@ -64,11 +67,16 @@ private def scenario (melded : Bool) (skip : Bool) : Option Bool := do
   let targeting := if melded then [act (.pickObjectTarget target)] else []
   let firstResolution ← runActions ready (declared :: targeting ++ passBoth)
   let selecting ← if melded then runActions firstResolution passBoth else some firstResolution
+  let some (.selection 0 limit false ids) := FabDriver.decisionProgress selecting payer [] | none
+  guard (limit == (if melded then 2 else 1) && ids.contains zero)
+  guard ((FabDriver.decisionProgress selecting opponent []).isNone)
   let correctOptions := (optionFor selecting zero).isSome && (optionFor selecting one).isSome == melded &&
     (optionFor selecting two).isNone && (optionFor selecting first).isSome == melded
   let done ← if skip then runActions selecting [act (.pickMode 0)]
     else if melded then do
       let chosen ← choose selecting one
+      let some (.selection 1 2 false remaining) := FabDriver.decisionProgress chosen payer [] | none
+      guard (remaining.contains first && !remaining.contains zero)
       if (optionFor chosen zero).isSome || chosen.locate one != some (.player opponent .permanent) then none
       else choose chosen first
     else choose selecting zero

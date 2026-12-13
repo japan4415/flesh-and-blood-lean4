@@ -163,6 +163,16 @@ test("destruction modes preserve legal action indices and allow early confirmati
   assert.equal(playerBoard(raw).actions[0].action, "mode");
 });
 
+test("required destruction starts with a real target at mode zero, even for object zero", () => {
+  const actions = [1, 0, 2].map((num_param, idx) => ({ idx: idx + 4, kind: "pick_mode", num_param }));
+  const progress = { kind: "selection", count: 1, limit: 2, automatic: true, requiredDestroyTargets: [0, 17] };
+  const board = playerBoard({ phase: "action_phase", zones: {}, actions, progress });
+  assert.deepEqual(board.actions.map(a => [a.index, a.action, a.object]),
+    [[4, "destroySelect", "17"], [5, "destroySelect", "0"], [6, "mode", "-"]]);
+  assert.equal(selectionSummary(board), "選択 1 / 2 枚 · 最後の1枚で自動確定");
+  assert.equal(automaticPass(board, "0", false), undefined);
+});
+
 test("duel log keeps consecutive triggers and uses the server seat, even on reconnect", () => {
   const rows = ["l\t8\t2\t1\ttrigger\tWTR_057_R\t0", "l\t9\t2\t1\ttrigger\tWTR_057_R\t0",
     "l\t10\t2\t0\tdamage\t-\t3"];

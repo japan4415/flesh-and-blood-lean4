@@ -221,6 +221,8 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
         ("mode", none, choiceColorName color)
       | some (.prim (.lookAtDeckTop _ (.checkColorGuess color _ _ same))) =>
         ("mode", none, choiceColorName color ++ if same then "だと思う" else "ではないと思う")
+      | some (.prim (.destroyCards _ (.chooseCostBoundedAuraAndTokens _ selected)))
+      | some (.prim (.destroyCards _ (.collectPermanents _ _ _ selected ..)))
       | some (.prim (.destroyCards _ (.namedAuraTokensForAttack _ selected))) =>
         ("destroySelect", selected.getLast?, "")
       | some (.prim (.heroGroup (.declarePhysicalDamageThreshold _ (some amount) true))) =>
