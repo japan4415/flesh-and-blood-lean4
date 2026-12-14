@@ -425,6 +425,11 @@ button.duel-card:disabled { cursor: default; opacity: .64; }
   }
   #duel[data-stage="play"] #duel-hand { grid-column: 1; background: #17232d; border-radius: 0 0 0 .75rem; }
   #duel[data-stage="play"] #duel-hand :is(.duel-zone-label, .duel-cards) { justify-content: safe center; }
+  /* Keep the title and artwork on the left; the preview shows the full card. */
+  #duel[data-stage="play"] :is(#duel-board, #duel-hand) .duel-card .card-media {
+    aspect-ratio: 5 / 4;
+    & img { object-fit: cover; object-position: top; }
+  }
   #duel[data-stage="play"] #duel-preview {
     display: grid;
     justify-items: center;
