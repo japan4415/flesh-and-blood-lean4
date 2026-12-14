@@ -50,16 +50,25 @@
           <h2>AI 練習対戦</h2>
           <a href="/silver-age">対人戦に戻る</a>
         </div>
-        <p>Silver Age · 自分と AI はともに Bravo（Guardian）。デッキと装備は固定です。</p>
+        <p>Silver Age · 相手は Bravo。デッキの先頭からメイン40枚と装備を自動選択します。</p>
         <p>終局時に棋譜と自分の手番の AI 評価を非公開で保存します。学習には使用しません。練習を中断すると、一定時間後に対戦が終了します。</p>
         <div class="draft-actions">
+          <label id="practice-library">自分のデッキ
+            <select id="practice-deck">
+              <option value="">Bravo（練習用）</option>
+              <option value="import">FaBrary から取り込む</option>
+            </select>
+          </label>
+          <label id="practice-import" hidden>共有 URL またはカードリスト
+            <textarea id="practice-input" rows="4" maxlength="32000" spellcheck="false"></textarea>
+          </label>
           <label id="practice-choice">対戦 AI の手の選び方
             <select id="practice-opponent">
               <option value="greedy">最も確率が高い手</option>
               <option value="sample">方策確率に沿って抽選</option>
             </select>
           </label>
-          <button type="button" id="practice-start">Bravo で AI と対戦</button>
+          <button type="button" id="practice-start">Bravo AI と対戦</button>
           <button type="button" id="practice-resume" hidden>再接続</button>
         </div>
         <details id="history">

@@ -12,13 +12,13 @@ export async function practice(request: Request, env: PracticeEnv, match = false
 	if (match && !limit) return fail(404);
 	if (!env.PRACTICE || !limit) return fail(503);
 	const length = Number(request.headers.get("Content-Length"));
-	if (request.headers.get("Content-Type") !== "application/json" || !(length > 0 && length <= 512)) return fail(400);
+	if (request.headers.get("Content-Type") !== "application/json" || !(length > 0 && length <= (match ? 512 : 4096))) return fail(400);
 	try {
 		const ip = request.headers.get("CF-Connecting-IP") ?? "local";
 		if (!(await limit.limit({ key: ip })).success) return fail(429);
 		const sid = request.headers.get("Cookie")?.split(";").map(x => x.trim())
 			.find(x => x.startsWith(cookie + "="))?.slice(cookie.length + 1);
-		const body = await request.json<{ op: string; game: string; invite?: string; opponent?: string; frame?: number; action?: number; revision?: number }>();
+		const body = await request.json<{ op: string; game: string; invite?: string; opponent?: string; pool?: string; frame?: number; action?: number; revision?: number }>();
 		if (body?.op === "session" && Object.keys(body).length === 1) {
 			const headers = new Headers({ "Cache-Control": "no-store" });
 			if (!sid || !uuid.test(sid)) headers.set("Set-Cookie",
@@ -36,8 +36,10 @@ export async function practice(request: Request, env: PracticeEnv, match = false
 			const position = body.op === "branch" ? body.frame : body.revision;
 			const join = body.op === "join";
 			const sample = body.op === "start" && body.opponent === "sample";
+			const custom = body.op === "start" && typeof body.pool === "string" &&
+				/^[A-Z0-9_]{1,64}(?: [A-Z0-9_]{1,64}){40,55}$/.test(body.pool);
 			if ((join && (typeof body.invite !== "string" || !uuid.test(body.invite))) ||
-				Object.keys(body).length !== (move ? 4 : join || sample ? 3 : 2) ||
+				Object.keys(body).length !== (move ? 4 : 2 + Number(join || sample) + Number(custom)) ||
 				(move && ![position, body.action].every(n => Number.isSafeInteger(n) && Number(n) >= 0))) return fail(400);
 		}
 		const response = await env.PRACTICE.fetch(match ? "https://practice.internal/match" : "https://practice.internal/", {

@@ -18,7 +18,7 @@ from fab_ai.decks.fabrary import DeckDefinition
 from fab_ai.model.release import Release, Storage, load_release
 from fab_ai.train.kifu import KifuRecord, load_kifu, save_kifu
 from fab_ai.ui.inspector import GameInspectorSession
-from fab_ai.ui.kodachi import PracticeGame, try_alternative
+from fab_ai.ui.kodachi import PracticeGame, Specialist, try_alternative
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -30,6 +30,7 @@ class InspectorHTTPServer(ThreadingHTTPServer):
 
     def __init__(self, server_address: tuple[str, int], session: GameInspectorSession) -> None:
         self.session = session
+        self.specialist: Specialist | None = None
         self.practice: PracticeGame | None = None
         super().__init__(server_address, InspectorRequestHandler)
 
@@ -146,14 +147,16 @@ class InspectorRequestHandler(BaseHTTPRequestHandler):
                     game = body.get("game")
                     op = body.get("op")
                     if op == "branch":
-                        if set(body) != {"op", "game", "frame", "action", "record", "choices", "played"}:
+                        if set(body) - {"pool"} != {"op", "game", "frame", "action", "record", "choices", "played"}:
                             raise ValueError("Invalid branch request")
                         with sess._lock:
-                            reply = try_alternative(sess, body)
+                            reply = try_alternative(sess, body, self.server.specialist)
                         self._send_json(reply)
                         return
                     keys = {"op", "game", "revision", "action"} if op == "move" else {"op", "game"}
                     sample = op == "start" and body.get("opponent") == "sample"
+                    if op == "start" and isinstance(body.get("pool"), str):
+                        keys.add("pool")
                     if sample:
                         keys.add("opponent")
                     if (not sess.serving or not isinstance(game, str) or not re.fullmatch(r"[a-f0-9-]{36}", game)
@@ -164,8 +167,14 @@ class InspectorRequestHandler(BaseHTTPRequestHandler):
                             if op != "start":
                                 self._send_json({"error": "expired"}, 410)
                                 return
-                            self.server.practice = PracticeGame(sess, game, sample=sample)
-                        elif op == "start" and sample == self.server.practice.agent.greedy:
+                            self.server.practice = PracticeGame(
+                                sess, game, sample=sample, pool=body.get("pool"),
+                                specialist=self.server.specialist,
+                            )
+                        elif op == "start" and (
+                            sample == self.server.practice.agent.greedy
+                            or body.get("pool") != self.server.practice.pool
+                        ):
                             raise ValueError("Cannot change opponent during practice")
                         reply = self.server.practice.play(body)
                     self._send_json(reply)
@@ -279,19 +288,43 @@ def create_server(
         kwargs["default_deck"] = deck_path
     if checkpoint is not None:
         kwargs["default_checkpoint"] = checkpoint
+    matchups = {}
     if os.getenv("FAB_SERVING") == "1":
         try:
             storage = Storage.model_validate_json(os.environ.pop("FAB_MODEL_READER"))
-            release = Release.model_validate_json(os.environ.pop("FAB_MODEL_RELEASE"))
+            manifest = json.loads(os.environ.pop("FAB_MODEL_RELEASE"))
+            routes = manifest.pop("matchups", {})
+            release = Release.model_validate(manifest)
+            for hero, raw in routes.items():
+                candidate = Release.model_validate(raw)
+                if not re.fullmatch(r"[A-Z0-9_]{1,64}", hero) or candidate.engine != release.engine:
+                    raise ValueError("Invalid matchup")
+                matchups[hero] = candidate
             deck = DeckDefinition.model_validate_json(os.environ.pop("FAB_SERVING_DECK"))
             if deck.format != "silver_age" or not re.fullmatch(r"[a-zA-Z0-9_-]{1,120}", deck.deck_id):
                 raise ValueError("Invalid deck")
             kwargs["serving_deck"] = deck
             kwargs["release"] = load_release(storage, release)
+            if "opponent_hero" in kwargs["release"]:
+                raise ValueError("Expected a mirror model")
         except Exception:  # noqa: BLE001 -- never log credentials or storage details
             raise RuntimeError("Failed to load approved model or deck") from None
     session = GameInspectorSession(**kwargs)
-    return InspectorHTTPServer((host, port), session)
+    server = InspectorHTTPServer((host, port), session)
+    if matchups:
+        def specialist(hero: str):
+            if hero not in matchups:
+                return None
+            try:
+                artifact = load_release(storage, matchups[hero])
+                if artifact.get("opponent_hero") != hero:
+                    raise ValueError("Mismatched hero")
+                return session._build_model(artifact), matchups[hero].version
+            except Exception:  # noqa: BLE001 -- keep storage failures private
+                raise RuntimeError("Failed to load approved matchup") from None
+
+        server.specialist = specialist
+    return server
 
 
 def main() -> int:

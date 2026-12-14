@@ -58,7 +58,12 @@ type InferenceSession = { name: string; model: string; engine: string };
 
 async function inferenceSession(sid: string, manifest: string, deck: string): Promise<InferenceSession | null> {
 	try {
-		const release = JSON.parse(manifest);
+		const { matchups, ...release } = JSON.parse(manifest);
+		if (matchups !== undefined) {
+			if (!matchups || typeof matchups !== "object" || Array.isArray(matchups)) return null;
+			// The container resolves the verified hero after Lean validates the deck.
+			deck = JSON.stringify([deck, matchups]);
+		}
 		const { schema_version, version, engine, sha256 } = release;
 		if (
 			Object.keys(release).length !== 4 || schema_version !== "fab-inference-v1" ||
@@ -392,7 +397,7 @@ function practiceSummary(meta?: Record<string, string>) {
 
 type Frame = { board: { result: string; actions?: unknown[] }; action: number; review: unknown };
 type Archive = {
-	record: string; frames?: Frame[]; final: { result: string }; model: string; release: string;
+	record: string; pool?: string; frames?: Frame[]; final: { result: string }; model: string; release: string;
 };
 
 // Diagnostic metadata can explain a rejected replay, never authorize it.
@@ -454,7 +459,8 @@ export async function practice(request: Request, env: Env): Promise<Response> {
 			const choices = source?.board.actions;
 			if (!choices || action < 0 || action >= choices.length || action === source.action) return invalid();
 			// Preserve the private record verbatim. The browser cannot supply a seed or a position.
-			payload = { ...command, record: archive.record, choices, played: source.action };
+			payload = { ...command, record: archive.record, choices, played: source.action,
+				...(archive.pool ? { pool: archive.pool } : {}) };
 		}
 		if (!session) return jsonResponse({ error: "unavailable" }, 503);
 		const sessions = env.FAB_AI_SESSION;
@@ -468,14 +474,14 @@ export async function practice(request: Request, env: Env): Promise<Response> {
 			if (!board) throw new Error();
 			return jsonResponse({ board });
 		}
-		const { game, revision, board, record, frames, thinking } = await res.json<{
-			game: string; revision: number; board?: PracticeBoard; record?: string; frames?: Frame[]; thinking?: boolean;
+		const { game, revision, board, record, frames, thinking, pool, specialized, matchupVersion } = await res.json<{
+			game: string; revision: number; board?: PracticeBoard; record?: string; pool?: string; specialized?: boolean; matchupVersion?: string; frames?: Frame[]; thinking?: boolean;
 		}>();
 		if (game !== command.game || !Number.isSafeInteger(revision) ||
 			(!thinking && (!board || (board.result !== "ongoing") !== Boolean(record)))) throw new Error();
 		if (record) {
 			const archive = !frames ? record : JSON.stringify({
-				record, frames, final: board, release: session.name, model: session.model,
+				record, frames, pool, final: board, release: session.name, model: matchupVersion ?? session.model,
 			});
 			const saved = await bucket.put(key, archive, {
 				// Keep the archive body byte-identical for retries of pre-upgrade saves.
@@ -484,7 +490,7 @@ export async function practice(request: Request, env: Env): Promise<Response> {
 			});
 			if (!saved && await (await bucket.get(key))?.text() !== archive) throw new Error();
 		}
-		return jsonResponse({ game, revision, board, thinking, saved: Boolean(record) });
+		return jsonResponse({ game, revision, board, thinking, specialized, saved: Boolean(record) });
 	} catch {
 		return jsonResponse({ error: "unavailable" }, 503);
 	}

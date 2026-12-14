@@ -189,14 +189,14 @@
 }
 
 #practice-choice:has(+ [hidden]) { display: none; }
-#practice-choice, #filters label {
+:is(#practice-choice, #practice-library, #practice-import):not([hidden]), #filters label {
   display: grid;
   gap: .22rem;
   font-size: .8rem;
   color: #c2d3ca;
   min-width: 0;
 }
-#practice-choice select, #filters :is(input, select), #library button {
+#practice .draft-actions :is(select, textarea), #filters :is(input, select), #library button {
   background: #111e1b;
   color: inherit;
   border: 1px solid #455e53;
@@ -205,7 +205,7 @@
   min-width: 0;
   font: inherit;
 }
-#practice-choice select { font-size: .94rem; color: #f4eee0; }
+#practice .draft-actions :is(select, textarea) { font-size: .94rem; color: #f4eee0; }
 #practice .draft-actions:has(#practice-start) { align-items: end; margin-bottom: .8rem; }
 #practice .draft-actions:has(#practice-start[hidden]):has(#practice-resume[hidden]) { margin: 0; }
 #filters {
@@ -535,3 +535,7 @@
     & #practice-status { order: 4; color: #bdc4d1; }
   }
 }
+
+#practice .draft-actions :is(select, textarea) { min-height: 44px; max-width: min(24rem, 85vw); }
+#practice .draft-actions:has(#practice-start[hidden]) :is(#practice-library, #practice-import) { display: none; }
+#practice-input { width: 22rem; resize: vertical; }

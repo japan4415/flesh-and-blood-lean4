@@ -1,3 +1,5 @@
+import { deckLibrary } from "./deck-library.mjs";
+import { createFabraryImporter, fabraryDeckId } from "./fabrary.mjs";
 import { choiceText } from "./choice-text.js";
 import { language, onLanguageChange, t } from "./duel-language.js";
 import { setText, uiOption } from "./page-text.js";
@@ -6,6 +8,29 @@ import { actionLabels, createDuelBoard } from "./duel.js";
 
 import { filterGames, replayNotice, reviewTimeline, comparisons, drawTimeline } from "./replay.js";
 import { playerBoard } from "./actor.js";
+
+const decks = document.querySelector("#practice-deck");
+const input = document.querySelector("#practice-input");
+const model = document.querySelector("#practice h2");
+try {
+  for (const entry of deckLibrary(localStorage, "/silver-age", 55).list()) {
+    decks.add(new Option(entry.name, entry.deck), decks.options.length - 1);
+  }
+} catch { /* Imports and mirror games still work without local storage. */ }
+decks.addEventListener("change", () => {
+  document.querySelector("#practice-import").hidden = decks.value !== "import";
+});
+
+async function readPool() {
+  if (decks.value !== "import") return decks.value;
+  const text = input.value.trim();
+  const importer = createFabraryImporter(catalog, 55);
+  const id = fabraryDeckId(text);
+  if (!id) return importer.fromText(text);
+  const response = await fetch("/silver-age/fabrary/" + id);
+  if (!response.ok) throw new Error("import");
+  return importer.fromApi(await response.json());
+}
 
 const opponent = document.querySelector("#practice-opponent");
 const start = document.querySelector("#practice-start");
@@ -20,6 +45,7 @@ const opponentSlot = storageSlot + "-opponent";
 let game = sessionStorage.getItem(storageSlot);
 if (game) opponent.value = sessionStorage.getItem(opponentSlot) === "sample" ? "sample" : "greedy";
 let view;
+let lastSetup;
 let busy = false;
 let loaded = false;
 const board = createDuelBoard(({ index }) => {
@@ -51,7 +77,11 @@ async function run(op, action) {
     trial = undefined;
     archive = undefined;
     await prepare();
+    let pool;
     if (op === "start") {
+      setText(model, "AI 練習対戦");
+      try { pool = await readPool(); } catch { throw new Error("import"); }
+      lastSetup = [opponent.value, decks.value, input.value];
       game = crypto.randomUUID();
       sessionStorage.setItem(storageSlot, game);
       sessionStorage.setItem(opponentSlot, opponent.value);
@@ -60,6 +90,7 @@ async function run(op, action) {
     }
     if (view && op === "move") board.show(view, false, true);
     const body = op === "move" ? { op, game, revision: view.revision, action } : { op, game };
+    if (pool) body.pool = pool;
     if (sample) body.opponent = "sample";
     let state = await post(body);
     while (state.thinking && state.game === game) {
@@ -69,6 +100,7 @@ async function run(op, action) {
     }
     if (state.game !== game || !Number.isSafeInteger(state.revision) ||
         (view && state.revision < view.revision)) throw new Error("stale");
+    setText(model, state.specialized ? "Bravo AI · 対面専用モデル" : "Bravo AI · ミラーモデル");
     view = { seat: 1, side: "0", revision: state.revision, board: playerBoard(state.board) };
     board.show(view, false, false, { restored: op === "state" });
     if (state.saved) {
@@ -76,11 +108,13 @@ async function run(op, action) {
       sessionStorage.removeItem(opponentSlot);
       setText(status, (state.board.result === "truncated" ? "対戦上限に達しました。" : "") +
         "棋譜を保存しました。");
-      const previous = opponent.value;
-      opponent.onchange = () => {
-        setText(start, opponent.value === previous ? "同じ条件で再戦" : "変更した条件で対戦");
+      const rematchLabel = () => {
+        const same = lastSetup && [opponent.value, decks.value, input.value]
+          .every((value, i) => value === lastSetup[i]);
+        setText(start, !lastSetup ? "新しく対戦" : same ? "同じ条件で再戦" : "変更した条件で対戦");
       };
-      setText(start, "同じ条件で再戦");
+      decks.onchange = input.oninput = opponent.onchange = rematchLabel;
+      rematchLabel();
       historyPanel.hidden = false;
       start.hidden = false;
     } else {
@@ -89,8 +123,9 @@ async function run(op, action) {
     }
   } catch (error) {
     const code = error.name === "TimeoutError" ? error.name : error.message;
+    const invalid = op === "start" && decks.value && ["import", "400", "409"].includes(code);
     const unsupported = sample && ["400", "409"].includes(code);
-    const expired = unsupported || ["410", "401", "403", "404"].includes(code);
+    const expired = invalid || unsupported || ["410", "401", "403", "404"].includes(code);
     // A failed response can follow a committed move. Never resend the move on retry.
     board.show(undefined, false, false);
     if (expired) {
@@ -99,11 +134,12 @@ async function run(op, action) {
       game = undefined;
       loaded = false;
       view = undefined;
-      opponent.onchange = null;
+      decks.onchange = input.oninput = opponent.onchange = null;
       setText(start, "新しく対戦");
     }
     resume.hidden = !game;
-    setText(status, unsupported ? "抽選方式を開始できません。最も確率が高い手を選ぶ方式でお試しください。"
+    setText(status, invalid ? "デッキを確認してください。Silver Age のヒーローとメイン40枚が必要です。"
+      : unsupported ? "抽選方式を開始できません。最も確率が高い手を選ぶ方式でお試しください。"
       : connectionError(code, !resume.hidden));
     start.hidden = !resume.hidden;
     historyPanel.hidden = start.hidden;
