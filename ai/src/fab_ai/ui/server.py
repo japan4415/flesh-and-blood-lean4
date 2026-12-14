@@ -14,7 +14,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from fab_ai.decks.fabrary import DeckDefinition
+from fab_ai.decks.practice import serving_bravo
+from fab_ai.env.replay import deck_digest
 from fab_ai.model.release import Release, Storage, load_release
 from fab_ai.train.kifu import KifuRecord, load_kifu, save_kifu
 from fab_ai.ui.inspector import GameInspectorSession
@@ -300,9 +301,7 @@ def create_server(
                 if not re.fullmatch(r"[A-Z0-9_]{1,64}", hero) or candidate.engine != release.engine:
                     raise ValueError("Invalid matchup")
                 matchups[hero] = candidate
-            deck = DeckDefinition.model_validate_json(os.environ.pop("FAB_SERVING_DECK"))
-            if deck.format != "silver_age" or not re.fullmatch(r"[a-zA-Z0-9_-]{1,120}", deck.deck_id):
-                raise ValueError("Invalid deck")
+            deck = serving_bravo()
             kwargs["serving_deck"] = deck
             kwargs["release"] = load_release(storage, release)
             if "opponent_hero" in kwargs["release"]:
@@ -319,6 +318,8 @@ def create_server(
                 artifact = load_release(storage, matchups[hero])
                 if artifact.get("opponent_hero") != hero:
                     raise ValueError("Mismatched hero")
+                if artifact.get("bravo_digest") != deck_digest(deck):
+                    raise ValueError("Mismatched Bravo deck")
                 return session._build_model(artifact), matchups[hero].version
             except Exception:  # noqa: BLE001 -- keep storage failures private
                 raise RuntimeError("Failed to load approved matchup") from None

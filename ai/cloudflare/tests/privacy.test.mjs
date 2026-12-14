@@ -22,6 +22,7 @@ test("private game, review and match responses respect the browser session", { t
   let branches = 0;
   const env = {
     STORAGE_BUCKET: await mf.getR2Bucket("STORAGE_BUCKET"),
+    FAB_SERVING_DECK: "original",
     FAB_MODEL_RELEASE: JSON.stringify({
       schema_version: "fab-inference-v1", version: "test", engine: "a".repeat(40), sha256: "b".repeat(64),
     }),

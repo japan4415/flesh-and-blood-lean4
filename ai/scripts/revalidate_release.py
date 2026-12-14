@@ -51,6 +51,7 @@ def prepare(reader: Storage, source: Release, version: str, target: str) -> tupl
     }
     if "opponent_hero" in old:
         artifact["opponent_hero"] = old["opponent_hero"]
+        artifact["bravo_digest"] = old["bravo_digest"]
     buffer = io.BytesIO()
     torch.save(artifact, buffer)
     data = buffer.getvalue()

@@ -10,7 +10,9 @@ import httpx
 import pytest
 import torch
 
+from fab_ai.decks.fabrary import load_deck_file
 from fab_ai.env.backend import DEFAULT_SERVER_BIN
+from fab_ai.env.replay import deck_digest
 from fab_ai.model.network import FabPolicyValueNet, ModelConfig
 from fab_ai.model.release import (
     Release,
@@ -261,7 +263,10 @@ def test_kodachi_practice_game(artifact, monkeypatch, sample, custom):
     monkeypatch.setenv("FAB_SERVING", "1")
     monkeypatch.setenv("FAB_MODEL_READER", storage.model_dump_json())
     monkeypatch.setenv("FAB_MODEL_RELEASE", release.model_dump_json())
-    monkeypatch.setenv("FAB_SERVING_DECK", DEFAULT_DECK_PATH.read_text())
+    bravo = load_deck_file(DEFAULT_DECK_PATH)
+    bravo.deck_id = "runtime"
+    bravo.pool.reverse()
+    monkeypatch.setenv("FAB_SERVING_DECK", bravo.model_dump_json())
     with create_server(port=0) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -323,6 +328,10 @@ def test_kodachi_practice_game(artifact, monkeypatch, sample, custom):
                         server.session._backend, 2, 100, record.replay.identity, oracle=False
                     )
                 )
+                assert record.deck1_path == "decks/silver_age/runtime.json"
+                assert record.replay.identity.decks[1] == deck_digest(bravo)
+                if not custom:
+                    assert record.replay.identity.decks[0] == deck_digest(bravo)
                 assert record.usage == "private_review"
                 for blocked in (
                     record.model_copy(update={"kifu_id": "renamed"}),
@@ -377,13 +386,18 @@ def dorinthea_pool():
     return " ".join(["WTR_114", "WTR_115", *cards, *cards])
 
 
-def test_specialist_loaded_only_after_hero_validation(artifact, monkeypatch):
+@pytest.mark.parametrize("changed", [False, True])
+def test_specialist_loaded_only_after_hero_validation(artifact, monkeypatch, changed):
     import uuid
 
     storage, mirror, client = artifact
     data = client.put_object.call_args.kwargs["Body"]
     checkpoint = verified_checkpoint(data, mirror.sha256)
     checkpoint["opponent_hero"] = "WTR_114"
+    bravo = load_deck_file(DEFAULT_DECK_PATH)
+    checkpoint["bravo_digest"] = deck_digest(bravo)
+    if changed:
+        bravo.default_loadout.deck.reverse()
     specialist = publish(storage, checkpoint, "dor", mirror.engine)
     blobs = {mirror.key: data, specialist.key: client.put_object.call_args.kwargs["Body"]}
     client.get_object.side_effect = lambda Bucket, Key: {"Body": io.BytesIO(blobs[Key])}
@@ -392,7 +406,7 @@ def test_specialist_loaded_only_after_hero_validation(artifact, monkeypatch):
     monkeypatch.setenv("FAB_MODEL_RELEASE", json.dumps({
         **mirror.model_dump(), "matchups": {"WTR_114": specialist.model_dump()},
     }))
-    monkeypatch.setenv("FAB_SERVING_DECK", DEFAULT_DECK_PATH.read_text())
+    monkeypatch.setenv("FAB_SERVING_DECK", bravo.model_dump_json())
     with create_server(port=0) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -403,6 +417,10 @@ def test_specialist_loaded_only_after_hero_validation(artifact, monkeypatch):
                 assert api.post(path, json=start | {"pool": "WTR_114"}).status_code == 409
                 assert client.get_object.call_count == 1
                 res = api.post(path, json=start | {"pool": dorinthea_pool()})
+                if changed:
+                    assert res.status_code == 503
+                    assert server.practice is None
+                    return
                 assert res.json()["specialized"]
                 assert client.get_object.call_args.kwargs["Key"] == specialist.key
                 assert api.post(path, json=start).status_code == 409

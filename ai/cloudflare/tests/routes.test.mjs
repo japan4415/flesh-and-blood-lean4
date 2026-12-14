@@ -168,7 +168,7 @@ test("practice uses an isolated session and saves the private record before repo
 	const record = JSON.stringify({ kifu_id: game, seed: 7 });
 	const writes = [];
 	const env = {
-		FAB_MODEL_RELEASE: manifest,
+		FAB_MODEL_RELEASE: manifest, FAB_SERVING_DECK: "original",
 		FAB_AI_SESSION: { idFromName: String, get: () => ({
 			async fetch(req) {
 				assert.equal(req.url, "http://container/internal/practice");
@@ -209,7 +209,7 @@ test("only the owner can replay without inference, version drift hides analysis"
 	const frames = [{ board: { result: "ongoing" }, action: 0, review: { value: 0.1, policy: [1] } }];
 	const objects = new Map();
 	const env = {
-		FAB_MODEL_RELEASE: manifest,
+		FAB_MODEL_RELEASE: manifest, FAB_SERVING_DECK: "original",
 		FAB_AI_SESSION: { idFromName: String, get: () => ({
 			fetch: async () => Response.json({ game, revision: 2, board, record, frames }),
 		}) },
@@ -248,6 +248,11 @@ test("only the owner can replay without inference, version drift hides analysis"
 	assert.deepEqual(await (await read(owner)).json(), {
 		model: release.version, compatible: true, final: board, frames,
 	});
+	env.FAB_SERVING_DECK = "different";
+	const changed = await (await read(owner)).json();
+	assert.equal(changed.compatible, false);
+	assert.equal(changed.frames[0].review, null);
+	env.FAB_SERVING_DECK = "original";
 	const drift = async (changes, mismatch) => {
 		env.FAB_MODEL_RELEASE = JSON.stringify({ ...release, ...changes });
 		assert.deepEqual(await (await read(owner)).json(), {
@@ -324,7 +329,7 @@ test("branch restores only the owner's compatible archive and never writes or re
 	const frames = [{ board, action: 0 }];
 	let stored, writes = 0, calls = 0;
 	const env = {
-		FAB_MODEL_RELEASE: manifest,
+		FAB_MODEL_RELEASE: manifest, FAB_SERVING_DECK: "original",
 		FAB_AI_SESSION: { idFromName: String, get: () => ({
 			fetch: async req => {
 				const input = await req.json();

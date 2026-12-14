@@ -8,12 +8,14 @@ from tempfile import TemporaryDirectory
 import torch
 
 from fab_ai.decks.fabrary import load_deck_file
+from fab_ai.decks.practice import serving_bravo
 from fab_ai.env.backend import DEFAULT_SERVER_BIN
+from fab_ai.env.replay import deck_digest
 from fab_ai.env.vec_env import VectorizedFabEnv
 from fab_ai.model.network import FabPolicyValueNet, ModelConfig
 from fab_ai.model.release import Release, Storage, load_release
 from fab_ai.train.ppo import PPOConfig, PPOTrainer
-from fab_ai.ui.inspector import DEFAULT_DECK_PATH, ensure_catalog
+from fab_ai.ui.inspector import ensure_catalog
 
 
 def main() -> None:
@@ -24,7 +26,7 @@ def main() -> None:
     parser.add_argument("--iterations", type=int, default=4)
     parser.add_argument("--seed", type=int, default=123456)
     args = parser.parse_args()
-    bravo = load_deck_file(DEFAULT_DECK_PATH)
+    bravo = serving_bravo()
     opponent = load_deck_file(args.opponent)
     if opponent.format != "silver_age" or min(args.games, args.iterations) < 1:
         parser.error("Expected a Silver Age opponent and positive counts")
@@ -52,7 +54,7 @@ def main() -> None:
     os.umask(0o077)
     trainer.save_checkpoint(args.out, extra={
         "source_release": mirror.model_dump(), "opponent_hero": opponent.hero,
-        "engine": mirror.engine, "games": args.games * args.iterations,
+        "engine": mirror.engine, "bravo_digest": deck_digest(bravo), "games": args.games * args.iterations,
     })
 
 
