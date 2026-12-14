@@ -43,6 +43,10 @@ def _versions(binary: Path, modified_ns: int, fmt: str) -> tuple[str, str]:
     return engine, digest(json.loads(catalog))
 
 
+def deck_digest(deck: DeckDefinition) -> str:
+    return digest(SubprocessFabBackend.encode_deck(deck))
+
+
 def identity(binary: Path, d0: DeckDefinition, d1: DeckDefinition, seed: int) -> ReplayIdentity:
     if d0.format != d1.format:
         raise ValueError("Deck format mismatch")
@@ -53,10 +57,7 @@ def identity(binary: Path, d0: DeckDefinition, d1: DeckDefinition, seed: int) ->
         engine=engine,
         rules=digest([engine, SessionConfig(format=d0.format).to_dict()]),
         cards=cards,
-        decks=(
-            digest(SubprocessFabBackend.encode_deck(d0)),
-            digest(SubprocessFabBackend.encode_deck(d1)),
-        ),
+        decks=(deck_digest(d0), deck_digest(d1)),
         seed=seed,
     )
 

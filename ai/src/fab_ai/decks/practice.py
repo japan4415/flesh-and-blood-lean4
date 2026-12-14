@@ -1,9 +1,22 @@
 """Convert Kodachi's ordered SA pool to a deterministic Lean loadout."""
 
+import os
 import re
 
 from fab_ai.cards import CardCatalog
 from fab_ai.decks.fabrary import DeckDefinition, DefaultLoadout
+
+
+def serving_bravo() -> DeckDefinition:
+    """Use the same private deck for practice and matchup training."""
+    try:
+        deck = DeckDefinition.model_validate_json(os.environ.pop("FAB_SERVING_DECK"))
+        if (deck.format == "silver_age" and deck.hero == "BDD_001"
+                and re.fullmatch(r"[a-zA-Z0-9_-]{1,120}", deck.deck_id)):
+            return deck
+    except (KeyError, ValueError):
+        pass
+    raise ValueError("Missing or invalid Silver Age Bravo deck")
 
 
 def practice_deck(text: str, catalog: CardCatalog) -> DeckDefinition:

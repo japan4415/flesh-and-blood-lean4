@@ -7,14 +7,14 @@ from dataclasses import replace
 from typing import Any
 
 from fab_ai.agents.neural import NeuralAgent
-from fab_ai.decks.fabrary import load_deck_file
+from fab_ai.decks.fabrary import DeckDefinition
 from fab_ai.decks.practice import practice_deck
 from fab_ai.encoding.state import StateEncoder
 from fab_ai.env.backend import SessionConfig, StepResult
 from fab_ai.env.replay import ReplayTrace, identity, state_key
 from fab_ai.model.network import FabPolicyValueNet
 from fab_ai.train.kifu import KifuRecord
-from fab_ai.ui.inspector import DEFAULT_DECK_PATH, GameInspectorSession
+from fab_ai.ui.inspector import GameInspectorSession
 
 Specialist = Callable[[str], tuple[FabPolicyValueNet, str] | None]
 
@@ -32,12 +32,19 @@ def _policy(session: GameInspectorSession, hero: str, bravo: str, specialist: Sp
     return mirror, None
 
 
+def _bravo(session: GameInspectorSession) -> DeckDefinition:
+    if session._serving_deck is None:
+        raise RuntimeError("Missing serving deck")
+    return session._serving_deck
+
+
 class PracticeGame:
     """Called under the session lock, including prediction and Lean step."""
 
     def __init__(self, session: GameInspectorSession, game: str, *, sample: bool = False,
                  pool: str | None = None, specialist: Specialist | None = None):
-        deck = load_deck_file(DEFAULT_DECK_PATH)
+        deck = _bravo(session)
+        self.bravo = deck
         self.pool = pool
         self.player = deck if pool is None else practice_deck(pool, session.catalog)
         self.game = game
@@ -120,7 +127,7 @@ class PracticeGame:
                 kifu_id=self.game,
                 created_at=dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
                 deck0_path=f"decks/silver_age/{self.player.deck_id}.json",
-                deck1_path="decks/silver_age/sample.json",
+                deck1_path=f"decks/silver_age/{self.bravo.deck_id}.json",
                 deck_name=self.player.name,
                 seed=self.seed,
                 seat0="human",
@@ -170,7 +177,7 @@ def try_alternative(
         or type(action) is not int or action < 0
     ):
         raise ValueError("Invalid branch")
-    deck = load_deck_file(DEFAULT_DECK_PATH)
+    deck = _bravo(session)
     player = practice_deck(request["pool"], session.catalog) if "pool" in request else deck
     if trace.identity != identity(session.binary, player, deck, record.seed):
         raise ValueError("Incompatible replay")

@@ -444,8 +444,8 @@ export async function practice(request: Request, env: Env): Promise<Response> {
 		if (typeof command.game !== "string" || !uuid.test(command.game) ||
 			!["start", "move", "state", "replay", "branch"].includes(command.op)) return invalid();
 		const key = prefix + command.game + ".json";
-		const session = await inferenceSession("practice:" + sid + ":" + command.game,
-			env.FAB_MODEL_RELEASE, "silver-age-sample");
+		const session = env.FAB_SERVING_DECK ? await inferenceSession("practice:" + sid + ":" + command.game,
+			env.FAB_MODEL_RELEASE, env.FAB_SERVING_DECK) : null;
 		let payload: unknown = command;
 		if (command.op === "replay" || command.op === "branch") {
 			const object = await bucket.get(key);
