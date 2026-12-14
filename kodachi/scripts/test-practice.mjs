@@ -168,3 +168,18 @@ test("replay notices explain verified mismatches without echoing unknown reasons
     assert.deepEqual(reviewTimeline({ frames: [{ review: { value: .3 } }], compatible }).values, [null]);
   }
 });
+
+test("only start accepts an ordered Silver Age pool, never a model selector", async () => {
+  const cookie = "__Host-kodachi_practice=" + crypto.randomUUID();
+  const env = {
+    PRACTICE_LIMIT: { limit: async () => ({ success: true }) },
+    PRACTICE: { fetch: async (_, init) => Response.json(JSON.parse(init.body)) },
+  };
+  const pool = "WTR_114" + " WTR_176_R".repeat(55);
+  const start = { op: "start", game, pool, opponent: "sample" };
+  assert.deepEqual(await (await practice(request(start, cookie), env)).json(), start);
+  for (const change of [{ op: "state" }, { model: "xyz" }, { pool: pool + " WTR_115" },
+    { pool: "WTR_114" }, { pool: "../secret" }, { pool: [pool] }]) {
+    assert.equal((await practice(request({ ...start, ...change }, cookie), env)).status, 400);
+  }
+});

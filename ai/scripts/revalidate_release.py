@@ -49,6 +49,8 @@ def prepare(reader: Storage, source: Release, version: str, target: str) -> tupl
         "model_config": old["model_config"],
         "model_state_dict": old["model_state_dict"],
     }
+    if "opponent_hero" in old:
+        artifact["opponent_hero"] = old["opponent_hero"]
     buffer = io.BytesIO()
     torch.save(artifact, buffer)
     data = buffer.getvalue()

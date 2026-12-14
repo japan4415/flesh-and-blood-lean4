@@ -239,6 +239,30 @@ def check_settings(browser):
     print("Settings, manual first move and pass cancellation passed")
 
 
+def check_practice_import(browser):
+    cards = [f'WTR_{i}_{"RYB"[(i-176)%3]}' for i in range(176, 196)]
+    pool = " ".join(["WTR_114", "WTR_115", *cards, *cards])
+    for saved in (False, True):
+        page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
+        page.set_default_timeout(8000)
+        page.route("**/*", serve)
+        page.goto(ORIGIN)
+        page.evaluate("""deck => localStorage.setItem("kodachi-decks-v1/silver-age",
+            JSON.stringify([{ name: "Test", deck }]))""", pool)
+        page.goto(ORIGIN + "silver-age?practice")
+        page.select_option("#practice-deck", pool if saved else "import")
+        if not saved:
+            page.fill("#practice-input", "Hero: WTR_114\nWTR_115\n" + "\n".join(cards * 2))
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        sent = []
+        page.on("request", lambda r: sent.append(r.post_data_json) if r.url.endswith("/api/practice") else None)
+        page.tap("#practice-start")
+        page.wait_for_selector("#duel")
+        assert [r["pool"] for r in sent if r["op"] == "start"] == [pool]
+        assert not page.is_visible("#practice-deck")
+        page.close()
+
+
 def check_page_language(browser):
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.set_default_timeout(5000)
@@ -955,6 +979,7 @@ def main():
         check_keyboard(browser)
         check_language(browser)
         check_settings(browser)
+        check_practice_import(browser)
         check_page_language(browser)
         check_required_destruction(browser)
         check_wasm_choices(browser)

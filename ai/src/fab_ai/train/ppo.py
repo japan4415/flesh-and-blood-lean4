@@ -623,6 +623,7 @@ class PPOTrainer:
         base_seed: int,
         opp_slots: list[tuple[str, FabPolicyValueNet | None]],
         starting_life: float = 20.0,
+        learner_seat: int | None = None,
     ) -> tuple[list[list[Transition]], dict[str, int], float]:
         """High-throughput Idea 2 rollout: asynchronous dynamic batching across `W` persistent Lean workers.
 
@@ -660,7 +661,7 @@ class PPOTrainer:
             mode, opp_m = opp_slots[g_id % len(opp_slots)]
             env_mode[e_idx] = mode
             env_opp_net[e_idx] = opp_m
-            env_learner_seat[e_idx] = g_id % 2
+            env_learner_seat[e_idx] = g_id % 2 if learner_seat is None else learner_seat
             env_hist[e_idx] = HistoryTracker(catalog)
             env_trajs[e_idx] = [[], []]
             env_turns[e_idx] = [[], []]

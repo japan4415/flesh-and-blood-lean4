@@ -250,8 +250,8 @@ def test_compatibility_publication_requires_reviewed_digest(
     assert Release.model_validate_json(capsys.readouterr().out) == result
 
 
-@pytest.mark.parametrize("sample", [False, True])
-def test_kodachi_practice_game(artifact, monkeypatch, sample):
+@pytest.mark.parametrize(("sample", "custom"), [(False, False), (True, False), (False, True)])
+def test_kodachi_practice_game(artifact, monkeypatch, sample, custom):
     """Run a neural match to completion and verify the stored trace against Lean."""
     import uuid
 
@@ -279,6 +279,9 @@ def test_kodachi_practice_game(artifact, monkeypatch, sample):
                 assert send("start", model="unknown").status_code == 409
                 assert send("start", opponent="invalid").status_code == 409
                 options = {"opponent": "sample"} if sample else {}
+                if custom:
+                    assert send("start", pool="WTR_114" + " WTR_176_R" * 40).status_code == 409
+                    options["pool"] = dorinthea_pool()
                 state = send("start", **options).json()
                 assert server.practice.agent.greedy is not sample
                 assert send("start", **({} if sample else {"opponent": "sample"})).status_code == 409
@@ -346,6 +349,12 @@ def test_kodachi_practice_game(artifact, monkeypatch, sample):
                     "record": state["record"], "frame": i, "choices": st.legal_actions,
                     "played": played, "action": (played + 1) % st.num_actions,
                 }
+                if custom:
+                    assert state["pool"] == options["pool"]
+                    assert not state["specialized"]
+                    assert record.replay.identity.decks[0] != record.replay.identity.decks[1]
+                    assert send("branch", **branch).status_code == 409
+                    branch["pool"] = state["pool"]
                 trial = send("branch", **branch)
                 assert trial.status_code == 200
                 assert set(trial.json()) == {"board"}
@@ -358,6 +367,45 @@ def test_kodachi_practice_game(artifact, monkeypatch, sample):
                 record.replay.states[0] = "0" * 64
                 assert send("branch", **(branch | {"record": record.model_dump_json()})).status_code == 409
                 assert send("state").json() == state
+        finally:
+            server.shutdown()
+            server.session.close()
+
+
+def dorinthea_pool():
+    cards = [f'WTR_{i}_{"RYB"[(i-176)%3]}' for i in range(176, 196)]
+    return " ".join(["WTR_114", "WTR_115", *cards, *cards])
+
+
+def test_specialist_loaded_only_after_hero_validation(artifact, monkeypatch):
+    import uuid
+
+    storage, mirror, client = artifact
+    data = client.put_object.call_args.kwargs["Body"]
+    checkpoint = verified_checkpoint(data, mirror.sha256)
+    checkpoint["opponent_hero"] = "WTR_114"
+    specialist = publish(storage, checkpoint, "dor", mirror.engine)
+    blobs = {mirror.key: data, specialist.key: client.put_object.call_args.kwargs["Body"]}
+    client.get_object.side_effect = lambda Bucket, Key: {"Body": io.BytesIO(blobs[Key])}
+    monkeypatch.setenv("FAB_SERVING", "1")
+    monkeypatch.setenv("FAB_MODEL_READER", storage.model_dump_json())
+    monkeypatch.setenv("FAB_MODEL_RELEASE", json.dumps({
+        **mirror.model_dump(), "matchups": {"WTR_114": specialist.model_dump()},
+    }))
+    monkeypatch.setenv("FAB_SERVING_DECK", DEFAULT_DECK_PATH.read_text())
+    with create_server(port=0) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with httpx.Client(base_url=f"http://127.0.0.1:{server.server_port}", timeout=30) as api:
+                start = {"op": "start", "game": str(uuid.uuid4())}
+                path = "/internal/practice"
+                assert api.post(path, json=start | {"pool": "WTR_114"}).status_code == 409
+                assert client.get_object.call_count == 1
+                res = api.post(path, json=start | {"pool": dorinthea_pool()})
+                assert res.json()["specialized"]
+                assert client.get_object.call_args.kwargs["Key"] == specialist.key
+                assert api.post(path, json=start).status_code == 409
         finally:
             server.shutdown()
             server.session.close()

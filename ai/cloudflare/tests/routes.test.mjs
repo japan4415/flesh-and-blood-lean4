@@ -316,6 +316,7 @@ test("match containers start offline and never receive inference secrets", async
 test("branch restores only the owner's compatible archive and never writes or returns the record", async () => {
 	const game = crypto.randomUUID();
 	const owner = crypto.randomUUID();
+	const pool = "WTR_114" + " WTR_176_R".repeat(40);
 	const choices = [{ idx: 0 }, { idx: 1 }];
 	const board = { result: "ongoing", actions: choices };
 	const record = '{"seed":18446744073709551615}';
@@ -327,10 +328,10 @@ test("branch restores only the owner's compatible archive and never writes or re
 			fetch: async req => {
 				const input = await req.json();
 				if (input.op === "state") {
-					return Response.json({ game, revision: 3, board: { result: "draw" }, record, frames });
+					return Response.json({ game, revision: 3, board: { result: "draw" }, record, frames, pool, specialized: true, matchupVersion: "special" });
 				}
 				calls++;
-				assert.deepEqual(input, { op: "branch", game, action: 1, frame: 0, choices, played: 0, record });
+				assert.deepEqual(input, { op: "branch", game, action: 1, frame: 0, choices, played: 0, record, pool });
 				return Response.json({ board, record, frames, seed: 123 });
 			},
 		}) },
@@ -345,6 +346,9 @@ test("branch restores only the owner's compatible archive and never writes or re
 	const branch = { op: "branch", game, action: 1, frame: 0 };
 	assert.equal((await send(owner, { game, op: "state" })).status, 200);
 	const original = stored;
+	const replay = await (await send(owner, { game, op: "replay" })).json();
+	assert.equal(replay.model, "special");
+	assert.equal(replay.pool, undefined);
 	assert.equal((await send(crypto.randomUUID(), branch)).status, 404);
 	for (const change of [{ frame: 1 }, { action: 0 }, { action: 2 }, { record }, { choices }]) {
 		assert.equal((await send(owner, { ...branch, ...change })).status, 400);

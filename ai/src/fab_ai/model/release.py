@@ -62,6 +62,10 @@ def publish(storage: Storage, checkpoint: dict, version: str, engine: str) -> Re
         "model_config": checkpoint["model_config"],
         "model_state_dict": checkpoint["model_state_dict"],
     }
+    if "opponent_hero" in checkpoint:
+        if checkpoint.get("engine") != engine:
+            raise ValueError("Matchup engine mismatch")
+        artifact["opponent_hero"] = checkpoint["opponent_hero"]
     buffer = io.BytesIO()
     torch.save(artifact, buffer)
     data = buffer.getvalue()
