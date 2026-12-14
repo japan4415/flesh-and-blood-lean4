@@ -239,6 +239,36 @@ def check_settings(browser):
     print("Settings, manual first move and pass cancellation passed")
 
 
+def check_practice_recovery(browser):
+    page = browser.new_page()
+    page.set_default_timeout(8000)
+    calls = []
+
+    def unavailable(route):
+        body = route.request.post_data_json
+        calls.append(body)
+        if body["op"] == "move" or (body["op"] == "start" and len(calls) <= 3):
+            return route.fulfill(status=503, json={"error": "request_failed"})
+        return serve(route)
+
+    page.route("**/*", serve)
+    page.route(ORIGIN + "api/practice", unavailable)
+    page.goto(ORIGIN + "silver-age?practice")
+    page.click("#practice-start")
+    page.wait_for_function("document.querySelector('#practice-status').textContent.includes('起動できません')")
+    assert calls[1] == calls[2] and calls[1]["op"] == "start"
+    assert page.is_visible("#practice-start") and not page.is_visible("#practice-resume")
+    assert not page.evaluate("sessionStorage.getItem('kodachi-practice-v1')")
+    page.click("#practice-start")
+    page.click("#duel-hand [data-action=selectCard]")
+    page.click(".duel-selection [data-action=play]")
+    page.click("#practice-resume")
+    page.wait_for_selector("#duel")
+    assert [c["op"] for c in calls[-3:]] == ["start", "move", "state"]
+    assert calls[-2]["game"] == calls[-1]["game"]
+    page.close()
+
+
 def check_practice_import(browser):
     cards = [f'WTR_{i}_{"RYB"[(i-176)%3]}' for i in range(176, 196)]
     pool = " ".join(["WTR_114", "WTR_115", *cards, *cards])
@@ -979,6 +1009,7 @@ def main():
         check_keyboard(browser)
         check_language(browser)
         check_settings(browser)
+        check_practice_recovery(browser)
         check_practice_import(browser)
         check_page_language(browser)
         check_required_destruction(browser)

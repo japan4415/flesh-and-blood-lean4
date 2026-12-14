@@ -1,6 +1,9 @@
 import { language, t } from "./duel-language.js";
 
 const english = {
+  "AI の起動を再試行しています…": "Retrying AI startup…",
+  "AI を起動できませんでした。少し待ってからもう一度開始してください。": "The AI could not start. Wait a moment and start again.",
+  "AI が一時的に応答できません。少し待ってから「再接続」を押してください。": "The AI is temporarily unavailable. Wait a moment and reconnect.",
   "ヒーローを指定してください。": "Choose a hero.",
   "対戦フォーマットを確認してください。": "Check the game format.",
   "成人ヒーローを指定してください。": "Choose an adult hero.",

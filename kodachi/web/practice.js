@@ -92,7 +92,16 @@ async function run(op, action) {
     const body = op === "move" ? { op, game, revision: view.revision, action } : { op, game };
     if (pool) body.pool = pool;
     if (sample) body.opponent = "sample";
-    let state = await post(body);
+    let state;
+    try {
+      state = await post(body);
+    } catch (error) {
+      if (op !== "start" || error.message !== "503") throw error;
+      // Start is idempotent for the same game, pool and policy. Never retry a move.
+      setText(status, "AI の起動を再試行しています…");
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      state = await post(body);
+    }
     while (state.thinking && state.game === game) {
       setText(status, "AI が考えています…");
       if (view && op === "move") board.show(view, false, true, { thinking: true });
@@ -125,7 +134,8 @@ async function run(op, action) {
     const code = error.name === "TimeoutError" ? error.name : error.message;
     const invalid = op === "start" && decks.value && ["import", "400", "409"].includes(code);
     const unsupported = sample && ["400", "409"].includes(code);
-    const expired = invalid || unsupported || ["410", "401", "403", "404"].includes(code);
+    const unavailable = code === "503" && op === "start";
+    const expired = unavailable || invalid || unsupported || ["410", "401", "403", "404"].includes(code);
     // A failed response can follow a committed move. Never resend the move on retry.
     board.show(undefined, false, false);
     if (expired) {
@@ -138,7 +148,9 @@ async function run(op, action) {
       setText(start, "新しく対戦");
     }
     resume.hidden = !game;
-    setText(status, invalid ? "デッキを確認してください。Silver Age のヒーローとメイン40枚が必要です。"
+    setText(status, unavailable ? "AI を起動できませんでした。少し待ってからもう一度開始してください。"
+      : code === "503" && game ? "AI が一時的に応答できません。少し待ってから「再接続」を押してください。"
+      : invalid ? "デッキを確認してください。Silver Age のヒーローとメイン40枚が必要です。"
       : unsupported ? "抽選方式を開始できません。最も確率が高い手を選ぶ方式でお試しください。"
       : connectionError(code, !resume.hidden));
     start.hidden = !resume.hidden;

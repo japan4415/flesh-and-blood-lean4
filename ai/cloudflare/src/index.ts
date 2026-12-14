@@ -164,10 +164,20 @@ export class FabAiSession extends Container<Env> {
 	// A Durable Object may be evicted while its container is still running.
 	private role = this.ctx.storage.kv.get<string>("kodachi-container-role");
 
+	// The runtime's default SIGTERM may leave a PID 1 process alive indefinitely.
+	// Only the platform's idle timeout may reclaim a running game this way.
+	override async onActivityExpired(): Promise<void> {
+		if (this.ctx.container?.running) await this.destroy();
+	}
+
 	override async fetch(request: Request): Promise<Response> {
 		const isMatch = new URL(request.url).pathname === "/internal/match";
 		const role = isMatch ? "match" : "inference";
 		if (this.role && this.role !== role) return jsonResponse({ error: "invalid" }, 403);
+		// Practice positions live only in memory. Never allocate a new container
+		// just to discover that a previous game has already expired.
+		if (request.headers.has("X-Practice-Resume") && !this.ctx.container?.running)
+			return jsonResponse({ error: "expired" }, 410);
 		if (isMatch) {
 			const game = request.headers.get("X-Match-Game");
 			if (!game || !this.ctx.id.equals(this.env.FAB_AI_SESSION.idFromName(matchName(game))))
@@ -466,7 +476,10 @@ export async function practice(request: Request, env: Env): Promise<Response> {
 		const sessions = env.FAB_AI_SESSION;
 		const stub = sessions.get(sessions.idFromName(session.name));
 		const res = await stub.fetch(new Request("http://container/internal/practice", {
-			method: "POST", body: JSON.stringify(payload), headers: { "Content-Type": "application/json" },
+			method: "POST", body: JSON.stringify(payload), headers: {
+				"Content-Type": "application/json",
+				...(["state", "move"].includes(command.op) ? { "X-Practice-Resume": "1" } : {}),
+			},
 		}));
 		if (!res.ok) return jsonResponse({ error: "request_failed" }, res.status);
 		if (command.op === "branch") {

@@ -172,6 +172,7 @@ test("practice uses an isolated session and saves the private record before repo
 		FAB_AI_SESSION: { idFromName: String, get: () => ({
 			async fetch(req) {
 				assert.equal(req.url, "http://container/internal/practice");
+				assert.equal(req.headers.get("X-Practice-Resume"), "1");
 				return Response.json({ game, revision: 10, record, board: { result: "won" } });
 			},
 		}) },
@@ -359,4 +360,20 @@ test("branch restores only the owner's compatible archive and never writes or re
 	assert.equal(calls, 1);
 	assert.equal(writes, 1);
 	assert.equal(stored, original);
+});
+
+test("expired practice releases the instance and resume never cold-starts it", async () => {
+	const ctx = { storage: { kv: { get: () => undefined, put() {} } }, container: { running: true } };
+	const session = new FabAiSession(ctx, {});
+	let destroyed = 0;
+	session.destroy = async () => { destroyed++; ctx.container.running = false; };
+	const resume = () => session.fetch(new Request("http://container/internal/practice", {
+		method: "POST", headers: { "X-Practice-Resume": "1" },
+	}));
+	assert.equal((await resume()).status, 200);
+	await session.onActivityExpired();
+	await session.onActivityExpired();
+	assert.equal(destroyed, 1);
+	assert.equal((await resume()).status, 410);
+	assert.equal((await session.fetch(new Request("http://container/internal/practice"))).status, 200);
 });
