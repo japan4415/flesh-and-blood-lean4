@@ -220,10 +220,13 @@ def try_alternative(
     return {"board": actor_board(state)}
 
 
-def _visible_card(item: dict[str, Any]) -> dict[str, Any]:
+def _visible_card(item: dict[str, Any], *, arsenal_owner: int | None = None) -> dict[str, Any]:
     card: dict[str, Any] = {"id": str(item["oid"]), "card": None}
-    if not item["face_down"] and item.get("card_id"):
+    own_arsenal = arsenal_owner is not None and item.get("owner") == arsenal_owner
+    if (not item["face_down"] or own_arsenal) and item.get("card_id"):
         card["card"] = item["card_id"]
+        if item["face_down"]:
+            card["faceDown"] = True
         if item.get("tapped"):
             card["tapped"] = True
         if item.get("minus_d"):
@@ -236,12 +239,17 @@ def actor_board(state: StepResult) -> dict[str, Any]:
     view = state.view
     if not view:
         raise ValueError("Missing observation")
+    observer = 0 if state.done and state.active_actor is None else state.active_actor
     zones = {}
     for name, zone in view["zones"].items():
         hidden = name in {"opp_hand", "opp_arsenal", "opp_deck", "self_deck"}
+        arsenal_owner = observer if name == "self_arsenal" else None
         zones[name] = {
             "count": zone["count"],
-            "cards": [_visible_card(item) for item in ([] if hidden else zone.get("items", []))],
+            "cards": [
+                _visible_card(item, arsenal_owner=arsenal_owner)
+                for item in ([] if hidden else zone.get("items", []))
+            ],
         }
     progress = view.get("decision_progress") if not state.done else None
     if progress and progress["kind"] == "selection":

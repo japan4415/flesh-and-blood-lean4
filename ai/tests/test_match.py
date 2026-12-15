@@ -96,6 +96,9 @@ def test_http_without_model_and_child_recovery(monkeypatch):
 def test_card_conditions_only_for_visible_cards():
     item = {"oid": 5, "card_id": "example", "tapped": True, "minus_d": 1}
     assert _visible_card({**item, "face_down": True}) == {"id": "5", "card": None}
+    hidden = {**item, "face_down": True, "owner": 1}
+    assert _visible_card(hidden, arsenal_owner=0) == {"id": "5", "card": None}
+    assert _visible_card({**hidden, "card_id": None}, arsenal_owner=1) == {"id": "5", "card": None}
     assert _visible_card({**item, "face_down": False}) == {
         "id": "5",
         "card": "example",

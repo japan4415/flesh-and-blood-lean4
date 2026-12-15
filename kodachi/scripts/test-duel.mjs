@@ -31,11 +31,12 @@ test("private, pending and invalid statistics have distinct labels", () => {
 
 test("card status distinguishes counters from remaining defense and respects visibility", () => {
   const card = "example";
+  assert.deepEqual(cardStatus({ card, faceDown: true }), ["裏向き"]);
   assert.deepEqual(cardStatus({ card, tapped: true, minusDefense: 1 }), ["タップ済み", "防御 −1"]);
   assert.deepEqual(cardStatus({ card, used: true, defense: 0 }), ["使用済み", "防御 0"]);
   assert.deepEqual(cardStatus({ card, destroyed: true, defense: 0 }), ["破壊済み"]);
   for (const hidden of [null, "?", "-"]) {
-    assert.deepEqual(cardStatus({ card: hidden, tapped: true, defense: 1 }), []);
+    assert.deepEqual(cardStatus({ card: hidden, faceDown: true, tapped: true, defense: 1 }), []);
   }
 });
 

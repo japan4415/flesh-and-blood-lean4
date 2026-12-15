@@ -269,6 +269,35 @@ def check_practice_recovery(browser):
     page.close()
 
 
+def check_practice_arsenal(browser):
+    def arsenal(route):
+        body = route.request.post_data_json
+        if body["op"] == "session":
+            return serve(route)
+        board = practice_board()
+        board["zones"]["self_arsenal"] = {
+            "count": 1, "cards": [{"id": "123", "card": "WTR_054_R", "faceDown": True}],
+        }
+        board["zones"]["opp_arsenal"] = {"count": 1, "cards": []}
+        route.fulfill(json={"game": body["game"], "revision": 1, "board": board})
+
+    page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
+    page.set_default_timeout(5000)
+    page.route("**/*", serve)
+    page.route("**/api/practice", arsenal)
+    page.goto(ORIGIN + "silver-age?practice")
+    page.tap("#practice-start")
+    own = page.locator('[data-zone="self.arsenal"]')
+    own.locator(".duel-card-name").wait_for()
+    assert own.locator(".duel-condition").inner_text() == "裏向き"
+    opponent = page.locator('[data-zone="opponent.arsenal"]')
+    assert opponent.is_visible() and not opponent.locator(".duel-card-name").count()
+    own.locator("button[data-action=inspect]").tap()
+    page.wait_for_selector("#duel-inspect[open]")
+    assert own.locator(".duel-card-name").inner_text() in page.inner_text("#duel-inspect-title")
+    page.close()
+
+
 def check_practice_import(browser):
     cards = [f'WTR_{i}_{"RYB"[(i-176)%3]}' for i in range(176, 196)]
     pool = " ".join(["WTR_114", "WTR_115", *cards, *cards])
@@ -1010,6 +1039,7 @@ def main():
         check_language(browser)
         check_settings(browser)
         check_practice_recovery(browser)
+        check_practice_arsenal(browser)
         check_practice_import(browser)
         check_page_language(browser)
         check_required_destruction(browser)

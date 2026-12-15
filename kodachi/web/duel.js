@@ -244,6 +244,7 @@ export function cardStatus(item) {
   if (!item.card || item.card === "?" || item.card === "-") return [];
   if (item.destroyed === true) return [t("破壊済み")];
   const labels = [];
+  if (item.faceDown === true) labels.push(t("裏向き"));
   if (item.tapped) labels.push(t("タップ済み"));
   if (item.used) labels.push(t("使用済み"));
   if (item.defense != null) labels.push(t("防御 ") + statText(item.defense));
