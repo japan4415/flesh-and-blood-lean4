@@ -11,6 +11,8 @@ from fab_ai.env.backend import StepResult, SubprocessFabBackend
 from fab_ai.model.network import FabPolicyValueNet
 from fab_ai.train.ppo import _stack_obs
 
+KINDS = ("attack", "defense", "payment")
+
 
 @dataclass
 class Probe:
@@ -156,10 +158,16 @@ def collect(env: SubprocessFabBackend, agent: NeuralAgent, seed: int) -> list[Pr
     return probes
 
 
-def preference_loss(logits: torch.Tensor, probes: list[Probe]) -> torch.Tensor:
-    """Balance attack, defense and payment independently of their frequency."""
+def preference_loss(
+    logits: torch.Tensor,
+    probes: list[Probe],
+    kinds: tuple[str, ...] = KINDS,
+    *,
+    imitation: float = 0.0,
+) -> torch.Tensor:
+    """Balance decision families independently of their frequency."""
     losses = []
-    for kind in ("attack", "defense", "payment"):
+    for kind in kinds:
         pairs = [
             row[p.preferred] - row[p.rejected]
             for row, p in zip(logits, probes, strict=True)
@@ -167,18 +175,27 @@ def preference_loss(logits: torch.Tensor, probes: list[Probe]) -> torch.Tensor:
         ]
         if not pairs:
             raise ValueError(f"No {kind} examples; generate more games")
-        losses.append(F.softplus(-torch.stack(pairs)).mean())
+        loss = F.softplus(-torch.stack(pairs)).mean()
+        if imitation:
+            # A small auxiliary target among all legal moves, not just the compared pair.
+            targets = [
+                -row.log_softmax(-1)[p.preferred]
+                for row, p in zip(logits, probes, strict=True)
+                if p.kind == kind
+            ]
+            loss = loss + imitation * torch.stack(targets).mean()
+        losses.append(loss)
     return torch.stack(losses).mean()
 
 
 @torch.no_grad()
-def evaluate(model: FabPolicyValueNet, probes: list[Probe]) -> dict:
+def evaluate(model: FabPolicyValueNet, probes: list[Probe], kinds: tuple[str, ...] = KINDS) -> dict:
     if not probes:
         raise ValueError("No probes; generate more games")
     model.eval()
     logits = model(*_stack_obs([p.obs for p in probes], torch.device("cpu")))[0]
     results = {}
-    for kind in ("attack", "defense", "payment"):
+    for kind in kinds:
         pairs = [(row, p) for row, p in zip(logits, probes, strict=True) if p.kind == kind]
         if not pairs:
             raise ValueError(f"No {kind} examples; generate more games")
@@ -191,7 +208,14 @@ def evaluate(model: FabPolicyValueNet, probes: list[Probe]) -> dict:
     return results
 
 
-def fit(model: FabPolicyValueNet, probes: list[Probe], steps: int) -> None:
+def fit(
+    model: FabPolicyValueNet,
+    probes: list[Probe],
+    steps: int,
+    kinds: tuple[str, ...] = KINDS,
+    *,
+    imitation: float = 0.0,
+) -> None:
     """Adapt the action scorer only. Anchor the full legal distribution to the mirror."""
     if not probes:
         raise ValueError("No probes; generate more games")
@@ -204,7 +228,7 @@ def fit(model: FabPolicyValueNet, probes: list[Probe], steps: int) -> None:
         model.zero_grad(set_to_none=True)
         logits = model(*batch)[0]
         kl = F.kl_div(logits.log_softmax(-1), reference, reduction="batchmean")
-        loss = preference_loss(logits, probes) + 0.2 * kl
+        loss = preference_loss(logits, probes, kinds, imitation=imitation) + 0.2 * kl
         loss.backward(inputs=list(model.action_scorer.parameters()))
         torch.nn.utils.clip_grad_norm_(
             model.action_scorer.parameters(), 0.5, error_if_nonfinite=True
