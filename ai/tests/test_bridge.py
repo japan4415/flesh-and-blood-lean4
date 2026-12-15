@@ -195,3 +195,30 @@ def test_selection_inspection_only_includes_visible_legal_choices():
     state.done = True
     assert "inspection" not in actor_board(state)["zones"]
     assert "progress" not in actor_board(state)
+
+
+def test_face_down_arsenal_visible_only_to_owner():
+    deck = load_deck_file(SAMPLE_DECK_PATH)
+    seen = set()
+    with SubprocessFabBackend() as backend:
+        backend.register_matchup(0, deck, deck, SessionConfig(duel_log=True))
+        state = backend.reset(0, 0, 1)
+        for _ in range(20):
+            assert state.view
+            zones = actor_board(state)["zones"]
+            if zones["self_arsenal"]["count"] and zones["opp_arsenal"]["count"]:
+                (item,) = state.view["zones"]["self_arsenal"]["items"]
+                assert item["face_down"] and item["owner"] == state.active_actor
+                assert zones["self_arsenal"]["cards"] == [
+                    {"id": str(item["oid"]), "card": item["card_id"], "faceDown": True}
+                ]
+                assert zones["opp_arsenal"] == {"count": 1, "cards": []}
+                seen.add(state.active_actor)
+                if seen == {0, 1}:
+                    break
+            action = next(
+                (a for a in state.legal_actions if a["kind"] in {"arsenal_put", "pass", "defend_done"}),
+                state.legal_actions[0],
+            )
+            state = backend.step(0, action["idx"])
+    assert seen == {0, 1}
