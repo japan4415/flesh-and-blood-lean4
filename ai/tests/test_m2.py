@@ -158,3 +158,24 @@ def test_asymmetric_oracle_invariance_for_actor() -> None:
         [[Transition(obs=obs, action=1, log_prob=-0.7, value=0.0, reward=1.0, done=True, oracle=o1)]]
     )
     assert np.isfinite(metrics["v_loss"])
+
+
+def test_endgame_fit_only_updates_action_scorer():
+    from fab_ai.train.endgame import Probe, evaluate, fit
+
+    model, encoder, step = _dummy_setup()
+    probes = []
+    for kind, actions in [
+        ("attack", ("attack_weapon", "activate_ability")),
+        ("defense", ("defend_card", "defend_done")),
+        ("payment", ("pass", "play_card")),
+    ]:
+        for action, name in zip(step.legal_actions, actions, strict=True):
+            action["kind"] = name
+        probes.append(Probe(kind, encoder.encode(step), 0, 1))
+    initial = {key: value.clone() for key, value in model.state_dict().items()}
+    fit(model, probes, 2)
+    changed = {key for key, value in model.state_dict().items() if not torch.equal(initial[key], value)}
+    assert changed and all(key.startswith("action_scorer.") for key in changed)
+    for counts in evaluate(model, probes).values():
+        assert counts["total"] == counts["greedy_preferred"] + counts["greedy_rejected"] == 1
