@@ -128,6 +128,7 @@ Dominate は手札から防御できるカードを1枚に制限する。手札�
 
 ## 参照先
 
+- [40戦からの追加学習と現行モデルとの比較](bravo-mirror-training.md)
 - 公式総合ルールの [ターン構成と補充（4.4）](https://rules.fabtcg.com/en/cr/04-game-structure/)、[防御とリアクション（7.3–7.4）](https://rules.fabtcg.com/en/cr/07-combat/)、[Dominate と Crush（8.3）](https://rules.fabtcg.com/en/cr/08-keywords/)
 - [Bravo と Gauntlet of Boulderhold の Lean 実装](../../../FabCards/MPG.lean)（`BDD_001`、`MPG_007`）
 - [Staunch Response の Lean 実装](../../../FabCards/WTR.lean)（`staunchResponse`）
