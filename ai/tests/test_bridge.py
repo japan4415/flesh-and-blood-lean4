@@ -222,3 +222,48 @@ def test_face_down_arsenal_visible_only_to_owner():
             )
             state = backend.step(0, action["idx"])
     assert seen == {0, 1}
+
+
+def test_practice_rejects_unpayable_buckling_blow_without_advancing_live_slot():
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from fab_ai.env.replay import state_key
+    from fab_ai.ui.payment import practice_action
+
+    deck = load_deck_file(SAMPLE_DECK_PATH)
+    with SubprocessFabBackend() as backend:
+        backend.register_matchup(0, deck, deck, SessionConfig(duel_log=True))
+        root = backend.reset(1, 0, 4)
+        # Blue Buckling Blow costs four. Only three reds remain after announcing it.
+        hand = root.view["zones"]["self_hand"]["items"]
+        blue = next(c["oid"] for c in hand if c["card_id"] == "WTR_059_B")
+        attack = next(
+            a["idx"] for a in root.legal_actions
+            if a["kind"] == "play_card" and a["obj1"] == blue
+        )
+        weapon = next(a["idx"] for a in root.legal_actions if a["kind"] == "attack_weapon")
+        backend.clone_slot(1, 2)
+        result = backend.step(2, attack)
+        assert not result.rolled_back
+        for _ in range(2):
+            assert result.legal_actions[0]["kind"] == "pitch_card"
+            result = backend.step(2, 0)
+        assert result.rolled_back
+
+        def predict(obs):
+            assert obs.action_mask[weapon]
+            return (attack if obs.action_mask[attack] else weapon), 0, 0
+
+        mask = np.ones(root.num_actions, dtype=bool)
+        agent = SimpleNamespace(
+            encoder=SimpleNamespace(encode=lambda _: SimpleNamespace(action_mask=mask)),
+            act_encoded=predict,
+        )
+        backend.clone_slot(1, 2)
+        expected = backend.step(2, weapon)
+        assert practice_action(backend, agent, root) == weapon
+        actual = backend.step(1, weapon)
+        assert state_key(actual) == state_key(expected)
+        assert actual.duel_log == expected.duel_log
