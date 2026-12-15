@@ -9,6 +9,7 @@
 | [roadmap.md](roadmap.md) | マイルストーン M0〜M10（途中に M3b。M10 は完了判定）と、証明を積み上げる順序、不変条件カタログ（I1〜I20）、カードの実装状況の定義 | エージェント・人間 |
 | [ai-migration.md](ai-migration.md) | AI コードの公開範囲、履歴の取り込み方法、退避・復旧と移行前の検証結果 | エージェント・人間 |
 | [ai-api.md](ai-api.md) | Kodachi の AI 推論・棋譜解析 API v1、認可と非公開情報の扱い、契約テスト | エージェント・人間 |
+| [Bravo ミラーの戦い方](strategy/silver-age/bravo-mirror.md) | Silver Age の実戦例から、アーセナル、手札の温存、Crush 防御、Dominate による決着を解説 | エージェント・人間 |
 | [lean-guidelines.md](lean-guidelines.md) | Lean 4 のコーディング規約（ツールチェーン、Lake、module system、命名、証明しやすい書き方、テスト、作業の単位とローカルでの検証） | エージェント・人間 |
 | [card-data.md](card-data.md) | カードデータの取り込み（`the-fab-cube/flesh-and-blood-cards` 等）、Name + Pitch の同一性、効果 IR への写像、FaB 特有の難しいカード、新カード・新キーワード追加手順、LSS の権利面の注意 | エージェント・人間 |
 | [coverage.md](coverage.md) | カードセットごとのルール実装状況 | 自動生成 |
