@@ -108,6 +108,7 @@ ENTITY_STATE_DIM = len(ZONE_VOCAB) + 6
 # + tactical action flags(6: is_payable, resource_surplus, is_block_only, from_arsenal, from_equip, dmg_prevented)
 # + defend quality flags(4: eff_def_norm, is_zero_def_noop, is_overblock, prevents_lethal) = 22
 ACTION_PARAM_DIM = 22
+ZERO_DEF_EQUIPMENT = 19
 
 # Training-only Asymmetric Critic oracle feature vector (never fed to Actor):
 # opp_hand summary(8) + opp_arsenal(6) + self_deck_top4(5) + opp_deck_top4(5) = 24
@@ -537,7 +538,7 @@ class StateEncoder:
                 p[18] = min(eff_def, 10.0) / 10.0
                 is_equip_slot = z1 in ("self_head", "self_chest", "self_arms", "self_legs")
                 might_gain_vs_weapon = is_equip_slot and atk_is_weapon and ("guardwell" in spec1.keywords)
-                p[19] = 1.0 if (eff_def <= 0.0 and is_equip_slot and not might_gain_vs_weapon) else 0.0
+                p[ZERO_DEF_EQUIPMENT] = 1.0 if (eff_def <= 0.0 and is_equip_slot and not might_gain_vs_weapon) else 0.0
                 p[20] = 1.0 if leaking <= 0.0 else 0.0
                 p[21] = 1.0 if (leaking >= self_life and (leaking - eff_def) < self_life) else 0.0
 
