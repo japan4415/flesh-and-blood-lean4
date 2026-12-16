@@ -15,6 +15,7 @@ from fab_ai.env.replay import ReplayTrace, identity, state_key
 from fab_ai.model.network import FabPolicyValueNet
 from fab_ai.train.kifu import KifuRecord
 from fab_ai.ui.inspector import GameInspectorSession
+from fab_ai.ui.payment import practice_action
 
 Specialist = Callable[[str], tuple[FabPolicyValueNet, str] | None]
 
@@ -108,8 +109,7 @@ class PracticeGame:
             if self.state.done or self.state.active_actor != 1:
                 break
             position = self.trace.states[-1]
-            visible = replace(self.state, oracle=None, events=[])
-            self.advance(1, position, self.agent.select_action(visible))
+            self.advance(1, position, practice_action(self.backend, self.agent, self.state))
         state = self.state
         result: dict[str, Any] = {"game": self.game, "revision": len(self.actions)}
         if not state.done and state.active_actor == 1:
@@ -213,8 +213,7 @@ def try_alternative(
         for _ in range(64):
             if state.done or state.active_actor != 1:
                 break
-            visible = replace(state, oracle=None, events=[])
-            state = backend.step(slot, agent.select_action(visible))
+            state = backend.step(slot, practice_action(backend, agent, state))
     if state.active_actor not in (None, 0) or (not state.done and state.active_actor != 0):
         raise RuntimeError("No human decision reached")
     return {"board": actor_board(state)}
