@@ -1,0 +1,91 @@
+"""Run a private, resumable four-way Bravo mirror tournament."""
+
+import argparse
+import json
+import multiprocessing as mp
+import subprocess
+import time
+from pathlib import Path
+
+import torch
+
+from fab_ai.env.backend import DEFAULT_SERVER_BIN
+from fab_ai.eval import bravo_fixed, bravo_match
+from fab_ai.eval.bravo_match import CONFIG, MATCHES, MODELS, sha, worker
+from fab_ai.model.release import engine_revision
+from fab_ai.ui import payment
+
+
+def run(args):
+    root = args.output
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if args.pairs < 1 or args.workers < 1 or not 0 <= args.seed <= 2**64 - args.pairs:
+        raise ValueError("Invalid seed range or workers")
+    settings = {"deck": args.deck, "catalog": args.catalog, "binary": args.binary}
+    hashes = {k: sha(v) for k, v in settings.items()}
+    if not hashes["binary"].startswith(engine_revision()):
+        raise ValueError("Expected the pinned Linux engine")
+    catalog = subprocess.check_output([args.binary, "--export-cards", "--format", "silver_age"])
+    if json.loads(catalog) != json.loads(args.catalog.read_text()):
+        raise ValueError("Catalog does not match engine")
+    hashes["runner"] = sha(__file__)
+    for n in MODELS:
+        path, expected = getattr(args, n)
+        if sha(path) != expected:
+            raise ValueError(f"Incorrect digest for {n}")
+        hashes[n] = expected
+        settings[n] = path, expected
+    for module in [bravo_fixed, bravo_match, payment]:
+        hashes[module.__name__] = sha(module.__file__)
+    manifest = {
+        "seed": args.seed,
+        "pairs": args.pairs,
+        "hashes": hashes,
+        "config": CONFIG.to_dict(),
+        "torch": str(torch.__version__),
+    }
+    path = root / "manifest.json"
+    if path.exists():
+        if json.loads(path.read_text()) != manifest:
+            raise ValueError("Cannot resume with different inputs")
+    else:
+        if any(root.iterdir()):
+            raise ValueError("Output must be empty on first run")
+        path.write_text(json.dumps(manifest, indent=2))
+    ctx = mp.get_context("spawn")
+    jobs = ctx.Queue()
+    jobs.cancel_join_thread()
+    workers = [ctx.Process(target=worker, args=(settings, jobs)) for _ in range(args.workers)]
+    for proc in workers:
+        proc.start()
+    try:
+        for seed in range(args.seed, args.seed + args.pairs):
+            for a, b in MATCHES:
+                path = root / f"{seed}-{a}-{b}.json"
+                if not path.exists():
+                    jobs.put((seed, a, b, path))
+        for _ in workers:
+            jobs.put(None)
+        while any(proc.is_alive() for proc in workers):
+            if any(proc.exitcode for proc in workers):
+                raise RuntimeError("Worker failed. Inspect error and resume.")
+            time.sleep(1)
+        if any(proc.exitcode for proc in workers):
+            raise RuntimeError("Worker failed")
+    finally:
+        for proc in workers:
+            if proc.is_alive():
+                proc.terminate()
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    for name in MODELS:
+        p.add_argument("--" + name, nargs=2, required=True, metavar=("FILE", "SHA256"))
+    for name in ["deck", "catalog", "output"]:
+        p.add_argument("--" + name, required=True, type=Path)
+    p.add_argument("--binary", type=Path, default=DEFAULT_SERVER_BIN)
+    p.add_argument("--pairs", type=int, default=500)
+    p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--seed", type=int, default=3100000000)
+    run(p.parse_args())
