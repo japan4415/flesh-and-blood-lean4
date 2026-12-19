@@ -1,4 +1,4 @@
-"""Run a private, resumable four-way Bravo mirror tournament."""
+"""Run a private, resumable Bravo mirror benchmark."""
 
 import argparse
 import json
@@ -47,8 +47,8 @@ def run(args):
     if json.loads(catalog) != json.loads(args.catalog.read_text()):
         raise ValueError("Catalog does not match engine")
     hashes["runner"] = sha(__file__)
-    models, matches = roster(args.imitation)
-    settings["models"] = models
+    models, matches = roster(args.imitation, args.head_to_head)
+    settings["models"] = models[:2] if args.head_to_head else models
     for n in models:
         if getattr(args, n) is None:
             raise ValueError(f"Missing --{n}")
@@ -69,6 +69,8 @@ def run(args):
         "config": CONFIG.to_dict(),
         "torch": str(torch.__version__),
     }
+    if args.head_to_head:
+        manifest["head_to_head"] = True
     path = root / "manifest.json"
     if path.exists():
         if json.loads(path.read_text()) != manifest:
@@ -107,6 +109,11 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
         "--imitation", action="store_true", help="Use finetune and scratch in place of v6 and v5"
+    )
+    p.add_argument(
+        "--head-to-head",
+        action="store_true",
+        help="Run only finetune vs scratch (with --imitation) or v6 vs v5",
     )
     for name in dict.fromkeys(MODELS + IMITATION):
         p.add_argument("--" + name, nargs=2, metavar=("FILE", "SHA256"))

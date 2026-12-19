@@ -102,3 +102,21 @@ def test_first_player_is_not_always_seat_zero(first, monkeypatch):
     row = match.play(Env(), {"v6": int(first), "v5": int(not first)}, None, 42, "v6", "v5", first)
     assert row["result"] == ("win" if first else "loss")
     assert row["margin"] == (5 if first else -5)
+
+
+@pytest.mark.parametrize("imitation,a,b", [(False, "v6", "v5"), (True, "finetune", "scratch")])
+def test_head_to_head(tmp_path, imitation, a, b):
+    populate(tmp_path)
+    manifest = {"seed": 7, "pairs": 2, "imitation": imitation, "head_to_head": True}
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+    for seed in (7, 8):
+        source = tmp_path / f"{seed}-v6-v5.json"
+        rows = json.loads(source.read_text())
+        for row in rows:
+            row.update(a=a, b=b)
+        (tmp_path / f"{seed}-{a}-{b}.json").write_text(json.dumps(rows))
+    data = report(tmp_path)
+    assert data["common_seeds"] == 2 and data["missing_pairs"] == 0
+    assert list(data["matches"]) == [f"{a}-{b}"]
+    assert data["matches"][f"{a}-{b}"]["games"] == 4
+    assert data["against_fixed"] == {}
