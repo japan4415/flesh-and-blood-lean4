@@ -13,7 +13,7 @@ from fab_ai.eval.bravo_match import roster
 
 def read_pairs(root: Path):
     manifest = json.loads((root / "manifest.json").read_text())
-    _, matches = roster(manifest.get("imitation", False))
+    _, matches = roster(manifest.get("imitation", False), manifest.get("head_to_head", False))
     complete = {match: [] for match in matches}
     missing = 0
     for seed in range(manifest["seed"], manifest["seed"] + manifest["pairs"]):
@@ -107,7 +107,7 @@ def report(root, partial=False):
         "against_fixed": {
             f"{a}-{b}": compare(pairs[a, "fixed"], pairs[b, "fixed"])
             for a, b in pairs
-            if b != "fixed"
+            if (a, "fixed") in pairs and (b, "fixed") in pairs
         },
     }
 
