@@ -18,7 +18,13 @@ from fab_ai.ui.payment import practice_action
 
 MODELS = ("v6", "v5", "m35")
 MATCHES = tuple(combinations((*MODELS, "fixed"), 2))
+IMITATION = ("finetune", "scratch", "m35")
 CONFIG = SessionConfig()
+
+
+def roster(imitation):
+    models = IMITATION if imitation else MODELS
+    return models, tuple(combinations((*models, "fixed"), 2))
 
 
 def sha(path):
@@ -87,7 +93,7 @@ def worker(settings, jobs):
     torch.set_num_threads(1)
     deck = load_deck_file(Path(settings["deck"]))
     catalog = CardCatalog.from_json_file(Path(settings["catalog"]))
-    agents = {n: load_model(*settings[n], catalog, deck) for n in MODELS}
+    agents = {n: load_model(*settings[n], catalog, deck) for n in settings["models"]}
     with SubprocessFabBackend(settings["binary"]) as env:
         env.register_matchup(0, deck, deck, CONFIG)
         while (job := jobs.get()) is not None:

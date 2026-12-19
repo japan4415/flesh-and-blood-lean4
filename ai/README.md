@@ -47,6 +47,42 @@ uv run --no-sync python -m fab_ai.eval.bravo_report "$PRIVATE_DIR/paired"
 - `against_fixed` は同じシード・先後で固定戦略と戦ったときの勝率差（左から右を引く）と、右から左に変えたときに勝敗が逆転した件数です。
 - 95%区間は各シードの2試合の平均、またはそのモデル間差を単位に、復元抽出を1万回繰り返した分布の2.5・97.5パーセンタイルです。30組未満または全組同値の場合、区間は未算出です。主比較は v6 対 v5 とし、他の比較は補足に使います。
 
+### 初期重みを変えた模倣学習の比較
+
+`finetune` は M3.5 の重みを読み込み、`scratch` は M3.5 と同じ構造のネットワークをランダムに初期化します。両者とも固定戦略が複数の合法手から選んだ手を交差エントロピーで学習します。勝敗にかかわらず採用し、強制手と対戦相手の手を除きます。方策に関わる層全体が更新対象で、価値推定の正しさは評価しません。
+
+入力は非公開の JSONL で、1行につき `trace` に `ReplayTrace`、`seat` に固定戦略の席番号（0 または 1）を入れます。対戦ごとに別のシードを使用してください。再生時にエンジンとデッキの識別情報、各局面と選択、固定戦略の判断、終局を検証します。訓練用と検証用を試合単位で分けます。
+
+```bash
+set -e
+umask 077
+export OMP_NUM_THREADS=1
+catalog=artifacts/cards_silver_age.json
+for split in train test; do
+  uv run --no-sync python scripts/bravo_demonstrations.py --deck "$BRAVO_DECK" \
+    --catalog "$catalog" --records "$PRIVATE_DIR/$split.jsonl" --output "$PRIVATE_DIR/$split.pt"
+done
+for arm in finetune scratch; do
+  uv run --no-sync python -m fab_ai.train.bravo_imitation --mode "$arm" \
+    --dataset "$PRIVATE_DIR/train.pt" --catalog "$catalog" --base "$M35_PATH" \
+    --base-sha256 "$M35_SHA256" --output "$PRIVATE_DIR/$arm.pt" >"$PRIVATE_DIR/$arm.log" &
+  pids+=("$!")
+done
+for pid in "${pids[@]}"; do wait "$pid"; done
+for arm in finetune scratch; do
+  uv run --no-sync python -m fab_ai.eval.bravo_agreement --catalog "$catalog" \
+    --dataset "$PRIVATE_DIR/test.pt" --model "$PRIVATE_DIR/$arm.pt" "$(tail -1 "$PRIVATE_DIR/$arm.log")"
+done
+uv run --no-sync python scripts/bench_bravo.py --imitation --deck "$BRAVO_DECK" \
+  --catalog "$catalog" --m35 "$M35_PATH" "$M35_SHA256" \
+  --finetune "$PRIVATE_DIR/finetune.pt" "$(tail -1 "$PRIVATE_DIR/finetune.log")" \
+  --scratch "$PRIVATE_DIR/scratch.pt" "$(tail -1 "$PRIVATE_DIR/scratch.log")" \
+  --output "$PRIVATE_DIR/comparison" --seed 3100001000 --pairs 30 --workers 4
+uv run --no-sync python -m fab_ai.eval.bravo_report "$PRIVATE_DIR/comparison"
+```
+
+乱数シード731、バッチサイズ128、AdamW の学習率0.0002、8エポックで揃えます。検証用の一致率は支払い確認前の方策を評価します。実戦では同じ支払い確認を適用します。主比較は両モデルの直接対戦で、対 M3.5 と対固定戦略も確認します。初回の30シードは探索的な比較に使い、本番採用の判断には新しいシードでの追試が必要です。
+
 ### 既存の推論モデルを新しいエンジンで再検証する
 
 信頼できる非公開の Linux 環境で `scripts/build_bridge.sh` を実行し、配信予定のバイナリと SHA-256 を照合します。承認済みの旧版マニフェストを `FAB_MODEL_RELEASE`、配布用 R2 の読み取り専用設定を `FAB_MODEL_READER` に渡します。対象は配布済みの推論モデルに限定します。

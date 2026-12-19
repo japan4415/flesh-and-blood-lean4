@@ -8,17 +8,18 @@ from statistics import mean
 
 import numpy as np
 
-from fab_ai.eval.bravo_match import MATCHES, MODELS
+from fab_ai.eval.bravo_match import roster
 
 
 def read_pairs(root: Path):
     manifest = json.loads((root / "manifest.json").read_text())
-    complete = {match: [] for match in MATCHES}
+    _, matches = roster(manifest.get("imitation", False))
+    complete = {match: [] for match in matches}
     missing = 0
     for seed in range(manifest["seed"], manifest["seed"] + manifest["pairs"]):
         block = {}
         openings = set()
-        for a, b in MATCHES:
+        for a, b in matches:
             path = root / f"{seed}-{a}-{b}.json"
             if not path.exists():
                 missing += 1
@@ -35,7 +36,7 @@ def read_pairs(root: Path):
             block[a, b] = rows
         if len(openings) > 1:
             raise ValueError(f"Opening mismatch for seed {seed}")
-        if len(block) == len(MATCHES):
+        if len(block) == len(matches):
             for key, rows in block.items():
                 complete[key].append(rows)
     return complete, missing
@@ -96,7 +97,7 @@ def report(root, partial=False):
     pairs, missing = read_pairs(root)
     if missing and not partial:
         raise ValueError(f"{missing} missing pairs, use --partial for interim results")
-    n = len(pairs[MATCHES[0]])
+    n = len(next(iter(pairs.values())))
     if not n:
         raise ValueError("No complete seed")
     return {
@@ -105,8 +106,8 @@ def report(root, partial=False):
         "matches": {f"{a}-{b}": summarize(rows) for (a, b), rows in pairs.items()},
         "against_fixed": {
             f"{a}-{b}": compare(pairs[a, "fixed"], pairs[b, "fixed"])
-            for a, b in MATCHES
-            if b in MODELS
+            for a, b in pairs
+            if b != "fixed"
         },
     }
 
