@@ -11,9 +11,27 @@ import torch
 
 from fab_ai.env.backend import DEFAULT_SERVER_BIN
 from fab_ai.eval import bravo_fixed, bravo_match
-from fab_ai.eval.bravo_match import CONFIG, MATCHES, MODELS, sha, worker
-from fab_ai.model.release import engine_revision
+from fab_ai.eval.bravo_match import CONFIG, IMITATION, MODELS, roster, sha, worker
+from fab_ai.model.release import engine_revision, verified_checkpoint
 from fab_ai.ui import payment
+
+
+def validate_comparison(settings, seed, pairs):
+    provenance = []
+    for arm in IMITATION[:2]:
+        path, expected = settings[arm]
+        ck = verified_checkpoint(Path(path).read_bytes(), expected)
+        if ck["initialization"] != arm or ck["base_sha256"] != (
+            settings["m35"][1] if arm == "finetune" else None
+        ):
+            raise ValueError("Unexpected model initialization")
+        if set(ck["training_seeds"]).intersection(range(seed, seed + pairs)):
+            raise ValueError("Evaluation overlaps training")
+        provenance.append(
+            [ck[k] for k in ("dataset_sha256", "training_seeds", "model_config", "epochs", "seed")]
+        )
+    if provenance[0] != provenance[1]:
+        raise ValueError("Training conditions differ")
 
 
 def run(args):
@@ -29,16 +47,23 @@ def run(args):
     if json.loads(catalog) != json.loads(args.catalog.read_text()):
         raise ValueError("Catalog does not match engine")
     hashes["runner"] = sha(__file__)
-    for n in MODELS:
+    models, matches = roster(args.imitation)
+    settings["models"] = models
+    for n in models:
+        if getattr(args, n) is None:
+            raise ValueError(f"Missing --{n}")
         path, expected = getattr(args, n)
         if sha(path) != expected:
             raise ValueError(f"Incorrect digest for {n}")
         hashes[n] = expected
         settings[n] = path, expected
+    if args.imitation:
+        validate_comparison(settings, args.seed, args.pairs)
     for module in [bravo_fixed, bravo_match, payment]:
         hashes[module.__name__] = sha(module.__file__)
     manifest = {
         "seed": args.seed,
+        "imitation": args.imitation,
         "pairs": args.pairs,
         "hashes": hashes,
         "config": CONFIG.to_dict(),
@@ -60,7 +85,7 @@ def run(args):
         proc.start()
     try:
         for seed in range(args.seed, args.seed + args.pairs):
-            for a, b in MATCHES:
+            for a, b in matches:
                 path = root / f"{seed}-{a}-{b}.json"
                 if not path.exists():
                     jobs.put((seed, a, b, path))
@@ -80,8 +105,11 @@ def run(args):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    for name in MODELS:
-        p.add_argument("--" + name, nargs=2, required=True, metavar=("FILE", "SHA256"))
+    p.add_argument(
+        "--imitation", action="store_true", help="Use finetune and scratch in place of v6 and v5"
+    )
+    for name in dict.fromkeys(MODELS + IMITATION):
+        p.add_argument("--" + name, nargs=2, metavar=("FILE", "SHA256"))
     for name in ["deck", "catalog", "output"]:
         p.add_argument("--" + name, required=True, type=Path)
     p.add_argument("--binary", type=Path, default=DEFAULT_SERVER_BIN)
