@@ -17,6 +17,7 @@ def read_pairs(root: Path):
         manifest.get("imitation", False),
         manifest.get("head_to_head", False),
         manifest.get("compare_fixed", False),
+        manifest.get("successor", False),
     )
     complete = {match: [] for match in matches}
     missing = 0

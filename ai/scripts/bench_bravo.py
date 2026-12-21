@@ -47,7 +47,7 @@ def run(args):
     if json.loads(catalog) != json.loads(args.catalog.read_text()):
         raise ValueError("Catalog does not match engine")
     hashes["runner"] = sha(__file__)
-    models, matches = roster(args.imitation, args.head_to_head, args.compare_fixed)
+    models, matches = roster(args.imitation, args.head_to_head, args.compare_fixed, args.successor)
     settings["models"] = models[:2] if args.head_to_head else models
     for n in models:
         if getattr(args, n) is None:
@@ -57,6 +57,8 @@ def run(args):
             raise ValueError(f"Incorrect digest for {n}")
         hashes[n] = expected
         settings[n] = path, expected
+    if args.successor:
+        bravo_match.validate_successor(settings, args.seed, args.pairs)
     if args.imitation:
         validate_comparison(settings, args.seed, args.pairs)
     for module in [bravo_fixed, bravo_match, payment]:
@@ -69,6 +71,8 @@ def run(args):
         "config": CONFIG.to_dict(),
         "torch": str(torch.__version__),
     }
+    if args.successor:
+        manifest["successor"] = True
     if args.compare_fixed:
         manifest["compare_fixed"] = True
         hashes[bravo_sparring.__name__] = sha(bravo_sparring.__file__)
@@ -123,7 +127,12 @@ if __name__ == "__main__":
         action="store_true",
         help="Compare frozen and sparring policies against --finetune",
     )
-    for name in dict.fromkeys(MODELS + IMITATION):
+    p.add_argument(
+        "--successor",
+        action="store_true",
+        help="Run --candidate against its --base with training seed checks",
+    )
+    for name in dict.fromkeys(MODELS + IMITATION + ("candidate", "base")):
         p.add_argument("--" + name, nargs=2, metavar=("FILE", "SHA256"))
     for name in ["deck", "catalog", "output"]:
         p.add_argument("--" + name, required=True, type=Path)

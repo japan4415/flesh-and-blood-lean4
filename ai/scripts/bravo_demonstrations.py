@@ -11,11 +11,14 @@ from fab_ai.encoding.state import StateEncoder
 from fab_ai.env.backend import DEFAULT_SERVER_BIN, SessionConfig, SubprocessFabBackend
 from fab_ai.env.replay import ReplayTrace, identity, state_key
 from fab_ai.eval.bravo_fixed import BravoFixed
+from fab_ai.eval.bravo_sparring import BravoSparring
 from fab_ai.train.ppo import _stack_obs
 from fab_ai.ui.inspector import ensure_catalog
 
+TEACHERS = {"fixed": BravoFixed, "sparring": BravoSparring}
 
-def collect(env, records, deck, catalog):
+
+def collect(env, records, deck, catalog, teacher="fixed"):
     encoder = StateEncoder(catalog, starting_life=20)
     obs, targets, seeds, kinds = [], [], [], []
     seen = set()
@@ -32,7 +35,7 @@ def collect(env, records, deck, catalog):
         seen.add(seed)
         if len(trace.states) != len(trace.choices) + 1:
             raise ValueError("Incomplete replay")
-        policy = BravoFixed(catalog)
+        policy = TEACHERS[teacher](catalog)
         state = env.reset(0, 0, seed, include_oracle=False)
         for n in range(len(trace.choices)):
             if state.done or trace.states[n] != state_key(state):
@@ -54,6 +57,7 @@ def collect(env, records, deck, catalog):
     if not obs:
         raise ValueError("No teacher decisions")
     return {
+        "teacher": teacher,
         "inputs": _stack_obs(obs, torch.device("cpu")),
         "targets": torch.tensor(targets),
         "seeds": torch.tensor(seeds),
@@ -66,12 +70,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("deck", "catalog", "records", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--teacher", choices=TEACHERS, default="fixed")
     args = parser.parse_args()
     deck = load_deck_file(args.deck)
     catalog = ensure_catalog(DEFAULT_SERVER_BIN, args.catalog)
     with SubprocessFabBackend() as env, args.records.open() as records:
         env.register_matchup(0, deck, deck, SessionConfig())
-        data = collect(env, map(json.loads, records), deck, catalog)
+        data = collect(env, map(json.loads, records), deck, catalog, args.teacher)
     with args.output.open("xb") as output:
         torch.save(data, output)
 
