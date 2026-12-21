@@ -18,6 +18,7 @@ def read_pairs(root: Path):
         manifest.get("head_to_head", False),
         manifest.get("compare_fixed", False),
         manifest.get("successor", False),
+        manifest.get("pitch", False),
     )
     complete = {match: [] for match in matches}
     missing = 0
@@ -115,6 +116,14 @@ def report(root, partial=False):
             if (a, "fixed") in pairs and (b, "fixed") in pairs
         },
     }
+    if ("candidate", "pitch") in pairs:
+        games = [g for pair in pairs["candidate", "pitch"] for g in pair]
+        result["pitch_memory"] = {
+            "inferred_decisions": sum(g["inferred"] for g in games),
+            "games_with_inference": sum(g["inferred"] > 0 for g in games),
+            "extra_blocks": sum(g["extra_blocks"] for g in games),
+            "games_with_extra_blocks": sum(g["extra_blocks"] > 0 for g in games),
+        }
     if ("sparring", "finetune") in pairs:
         result["sparring_vs_fixed"] = compare(
             pairs["sparring", "finetune"], pairs["fixed", "finetune"]

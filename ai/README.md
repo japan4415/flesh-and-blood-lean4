@@ -123,6 +123,25 @@ uv run --no-sync python -m fab_ai.eval.bravo_report "$PRIVATE_DIR/v8-v7"
 
 追加学習したモデルの `training_seeds` には親モデルが記録していた学習シードも含めます。`--successor` は親の SHA-256 を照合し、両モデルの学習シードと評価範囲の重複を拒否します。過去の評価や戦略調整で使ったシードは別途除いてください。`candidate-base` は候補モデル側の成績です。
 
+### ピッチ履歴を使う固定戦略との対戦
+
+`--pitch` は候補モデルと `BravoPitch` の直接対戦です。従来の `BravoSparring` は v8 の教師として再現できるよう保存しています。対戦中の確定したステップだけを記録し、支払い可否の試行や非公開の手札を使いません。
+
+- 自分の山札は未確認の部分を空欄にし、戻したカードを順に記録します。Bravo ミラーの Boulder Drop で手札から戻すカードは山札の上に置きます。
+- 相手の同じターンのピッチは順不同の組として扱います。途中まで引いた場合、手札と未ドロー分の対応を残します。公開されたピッチや防御札で候補を絞り、伏せた札の種類は仮定しません。シャッフルや巻き戻し時は推定を破棄します。
+- 通常防御を終える直前に残る1〜2点が対象です。どの手札候補にも Crush があり、今回の残り打点を防ぐことで次の Dominate の推定致死圏から外れる場合、青2枚を残せるなら追加防御します。次の最大4枚に赤 Staunch Response が見込める場合は従来の判断を維持します。相手の支払いと自分の正確なドロー枚数はここでは先読みしていません。
+
+```bash
+umask 077
+uv run --no-sync python scripts/bench_bravo.py --pitch \
+  --candidate "$V8_PATH" "$V8_SHA256" --deck "$BRAVO_DECK" \
+  --catalog artifacts/cards_silver_age.json --seed 3100008000 --pairs 50 \
+  --workers 4 --output "$PRIVATE_DIR/pitch"
+uv run --no-sync python -m fab_ai.eval.bravo_report "$PRIVATE_DIR/pitch"
+```
+
+`candidate-pitch` はモデル側の成績です。`pitch_memory.inferred_decisions` は相手に手札があり、全候補が未知札を含まない固定戦略の判断回数です。複数の候補が残る場合も含み、正解率ではありません。`extra_blocks` は履歴を使って追加防御した回数です。
+
 ### 既存の推論モデルを新しいエンジンで再検証する
 
 信頼できる非公開の Linux 環境で `scripts/build_bridge.sh` を実行し、配信予定のバイナリと SHA-256 を照合します。承認済みの旧版マニフェストを `FAB_MODEL_RELEASE`、配布用 R2 の読み取り専用設定を `FAB_MODEL_READER` に渡します。対象は配布済みの推論モデルに限定します。
