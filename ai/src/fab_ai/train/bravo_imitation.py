@@ -59,6 +59,17 @@ def train(model, data, epochs, seed):
         print(epoch + 1, loss_sum / len(target), correct / len(target), flush=True)
 
 
+def training_seeds(base, data, mode):
+    seeds = set(data["seeds"].unique().tolist())
+    if mode == "finetune":
+        if base.get("bravo_digest", data["identity"]["decks"][0]) != data["identity"]["decks"][0]:
+            raise ValueError("Base model deck mismatch")
+        seeds.update(base.get("training_seeds", []))
+    if any(3100000000 <= s < 3100000500 for s in seeds):
+        raise ValueError("Evaluation seed in training set")
+    return sorted(seeds)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     for key in ("dataset", "base", "catalog", "output"):
@@ -76,9 +87,7 @@ def main():
         raise ValueError("Engine mismatch")
     if info["decks"][0] != info["decks"][1]:
         raise ValueError("Mirror deck required")
-    seeds = sorted(data["seeds"].unique().tolist())
-    if any(3100000000 <= s < 3100000500 for s in seeds):
-        raise ValueError("Evaluation seed in training set")
+    seeds = training_seeds(base, data, args.mode)
     catalog = CardCatalog.from_json_file(args.catalog)
     model = initialize(base, catalog, args.mode)
     train(model, data, 8, seed)
@@ -91,6 +100,7 @@ def main():
         "base_sha256": args.base_sha256 if args.mode == "finetune" else None,
         "dataset_sha256": sha(args.dataset),
         "training_seeds": seeds,
+        "teacher": data.get("teacher", "fixed"),
         "seed": seed,
         "epochs": 8,
     }

@@ -60,3 +60,36 @@ def test_rosters():
         for opponent in ("fixed", "m35"):
             assert (arm, opponent) in matches
     assert roster(False)[0] == ("v6", "v5", "m35")
+
+
+def test_finetuning_tracks_parent_seeds_and_deck():
+    from fab_ai.train.bravo_imitation import training_seeds
+
+    base = {"bravo_digest": "deck", "training_seeds": [2, 4]}
+    data = {"identity": {"decks": ["deck", "deck"]}, "seeds": torch.tensor([3, 3, 4])}
+    assert training_seeds(base, data, "finetune") == [2, 3, 4]
+    assert training_seeds(base, data, "scratch") == [3, 4]
+    with pytest.raises(ValueError, match="deck mismatch"):
+        training_seeds(dict(base, bravo_digest="other"), data, "finetune")
+
+
+def test_successor_checks_lineage_and_both_training_sets(tmp_path):
+    from fab_ai.eval.bravo_match import sha, validate_successor
+
+    def save(name, **data):
+        path = tmp_path / name
+        torch.save(data, path)
+        return path, sha(path)
+
+    base = save("base", training_seeds=[7])
+    candidate = save("v8", training_seeds=[9], initialization="finetune", base_sha256=base[1])
+    settings = {"candidate": candidate, "base": base}
+    validate_successor(settings, 10, 2)
+    for start in [6, 8]:
+        with pytest.raises(ValueError, match="overlaps"):
+            validate_successor(settings, start, 2)
+    with pytest.raises(ValueError, match="fine-tuned"):
+        validate_successor(dict(settings, base=save("other", training_seeds=[5])), 10, 2)
+    assert roster(False, successor=True)[1] == (("candidate", "base"),)
+    with pytest.raises(ValueError, match="successor"):
+        roster(True, successor=True)

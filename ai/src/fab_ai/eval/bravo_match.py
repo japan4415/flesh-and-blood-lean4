@@ -23,7 +23,11 @@ IMITATION = ("finetune", "scratch", "m35")
 CONFIG = SessionConfig()
 
 
-def roster(imitation, head_to_head=False, compare_fixed=False):
+def roster(imitation, head_to_head=False, compare_fixed=False, successor=False):
+    if successor:
+        if imitation or head_to_head or compare_fixed:
+            raise ValueError("--successor runs only the candidate against its base")
+        return ("candidate", "base"), (("candidate", "base"),)
     if compare_fixed:
         if imitation or head_to_head:
             raise ValueError("--compare-fixed runs only the two fixed policies against --finetune")
@@ -37,6 +41,20 @@ def roster(imitation, head_to_head=False, compare_fixed=False):
 def sha(path):
     with Path(path).open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def validate_successor(settings, seed, pairs):
+    for name in ("candidate", "base"):
+        path, expected = settings[name]
+        ck = verified_checkpoint(Path(path).read_bytes(), expected)
+        if name == "candidate" and (
+            ck.get("initialization") != "finetune" or ck.get("base_sha256") != settings["base"][1]
+        ):
+            raise ValueError("Candidate was not fine-tuned from this base")
+        if not ck.get("training_seeds"):
+            raise ValueError("Missing training seeds")
+        if any(seed <= s < seed + pairs for s in ck["training_seeds"]):
+            raise ValueError("Evaluation overlaps training")
 
 
 def load_model(path, expected, catalog, deck):

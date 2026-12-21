@@ -99,6 +99,30 @@ uv run --no-sync python -m fab_ai.eval.bravo_report "$PRIVATE_DIR/sparring"
 
 1シードあたり旧版と改良版がそれぞれ先攻と後攻を務め、計4試合です。`fixed-finetune` と `sparring-finetune` はそれぞれの固定戦略から見た成績です。`sparring_vs_fixed` は同じモデルに対する改良版と旧版の勝率差および勝敗の変化を示します。今回のシードは再現用です。新たな調整の評価には別のシードを指定してください。
 
+### 改良した固定戦略を教師に追加学習する
+
+`--teacher sparring` を指定すると、棋譜を再生して BravoSparring の判断と一致することを確認します。省略時は従来の BravoFixed です。v8 候補では運用デッキのミラーで BravoSparring と v7 を対戦させ、3100005000 から連続100シードを使いました。偶数シードは教師が先攻、奇数は後攻です。上限終了は訓練用 JSONL から除きます。
+
+```bash
+set -eu
+umask 077
+export OMP_NUM_THREADS=1
+catalog=artifacts/cards_silver_age.json
+uv run --no-sync python scripts/bravo_demonstrations.py --teacher sparring \
+  --deck "$BRAVO_DECK" --catalog "$catalog" --records "$PRIVATE_DIR/sparring.jsonl" \
+  --output "$PRIVATE_DIR/sparring.pt"
+uv run --no-sync python -m fab_ai.train.bravo_imitation --mode finetune \
+  --base "$V7_PATH" --base-sha256 "$V7_SHA256" --catalog "$catalog" \
+  --dataset "$PRIVATE_DIR/sparring.pt" --output "$PRIVATE_DIR/v8.pt" >"$PRIVATE_DIR/v8.log"
+uv run --no-sync python scripts/bench_bravo.py --successor \
+  --deck "$BRAVO_DECK" --catalog "$catalog" --base "$V7_PATH" "$V7_SHA256" \
+  --candidate "$PRIVATE_DIR/v8.pt" "$(tail -1 "$PRIVATE_DIR/v8.log")" \
+  --seed 3100006000 --pairs 50 --workers 4 --output "$PRIVATE_DIR/v8-v7"
+uv run --no-sync python -m fab_ai.eval.bravo_report "$PRIVATE_DIR/v8-v7"
+```
+
+追加学習したモデルの `training_seeds` には親モデルが記録していた学習シードも含めます。`--successor` は親の SHA-256 を照合し、両モデルの学習シードと評価範囲の重複を拒否します。過去の評価や戦略調整で使ったシードは別途除いてください。`candidate-base` は候補モデル側の成績です。
+
 ### 既存の推論モデルを新しいエンジンで再検証する
 
 信頼できる非公開の Linux 環境で `scripts/build_bridge.sh` を実行し、配信予定のバイナリと SHA-256 を照合します。承認済みの旧版マニフェストを `FAB_MODEL_RELEASE`、配布用 R2 の読み取り専用設定を `FAB_MODEL_READER` に渡します。対象は配布済みの推論モデルに限定します。
