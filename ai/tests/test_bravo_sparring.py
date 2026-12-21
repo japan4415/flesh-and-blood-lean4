@@ -138,3 +138,26 @@ def test_gauntlet_only_with_full_budget(blues, expected):
     ]:
         z["self_" + zone] = {"items": [{"oid": oid, "card_id": cid}]}
     assert BravoSparring(catalog).select(s) == expected
+
+
+def test_pitch_defends_last_point_without_spending_last_two_blues():
+    from fab_ai.eval.bravo_pitch import BravoPitch
+
+    s = state(
+        ["EVR_026_B"] * 3,
+        [("defend_card", 1), ("defend_card", 2), ("defend_done", None)],
+        deck=4,
+        damage=4,
+        life=6,
+    )
+    s.view["combat"].update(total_defense=3, defending_from_hand=1)
+    p = BravoPitch(catalog)
+    assert p.select(s) == 2
+    p.memory.states = {(("WTR_051_R", "WTR_068_B"), ())}
+    p.memory.own = ["EVR_026_B"] * 4
+    assert p.select(s) == 0
+    s.view["self_life"] = 2
+    assert p.select(s) == 2
+    s.view["self_life"] = 6
+    p.memory.own[0] = "WTR_051_R"
+    assert p.select(s) == 2

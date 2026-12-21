@@ -10,7 +10,7 @@ from pathlib import Path
 import torch
 
 from fab_ai.env.backend import DEFAULT_SERVER_BIN
-from fab_ai.eval import bravo_fixed, bravo_match, bravo_sparring
+from fab_ai.eval import bravo_fixed, bravo_match, bravo_pitch, bravo_sparring
 from fab_ai.eval.bravo_match import CONFIG, IMITATION, MODELS, roster, sha, worker
 from fab_ai.model.release import engine_revision, verified_checkpoint
 from fab_ai.ui import payment
@@ -47,7 +47,9 @@ def run(args):
     if json.loads(catalog) != json.loads(args.catalog.read_text()):
         raise ValueError("Catalog does not match engine")
     hashes["runner"] = sha(__file__)
-    models, matches = roster(args.imitation, args.head_to_head, args.compare_fixed, args.successor)
+    models, matches = roster(
+        args.imitation, args.head_to_head, args.compare_fixed, args.successor, args.pitch
+    )
     settings["models"] = models[:2] if args.head_to_head else models
     for n in models:
         if getattr(args, n) is None:
@@ -73,6 +75,14 @@ def run(args):
     }
     if args.successor:
         manifest["successor"] = True
+    if args.pitch:
+        manifest["pitch"] = True
+        hashes[bravo_pitch.__name__] = sha(bravo_pitch.__file__)
+        hashes[bravo_sparring.__name__] = sha(bravo_sparring.__file__)
+        path, expected = settings["candidate"]
+        ck = verified_checkpoint(Path(path).read_bytes(), expected)
+        if any(args.seed <= s < args.seed + args.pairs for s in ck["training_seeds"]):
+            raise ValueError("Evaluation overlaps training")
     if args.compare_fixed:
         manifest["compare_fixed"] = True
         hashes[bravo_sparring.__name__] = sha(bravo_sparring.__file__)
@@ -132,6 +142,7 @@ if __name__ == "__main__":
         action="store_true",
         help="Run --candidate against its --base with training seed checks",
     )
+    p.add_argument("--pitch", action="store_true", help="Run --candidate against BravoPitch")
     for name in dict.fromkeys(MODELS + IMITATION + ("candidate", "base")):
         p.add_argument("--" + name, nargs=2, metavar=("FILE", "SHA256"))
     for name in ["deck", "catalog", "output"]:
