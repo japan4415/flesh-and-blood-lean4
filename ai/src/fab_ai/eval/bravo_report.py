@@ -20,6 +20,7 @@ def read_pairs(root: Path):
         manifest.get("successor", False),
         manifest.get("pitch", False),
         manifest.get("planner", False),
+        manifest.get("payment_search", False),
     )
     complete = {match: [] for match in matches}
     missing = 0
@@ -118,9 +119,11 @@ def report(root, partial=False):
         },
     }
     policy = "planner" if ("candidate", "planner") in pairs else "pitch"
+    if ("candidate", "payment") in pairs:
+        policy = "payment"
     if ("candidate", policy) in pairs:
         games = [g for pair in pairs["candidate", policy] for g in pair]
-        if policy == "planner":
+        if policy in ("planner", "payment"):
             counts = Counter()
             for game in games:
                 counts.update(game["planning"])
@@ -138,9 +141,41 @@ def report(root, partial=False):
     return result
 
 
+def payment_comparison(root: Path, control: Path):
+    """Compare complete runs from the fixed strategies' point of view."""
+    current, previous = [json.loads((p / "manifest.json").read_text()) for p in (root, control)]
+    if not current.pop("payment_search", False) or not previous.pop("planner", False):
+        raise ValueError("Expected payment search and planner control")
+    current["hashes"].pop("fab_ai.eval.bravo_payment")
+    if current != previous:
+        raise ValueError("Different benchmark inputs")
+
+    def fixed_results(path, policy):
+        pairs, missing = read_pairs(path)
+        if missing or not pairs["candidate", policy]:
+            raise ValueError("Incomplete payment comparison")
+        reverse = {"win": "loss", "loss": "win"}
+        return [
+            [{**g, "result": reverse.get(g["result"], g["result"])} for g in pair]
+            for pair in pairs["candidate", policy]
+        ]
+
+    new = fixed_results(root, "payment")
+    old = fixed_results(control, "planner")
+    for left, right in zip(new, old, strict=True):
+        for a, b in zip(left, right, strict=True):
+            if (a["opening"], a["seat"]) != (b["opening"], b["seat"]):
+                raise ValueError("Unpaired opening")
+    return compare(new, old)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--partial", action="store_true")
+    parser.add_argument("--planner-control", type=Path)
     args = parser.parse_args()
-    print(json.dumps(report(args.root, args.partial), indent=2))
+    output = report(args.root, args.partial)
+    if args.planner_control:
+        output["payment_vs_planner"] = payment_comparison(args.root, args.planner_control)
+    print(json.dumps(output, indent=2))

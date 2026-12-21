@@ -164,6 +164,28 @@ uv run --no-sync python -m fab_ai.eval.bravo_report "$PRIVATE_DIR/planner"
 
 `candidate-planner` はモデル側の戦績です。`planning` の集計は固定戦略の判断回数です。`changed_vs_response` は支払い可能なリアクションを候補に含み、従来の初手と異なる手を選んだ回数です。リアクションだけが変更の理由とは限りません。`reordered` はピッチを戻すとき先頭の合法手以外を選んだ回数です。
 
+### 支払い時のピッチ順を比較する
+
+`--payment-search` は `BravoPlanner` を継承した `BravoPayment` と候補モデルを対戦させます。ターン終了時の戻し順は従来のままです。支払い時は Lean が返す必要額、現在のリソース、合法手ごとの獲得量を使い、支払いが成立するまでの順列を列挙します。選んだ列の最初の手を実行し、追加の選択を求められたら再計算します。対象は Bravo ミラーの通常のリソース払いです。気の支払いや支払い情報のない場面では従来の判断を使います。
+
+追撃や起動後の攻撃が可能かを優先し、相手ターンの余りは反撃に数えません。手札とアーセナルから返せる打点、残る枚数、武器の追加打点、温存できる札、余剰、山札下へ戻す組み合わせを順に評価します。相手が残り4で手札・伏せ札・防御値のある装備がない場合は、4点の武器攻撃を手札枚数より優先します。これは公開情報からの見積もりで、実際の解決は Lean が行います。
+
+```bash
+set -e
+umask 077
+for mode in planner payment-search; do
+  uv run --no-sync python scripts/bench_bravo.py "--$mode" \
+    --candidate "$V8_PATH" "$V8_SHA256" --deck "$BRAVO_DECK" \
+    --catalog artifacts/cards_silver_age.json --seed 3100011000 --pairs 50 \
+    --workers 4 --output "$PRIVATE_DIR/$mode"
+done
+uv run --no-sync python -m fab_ai.eval.bravo_report "$PRIVATE_DIR/payment-search" \
+  --planner-control "$PRIVATE_DIR/planner"
+```
+
+`matches.candidate-payment` はモデル側の成績です。`payment_vs_planner` は固定戦略側の新旧比較で、`loss_to_win` は旧版が負けて新版が勝った件数です。比較には入力条件と初期局面・座席が一致し、全ペアが揃った結果が必要です。
+
+`planning.payment_choices` は複数のピッチ候補を比較した判断回数、`payment_sequences` はその時点ごとに列挙した順列の延べ数です。`payment_changes` はその場で従来の規則と異なる合法手を選んだ回数です。別の試合の手順と照合した件数ではありません。
 ### 既存の推論モデルを新しいエンジンで再検証する
 
 信頼できる非公開の Linux 環境で `scripts/build_bridge.sh` を実行し、配信予定のバイナリと SHA-256 を照合します。承認済みの旧版マニフェストを `FAB_MODEL_RELEASE`、配布用 R2 の読み取り専用設定を `FAB_MODEL_READER` に渡します。対象は配布済みの推論モデルに限定します。
