@@ -13,7 +13,11 @@ from fab_ai.eval.bravo_match import roster
 
 def read_pairs(root: Path):
     manifest = json.loads((root / "manifest.json").read_text())
-    _, matches = roster(manifest.get("imitation", False), manifest.get("head_to_head", False))
+    _, matches = roster(
+        manifest.get("imitation", False),
+        manifest.get("head_to_head", False),
+        manifest.get("compare_fixed", False),
+    )
     complete = {match: [] for match in matches}
     missing = 0
     for seed in range(manifest["seed"], manifest["seed"] + manifest["pairs"]):
@@ -100,7 +104,7 @@ def report(root, partial=False):
     n = len(next(iter(pairs.values())))
     if not n:
         raise ValueError("No complete seed")
-    return {
+    result = {
         "common_seeds": n,
         "missing_pairs": missing,
         "matches": {f"{a}-{b}": summarize(rows) for (a, b), rows in pairs.items()},
@@ -110,6 +114,11 @@ def report(root, partial=False):
             if (a, "fixed") in pairs and (b, "fixed") in pairs
         },
     }
+    if ("sparring", "finetune") in pairs:
+        result["sparring_vs_fixed"] = compare(
+            pairs["sparring", "finetune"], pairs["fixed", "finetune"]
+        )
+    return result
 
 
 if __name__ == "__main__":
