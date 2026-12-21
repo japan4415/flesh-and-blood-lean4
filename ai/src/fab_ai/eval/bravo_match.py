@@ -22,8 +22,10 @@ IMITATION = ("finetune", "scratch", "m35")
 CONFIG = SessionConfig()
 
 
-def roster(imitation):
+def roster(imitation, head_to_head=False):
     models = IMITATION if imitation else MODELS
+    if head_to_head:
+        return models, ((models[0], models[1]),)
     return models, tuple(combinations((*models, "fixed"), 2))
 
 
