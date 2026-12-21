@@ -13,6 +13,7 @@ from fab_ai.env.backend import SessionConfig, SubprocessFabBackend
 from fab_ai.env.replay import deck_digest, state_key
 from fab_ai.eval.bravo_fixed import BravoFixed
 from fab_ai.eval.bravo_pitch import BravoPitch
+from fab_ai.eval.bravo_planner import BravoPlanner
 from fab_ai.eval.bravo_sparring import BravoSparring
 from fab_ai.model.network import FabPolicyValueNet, ModelConfig
 from fab_ai.model.release import engine_revision, verified_checkpoint
@@ -24,7 +25,13 @@ IMITATION = ("finetune", "scratch", "m35")
 CONFIG = SessionConfig()
 
 
-def roster(imitation, head_to_head=False, compare_fixed=False, successor=False, pitch=False):
+def roster(
+    imitation, head_to_head=False, compare_fixed=False, successor=False, pitch=False, planner=False
+):
+    if planner:
+        if imitation or head_to_head or compare_fixed or successor or pitch:
+            raise ValueError("--planner runs only the candidate against BravoPlanner")
+        return ("candidate",), (("candidate", "planner"),)
     if pitch:
         if imitation or head_to_head or compare_fixed or successor:
             raise ValueError("--pitch runs only the candidate against the pitch policy")
@@ -82,14 +89,16 @@ def play(env, agents, catalog, seed, a, b, first):
     fixed = BravoSparring(catalog) if "sparring" in (a, b) else BravoFixed(catalog)
     if "pitch" in (a, b):
         fixed = BravoPitch(catalog)
+    if "planner" in (a, b):
+        fixed = BravoPlanner(catalog)
     rollbacks = 0
     while not s.done:
         if s.active_actor not in (0, 1):
             raise ValueError("Missing actor")
         if isinstance(fixed, BravoPitch):
-            fixed.memory.observe(s, seat if a == "pitch" else 1 - seat)
+            fixed.memory.observe(s, seat if a in ("pitch", "planner") else 1 - seat)
         actor = a if s.active_actor == seat else b
-        if actor in ("fixed", "sparring", "pitch"):
+        if actor in ("fixed", "sparring", "pitch", "planner"):
             index = fixed.select(s)
         else:
             fixed.weapon = fixed.reaction_offered = False
@@ -118,6 +127,7 @@ def play(env, agents, catalog, seed, a, b, first):
         "turns": s.turn,
         "decisions": s.decisions,
         "rollbacks": rollbacks,
+        **({"planning": dict(fixed.stats)} if isinstance(fixed, BravoPlanner) else {}),
         **(
             {"inferred": fixed.inferred, "extra_blocks": fixed.extra_blocks}
             if isinstance(fixed, BravoPitch)

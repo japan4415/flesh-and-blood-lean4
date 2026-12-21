@@ -142,6 +142,28 @@ uv run --no-sync python -m fab_ai.eval.bravo_report "$PRIVATE_DIR/pitch"
 
 `candidate-pitch` はモデル側の成績です。`pitch_memory.inferred_decisions` は相手に手札があり、全候補が未知札を含まない固定戦略の判断回数です。複数の候補が残る場合も含み、正解率ではありません。`extra_blocks` は履歴を使って追加防御した回数です。
 
+### 手札推定を攻撃とピッチ順に使う
+
+`--planner` は候補モデルと `BravoPlanner` を対戦させます。以前の `--pitch` の防御判断を引き継ぎ、武器と攻撃札を選べる手番に次の比較を追加します。
+
+- 公開情報から得た各手札候補で防御に出す札を列挙します。赤 Staunch Response は残りの札と浮いたリソースで2を払えるときに7点、6を払えるときに10点として扱います。Dominate 中に手札から通常防御した場合、手札のリアクションは併用できません。
+- 支払いに使う札と防御札は反撃の手札から除きます。余ったリソースは同一ターンの次の攻撃まで持ち越し、次のターンの反撃には加算しません。
+- Quicken か追加アクションポイントがあれば最大2撃の順列を比較します。攻撃に使うカードを支払いから除き、相手が最も有利に防御した場合の被害と反撃の強さを見積もります。追撃は実際の合法手から選び直します。
+- ピッチを山札下に戻すときは順列を比較します。次に4枚引く場合と、手札を1〜3枚残す場合を想定し、青と支払い可能な Crush 持ち、赤 Staunch Response と支払い札が一緒になる順を優先します。
+
+これは運用デッキ同士の比較用の近似です。未知札が残るときは、連続攻撃が可能な場合や赤 Staunch Response が候補にある場合に、未知枠をすべて赤またはすべて青の3防御札に置き換えた両ケースを試します。それ以外は従来の選択を維持します。装備防御、伏せたリアクションや全カードの効果は網羅しません。対戦自体の解決には Lean を使います。
+
+```bash
+umask 077
+uv run --no-sync python scripts/bench_bravo.py --planner \
+  --candidate "$V8_PATH" "$V8_SHA256" --deck "$BRAVO_DECK" \
+  --catalog artifacts/cards_silver_age.json --seed 3100010000 --pairs 50 \
+  --workers 4 --output "$PRIVATE_DIR/planner"
+uv run --no-sync python -m fab_ai.eval.bravo_report "$PRIVATE_DIR/planner"
+```
+
+`candidate-planner` はモデル側の戦績です。`planning` の集計は固定戦略の判断回数です。`changed_vs_response` は支払い可能なリアクションを候補に含み、従来の初手と異なる手を選んだ回数です。リアクションだけが変更の理由とは限りません。`reordered` はピッチを戻すとき先頭の合法手以外を選んだ回数です。
+
 ### 既存の推論モデルを新しいエンジンで再検証する
 
 信頼できる非公開の Linux 環境で `scripts/build_bridge.sh` を実行し、配信予定のバイナリと SHA-256 を照合します。承認済みの旧版マニフェストを `FAB_MODEL_RELEASE`、配布用 R2 の読み取り専用設定を `FAB_MODEL_READER` に渡します。対象は配布済みの推論モデルに限定します。
