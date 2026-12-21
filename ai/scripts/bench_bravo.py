@@ -10,7 +10,14 @@ from pathlib import Path
 import torch
 
 from fab_ai.env.backend import DEFAULT_SERVER_BIN
-from fab_ai.eval import bravo_fixed, bravo_match, bravo_pitch, bravo_planner, bravo_sparring
+from fab_ai.eval import (
+    bravo_fixed,
+    bravo_match,
+    bravo_payment,
+    bravo_pitch,
+    bravo_planner,
+    bravo_sparring,
+)
 from fab_ai.eval.bravo_match import CONFIG, IMITATION, MODELS, roster, sha, worker
 from fab_ai.model.release import engine_revision, verified_checkpoint
 from fab_ai.ui import payment
@@ -54,6 +61,7 @@ def run(args):
         args.successor,
         args.pitch,
         args.planner,
+        args.payment_search,
     )
     settings["models"] = models[:2] if args.head_to_head else models
     for n in models:
@@ -80,9 +88,13 @@ def run(args):
     }
     if args.successor:
         manifest["successor"] = True
-    if args.pitch or args.planner:
-        manifest["planner" if args.planner else "pitch"] = True
-        if args.planner:
+    if args.pitch or args.planner or args.payment_search:
+        if args.payment_search:
+            manifest["payment_search"] = True
+            hashes[bravo_payment.__name__] = sha(bravo_payment.__file__)
+        else:
+            manifest["planner" if args.planner else "pitch"] = True
+        if args.planner or args.payment_search:
             hashes[bravo_planner.__name__] = sha(bravo_planner.__file__)
         hashes[bravo_pitch.__name__] = sha(bravo_pitch.__file__)
         hashes[bravo_sparring.__name__] = sha(bravo_sparring.__file__)
@@ -148,6 +160,9 @@ if __name__ == "__main__":
         "--successor",
         action="store_true",
         help="Run --candidate against its --base with training seed checks",
+    )
+    p.add_argument(
+        "--payment-search", action="store_true", help="Run --candidate against BravoPayment"
     )
     p.add_argument("--planner", action="store_true", help="Run --candidate against BravoPlanner")
     p.add_argument("--pitch", action="store_true", help="Run --candidate against BravoPitch")

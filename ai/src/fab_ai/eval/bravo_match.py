@@ -12,6 +12,7 @@ from fab_ai.encoding.state import StateEncoder
 from fab_ai.env.backend import SessionConfig, SubprocessFabBackend
 from fab_ai.env.replay import deck_digest, state_key
 from fab_ai.eval.bravo_fixed import BravoFixed
+from fab_ai.eval.bravo_payment import BravoPayment
 from fab_ai.eval.bravo_pitch import BravoPitch
 from fab_ai.eval.bravo_planner import BravoPlanner
 from fab_ai.eval.bravo_sparring import BravoSparring
@@ -26,8 +27,18 @@ CONFIG = SessionConfig()
 
 
 def roster(
-    imitation, head_to_head=False, compare_fixed=False, successor=False, pitch=False, planner=False
+    imitation,
+    head_to_head=False,
+    compare_fixed=False,
+    successor=False,
+    pitch=False,
+    planner=False,
+    payment_search=False,
 ):
+    if payment_search:
+        if any((imitation, head_to_head, compare_fixed, successor, pitch, planner)):
+            raise ValueError("--payment-search runs only the candidate against BravoPayment")
+        return ("candidate",), (("candidate", "payment"),)
     if planner:
         if imitation or head_to_head or compare_fixed or successor or pitch:
             raise ValueError("--planner runs only the candidate against BravoPlanner")
@@ -91,14 +102,16 @@ def play(env, agents, catalog, seed, a, b, first):
         fixed = BravoPitch(catalog)
     if "planner" in (a, b):
         fixed = BravoPlanner(catalog)
+    if "payment" in (a, b):
+        fixed = BravoPayment(catalog)
     rollbacks = 0
     while not s.done:
         if s.active_actor not in (0, 1):
             raise ValueError("Missing actor")
         if isinstance(fixed, BravoPitch):
-            fixed.memory.observe(s, seat if a in ("pitch", "planner") else 1 - seat)
+            fixed.memory.observe(s, seat if a in ("pitch", "planner", "payment") else 1 - seat)
         actor = a if s.active_actor == seat else b
-        if actor in ("fixed", "sparring", "pitch", "planner"):
+        if actor in ("fixed", "sparring", "pitch", "planner", "payment"):
             index = fixed.select(s)
         else:
             fixed.weapon = fixed.reaction_offered = False
