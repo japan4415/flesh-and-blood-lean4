@@ -12,6 +12,7 @@ from fab_ai.encoding.state import StateEncoder
 from fab_ai.env.backend import SessionConfig, SubprocessFabBackend
 from fab_ai.env.replay import deck_digest, state_key
 from fab_ai.eval.bravo_fixed import BravoFixed
+from fab_ai.eval.bravo_sparring import BravoSparring
 from fab_ai.model.network import FabPolicyValueNet, ModelConfig
 from fab_ai.model.release import engine_revision, verified_checkpoint
 from fab_ai.ui.payment import practice_action
@@ -22,7 +23,11 @@ IMITATION = ("finetune", "scratch", "m35")
 CONFIG = SessionConfig()
 
 
-def roster(imitation, head_to_head=False):
+def roster(imitation, head_to_head=False, compare_fixed=False):
+    if compare_fixed:
+        if imitation or head_to_head:
+            raise ValueError("--compare-fixed runs only the two fixed policies against --finetune")
+        return ("finetune",), (("fixed", "finetune"), ("sparring", "finetune"))
     models = IMITATION if imitation else MODELS
     if head_to_head:
         return models, ((models[0], models[1]),)
@@ -51,13 +56,13 @@ def play(env, agents, catalog, seed, a, b, first):
         raise ValueError("Missing starting seat")
     opening = state_key(s)
     seat = s.active_player if first else 1 - s.active_player
-    fixed = BravoFixed(catalog)
+    fixed = BravoSparring(catalog) if "sparring" in (a, b) else BravoFixed(catalog)
     rollbacks = 0
     while not s.done:
         if s.active_actor not in (0, 1):
             raise ValueError("Missing actor")
         actor = a if s.active_actor == seat else b
-        if actor == "fixed":
+        if actor in ("fixed", "sparring"):
             index = fixed.select(s)
         else:
             fixed.weapon = fixed.reaction_offered = False

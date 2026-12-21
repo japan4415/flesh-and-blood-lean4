@@ -85,6 +85,20 @@ uv run --no-sync python -m fab_ai.eval.bravo_report "$PRIVATE_DIR/comparison"
 
 直接対戦だけを再評価するときは、上記の対戦コマンドで `--imitation` に `--head-to-head` を追加し、出力先を別のディレクトリにします。M3.5 の重みは追加学習の出発点を照合するために指定します。例えば `--seed 3100002000 --pairs 500` で、前回と重ならない500シード、計1,000試合を実行できます。集計時は同じ出力先を指定します。固定戦略との比較を含まないため、`against_fixed` は空になります。
 
+### v7 と固定戦略の比較
+
+`--compare-fixed` は同じモデルに対して、元の教師 `BravoFixed` と改良版 `BravoSparring` を同じ山順・先後で試します。モデルには非公開の学習済みチェックポイントを使います。従来の模倣学習用の棋譜再生と総当たりでは引き続き元の教師を使います。
+
+```sh
+uv run --no-sync python scripts/bench_bravo.py --compare-fixed \
+  --deck "$BRAVO_DECK" --catalog artifacts/cards_silver_age.json \
+  --finetune "$V7_PATH" "$V7_SHA256" --output "$PRIVATE_DIR/sparring" \
+  --seed 3100004010 --pairs 20 --workers 4
+uv run --no-sync python -m fab_ai.eval.bravo_report "$PRIVATE_DIR/sparring"
+```
+
+1シードあたり旧版と改良版がそれぞれ先攻と後攻を務め、計4試合です。`fixed-finetune` と `sparring-finetune` はそれぞれの固定戦略から見た成績です。`sparring_vs_fixed` は同じモデルに対する改良版と旧版の勝率差および勝敗の変化を示します。今回のシードは再現用です。新たな調整の評価には別のシードを指定してください。
+
 ### 既存の推論モデルを新しいエンジンで再検証する
 
 信頼できる非公開の Linux 環境で `scripts/build_bridge.sh` を実行し、配信予定のバイナリと SHA-256 を照合します。承認済みの旧版マニフェストを `FAB_MODEL_RELEASE`、配布用 R2 の読み取り専用設定を `FAB_MODEL_READER` に渡します。対象は配布済みの推論モデルに限定します。

@@ -10,7 +10,7 @@ from pathlib import Path
 import torch
 
 from fab_ai.env.backend import DEFAULT_SERVER_BIN
-from fab_ai.eval import bravo_fixed, bravo_match
+from fab_ai.eval import bravo_fixed, bravo_match, bravo_sparring
 from fab_ai.eval.bravo_match import CONFIG, IMITATION, MODELS, roster, sha, worker
 from fab_ai.model.release import engine_revision, verified_checkpoint
 from fab_ai.ui import payment
@@ -47,7 +47,7 @@ def run(args):
     if json.loads(catalog) != json.loads(args.catalog.read_text()):
         raise ValueError("Catalog does not match engine")
     hashes["runner"] = sha(__file__)
-    models, matches = roster(args.imitation, args.head_to_head)
+    models, matches = roster(args.imitation, args.head_to_head, args.compare_fixed)
     settings["models"] = models[:2] if args.head_to_head else models
     for n in models:
         if getattr(args, n) is None:
@@ -69,6 +69,9 @@ def run(args):
         "config": CONFIG.to_dict(),
         "torch": str(torch.__version__),
     }
+    if args.compare_fixed:
+        manifest["compare_fixed"] = True
+        hashes[bravo_sparring.__name__] = sha(bravo_sparring.__file__)
     if args.head_to_head:
         manifest["head_to_head"] = True
     path = root / "manifest.json"
@@ -114,6 +117,11 @@ if __name__ == "__main__":
         "--head-to-head",
         action="store_true",
         help="Run only finetune vs scratch (with --imitation) or v6 vs v5",
+    )
+    p.add_argument(
+        "--compare-fixed",
+        action="store_true",
+        help="Compare frozen and sparring policies against --finetune",
     )
     for name in dict.fromkeys(MODELS + IMITATION):
         p.add_argument("--" + name, nargs=2, metavar=("FILE", "SHA256"))
